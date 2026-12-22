@@ -123,7 +123,10 @@ test("resumes a piece where it was, however slowly it starts again", async ({
     });
   await page.goto("/");
   await page.locator("#player-name").click();
-  await expect.poll(async () => (await music()).at).toBeGreaterThan(3);
+  // The piece has to download first, which can be slow online.
+  await expect
+    .poll(async () => (await music()).at, { timeout: 20_000 })
+    .toBeGreaterThan(3);
   const { volume } = await music();
   expect(volume).toBeGreaterThan(0);
 
