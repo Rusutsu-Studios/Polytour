@@ -1,9 +1,5 @@
 import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
-import {
-  LOT_TOP,
-  screenPoint,
-  tilePoint,
-} from "../src/client/scene/board-layout.js";
+import { LOT_TOP, tilePoint } from "../src/client/scene/board-layout.js";
 import {
   applyAction,
   createGame,
@@ -258,39 +254,6 @@ test("Potato PC preserves developed properties, sale picking and city inspection
   expect(room.errors).toEqual([]);
 });
 
-async function boardTileClickPoint(page: Page, tile: number) {
-  // Two rendered quote anchors calibrate the board projection. Click the
-  // printed city face away from its label, exercising the actual 3D picking.
-  const anchors = await Promise.all(
-    [1, 11].map(async (index) => {
-      const rect = await quote(page, index).boundingBox();
-      if (!rect) throw new Error("Expected a board quote anchor");
-      const [x, z] = tilePoint(index, 0, 0.3);
-      const [worldX, worldY] = screenPoint(x, LOT_TOP + 0.08, z);
-      return {
-        worldX,
-        worldY,
-        pixelX: rect.x + rect.width / 2,
-        pixelY: rect.y + rect.height / 2,
-      };
-    }),
-  );
-  const scale =
-    (anchors[1].pixelX - anchors[0].pixelX) /
-    (anchors[1].worldX - anchors[0].worldX);
-  const [x, z] = tilePoint(tile, 0, -0.35);
-  const [worldX, worldY] = screenPoint(x, LOT_TOP + 0.003, z);
-  return {
-    x: anchors[0].pixelX + (worldX - anchors[0].worldX) * scale,
-    y: anchors[0].pixelY - (worldY - anchors[0].worldY) * scale,
-  };
-}
-
-async function clickBoardTile(page: Page, tile: number) {
-  const { x, y } = await boardTileClickPoint(page, tile);
-  await page.mouse.click(x, y);
-}
-
 test("off-turn debtor selects highlighted cities on the board before confirming a full-value sale", async ({
   page,
 }) => {
@@ -319,13 +282,13 @@ test("off-turn debtor selects highlighted cities on the board before confirming 
       ),
   ).toEqual([1, 11, 25]);
 
-  await clickBoardTile(page, 1);
+  await clickBoardSpace(page, 1);
   await expect(quote(page, 1)).toHaveAttribute("aria-pressed", "true");
   await expect(confirm).toBeEnabled();
   await expect(confirm).toContainText("Vendre · 210 k");
   await expect(page.locator(".sale-ledger")).toContainText("Dette après vente");
   await expect(page.locator(".sale-ledger")).toContainText("190 k");
-  await clickBoardTile(page, 9);
+  await clickBoardSpace(page, 9);
   await expect(quote(page, 1)).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".city-card")).not.toBeVisible();
   expect(room.intents).toHaveLength(0);
@@ -563,7 +526,6 @@ test("a recovered snapshot leaving liquidation restores normal board inspection"
 }) => {
   const room = await enterSaleRoom(page);
   await quote(page, 11).click();
-  const opponentCity = await boardTileClickPoint(page, 9);
   const saleState = room.state();
   room.snapshot({
     ...saleState,
@@ -585,7 +547,7 @@ test("a recovered snapshot leaving liquidation restores normal board inspection"
     "data-sale-active",
     "false",
   );
-  await page.mouse.click(opponentCity.x, opponentCity.y);
+  await clickBoardSpace(page, 9);
   await expect(page.locator(".city-card")).toBeVisible();
   await expect(page.locator("#city-card-title")).toHaveText("Porto");
   await page.keyboard.press("Escape");
@@ -638,11 +600,9 @@ test("country travel and championship pick the same legal targets on the board a
   };
   for (const size of DESKTOP_SIZES) {
     await page.setViewportSize(size);
-    // Calibrate against the sale labels before changing the decision overlay.
+    // Go back to the sale, so each size starts with a new decision.
     room.snapshot(base);
     await expect(quote(page, 3)).toBeVisible();
-    const city = await boardTileClickPoint(page, 3);
-    const resort = await boardTileClickPoint(page, 4);
     room.snapshot({
       ...state,
       pending: {
@@ -655,10 +615,10 @@ test("country travel and championship pick the same legal targets on the board a
     });
     const destination = page.getByLabel("Destination", { exact: true });
     await expect(destination.locator("option:not([disabled])")).toHaveCount(2);
-    await page.mouse.click(city.x, city.y);
+    await clickBoardSpace(page, 3);
     await expect(destination).toHaveValue("3");
     await expect(page.locator(".decision-confirm")).toContainText("Paris");
-    await page.mouse.click(resort.x, resort.y);
+    await clickBoardSpace(page, 4);
     await expect(destination).toHaveValue("4");
     await expect(page.locator(".decision-confirm")).toContainText("Seychelles");
     await destination.selectOption("3");
@@ -686,11 +646,8 @@ test("country travel and championship pick the same legal targets on the board a
   }
   // The server owns the target list. Selecting a host remains reversible until
   // confirmation, then the same action is accepted by the authoritative engine.
-  const city = await (async () => {
-    room.snapshot(base);
-    await expect(quote(page, 3)).toBeVisible();
-    return boardTileClickPoint(page, 3);
-  })();
+  room.snapshot(base);
+  await expect(quote(page, 3)).toBeVisible();
   room.snapshot({
     ...state,
     championshipHost: null,
@@ -702,7 +659,7 @@ test("country travel and championship pick the same legal targets on the board a
     },
   });
   await expect(page.getByLabel("Ville hôte", { exact: true })).toBeVisible();
-  await page.mouse.click(city.x, city.y);
+  await clickBoardSpace(page, 3);
   await expect(page.getByLabel("Ville hôte", { exact: true })).toHaveValue("3");
   expect(room.intents).toHaveLength(0);
   await page.locator(".decision-confirm").click();
