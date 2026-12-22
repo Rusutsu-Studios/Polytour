@@ -22,7 +22,8 @@ debug socket has been removed; `/api/health` remains.
   without a location mapping. This endpoint does not locate the room's DO.
 
 - `POST /api/rooms {name, config?, bots?}` returns 201 and `{roomCode, seat, token}`.
-  `bots` (0–3, default 0) seats server bots after the creator; Play asks for three.
+  `bots` (0–7, default 0) seats server bots after the creator. The app leaves it out:
+  Play opens a room with its creator alone.
   Creation attempts first pass the fixed `room-creation` edge key (120/minute per
   Cloudflare location), then the Matchmaker named `room-admission` (burst 60,
   refill 1/second, at most 1,000 admissions per UTC day in one persisted record).
@@ -87,16 +88,19 @@ debug socket has been removed; `/api/health` remains.
   `claim-seat`.
   A room has eight places (four when it was opened before rules version 15) and
   starts with two to eight players. `lobby.seats` has one entry per place. `add-bot` seats a
-  server bot on an empty place (`seat-taken` otherwise) and `remove-bot` frees a
-  bot's place (`not-a-bot` otherwise). `start {fillBots: true}` completes a
+  server bot on any empty place (`seat-taken` if someone has it, `unknown-seat` if a
+  four-place room does not have it) and `remove-bot` frees a bot's place (`not-a-bot`
+  otherwise). Nobody else changes place in the lobby. `start {fillBots: true}` completes a
   smaller table to four players with bots; `start {fillBots: false}` starts with the occupied places and is
-  rejected with `players-required` below two. Each player keeps its lobby seat
-  number (colour and corner) in the match, so a smaller match can have gaps such
-  as seats 0, 1 and 3. Settings are validated and freeze when the match starts.
+  rejected with `players-required` below two. A match needs its four corners (seats 0
+  to 3) first: at the start, players from seats 4 to 7 take the empty ones in seat order,
+  with their figurine, and their devices get a new `welcome` just before the match
+  events. Everyone else keeps their lobby seat number (colour and corner), so a smaller
+  match can have gaps such as seats 0, 1 and 3. Settings are validated and freeze when the match starts.
 - `transfer-host` needs another person with their own device (`not-transferable`
   for the leader's seat, a bot, an empty place or a local player). `lock` holds
   newcomers as `approved: false` members; unlocking admits them all. `admit` seats
-  an admitted member at once in a lobby (instead of a bot, else in an empty place,
+  an admitted member at once in a lobby (in an empty place, else instead of a bot,
   while they are connected); `deny` removes a member and closes their sockets with code 4003
   (`Not admitted`), so their capability stops working. `replace-bot` hands a bot's
   place to an admitted member: the engine emits `PlayerControlChanged {seat,
@@ -124,9 +128,9 @@ debug socket has been removed; `/api/health` remains.
   sequence; clients clear it on the next `events` or `welcome`.
 - `return-to-lobby` discards the match
   (state, event log, commands, timers, requests) and keeps places, bots, settings and
-  the frozen rules version; admitted members then take bots' places, then empty ones.
+  the frozen rules version; admitted members then take empty places, then bots'.
 - Local players share a device: `add-local {seat, name}` (lobby only, any seated
-  device, an empty place) and `remove-local {seat}` (its device or the leader;
+  device, any empty place) and `remove-local {seat}` (its device or the leader;
   `not-local` for any other seat). `lobby.seats[n].controller` names the device's
   seat. Intents carry an optional `seat` for a local player; a device may only name
   its own seat or its local players (`not-your-seat`). Local players connect,
@@ -141,7 +145,7 @@ debug socket has been removed; `/api/health` remains.
   `difficulty: "easy" | "medium" | "hard"`. Only the leader can change a real
   bot before starting (`host-only`, `not-a-bot`, `game-already-started`). A lobby
   bot reports its effective `botDifficulty`; humans and empty places omit it.
-  Explicit seat choices survive room-default changes, compaction, reload and
+  Explicit seat choices survive room-default changes, a new place at the start, reload and
   return to the lobby. Unselected bots follow the room default until starting;
   each bot's actual level is then frozen in `players[n].botDifficulty`. Human
   replacements clear an individual level and disconnect takeover uses the
