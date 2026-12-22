@@ -236,6 +236,8 @@ const lobby = z.object({
         pawn: PawnSchema.nullable().default(null),
         online: z.boolean(),
         controller: seat.nullable().default(null),
+        absent: z.boolean().optional(),
+        missed: integer.nonnegative().optional(),
       }),
     )
     // Rooms opened before the table grew to eight places keep their four.

@@ -1035,16 +1035,14 @@ describe("Authoritative private rooms", () => {
           )
           .toArray(),
       );
-      if (status === "active") {
-        expect(grace.map((timer) => timer.kind)).toEqual([
-          "grace:0",
-          "grace:1",
-        ]);
-        for (const timer of grace) {
-          expect(timer.fire_at).toBeGreaterThanOrEqual(leftAt + 60_000);
-          expect(timer.fire_at).toBeLessThanOrEqual(Date.now() + 60_000);
-        }
-      } else expect(grace).toEqual([]);
+      // Results only wait for a leader, so nobody else's grace matters there.
+      expect(grace.map((timer) => timer.kind)).toEqual(
+        status === "active" ? ["grace:0", "grace:1"] : ["grace:0"],
+      );
+      for (const timer of grace) {
+        expect(timer.fire_at).toBeGreaterThanOrEqual(leftAt + 60_000);
+        expect(timer.fire_at).toBeLessThanOrEqual(Date.now() + 60_000);
+      }
       const resumed = await connect(host);
       expect(
         (await resumed.next("welcome")).lobby.seats
@@ -4789,10 +4787,11 @@ describe("Room leader, waiting room and shared screens", () => {
     const camMember = (await camSocket.next("welcome")).you.member;
     const deeMember = (await deeSocket.next("welcome")).you.member;
 
-    // Only a bot's place can be asked for, and only by someone without one.
+    // Only the place of a bot, or of a player who is gone, can be asked for,
+    // and only by someone without one.
     const claim = (inbox: Inbox, id: string, seat: number | null) =>
       roomOp(inbox, id, { type: "claim-seat", seat });
-    expect(await claim(camSocket, "human-seat", 1)).toBe("not-a-bot");
+    expect(await claim(camSocket, "human-seat", 1)).toBe("player-present");
     expect(await claim(camSocket, "empty-seat", 6)).toBe("not-a-bot");
     expect(await claim(boSocket, "seated", 2)).toBe("already-seated");
     expect(await claim(camSocket, "cam-asks", 2)).toBe("ack");
@@ -4864,8 +4863,8 @@ describe("Room leader, waiting room and shared screens", () => {
         member: camMember,
         seat: 2,
       }),
-    ).toBe("not-a-bot");
-    expect(await claim(camSocket, "cam-late", 2)).toBe("not-a-bot");
+    ).toBe("player-present");
+    expect(await claim(camSocket, "cam-late", 2)).toBe("player-present");
     expect(await claim(camSocket, "cam-other", 3)).toBe("ack");
     // The newcomer's own token brings them back to the place they took.
     await closeInbox(deeSocket);
@@ -5015,7 +5014,7 @@ describe("Room leader, waiting room and shared screens", () => {
         seat: 0,
         name: "Sam",
       }),
-    ).toBe("not-a-bot");
+    ).toBe("player-present");
     expect(
       await roomOp(hostSocket, "local", {
         type: "replace-bot-local",
@@ -5258,7 +5257,7 @@ describe("Room leader, waiting room and shared screens", () => {
     const nextSocket = await connect(next);
     await nextSocket.next("welcome");
 
-    // Only the leader hands out a place, and only a bot's place.
+    // Only the leader hands out a place, and never one whose player is there.
     expect(
       await roomOp(boSocket, "bo-replace", {
         type: "replace-bot",
@@ -5272,7 +5271,7 @@ describe("Room leader, waiting room and shared screens", () => {
         member,
         seat: 1,
       }),
-    ).toBe("not-a-bot");
+    ).toBe("player-present");
     expect(
       await roomOp(hostSocket, "nobody", {
         type: "replace-bot",

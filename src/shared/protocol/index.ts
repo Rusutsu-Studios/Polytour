@@ -19,10 +19,19 @@ import type {
 import type { DiceCommitment, DiceProof } from "../randomness/types.js";
 import type { RoomDiagnostics } from "./room-diagnostics.js";
 
-// Version 11 opens eight places and lets a person ask for a bot's place during
-// a match; version 10 added the public PurchaseUnaffordable notice. Stale
-// clients reload.
+// Version 11 opens eight places and lets a person ask, during a match, for the
+// place of a bot or of a player who is gone; version 10 added the public
+// PurchaseUnaffordable notice. Stale clients reload.
 export const PROTOCOL_VERSION = 11;
+/** Closes the socket of someone the leader did not let into the room. */
+export const NOT_ADMITTED_CODE = 4003;
+/**
+ * Closes the socket of a player whose place went to someone else while they
+ * were gone. The close reason is the public name of the person who took it.
+ */
+export const SEAT_GIVEN_CODE = 4004;
+/** Decisions in a row a connected device lets run out before it counts as gone. */
+export const MISSED_DECISIONS_LIMIT = 2;
 export const RoomCodeSchema = z
   .string()
   .regex(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
@@ -174,6 +183,7 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
       seat: seat.optional(),
     })
     .strict(),
+  z.object({ type: z.literal("here") }).strict(),
   z.object({ type: z.literal("ping"), t: z.number().finite() }).strict(),
   z.object({ type: z.literal("debug-info") }).strict(),
 ]);
@@ -188,9 +198,10 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
  * local pair are lobby-only; the `replace-bot` pair, `claim-seat` and `decline-claim` need a
  * match in progress, and `return-to-lobby` a match.
  *
- * During a match, a waiting person asks for a bot's place with `claim-seat`
- * (null withdraws the request). The leader answers with `replace-bot` or
- * `decline-claim`, or seats a friend beside them with `replace-bot-local`.
+ * During a match, a waiting person asks for the place of a bot, or of an
+ * `absent` player, with `claim-seat` (null withdraws the request). The leader
+ * answers with `replace-bot` or `decline-claim`, or seats a friend beside them
+ * with `replace-bot-local`. A player who is there always keeps their place.
  */
 export type LobbyOp =
   | { type: "start"; fillBots: boolean }
@@ -226,6 +237,11 @@ export type ClientMessage =
    * they look away. A hint for the others, never stored and never answered.
    */
   | { type: "consider"; tile: number | null; seat?: Seat }
+  /**
+   * Someone touched this device after it let a decision run out: they are there
+   * and keep their place. Never answered; the next lobby shows the result.
+   */
+  | { type: "here" }
   | { type: "ping"; t: number }
   | { type: "debug-info" };
 
@@ -246,6 +262,16 @@ export type LobbySeat = {
   online: boolean;
   /** A local player shares this seat's device and screen. */
   controller: Seat | null;
+  /**
+   * Only sent while true, during a match: this person is gone, so the leader
+   * may give their place to someone else. The room alone decides it.
+   */
+  absent?: boolean;
+  /**
+   * Only sent above zero, on a device's own seat: how many decisions in a row
+   * this connected device let run out. Any sign of life clears it.
+   */
+  missed?: number;
 };
 /**
  * Someone without a place: they joined during a match, found every place
@@ -256,7 +282,7 @@ export type LobbyMember = {
   name: string;
   approved: boolean;
   online: boolean;
-  /** The bot's place this person asks the leader for, during a match. */
+  /** The bot's or absent player's place this person asks the leader for. */
   wants: Seat | null;
 };
 export type LobbyState = {
