@@ -40,6 +40,7 @@ import type {
   ChanceCard,
   CreateGameResult,
   EngineContext,
+  ExtraRollReason,
   GameConfig,
   GameEvent,
   GameState,
@@ -70,6 +71,7 @@ export const DEFAULT_GAME_CONFIG = {
   lineMonopoly: true,
   tripleMonopoly: true,
   resortMonopoly: false,
+  hotelsAllowed: true,
   hotelsDirectly: false,
   hotelPurchaseRule: "staged-hotels",
   economyRule: "reference",
@@ -78,8 +80,10 @@ export const DEFAULT_GAME_CONFIG = {
   fourResortRent: true,
   buildAfterBuyout: true,
   startLandingBonus: true,
+  startExtraRoll: true,
   escapeCard: true,
   chanceRule: "reworked",
+  powerCutLaps: CHANCE_AMOUNTS.powerCutLaps,
   turnOrderRule: "clockwise",
   sellBackPercent: 100,
   sellBeyondDebt: true,
@@ -106,6 +110,24 @@ export function worldTourRule(
 /** Saves before rules version 10 keep the original card set. */
 export function chanceRule(config: Pick<GameConfig, "chanceRule">): ChanceRule {
   return config.chanceRule ?? "original";
+}
+/** Saves before rules version 15 keep the original three-lap Power Cut. */
+export function powerCutLaps(config: Pick<GameConfig, "powerCutLaps">): 1 | 3 {
+  return config.powerCutLaps ?? CHANCE_AMOUNTS.originalPowerCutLaps;
+}
+/** The highest level a city can ever reach under the match's rules. */
+export function cityTopLevel(
+  config: Pick<GameConfig, "economyRule" | "hotelsAllowed">,
+): BuildLevel {
+  return config.hotelsAllowed === false
+    ? 3
+    : ruleEconomy(config.economyRule ?? "prototype").topLevel;
+}
+/** Hotels at once, unless the room has no Hotels at all. */
+export function directHotels(
+  config: Pick<GameConfig, "hotelsAllowed" | "hotelsDirectly">,
+): boolean {
+  return config.hotelsDirectly === true && config.hotelsAllowed !== false;
 }
 /**
  * The salary an arrival on Start pays: the bonus rate from rules version 11,
@@ -393,13 +415,14 @@ export function maxBuildLevel(
   if (getTile(tileIndex, state.config)?.kind === "resort") return 0;
   const level = getProperty(state, tileIndex)?.level ?? 0;
   if (!purchasing && level === 4) return rules(state).topLevel;
-  if (state.config.hotelsDirectly === true) return 4;
+  if (directHotels(state.config)) return 4;
   // Reference rooms allow two houses before a first completed lap, then three.
   const lapped = getPlayer(state, seat).laps > 0;
   const houses = lapped ? 3 : rules(state).firstLapHouseCap;
   if (
-    state.config.hotelPurchaseRule === "staged-hotels" &&
-    (purchasing || level < 3)
+    state.config.hotelsAllowed === false ||
+    (state.config.hotelPurchaseRule === "staged-hotels" &&
+      (purchasing || level < 3))
   )
     return houses;
   return lapped ? 4 : houses;
@@ -950,7 +973,7 @@ function resolver(
   const travelTargets = (player: PlayerState): number[] => {
     return worldTourTargets(state, player.seat);
   };
-  const startDecision = () => {
+  const startDecision = (again?: ExtraRollReason) => {
     const player = getPlayer(state, state.activeSeat);
     if (player.onIsland)
       open({
@@ -965,7 +988,12 @@ function resolver(
         fee: ECONOMY.worldTourFee,
         targets: travelTargets(player),
       });
-    else open({ kind: "roll", seat: player.seat });
+    else
+      open({
+        kind: "roll",
+        seat: player.seat,
+        ...(again === undefined ? {} : { again }),
+      });
   };
   const endTurn = () => {
     if (checkWins()) return;
@@ -976,7 +1004,7 @@ function resolver(
     ) {
       secrets({ extraRoll: false });
       emit({ type: "TurnPhaseChanged", phase: "roll" });
-      startDecision();
+      startDecision(extraRollReason(state));
       return;
     }
     let remaining = state.roundSeatsRemaining.filter(
@@ -1104,8 +1132,8 @@ function resolver(
   /** Own cities a free level can still raise: Contractor and Patron. */
   const upgradeTargets = (seat: Seat) => {
     const cap =
-      getPlayer(state, seat).laps > 0 || state.config.hotelsDirectly === true
-        ? 4
+      getPlayer(state, seat).laps > 0 || directHotels(state.config)
+        ? Math.min(4, cityTopLevel(state.config))
         : rules(state).firstLapHouseCap;
     return eligibleOwnCities(seat)
       .filter((property) => property.level < cap)
@@ -1456,6 +1484,9 @@ function resolver(
         chance(seat);
         break;
       case "start":
+        // One extra roll at most: a double on the same move adds nothing.
+        if (state.config.startExtraRoll === true && seat === state.activeSeat)
+          secrets({ extraRoll: true });
         break;
     }
   };
@@ -1643,7 +1674,7 @@ function resolver(
               tile: action.tile,
               untilLap:
                 getPlayer(state, property.owner).laps +
-                CHANCE_AMOUNTS.powerCutLaps,
+                powerCutLaps(state.config),
             });
           else if (pending.card === "Forced Sale" && property.owner !== null) {
             // A Hotel loses its top level instead of the whole city.
@@ -1765,6 +1796,18 @@ function resolver(
     drain();
   };
   return { act, startDecision, result: () => ({ state, events }) };
+}
+/** Read when the extra roll opens, from where the pawn stopped and why. */
+function extraRollReason(state: PublicState): ExtraRollReason {
+  const position = getPlayer(state, state.activeSeat).position;
+  const kind = getTile(position, state.config)?.kind;
+  if (kind === "start" && state.config.startExtraRoll === true) return "start";
+  // The Roll Again card leaves its drawer on the Chance space.
+  return kind === "chance" &&
+    state.lastCard?.seat === state.activeSeat &&
+    state.lastCard.card === "Roll Again"
+    ? "card"
+    : "double";
 }
 function landPrice(state: PublicState, tileIndex: number): number {
   const tile = getTile(tileIndex, state.config);
@@ -2015,7 +2058,7 @@ function nextRentIncrease(state: PublicState, tileIndex: number): number {
   const rule = economyRule(state.config);
   return getTile(tileIndex, state.config)?.kind === "city" &&
     property &&
-    property.level < 4
+    property.level < Math.min(4, cityTopLevel(state.config))
     ? getTileBaseRent(
         tileIndex,
         (property.level + 1) as BuildLevel,
@@ -2634,6 +2677,22 @@ export function createGame(
   )
     throw new RangeError("Start landing bonus rule must be a boolean");
   if (
+    config.startExtraRoll !== undefined &&
+    typeof config.startExtraRoll !== "boolean"
+  )
+    throw new RangeError("Start extra roll rule must be a boolean");
+  if (
+    config.powerCutLaps !== undefined &&
+    config.powerCutLaps !== CHANCE_AMOUNTS.powerCutLaps &&
+    config.powerCutLaps !== CHANCE_AMOUNTS.originalPowerCutLaps
+  )
+    throw new RangeError("Power Cut must last one or three laps");
+  if (
+    config.hotelsAllowed !== undefined &&
+    typeof config.hotelsAllowed !== "boolean"
+  )
+    throw new RangeError("Hotel option must be a boolean");
+  if (
     config.chanceRule !== undefined &&
     !["reworked", "original"].includes(config.chanceRule)
   )
@@ -2756,7 +2815,9 @@ export function createGame(
       buildAfterBuyout: config.buildAfterBuyout ?? true,
       escapeCard: config.escapeCard ?? true,
       startLandingBonus: config.startLandingBonus ?? true,
+      startExtraRoll: config.startExtraRoll ?? true,
       chanceRule: chances,
+      powerCutLaps: config.powerCutLaps ?? CHANCE_AMOUNTS.powerCutLaps,
       turnOrderRule,
       sellBackPercent: config.sellBackPercent ?? economy.sellBackPercent,
       sellBeyondDebt: config.sellBeyondDebt ?? true,

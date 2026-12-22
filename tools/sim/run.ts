@@ -45,8 +45,11 @@ const rules = (
 ) as EconomyRule;
 if (rules !== "reference" && rules !== "prototype")
   throw new RangeError("--rules must be reference or prototype");
+/** Plays rooms whose leader turned Hotels off: cities stop at three houses. */
+const hotelsAllowed = !process.argv.includes("--no-hotels");
 const config = {
   ...SIM_CONFIG,
+  hotelsAllowed,
   economyRule: rules,
   boardRule: rules === "reference" ? ("country" as const) : ("legacy" as const),
   sellBackPercent: rules === "reference" ? (100 as const) : (50 as const),
@@ -123,6 +126,7 @@ const report = {
   seedStart,
   economyRule: rules,
   boardRule: config.boardRule,
+  hotelsAllowed,
   levels,
   difficultyWins,
   difficultySeats,

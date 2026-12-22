@@ -17,6 +17,22 @@ describe("Game duration settings", () => {
   });
 });
 
+describe("Hotel settings", () => {
+  it("allows Hotels by default and accepts turning them off", () => {
+    expect(RoomConfigSchema.parse({}).hotelsAllowed).toBe(true);
+    expect(RoomConfigSchema.parse({ hotelsAllowed: false }).hotelsAllowed).toBe(
+      false,
+    );
+    expect(RoomConfigSchema.safeParse({ hotelsAllowed: "no" }).success).toBe(
+      false,
+    );
+  });
+  it("refuses frozen rule markers as room settings", () => {
+    for (const marker of [{ startExtraRoll: true }, { powerCutLaps: 1 }])
+      expect(RoomConfigSchema.safeParse(marker).success).toBe(false);
+  });
+});
+
 describe("Escape card intents", () => {
   it("accepts an island escape intent without trusting client card or fee data", () => {
     expect(ActionSchema.parse({ type: "UseEscapeCard" })).toEqual({

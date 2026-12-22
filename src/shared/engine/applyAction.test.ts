@@ -129,6 +129,8 @@ const CONFIG: GameConfig = {
   buildAfterBuyout: false,
   escapeCard: false,
   chanceRule: "original",
+  startExtraRoll: false,
+  powerCutLaps: 3,
   roundLimit: 20,
   timeLimitMinutes: undefined,
   festivalCount: 0,
@@ -1345,44 +1347,58 @@ describe("the reworked Chance deck (rules version 10)", () => {
     expect(drawn?.type === "CardDrawn" ? drawn.roll : 0).toBeGreaterThan(0);
     expect(seeded.state.rngState).not.toBe(state.rngState);
   });
-  it("Power Cut stops a rival city's rent until its owner passes Start three times", () => {
-    let state = newGame(4, REWORKED);
-    const seat = state.activeSeat;
-    const rival = other(state);
-    state = grant(grant(state, 1, rival, 2), 2, rival);
-    const offered = draw(state, "Power Cut").state;
-    expect(offered.pending).toMatchObject({
-      kind: "card-target",
-      card: "Power Cut",
-      targets: [1, 2],
-    });
-    // A bot or an expired decision cuts the city that earns the most.
-    expect(botAction(offered, seat)).toEqual({ type: "ChooseTarget", tile: 1 });
-    const cut = act(offered, { type: "ChooseTarget", tile: 1 });
-    expect(cut.events).toContainEqual({
-      type: "PowerCut",
-      seat,
-      tile: 1,
-      untilLap: 3,
-    });
-    expect(propertyRent(cut.state, 1)).toBe(0);
-    expect(propertyRent(cut.state, 2)).toBeGreaterThan(0);
-    // A cut city is not a target again while its power is off.
-    const again = draw(withActive(cut.state, seat), "Power Cut").state;
-    expect(again.pending).toMatchObject({ targets: [2] });
-    expect(propertyRent(setPlayer(cut.state, rival, { laps: 2 }), 1)).toBe(0);
-    expect(
-      propertyRent(setPlayer(cut.state, rival, { laps: 3 }), 1),
-    ).toBeGreaterThan(0);
-    // A new owner restores the power.
-    const sold = applyEvent(toPublic(cut.state), {
-      type: "PropertySold",
-      seat: rival,
-      tile: 1,
-      amount: 0,
-    });
-    expect(getProperty(sold, 1)).not.toHaveProperty("powerCutUntilLap");
-  });
+  it.each([
+    // New rooms, then rooms through rules version 14, marked or not.
+    { powerCutLaps: 1, laps: 1 },
+    { powerCutLaps: 3, laps: 3 },
+    { powerCutLaps: undefined, laps: 3 },
+  ] as const)(
+    "Power Cut stops a rival city's rent until its owner passes Start $laps time(s) with marker $powerCutLaps",
+    ({ powerCutLaps, laps }) => {
+      let state = newGame(4, REWORKED);
+      state = { ...state, config: { ...state.config, powerCutLaps } };
+      const seat = state.activeSeat;
+      const rival = other(state);
+      state = grant(grant(state, 1, rival, 2), 2, rival);
+      const offered = draw(state, "Power Cut").state;
+      expect(offered.pending).toMatchObject({
+        kind: "card-target",
+        card: "Power Cut",
+        targets: [1, 2],
+      });
+      // A bot or an expired decision cuts the city that earns the most.
+      expect(botAction(offered, seat)).toEqual({
+        type: "ChooseTarget",
+        tile: 1,
+      });
+      const cut = act(offered, { type: "ChooseTarget", tile: 1 });
+      expect(cut.events).toContainEqual({
+        type: "PowerCut",
+        seat,
+        tile: 1,
+        untilLap: laps,
+      });
+      expect(propertyRent(cut.state, 1)).toBe(0);
+      expect(propertyRent(cut.state, 2)).toBeGreaterThan(0);
+      // A cut city is not a target again while its power is off.
+      const again = draw(withActive(cut.state, seat), "Power Cut").state;
+      expect(again.pending).toMatchObject({ targets: [2] });
+      expect(
+        propertyRent(setPlayer(cut.state, rival, { laps: laps - 1 }), 1),
+      ).toBe(0);
+      expect(
+        propertyRent(setPlayer(cut.state, rival, { laps }), 1),
+      ).toBeGreaterThan(0);
+      // A new owner restores the power.
+      const sold = applyEvent(toPublic(cut.state), {
+        type: "PropertySold",
+        seat: rival,
+        tile: 1,
+        amount: 0,
+      });
+      expect(getProperty(sold, 1)).not.toHaveProperty("powerCutUntilLap");
+    },
+  );
   it("Forced Sale refunds a rival property to the bank, and only drops a Hotel one level", () => {
     let state = newGame(4, REWORKED);
     const rival = other(state);
@@ -1501,6 +1517,304 @@ describe("the reworked Chance deck (rules version 10)", () => {
     const again = draw(state, "Roll Again").state;
     expect(again.activeSeat).toBe(seat);
     expect(again.pending).toMatchObject({ kind: "roll", seat });
+  });
+});
+describe("a stop on Start rolls again (rules version 15)", () => {
+  const START: GameConfig = {
+    ...DEFAULT_GAME_CONFIG,
+    roundLimit: 20,
+    timeLimitMinutes: undefined,
+    festivalCount: 0,
+  };
+  it("keeps the turn after an exact landing, and only then", () => {
+    const state = newGame(4, START);
+    const seat = state.activeSeat;
+    expect(state.pending).not.toHaveProperty("again");
+    const stopped = land(state, 0).state;
+    expect(stopped.activeSeat).toBe(seat);
+    expect(stopped.pending).toMatchObject({
+      kind: "roll",
+      seat,
+      again: "start",
+    });
+    expect(getPlayer(stopped, seat)).toMatchObject({
+      position: 0,
+      laps: 1,
+      cash: 2_600_000,
+    });
+    expect(stopped.round).toBe(1);
+    // The next roll is an ordinary one: nothing carries over.
+    const moved = act(stopped, { type: "Roll" }, [1, 2]).state;
+    expect(getPlayer(moved, seat).position).toBe(3);
+    const passed = act(moved, { type: "Decline" }).state;
+    expect(passed.activeSeat).not.toBe(seat);
+    expect(passed.pending).not.toHaveProperty("again");
+    // Passing Start without stopping there gives nothing.
+    const crossed = land(state, 1).state;
+    expect(crossed.pending).toMatchObject({ kind: "buy", tile: 1 });
+    expect(act(crossed, { type: "Decline" }).state.activeSeat).not.toBe(seat);
+  });
+  it("adds one roll at most to a double, whatever the doubles setting", () => {
+    for (const extraRollOnDouble of [true, false]) {
+      const state = newGame(4, { ...START, extraRollOnDouble });
+      const seat = state.activeSeat;
+      const stopped = land(state, 0, [3, 3]).state;
+      expect(stopped.pending).toMatchObject({ seat, again: "start" });
+      expect(stopped.doublesInTurn).toBe(1);
+      const moved = act(stopped, { type: "Roll" }, [1, 2]).state;
+      expect(moved.doublesInTurn).toBe(1);
+      expect(act(moved, { type: "Decline" }).state.activeSeat).not.toBe(seat);
+    }
+  });
+  it("counts doubles across the extra roll like the Roll Again card", () => {
+    const state = newGame(4, START);
+    const seat = state.activeSeat;
+    for (const stopped of [
+      land(state, 0, [3, 3]).state,
+      land({ ...state, deck: ["Roll Again"], discard: [] }, 12, [3, 3]).state,
+    ]) {
+      expect(stopped.pending).toMatchObject({ kind: "roll", seat });
+      const second = act(stopped, { type: "Roll" }, [1, 1]).state;
+      expect(second.doublesInTurn).toBe(2);
+      const doubled = act(second, { type: "Decline" }).state;
+      expect(doubled.pending).toMatchObject({ seat, again: "double" });
+      const third = act(doubled, { type: "Roll" }, [1, 1]).state;
+      expect(getPlayer(third, seat)).toMatchObject({
+        position: 8,
+        onIsland: true,
+      });
+      expect(third.activeSeat).not.toBe(seat);
+    }
+  });
+  it("sends a third double to the Island even two spaces before Start", () => {
+    const state = newGame(4, START);
+    const seat = state.activeSeat;
+    const trapped = land({ ...state, doublesInTurn: 2 }, 0, [1, 1]).state;
+    expect(getPlayer(trapped, seat)).toMatchObject({
+      position: 8,
+      onIsland: true,
+      laps: 0,
+    });
+    expect(trapped.activeSeat).not.toBe(seat);
+  });
+  it("applies to every card that stops the pawn on Start", () => {
+    const state = newGame(4, START);
+    const seat = state.activeSeat;
+    const again = { kind: "roll", seat, again: "start" };
+    // A double before the card still leaves a single extra roll.
+    for (const dice of [
+      [1, 2],
+      [3, 3],
+    ] as const) {
+      const toured = land(
+        { ...state, deck: ["Grand Tour"], discard: [] },
+        12,
+        dice,
+      ).state;
+      expect(toured.pending).toMatchObject(again);
+      expect(getPlayer(toured, seat)).toMatchObject({
+        position: 0,
+        cash: 2_600_000,
+      });
+      const moved = act(toured, { type: "Roll" }, [1, 2]).state;
+      expect(act(moved, { type: "Decline" }).state.activeSeat).not.toBe(seat);
+    }
+    const tailwind = (die: number) => {
+      const ready = setPlayer(
+        { ...state, deck: ["Tailwind"], discard: [] },
+        seat,
+        { position: 25 },
+      );
+      const result = applyAction(
+        ready,
+        seat,
+        { type: "Roll" },
+        { now: 1, dice: [1, 2], chanceEntropy: [0, die - 1] },
+      );
+      if (!result.ok) throw new Error(result.error.message);
+      return result.state;
+    };
+    expect(tailwind(4).pending).toMatchObject(again);
+    expect(tailwind(5).pending).toMatchObject({ kind: "buy", tile: 1 });
+    // Only the original board has a Chance space close enough for a Detour,
+    // which reaches Start backwards: no salary, but the extra roll.
+    const detour = land(
+      {
+        ...newGame(4, { ...CONFIG, startExtraRoll: true }),
+        deck: ["Detour"],
+        discard: [],
+      },
+      3,
+    ).state;
+    expect(detour.pending).toMatchObject(again);
+    expect(getPlayer(detour, seat)).toMatchObject({
+      position: 0,
+      laps: 0,
+      cash: 2_000_000,
+    });
+  });
+  it("names a double and the Roll Again card as the other reasons", () => {
+    const state = newGame(4, START);
+    const doubled = act(land(state, 5, [1, 1]).state, { type: "Decline" });
+    expect(doubled.state.pending).toMatchObject({ again: "double" });
+    expect(draw(state, "Roll Again").state.pending).toMatchObject({
+      again: "card",
+    });
+    // An old card on a later turn no longer explains a new double.
+    const windfall = land(
+      {
+        ...state,
+        deck: ["Windfall"],
+        discard: [],
+        lastCard: { seat: state.activeSeat, card: "Roll Again" },
+      },
+      12,
+      [3, 3],
+    ).state;
+    expect(windfall.pending).toMatchObject({ again: "double" });
+  });
+  it("lets bots and expired decisions take the extra roll", () => {
+    const state = newGame(4, START);
+    const seat = state.activeSeat;
+    const stopped = land(state, 0).state;
+    expect(botAction(toPublic(stopped), seat)).toEqual({ type: "Roll" });
+    const expired = applyTimeout(stopped, {
+      now: stopped.pending?.deadline ?? 0,
+    });
+    expect(expired.events).toContainEqual(
+      expect.objectContaining({ type: "DiceRolled", seat, purpose: "move" }),
+    );
+    expect(getPlayer(expired.state, seat).position).not.toBe(0);
+  });
+  it.each([false, undefined])(
+    "ends the turn on Start in rooms through rules version 14 (marker %s)",
+    (startExtraRoll) => {
+      const created = newGame(4, START);
+      const state = {
+        ...created,
+        config: { ...created.config, startExtraRoll },
+      };
+      const seat = state.activeSeat;
+      expect(land(state, 0).state.activeSeat).not.toBe(seat);
+      expect(draw(state, "Grand Tour").state.activeSeat).not.toBe(seat);
+      // A double that stops there keeps its own extra roll.
+      expect(land(state, 0, [3, 3]).state.pending).toMatchObject({
+        seat,
+        again: "double",
+      });
+    },
+  );
+});
+describe("rooms without Hotels", () => {
+  const HOUSES: GameConfig = {
+    ...DEFAULT_GAME_CONFIG,
+    roundLimit: 20,
+    timeLimitMinutes: undefined,
+    festivalCount: 0,
+    hotelsAllowed: false,
+  };
+  const CITY = 6;
+  it.each([false, true])(
+    "caps purchases at the usual houses with direct Hotels %s",
+    (hotelsDirectly) => {
+      let state = newGame(4, { ...HOUSES, hotelsDirectly });
+      const seat = state.activeSeat;
+      const levels = (from: GameState) =>
+        legalActions(from, seat).flatMap((action) =>
+          action.type === "Buy" || action.type === "Build"
+            ? [action.level]
+            : [],
+        );
+      expect(levels(land(state, CITY).state)).toEqual([0, 1, 2]);
+      state = setPlayer(state, seat, { laps: 1 });
+      expect(levels(land(state, CITY).state)).toEqual([0, 1, 2, 3]);
+      expect(levels(land(grant(state, CITY, seat, 2), CITY).state)).toEqual([
+        3,
+      ]);
+      // Three houses are the end of the city: no build decision opens.
+      const full = land(grant(state, CITY, seat, 3), CITY).state;
+      expect(full.activeSeat).not.toBe(seat);
+      expect(full.pending?.kind).toBe("roll");
+    },
+  );
+  it.each(["staged-hotels", "legacy-lap"] as const)(
+    "never offers the Hotel under the %s rule",
+    (hotelPurchaseRule) => {
+      let state = newGame(4, { ...HOUSES, hotelPurchaseRule });
+      const seat = state.activeSeat;
+      state = setPlayer(state, seat, { laps: 3 });
+      for (const level of [0, 1, 2, 3] as const) {
+        const owned = grant(state, CITY, seat, level);
+        expect(maxBuildLevel(owned, seat, CITY, false)).toBe(3);
+        expect(maxBuildLevel(owned, seat, CITY, true)).toBe(3);
+      }
+    },
+  );
+  it("stops a bought-out city and the free-level cards at three houses", () => {
+    let state = newGame(4, HOUSES);
+    const seat = state.activeSeat;
+    const rival = other(state);
+    state = setPlayer(state, seat, { laps: 2, cash: 5_000_000 });
+    const visit = land(grant(state, CITY, rival, 3), CITY).state;
+    expect(visit.pending).toMatchObject({ kind: "buyout", tile: CITY });
+    const bought = act(visit, { type: "Buyout" }).state;
+    expect(getProperty(bought, CITY)).toMatchObject({ owner: seat, level: 3 });
+    expect(bought.activeSeat).not.toBe(seat);
+    state = grant(grant(state, CITY, seat, 3), 1, seat, 2);
+    for (const card of ["Contractor", "Patron"] as const) {
+      const offered = draw(state, card).state;
+      expect(offered.pending).toMatchObject({ card, targets: [1] });
+      const built = act(offered, { type: "ChooseTarget", tile: 1 }).state;
+      expect(getProperty(built, 1)?.level).toBe(3);
+      expect(draw(withActive(built, seat), card).state.pending?.kind).toBe(
+        "roll",
+      );
+    }
+  });
+  it("sends no bot on a World Tour to a city it can no longer raise", () => {
+    let state = newGame(4, HOUSES);
+    const seat = state.activeSeat;
+    state = setPlayer(grant(grant(state, 31, seat, 3), 1, seat, 1), seat, {
+      laps: 2,
+      position: 24,
+      travelPending: true,
+    });
+    // Only the traveller's two cities can be reached.
+    const travelling: PublicState = {
+      ...toPublic(state),
+      pending: {
+        kind: "travel",
+        seat,
+        fee: 50_000,
+        targets: [1, 31],
+        deadline: 1_000,
+      },
+    };
+    for (const difficulty of ["medium", "hard"] as const)
+      expect(botAction(travelling, seat, difficulty)).toEqual({
+        type: "Travel",
+        tile: 1,
+      });
+    // With Hotels, the most expensive city has the best next level.
+    expect(
+      botAction(
+        { ...travelling, config: { ...state.config, hotelsAllowed: true } },
+        seat,
+        "medium",
+      ),
+    ).toEqual({ type: "Travel", tile: 31 });
+  });
+  it("keeps Hotels in rooms saved without the option", () => {
+    const created = newGame(4, HOUSES);
+    const { hotelsAllowed: _option, ...config } = created.config;
+    const seat = created.activeSeat;
+    const state = setPlayer({ ...created, config }, seat, { laps: 1 });
+    expect(land(grant(state, CITY, seat, 3), CITY).state.pending).toMatchObject(
+      { kind: "build", maxLevel: 4 },
+    );
+    expect(() =>
+      newGame(4, { ...HOUSES, hotelsAllowed: "no" as unknown as boolean }),
+    ).toThrow("Hotel option must be a boolean");
   });
 });
 describe("wins, rankings and timeouts", () => {

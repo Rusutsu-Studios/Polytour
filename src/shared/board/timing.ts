@@ -53,7 +53,9 @@ export const CHANCE_AMOUNTS = {
   /** Original rule only; reworked rooms roll a die for Detour and Tailwind. */
   detourSteps: 3,
   /** Start passes the owner makes before a cut city earns rent again. */
-  powerCutLaps: 3,
+  powerCutLaps: 1,
+  /** The same count in rooms opened before rules version 15. */
+  originalPowerCutLaps: 3,
   /** A full country, a festival and a newly hosted championship each double rent. */
   countryMultiplier: 2,
   initialHostMultiplier: 2,
