@@ -1,5 +1,38 @@
 # Desktop rendering review - 3 October 2026
 
+## Potato PC (6 October 2026)
+
+Video settings offer **Potato PC**, Low and High side by side, in that order.
+The tier is opt-in and saved in the existing local settings record; existing
+High/Low and legacy preferences retain their meaning. It applies to the welcome
+preview, room lobby and match, and synchronizes across open tabs.
+
+Potato PC uses DPR 0.75 and Low's disabled shadows and ambient animation. It
+removes the central town, cash reserves, beach parasols and the three corner
+models. Corner names, property levels and ownership, festival and championship
+markers, shields, kept cards, dice, pawns and legal board selection remain.
+Switching preserves the Canvas, WebGL context, zoom and camera framing. While
+the reduced-motion answer is System, Potato PC also reduces motion. An explicit
+On or Off wins, and no graphics tier changes the saved answer. Game rules and
+the existing Director handlers are unchanged.
+
+At the same CSS size, DPR 0.75 draws 43.75% fewer pixels than Low's DPR 1. The
+DOM HUD, decision dialogs and projected sale labels retain full resolution.
+Printed board text softens; this is a manual tradeoff for weaker computers.
+MSAA stays enabled so switching never recreates the graphics context during an
+event. No automatic hardware detection, new dependency or renderer is added.
+
+The diagnostic developed-board fixture at 1440 x 900 used forced Chromium
+SwiftShader on 6 October 2026, requesting direct scene draws for four seconds
+per sample, in Low, Potato PC, Low, Potato PC order on the same snapshot.
+Low submitted 189 draw calls and 33,671 triangles; Potato PC submitted 112
+calls and 12,707 triangles, about 41% fewer draw calls and 62% fewer triangles.
+Active samples were 19.0-22.1 FPS in Low and 33.7-39.2 FPS in Potato PC. These
+isolate rendering cost, not whole-turn responsiveness. Later changes to the
+models change these counts. Exact FPS depends on host load and does not
+establish performance on a physical low-end laptop, which is still to be
+measured.
+
 ## Scope and baseline
 
 The repository has no v1 tag. This review uses the first playable client,
@@ -54,7 +87,7 @@ triangles. Reducing DPR from 1.5 to 1 removes 55.6% of drawing-buffer pixels;
 native-DPR-1 PCs already get DPR 1, so shadow removal is the useful part for them.
 
 An experimental DPR 0.75 with shadows off reached 30 FPS in this animation sample,
-but visibly softened small city text. It is not part of the implemented setting.
+but visibly softened small city text. High and Low do not use it; Potato PC does.
 
 Local evidence lives in `.local/performance/README.md`, `focused-results.json`,
 `focused-*.png` and `.local/performance-review/`. Earlier experimental result files
@@ -65,8 +98,8 @@ uses those invalid samples. No animation-scheduler bug was established.
 ## Implemented change
 
 The welcome gear opens **Video** settings before joining. During a match,
-**Pause > Settings > Video** opens the same panel. It presents **High** and **Low**
-as two explicit choices side by side, with immediate effect and the same saved
+**Pause > Settings > Video** opens the same panel. It presents **Low** and **High**
+beside Potato PC as explicit choices, with immediate effect and the same saved
 local preference.
 High is the default for a browser without a saved choice.
 Low fixes DPR at 1 and disables live shadows.
@@ -95,7 +128,7 @@ material programs when switching modes on an existing Canvas.
   drawing, unchanged Canvas/WebGL context and camera frustum, a real roll and reconnect.
 - High and Low welcome/match rendering is checked at 1280 × 720, 1440 × 900
   and 1920 × 1080, with no page overflow or runtime errors. Reduced motion and a
-  normal-motion Low roll are checked.
+  normal-motion roll are checked.
 
 These are local checks. No deployment or target-hardware FPS claim is made.
 
@@ -106,10 +139,29 @@ correctly. Instrumented successful draws had matching CPU/GPU instance colors
 and the expected lighting. The intermittent software-rendering issue remains
 unexplained; no speculative renderer workaround was added.
 
+## Baked models - 22 December 2026
+
+The pawns, buildings, island, town rides and money piles are now baked into
+vertex-coloured geometries. The same developed four-player board at 1440 x 900, DPR 1,
+High graphics, with the shadow pass included, compared with `05dfdde`:
+
+| | Before | After |
+| --- | ---: | ---: |
+| Draw calls | 294 | 172 |
+| Submitted triangles | 56,738 | 82,904 |
+| Median frame, SwiftShader | 92.3 ms | 95.4 ms |
+
+Software rendering is about 5% slower: the median of 40 paired ratios is 1.047, with
+half of them between 1.021 and 1.075. Both versions stayed open in one browser and
+drew bursts of four frames in turn, each followed by a pixel readback. Fresh pages
+measured one after the other varied by more than this difference, so they cannot
+settle it. With the D3D11 GPU of the same desktop PC both versions took about 2-3 ms,
+too short to rank them. No older or integrated GPU was measured.
+
 ## Further work worth considering
 
 Test High and Low on a physical older integrated-GPU PC with an ordinary roll
 and a developed board. Record frame times and hardware/browser versions. A smaller
 standard shadow map is a possible later compromise, but its default visual quality
-has not been changed. Pawn mesh merging, texture atlases, automatic quality tiers
-and a new renderer are not justified by this review.
+has not been changed. Texture atlases, automatic quality tiers and a new renderer
+are not justified by this review.

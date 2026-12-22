@@ -1,0 +1,614 @@
+/* The settings sheet keeps one size, so tabs never move under the pointer. */
+.pause-dialog[data-page="settings"] {
+  width: min(940px, calc(100vw / var(--ui-zoom) - 48px));
+}
+
+.pause-dialog[data-page="settings"] .pause-dialog-body {
+  display: flex;
+  flex-direction: column;
+  height: min(560px, calc(100svh / var(--ui-zoom) - 112px));
+  padding: 0;
+  border-radius: 0 0 16px 16px;
+  overflow: hidden;
+}
+
+/* What the pause sheet has to say stays on one line above the settings. */
+.pause-dialog[data-page="settings"]
+  .pause-dialog-body
+  > :is(.pause-note, .pause-error, .settings-vote) {
+  flex: none;
+  margin: 0;
+  padding: 14px 24px 10px;
+  border-bottom: 1px solid #dfe6d5;
+}
+
+.settings-vote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 14px;
+}
+
+.settings-vote p {
+  margin: 0;
+}
+
+.settings-vote .pause-action {
+  width: auto;
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 14px;
+}
+
+.personal-settings {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 212px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.settings-rail {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 24px 14px 20px;
+  background: #e4f2e8;
+}
+
+.settings-tabs {
+  position: relative;
+  display: grid;
+  gap: 4px;
+}
+
+.settings-tabs button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  color: #355e67;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  /* The name changes colour with the marker, so it stays readable meanwhile. */
+  transition: color 180ms;
+}
+
+.settings-tabs button svg {
+  flex: none;
+}
+
+.settings-tabs button:hover {
+  background: #d0e6d7;
+}
+
+.settings-tabs button[aria-selected="true"] {
+  color: #fffaf0;
+  background: transparent;
+}
+
+.settings-tab-marker {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 46px;
+  border-radius: 9px;
+  background: #236cce;
+  box-shadow: 0 3px 0 #1856a7;
+}
+
+.settings-language {
+  display: grid;
+  gap: 6px;
+  padding-inline: 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.settings-language select {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid #759ca4;
+  border-radius: 8px;
+  color: #173b45;
+  background: #fffaf0;
+  font-size: 15px;
+}
+
+.settings-panel {
+  padding: 12px 28px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.settings-panel[hidden] {
+  display: none;
+}
+
+/* The page fills its corner of the sheet, so its focus ring sits inside. */
+.settings-panel:focus-visible {
+  outline: 3px solid #173b45;
+  outline-offset: -5px;
+}
+
+/* One setting per row: its name on the left, its control on the right. */
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-width: 0;
+  min-height: 72px;
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid #dfe6d5;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* A floated legend stops being drawn on the border and joins the row. */
+.settings-choice legend {
+  float: left;
+  padding: 0;
+}
+
+.settings-segments {
+  display: grid;
+  flex: 0 1 372px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 11px;
+  background: #e4f2e8;
+}
+
+.settings-segments label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: #355e67;
+  font-size: 15px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.settings-segments label:hover {
+  background: #d0e6d7;
+}
+
+.settings-segments label[data-selected="true"] {
+  color: #fffaf0;
+  background: #236cce;
+  box-shadow: 0 2px 0 #1856a7;
+}
+
+.settings-segments input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.settings-segments label:has(input:focus-visible) {
+  outline: 3px solid #173b45;
+  outline-offset: 2px;
+}
+
+.settings-zoom {
+  display: flex;
+  flex: 0 1 372px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-zoom button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: #173b45;
+  background: #e4f2e8;
+  font-size: 20px;
+  font-weight: 700;
+  box-shadow: 0 3px 0 #a9cabc;
+}
+
+.settings-zoom button:hover:not([aria-disabled="true"]) {
+  background: #d0e6d7;
+}
+
+.settings-zoom input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  accent-color: #236cce;
+  cursor: pointer;
+}
+
+.settings-zoom :is(input:disabled, button[aria-disabled="true"]) {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.settings-zoom output {
+  min-width: 48px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.settings-switch-row,
+.settings-streamer .streamer-toggle {
+  cursor: pointer;
+}
+
+/* The streamer button is the whole row; its switch is drawn at the end. */
+.settings-streamer {
+  padding: 0;
+}
+
+.settings-streamer .streamer-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-height: 71px;
+  padding: 12px 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+}
+
+/* On, off or hovered, the name keeps its ink; only the switch changes. */
+.settings-panel .settings-streamer .streamer-toggle {
+  color: inherit;
+}
+
+.settings-streamer .streamer-toggle svg {
+  display: none;
+}
+
+.settings-streamer .streamer-toggle span {
+  flex: 1;
+}
+
+.settings-switch,
+.settings-streamer .streamer-toggle::after {
+  flex: none;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  border: 2px solid #5f8790;
+  border-radius: 99px;
+  appearance: none;
+  background:
+    radial-gradient(circle 9px, #fffaf0 94%, #fffaf000) 0 50% / 24px 24px
+    no-repeat #5f8790;
+  cursor: pointer;
+  transition:
+    background-position 140ms ease-out,
+    background-color 140ms ease-out;
+}
+
+.settings-streamer .streamer-toggle::after {
+  content: "";
+  box-sizing: border-box;
+}
+
+.settings-switch:checked,
+.settings-streamer .streamer-toggle[aria-pressed="true"]::after {
+  border-color: #236cce;
+  background-position: 20px 50%;
+  background-color: #236cce;
+}
+
+:root[data-reduced-motion="true"] .settings-tabs button,
+:root[data-reduced-motion="true"] .settings-switch,
+:root[data-reduced-motion="true"] .settings-streamer .streamer-toggle::after {
+  transition: none;
+}
+
+.settings-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px 0 20px;
+}
+
+.settings-actions .pause-action {
+  min-height: 46px;
+  font-size: 15px;
+}
+
+.settings-actions .pause-action[aria-disabled="true"] {
+  opacity: 0.45;
+}
+
+.settings-credits {
+  margin-top: 18px;
+  color: #47666c;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.settings-credits summary {
+  width: fit-content;
+  color: #173b45;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.settings-credits h3 {
+  margin: 14px 0 4px;
+  color: #173b45;
+  font-size: 14px;
+}
+
+.settings-credits p {
+  margin: 0 0 6px;
+}
+
+.settings-credits ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.settings-credits a {
+  color: #1856a7;
+}
+
+.settings-description,
+.settings-shortcuts p {
+  margin: 14px 0 0;
+  color: #47666c;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.settings-shortcuts h3 {
+  margin: 0 0 10px;
+  color: #47666c;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.settings-shortcuts h3 + p {
+  margin: 0 0 12px;
+}
+
+.settings-shortcuts dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.settings-shortcuts dl > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-shortcuts dt {
+  flex: none;
+  padding: 3px 8px;
+  border: 1px solid #b6c9c1;
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.settings-shortcuts dd {
+  margin: 0;
+  color: #47666c;
+}
+
+/* The room rules fill two columns of the page. */
+.pause-rules,
+.settings-panel .pause-debug {
+  padding-top: 10px;
+}
+
+.pause-rules .field-note {
+  margin: 0 0 18px;
+  color: #355e67;
+  font-size: 14px;
+}
+.pause-rules .room-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto auto auto;
+  gap: 16px 32px;
+}
+
+.pause-rules .room-settings-main {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 18px 14px;
+}
+
+.pause-rules :is(.room-setting, .room-setting-choice) {
+  grid-column: 1 / -1;
+}
+
+.pause-rules .room-settings-rules {
+  grid-column: 2;
+  grid-row: 1;
+  margin-top: 0;
+}
+
+.pause-rules .room-settings-rules legend {
+  margin-bottom: 12px;
+  font-size: 18px;
+  font-weight: 750;
+}
+
+.pause-rules .room-settings-toggles {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.pause-rules .room-setting-toggle {
+  min-height: 44px;
+}
+
+.pause-rules .room-setting-toggle input {
+  width: 22px;
+  height: 22px;
+}
+
+.pause-rules .room-settings-fairness {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: start;
+  margin-top: 0;
+  padding-top: 12px;
+}
+
+.pause-rules .room-settings-wins {
+  grid-column: 2;
+  grid-row: 3;
+  margin-top: 0;
+}
+
+@media (forced-colors: active) {
+  .settings-switch {
+    appearance: auto;
+  }
+
+  .settings-segments label[data-selected="true"],
+  .settings-tabs button[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+
+  /* Forced colours drop the drawn knob, so this switch brings its own. */
+  .settings-streamer .streamer-toggle::after {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    background:
+      radial-gradient(circle 9px, ButtonText 94%, transparent) 0 50% / 24px 24px
+      no-repeat Canvas;
+  }
+
+  .settings-streamer .streamer-toggle[aria-pressed="true"]::after {
+    border-color: Highlight;
+    background:
+      radial-gradient(circle 9px, HighlightText 94%, transparent) 20px 50% /
+      24px 24px no-repeat Highlight;
+  }
+}
+
+/* Narrow windows put the categories above the page. */
+@media (max-width: 760px) {
+  .personal-settings {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .settings-rail {
+    gap: 12px;
+    padding: 12px 14px;
+  }
+
+  .settings-tabs {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+
+  .settings-tabs button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    height: 52px;
+    padding: 0 2px;
+    font-size: 12px;
+  }
+
+  .settings-tab-marker {
+    display: none;
+  }
+
+  .settings-tabs button[aria-selected="true"] {
+    background: #236cce;
+  }
+
+  .settings-language {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+  }
+
+  .settings-panel {
+    padding-inline: 18px;
+  }
+
+  .settings-row {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+
+  .settings-segments,
+  .settings-zoom {
+    flex-basis: 100%;
+  }
+
+  .settings-shortcuts dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pause-rules .room-settings {
+    display: block;
+  }
+}
+
+/* A very short window, or a strong browser zoom, scrolls the whole sheet: the
+   categories and the language must never end up out of reach. */
+@media (max-height: 520px) {
+  .pause-dialog[data-page="settings"] .pause-dialog-body {
+    overflow-y: auto;
+  }
+
+  .personal-settings {
+    flex: none;
+  }
+
+  .settings-panel {
+    overflow: visible;
+  }
+}

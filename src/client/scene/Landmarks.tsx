@@ -1,7 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { type BoardRule, getBoard } from "../../shared/board/index.js";
 import {
   getProperty,
@@ -10,8 +9,11 @@ import {
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS, tileName } from "../ui/board-display.js";
+import { bake, type Part } from "./bake.js";
 import { LOT_TOP, tileCenter, tilePoint, type Vec3 } from "./board-layout.js";
 import { canvasTexture, labelTexture, mix } from "./board-textures.js";
+import { palmParts, parasolGeometry } from "./models.js";
+import { useDisposable } from "./use-disposable.js";
 
 // Small original landmarks on the island, championship and world-tour corners;
 // Start is printed flat so nothing tall stands in front of the board. Each
@@ -21,60 +23,6 @@ import { canvasTexture, labelTexture, mix } from "./board-textures.js";
 // runs to the right of the screen and +z toward the viewer. Static parts are
 // baked into a few vertex-coloured meshes, so each landmark costs a handful
 // of draw calls, and they only move while the board's ambient life plays.
-
-export function Palm({
-  position,
-  scale = 1,
-}: {
-  position: [number, number, number];
-  scale?: number;
-}) {
-  return (
-    <group position={position} scale={scale}>
-      <mesh position={[0, 0.34, 0]} rotation={[0, 0, -0.13]} castShadow>
-        <cylinderGeometry args={[0.04, 0.055, 0.7, 6]} />
-        <meshStandardMaterial color="#b88148" />
-      </mesh>
-      {[0, 1, 2, 3, 4].map((leaf) => (
-        <mesh
-          key={leaf}
-          position={[
-            Math.cos(leaf * 1.257) * 0.13 - 0.05,
-            0.7,
-            Math.sin(leaf * 1.257) * 0.13,
-          ]}
-          rotation={[0.3, leaf * 1.257, 0.45]}
-          scale={[0.7, 0.2, 1.7]}
-          castShadow
-        >
-          <sphereGeometry args={[0.2, 5, 4]} />
-          <meshStandardMaterial color={leaf % 2 ? "#4f9a4d" : "#78b84a"} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-export function BeachUmbrella({
-  position,
-  scale = 1,
-}: {
-  position: [number, number, number];
-  scale?: number;
-}) {
-  return (
-    <group position={position} scale={scale}>
-      <mesh position={[0, 0.2, 0]}>
-        <cylinderGeometry args={[0.012, 0.012, 0.4, 5]} />
-        <meshStandardMaterial color="#fffaf0" />
-      </mesh>
-      <mesh position={[0, 0.4, 0]} castShadow>
-        <coneGeometry args={[0.24, 0.1, 8]} />
-        <meshStandardMaterial color="#ef6a55" roughness={0.9} />
-      </mesh>
-    </group>
-  );
-}
 
 /** Ground point on a corner, in the corner's own frame (x along play, z inward). */
 function at(
@@ -87,13 +35,29 @@ function at(
   return [worldX, y, worldZ];
 }
 
+/** Two palms and a parasol on the sand, in one mesh. */
+function islandGeometry() {
+  return bake([
+    ...palmParts(at(8, -0.45, -0.4), 0.95, -0.4),
+    ...palmParts(at(8, -0.12, -0.55), 0.72, 2.5),
+    {
+      geometry: parasolGeometry(),
+      position: at(8, -0.55, -0.02),
+      scale: [0.9, 0.9, 0.9],
+    },
+  ]);
+}
+
 function Island() {
+  const geometry = useDisposable(islandGeometry);
   return (
-    <group>
-      <Palm position={at(8, -0.45, -0.4)} scale={0.95} />
-      <Palm position={at(8, -0.12, -0.55)} scale={0.72} />
-      <BeachUmbrella position={at(8, -0.55, -0.02)} scale={0.9} />
-    </group>
+    <mesh geometry={geometry} castShadow receiveShadow>
+      <meshStandardMaterial
+        vertexColors
+        roughness={0.9}
+        side={THREE.DoubleSide}
+      />
+    </mesh>
   );
 }
 
@@ -121,62 +85,7 @@ const IVORY = "#fbf6ec";
 const CORAL = "#e2574a";
 const GLASS = "#56b4d8";
 
-type Part = {
-  geometry: THREE.BufferGeometry;
-  /** Omitted when the geometry already carries its own colours. */
-  color?: string;
-  position?: Vec3;
-  rotation?: Vec3;
-  scale?: Vec3;
-  /** Replaces position, rotation and scale. */
-  matrix?: THREE.Matrix4;
-};
-
 const composer = new THREE.Object3D();
-const tint = new THREE.Color();
-
-/**
- * Bakes static parts into one vertex-coloured geometry, so a whole landmark
- * body costs one draw call and one shadow pass.
- */
-export function bake(parts: readonly Part[], keep: readonly string[] = []) {
-  const baked = parts.map(
-    ({ geometry, color, position, rotation, scale, matrix }) => {
-      const part = geometry.index ? geometry.toNonIndexed() : geometry;
-      if (part !== geometry) geometry.dispose();
-      for (const name of Object.keys(part.attributes))
-        if (
-          name !== "position" &&
-          name !== "normal" &&
-          name !== "color" &&
-          !keep.includes(name)
-        )
-          part.deleteAttribute(name);
-      if (matrix) part.applyMatrix4(matrix);
-      else {
-        composer.position.set(...(position ?? [0, 0, 0]));
-        const [x, y, z] = rotation ?? [0, 0, 0];
-        composer.rotation.set(x, y, z, "XYZ");
-        composer.scale.set(...(scale ?? [1, 1, 1]));
-        composer.updateMatrix();
-        part.applyMatrix4(composer.matrix);
-      }
-      if (color) {
-        tint.set(color);
-        const count = part.getAttribute("position").count;
-        const colors = new Float32Array(count * 3);
-        for (let vertex = 0; vertex < count; vertex++)
-          tint.toArray(colors, vertex * 3);
-        part.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-      }
-      return part;
-    },
-  );
-  const merged = mergeGeometries(baked);
-  for (const part of baked) part.dispose();
-  if (!merged) throw new Error("Landmark parts could not be baked together.");
-  return merged;
-}
 
 /** A flat outline, extruded downward from y = 0 by `depth`. */
 function slab(points: readonly (readonly [number, number])[], depth: number) {
@@ -267,13 +176,6 @@ function glassMatcap() {
     context.fillRect(-160, -34, 320, 68);
     context.restore();
   });
-}
-
-function useDisposable<T extends { dispose: () => void }>(make: () => T) {
-  // biome-ignore lint/correctness/useExhaustiveDependencies: built once per mount.
-  const value = useMemo(make, []);
-  useEffect(() => () => value.dispose(), [value]);
-  return value;
 }
 
 /** A little deterministic noise, so painted crowds look the same every time. */
@@ -1406,12 +1308,14 @@ export function Landmarks({
   state = null,
   animated = false,
   lowGraphics = false,
+  potato = false,
 }: {
   boardRule?: BoardRule;
   state?: PublicState | null;
   /** Ambient life plays; see `useAmbientMotion`, which keeps frames coming. */
   animated?: boolean;
   lowGraphics?: boolean;
+  potato?: boolean;
 }) {
   const glaze = useDisposable(glassMatcap);
   const host = state?.championshipHost ?? null;
@@ -1419,15 +1323,19 @@ export function Landmarks({
     state && host ? (getProperty(state, host.tile)?.owner ?? null) : null;
   return (
     <group>
-      <Island />
-      <Stadium
-        hosted={host !== null}
-        hostSeat={hostSeat}
-        animated={animated}
-        lowGraphics={lowGraphics}
-        glaze={glaze}
-      />
-      <Airport animated={animated} glaze={glaze} />
+      {!potato && (
+        <>
+          <Island />
+          <Stadium
+            hosted={host !== null}
+            hostSeat={hostSeat}
+            animated={animated}
+            lowGraphics={lowGraphics}
+            glaze={glaze}
+          />
+          <Airport animated={animated} glaze={glaze} />
+        </>
+      )}
       {getBoard(boardRule)
         .filter((tile) => tile.index % 8 === 0 && tile.kind !== "start")
         .map((tile) => (

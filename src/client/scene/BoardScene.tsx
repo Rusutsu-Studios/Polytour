@@ -1,6 +1,13 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import {
@@ -30,6 +37,7 @@ import { clampBoardZoom } from "../board-view.js";
 import type { AnimationContext } from "../director/director.js";
 import { director, useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
+import type { ClientSettings } from "../settings/store.js";
 import {
   money,
   PLAYER_COLORS,
@@ -90,8 +98,19 @@ import {
   shieldTexture,
 } from "./board-textures.js";
 import { Downtown, type DowntownHandle } from "./Downtown.js";
-import { BeachUmbrella, bake, Landmarks } from "./Landmarks.js";
+import { Landmarks } from "./Landmarks.js";
+import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
+import {
+  coinGeometry,
+  LOT_MODELS,
+  lotModels,
+  notesGeometry,
+  parasolGeometry,
+  pawnGeometry,
+  strapGeometry,
+} from "./models.js";
 import { useBoardView } from "./use-board-view.js";
+import { useDisposable } from "./use-disposable.js";
 
 const DEFAULT_BOARD_ROTATION = new THREE.Quaternion();
 type BoardHitTest = (x: number, y: number) => boolean;
@@ -116,7 +135,7 @@ type BoardProps = {
   onBoardHitTest?: (test: BoardHitTest) => void;
   onWebGlAvailableChange?: (available: boolean) => void;
   pan?: BoardPan;
-  lowGraphics?: boolean;
+  graphics?: ClientSettings["graphics"];
   /** Where the roll button sits on screen, in canvas pixels. */
   onRollAnchor?: (point: { x: number; y: number }) => void;
   saleSeat?: Seat;
@@ -500,125 +519,9 @@ type TownsHandle = {
 const GROWTH_STAGGER = 0.16;
 const GROWTH_SPAN = 0.6;
 const growthEase = gsap.parseEase("back.out(2.2)");
-/** Every small house on the lots, at most three on each of the 32 spaces. */
-const HOUSE_CAPACITY = 96;
-
-/** A unit triangular prism, base on y = 0 and centered on z. */
-function prism() {
-  const triangle = new THREE.Shape();
-  triangle.moveTo(-0.5, 0);
-  triangle.lineTo(0.5, 0);
-  triangle.lineTo(0, 1);
-  triangle.closePath();
-  const geometry = new THREE.ExtrudeGeometry(triangle, {
-    depth: 1,
-    bevelEnabled: false,
-    steps: 1,
-  });
-  return geometry.translate(0, 0, -0.5);
-}
-
-/**
- * The one small house of the lots, front door toward local +z. It is baked
- * into two vertex-coloured geometries that share every instance matrix: a
- * fixed body (walls, door, windows, chimney) and a trim (plinth, roof, ridge)
- * whose shades are multiplied by the owner colour. It keeps few, large parts
- * so a full board stays calm.
- */
-function houseGeometry() {
-  const width = 0.23;
-  const depth = 0.26;
-  const wall = 0.185;
-  const rise = 0.12;
-  const eave = 0.02;
-  const thickness = 0.022;
-  const front = depth / 2;
-  const slope = Math.atan2(rise, width / 2);
-  const span = width / 2 + eave;
-  const ridge = wall + rise + Math.cos(slope) * thickness;
-  const chimneyX = 0.058;
-  const chimneyBottom = wall + rise - Math.tan(slope) * chimneyX - 0.01;
-  const chimneyTop = ridge + 0.03;
-  const box = (x: number, y: number, z: number) =>
-    new THREE.BoxGeometry(x, y, z);
-  const glass = "#3d6584";
-  const body = bake([
-    {
-      geometry: box(width, wall, depth),
-      color: "#fffaf4",
-      position: [0, wall / 2, 0],
-    },
-    {
-      geometry: prism(),
-      color: "#fffaf4",
-      position: [0, wall, 0],
-      scale: [width, rise, depth],
-    },
-    // A window and an off-centre door on the front, and two windows like it
-    // on every other wall, so the house reads from any side.
-    ...[-0.055, 0.055].map((x) => ({
-      geometry: box(0.05, 0.056, 0.01),
-      color: glass,
-      position: [x, 0.105, -front - 0.004] as const,
-    })),
-    {
-      geometry: box(0.05, 0.056, 0.01),
-      color: glass,
-      position: [-0.055, 0.105, front + 0.004],
-    },
-    {
-      geometry: box(0.06, 0.1, 0.012),
-      color: "#8b5a3c",
-      position: [0.05, 0.08, front + 0.004],
-    },
-    ...[-1, 1].flatMap((side) =>
-      [-0.07, 0.07].map((z) => ({
-        geometry: box(0.01, 0.056, 0.05),
-        color: glass,
-        position: [side * (width / 2 + 0.004), 0.105, z] as const,
-      })),
-    ),
-    // A stone chimney through the right slope.
-    {
-      geometry: box(0.044, chimneyTop - chimneyBottom, 0.044),
-      color: "#cdbca9",
-      position: [chimneyX, (chimneyTop + chimneyBottom) / 2, -0.05],
-    },
-    {
-      geometry: box(0.056, 0.018, 0.056),
-      color: "#5e5650",
-      position: [chimneyX, chimneyTop, -0.05],
-    },
-  ]);
-  const trim = bake([
-    {
-      geometry: box(width + 0.03, 0.03, depth + 0.03),
-      color: "#c8c8c8",
-      position: [0, 0.015, 0],
-    },
-    // Two roof boards resting on the gable, overhanging every wall.
-    ...[-1, 1].map((side) => ({
-      geometry: box(span / Math.cos(slope), thickness, depth + 0.05),
-      color: "#ffffff",
-      position: [
-        side * (span / 2 + (Math.sin(slope) * thickness) / 2),
-        wall +
-          rise -
-          Math.tan(slope) * (span / 2) +
-          (Math.cos(slope) * thickness) / 2,
-        0,
-      ] as const,
-      rotation: [0, 0, -side * slope] as const,
-    })),
-    // The ridge beam closes the joint between the boards.
-    {
-      geometry: box(0.04, 0.024, depth + 0.056),
-      color: "#b8b8b8",
-      position: [0, ridge - 0.006, 0],
-    },
-  ]);
-  return { body, trim };
-}
+type LotModel = keyof typeof LOT_MODELS;
+/** Where one, two and three houses stand along a lot. */
+const HOUSE_SPOTS = [[0], [-0.2, 0.2], [-0.3, 0, 0.3]] as const;
 
 function Towns({
   state,
@@ -633,222 +536,72 @@ function Towns({
   const board = getBoard(rule);
   const maxLevel =
     boardConfig && economyRule(boardConfig) === "prototype" ? 5 : 4;
-  const walls = useRef<THREE.InstancedMesh>(null);
-  const roofs = useRef<THREE.InstancedMesh>(null);
-  const windows = useRef<THREE.InstancedMesh>(null);
-  const details = useRef<THREE.InstancedMesh>(null);
-  const houseBodies = useRef<THREE.InstancedMesh>(null);
-  const houseTrims = useRef<THREE.InstancedMesh>(null);
+  const batch = useRef<ModelBatchHandle<LotModel> | null>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
-  const color = useMemo(() => new THREE.Color(), []);
-  const roofGeometry = useMemo(prism, []);
-  const house = useMemo(houseGeometry, []);
   const draw = useCallback(
     (view: PublicState | null, growth: Growth | null) => {
-      if (
-        !walls.current ||
-        !roofs.current ||
-        !windows.current ||
-        !details.current ||
-        !houseBodies.current ||
-        !houseTrims.current
-      )
-        return;
-      let count = 0;
-      let windowCount = 0;
-      let detailCount = 0;
-      let houseCount = 0;
+      const models = batch.current;
+      if (!models) return;
+      models.begin();
       for (const tile of board) {
         const resort = tile.kind === "resort";
         if (tile.kind !== "city" && !resort) continue;
-        const growing = growth?.tile === tile.index ? growth : null;
-        let order = 0;
         const property = view ? getProperty(view, tile.index) : null;
         const owner = property?.owner;
-        // A beach never builds: it either stands empty or carries the one
-        // bungalow that says it has been bought.
-        const level = resort
-          ? owner != null || preview
-            ? 1
-            : 0
-          : owner != null
-            ? (property?.level ?? 0)
-            : preview
-              ? 1 + (tile.index % maxLevel)
-              : 0;
-        if (level === 0) {
-          if (owner == null || resort) continue;
-          // Bare land carries a little flag on a stand, so a purchase shows
-          // before any house rises.
-          const rise = growing
-            ? growthEase(
-                THREE.MathUtils.clamp(growing.progress / GROWTH_SPAN, 0, 1),
-              )
-            : 1;
-          if (rise <= 0) continue;
-          const bandZ = buildingBandZ(tile.index);
-          const part = (
-            localX: number,
-            bottom: number,
-            size: [number, number, number],
-            hex: string,
-          ) => {
-            const [x, z] = tilePoint(tile.index, localX, bandZ);
-            dummy.rotation.set(0, tileRotation(tile.index), 0);
-            dummy.position.set(x, LOT_TOP + bottom + size[1] / 2, z);
-            dummy.scale.set(...size);
-            dummy.updateMatrix();
-            details.current?.setMatrixAt(detailCount, dummy.matrix);
-            details.current?.setColorAt(detailCount++, color.set(hex));
-          };
-          const grown = Math.max(0.02, rise);
-          const pole = 0.32 * grown;
-          part(0, 0, [0.24, 0.05, 0.24], "#fffaf4");
-          part(0, 0.05, [0.022, pole, 0.022], "#6d5b4b");
-          part(
-            0.085,
-            0.04 + pole - 0.1 * grown,
-            [0.15, 0.1 * grown, 0.014],
-            PLAYER_COLORS[owner],
-          );
-          continue;
-        }
-        const roofColor =
+        // The lobby preview shows a busy board in the countries' colours.
+        if (owner == null && !preview) continue;
+        const level =
+          owner != null ? (property?.level ?? 0) : 1 + (tile.index % maxLevel);
+        const growing = growth?.tile === tile.index ? growth : null;
+        const trim =
           owner != null
             ? PLAYER_COLORS[owner]
             : tileColor(tile.index, { boardRule: rule });
-        const angle = tileRotation(tile.index);
+        // The door turns toward the camera.
+        const [, faceZ] = visibleFaces(tile.index);
         const bandZ = buildingBandZ(tile.index);
-        const [faceX, faceZ] = visibleFaces(tile.index);
-        // Width and height scales of the crew's next building, or null
-        // before it starts.
-        const stage = (): [number, number] | null => {
-          if (!growing) return [1, 1];
-          const progress = THREE.MathUtils.clamp(
-            (growing.progress - order++ * GROWTH_STAGGER) / GROWTH_SPAN,
-            0,
-            1,
-          );
-          if (progress === 0) return null;
-          // Overshoots, then settles: the building pops out of its plot.
-          return [
-            0.7 + 0.3 * Math.min(1, progress * 1.6),
-            Math.max(0.02, growthEase(progress)),
-          ];
-        };
-        const smallHouse = (plotX: number) => {
-          const scale = stage();
-          if (!scale) return;
+        dummy.rotation.set(
+          0,
+          tileRotation(tile.index) + (faceZ > 0 ? 0 : Math.PI),
+          0,
+        );
+        const place = (kind: LotModel, plotX: number, order = 0) => {
+          let width = 1;
+          let height = 1;
+          if (growing) {
+            const progress = THREE.MathUtils.clamp(
+              (growing.progress - order * GROWTH_STAGGER) / GROWTH_SPAN,
+              0,
+              1,
+            );
+            if (progress === 0) return;
+            // Overshoots, then settles: the building pops out of its plot.
+            width = 0.7 + 0.3 * Math.min(1, progress * 1.6);
+            height = Math.max(0.02, growthEase(progress));
+          }
           const [x, z] = tilePoint(
             tile.index,
             plotX + (growing?.shake ?? 0),
             bandZ,
           );
-          // The door turns toward the camera; the side walls are alike.
-          dummy.rotation.set(0, faceZ > 0 ? angle : angle + Math.PI, 0);
           dummy.position.set(x, LOT_TOP, z);
-          dummy.scale.set(scale[0], scale[1], scale[0]);
+          dummy.scale.set(width, height, width);
           dummy.updateMatrix();
-          houseBodies.current?.setMatrixAt(houseCount, dummy.matrix);
-          houseTrims.current?.setMatrixAt(houseCount, dummy.matrix);
-          houseTrims.current?.setColorAt(houseCount++, color.set(roofColor));
+          models.place(kind, dummy.matrix, trim);
         };
-        const building = (
-          plotX: number,
-          fullWidth: number,
-          fullHeight: number,
-          depth = 0.28,
-          overhang = 0.05,
-          roofHeight = level >= 4 ? 0.13 : 0.12,
-        ) => {
-          const scale = stage();
-          if (!scale) return;
-          const width = fullWidth * scale[0];
-          const height = fullHeight * scale[1];
-          const localX = plotX + (growing?.shake ?? 0);
-          const [x, z] = tilePoint(tile.index, localX, bandZ);
-          const base = LOT_TOP;
-          dummy.rotation.set(0, angle, 0);
-          dummy.position.set(x, base + height / 2, z);
-          dummy.scale.set(width, height, depth);
-          dummy.updateMatrix();
-          walls.current?.setMatrixAt(count, dummy.matrix);
-          walls.current?.setColorAt(count, color.set("#fffaf4"));
-          dummy.position.y = base + height;
-          dummy.scale.set(width + overhang, roofHeight, depth + overhang);
-          dummy.updateMatrix();
-          roofs.current?.setMatrixAt(count, dummy.matrix);
-          roofs.current?.setColorAt(count, color.set(roofColor));
-          count += 1;
-          // An owner-colored footing and windows on the two faces the camera
-          // sees: the roof identifies a house, the height a hotel or landmark.
-          dummy.position.y = base + 0.018;
-          dummy.scale.set(width + 0.03, 0.036, depth + 0.03);
-          dummy.updateMatrix();
-          details.current?.setMatrixAt(detailCount, dummy.matrix);
-          details.current?.setColorAt(detailCount, color.set(roofColor));
-          detailCount += 1;
-          const rows = fullHeight > 0.35 ? 3 : 1;
-          const paneHeight = Math.min(0.07, height * 0.3);
-          for (let row = 0; row < rows; row++) {
-            const y = base + (height * (row + 0.55)) / rows;
-            for (const column of [-1, 1]) {
-              const [windowX, windowZ] = tilePoint(
-                tile.index,
-                localX + column * width * 0.23,
-                bandZ + faceZ * (depth / 2 + 0.004),
-              );
-              dummy.position.set(windowX, y, windowZ);
-              dummy.scale.set(width * 0.2, paneHeight, 0.01);
-              dummy.updateMatrix();
-              windows.current?.setMatrixAt(windowCount++, dummy.matrix);
-            }
-            const [sideX, sideZ] = tilePoint(
-              tile.index,
-              localX + faceX * (width / 2 + 0.004),
-              bandZ,
-            );
-            dummy.position.set(sideX, y, sideZ);
-            dummy.scale.set(0.01, paneHeight, depth * 0.34);
-            dummy.updateMatrix();
-            windows.current?.setMatrixAt(windowCount++, dummy.matrix);
-          }
-        };
-        if (resort) {
-          // A low bungalow under a wide thatch roof, beside the parasol.
-          building(0.2, 0.36, 0.14, 0.26, 0.1, 0.14);
-        } else if (level >= 1 && level <= 3) {
-          const offsets =
-            level === 1 ? [0] : level === 2 ? [-0.2, 0.2] : [-0.3, 0, 0.3];
-          for (const x of offsets) smallHouse(x);
-        } else if (level === 4) {
-          building(0, 0.44, 0.44, 0.32);
-          building(-0.34, 0.14, 0.2);
-          building(0.34, 0.14, 0.2);
-        } else if (level === 5) {
-          building(0, 0.52, 0.6, 0.34);
-          building(-0.36, 0.12, 0.3);
-          building(0.36, 0.12, 0.3);
-        }
+        // A beach never builds: its bungalow says it has been bought.
+        if (resort) place("hut", 0.2);
+        else if (level === 0) place("claim", 0);
+        else if (level === 4) place("hotel", 0);
+        else if (level === 5) place("landmark", 0);
+        else
+          HOUSE_SPOTS[level - 1].forEach((x, order) => {
+            place("house", x, order);
+          });
       }
-      walls.current.count = roofs.current.count = count;
-      windows.current.count = windowCount;
-      details.current.count = detailCount;
-      houseBodies.current.count = houseTrims.current.count = houseCount;
-      for (const object of [
-        walls.current,
-        roofs.current,
-        windows.current,
-        details.current,
-        houseBodies.current,
-        houseTrims.current,
-      ]) {
-        object.instanceMatrix.needsUpdate = true;
-        if (object.instanceColor) object.instanceColor.needsUpdate = true;
-        object.computeBoundingSphere();
-      }
+      models.commit();
     },
-    [preview, dummy, color, board, rule, maxLevel],
+    [preview, dummy, board, rule, maxLevel],
   );
   useEffect(() => {
     handle.current = { draw };
@@ -857,75 +610,44 @@ function Towns({
     };
   }, [handle, draw]);
   useEffect(() => draw(state, null), [state, draw]);
-  useEffect(() => () => roofGeometry.dispose(), [roofGeometry]);
-  useEffect(
-    () => () => {
-      house.body.dispose();
-      house.trim.dispose();
-    },
-    [house],
-  );
-  return (
-    <>
-      <instancedMesh
-        ref={houseBodies}
-        args={[house.body, undefined, HOUSE_CAPACITY]}
-        castShadow
-      >
-        <meshStandardMaterial vertexColors roughness={0.9} />
-      </instancedMesh>
-      <instancedMesh
-        ref={houseTrims}
-        args={[house.trim, undefined, HOUSE_CAPACITY]}
-        castShadow
-      >
-        <meshStandardMaterial vertexColors roughness={0.75} />
-      </instancedMesh>
-      <instancedMesh ref={walls} args={[undefined, undefined, 72]} castShadow>
-        <boxGeometry />
-        <meshStandardMaterial roughness={0.95} />
-      </instancedMesh>
-      <instancedMesh
-        ref={roofs}
-        args={[roofGeometry, undefined, 72]}
-        castShadow
-      >
-        <meshStandardMaterial roughness={0.8} />
-      </instancedMesh>
-      <instancedMesh ref={windows} args={[undefined, undefined, 640]}>
-        <boxGeometry />
-        <meshBasicMaterial color="#35546a" />
-      </instancedMesh>
-      <instancedMesh ref={details} args={[undefined, undefined, 72]} castShadow>
-        <boxGeometry />
-        <meshStandardMaterial roughness={1} />
-      </instancedMesh>
-    </>
-  );
+  return <ModelBatch make={lotModels} capacity={LOT_MODELS} handle={batch} />;
 }
 
 // The parasol keeps its coral canvas on every beach: it says "beach", and the
 // bungalow beside it says who bought it.
 function ResortProps({ boardRule }: { boardRule: BoardRule }) {
+  const parasols = useRef<THREE.InstancedMesh>(null);
+  const geometry = useDisposable(parasolGeometry);
+  const beaches = useMemo(
+    () => getBoard(boardRule).filter((tile) => tile.kind === "resort"),
+    [boardRule],
+  );
+  useEffect(() => {
+    const mesh = parasols.current;
+    if (!mesh) return;
+    const transform = new THREE.Object3D();
+    transform.scale.setScalar(0.8);
+    for (const [index, tile] of beaches.entries()) {
+      const [x, z] = tilePoint(
+        tile.index,
+        -0.28,
+        buildingBandZ(tile.index) + screenTop(tile.index) * 0.04,
+      );
+      transform.position.set(x, LOT_TOP, z);
+      transform.updateMatrix();
+      mesh.setMatrixAt(index, transform.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [beaches]);
   return (
-    <>
-      {getBoard(boardRule)
-        .filter((tile) => tile.kind === "resort")
-        .map((tile) => {
-          const [x, z] = tilePoint(
-            tile.index,
-            -0.28,
-            buildingBandZ(tile.index) + screenTop(tile.index) * 0.04,
-          );
-          return (
-            <BeachUmbrella
-              key={tile.index}
-              position={[x, LOT_TOP, z]}
-              scale={0.8}
-            />
-          );
-        })}
-    </>
+    <instancedMesh
+      ref={parasols}
+      args={[geometry, undefined, beaches.length]}
+      castShadow
+    >
+      <meshStandardMaterial vertexColors roughness={0.9} />
+    </instancedMesh>
   );
 }
 
@@ -1367,7 +1089,11 @@ function Pawn({
   active: boolean;
   groupRef: (group: THREE.Group | null) => void;
 }) {
-  const color = PLAYER_COLORS[seat];
+  const geometry = useMemo(
+    () => pawnGeometry(seat, PLAYER_COLORS[seat]),
+    [seat],
+  );
+  useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <group ref={groupRef} position={pawnPosition(seat, 0)}>
       {active && (
@@ -1376,78 +1102,15 @@ function Pawn({
           <meshBasicMaterial color="#ffcf59" toneMapped={false} />
         </mesh>
       )}
-      <group rotation={[0, Math.PI / 4, 0]} scale={PAWN_SCALE}>
-        <mesh position={[0, 0.005, 0]} castShadow>
-          <cylinderGeometry args={[0.19, 0.2, 0.07, 16]} />
-          <meshStandardMaterial color={color} />
-        </mesh>
-        <mesh position={[0, 0.046, 0]}>
-          <cylinderGeometry args={[0.153, 0.153, 0.019, 16]} />
-          <meshStandardMaterial color="#fffaf0" />
-        </mesh>
-        {[-1, 1].map((side) => (
-          <group key={side}>
-            <mesh position={[side * 0.065, 0.12, 0.025]} castShadow>
-              <boxGeometry args={[0.085, 0.11, 0.12]} />
-              <meshStandardMaterial color="#294758" />
-            </mesh>
-            <mesh
-              position={[side * 0.17, 0.29, 0]}
-              rotation={[0, 0, side * 0.27]}
-              castShadow
-            >
-              <capsuleGeometry args={[0.05, 0.16, 3, 8]} />
-              <meshStandardMaterial color={color} />
-            </mesh>
-            <mesh position={[side * 0.19, 0.19, 0.014]}>
-              <sphereGeometry args={[0.053, 8, 6]} />
-              <meshStandardMaterial color="#f7c88b" />
-            </mesh>
-          </group>
-        ))}
-        <mesh position={[0, 0.28, 0]} castShadow>
-          <capsuleGeometry args={[0.135, 0.13, 4, 10]} />
-          <meshStandardMaterial color={color} roughness={0.75} />
-        </mesh>
-        <mesh position={[0, 0.48, 0]} castShadow>
-          <sphereGeometry args={[0.155, 12, 9]} />
-          <meshStandardMaterial color="#f7c88b" roughness={0.8} />
-        </mesh>
-        {[-1, 1].map((side) => (
-          <mesh key={side} position={[side * 0.054, 0.495, 0.14]}>
-            <sphereGeometry args={[0.018, 6, 5]} />
-            <meshBasicMaterial color="#173b45" />
-          </mesh>
-        ))}
-        <mesh position={[0, 0.443, 0.149]} rotation={[0, 0, Math.PI]}>
-          <torusGeometry args={[0.037, 0.007, 4, 8, Math.PI]} />
-          <meshBasicMaterial color="#944f35" />
-        </mesh>
-        <mesh position={[0, 0.57, 0]} castShadow>
-          {seat === 2 ? (
-            <coneGeometry args={[0.18, 0.24, 4]} />
-          ) : seat === 3 ? (
-            <boxGeometry args={[0.26, 0.11, 0.24]} />
-          ) : (
-            <sphereGeometry
-              args={[0.17, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]}
-            />
-          )}
-          <meshStandardMaterial color={color} roughness={0.6} />
-        </mesh>
-        {seat === 0 && (
-          <mesh position={[0, 0.582, 0.15]}>
-            <boxGeometry args={[0.23, 0.024, 0.14]} />
-            <meshStandardMaterial color={color} />
-          </mesh>
-        )}
-        {seat === 1 && (
-          <mesh position={[0, 0.564, 0.154]}>
-            <boxGeometry args={[0.22, 0.045, 0.025]} />
-            <meshStandardMaterial color="#fffaf0" />
-          </mesh>
-        )}
-      </group>
+      {/* The figurine faces the camera; it is one mesh in its own colours. */}
+      <mesh
+        geometry={geometry}
+        rotation={[0, Math.PI / 4, 0]}
+        scale={PAWN_SCALE}
+        castShadow
+      >
+        <meshStandardMaterial vertexColors roughness={0.65} />
+      </mesh>
     </group>
   );
 }
@@ -1478,75 +1141,103 @@ function cashBundleCount(cash: number) {
   );
 }
 
+/** Bundles of notes and their straps, instanced in step with each other. */
+function CashBundles({
+  notes,
+  straps,
+  capacity,
+  frustumCulled = true,
+}: {
+  notes: RefObject<THREE.InstancedMesh | null>;
+  straps: RefObject<THREE.InstancedMesh | null>;
+  capacity: number;
+  frustumCulled?: boolean;
+}) {
+  const texture = useDisposable(noteTexture);
+  const bundle = useDisposable(notesGeometry);
+  const strap = useDisposable(strapGeometry);
+  return (
+    <>
+      <instancedMesh
+        ref={notes}
+        args={[bundle, undefined, capacity]}
+        frustumCulled={frustumCulled}
+        castShadow
+        receiveShadow
+      >
+        <meshStandardMaterial map={texture} roughness={0.9} />
+      </instancedMesh>
+      <instancedMesh
+        ref={straps}
+        args={[strap, undefined, capacity]}
+        frustumCulled={frustumCulled}
+      >
+        <meshStandardMaterial vertexColors roughness={0.7} />
+      </instancedMesh>
+    </>
+  );
+}
+
 function CashReserves({ state }: { state: PublicState }) {
   const notes = useRef<THREE.InstancedMesh>(null);
-  const faces = useRef<THREE.InstancedMesh>(null);
-  const bands = useRef<THREE.InstancedMesh>(null);
-  const pageEdges = useRef<THREE.InstancedMesh>(null);
+  const straps = useRef<THREE.InstancedMesh>(null);
   const coins = useRef<THREE.InstancedMesh>(null);
   const transform = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
-  const texture = useMemo(noteTexture, []);
+  const coin = useDisposable(coinGeometry);
   const { invalidate } = useThree();
-  useEffect(() => () => texture.dispose(), [texture]);
   useEffect(() => {
     const body = notes.current;
-    const face = faces.current;
-    const band = bands.current;
-    const edges = pageEdges.current;
+    const strap = straps.current;
     const gold = coins.current;
-    if (!body || !face || !band || !edges || !gold) return;
+    if (!body || !strap || !gold) return;
     let count = 0;
     let coinCount = 0;
-    let edgeCount = 0;
     for (const player of state.players) {
       if (player.bankrupt || player.cash <= 0) continue;
       const { rotation } = reserveAnchor(player.seat);
       // This is a capped physical illustration, never an alternate cash counter.
       const bundles = cashBundleCount(player.cash);
       color.set(PLAYER_COLORS[player.seat]);
+      transform.scale.set(1, 1, 1);
       for (let index = 0; index < bundles; index++) {
         const column = index % 2;
         const layer = Math.floor(index / 2);
-        const y = BOARD_BOTTOM + 0.065 + layer * 0.15;
-        transform.position.set(
-          ...reserveSpot(player.seat, 0, (column - 0.5) * 0.56, y),
-        );
-        transform.rotation.set(0, rotation + (layer % 2 ? 0.05 : -0.02), 0);
-        transform.scale.set(1, 1, 1);
-        transform.updateMatrix();
-        body.setMatrixAt(count, transform.matrix);
-        band.setMatrixAt(count, transform.matrix);
-        band.setColorAt(count, color);
-        transform.position.y += 0.061;
-        transform.updateMatrix();
-        face.setMatrixAt(count, transform.matrix);
-        for (const offset of [-0.029, 0.006]) {
-          transform.position.y = y + offset;
-          transform.updateMatrix();
-          edges.setMatrixAt(edgeCount++, transform.matrix);
-        }
-        count += 1;
-      }
-      const goldCount = Math.min(6, Math.ceil(player.cash / 600_000));
-      for (let index = 0; index < goldCount; index++) {
         transform.position.set(
           ...reserveSpot(
             player.seat,
-            0.62,
-            -0.15 + Math.floor(index / 3) * 0.25,
-            BOARD_BOTTOM + 0.035 + (index % 3) * 0.048,
+            0,
+            (column - 0.5) * 0.56,
+            BOARD_BOTTOM + 0.065 + layer * 0.135,
           ),
         );
-        transform.rotation.set(0, 0, 0);
+        transform.rotation.set(0, rotation + (layer % 2 ? 0.05 : -0.02), 0);
+        transform.updateMatrix();
+        body.setMatrixAt(count, transform.matrix);
+        strap.setMatrixAt(count, transform.matrix);
+        strap.setColorAt(count++, color);
+      }
+      const goldCount = Math.min(6, Math.ceil(player.cash / 600_000));
+      for (let index = 0; index < goldCount; index++) {
+        // Coins in a stack never line up exactly.
+        const slip = ((index * 5) % 3) - 1;
+        transform.position.set(
+          ...reserveSpot(
+            player.seat,
+            0.64 + slip * 0.012,
+            -0.15 + Math.floor(index / 3) * 0.27 - slip * 0.01,
+            BOARD_BOTTOM + 0.03 + (index % 3) * 0.045,
+          ),
+        );
+        // The stamped star stands upright for the default camera.
+        transform.rotation.set(0, Math.PI / 4 + slip * 0.25, 0);
         transform.updateMatrix();
         gold.setMatrixAt(coinCount++, transform.matrix);
       }
     }
-    body.count = face.count = band.count = count;
-    edges.count = edgeCount;
+    body.count = strap.count = count;
     gold.count = coinCount;
-    for (const mesh of [body, face, band, edges, gold]) {
+    for (const mesh of [body, strap, gold]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
@@ -1555,44 +1246,13 @@ function CashReserves({ state }: { state: PublicState }) {
   }, [state, transform, color, invalidate]);
   return (
     <group>
-      <instancedMesh
-        ref={notes}
-        args={[undefined, undefined, CASH_BUNDLES_PER_SEAT * 4]}
-        castShadow
-        receiveShadow
-      >
-        <boxGeometry args={[0.94, 0.12, 0.48]} />
-        <meshStandardMaterial color="#dae4bd" roughness={0.85} />
-      </instancedMesh>
-      <instancedMesh
-        ref={faces}
-        args={[undefined, undefined, CASH_BUNDLES_PER_SEAT * 4]}
-      >
-        <boxGeometry args={[0.95, 0.012, 0.49]} />
-        <meshStandardMaterial map={texture} roughness={0.9} />
-      </instancedMesh>
-      <instancedMesh
-        ref={pageEdges}
-        args={[undefined, undefined, CASH_BUNDLES_PER_SEAT * 8]}
-      >
-        <boxGeometry args={[0.948, 0.008, 0.488]} />
-        <meshStandardMaterial color="#8da57d" roughness={0.9} />
-      </instancedMesh>
-      <instancedMesh
-        ref={bands}
-        args={[undefined, undefined, CASH_BUNDLES_PER_SEAT * 4]}
-        castShadow
-      >
-        <boxGeometry args={[0.16, 0.145, 0.51]} />
-        <meshStandardMaterial roughness={0.7} />
-      </instancedMesh>
-      <instancedMesh ref={coins} args={[undefined, undefined, 24]} castShadow>
-        <cylinderGeometry args={[0.115, 0.115, 0.04, 12]} />
-        <meshStandardMaterial
-          color="#ffcf59"
-          metalness={0.3}
-          roughness={0.45}
-        />
+      <CashBundles
+        notes={notes}
+        straps={straps}
+        capacity={CASH_BUNDLES_PER_SEAT * 4}
+      />
+      <instancedMesh ref={coins} args={[coin, undefined, 24]} castShadow>
+        <meshStandardMaterial vertexColors metalness={0.2} roughness={0.45} />
       </instancedMesh>
     </group>
   );
@@ -1699,6 +1359,8 @@ function interfaceZoom() {
 
 function SceneContent(props: BoardProps) {
   const { state, preview, zoom = 1, pan, onRollAnchor, onBoardHitTest } = props;
+  const potato = props.graphics === "potato";
+  const lowGraphics = (props.graphics ?? "high") !== "high";
   const rotation = props.rotation ?? DEFAULT_BOARD_ROTATION;
   const boardConfig = state?.config ?? props.config;
   const rule = boardConfig ? boardRule(boardConfig) : "country";
@@ -1708,7 +1370,7 @@ function SceneContent(props: BoardProps) {
   const ambient = useAmbientMotion({
     state,
     preview,
-    lowGraphics: props.lowGraphics,
+    lowGraphics,
   });
   const pawns = useRef<(THREE.Group | null)[]>([]);
   const dice = useRef<(THREE.Group | null)[]>([]);
@@ -1744,12 +1406,10 @@ function SceneContent(props: BoardProps) {
   const gain = useRef<THREE.Sprite>(null);
   const cashFlight = useRef<THREE.Group>(null);
   const cashNotes = useRef<THREE.InstancedMesh>(null);
-  const cashFaces = useRef<THREE.InstancedMesh>(null);
-  const cashBands = useRef<THREE.InstancedMesh>(null);
+  const cashStraps = useRef<THREE.InstancedMesh>(null);
   const cashTransform = useMemo(() => new THREE.Object3D(), []);
   const cashProgress = useMemo(() => ({ value: 0 }), []);
   const cashColor = useMemo(() => new THREE.Color(), []);
-  const cashTexture = useMemo(noteTexture, []);
   const dieGeometry = useMemo(
     () => new RoundedBoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE, 4, 0.085),
     [],
@@ -1757,12 +1417,11 @@ function SceneContent(props: BoardProps) {
   const rendered = useRef(false);
   useEffect(
     () => () => {
-      cashTexture.dispose();
       dieGeometry.dispose();
       for (const texture of scoreTextures.current.values()) texture.dispose();
       scoreTextures.current.clear();
     },
-    [cashTexture, dieGeometry],
+    [dieGeometry],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: R3F resets the orthographic frustum on DPR changes; restore the board framing.
@@ -1917,6 +1576,31 @@ function SceneContent(props: BoardProps) {
         timeline.play();
       });
     }
+    /** One hop's stretch in the air and squash on landing, inside its budget. */
+    function squashHop(
+      timeline: gsap.core.Timeline,
+      pawn: THREE.Group,
+      at: number,
+      duration: number,
+      landing: number,
+    ) {
+      const pose = (width: number, height: number, from: number, to: number) =>
+        timeline.to(
+          pawn.scale,
+          {
+            x: width,
+            y: height,
+            z: width,
+            duration: (to - from) * duration,
+            ease: "sine.inOut",
+          },
+          at + from * duration,
+        );
+      pose(0.93, 1.12, 0, 0.3);
+      pose(1, 1, 0.3, landing - 0.06);
+      pose(1.12, 0.84, landing - 0.06, landing + 0.06);
+      pose(1, 1, landing + 0.06, Math.min(1, landing + 0.3));
+    }
     /** A "+400K" that floats up from a tile and fades when money is gained there. */
     async function showGain(
       tile: number,
@@ -2029,16 +1713,8 @@ function SceneContent(props: BoardProps) {
     ) {
       const flight = cashFlight.current;
       const notes = cashNotes.current;
-      const faces = cashFaces.current;
-      const bands = cashBands.current;
-      if (
-        !transfer ||
-        transfer.amount <= 0 ||
-        !flight ||
-        !notes ||
-        !faces ||
-        !bands
-      )
+      const straps = cashStraps.current;
+      if (!transfer || transfer.amount <= 0 || !flight || !notes || !straps)
         return true;
       const generation = ++cashEffectGeneration;
       const lot = transfer.tile;
@@ -2058,10 +1734,10 @@ function SceneContent(props: BoardProps) {
       );
       const identity = transfer.to ?? transfer.from;
       cashColor.set(identity === null ? "#ffcf59" : PLAYER_COLORS[identity]);
-      notes.count = faces.count = bands.count = count;
+      notes.count = straps.count = count;
       for (let index = 0; index < count; index++)
-        bands.setColorAt(index, cashColor);
-      if (bands.instanceColor) bands.instanceColor.needsUpdate = true;
+        straps.setColorAt(index, cashColor);
+      if (straps.instanceColor) straps.instanceColor.needsUpdate = true;
       const updateCash = () => {
         for (let index = 0; index < count; index++) {
           const progress = THREE.MathUtils.clamp(
@@ -2083,14 +1759,10 @@ function SceneContent(props: BoardProps) {
           cashTransform.scale.setScalar(0.72 + arc * 0.28);
           cashTransform.updateMatrix();
           notes.setMatrixAt(index, cashTransform.matrix);
-          bands.setMatrixAt(index, cashTransform.matrix);
-          cashTransform.position.y += 0.066 * cashTransform.scale.y;
-          cashTransform.updateMatrix();
-          faces.setMatrixAt(index, cashTransform.matrix);
+          straps.setMatrixAt(index, cashTransform.matrix);
         }
         notes.instanceMatrix.needsUpdate = true;
-        faces.instanceMatrix.needsUpdate = true;
-        bands.instanceMatrix.needsUpdate = true;
+        straps.instanceMatrix.needsUpdate = true;
       };
       cashProgress.value = 0;
       updateCash();
@@ -2282,6 +1954,7 @@ function SceneContent(props: BoardProps) {
                 { y, duration: half, ease: "bounce.out" },
                 half,
               );
+              squashHop(timeline, pawn, 0, half * 2, 0.68);
               timeline.call(paySalary, [], half * 2);
             } else {
               // A board-game walk: one hop per tile, a settle on the last.
@@ -2329,6 +2002,8 @@ function SceneContent(props: BoardProps) {
                   },
                   at + duration * 0.42,
                 );
+                // The last hop's bounce first touches down earlier.
+                squashHop(timeline, pawn, at, duration, last ? 0.63 : 0.9);
               }
             }
           }, context);
@@ -2607,13 +2282,17 @@ function SceneContent(props: BoardProps) {
   }, [gl]);
   return (
     <>
-      <ambientLight intensity={0.95} />
-      <hemisphereLight args={["#eef8ff", "#b3ad92", 0.75]} />
+      <ambientLight intensity={0.85} />
+      {/* The sky leans to the right, so walls away from the sun stay ivory. */}
+      <hemisphereLight
+        args={["#fbf8f4", "#a9a48c", 1.05]}
+        position={[10, 7, 3]}
+      />
       <directionalLight
         position={[-6, 11, 4]}
         intensity={1.45}
         color="#fff4dc"
-        castShadow={!props.lowGraphics}
+        castShadow={!lowGraphics}
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-9}
         shadow-camera-right={9}
@@ -2634,7 +2313,7 @@ function SceneContent(props: BoardProps) {
               ?.setAttribute("data-scene-ready", "true");
           }}
         />
-        {!preview && state && <CashReserves state={state} />}
+        {!potato && !preview && state && <CashReserves state={state} />}
         {!preview &&
           state &&
           KEEP_CARDS.map((card) => (
@@ -2650,7 +2329,7 @@ function SceneContent(props: BoardProps) {
               chosen != null && props.targets.includes(chosen) ? chosen : null
             }
             color={PLAYER_COLORS[props.pickSeat ?? state?.pending?.seat ?? 0]}
-            lowGraphics={props.lowGraphics}
+            lowGraphics={lowGraphics}
           />
         )}
         <Towns
@@ -2659,21 +2338,26 @@ function SceneContent(props: BoardProps) {
           preview={preview}
           handle={towns}
         />
-        <Downtown
-          state={state}
-          config={boardConfig}
-          preview={preview}
-          animated={ambient}
-          handle={downtown}
-        />
-        <ResortProps boardRule={rule} />
+        {!potato && (
+          <>
+            <Downtown
+              state={state}
+              config={boardConfig}
+              preview={preview}
+              animated={ambient}
+              handle={downtown}
+            />
+            <ResortProps boardRule={rule} />
+          </>
+        )}
         <FestivalMarkers state={state} />
         {!preview && <ShieldMarkers state={state} />}
         <Landmarks
           boardRule={rule}
           state={state}
           animated={ambient}
-          lowGraphics={props.lowGraphics}
+          lowGraphics={lowGraphics}
+          potato={potato}
         />
         {(state && !preview
           ? state.players.map((player) => player.seat)
@@ -2745,31 +2429,12 @@ function SceneContent(props: BoardProps) {
           <meshBasicMaterial color="#ffcf59" toneMapped={false} />
         </instancedMesh>
         <group ref={cashFlight} visible={false}>
-          <instancedMesh
-            ref={cashNotes}
-            args={[undefined, undefined, CASH_TRANSFER_BUNDLES]}
+          <CashBundles
+            notes={cashNotes}
+            straps={cashStraps}
+            capacity={CASH_TRANSFER_BUNDLES}
             frustumCulled={false}
-            castShadow
-          >
-            <boxGeometry args={[0.94, 0.12, 0.48]} />
-            <meshStandardMaterial color="#dae4bd" roughness={0.85} />
-          </instancedMesh>
-          <instancedMesh
-            ref={cashFaces}
-            args={[undefined, undefined, CASH_TRANSFER_BUNDLES]}
-            frustumCulled={false}
-          >
-            <boxGeometry args={[0.95, 0.012, 0.49]} />
-            <meshStandardMaterial map={cashTexture} roughness={0.9} />
-          </instancedMesh>
-          <instancedMesh
-            ref={cashBands}
-            args={[undefined, undefined, CASH_TRANSFER_BUNDLES]}
-            frustumCulled={false}
-          >
-            <boxGeometry args={[0.16, 0.145, 0.51]} />
-            <meshStandardMaterial roughness={0.7} />
-          </instancedMesh>
+          />
         </group>
         <FrameMonitor />
       </group>
@@ -2868,6 +2533,8 @@ function SaleLabels({
 }
 
 export default function BoardScene(props: BoardProps) {
+  const graphics = props.graphics ?? "high";
+  const lowGraphics = graphics !== "high";
   const { t } = useLocale();
   const { reducedMotion } = useDirector();
   const config = props.state?.config ?? props.config;
@@ -2956,16 +2623,17 @@ export default function BoardScene(props: BoardProps) {
       )}
       data-board-rule={config ? boardRule(config) : "country"}
       data-scene-ready="false"
-      data-low-graphics={Boolean(props.lowGraphics)}
+      data-low-graphics={lowGraphics}
+      data-graphics-quality={graphics}
       data-sale-active={
         !props.preview && saleTargets(props.state, props.saleSeat).length > 0
       }
     >
       <Canvas
         orthographic
-        shadows={props.lowGraphics ? false : { type: THREE.PCFShadowMap }}
+        shadows={lowGraphics ? false : { type: THREE.PCFShadowMap }}
         frameloop="demand"
-        dpr={props.lowGraphics ? 1 : [1, 1.5]}
+        dpr={graphics === "potato" ? 0.75 : lowGraphics ? 1 : [1, 1.5]}
         camera={{ position: [...CAMERA_OFFSET], near: 0.1, far: 100, zoom: 1 }}
         gl={{
           antialias: true,

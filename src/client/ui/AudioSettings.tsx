@@ -49,33 +49,37 @@ export default function AudioSettings() {
     },
   ] as const;
   return (
-    <div className="settings-audio">
-      <label className="pause-view-lock">
+    <>
+      <label className="settings-row settings-switch-row">
+        {t("Couper le son", "Mute sound")}
         <input
           type="checkbox"
+          className="settings-switch"
           checked={muted}
           onChange={(event) => updateSettings({ muted: event.target.checked })}
         />
-        {t("Couper le son", "Mute sound")}
       </label>
       {sliders.map(({ key, label, value }) => (
-        <div className="settings-volume" key={key}>
+        <div className="settings-row" key={key}>
           <label htmlFor={`${id}-${key}`}>{label}</label>
-          <input
-            id={`${id}-${key}`}
-            type="range"
-            className="pause-zoom-slider"
-            min={0}
-            max={1}
-            step={STEP}
-            value={value}
-            disabled={muted}
-            aria-valuetext={`${Math.round(value * 100)} %`}
-            onChange={(event) =>
-              updateSettings({ [key]: Number(event.target.value) })
-            }
-          />
-          <output htmlFor={`${id}-${key}`}>{Math.round(value * 100)} %</output>
+          <div className="settings-zoom">
+            <input
+              id={`${id}-${key}`}
+              type="range"
+              min={0}
+              max={1}
+              step={STEP}
+              value={value}
+              disabled={muted}
+              aria-valuetext={`${Math.round(value * 100)} %`}
+              onChange={(event) =>
+                updateSettings({ [key]: Number(event.target.value) })
+              }
+            />
+            <output htmlFor={`${id}-${key}`}>
+              {Math.round(value * 100)} %
+            </output>
+          </div>
         </div>
       ))}
       <details className="settings-credits">
@@ -90,7 +94,7 @@ export default function AudioSettings() {
             Creative Commons: By Attribution 4.0
           </a>
           {t(
-            ". Morceaux adaptés : volume égalisé et fichiers recompressés.",
+            ". Morceaux adaptés\u00a0: volume égalisé et fichiers recompressés.",
             ". Pieces adapted: volume evened out and files compressed again.",
           )}
         </p>
@@ -105,6 +109,6 @@ export default function AudioSettings() {
         </p>
         <CreditList credits={BUILT_SOUNDS.map((sound) => SOUNDS[sound])} />
       </details>
-    </div>
+    </>
   );
 }
