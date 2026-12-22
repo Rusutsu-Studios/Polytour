@@ -9,7 +9,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { ECONOMY, getBoard, type PawnId } from "../shared/board/index.js";
+import {
+  CHANCE_AMOUNTS,
+  ECONOMY,
+  getBoard,
+  type PawnId,
+} from "../shared/board/index.js";
 import type {
   GameConfig,
   GameEvent,
@@ -24,6 +29,7 @@ import {
   getProperty,
   legalActions,
   netWorth,
+  powerCutLaps,
   propertyRefund,
   propertyRent,
   resortFestivals,
@@ -438,6 +444,20 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           )}
         </>,
       );
+    case "DecisionOpened":
+      // Doubles and the Roll Again card already have their own line.
+      return event.pending.kind === "roll" && event.pending.again === "start"
+        ? entry(
+            "dice",
+            <>
+              {name(event.pending.seat)}{" "}
+              {t(
+                "s’arrête sur le départ et rejoue",
+                "lands on Start and rolls again",
+              )}
+            </>,
+          )
+        : null;
     case "PropertyBought":
       return entry(
         "buy",
@@ -885,6 +905,11 @@ function Help({
               "Deux dés vous déplacent. Un double vous offre un nouveau lancer si cette option est activée ; trois doubles vous envoient sur l’île.",
               "Move using two dice. Doubles grant another roll when that rule is enabled; three doubles send you to the island.",
             )}
+            {config.startExtraRoll === true &&
+              t(
+                " S’arrêter sur le départ vous fait aussi rejouer.",
+                " Landing on Start also lets you roll again.",
+              )}
           </span>
         </li>
         <li>
@@ -894,6 +919,11 @@ function Help({
               "Choisissez un terrain ou un bâtiment. Vos visiteurs paient le loyer ; les collections de villes, les festivals et le championnat l’augmentent.",
               "Choose land or a building. Other players pay rent when they land there; complete city groups, festivals and the championship increase the rent.",
             )}
+            {config.hotelsAllowed === false &&
+              t(
+                " Cette salle se joue sans hôtels : trois maisons au plus par ville.",
+                " This room plays without Hotels: three houses at most per city.",
+              )}
           </span>
         </li>
         <li>
@@ -2297,6 +2327,10 @@ function App() {
     startLandingBonus: room.lobby
       ? room.lobby.startLandingBonus === true
       : true,
+    startExtraRoll: room.lobby ? room.lobby.startExtraRoll === true : true,
+    powerCutLaps: room.lobby
+      ? powerCutLaps(room.lobby)
+      : CHANCE_AMOUNTS.powerCutLaps,
   };
   const you = room.you?.seat ?? null;
   const leader = you !== null && you === room.lobby?.hostSeat;

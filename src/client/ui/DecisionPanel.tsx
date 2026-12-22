@@ -1,11 +1,7 @@
 import { motion } from "motion/react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-  CHANCE_AMOUNTS,
-  getBoard,
-  ruleEconomy,
-} from "../../shared/board/index.js";
+import { getBoard, ruleEconomy } from "../../shared/board/index.js";
 import type { BuildLevel } from "../../shared/board/types.js";
 import {
   type Action,
@@ -14,12 +10,15 @@ import {
   buyoutPriceAt,
   cashRankedOpponent,
   championshipCost,
+  cityTopLevel,
+  type ExtraRollReason,
   economyRule,
   getProperty,
   legalActions,
   maxBuildLevel,
   nextChampionship,
   type PublicState,
+  powerCutLaps,
   previewPropertyRent,
   propertyRefund,
   propertyRent,
@@ -131,15 +130,25 @@ function cardTargetCopy(
         `Choose your city to gain a level, paid for by ${opponent(true)}.`,
       );
     case "Power Cut":
-      return t(
-        `Choisissez la ville adverse privée de loyer pendant ${CHANCE_AMOUNTS.powerCutLaps} tours de son propriétaire.`,
-        `Choose the opponent’s city that earns no rent for its owner’s next ${CHANCE_AMOUNTS.powerCutLaps} laps.`,
-      );
+      return powerCutLaps(state.config) === 1
+        ? t(
+            "Choisissez la ville adverse privée de loyer pendant un tour de son propriétaire.",
+            "Choose the opponent’s city that earns no rent for its owner’s next lap.",
+          )
+        : t(
+            `Choisissez la ville adverse privée de loyer pendant ${powerCutLaps(state.config)} tours de son propriétaire.`,
+            `Choose the opponent’s city that earns no rent for its owner’s next ${powerCutLaps(state.config)} laps.`,
+          );
     case "Forced Sale":
-      return t(
-        "Choisissez la propriété adverse à vendre. Son propriétaire est remboursé ; un hôtel perd seulement un niveau.",
-        "Choose the opponent’s property to sell. Its owner is refunded; a Hotel only loses one level.",
-      );
+      return state.config.hotelsAllowed === false
+        ? t(
+            "Choisissez la propriété adverse à vendre. Son propriétaire est remboursé.",
+            "Choose the opponent’s property to sell. Its owner is refunded.",
+          )
+        : t(
+            "Choisissez la propriété adverse à vendre. Son propriétaire est remboursé ; un hôtel perd seulement un niveau.",
+            "Choose the opponent’s property to sell. Its owner is refunded; a Hotel only loses one level.",
+          );
     case "Shield":
       return t(
         "Choisissez la propriété que le bouclier protégera de la prochaine attaque.",
@@ -161,6 +170,23 @@ function cardTargetCopy(
 function decisionCopy(kind: keyof typeof COPY): readonly [string, string] {
   const [frTitle, frDescription, enTitle, enDescription] = COPY[kind];
   return [t(frTitle, enTitle), t(frDescription, enDescription)];
+}
+/** Why the same player rolls once more, said right where they roll. */
+function rollAgainCopy(reason: ExtraRollReason): string {
+  switch (reason) {
+    case "double":
+      return t("Double : vous rejouez !", "Doubles: roll again!");
+    case "start":
+      return t(
+        "Arrêt sur le départ : vous rejouez !",
+        "You landed on Start: roll again!",
+      );
+    case "card":
+      return t(
+        "Votre carte : un lancer de plus !",
+        "Your card: one more roll!",
+      );
+  }
 }
 /**
  * A forced sale whose debt is already covered: the seller carries on by
@@ -529,8 +555,8 @@ export default function DecisionPanel({
       pending?.kind === "rent-card")
       ? active.cash + (refund ?? salary - cost)
       : null;
-  // Every level up to the hotel is shown; the ones this player cannot take
-  // now stay visible but locked, so the hotel reads as "not yet".
+  // Every level the room allows, up to the hotel, is shown; the ones this
+  // player cannot take now stay visible but locked, so they read as "not yet".
   const constructionKind = pending?.kind === "buy" ? "Buy" : ("Build" as const);
   // The same cap legalActions applies; levels within it lack only cash.
   const ruleCap =
@@ -548,10 +574,7 @@ export default function DecisionPanel({
       pending.kind === "buy"
         ? 0
         : (getProperty(state, pending.tile)?.level ?? 0) + 1;
-    const last = Math.min(
-      ruleEconomy(economyRule(state.config)).topLevel,
-      Math.max(4, ruleCap),
-    );
+    const last = Math.min(cityTopLevel(state.config), Math.max(4, ruleCap));
     for (let level = first; level <= last; level++) {
       const legal = constructions.find((action) => action.level === level);
       levelSteps.push({
@@ -671,7 +694,9 @@ export default function DecisionPanel({
                     `Not enough cash to build: you are ${money(shortfall.missing)} short.`,
                   ),
                 ]
-              : decisionCopy(pending?.kind ?? "roll");
+              : pending?.kind === "roll" && pending.again
+                ? [rollAgainCopy(pending.again), ""]
+                : decisionCopy(pending?.kind ?? "roll");
   const bankruptcy =
     selectedAction?.type === "Decline" &&
     pending?.kind === "sell" &&
@@ -1143,6 +1168,11 @@ export default function DecisionPanel({
       <section
         className="decision-panel decision-compact"
         data-kind={pending?.kind ?? "roll"}
+        data-again={
+          ownTurn && !busy && !rngBusy && pending?.kind === "roll"
+            ? pending.again
+            : undefined
+        }
         data-own={ownTurn}
         data-busy={busy || rngBusy}
         aria-labelledby="decision-heading"
