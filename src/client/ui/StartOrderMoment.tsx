@@ -25,7 +25,6 @@ export default function StartOrderMoment() {
   const { busy } = useDirector();
   const [moment, setMoment] = useState<StartMoment | null>(null);
   const [settled, setSettled] = useState(false);
-  const finish = useRef<() => void>(() => {});
   const dialog = useRef<HTMLDialogElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const needsFocus = useRef(false);
@@ -42,7 +41,6 @@ export default function StartOrderMoment() {
       resolve = undefined;
       done?.();
     };
-    finish.current = complete;
     return director.registerPresenter({
       animate(event, context) {
         if (
@@ -120,13 +118,13 @@ export default function StartOrderMoment() {
       data-revealed={settled}
       data-reduced-motion={reducedMotion}
       aria-labelledby="start-order-title"
+      // The server waits for the whole wheel, so closing it early on one screen
+      // would leave that player waiting. onCancel covers browsers without closedby.
+      closedby="none"
       onKeyDown={(event) => {
         if (event.key === "Escape") event.stopPropagation();
       }}
-      onCancel={(event) => {
-        event.preventDefault();
-        finish.current();
-      }}
+      onCancel={(event) => event.preventDefault()}
     >
       <article className="start-order-moment">
         <h2 id="start-order-title">{t("Qui commence ?", "Who starts?")}</h2>
@@ -142,7 +140,8 @@ export default function StartOrderMoment() {
               animate={{ rotate: reducedMotion ? angle : 1440 + angle }}
               transition={{
                 duration: reducedMotion ? 0 : spinDuration / 1000,
-                ease: [0.16, 1, 0.3, 1],
+                // Moves visibly until the end, so the name appears as it stops.
+                ease: [0.33, 1, 0.68, 1],
               }}
               onAnimationComplete={() => setSettled(true)}
             />
@@ -199,13 +198,6 @@ export default function StartOrderMoment() {
             </li>
           ))}
         </ol>
-        <button
-          type="button"
-          className="button blue start-order-continue"
-          onClick={() => finish.current()}
-        >
-          {t("Commencer", "Start playing")}
-        </button>
       </article>
     </dialog>,
     document.body,

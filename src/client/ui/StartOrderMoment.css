@@ -14,6 +14,10 @@
 .start-order-dialog::backdrop {
   background: rgb(18 48 64 / 42%);
 }
+/* Nothing inside takes focus, so the browser focuses the window itself. */
+.start-order-dialog:focus-visible {
+  outline: none;
+}
 .start-order-moment {
   padding: 24px;
   text-align: center;
@@ -163,19 +167,8 @@
   height: 22px;
   font-size: 12px;
 }
-.start-order-continue {
-  min-width: 180px;
-  justify-content: center;
-  color: #fffaf0;
-  background: #236cce;
-  box-shadow: 0 4px 0 #194d99;
-}
-.start-order-continue:hover:not(:disabled) {
-  background: #195dab;
-}
-.start-order-continue:focus-visible {
-  outline: 3px solid #203c42;
-  outline-offset: 4px;
+.start-order-moment > .start-order-sequence {
+  margin-bottom: 0;
 }
 @media (max-height: 760px) {
   .start-order-moment {

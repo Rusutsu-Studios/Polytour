@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { DECISION_TIMING } from "../src/shared/board/index.js";
 import { applyEvent, type PublicState } from "../src/shared/engine/index.js";
 import type {
   RoomCredentials,
@@ -99,6 +100,8 @@ for (const size of SIZES) {
         .click();
       const dialog = page.locator(".start-order-dialog[open]");
       await expect(dialog).toBeVisible();
+      // The wheel closes by itself: nothing on it can leave a player waiting.
+      await expect(dialog.getByRole("button")).toHaveCount(0);
       await expect.poll(() => observed.created()).not.toBeNull();
       const state = observed.created();
       if (!state) throw new Error("Expected authoritative GameCreated");
@@ -126,8 +129,7 @@ for (const size of SIZES) {
           .locator(".start-order-player .start-order-number")
           .all())
           await expect(badge).toHaveText("");
-        // Selection lasts a second longer; badges stay blank while it spins.
-        await page.clock.runFor(3000);
+        await page.clock.runFor(DECISION_TIMING.startSpinAnimation - 600);
         await expect(dialog).toHaveAttribute("data-revealed", "false");
         await page.screenshot({
           path: `.local/verification/start-order-${size.width}-fr-spinning.png`,
@@ -168,21 +170,22 @@ for (const size of SIZES) {
       await page.screenshot({
         path: `.local/verification/start-order-${size.width}-${english ? "en-reduced" : "fr"}.png`,
       });
-      if (size.players === 4 && !reducedMotion) {
-        // Hold the revealed result past the old timeout, then finish at seven seconds.
-        await page.clock.runFor(3000);
-        await expect(dialog).toBeVisible();
-        await expect(dialog).toHaveAttribute("data-revealed", "true");
-        await expect(dialog.locator(".start-order-sequence")).toBeVisible();
-        await expect(dialog.locator(".start-order-result")).toContainText(
-          NAMES[state.activeSeat],
-        );
-        await expect(page.locator(".roll-button")).not.toBeVisible();
-        await page.clock.runFor(200);
-      } else {
-        // Native keyboard dismissal finishes the Director moment and returns focus.
-        await page.keyboard.press("Escape");
-      }
+      // Escape does not skip it either. Chrome lets a page refuse only the first
+      // press in a row, so press twice.
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      const elapsed = reducedMotion
+        ? 0
+        : DECISION_TIMING.startSpinAnimation + 300;
+      await page.clock.runFor(DECISION_TIMING.startAnimation - elapsed - 100);
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toHaveAttribute("data-revealed", "true");
+      await expect(dialog.locator(".start-order-sequence")).toBeVisible();
+      await expect(dialog.locator(".start-order-result")).toContainText(
+        NAMES[state.activeSeat],
+      );
+      await expect(page.locator(".roll-button")).not.toBeVisible();
+      await page.clock.runFor(200);
       await expect(dialog).toHaveCount(0);
       const roll = page.getByRole("button", {
         name: english ? "Roll the dice" : "Lancer les dés",
