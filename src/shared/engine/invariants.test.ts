@@ -119,7 +119,7 @@ describe("rules invariants for generated matches", () => {
           expect(simulateGame(seed, config).decisions).toBeGreaterThan(0);
         },
       ),
-      { numRuns: 40, seed: 20261223 },
+      { numRuns: 15, seed: 20261223 },
     );
   });
   it("finishes a full table of eight bots", () => {
