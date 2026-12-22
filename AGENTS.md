@@ -93,6 +93,7 @@ src/
 public/assets # Compressed glTF, KTX2 textures, audio, fonts
 tools/sim/    # Headless bot-vs-bot simulator for balancing
 tools/audio/  # Builds public/assets/audio: same loudness, Opus, credits
+tools/hotels/ # Draws city Hotels into a PNG in .local/hotels, with their figures
 tools/ci/     # CI checks: bundle budgets, wrangler.jsonc guard (run with Node, no build step)
 e2e/          # Playwright tests against the production build
 test/         # Worker/DO integration tests (workerd)

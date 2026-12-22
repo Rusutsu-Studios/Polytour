@@ -1,0 +1,107 @@
+import { useCallback, useRef } from "react";
+import * as THREE from "three";
+import { HOTEL_CITIES, type HotelCity } from "./cities.js";
+import { HOTELS } from "./index.js";
+import { HOTEL_LIMITS } from "./plinth.js";
+
+const CITIES = Object.keys(HOTEL_CITIES).length;
+/** Room for a body and a trim in every city, whatever the match builds. */
+export const HOTEL_BATCH_SIZE: [instances: number, vertices: number] = [
+  CITIES * 2,
+  CITIES * HOTEL_LIMITS.triangles * 3,
+];
+
+export type HotelBatchHandle = {
+  /** Hides every Hotel; `commit` shows what was placed since. */
+  begin: () => void;
+  /** Each city has one lot, so placing its Hotel again moves it. */
+  place: (city: HotelCity, matrix: THREE.Matrix4, owner: string) => void;
+  commit: () => void;
+};
+
+/**
+ * Fills one batched mesh with the Hotels in use. A city's model is built the
+ * first time its Hotel stands on the board; from then on, only its matrix,
+ * colour and visibility change.
+ */
+export function hotelBatch(mesh: THREE.BatchedMesh): HotelBatchHandle {
+  type Instances = { readonly body: number; readonly trim: number };
+  const built = new Map<HotelCity, Instances>();
+  const color = new THREE.Color();
+  let standing = false;
+  const add = (geometry: THREE.BufferGeometry) => {
+    const instance = mesh.addInstance(mesh.addGeometry(geometry));
+    // The batch keeps its own copy.
+    geometry.dispose();
+    // Colouring at once, before any draw, keeps the shader from being compiled
+    // a second time.
+    mesh.setColorAt(instance, color.set("#ffffff"));
+    return instance;
+  };
+  const build = (city: HotelCity): Instances => {
+    const { body, trim } = HOTELS[city]();
+    const instances = { body: add(body), trim: add(trim) };
+    built.set(city, instances);
+    return instances;
+  };
+  // An empty batch has no attributes to draw.
+  mesh.visible = false;
+  return {
+    begin: () => {
+      standing = false;
+      for (const { body, trim } of built.values()) {
+        mesh.setVisibleAt(body, false);
+        mesh.setVisibleAt(trim, false);
+      }
+    },
+    place: (city, matrix, owner) => {
+      const { body, trim } = built.get(city) ?? build(city);
+      for (const instance of [body, trim]) {
+        mesh.setMatrixAt(instance, matrix);
+        mesh.setVisibleAt(instance, true);
+      }
+      mesh.setColorAt(trim, color.set(owner));
+      standing = true;
+    },
+    commit: () => {
+      mesh.visible = standing;
+    },
+  };
+}
+
+/**
+ * The Hotels of all cities in one draw call, plus one for their shadows. Culling
+ * and sorting each building would cost more than drawing the few there are.
+ */
+export function HotelBatch({
+  handle,
+}: {
+  handle: { current: HotelBatchHandle | null };
+}) {
+  // What a mesh already holds belongs to that mesh: React may detach and attach
+  // the same one again, while a new mount brings an empty one.
+  const batch = useRef<{
+    mesh: THREE.BatchedMesh;
+    handle: HotelBatchHandle;
+  } | null>(null);
+  const attach = useCallback(
+    (mesh: THREE.BatchedMesh | null) => {
+      if (mesh && batch.current?.mesh !== mesh)
+        batch.current = { mesh, handle: hotelBatch(mesh) };
+      handle.current = mesh && batch.current ? batch.current.handle : null;
+    },
+    [handle],
+  );
+  return (
+    <batchedMesh
+      ref={attach}
+      args={HOTEL_BATCH_SIZE}
+      castShadow
+      frustumCulled={false}
+      perObjectFrustumCulled={false}
+      sortObjects={false}
+    >
+      <meshStandardMaterial vertexColors roughness={0.85} />
+    </batchedMesh>
+  );
+}
