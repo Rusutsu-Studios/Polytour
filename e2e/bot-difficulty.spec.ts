@@ -273,7 +273,9 @@ for (const locale of ["fr", "en"] as const) {
       page.getByRole("button", { name: words.start }).click(),
     );
     await expect.poll(() => room.state()?.config.botDifficulty).toBe("hard");
-    await expect(page.locator(".player-name-row > span")).toContainText([
+    await expect(
+      page.locator(".player-name-row > :is(span, button)"),
+    ).toContainText([
       locale === "fr" ? "Vous" : "You",
       `Bot · ${words.medium}`,
       `Bot · ${words.hard}`,
@@ -318,7 +320,9 @@ for (const locale of ["fr", "en"] as const) {
       });
     }
     await page.reload();
-    await expect(page.locator(".player-name-row > span")).toContainText([
+    await expect(
+      page.locator(".player-name-row > :is(span, button)"),
+    ).toContainText([
       locale === "fr" ? "Vous" : "You",
       `Bot · ${words.medium}`,
       `Bot · ${words.hard}`,

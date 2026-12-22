@@ -64,3 +64,15 @@ prompts, seeds and edit chain are in `tools/art/notice-recipe.json`.
 - Run the tools with ComfyUI's bundled Python (it has Pillow, NumPy and
   SciPy). `find-sign.py image.png` measures the blank sign; its
   stage centre and width go in `SIGNS` in `src/client/ui/Notice.tsx`.
+
+Only seats 0 to 3 have painted scenes. For seats 4 to 7 the game lays the player's
+colour over the royal blue scenes: `tint-buy.webp`, `tint-buyer.webp` and
+`tint-owner.webp` hold just the clothes, in grey, and an SVG `feColorMatrix`
+colours them (`castScene` and `tintMatrix` in `Notice.tsx`).
+`node tools/art/clothes-layer.mjs out.webp source.webp other.webp...` makes such a
+layer from the pixels that differ between two colours of one scene; `--blue` finds
+the clothes in a single image instead, so a new scene needs only one picture with
+the blazer as its only royal blue object.
+
+The bankruptcy notice reuses the `buy` scene with 0 on its sign until it has a
+picture of its own.

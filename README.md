@@ -16,7 +16,7 @@
   <sub><i>Screenshot might not be up to date.</i></sub>
 </p>
 
-A multiplayer property-strategy board game for PC browsers. Two to four players travel from
+A multiplayer property-strategy board game for PC browsers. Two to eight players travel from
 French cities to Tokyo, buy land, build, pay rent and compete for collections on an
 original Three.js toy board. Cloudflare Workers and one SQLite Durable Object per
 room own the rules, persistence and WebSockets.
@@ -24,9 +24,11 @@ room own the rules, persistence and WebSockets.
 **Status:** first playable prototype. Play opens a private lobby with three server
 bots; friends who enter its code take the bots' places, and a player sitting next to
 you can join on the same PC. The room's creator leads it: they add or remove bots,
-start the match, can lock the room so newcomers wait for approval, hand a bot's place
-to someone who arrived mid-game, bring everyone back to the lobby for another game,
-and pass the leader role on. A match starts with two to four players. The default preset is
+start the match, can lock the room so newcomers wait for approval, bring everyone
+back to the lobby for another game, and pass the leader role on. A friend who arrives
+during a match picks the bot they want to replace; the leader accepts, or seats
+someone beside them on the same PC. Everyone chooses a pawn in the lobby. A match
+starts with two to eight players. The default preset is
 2 M starting cash, 400 k per lap, three festivals, line/triple collection wins and
 a two-hour maximum. Room settings can be adjusted before starting.
 
@@ -40,8 +42,8 @@ Return to your own three-house city after a completed lap to build its hotel.
 The direct-hotel custom option is an explicit exception. Existing rooms preserve
 their earlier construction rule; create a fresh room to try the new progression.
 
-The current visual target is a viewport-filling isometric board with four compact
-player HUDs at its corners, a contextual action area and discreet menus. Play with
+The current visual target is a viewport-filling isometric board with compact
+player HUDs at its corners (two per corner from five players on), a contextual action area and discreet menus. Play with
 a mouse and keyboard. The minimum desktop target is 1280×720; the main review
 sizes are 1440×900 and 1920×1080. Journal, dice information, instructions and tile details
 open on demand. Mobile is best effort and is not required for this checkpoint.

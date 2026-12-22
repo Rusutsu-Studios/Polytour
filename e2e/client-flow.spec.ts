@@ -2230,7 +2230,7 @@ test("the room leader seats a local player, admits a friend, hands over during p
   );
   const local = page.locator(".lobby-seat[data-local]");
   await expect(local).toContainText("Bea");
-  await expect(local).toContainText("Sur votre PC");
+  await expect(local).toContainText("Ce PC");
   await hostCommand("lock", () =>
     page.getByLabel(/Verrouiller la salle/).check(),
   );

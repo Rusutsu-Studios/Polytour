@@ -1,15 +1,18 @@
 # Game design (new-room rules v0.4; v0.2–v0.3 saved rooms retained)
 
-Polytour is a fast, aggressive property game for two to four players. A room has
-four seats; its leader can seat server bots in empty places, and two people can
-share one screen. A player who takes over a bot mid-match inherits that seat's
-cash, cities, cards and turn (`PlayerControlChanged`); nothing else changes. Compared to classic
+Polytour is a fast, aggressive property game for two to eight players. A room has
+eight seats (four in rooms opened before rules version 15); its leader can seat
+server bots in empty places, and several people can share one screen. A player who
+takes over a bot mid-match inherits that seat's cash, cities, cards and turn
+(`PlayerControlChanged`); nothing else changes, except that a decision the bot was
+making starts its clock again. The board, the prices and the limits are the same at
+every table size. Compared to classic
 Monopoly: a smaller board (32 tiles), bigger rents, **buyouts** (you can take an
 opponent's city), several **instant-win monopolies**, and a round limit so a match
 has a configurable duration. The user's default is a two-hour maximum; instant
 wins and bankruptcies can end a match earlier.
 
-New rooms (rules version 14, `economyRule: "reference"`) follow the reference
+New rooms (rules version 15, `economyRule: "reference"`) follow the reference
 game's economy: its rent grid laid side by side on Polytour's board, its fees and
 its protections. Rooms saved under rules versions 2–3 keep the original
 **prototype** economy; the differences are noted where they apply. All numbers live
@@ -44,7 +47,8 @@ the tie.
 
 1. The server chooses a random occupied starting seat with the match PRNG, then
    keeps a fixed cycle around the board: bottom-right → bottom-left → top-left →
-   top-right (table seats 3 → 0 → 1 → 2), skipping empty and bankrupt places.
+   top-right (table seats 3 → 0 → 4 → 6 → 1 → 2 → 5 → 7), skipping empty and
+   bankrupt places. Up to four players sit in the corners and read 3 → 0 → 1 → 2.
    `turnOrder` rotates that cycle so the selected starter comes first. The opening
    wheel reveals the server's choice before the first decision clock and bot move.
    Every player starts on Start with configured cash (default 2,000,000), no property,
@@ -619,6 +623,21 @@ seats for comparison; `--seed-start N` selects the first deterministic seed.
 Report interpretation must account for repeated levels, such as two Medium bots
 in a four-player run. See [BOT_DIFFICULTY.md](BOT_DIFFICULTY.md) and
 `tools/sim/bot-difficulty.json` for the current comparison and its limits.
+
+### Table size
+
+The 32-tile board stays the same for eight players: 28 cities and resorts still give
+everyone something to own, and a second board would split the prices, art and saved
+rooms. Simulated bot matches with the default two-hour limit (300 per size, version
+15) give this estimated length:
+
+| Players | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Median minutes | 37 | 48 | 62 | 74 | 86 | 103 | 115 |
+
+At eight players about 45% of matches reach the time limit and are decided on net
+worth, so a large table that wants a knock-out finish should pick a longer duration
+or ∞. These are bot matches; people take longer to decide.
 
 ## Modes (roadmap)
 

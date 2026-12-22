@@ -3,7 +3,7 @@
 ## Implemented prototype boundary
 
 The first playable slice uses a Worker and one SQLite-backed GameRoom per private
-room of two to four seats. A room outlives its matches: its leader can return
+room of two to eight seats. A room outlives its matches: its leader can return
 everyone to the lobby and start again. It stores state, events, proof receipts, commands and timers in
 that room. Create/join issues a cryptographically random seat capability; only its
 hash is stored. The WebSocket sends the token in `Sec-WebSocket-Protocol`, never
@@ -103,12 +103,14 @@ Pending legacy dice block all pause intents. While a commitment is unresolved,
 vote expiry waits as well, keeping the committed event sequence unchanged. Dice
 resolution clears an expired vote in the same persisted event batch as its result;
 no late acceptance can count and the commitment/proof remains unchanged.
-New rooms freeze rules version 14: country-grouped board, reference economy,
+New rooms freeze rules version 15: eight places, country-grouped board, reference economy,
 staged hotels, World Tour flights to free or own properties, a 200 k rent for
 four resorts, a build offer after a buyout, a keepable Island Escape card,
 the reworked Chance deck, clockwise seat order from a random starter,
 country-spread festivals, 150% salary for landing exactly on Start and optional
-extra sales after clearing a debt. Rooms through version 13 stop selling once solvent.
+extra sales after clearing a debt. Rooms through version 14 keep the four places
+they were created with (`placesOf()`), in the lobby and in their next matches.
+Rooms through version 13 stop selling once solvent.
 Rooms through version 12 retain their flat Start salary. Rooms through version 11
 retain their unrestricted festival shuffle.
 Rooms through version 10 keep their original shuffled order. Version-9 rooms
@@ -441,13 +443,14 @@ game:
   rollback meets.
 - **Rule and balance changes never rewrite a match in progress.** Metadata records
   `rulesVersion`; public config freezes the board and economy selectors. New rooms
-  use version 14 with country-grouped tiles, reference economy, staged hotels, full
+  use version 15 with eight places, country-grouped tiles, reference economy, staged hotels, full
   nominal sale refunds, `worldTourRule: "free-and-own"`, `resortFestivals: false`,
   `fourResortRent: true`, `buildAfterBuyout: true`, `chanceRule: "reworked"`,
   `sellBeyondDebt: true`, `startLandingBonus: true`,
   `turnOrderRule: "clockwise"` and `festivalDistribution: "spread"`. The server chooses a random starter, then cycles
-  seats bottom-right → bottom-left → top-left → top-right, skipping empty and
-  bankrupt places. Saved version-10 and older lobbies use `turnOrderRule: "shuffled"`;
+  seats clockwise around the screen (`TABLE_ORDER`), skipping empty and
+  bankrupt places. Places 0 to 3 keep their colours, corners and relative order, so
+  version-14 and older rooms look and play as before: they never offer places 4 to 7. Saved version-10 and older lobbies use `turnOrderRule: "shuffled"`;
   running matches keep their persisted `startingTurnOrder` without a migration.
   Version-11 and older lobbies use `festivalDistribution: "random"`; an absent
   marker on an older active save retains its recorded festival tiles. New rooms
@@ -458,6 +461,8 @@ game:
   Version-13 and older rooms omit or freeze `sellBeyondDebt: false`: their forced
   sale closes as soon as the debt clears, while version-14 rooms leave it open
   until the seller declines.
+  The optional `pawn` seat column (a cosmetic figurine) is added when a lobby changes
+  or starts, never on lookup; without it each place keeps its default figurine.
   Saves without the Chance marker keep the original deck. Version-4/5/6 rooms retain
   their resort festivals and rent; an absent festival marker on those saved matches
   follows the original economy. A version-4/5 save without the World Tour selector
@@ -469,8 +474,8 @@ game:
   original 50% refunds and unrestricted travel. Board selection reaches the engine,
   economy helpers, client labels, textures, town plots and tile inspection, so an
   old tile index never becomes a different property after deployment.
-- The protocol is version 5, forcing old browser clients to reload before they
-  interpret pause state and events. Internal rule markers are server-owned and cannot
+- A protocol bump forces old browser clients to reload before they interpret new
+  places, state or events (see [PROTOCOL.md](PROTOCOL.md)). Internal rule markers are server-owned and cannot
   be submitted as room settings. The state migration ladder checks older shapes
   before engine access; no Durable Object class migration is introduced.
 - Fresh live Chance selection preserves the saved remaining deck, discard and held

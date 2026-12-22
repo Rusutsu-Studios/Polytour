@@ -4,7 +4,8 @@ The PC game should feel like a **premium toy diorama**: a chunky, softly lit 3D 
 filling the play viewport, pieces with weight and bounce, money that *flies*. A
 sky-blue surround, a small living town in the center and an ivory track support
 the original geometry.
-Four compact player HUDs sit at the corners; only the current decision opens a
+Compact player HUDs sit at the corners, two per corner from five players on; only the
+current decision opens a
 contextual action panel. Journal, proof, instructions and inspection tools stay
 closed until requested. Every event the
 server sends should have a satisfying, readable animation.
@@ -124,11 +125,11 @@ flowchart LR
 | Landmark | Slow-mo: camera pushes in, landmark rises, beam of light, confetti in owner color, choir hit. The most expensive moment - earn it. | 2.0 s |
 | `RentPaid` | Coins burst from the payer's pawn, stream along a bezier to the owner's corner HUD. Coin count scales (log) with amount. Big rents: screen-edge red flash, heavier coin sound, both counters tick. | 1.0–1.6 s |
 | `BoughtOut` | Owner's flag tears away, buyer's color sweeps into the tile; "SOLD!" stamp; the old owner's corner HUD reacts. | 1.2 s |
-| `ChampionshipHosted` | Stadium lights sweep the board, spotlight locks on the host city, multiplier badge (×2, ×3…) slams onto it and stays floating. | 1.5 s |
+| `ChampionshipChanged` | The cup flies from the stadium (or its previous city) and lands on the host city: gold lot and frame, two searchlights and a floating cup badge (×2, ×3…) that stays. A top-bar chip names the city and its rent multiplier for the whole championship. | 1.6 s |
 | `CardDrawn` | Card flies out of the Chance deck, flips in 3D in front of the camera, holds for reading, then flies to its effect. | 1.4 s |
 | `SentToIsland` | Pawn launched in an arc onto the Island corner; waves ripple; pawn gets a small life-ring. | 1.0 s |
 | `MonopolyThreat` | Missing tiles pulse with a warning glow + a tense sting. | 1.0 s |
-| `PlayerBankrupt` | Player's buildings crumble into particles, tiles fade to neutral, corner HUD marks bankruptcy while preserving player identity. | 1.8 s |
+| `PlayerBankrupt` | An illustrated notice for everyone names the player, the debt left unpaid and how many properties are free again; the corner HUD marks bankruptcy while preserving player identity. | 5.0 s |
 | `GameOver` | Winner's pawn and board remain visible; a compact standings overlay opens after the celebration. Expanded statistics are a separate optional view. | 4–6 s |
 
 Rule of thumb: an ordinary turn (roll → move 7 tiles → pay rent) should read in
@@ -260,7 +261,20 @@ A `PurchaseUnaffordable` event opens a four-second illustrated notice for every
 observer: a generated scene in the players' colours inside a cloud over the board,
 with the price written on its sign, and a parchment banner naming the player
 ("you" on their own screen), the city, its price and their cash. See
-[CARD_ART.md](CARD_ART.md).
+[CARD_ART.md](CARD_ART.md). `PlayerBankrupt` uses the same stage for five seconds.
+
+While somebody else decides, everyone can follow them. For a forced sale (people
+and bots), a World Tour flight, a championship host or a card target (people only),
+a bar takes the place of the decision panel: who decides, why, what they still owe
+and the space they look at, with its sale price. On the board their sellable cities
+are outlined and a large pin in their colour stands on that space. The look is an
+ephemeral hint (`considering`), sent 90 ms after the selection settles; it is not a
+game event and never enters the Director. `PropertySold` then floats the amount over
+the lot, sinks its buildings and rings it in the seller's colour.
+
+Short news that needs no reading time (a person taking a bot's place, a championship
+starting, moving or ending) slides in as a banner above the board for 4.5 seconds
+without blocking the queue (`client/ui/MatchNews.tsx`).
 Reduced motion keeps a
 static card and its instructions. Card art and prompts are documented in
 [CARD_ART.md](CARD_ART.md).
