@@ -42,7 +42,9 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   touch and trackpad pinches cannot magnify the page while locked. The two reset
   buttons remain usable. Lobby previews use only Video controls.
   The accessible flat-board fallback keeps camera controls unavailable.
-  Input applies immediately without smoothing, including reduced motion.
+  Gestures apply immediately. Reset buttons and the 0 shortcut ease zoom,
+  orientation and pan back to the default view over 0.55 seconds. Reduced
+  motion resets immediately, and a new gesture interrupts the reset.
   The Director never writes this preference or the user's board transform.
   Framing, sale quotes and the floating Roll anchor share the same local transform
   and projection. View changes never cancel an event animation, advance the
@@ -113,6 +115,7 @@ flowchart LR
 
 | Event | Animation | Budget |
 | --- | --- | --- |
+| `GameCreated` | The opening wheel places names in their HUD corners, spins onto the server-selected starter for 3.6 seconds, then holds the result and clockwise order for 3.4 seconds. Name badges show their colours while spinning and receive order numbers at the reveal. Reconnect snapshots snap without replaying it. Start playing or Escape skips; reduced motion shows the result without spinning. | 7.0 s |
 | `DiceRolled` | Dice thrown from the player's side, tumble, bounce, settle on the server's values; camera micro-shake on impact; values pop above dice. Doubles: gold flash + "DOUBLE!" stamp. | 1.2 s |
 | `PawnMoved` | Pawn hops tile-to-tile on an arc with squash & stretch (anticipation → hop → land squash). Each tile gives a small "press" and a soft tick sound whose pitch climbs. Camera follows with damped lerp. Teleports: pawn spins up into a light beam, lands with a ring shockwave. | 0.28 s / tile |
 | `SalaryPaid` | Start tile flares; coins arc into the player's corner HUD; counter rolls up. | 0.8 s |
@@ -226,6 +229,11 @@ decision clock; the engine reserves its full budget before the next decision or
 bot action. A `MoneyTransferred` event with reason `Tax` opens a matching
 six-second payment popup for every observer, naming the payer and exact amount.
 Its hold runs alongside the money animation and ends before the next event.
+A `PurchaseUnaffordable` event opens a four-second illustrated notice for every
+observer: a generated scene in the players' colours inside a cloud over the board,
+with the price written on its sign, and a parchment banner naming the player
+("you" on their own screen), the city, its price and their cash. See
+[CARD_ART.md](CARD_ART.md).
 Reduced motion keeps a
 static card and its instructions. Card art and prompts are documented in
 [CARD_ART.md](CARD_ART.md).

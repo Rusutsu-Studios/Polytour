@@ -63,6 +63,7 @@ import {
   boardPickKey,
   isBoardPick,
 } from "./ui/board-pick.js";
+import { botDifficultyName } from "./ui/bot-display.js";
 import CardMoment from "./ui/CardMoment.js";
 import Changelog from "./ui/Changelog.js";
 import CityCard from "./ui/CityCard.js";
@@ -85,6 +86,7 @@ import {
   WaitingRoom,
 } from "./ui/RoomPeople.js";
 import { QuickSettings } from "./ui/RoomSettings.js";
+import StartOrderMoment from "./ui/StartOrderMoment.js";
 import StreamerToggle from "./ui/StreamerToggle.js";
 import "./App.css";
 
@@ -1389,17 +1391,28 @@ function MatchView({
         </SceneBoundary>
       </div>
 
-      <CardMoment obscured={pauseOpen} />
+      <CardMoment obscured={pauseOpen} ownSeat={sharedScreen ? null : own} />
 
       <header className="match-topbar">
         <Logo small />
         <div className="match-time">
-          {game.config.roundLimit < 10_000 && (
-            <span>
-              {t(
-                `Manche ${game.round}/${game.config.roundLimit}`,
-                `Round ${game.round}/${game.config.roundLimit}`,
-              )}
+          {game.config.timeLimitMinutes !== null &&
+            game.config.roundLimit < 10_000 && (
+              <span>
+                {t(
+                  `Manche ${game.round}/${game.config.roundLimit}`,
+                  `Round ${game.round}/${game.config.roundLimit}`,
+                )}
+              </span>
+            )}
+          {game.config.timeLimitMinutes === null && (
+            <span
+              className="match-clock"
+              role="img"
+              aria-label={t("Durée illimitée", "Unlimited duration")}
+              title={t("Durée illimitée", "Unlimited duration")}
+            >
+              ∞
             </span>
           )}
           <MatchClock
@@ -1442,7 +1455,12 @@ function MatchView({
           type="button"
           className="game-tool-button"
           aria-label={t("Recentrer le plateau", "Reset board view")}
-          title={t("Recentrer le plateau", "Reset board view")}
+          data-help-title={t("Recentrer le plateau", "Reset board view")}
+          data-help-message={t(
+            "Revenir à la vue par défaut.",
+            "Return to the default view.",
+          )}
+          data-help-pin="false"
           disabled={!boardZoomAvailable}
           disabledReason={t(
             "Le recentrage est disponible sur le plateau 3D.",
@@ -1517,7 +1535,7 @@ function MatchView({
           title={t("Comment jouer", "How to play")}
           onClick={onHelp}
         >
-          <Icon name="help" size={18} />
+          <Icon name="book" size={18} />
         </button>
         <button
           type="button"
@@ -1578,7 +1596,7 @@ function MatchView({
                           : mySeats.includes(player.seat)
                             ? t("Ce PC", "This PC")
                             : player.control === "bot"
-                              ? "Bot"
+                              ? `Bot · ${botDifficultyName(player.botDifficulty ?? game.config.botDifficulty)}`
                               : t("Absent", "Away")}
                     </span>
                   )}
@@ -2119,6 +2137,9 @@ function App() {
     chanceRule: room.lobby?.chanceRule ?? "reworked",
     resortFestivals: room.lobby ? resortFestivals(room.lobby) : false,
     escapeCard: room.lobby ? room.lobby.escapeCard === true : true,
+    startLandingBonus: room.lobby
+      ? room.lobby.startLandingBonus === true
+      : true,
   };
   const you = room.you?.seat ?? null;
   const leader = you !== null && you === room.lobby?.hostSeat;
@@ -2132,6 +2153,7 @@ function App() {
       className={isGame ? "game-shell" : "lobby-shell"}
       data-reduced-motion={reducedMotion}
     >
+      <StartOrderMoment />
       {!isGame && (
         <header className="topbar">
           <span className="brand-button">
@@ -2158,7 +2180,7 @@ function App() {
               className="text-button help-button"
               onClick={() => setHelpOpen(true)}
             >
-              <Icon name="help" size={18} />
+              <Icon name="book" size={18} />
               <span>{t("Comment jouer", "How to play")}</span>
             </button>
             {(credentials || invitationCode !== null) && (
@@ -2358,8 +2380,10 @@ function App() {
               you={you}
               leader={leader}
               disabled={roomOffline}
+              pending={room.pending}
               onAddBot={room.addBot}
               onRemoveBot={room.removeBot}
+              onBotDifficulty={room.botDifficulty}
               onAddLocal={room.addLocal}
               onRemoveLocal={room.removeLocal}
               onTransferHost={room.transferHost}

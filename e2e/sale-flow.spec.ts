@@ -20,6 +20,7 @@ import {
 } from "../src/shared/protocol/index.js";
 import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { chooseLanguage } from "./language.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -369,15 +370,19 @@ test("off-turn debtor selects highlighted cities on the board before confirming 
       expect(rect.bottom).toBeLessThanOrEqual(size.height);
     }
     for (const target of await page.locator(".sale-tile-quote").all()) {
-      const receivesPointer = await target.evaluate((button) => {
-        const rect = button.getBoundingClientRect();
-        const hit = document.elementFromPoint(
-          rect.x + rect.width / 2,
-          rect.y + rect.height / 2,
-        );
-        return button === hit || (hit !== null && button.contains(hit));
-      });
-      expect(receivesPointer).toBe(true);
+      // Projected board controls settle on the next render after a resize.
+      await expect
+        .poll(() =>
+          target.evaluate((button) => {
+            const rect = button.getBoundingClientRect();
+            const hit = document.elementFromPoint(
+              rect.x + rect.width / 2,
+              rect.y + rect.height / 2,
+            );
+            return button === hit || (hit !== null && button.contains(hit));
+          }),
+        )
+        .toBe(true);
     }
     await page.screenshot({
       path: `.local/verification/sale-board-${size.width}.png`,
@@ -396,6 +401,25 @@ test("off-turn debtor selects highlighted cities on the board before confirming 
     tile: 11,
     amount: 660_000,
   });
+  // The debt is settled, so the phase waits for the seller to finish with it.
+  expect(room.state().players[0].cash).toBe(260_000);
+  await expect(page.locator(".decision-sale")).toContainText("Vendre encore ?");
+  await expect(page.locator(".sale-ledger")).toContainText("Argent");
+  await expect(page.locator(".sale-ledger")).toContainText("260 k");
+  await expect(page.locator(".sale-tile-quote")).toHaveCount(2);
+  await expect(
+    page.getByRole("button", { name: "Terminer les ventes" }),
+  ).toBeVisible();
+  await page.screenshot({ path: ".local/verification/sale-settled-fr.png" });
+  await chooseLanguage(page, "en");
+  await expect(page.locator(".decision-sale")).toContainText("Sell more?");
+  await expect(page.locator(".sale-ledger")).toContainText("Cash");
+  const finish = page.getByRole("button", { name: "Finish selling" });
+  await finish.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => room.intents.length).toBe(2);
+  expect(room.intents[1].action).toEqual({ type: "Decline" });
+  room.commit(1);
   await expect(page.locator(".decision-sale")).toHaveCount(0);
   await expect(page.locator(".sale-tile-quote")).toHaveCount(0);
   await expect(page.locator(".canvas-layer")).toHaveAttribute(
@@ -466,6 +490,16 @@ test.describe("standard animation playback", () => {
     await expect.poll(() => room.intents.length).toBe(2);
     expect(room.intents[1].action).toEqual({ type: "Sell", tile: 25 });
     room.commit(1);
+    expect(room.state().players[0].cash).toBe(510_000);
+    // One city is left and the debt is gone: selling on is the seller's call.
+    await expect(page.locator(".decision-sale")).toContainText(
+      "Vendre encore ?",
+    );
+    await expect(page.locator(".sale-tile-quote")).toHaveCount(1);
+    await page.getByRole("button", { name: "Terminer les ventes" }).click();
+    await expect.poll(() => room.intents.length).toBe(3);
+    expect(room.intents[2].action).toEqual({ type: "Decline" });
+    room.commit(2);
     await expect(page.locator(".decision-sale")).toHaveCount(0);
     await expect(page.locator(".canvas-layer")).toHaveAttribute(
       "data-sale-active",
@@ -616,14 +650,12 @@ test("country travel and championship pick the same legal targets on the board a
     await expect(destination.locator("option:not([disabled])")).toHaveCount(2);
     await page.mouse.click(city.x, city.y);
     await expect(destination).toHaveValue("3");
-    await expect(page.locator(".decision-confirm")).toContainText("Le Havre");
+    await expect(page.locator(".decision-confirm")).toContainText("Paris");
     await page.mouse.click(resort.x, resort.y);
     await expect(destination).toHaveValue("4");
-    await expect(page.locator(".decision-confirm")).toContainText(
-      "Côte d’Azur",
-    );
+    await expect(page.locator(".decision-confirm")).toContainText("Seychelles");
     await destination.selectOption("3");
-    await expect(page.locator(".decision-confirm")).toContainText("Le Havre");
+    await expect(page.locator(".decision-confirm")).toContainText("Paris");
     if (size.width === 1440) {
       const diceTool = page.getByRole("button", {
         name: "À propos des dés",
@@ -641,7 +673,7 @@ test("country travel and championship pick the same legal targets on the board a
       await expect(page.locator(".help-dialog")).not.toBeVisible();
       await expect(diceTool).toBeFocused();
       await expect(destination).toHaveValue("3");
-      await expect(page.locator(".decision-confirm")).toContainText("Le Havre");
+      await expect(page.locator(".decision-confirm")).toContainText("Paris");
     }
     expect(room.intents).toHaveLength(0);
   }

@@ -7,6 +7,9 @@ export const DECISION_TIMING = {
   roll: 10_000,
   choice: 15_000,
   sell: 30_000,
+  /** Opening wheel: 3.6 seconds of selection, then 3.4 seconds for the result. */
+  startAnimation: 7_000,
+  startSpinAnimation: 3_600,
   diceAnimation: 1_700,
   stepAnimation: 300,
   /** The longest walk (twelve hops): longer moves hop faster to fit it. */
@@ -14,6 +17,8 @@ export const DECISION_TIMING = {
   jumpAnimation: 900,
   cardAnimation: 8_000,
   taxAnimation: 6_000,
+  /** The public "cannot afford" notice for a city or a buyout. */
+  noticeAnimation: 4_000,
   moneyAnimation: 650,
   propertyAnimation: 1_100,
   /** Earthquake: the city shakes, its top building sinks, the rest settle. */

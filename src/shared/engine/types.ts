@@ -11,6 +11,8 @@ export type SeatInfo = {
   readonly playerId: string;
   readonly name: string;
   readonly control: "human" | "bot";
+  /** An individual bot's choice, frozen when its match starts. */
+  readonly botDifficulty?: BotDifficulty;
   /**
    * The table seat (colour and corner). Defaults to the list index, so a room
    * of two or three players can keep the seats they chose in the lobby.
@@ -23,8 +25,11 @@ export type GameConfig = {
   readonly startSalary: number;
   readonly roundLimit: number;
   readonly decisionSeconds?: number;
-  readonly timeLimitMinutes?: number;
+  /** null disables time and round limits; undefined retains round-only games. */
+  readonly timeLimitMinutes?: number | null;
   readonly festivalCount?: number;
+  /** Missing on saved rooms before version 12: retain the original random draw. */
+  readonly festivalDistribution?: "spread" | "random";
   /** Missing on older saves: retain the economy's original resort festivals. */
   readonly resortFestivals?: boolean;
   readonly lineMonopoly?: boolean;
@@ -44,16 +49,24 @@ export type GameConfig = {
   readonly fourResortRent?: boolean;
   /** Missing on saves before rules version 8: a bought-out city is not built on. */
   readonly buildAfterBuyout?: boolean;
+  /** Missing on saves before rules version 11: landing on Start pays a flat salary. */
+  readonly startLandingBonus?: boolean;
   /** Missing on saves before rules version 9: retain the original Chance deck. */
   readonly escapeCard?: boolean;
   /** Missing on saves before rules version 10: the original card set. */
   readonly chanceRule?: ChanceRule;
+  /** Missing on saves before rules version 11: their recorded order stays shuffled. */
+  readonly turnOrderRule?: "clockwise" | "shuffled";
   /** An explicit room rule wins; old prototype saves default to 50%. */
   readonly sellBackPercent?: 50 | 100;
+  /** Missing on saves before rules version 14: a forced sale stops at zero. */
+  readonly sellBeyondDebt?: boolean;
   readonly extraRollOnDouble?: boolean;
   /** Missing on existing saves: the third consecutive double sends you to the island. */
   readonly tripleDoubleToIsland?: boolean;
   readonly botCanBuild?: boolean;
+  /** Missing on saved matches: retain Medium decisions. */
+  readonly botDifficulty?: BotDifficulty;
   readonly giftCanBankrupt?: boolean;
 };
 export type BotDifficulty = "easy" | "medium" | "hard";
@@ -72,7 +85,7 @@ export const LEGACY_CHANCE_CARDS = [
   "Land Swap",
   "Detour",
   "Contractor",
-  "Jailbreak",
+  "Rescue Boat",
   "Charity",
 ] as const;
 /** Reworked decks only (rules version 10). */
@@ -124,6 +137,8 @@ export type PlayerState = {
   readonly playerId: string;
   readonly name: string;
   readonly control: "human" | "bot";
+  /** Missing saved fields use the match's default, then Medium. */
+  readonly botDifficulty?: BotDifficulty;
   readonly seat: Seat;
   readonly cash: number;
   readonly position: number;
@@ -387,6 +402,17 @@ export type GameEvent =
       readonly previousOwner: Seat;
       readonly tile: number;
       readonly amount: number;
+    }
+  /**
+   * A player cannot pay for the city or resort they landed on: the land of a
+   * free one, or the buyout of an opponent's. Public notice only; no state change.
+   */
+  | {
+      readonly type: "PurchaseUnaffordable";
+      readonly seat: Seat;
+      readonly tile: number;
+      readonly purchase: "buy" | "buyout";
+      readonly price: number;
     }
   | {
       readonly type: "RentPaid";

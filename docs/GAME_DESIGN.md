@@ -9,7 +9,7 @@ opponent's city), several **instant-win monopolies**, and a round limit so a mat
 has a configurable duration. The user's default is a two-hour maximum; instant
 wins and bankruptcies can end a match earlier.
 
-New rooms (rules version 10, `economyRule: "reference"`) follow the reference
+New rooms (rules version 14, `economyRule: "reference"`) follow the reference
 game's economy: its rent grid laid side by side on Polytour's board, its fees and
 its protections. Rooms saved under rules versions 2–3 keep the original
 **prototype** economy; the differences are noted where they apply. All numbers live
@@ -20,7 +20,8 @@ the sources and the values that remain interpolated.
 ## Design pillars and v1 boundaries
 
 - **Fast, decisive, and legible.** A player should have one meaningful decision at a
-  time, and a match must finish inside the round limit without a stalemate rule.
+  time. Timed matches finish within their limits; unlimited matches wait for a
+  win condition without a stalemate rule.
 - **Luck creates a problem; choices solve it.** Dice and cards create uncertainty,
   while buying, building, buyouts, and positioning decide the result.
 - **No pay-to-win.** Match rules, starting resources, RNG, and available decisions
@@ -41,15 +42,23 @@ the tie.
 
 ## Match setup, laps, and rounds
 
-1. The server shuffles occupied seats with the match PRNG to create `turnOrder`.
-   Every player starts on Start with configured cash (default 2,000,000), no property, no cards, and zero
-   completed laps. The first seat in `turnOrder` starts round 1.
+1. The server chooses a random occupied starting seat with the match PRNG, then
+   keeps a fixed cycle around the board: bottom-right → bottom-left → top-left →
+   top-right (table seats 3 → 0 → 1 → 2), skipping empty and bankrupt places.
+   `turnOrder` rotates that cycle so the selected starter comes first. The opening
+   wheel reveals the server's choice before the first decision clock and bot move.
+   Every player starts on Start with configured cash (default 2,000,000), no property,
+   no cards, and zero completed laps. Saved rooms and lobbies through version 10
+   retain their original shuffled order; active matches never reorder on reconnect.
 2. A **lap** is a clockwise crossing from tile 31 to tile 0. Crossing it immediately
    pays the Start salary and increments that player's lap count. Landing on Start by
    clockwise movement *is* that crossing: salary is paid once and one lap is counted,
-   never twice. Every clockwise move (dice, World Tour, forward movement cards) pays
-   salary exactly when its path crosses Start. Backward movement and "go to Island"
-   never pay salary or count a lap.
+   never twice. From rules version 13 that landing pays **150% of the salary**
+   (600,000 by default) instead of the flat amount, rounded down as a payout; a move
+   that crosses Start and stops anywhere else pays the flat salary, and saved rooms
+   through version 12 always pay it flat. Every clockwise move (dice, World Tour,
+   forward movement cards) pays salary exactly when its path crosses Start.
+   Backward movement and "go to Island" never pay salary or count a lap.
 3. A **round** ends when every non-bankrupt seat that was still in `turnOrder` at
    the start of that round has completed one turn. Extra rolls from doubles remain
    part of that same turn. Bankrupt seats are skipped thereafter.
@@ -59,12 +68,24 @@ the tie.
    new dice roll before highest net worth wins using the standings tie-breaks.
    A separate round limit
    applies to short tests/simulations; the timed preset uses a 10,000-round safety
-   cap. Twenty rounds are not labelled twenty minutes.
-5. Three initial festivals are selected by the seeded shuffle by default, among
-   cities only. Saved reference rooms (versions 4–6) retain festivals on cities
-   or resorts; prototype rooms also use cities only. Each doubles the rent of its
-   tile for the whole match and combines with the other modifiers (see Economy).
-   Festival count is configurable.
+   cap. The fourth duration choice, **∞**, explicitly stores `timeLimitMinutes: null`:
+   it has no wall-clock deadline or round cap, and ends only through an enabled
+   monopoly condition or the last player standing. Decision timers still apply.
+   Missing duration in legacy round-only games retains their round cap.
+   Twenty rounds are not labelled twenty minutes.
+5. Three initial festivals are selected among cities only by default. New rooms
+   spread them across different countries: with three configured festivals, a
+   country receives more than one in about 3% of matches. For two through eight
+   festivals, the chance of a repeated country is one percentage point per
+   configured festival. All countries use the same rule; Portugal has no special
+   weighting. A rare draw can still put all three in one country. Above eight
+   festivals, repetition is unavoidable: every country receives one before the
+   remaining festivals are assigned to other distinct cities. The configured
+   count is always retained, with no duplicate tiles. Rooms through version 11
+   keep their original unrestricted seeded shuffle. Saved reference rooms
+   (versions 4–6) retain festivals on cities or resorts; prototype rooms also use
+   cities only. Each doubles the rent of its tile for the whole match and combines
+   with the other modifiers (see Economy). Festival count is configurable.
 
 > Mechanics are not protected by copyright, but names and art are trademarks. Board
 > theme, city names, card names, and visuals must be our own.
@@ -87,19 +108,25 @@ on its side; a two-city group may frame a resort or the tax office.
 | 7 | B3 | 15 | D2 | 23 | F3 | 31 | H2 |
 
 8 countries (A–H), 20 cities, 4 resorts, 3 Chance, 1 Tax. The current names run
-France (A), Spain (B), Portugal (C), Italy (D), United Kingdom (E), United States
-(F), South Korea (G) and Japan (H); the resorts are the French Riviera, Cyprus,
-Dubai and Bali.
+France (A: Lyon, Marseille, Paris), Italy (B: Naples, Milan, Rome), Portugal
+(C: Faro, Porto, Lisbon), Germany (D: Hamburg, Berlin), Switzerland (E: Geneva,
+Zurich), United States (F: Chicago, Los Angeles, New York), South Korea (G: Busan,
+Seoul) and Japan (H: Osaka, Tokyo). Cities within each country follow increasing
+municipal population, with the largest last. The resorts at tiles 4, 14, 18 and 25
+are Seychelles, Maldives, Bora Bora and Hawaii. Destination names are presentation
+only: tile positions, colour groups, purchase prices, construction costs and rents
+stay unchanged. Saved legacy boards retain their original destination names.
 
 ## Economy (starting values)
 
 | Parameter | Value |
 | --- | --- |
 | Starting cash | 2,000,000 (configurable) |
-| Salary for passing/landing on Start | 400,000 (configurable) |
+| Salary for crossing Start | 400,000 (configurable) |
+| Salary for landing exactly on Start | 150% of the salary; 600,000 by default |
 | Players | 2–4; empty seats stay empty or take a bot |
-| Time limit | 20/60/120 minutes; default 120 (then highest net worth wins) |
-| Round limit | 10,000 safety cap; custom tests/simulations use shorter caps |
+| Time limit | Whole minutes, minimum 15, or ∞; exact entry also accepts durations above 120 (e.g. 200); shortcuts 20/60/120; default 120 (then highest net worth wins) |
+| Round limit | 10,000 safety cap for timed games; none for ∞; custom tests/simulations use shorter caps |
 | Initial festivals | 3 (configurable); cities only with ×2 rent (saved reference rooms: cities or resorts) |
 | Sell-back to bank | 100% of invested value (prototype: 50%) |
 | Buyout price | 2× invested value (paid to owner) |
@@ -163,9 +190,10 @@ that player lands on their own Hotel; reference rooms stop at the Hotel. An acti
 is legal only when its full cost leaves the buyer with cash of at least zero.
 
 This progression is frozen as `hotelPurchaseRule: "staged-hotels"` for new rooms.
-The engine still honours `"legacy-lap"` for existing version-2 rooms and simulations; the server only
-creates version-7 rooms and cannot accept an internal rule marker through room
-settings. A stale pending choice cannot bypass the new cap. See
+The engine still honours `"legacy-lap"` for existing version-2 rooms and simulations;
+new rooms use the current `RULES_VERSION` in `src/worker/GameRoom.ts`.
+The server cannot accept an internal rule marker through room settings. A stale
+pending choice cannot bypass the new cap. See
 [REFERENCE_PARITY.md](REFERENCE_PARITY.md#hotel-progression-and-source-checks--1-october-2026)
 for the historical reference evidence and the retained Polytour lap condition.
 
@@ -192,7 +220,9 @@ it to the bank.
 
 ## Corners and special tiles
 
-- **Start:** collect salary when passing or landing (once per crossing, see laps above).
+- **Start:** collect salary when passing or landing (once per crossing, see laps
+  above). A clockwise landing exactly on Start pays 150% of the salary from rules
+  version 13, so Grand Tour collects it too; saved rooms before that pay it flat.
 - **Island:** landing here, a "go to Island" effect, or a third consecutive double
   sends the pawn to tile 8 with `islandTurns = 0` and **ends the turn immediately**,
   forfeiting any pending doubles roll; it does not pass Start or resolve Island
@@ -251,11 +281,18 @@ it to the bank.
    (two houses before a first completed lap, three after, and the Hotel on a
    three-house city once the first lap is complete); earlier rooms wait for a
    later landing.
+   A visitor who cannot afford the buyout after rent gets no offer; every player
+   instead sees a public notice with the price and the visitor's cash. The same
+   notice replaces the purchase offer on a free city or resort whose land the
+   player cannot pay for.
 3. Cash may become negative only after a mandatory payment. This immediately opens
    a forced-sell phase. The debtor may sell any owned cities or resorts to the bank;
    each sale returns 100% of that property's invested value (prototype: 50%,
-   rounded down) and resets it to unowned Land. They may sell in any order until
-   solvent, then continue the interrupted resolution.
+   rounded down) and resets it to unowned Land. They may sell in any order. From
+   rules version 14 the phase does not close the moment the debt clears: a
+   solvent seller may keep selling as many properties as they like and ends the
+   phase themselves by declining, which resumes the interrupted resolution.
+   Rooms through version 13 close the phase as soon as cash reaches zero.
 4. If selling every property they own could not bring cash back to zero, the engine
    skips the forced-sell decision and the player is bankrupt immediately; otherwise
    they are bankrupt if cash is still negative once no properties remain. A bankrupt
@@ -309,7 +346,8 @@ lands it on World Tour, even in the middle of a doubles streak.
 2. **Triple Monopoly** - own every city of any 3 countries; enabled by default, configurable.
 3. **Line Monopoly** - own every city and resort on one side; enabled by default, configurable.
 4. **Resort Monopoly** (shown as "beaches" in the interface) - own all 4 resorts; disabled by default, a room option (saves made before the option keep it enabled).
-5. **Time limit / round cap** - highest net worth (cash + invested value) wins.
+5. **Time limit / round cap** - highest net worth (cash + invested value) wins;
+   disabled when the duration is ∞.
 
 Check instant wins after any change of ownership (purchase, buyout, Land Swap, sale)
 and after any forced-sell or bankruptcy phase has completed, never while a
@@ -323,7 +361,8 @@ line ownership.
 
 **Standings** (used for the game-over screen, `placement`, and ratings): the winner
 is first. Remaining non-bankrupt players follow, ranked by net worth, then cash,
-then number of resorts, then earliest position in the randomized `turnOrder`.
+then number of resorts, then earliest position in `turnOrder` from the randomly
+selected starter.
 Bankrupt players come last, the most recently eliminated first. At the round limit
 the same ordering picks the winner, so every match has exactly one winner.
 
@@ -342,7 +381,7 @@ lack Escape.
 
 | Card | Effect | Keep? |
 | --- | --- | --- |
-| Grand Tour | Advance to Start, collect salary | |
+| Grand Tour | Advance to Start, collect the landing salary | |
 | Stranded | Go to Island | |
 | Jet Set | Move to World Tour | |
 | Stadium Call | Move to Championship | |
@@ -356,7 +395,7 @@ lack Escape.
 | Land Swap | Optionally choose an opponent city; exchange it with your eligible city of lowest land price (not Hotels; prototype: not Landmarks) | |
 | Detour | Roll one die and move back that many tiles (before v9: 3 tiles) | |
 | Contractor | Upgrade one of your cities by 1 level for free | |
-| Jailbreak | Everyone on the Island is released | |
+| Rescue Boat | A rescue boat calls at the Island and everyone stuck there leaves | |
 | Charity | Give 100,000 to the poorest player | |
 | Escape | Leave the Island for free at the start of your trapped turn, then roll normally (v9) | ✅ |
 | Tailwind | Roll one die and move forward that many tiles (v10) | |
@@ -373,7 +412,7 @@ lack Escape.
 - Drawn, non-keep cards resolve immediately, then enter the discard pile. Keep cards
   leave the deck until used; a player can hold at most one Guardian Angel, one
   Coupon and one Escape card. Escape is added only when `escapeCard: true`, frozen
-  in new rules-version-9 rooms; saved decks and Jailbreak's immediate effect remain
+  in new rules-version-9 rooms; saved decks and Rescue Boat's immediate effect remain
   unchanged. When used, kept cards enter the discard pile. When the draw pile is empty, its
   discard pile replenishes it; held cards remain out of the draw. Each live draw
   uses fresh cryptographic rejection sampling, including from previously saved
@@ -402,7 +441,7 @@ lack Escape.
 - Contractor targets one of the drawer's non-Landmark cities and raises it exactly
   one legal level for free (Hotel still requires a completed lap); the free level
   counts toward invested value. It cannot create a Landmark, so a Hotel is not a
-  legal target. Jailbreak clears Island status without moving pawns.
+  legal target. Rescue Boat clears Island status without moving pawns.
 - Birthday payments resolve one payer at a time in `turnOrder`, and each payer may
   enter forced selling before the next payer is charged. Charity chooses the
   non-bankrupt player with the lowest cash, excluding the drawer; ties use earliest
@@ -431,7 +470,7 @@ they are legal and relevant.
 | Roll (incl. Island pay-or-escape, World Tour travel-or-roll) | 10 s | Auto-roll (escape roll on Island, no travel on World Tour) |
 | Buy / build / buyout | 15 s | Decline |
 | Choose host / card target | 15 s | Deterministic legal default (a paid championship: renew your own host, otherwise pass) |
-| Forced sell | 30 s | Sell cheapest properties until solvent |
+| Forced sell | 30 s | Sell cheapest properties until solvent, then decline |
 
 Animation time is added on top of these. The engine computes each decision's
 `deadline` as `now + decision time + animationBudget(events)`, from timing config in
@@ -443,13 +482,15 @@ current rent (then lowest tile). Earthquake targets the opponent city with the
 highest current rent, and Contractor targets the city with the greatest next-level
 base-rent increase (each then breaks ties by lowest tile). A timed-out Land Swap or
 keep-card prompt declines. A timed-out forced sell chooses the lowest refund first,
-then lowest tile, and repeats until the player is solvent or bankrupt.
+then lowest tile, and repeats until the player is solvent or bankrupt; it never
+spends the optional part of the phase, so an expired solvent sale simply ends.
 
 These defaults are deterministic from public state and are what `applyTimeout`
 applies to a **human** seat whose decision timer expires, whether that player is
 connected or inside the disconnect grace period. **Bot** seats never time out: they
 act through `botAction` at their difficulty. A disconnected human seat becomes a
-bot seat (medium difficulty) when its grace period ends, until the player reconnects.
+bot seat at the match's frozen room default (Medium for unmarked saves) when its
+grace period ends, until the player reconnects.
 
 Opening the pause menu in a match with one human immediately pauses play. In a
 match with multiple humans, any non-bankrupt human may request a pause; every
@@ -464,6 +505,30 @@ human can resume; the engine adds the paused duration to both deadlines so every
 remaining second is preserved. Closing the solo menu resumes; closing a multiplayer
 menu merely returns to the paused board. If all humans exhaust their disconnect
 grace while paused, the room resumes its match clock so abandoned rooms can expire.
+
+## Bot difficulty
+
+The room setting chooses the default for new bots. The leader can select each
+bot's level on its lobby card, and each choice freezes when the match starts.
+Temporary bots replacing disconnected humans use the frozen room default. The
+welcome screen and room settings show the default; lobby cards and the match HUD
+show each bot's own level. Saved bots without their own `botDifficulty` fall back
+to the saved room default, or Medium when neither marker exists.
+
+- **Easy:** uses Medium's cash reserve and normally constructs and buys out.
+  Occasional public-state lapses choose one fewer construction level, postpone a
+  single-step upgrade or miss a buyout opportunity. The cycle uses the round, seat
+  and tile modulo four; it never reads private entropy or changes dice.
+- **Medium:** retains the existing development and buyout policy with a simple
+  cash margin.
+- **Hard:** uses public-state heuristics for collections, instant wins, blocking,
+  probable next-roll rent exposure and the strategic loss of a forced sale.
+
+All levels use the same authoritative rules, legal actions and random sources.
+Hard neither knows future dice nor reads the private deck. It is a strategic
+heuristic, with no claim of human-level play or guaranteed victory. Disabling
+`botCanBuild` still restricts every level. The proposal and reproducible
+comparison live in [BOT_DIFFICULTY.md](BOT_DIFFICULTY.md).
 
 ## Engine contract
 
@@ -492,7 +557,7 @@ export function toPublic(state: GameState): PublicState; // strips secrets; this
 
 export function legalActions(state: PublicState, seat: Seat): Action[]; // drives UI buttons and bots
 
-export function botAction(state: PublicState, seat: Seat, difficulty: BotDifficulty): Action;
+export function botAction(state: PublicState, seat: Seat, difficulty?: BotDifficulty): Action;
 ```
 
 `applyAction`, `applyTimeout`, and `createGame` decide *what happens* and emit
@@ -547,6 +612,13 @@ Change one parameter at a time and commit the sim output alongside the config ch
 `pnpm sim -- --rules prototype|reference --rounds N` selects the rule set and round
 cap. The reference rules were adopted together at the user's request; their
 20-round and 60-round results are in `tools/sim/reference.json`.
+
+`--difficulty easy|medium|hard` selects one policy for all simulator seats.
+`--players 3 --levels easy,medium,hard` rotates the supplied policies across
+seats for comparison; `--seed-start N` selects the first deterministic seed.
+Report interpretation must account for repeated levels, such as two Medium bots
+in a four-player run. See [BOT_DIFFICULTY.md](BOT_DIFFICULTY.md) and
+`tools/sim/bot-difficulty.json` for the current comparison and its limits.
 
 ## Modes (roadmap)
 

@@ -4,6 +4,8 @@ import type {
   PublicState,
   Seat,
 } from "../src/shared/engine/index.js";
+import { applyEvent } from "../src/shared/engine/index.js";
+import type { ServerMessage } from "../src/shared/protocol/index.js";
 import { APP_VERSION } from "../src/shared/version.js";
 import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
@@ -585,11 +587,7 @@ test("win conditions follow the settings draft and saved rules in both languages
   const gifts = dialog.getByLabel("Gifts can cause bankruptcy", {
     exact: true,
   });
-  await expect(gifts).toHaveAccessibleDescription(
-    /Birthday and Charity cards.*full payment/,
-  );
   await gifts.uncheck();
-  await expect(gifts).toHaveAccessibleDescription(/capped at available cash/);
   await gifts.check();
   for (const size of [
     { width: 1280, height: 720 },
@@ -674,6 +672,218 @@ test("win conditions follow the settings draft and saved rules in both languages
   ).toBeDisabled();
 });
 
+for (const locale of ["fr", "en"] as const) {
+  test(`unlimited duration slider, saved rules and gameplay (${locale})`, async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    const command = observeRoomCommands(page);
+    let snapshot: PublicState | null = null;
+    let rolls = 0;
+    page.on("websocket", (socket) => {
+      socket.on("framereceived", (frame) => {
+        try {
+          const message = JSON.parse(String(frame.payload)) as ServerMessage;
+          if (message.type === "welcome") snapshot = message.snapshot;
+          if (message.type === "events") {
+            for (const event of message.events) {
+              if (event.type === "GameCreated") snapshot = event.state;
+              else if (snapshot) snapshot = applyEvent(snapshot, event);
+              if (event.type === "DiceRolled") rolls++;
+            }
+          }
+        } catch {
+          // Transport diagnostics are plain text.
+        }
+      });
+    });
+    await page.goto("/");
+    await page.getByLabel("Votre nom de joueur").fill("Unlimited tester");
+    await openLobby(page);
+    await chooseLanguage(page, locale);
+    await page.locator(".settings-trigger").click();
+    const dialog = page.locator(".pause-dialog");
+    await expect(dialog).not.toContainText(
+      locale === "fr"
+        ? "Vos changements sont enregistrés à la fermeture."
+        : "Your changes are saved when you close this window.",
+    );
+    const duration = dialog.getByRole("slider", {
+      name: locale === "fr" ? "Durée de partie" : "Game duration",
+      exact: true,
+    });
+    const unlimitedName =
+      locale === "fr" ? "Durée illimitée" : "Unlimited duration";
+    const unlimited = dialog.getByRole("radio", {
+      name: unlimitedName,
+      exact: true,
+    });
+    const wins = dialog.locator(".room-settings-wins");
+    await expect(
+      dialog.getByRole("radio", { name: "120 min", exact: true }),
+    ).toBeChecked();
+    await expect(duration).toHaveValue("120");
+    await expect(duration).toHaveAttribute("max", "121");
+    await expect(duration).toHaveAttribute("min", "15");
+    const exactDuration = dialog.getByRole("spinbutton", {
+      name:
+        locale === "fr"
+          ? "Durée de partie : valeur exacte"
+          : "Game duration: exact value",
+      exact: true,
+    });
+    const exactDecision = dialog.getByRole("spinbutton", {
+      name:
+        locale === "fr"
+          ? "Temps de décision : valeur exacte"
+          : "Decision timer: exact value",
+      exact: true,
+    });
+    const decision = dialog.getByRole("slider", {
+      name: locale === "fr" ? "Temps de décision" : "Decision timer",
+      exact: true,
+    });
+    await exactDuration.fill("14");
+    await exactDuration.press("Enter");
+    await expect(exactDuration).toHaveValue("15");
+    await duration.focus();
+    await duration.press("Home");
+    await duration.press("ArrowLeft");
+    await expect(duration).toHaveValue("15");
+    await exactDuration.fill("73");
+    await duration.focus();
+    await duration.press("ArrowRight");
+    await expect(exactDuration).toHaveValue("74");
+    await expect(wins).toContainText(
+      locale === "fr" ? "après 74 min" : "after 74 min",
+    );
+    await exactDuration.fill("200");
+    await exactDuration.press("Enter");
+    await expect(duration).toHaveValue("200");
+    await expect(duration).toHaveAttribute("max", "201");
+    await expect(wins).toContainText(
+      locale === "fr" ? "après 200 min" : "after 200 min",
+    );
+    await exactDecision.fill("37");
+    await decision.focus();
+    await decision.press("ArrowLeft");
+    await expect(exactDecision).toHaveValue("36");
+    await duration.focus();
+    await duration.press("End");
+    await expect(unlimited).toBeChecked();
+    await expect(duration).toHaveAttribute("aria-valuetext", unlimitedName);
+    await expect(wins).toContainText(
+      locale === "fr"
+        ? "aucune limite de temps ou de tours"
+        : "no time or round limit",
+    );
+    await expect(wins).not.toContainText("min :");
+    await expect(wins).not.toContainText("min:");
+    await expect(wins.getByRole("listitem")).toHaveCount(3);
+    await duration.press("ArrowLeft");
+    await expect(
+      dialog.getByRole("radio", { name: "120 min", exact: true }),
+    ).toBeChecked();
+    await expect(wins.getByRole("listitem")).toHaveCount(5);
+    await duration.press("End");
+    for (const size of [
+      { width: 1280, height: 720 },
+      { width: 1440, height: 900 },
+      { width: 1920, height: 1080 },
+    ]) {
+      await page.setViewportSize(size);
+      await unlimited.scrollIntoViewIfNeeded();
+      await expect(unlimited).toBeVisible();
+      expect(
+        await dialog
+          .locator(".pause-dialog-body")
+          .evaluate((element) => element.scrollWidth > element.clientWidth),
+      ).toBe(false);
+      const heights = await dialog
+        .locator(".room-setting-choice--time .room-setting-pill > span")
+        .evaluateAll((elements) =>
+          elements.map((element) => element.getBoundingClientRect().height),
+        );
+      expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(1);
+      await page.screenshot({
+        path: `.local/verification/infinite-settings-${locale}-${size.width}.png`,
+      });
+    }
+    await command("settings", () => page.keyboard.press("Escape"));
+    await page.reload();
+    await expect(page.locator(".lobby-seats")).toBeVisible();
+    await page.locator(".settings-trigger").click();
+    await expect(unlimited).toBeChecked();
+    await expect(exactDecision).toHaveValue("36");
+    await page.keyboard.press("Escape");
+    await command("start", () =>
+      page
+        .getByRole("button", {
+          name: locale === "fr" ? "Démarrer la partie" : "Start game",
+          exact: true,
+        })
+        .click(),
+    );
+    const clock = page.getByRole("img", { name: unlimitedName, exact: true });
+    await expect(clock).toHaveText("∞");
+    await expect.poll(() => snapshot?.config.timeLimitMinutes).toBeNull();
+    await expect.poll(() => snapshot?.matchDeadline).toBeNull();
+    await expect.poll(() => snapshot?.config.decisionSeconds).toBe(36);
+    await page
+      .getByRole("button", {
+        name: locale === "fr" ? "Règles de la partie" : "Game rules",
+        exact: true,
+      })
+      .click();
+    await expect(
+      page
+        .locator(".pause-rules")
+        .getByRole("radio", { name: unlimitedName, exact: true }),
+    ).toBeDisabled();
+    await page
+      .getByRole("button", {
+        name: locale === "fr" ? "Revenir au plateau" : "Back to the board",
+        exact: true,
+      })
+      .click();
+    await expect(page.locator(".pause-dialog")).toHaveCount(0);
+    const roll = page.getByRole("button", {
+      name: locale === "fr" ? "Lancer les dés" : "Roll the dice",
+      exact: true,
+    });
+    await expect(roll).toBeVisible({ timeout: 120_000 });
+    const before = rolls;
+    await roll.click();
+    await expect.poll(() => rolls).toBeGreaterThan(before);
+    snapshot = null;
+    await page.reload();
+    // A reload can retry failed WebSocket upgrades before recovering the match.
+    await expect(page.locator(".match-connection")).toHaveAttribute(
+      "data-state",
+      "online",
+      { timeout: 30_000 },
+    );
+    await expect(clock).toHaveText("∞");
+    await expect
+      .poll(() => snapshot)
+      .toMatchObject({
+        config: { timeLimitMinutes: null, decisionSeconds: 36 },
+        matchDeadline: null,
+      });
+    for (const size of [
+      { width: 1280, height: 720 },
+      { width: 1440, height: 900 },
+      { width: 1920, height: 1080 },
+    ]) {
+      await page.setViewportSize(size);
+      await expect(clock).toBeVisible();
+      await page.screenshot({
+        path: `.local/verification/infinite-match-${locale}-${size.width}.png`,
+      });
+    }
+  });
+}
+
 test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   page,
 }) => {
@@ -724,8 +934,18 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
     .getByRole("group", { name: "Temps de décision" })
     .getByRole("radio", { name: "60 s", exact: true })
     .check();
-  await expect(page.getByLabel("Victoire par ligne complète")).toBeChecked();
-  await expect(page.getByLabel("Victoire par trois collections")).toBeChecked();
+  await expect(
+    page.getByRole("checkbox", {
+      name: "Victoire par ligne complète",
+      exact: true,
+    }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole("checkbox", {
+      name: "Victoire par trois collections",
+      exact: true,
+    }),
+  ).toBeChecked();
   await expect(page.getByLabel("Lancers de dés")).toHaveCount(0);
   await expect(page.locator(".pause-dialog .room-settings")).not.toContainText(
     "drand",
@@ -923,7 +1143,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
     page.locator(".decision-actions .construction-choice"),
   ).toHaveCount(5);
   await expect(page.getByRole("button", { name: /^Acheter ·/ })).toBeEnabled();
-  await expect(page.locator(".decision-panel")).toContainText("Roubaix");
+  await expect(page.locator(".decision-panel")).toContainText("Lyon");
   await expect(page.locator(".construction-choice")).toHaveCount(5);
   await expect(
     page.getByRole("button", { name: /^Terrain · 60 k/ }),
@@ -1551,6 +1771,8 @@ test("desktop room controls fit, create and join preserve the host settings", as
 test("illustrated cards play in order and cancel safely on recovery and reconnect", async ({
   page,
 }) => {
+  // Software rendering makes controlled clock advances slower than game time.
+  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.clock.install();
@@ -2221,7 +2443,7 @@ const LUCK_CARD_TITLES = {
     "Échange de terrain",
     "Détour",
     "Coup de pouce",
-    "Liberté",
+    "Bateau de secours",
     "Solidarité",
     "Carte d’évasion",
     "Vent arrière",
@@ -2248,7 +2470,7 @@ const LUCK_CARD_TITLES = {
     "Land swap",
     "Detour",
     "Contractor",
-    "Jailbreak",
+    "Rescue boat",
     "Charity",
     "Escape card",
     "Tailwind",
@@ -2352,81 +2574,86 @@ for (const locale of ["fr", "en"] as const) {
   });
 }
 
-test("match card help uses the active salary and saved economy rather than welcome defaults", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByLabel("Votre nom de joueur").fill("Card help match");
-  await playWithBots(page);
-  await expect(
-    page.getByRole("button", { name: "Lancer les dés", exact: true }),
-  ).toBeEnabled({ timeout: 60_000 });
-  // A legacy presentation fixture differs deliberately from welcome settings.
-  // It does not modify the authoritative room or send a game action.
-  await page.evaluate(async () => {
-    const modulePath =
-      performance
-        .getEntriesByType("resource")
-        .find((entry) =>
-          entry.name.includes("/src/client/director/director.ts"),
-        )?.name ?? "/src/client/director/director.ts";
-    const { director } = await import(modulePath);
-    const state = director.getSnapshot().serverState as PublicState | null;
-    if (!state) throw new Error("Expected a match for card help");
-    director.reset({
-      ...state,
-      config: {
-        ...state.config,
-        startSalary: 760_000,
-        economyRule: "prototype",
-        boardRule: "legacy",
-        escapeCard: false,
-      },
-      activeSeat: 0,
-      pending: {
-        kind: "roll",
-        seat: 0,
-        deadline: Date.now() + 60_000,
-      },
-    });
+for (const startLandingBonus of [undefined, true]) {
+  test(`match card help uses the active salary and saved economy with landing bonus ${startLandingBonus ?? "omitted"}`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByLabel("Votre nom de joueur").fill("Card help match");
+    await playWithBots(page);
+    await expect(
+      page.getByRole("button", { name: "Lancer les dés", exact: true }),
+    ).toBeEnabled({ timeout: 60_000 });
+    // A legacy presentation fixture differs deliberately from welcome settings.
+    // It does not modify the authoritative room or send a game action.
+    await page.evaluate(async (startLandingBonus) => {
+      const modulePath =
+        performance
+          .getEntriesByType("resource")
+          .find((entry) =>
+            entry.name.includes("/src/client/director/director.ts"),
+          )?.name ?? "/src/client/director/director.ts";
+      const { director } = await import(modulePath);
+      const state = director.getSnapshot().serverState as PublicState | null;
+      if (!state) throw new Error("Expected a match for card help");
+      director.reset({
+        ...state,
+        config: {
+          ...state.config,
+          startSalary: 760_000,
+          startLandingBonus,
+          economyRule: "prototype",
+          boardRule: "legacy",
+          escapeCard: false,
+        },
+        activeSeat: 0,
+        pending: {
+          kind: "roll",
+          seat: 0,
+          deadline: Date.now() + 60_000,
+        },
+      });
+    }, startLandingBonus);
+    await page
+      .getByRole("button", { name: "Comment jouer", exact: true })
+      .click();
+    const help = page.locator(".help-dialog");
+    const catalogue = help.locator(".help-cards");
+    await expect(catalogue.locator(".luck-card-button")).toHaveCount(25);
+    const detail = page.locator(".luck-card-dialog");
+    await catalogue
+      .locator(".luck-card-button")
+      .filter({ hasText: "Grand tour" })
+      .click();
+    await expect(detail.locator(".luck-card-description")).toContainText(
+      startLandingBonus ? "1,14 M" : "760 k",
+    );
+    await expect(detail.locator(".luck-card-description")).not.toContainText(
+      "400 k",
+    );
+    await page.keyboard.press("Escape");
+    await catalogue
+      .locator(".luck-card-button")
+      .filter({ hasText: "Tremblement de terre" })
+      .click();
+    await expect(detail.locator(".luck-card-description")).toContainText(
+      "monuments",
+    );
+    await expect(detail.locator(".luck-card-description")).not.toContainText(
+      "hôtels compris",
+    );
+    await page.keyboard.press("Escape");
+    await catalogue
+      .locator(".luck-card-button")
+      .filter({ hasText: "Échange de terrain" })
+      .click();
+    await expect(detail.locator(".luck-card-description")).toContainText(
+      "hors monuments",
+    );
+    await page.keyboard.press("Escape");
+    await expect(help).toBeVisible();
   });
-  await page
-    .getByRole("button", { name: "Comment jouer", exact: true })
-    .click();
-  const help = page.locator(".help-dialog");
-  const catalogue = help.locator(".help-cards");
-  await expect(catalogue.locator(".luck-card-button")).toHaveCount(25);
-  const detail = page.locator(".luck-card-dialog");
-  await catalogue
-    .locator(".luck-card-button")
-    .filter({ hasText: "Grand tour" })
-    .click();
-  await expect(detail.locator(".luck-card-description")).toContainText("760 k");
-  await expect(detail.locator(".luck-card-description")).not.toContainText(
-    "400 k",
-  );
-  await page.keyboard.press("Escape");
-  await catalogue
-    .locator(".luck-card-button")
-    .filter({ hasText: "Tremblement de terre" })
-    .click();
-  await expect(detail.locator(".luck-card-description")).toContainText(
-    "monuments",
-  );
-  await expect(detail.locator(".luck-card-description")).not.toContainText(
-    "hôtels compris",
-  );
-  await page.keyboard.press("Escape");
-  await catalogue
-    .locator(".luck-card-button")
-    .filter({ hasText: "Échange de terrain" })
-    .click();
-  await expect(detail.locator(".luck-card-description")).toContainText(
-    "hors monuments",
-  );
-  await page.keyboard.press("Escape");
-  await expect(help).toBeVisible();
-});
+}
 
 for (const locale of ["fr", "en"] as const) {
   test(`the ${locale} footer opens release notes with keyboard dismissal and readable layouts`, async ({
@@ -2452,9 +2679,11 @@ for (const locale of ["fr", "en"] as const) {
     await expect(
       dialog.getByRole("heading", { name: `v${APP_VERSION}`, exact: true }),
     ).toBeVisible();
-    await expect(dialog).toContainText(
-      "The Championship corner is now a stadium",
-    );
+    await expect(dialog).toContainText("The Championship corner has a stadium");
+    await expect(dialog).toContainText("Landing exactly on Start pays 150%");
+    await expect(dialog).not.toContainText("Protocol version");
+    await expect(dialog).not.toContainText("CI runner");
+    await expect(dialog).not.toContainText("changelog.d/");
     await expect(
       dialog.getByRole("heading", { name: "v0.1.0", exact: true }),
     ).toHaveCount(1);

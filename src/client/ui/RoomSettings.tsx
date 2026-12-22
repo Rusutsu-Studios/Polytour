@@ -1,8 +1,10 @@
 import type { CSSProperties } from "react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
+import type { BotDifficulty } from "../../shared/engine/index.js";
 import type { RoomConfig } from "../../shared/protocol/index.js";
 import { useLocale } from "../i18n.js";
 import { money } from "./board-display.js";
+import { botDifficultyName } from "./bot-display.js";
 import "./RoomSettings.css";
 
 export type RoomSettingsProps = {
@@ -83,7 +85,9 @@ function NumberSetting({
   return (
     <div className={`room-setting${wide ? " room-setting--wide" : ""}`}>
       <div className="room-setting-heading">
-        <label htmlFor={`${id}-range`}>{label}</label>
+        <span className="room-setting-label">
+          <label htmlFor={`${id}-range`}>{label}</label>
+        </span>
         <output htmlFor={`${id}-range`}>
           {monetary ? money(value) : value}
         </output>
@@ -157,7 +161,102 @@ function NumberSetting({
   );
 }
 
-/** The welcome screen exposes the three values most often adjusted before play. */
+function botDifficultyHelp(
+  config: RoomConfig,
+  difficulty: BotDifficulty,
+  t: (fr: string, en: string) => string,
+) {
+  const description =
+    difficulty === "easy"
+      ? t(
+          config.botCanBuild
+            ? "Construit et rachète, mais profite moins bien de certaines occasions."
+            : "Achète des terrains et rachète, mais manque certaines occasions.",
+          config.botCanBuild
+            ? "Builds and buys out cities, but occasionally misses opportunities."
+            : "Buys land and takes buyouts, but occasionally misses opportunities.",
+        )
+      : difficulty === "hard"
+        ? t(
+            "Vise les collections, bloque vos victoires et garde une réserve pour les loyers.",
+            "Targets collections, blocks your wins and keeps cash for rent.",
+          )
+        : t(
+            config.botCanBuild
+              ? "Construit et rachète en gardant une petite réserve d’argent."
+              : "Achète des terrains nus et rachète les villes abordables.",
+            config.botCanBuild
+              ? "Builds and buys out while keeping a small cash reserve."
+              : "Buys bare land and affordable cities.",
+          );
+  return [
+    t(
+      "Niveau utilisé pour les nouveaux bots. Cliquez sur le niveau d’un bot dans sa carte pour le changer individuellement.",
+      "The level used for new bots. Click a bot’s level on its card to change it individually.",
+    ),
+    description,
+    !config.botCanBuild
+      ? t(
+          "Construction désactivée pour tous les niveaux.",
+          "Building is disabled at every level.",
+        )
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function BotDifficultySetting({
+  config,
+  onChange,
+  disabled = false,
+  compact = false,
+}: RoomSettingsProps & { compact?: boolean }) {
+  const { t } = useLocale();
+  const id = useId();
+  const difficulty = config.botDifficulty ?? "medium";
+  return (
+    <fieldset
+      className={`room-setting-choice room-setting-bots${compact ? " room-setting-bots--compact" : ""}`}
+      aria-labelledby={`${id}-label`}
+    >
+      <legend>
+        <span className="room-setting-label">
+          <span id={`${id}-label`}>
+            {t("Niveau par défaut", "Default bot difficulty")}
+          </span>
+        </span>
+      </legend>
+      <div className="room-setting-pills">
+        {(["easy", "medium", "hard"] as const).map((option: BotDifficulty) => (
+          <div className="room-setting-bot-option" key={option}>
+            <label
+              className="room-setting-pill"
+              data-help-title={botDifficultyName(option)}
+              data-help-message={botDifficultyHelp(config, option, t)}
+              data-help-pin="false"
+              tabIndex={disabled ? 0 : undefined}
+            >
+              <input
+                type="radio"
+                name={id}
+                value={option}
+                checked={option === difficulty}
+                disabled={disabled}
+                onChange={() => {
+                  if (!disabled) onChange({ ...config, botDifficulty: option });
+                }}
+              />
+              <span>{botDifficultyName(option)}</span>
+            </label>
+          </div>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Quick economy and bot choices before opening a room. */
 export function QuickSettings({
   config,
   onChange,
@@ -168,90 +267,169 @@ export function QuickSettings({
     if (!disabled) onChange({ ...config, ...patch });
   };
   return (
-    <div className="room-settings room-settings-main">
-      <NumberSetting
-        label={t("Capital de départ", "Starting cash")}
-        value={config.startingCash}
-        max={10_000_000}
-        step={10_000}
-        disabled={disabled}
-        onChange={(startingCash) => update({ startingCash })}
-        monetary
-        compact
-      />
-      <NumberSetting
-        label={t("Salaire au départ", "Salary per lap")}
-        value={config.startSalary}
-        max={1_000_000}
-        step={10_000}
-        disabled={disabled}
-        onChange={(startSalary) => update({ startSalary })}
-        monetary
-        compact
-      />
-      <NumberSetting
-        label={t("Festivals initiaux", "Starting festivals")}
-        value={config.festivalCount}
-        max={20}
-        step={1}
-        disabled={disabled}
-        onChange={(festivalCount) => update({ festivalCount })}
-        compact
-      />
+    <div className="room-settings">
+      <div className="room-settings-main">
+        <NumberSetting
+          label={t("Capital de départ", "Starting cash")}
+          value={config.startingCash}
+          max={10_000_000}
+          step={10_000}
+          disabled={disabled}
+          onChange={(startingCash) => update({ startingCash })}
+          monetary
+          compact
+        />
+        <NumberSetting
+          label={t("Salaire au départ", "Salary per lap")}
+          value={config.startSalary}
+          max={1_000_000}
+          step={10_000}
+          disabled={disabled}
+          onChange={(startSalary) => update({ startSalary })}
+          monetary
+          compact
+        />
+        <NumberSetting
+          label={t("Festivals initiaux", "Starting festivals")}
+          value={config.festivalCount}
+          max={20}
+          step={1}
+          disabled={disabled}
+          onChange={(festivalCount) => update({ festivalCount })}
+          compact
+        />
+        <BotDifficultySetting
+          config={config}
+          onChange={onChange}
+          disabled={disabled}
+          compact
+        />
+      </div>
     </div>
   );
 }
 
-function ChoiceSetting({
+function TimeSetting({
   label,
   value,
   choices,
+  min,
+  max,
   suffix,
+  unlimitedLabel,
   disabled,
   onChange,
 }: {
   label: string;
-  value: number;
-  choices: readonly number[];
+  value: number | null;
+  choices: readonly (number | null)[];
+  min: number;
+  max: number;
   suffix: string;
+  unlimitedLabel?: string;
   disabled: boolean;
-  onChange: (value: number) => void;
+  onChange: (value: number | null) => void;
 }) {
   const id = useId();
-  // Keep valid settings from existing saved rooms visible, even outside the presets.
-  const options = choices.includes(value)
-    ? choices
-    : [...choices, value].sort((a, b) => a - b);
+  const { t } = useLocale();
+  const [draft, setDraft] = useState(String(value ?? ""));
+  const editing = useRef(false);
+  useLayoutEffect(() => {
+    if (disabled) editing.current = false;
+    if (!editing.current) setDraft(String(value ?? ""));
+  }, [value, disabled]);
+  const finiteMax = unlimitedLabel ? Math.max(max, value ?? max) : max;
+  const sliderMax = finiteMax + (unlimitedLabel ? 1 : 0);
+  const sliderValue = value ?? sliderMax;
+  const commit = () => {
+    editing.current = false;
+    if (disabled) return;
+    const entered = Math.round(Number(draft));
+    const next =
+      draft.trim() !== "" && Number.isSafeInteger(entered)
+        ? Math.max(min, unlimitedLabel ? entered : Math.min(max, entered))
+        : value;
+    setDraft(String(next ?? ""));
+    if (next !== value) onChange(next);
+  };
   return (
-    <fieldset className="room-setting-choice" disabled={disabled}>
-      <legend>{label}</legend>
-      <input
-        className="room-setting-range"
-        type="range"
-        min={0}
-        max={options.length - 1}
-        step={1}
-        value={options.indexOf(value)}
-        disabled={disabled}
-        aria-label={label}
-        aria-valuetext={`${value} ${suffix}`}
-        style={
-          {
-            "--setting-progress": `${(options.indexOf(value) / (options.length - 1)) * 100}%`,
-          } as CSSProperties
-        }
-        onChange={(event) => {
-          const choice = options[Number(event.currentTarget.value)];
-          if (!disabled && choice !== undefined) onChange(choice);
-        }}
-      />
+    <fieldset
+      className="room-setting-choice room-setting-choice--time"
+      aria-labelledby={`${id}-label`}
+    >
+      <legend>
+        <span className="room-setting-label">
+          <span id={`${id}-label`}>{label}</span>
+        </span>
+      </legend>
+      <div className="room-setting-time-row">
+        <input
+          className="room-setting-range"
+          type="range"
+          min={min}
+          max={sliderMax}
+          step={1}
+          value={sliderValue}
+          disabled={disabled}
+          aria-label={label}
+          aria-valuetext={
+            value === null ? unlimitedLabel : `${value} ${suffix}`
+          }
+          style={
+            {
+              "--setting-progress": `${((sliderValue - min) / (sliderMax - min)) * 100}%`,
+            } as CSSProperties
+          }
+          onChange={(event) => {
+            const entered = Number(event.currentTarget.value);
+            if (!disabled) onChange(entered > finiteMax ? null : entered);
+          }}
+        />
+        <div className="room-setting-time-value">
+          <input
+            type="number"
+            min={min}
+            max={unlimitedLabel ? undefined : max}
+            step={1}
+            value={draft}
+            placeholder={value === null ? "∞" : undefined}
+            disabled={disabled}
+            aria-label={t(`${label} : valeur exacte`, `${label}: exact value`)}
+            onFocus={() => {
+              editing.current = true;
+            }}
+            onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                event.currentTarget.blur();
+              }
+            }}
+            onChange={(event) => {
+              if (disabled) return;
+              const text = event.currentTarget.value;
+              setDraft(text);
+              const entered = Number(text);
+              if (
+                text !== "" &&
+                Number.isSafeInteger(entered) &&
+                entered >= min &&
+                (unlimitedLabel || entered <= max)
+              )
+                onChange(entered);
+            }}
+          />
+          <span>{suffix}</span>
+        </div>
+      </div>
       <div className="room-setting-pills">
-        {options.map((option) => (
-          <label className="room-setting-pill" key={option}>
+        {choices.map((option) => (
+          <label className="room-setting-pill" key={option ?? "unlimited"}>
             <input
               type="radio"
               name={id}
-              value={option}
+              value={option ?? "unlimited"}
+              aria-label={option === null ? unlimitedLabel : undefined}
               checked={option === value}
               disabled={disabled}
               onChange={() => {
@@ -259,7 +437,13 @@ function ChoiceSetting({
               }}
             />
             <span>
-              {option} <span>{suffix}</span>
+              {option === null ? (
+                "∞"
+              ) : (
+                <>
+                  {option} <span>{suffix}</span>
+                </>
+              )}
             </span>
           </label>
         ))}
@@ -275,7 +459,6 @@ export function RoomSettings({
   disabled = false,
 }: RoomSettingsProps) {
   const { t } = useLocale();
-  const giftDescriptionId = useId();
   const winsHeadingId = useId();
   const update = (patch: Partial<RoomConfig>) => {
     if (!disabled) onChange({ ...config, ...patch });
@@ -321,36 +504,43 @@ export function RoomSettings({
           onChange={(festivalCount) => update({ festivalCount })}
           wide
         />
-        <ChoiceSetting
+        <TimeSetting
           label={t("Durée de partie", "Game duration")}
           value={config.timeLimitMinutes}
-          choices={[20, 60, 120]}
+          choices={[20, 60, 120, null]}
+          min={15}
+          max={120}
           suffix="min"
+          unlimitedLabel={t("Durée illimitée", "Unlimited duration")}
           disabled={disabled}
-          onChange={(timeLimitMinutes) =>
-            update({ timeLimitMinutes: timeLimitMinutes as 20 | 60 | 120 })
-          }
+          onChange={(timeLimitMinutes) => update({ timeLimitMinutes })}
         />
-        <ChoiceSetting
+        <TimeSetting
           label={t("Temps de décision", "Decision timer")}
           value={config.decisionSeconds}
           choices={[15, 30, 45, 60]}
+          min={10}
+          max={60}
           suffix="s"
           disabled={disabled}
-          onChange={(decisionSeconds) => update({ decisionSeconds })}
+          onChange={(decisionSeconds) => {
+            if (decisionSeconds !== null) update({ decisionSeconds });
+          }}
+        />
+        <BotDifficultySetting
+          config={config}
+          onChange={onChange}
+          disabled={disabled}
         />
       </div>
-      <fieldset className="room-settings-rules" disabled={disabled}>
+      <fieldset className="room-settings-rules">
         <legend>{t("Règles personnalisées", "Custom rules")}</legend>
         <div className="room-settings-toggles">
           {TOGGLES.map(([key, fr, en]) => (
-            <div key={key}>
+            <div className="room-setting-toggle-row" key={key}>
               <label className="room-setting-toggle">
                 <input
                   type="checkbox"
-                  aria-describedby={
-                    key === "giftCanBankrupt" ? giftDescriptionId : undefined
-                  }
                   disabled={disabled}
                   checked={config[key]}
                   onChange={(event) =>
@@ -359,23 +549,6 @@ export function RoomSettings({
                 />
                 <span>{t(fr, en)}</span>
               </label>
-              {key === "giftCanBankrupt" && (
-                <p className="room-setting-help" id={giftDescriptionId}>
-                  {t(
-                    "Cartes Anniversaire et Charité.",
-                    "Birthday and Charity cards.",
-                  )}{" "}
-                  {config.giftCanBankrupt
-                    ? t(
-                        "Le paiement complet est dû : il peut forcer une vente ou causer une faillite.",
-                        "The full payment is owed: it can force property sales or cause bankruptcy.",
-                      )
-                    : t(
-                        "Le paiement est limité à l’argent disponible, sans vente forcée ni faillite.",
-                        "Payment is capped at available cash, with no forced sale or bankruptcy.",
-                      )}
-                </p>
-              )}
             </div>
           ))}
         </div>
@@ -428,24 +601,33 @@ export function RoomSettings({
               )}
             </li>
           )}
-          <li>
-            {t(
-              `Avoir le patrimoine le plus élevé après ${config.timeLimitMinutes} min : argent + valeur investie dans les propriétés.`,
-              `Have the highest net worth after ${config.timeLimitMinutes} min: cash + invested property value.`,
-            )}
-          </li>
-          <li>
-            {t(
-              `Si la limite de ${config.roundLimit} tours de table est atteinte avant, le patrimoine le plus élevé gagne.`,
-              `If the ${config.roundLimit}-round limit is reached first, highest net worth wins.`,
-            )}
-          </li>
+          {config.timeLimitMinutes !== null && (
+            <>
+              <li>
+                {t(
+                  `Avoir le patrimoine le plus élevé après ${config.timeLimitMinutes} min : argent + valeur investie dans les propriétés.`,
+                  `Have the highest net worth after ${config.timeLimitMinutes} min: cash + invested property value.`,
+                )}
+              </li>
+              <li>
+                {t(
+                  `Si la limite de ${config.roundLimit} tours de table est atteinte avant, le patrimoine le plus élevé gagne.`,
+                  `If the ${config.roundLimit}-round limit is reached first, highest net worth wins.`,
+                )}
+              </li>
+            </>
+          )}
         </ul>
         <p>
-          {t(
-            "À égalité de patrimoine : argent disponible, puis nombre de plages, puis ordre de jeu initial.",
-            "Net-worth ties: most cash, then most beaches, then original turn order.",
-          )}
+          {config.timeLimitMinutes === null
+            ? t(
+                "Durée illimitée : aucune limite de temps ou de tours. Seules les conditions de victoire ci-dessus terminent la partie.",
+                "Unlimited duration: no time or round limit. Only the win conditions above end the game.",
+              )
+            : t(
+                "À égalité de patrimoine : argent disponible, puis nombre de plages, puis ordre de jeu initial.",
+                "Net-worth ties: most cash, then most beaches, then original turn order.",
+              )}
         </p>
       </section>
     </div>

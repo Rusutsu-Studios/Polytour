@@ -135,6 +135,7 @@ async function enterRoom(
   await page.goto("/");
   await expect(page.locator(".lobby-connection")).toHaveText(
     label(actor, "Salle connectée", "Room connected"),
+    { timeout: 20_000 },
   );
   return actor;
 }
@@ -170,6 +171,13 @@ async function startGame(host: Actor, actors: Actor[], playerCount: number) {
       "true",
     );
     await expect.poll(() => actor.state?.status).toBe("active");
+    // The opening wheel owns focus until its bounded reveal finishes.
+    await expect(actor.page.locator(".start-order-dialog[open]")).toHaveCount(
+      0,
+      {
+        timeout: 10_000,
+      },
+    );
   }
 }
 

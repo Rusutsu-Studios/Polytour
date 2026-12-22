@@ -7,7 +7,7 @@ CI fails if the import is missing.
 
 Polytour is a web-first, real-time multiplayer property-trading board game in the
 spirit of Business Tour / Modoo Marble (2–4 player rooms, configurable 20/60/120-minute
-limits). The current target is desktop browsers with mouse and keyboard; mobile
+limits or unlimited duration). The current target is desktop browsers with mouse and keyboard; mobile
 support is optional. It runs entirely on Cloudflare: a Worker serves the SPA and API, and
 one Durable Object per match runs the authoritative game. The visual bar is high:
 a stylized 3D board with juicy, choreographed animations.
@@ -17,19 +17,40 @@ a stylized 3D board with juicy, choreographed animations.
 > server bots, persistence/reconnection, a Three.js board, and immediate server
 > Web Crypto dice exist. Drand remains for saved-room compatibility only in the UI.
 > The default is 2 M cash, 400 k salary, 3 festivals, line/triple wins (four-beach win optional, off) and
-> 120 minutes. New rooms (rules version 10) use the reference economy: its rent
+> 120 minutes. New rooms (rules version 14) use the reference economy: its rent
 > grid laid side by side on the board, additive rent modifiers up to ×10, a paid
 > championship, a retained island Escape card, a reworked 36-card Chance deck (half bad
 > cards), Hotels that cannot be bought out and no Landmark. Festivals are
-> cities only; saved version-4/5/6 rooms keep resort festivals. World Tour
-> reaches free properties and the traveller's own (version 5: own only when none
+> cities only from version 7. From version 12, festivals are usually spread across
+> countries (3 festivals: about 3% chance of a repeated country); rooms through
+> version 11 keep their original festival shuffle.
+> Saved version-4/5/6 rooms keep resort festivals. World Tour
+> reaches free properties and the traveller's own (versions 4/5: own only when none
 > is free). Four resorts pay 200 k rent, and a bought-out city can be built on
-> at once. Two houses
+> at once from version 8; version-7 and earlier rooms pay four resorts like three
+> and offer no immediate build after a buyout. Version-8 and earlier rooms keep the
+> original sixteen-card deck without the retained Escape card; version-9 rooms
+> keep that deck plus Escape. From version 11, a random starter is followed by
+> the fixed clockwise seat order; rooms through version 10 keep their shuffled
+> order. From version 13, landing exactly on Start pays 150% of the salary;
+> rooms through version 12 keep their flat salary.
+> From version 14 a forced sale stays open once the debt is settled, so the seller
+> may keep selling and ends the phase by declining; rooms through version 13
+> close it at zero.
+> Two houses
 > before a first completed lap, three after; the Hotel follows on a later
 > visit to a three-house city. Direct
 > hotels are an explicit custom exception; saved version-2/3 rooms keep their original board and the
 > prototype economy. Keep these instructions current when changing commands or
 > paths.
+
+`RULES_VERSION` and `frozenRules()` in [src/worker/GameRoom.ts](src/worker/GameRoom.ts)
+define the new-room version and saved-room defaults. The reference economy starts
+at version 4; versions 2/3 retain the prototype economy. The country board starts
+at version 5; versions 2/3/4 retain the legacy board. Saved matches keep their
+stored config, which `readState()` validates against their frozen version. When
+changing `RULES_VERSION`, update the Status block and the saved-room notes in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#deploys-and-games-in-progress).
 
 ## Read before working
 
@@ -287,7 +308,12 @@ queue. Only release pull requests consume fragments and advance the version.
 For an ordinary pull request:
 
 1. Add concrete bullet notes under `### Added`, `### Changed` or `### Fixed` in
-   its fragment, including useful issue or pull request references. Indent
+   its fragment, describing what changes for players. The notes appear in game:
+   omit Git, CI, protocol/state/rules version numbers, code paths and test counts.
+   Explain saved-match compatibility in ordinary language. Mark documentation,
+   CI and other internal-only changes with `<!-- internal -->`; they still need
+   valid notes and count toward the version bump but are omitted from player notes.
+   Keep issue/PR references in internal fragments or PR descriptions. Indent
    continuation lines for long notes. Patch is the default for fixes, maintenance
    and documentation. An optional first line `<!-- bump: minor -->` requests a
    minor release for a feature or substantial compatible improvement; use

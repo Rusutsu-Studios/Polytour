@@ -229,22 +229,19 @@ export default function SettingsPanel({
         >
           {value === "rules" && rules && (
             <div className="pause-rules">
-              <p className="field-note">
-                {rules.disabled
-                  ? t(
-                      "Les réglages sont fixés pour toute la durée de cette partie.",
-                      "Settings are fixed for the duration of this game.",
-                    )
-                  : rules.save
+              {(rules.disabled || !rules.save) && (
+                <p className="field-note">
+                  {rules.disabled
                     ? t(
-                        "Vos changements sont enregistrés à la fermeture.",
-                        "Your changes are saved when you close this window.",
+                        "Les réglages sont fixés pour toute la durée de cette partie.",
+                        "Settings are fixed for the duration of this game.",
                       )
                     : t(
                         "Choisissez les règles de votre prochaine partie.",
                         "Choose the rules for your next game.",
                       )}
-              </p>
+                </p>
+              )}
               <RoomSettingsFields {...rules} />
             </div>
           )}
@@ -391,12 +388,6 @@ export default function SettingsPanel({
                 <strong aria-hidden="true">
                   {streamer ? t("Activé", "On") : t("Désactivé", "Off")}
                 </strong>
-                <p>
-                  {t(
-                    "Masque le code de salle et de connexion.",
-                    "Hides the room code and masks it when joining.",
-                  )}
-                </p>
               </div>
               <fieldset className="settings-motion">
                 <legend>{t("Réduire les animations", "Reduce motion")}</legend>
@@ -417,8 +408,8 @@ export default function SettingsPanel({
               </fieldset>
               <p className="settings-description">
                 {t(
-                  "Système suit la préférence d’animation de votre appareil.",
-                  "System follows your device’s motion preference.",
+                  "Système suit la préférence d’animation de votre appareil. Potato PC réduit aussi les animations.",
+                  "System follows your device’s motion preference. Potato PC also reduces motion.",
                 )}
               </p>
             </div>
