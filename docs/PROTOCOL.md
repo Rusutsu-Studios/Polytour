@@ -179,7 +179,8 @@ debug socket has been removed; `/api/health` remains.
   `sellBackPercent: 100`, `sellBeyondDebt: true`, `worldTourRule: "free-and-own"`,
   `resortFestivals: false`,
   `fourResortRent: true`, `buildAfterBuyout: true`, `escapeCard: true`,
-  `chanceRule: "reworked"`, `startLandingBonus: true`, `turnOrderRule: "clockwise"` and
+  `chanceRule: "reworked"`, `startLandingBonus: true`, `startExtraRoll: true`,
+  `powerCutLaps: 1`, `turnOrderRule: "clockwise"` and
   `festivalDistribution: "spread"`. The optional open-ended sale marker is
   server-owned: version-13 and older lobbies report `false` and end a forced sale at
   zero cash. No new protocol version is required, because the extra decision
@@ -202,6 +203,12 @@ debug socket has been removed; `/api/health` remains.
   prototype economy and their original construction, travel and sale rules.
   The optional `startLandingBonus` marker is server-owned: rooms through version
   12 omit it or report `false`, preserving their flat Start salary.
+  The optional `startExtraRoll` and `powerCutLaps` markers are server-owned too:
+  rooms through version 14 omit them or report `false` and `3`. A `roll` pending may
+  carry `again: "double" | "start" | "card"`, the reason for an extra roll; it is
+  absent on a turn's first roll and on decisions saved before the field existed.
+  The `hotelsAllowed` room setting defaults to `true`; a saved room or snapshot
+  without it keeps Hotels.
   Lobby snapshots expose their frozen rule markers separately from room settings.
   The strict room-setting schema never accepts internal rule markers; clients
   derive legal construction, travel and sale choices from the shared engine.

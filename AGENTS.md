@@ -37,6 +37,10 @@ a stylized 3D board with juicy, choreographed animations.
 > From version 14 a forced sale stays open once the debt is settled, so the seller
 > may keep selling and ends the phase by declining; rooms through version 13
 > close it at zero.
+> From version 15 a pawn that stops on Start, by dice or by card, rolls once more,
+> and a Power Cut lasts one lap; rooms through version 14 give no roll there and
+> keep three laps. A room option turns Hotels off, so cities stop at three houses;
+> rooms saved without it keep Hotels.
 > From version 15 a room has eight places; rooms through version 14 keep the four
 > they were created with. Clockwise order follows `TABLE_ORDER` in
 > [src/shared/board/seats.ts](src/shared/board/seats.ts), and pawns are cosmetic.
@@ -125,7 +129,8 @@ pnpm check:fragments # normal PRs: validate changelog.d/; --base <git-ref> check
 pnpm release:prepare # release only: fold changelog.d/ fragments into CHANGELOG.md and bump the version
 pnpm version:bump patch # release only: low-level manual bump; normally use release:prepare
 pnpm sim -- --games 1000 # deterministic bot simulations (--players 2 to 8, default 4;
-                    # --rules reference|prototype, default reference; --rounds N, default 20)
+                    # --rules reference|prototype, default reference; --rounds N, default 20;
+                    # --no-hotels plays rooms without Hotels)
 pnpm check:drand    # live future-round verification; local proof evidence
 pnpm verify:dice path/to/proof.json # independent beacon/dice verification
 ```

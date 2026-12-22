@@ -28,7 +28,7 @@ line and triple monopoly enabled, and a 120-minute real-time limit**. The room c
 choose 20/60/120-minute shortcuts, an exact duration of at least 15 minutes
 (including longer games such as 200 minutes) or an explicit
 unlimited (∞) Polytour option, adjust cash and salary, choose festival count, toggle
-monopoly conditions, and choose the direct-hotel exception. New matches use immediate
+monopoly conditions, turn Hotels off, and choose the direct-hotel exception. New matches use immediate
 server Web Crypto dice. Every seat receives the same resources;
 settings freeze at match start. A round cap remains available for simulation and
 short tests, independently of the real-time limit. Unlimited duration disables
@@ -236,7 +236,8 @@ At the user's request (issues #61, #85 and #100, with reference card screenshots
 on #100), new rooms freeze `rulesVersion: 10` with `chanceRule: "reworked"`. The
 Tax audit card sends the player to the Tax office, like the reference luxury-tax
 card, instead of charging 10% of cash. Power Cut follows the reference power cut:
-no rent from one opponent city until its owner passes Start three times. Detour
+no rent from one opponent city until its owner passes Start three times (once from
+rules version 15, see below). Detour
 and the new Tailwind roll one die (1-6) instead of moving a fixed three tiles,
 and duplicate bad cards make half the draws bad. Forced Sale, Shield, Patron,
 Fan Trip, Gift and Roll Again follow the reference forced-sale, shield, queen's
@@ -254,6 +255,17 @@ lands on Start and therefore collects the bonus too. This is a Polytour choice,
 not a reference value: the reference game pays one flat salary per crossing.
 An exact landing is roughly one in thirty-two stops, so the rule is a corner
 reward rather than a balance lever. Version-10 and earlier rooms pay flat.
+
+### Start extra roll, shorter Power Cut and rooms without Hotels: rules version 15, 22 December 2026
+
+At the user's request, three more departures from the reference game:
+
+- A pawn that stops on Start, by dice or by card, rolls once more. New rooms freeze
+  `startExtraRoll: true`; rooms through version 14 end the turn there.
+- A Power Cut lasts one lap of the city's owner instead of the reference three.
+  New rooms freeze `powerCutLaps: 1`; rooms through version 14 keep three.
+- The room leader can turn Hotels off (`hotelsAllowed: false`), so cities stop at
+  three houses. Hotels are allowed by default and in every saved room.
 
 ## Capture from the running reference before adding an exact preset
 
