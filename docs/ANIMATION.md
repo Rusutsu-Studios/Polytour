@@ -354,10 +354,16 @@ Rules that keep it quiet:
 
 - One main sound at a time. The next one takes over after the current one has been
   heard for 600 ms; only the latest one waits. Nothing interrupts the final crowd.
+- The traveller hears their own plane to its end (1.8 s): the salary of a flight past
+  Start waits for it. Any sound that would come more than 1.2 s after its moment is
+  dropped instead, as that salary is with reduced motion.
+- A sound whose file is not there yet is skipped, except one's own plane, which may
+  still start within 1.2 s.
 - The same action within 1.5 s makes no second sound.
 - Knocks are about 13 dB below the dice and stop under any main sound.
 - Other players' actions play at 60% of the volume of one's own.
-- Nothing plays while the view catches up, and recovery cancels what was pending.
+- Nothing plays while the view catches up, except the plane of a flight paid for on
+  this screen, and recovery cancels what was pending.
 - Muting or hiding the tab stops the current sound and everything planned after it.
 
 Music: one piece in the lobby, a shuffled playlist of five in a match, 3 s

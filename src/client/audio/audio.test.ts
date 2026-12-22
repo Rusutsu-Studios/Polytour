@@ -6,6 +6,7 @@ import type { AnimationContext, SceneAnimator } from "../director/director.js";
 const heard = vi.hoisted(() => ({
   started: [] as string[],
   stopped: [] as string[],
+  loaded: true,
 }));
 vi.mock("howler", () => ({
   Howler: { unload: () => {} },
@@ -14,7 +15,7 @@ vi.mock("howler", () => ({
     constructor({ src }: { src: string[] }) {
       this.name = src[0]?.match(/([^/]+)\.webm$/)?.[1] ?? "";
     }
-    state = () => "loaded";
+    state = () => (heard.loaded ? "loaded" : "loading");
     duration = () => 5;
     play = () => heard.started.push(this.name);
     rate = () => {};
@@ -81,11 +82,11 @@ async function setup() {
     return () => {};
   });
   const stop = startAudio(() => [0]);
-  const play = (event: GameEvent) =>
+  const play = (event: GameEvent, upcoming: readonly GameEvent[] = []) =>
     sounds?.animate(event, {
       previous: null,
       next: { players: [] },
-      upcoming: [],
+      upcoming,
       salary: false,
       playbackRate: 1,
       reducedMotion: false,
@@ -114,6 +115,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   heard.started.length = 0;
   heard.stopped.length = 0;
+  heard.loaded = true;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -154,4 +156,21 @@ describe.each(["mute", "hide"] as const)("to %s the game", (silence) => {
     expect(heard.started).toEqual([]);
     game.stop();
   });
+});
+
+it("waits for the plane of one's own flight when its file is still loading", async () => {
+  heard.loaded = false;
+  const game = await setup();
+  const leave: GameEvent = {
+    type: "TravelOptionChanged",
+    seat: 0,
+    available: false,
+  };
+  game.play(leave, [walk]);
+  await vi.advanceTimersByTimeAsync(250);
+  expect(heard.started).toEqual([]);
+  heard.loaded = true;
+  await vi.advanceTimersByTimeAsync(100);
+  expect(heard.started).toEqual(["travel"]);
+  game.stop();
 });
