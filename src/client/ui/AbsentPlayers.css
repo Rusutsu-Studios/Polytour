@@ -1,5 +1,6 @@
 /* A player who is gone, and what people do about it. The mark sits on the
-   portrait, so the name and the cash keep their room on a small card. */
+   portrait, so the name and the cash keep their room on a small card, and at
+   its top, because the property count holds the bottom corner. */
 .player-card[data-absent] .player-avatar > * {
   filter: grayscale(0.85) opacity(0.65);
 }
@@ -7,8 +8,8 @@
 .take-seat-choice[data-absent] .player-avatar::after {
   content: var(--absent-label, none);
   position: absolute;
-  inset: auto 0 0;
-  padding: 2px 0 3px;
+  inset: 0 0 auto;
+  padding: 3px 0 2px;
   color: #3d2a00;
   background: #ffcf4d;
   font-size: 11px;
