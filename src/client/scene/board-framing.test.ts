@@ -8,6 +8,7 @@ import {
   DEFAULT_BOARD_ORIENTATION,
   frameBoard,
   initializeBoardCamera,
+  nearestDiagonalYaw,
   rotateBoardOrientation,
 } from "./board-framing.js";
 import {
@@ -75,6 +76,66 @@ describe("player board framing", () => {
     expect(rotateBoardOrientation(far, -100_000, -100_000).pitch).toBe(
       BOARD_ELEVATION.min - BOARD_ELEVATION.default,
     );
+  });
+
+  it("settles a released yaw on the nearest quarter turn", () => {
+    for (const [yaw, target] of [
+      [0.2, 0],
+      [-0.2, 0],
+      [1, Math.PI / 2],
+      [-1, -Math.PI / 2],
+      [2.5, Math.PI],
+      [-2.5, -Math.PI],
+      [-Math.PI, -Math.PI],
+      [-Math.PI / 2, -Math.PI / 2],
+      [0, 0],
+      [Math.PI / 2, Math.PI / 2],
+      [Math.PI, Math.PI],
+    ])
+      expect(nearestDiagonalYaw(yaw)).toBe(target);
+    for (let step = 0; step < 720; step++) {
+      const yaw = -Math.PI + (step * Math.PI) / 360;
+      expect(Math.abs(nearestDiagonalYaw(yaw) - yaw)).toBeLessThanOrEqual(
+        Math.PI / 4 + 1e-12,
+      );
+    }
+  });
+  it("shows four equal board sides at every settled yaw and tilt", () => {
+    const camera = initializeBoardCamera(new THREE.OrthographicCamera());
+    const sides = (yaw: number, pitch: number) => {
+      const rotation = boardViewRotation({ yaw, pitch });
+      const corners = [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ].map(([x, z]) => {
+        const corner = new THREE.Vector3(
+          x * BOARD_HALF,
+          LOT_TOP,
+          z * BOARD_HALF,
+        )
+          .applyQuaternion(rotation)
+          .applyMatrix4(camera.matrixWorldInverse);
+        return new THREE.Vector2(corner.x, corner.y);
+      });
+      return corners.map((corner, index) =>
+        corner.distanceTo(corners[(index + 1) % 4]),
+      );
+    };
+    for (const pitch of [
+      BOARD_ELEVATION.min - BOARD_ELEVATION.default,
+      0,
+      BOARD_ELEVATION.max - BOARD_ELEVATION.default,
+    ])
+      for (let step = 0; step < 24; step++) {
+        const yaw = -Math.PI + (step * Math.PI) / 12;
+        const [first, ...others] = sides(nearestDiagonalYaw(yaw), pitch);
+        for (const side of others) expect(side).toBeCloseTo(first, 9);
+      }
+    // Without settling, the same board reads as a rectangle.
+    const free = sides(Math.PI / 6, 0);
+    expect(Math.max(...free) / Math.min(...free)).toBeGreaterThan(1.5);
   });
 
   it("maps downward drag toward overhead and upward drag toward a low viewing dome", () => {

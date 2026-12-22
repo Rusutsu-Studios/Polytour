@@ -14,7 +14,12 @@ import {
   PROTOCOL_VERSION,
   RoomConfigSchema,
 } from "../src/shared/protocol/index.js";
-import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
+import {
+  boardScreenPoint,
+  clickBoardSpace,
+  expectQuarterTurn,
+  QUARTER_DRAG,
+} from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { chooseLanguage } from "./language.js";
 
@@ -765,14 +770,11 @@ for (const viewport of DESKTOP_SIZES) {
         const center = await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 });
         await page.mouse.move(center.x, center.y);
         await page.mouse.down();
-        await page.mouse.move(center.x + 60, center.y + 12, { steps: 6 });
+        await page.mouse.move(center.x + QUARTER_DRAG, center.y + 12, {
+          steps: 6,
+        });
         await page.mouse.up();
-        await expect
-          .poll(
-            async () => Number(await board.getAttribute("data-board-yaw")),
-            { timeout: 20_000 },
-          )
-          .not.toBe(0);
+        await expectQuarterTurn(page);
         const shifted = await boardScreenPoint(page, {
           x: 0,
           y: LOT_TOP,

@@ -16,6 +16,7 @@ export const DEFAULT_BOARD_ORIENTATION: BoardOrientation = { yaw: 0, pitch: 0 };
 export const BOARD_DRAG_THRESHOLD = 8;
 const YAW_PER_PIXEL = 0.0025;
 const PITCH_PER_PIXEL = 0.0015;
+const QUARTER_TURN = Math.PI / 2;
 export const BOARD_ELEVATION = {
   min: Math.PI / 12,
   max: (85 * Math.PI) / 180,
@@ -45,6 +46,16 @@ export function rotateBoardOrientation(
       BOARD_ELEVATION.max - BOARD_ELEVATION.default,
     ),
   };
+}
+
+/**
+ * The resting yaw closest to a released one. At a multiple of 90 degrees the
+ * camera looks along a diagonal, so all four sides are equally long on screen
+ * at any pitch; in between, the square board reads as a rectangle.
+ */
+export function nearestDiagonalYaw(yaw: number): number {
+  // Adding 0 turns -0 into 0.
+  return Math.round(yaw / QUARTER_TURN) * QUARTER_TURN + 0;
 }
 
 /** Local board rotation composes with, and never replaces, the camera pose. */

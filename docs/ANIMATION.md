@@ -42,9 +42,14 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   touch and trackpad pinches cannot magnify the page while locked. The two reset
   buttons remain usable. Lobby previews use only Video controls.
   The accessible flat-board fallback keeps camera controls unavailable.
-  Gestures apply immediately. Reset buttons and the 0 shortcut ease zoom,
+  Gestures apply immediately. Orbit is free while the button is held. On
+  release, yaw eases over 0.35 seconds to the nearest quarter turn, where the
+  four sides look equally long, and the chosen tilt, zoom and pan stay. A new
+  grab takes over from the settle; zooming does not stop it. Reduced motion
+  settles at once. Reset buttons and the 0 shortcut ease zoom,
   orientation and pan back to the default view over 0.55 seconds. Reduced
-  motion resets immediately, and a new gesture interrupts the reset.
+  motion resets immediately, and a new gesture interrupts the reset, which
+  still leaves the board on a quarter turn.
   The Director never writes this preference or the user's board transform.
   Framing, sale quotes and the floating Roll anchor share the same local transform
   and projection. View changes never cancel an event animation, advance the
