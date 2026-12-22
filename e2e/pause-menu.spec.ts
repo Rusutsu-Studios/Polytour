@@ -30,7 +30,12 @@ import {
   DEBUG_PING_RESPONSE,
   type RoomDiagnostics,
 } from "../src/shared/protocol/room-diagnostics.js";
-import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
+import {
+  boardScreenPoint,
+  clickBoardSpace,
+  expectQuarterTurn,
+  QUARTER_DRAG,
+} from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 
 test.use({ reducedMotion: "reduce" });
@@ -1826,7 +1831,7 @@ test("board pinch and rotation preserve click inspection and Default view resets
     type: "touchStart",
     touchPoints: [{ x, y, id: 3 }],
   });
-  for (const dx of [15, 75]) {
+  for (const dx of [15, QUARTER_DRAG]) {
     await touch.send("Input.dispatchTouchEvent", {
       type: "touchMove",
       touchPoints: [{ x: x + dx, y: y + 10, id: 3 }],
@@ -1836,9 +1841,7 @@ test("board pinch and rotation preserve click inspection and Default view resets
     type: "touchEnd",
     touchPoints: [],
   });
-  await expect
-    .poll(async () => Number(await board.getAttribute("data-board-yaw")))
-    .toBeGreaterThan(0.12);
+  await expectQuarterTurn(page);
   await touch.send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await touch.detach();
   await page.mouse.move(x, y);
@@ -1846,8 +1849,9 @@ test("board pinch and rotation preserve click inspection and Default view resets
   await page.mouse.move(x + 120, y + 60, { steps: 8 });
   await page.mouse.up();
   await expect
-    .poll(async () => Number(await board.getAttribute("data-board-yaw")))
-    .not.toBe(0);
+    .poll(async () => Number(await board.getAttribute("data-board-pitch")))
+    .toBeGreaterThan(0.05);
+  await expectQuarterTurn(page);
   await expect(page.locator(".city-card-dialog[open]")).toHaveCount(0);
   await openSettings(page);
   await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
@@ -2114,11 +2118,19 @@ test("grabbing tiles, the center and edges rotates gently while clicks and float
     { x: 0, y: LOT_TOP, z: 0 },
     { x: BOARD_HALF - 0.08, y: LOT_TOP, z: 0 },
   ]) {
-    const before = Number(await board.getAttribute("data-board-yaw"));
-    await dragBoard(page, await boardScreenPoint(page, spot), 80, 20);
-    const after = Number(await board.getAttribute("data-board-yaw"));
-    expect(Math.abs(after - before)).toBeGreaterThan(0.05);
-    expect(Math.abs(after - before)).toBeLessThan(0.5);
+    const grab = await boardScreenPoint(page, spot);
+    await page.mouse.move(grab.x, grab.y);
+    await page.mouse.down();
+    await page.mouse.move(grab.x + 80, grab.y + 20, { steps: 8 });
+    // The board follows the hand, then returns to its diagonal on release.
+    await expect
+      .poll(async () => Number(await board.getAttribute("data-board-yaw")))
+      .toBeGreaterThan(0.05);
+    expect(Number(await board.getAttribute("data-board-yaw"))).toBeLessThan(
+      0.5,
+    );
+    await page.mouse.up();
+    await expect(board).toHaveAttribute("data-board-yaw", "0");
     await expect(page.locator(".city-card-dialog[open]")).toHaveCount(0);
   }
   const reset = page.getByRole("button", {
@@ -2144,6 +2156,12 @@ test("grabbing tiles, the center and edges rotates gently while clicks and float
   await page.mouse.move(center.x, center.y, { steps: 8 });
   await page.mouse.up();
   expect(await boardView(page)).toEqual(beforeEmpty);
+  await clickBoardSpace(page, 1);
+  await expect(page.locator(".city-card-dialog[open]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  // A tile stays under its printed face once the board shows its next side.
+  await dragBoard(page, center, QUARTER_DRAG, 0);
+  await expectQuarterTurn(page);
   await clickBoardSpace(page, 1);
   await expect(page.locator(".city-card-dialog[open]")).toBeVisible();
   expect(
@@ -2250,9 +2268,10 @@ test("locked board freezes every gesture and zoom preference but toolbar reset r
   await dragBoard(
     page,
     await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),
-    90,
+    QUARTER_DRAG,
     30,
   );
+  await expectQuarterTurn(page);
   await openSettings(page);
   await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   await page
@@ -2387,10 +2406,10 @@ test("the center map toolbar button explains itself without pinning help", async
   await dragBoard(
     page,
     await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),
-    80,
+    QUARTER_DRAG,
     20,
   );
-  expect(Number(await board.getAttribute("data-board-yaw"))).not.toBe(0);
+  await expectQuarterTurn(page);
   await reset.hover();
   await expect(hint).toBeVisible();
   await reset.click();
@@ -2422,9 +2441,10 @@ test("center map eases the whole view home", async ({ page }) => {
     await dragBoard(
       page,
       await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),
-      100,
+      QUARTER_DRAG,
       60,
     );
+    await expectQuarterTurn(page);
     await dragBoard(
       page,
       await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),
@@ -2513,11 +2533,11 @@ test("new zoom input interrupts an active center map transition", async ({
   await dragBoard(
     page,
     { x: box.x + box.width / 2, y: box.y + box.height / 2 },
-    140,
+    QUARTER_DRAG,
     60,
   );
+  await expectQuarterTurn(page);
   const beforeReset = await boardView(page);
-  expect(Number(beforeReset[3])).toBeGreaterThan(0);
   // Control time only for interruption: runner latency can outlast the reset.
   await freezeClock(page);
   await reset.click();
@@ -2531,8 +2551,82 @@ test("new zoom input interrupts an active center map transition", async ({
   expect(Number(interrupted[0])).toBeGreaterThan(Number(duringReset[0]));
   expect(Number(interrupted[3])).toBeGreaterThan(0);
   // Wait beyond the old reset's duration and verify it cannot overwrite new input.
+  // Only the turn moves on: it finishes on the nearest diagonal.
   await page.clock.runFor(700);
-  expect(await boardView(page)).toEqual(interrupted);
+  await expectQuarterTurn(page);
+  const [zoom, panX, panY, , pitch] = interrupted;
+  expect(await boardView(page)).toEqual([
+    zoom,
+    panX,
+    panY,
+    String(Math.PI / 2),
+    pitch,
+  ]);
+  expect(
+    match.messages
+      .filter((raw) => raw.startsWith("{"))
+      .map((raw) => (JSON.parse(raw) as { type: string }).type),
+  ).toEqual(["sync"]);
+});
+
+test("a released board settles on its diagonal and a new grab takes over", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() =>
+    localStorage.setItem("polytour.lowGraphics", "true"),
+  );
+  const match = await enterMatch(page);
+  const board = page.locator(".canvas-layer");
+  const yaw = async () => Number(await board.getAttribute("data-board-yaw"));
+  const expectSettling = async (from: number) => {
+    await expect.poll(yaw).toBeGreaterThan(from + 0.001);
+    expect(await yaw()).toBeLessThan(Math.PI / 2);
+  };
+
+  // The controlled clock hides the module list that boardScreenPoint reads.
+  const box = await board.boundingBox();
+  if (!box) throw new Error("Expected the mounted board");
+  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down();
+  await page.mouse.move(center.x + QUARTER_DRAG, center.y, { steps: 8 });
+  await expect.poll(yaw).toBeCloseTo(1, 6);
+  await freezeClock(page);
+  // Holding the board still never settles it.
+  expect(await yaw()).toBeCloseTo(1, 6);
+  await page.mouse.up();
+  await page.clock.runFor(100);
+  await expectSettling(1);
+
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down();
+  const held = await yaw();
+  await page.clock.runFor(500);
+  expect(await yaw()).toBe(held);
+  await page.mouse.up();
+  await page.clock.runFor(500);
+  await expectQuarterTurn(page);
+
+  // Zooming leaves a running settle alone.
+  await dragBoard(page, center, -100, 0);
+  await expect.poll(yaw).toBeCloseTo(Math.PI / 2 - 0.25, 6);
+  await page.clock.runFor(100);
+  await expectSettling(Math.PI / 2 - 0.25);
+  await zoomBoard(page, -100, 1.1);
+  await page.clock.runFor(500);
+  await expectQuarterTurn(page);
+  await expect(board).toHaveAttribute("data-board-zoom", "1.1");
+
+  // Reduced motion needs no animation frame.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("main")).toHaveAttribute(
+    "data-reduced-motion",
+    "true",
+  );
+  await dragBoard(page, center, -QUARTER_DRAG, 0);
+  await expect(board).toHaveAttribute("data-board-yaw", "0");
+
   expect(
     match.messages
       .filter((raw) => raw.startsWith("{"))

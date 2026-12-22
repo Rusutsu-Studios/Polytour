@@ -1,6 +1,18 @@
 import { expect, type Page } from "@playwright/test";
 import { LOT_TOP, tilePoint } from "../src/client/scene/board-layout.js";
 
+/** A sideways drag past the halfway mark, so the board turns to its next side. */
+export const QUARTER_DRAG = 400;
+
+/** A released board eases onto a quarter turn, slowly on a software renderer. */
+export async function expectQuarterTurn(page: Page) {
+  await expect(page.locator(".canvas-layer")).toHaveAttribute(
+    "data-board-yaw",
+    String(Math.PI / 2),
+    { timeout: 30_000 },
+  );
+}
+
 /** Project a board-local point through the mounted view and camera. */
 export async function boardScreenPoint(
   page: Page,

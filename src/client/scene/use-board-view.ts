@@ -16,10 +16,14 @@ import {
   CENTERED_BOARD,
   clampBoardPan,
   DEFAULT_BOARD_ORIENTATION,
+  nearestDiagonalYaw,
   rotateBoardOrientation,
 } from "./board-framing.js";
 
-/** User gestures change only framing; game animation remains with the Director. */
+/**
+ * User gestures change only framing; game animation remains with the Director.
+ * Orbit is free while the board is held; at rest it shows a diagonal.
+ */
 export function useBoardView({
   layer,
   enabled,
@@ -82,14 +86,49 @@ export function useBoardView({
   const currentPan = useRef(effectivePan);
   currentPan.current = effectivePan;
   const resetTween = useRef<gsap.core.Tween | null>(null);
+  // Separate from the reset: zooming interrupts a reset but not a settle.
+  const settleTween = useRef<gsap.core.Tween | null>(null);
   const previousResetKey = useRef(resetKey);
   const previousZoom = useRef(requestedZoom);
   const stopReset = useCallback(() => {
     resetTween.current?.kill();
     resetTween.current = null;
   }, []);
+  const stopSettle = useCallback(() => {
+    settleTween.current?.kill();
+    settleTween.current = null;
+  }, []);
+  const settleYaw = useCallback(() => {
+    if (resetTween.current || settleTween.current) return;
+    const { yaw } = latest.current.orientation;
+    const target = nearestDiagonalYaw(yaw);
+    if (yaw === target) return;
+    // A grab can arrive before React renders this tick, so keep latest current.
+    const turn = (value: number) => {
+      const next = { ...latest.current.orientation, yaw: value };
+      latest.current.orientation = next;
+      latest.current.onOrientation(next);
+    };
+    if (latest.current.reducedMotion || Math.abs(target - yaw) < 0.001) {
+      turn(target);
+      return;
+    }
+    const view = { yaw };
+    settleTween.current = gsap.to(view, {
+      yaw: target,
+      duration: 0.35,
+      ease: "power2.out",
+      onUpdate: () => turn(view.yaw),
+      onComplete: () => {
+        settleTween.current = null;
+        // GSAP rounds its values; rest on the exact diagonal.
+        turn(target);
+      },
+    });
+  }, []);
   const resetView = useCallback(() => {
     stopReset();
+    stopSettle();
     previousZoom.current = BOARD_ZOOM.default;
     latest.current.onZoom?.(BOARD_ZOOM.default);
     if (latest.current.reducedMotion) {
@@ -120,7 +159,7 @@ export function useBoardView({
         resetTween.current = null;
       },
     });
-  }, [stopReset]);
+  }, [stopReset, stopSettle]);
 
   // Menu reset works even while direct gestures are locked.
   useLayoutEffect(() => {
@@ -130,13 +169,26 @@ export function useBoardView({
     } else if (previousZoom.current !== requestedZoom) {
       previousZoom.current = requestedZoom;
       stopReset();
+      // The slider can interrupt a reset halfway through its turn.
+      settleYaw();
       onViewZoom(requestedZoom);
     }
-  }, [resetKey, requestedZoom, onViewZoom, resetView, stopReset]);
-  useEffect(() => stopReset, [stopReset]);
+  }, [resetKey, requestedZoom, onViewZoom, resetView, stopReset, settleYaw]);
+  useEffect(
+    () => () => {
+      stopReset();
+      stopSettle();
+    },
+    [stopReset, stopSettle],
+  );
   useEffect(() => {
-    if (reducedMotion && resetTween.current) resetView();
-  }, [reducedMotion, resetView]);
+    if (!reducedMotion) return;
+    if (resetTween.current) resetView();
+    else if (settleTween.current) {
+      stopSettle();
+      settleYaw();
+    }
+  }, [reducedMotion, resetView, stopSettle, settleYaw]);
   useEffect(() => {
     setPan((value) => {
       const next = clampBoardPan(value, limits);
@@ -173,6 +225,8 @@ export function useBoardView({
       latest.current.onViewZoom(next);
       latest.current.onZoom?.(next);
       latest.current.zoom = next;
+      // A reset stopped halfway still ends on a diagonal; a held board waits.
+      if (pointers.size === 0) settleYaw();
     };
     const distance = () => {
       const [a, b] = [...pointers.values()];
@@ -198,6 +252,8 @@ export function useBoardView({
         return;
       // A plain tile click preserves the tool focus restored after inspection.
       if (resetTween.current) changeZoom(latest.current.zoom);
+      // After changeZoom, which can start a settle: the hand takes over.
+      stopSettle();
       event.preventDefault();
       const point = { x: event.clientX, y: event.clientY };
       pointers.set(event.pointerId, point);
@@ -226,6 +282,7 @@ export function useBoardView({
         pointers.clear();
         pinch = null;
         element.dataset.boardDragging = "false";
+        settleYaw();
         return;
       }
       const point = { x: event.clientX, y: event.clientY };
@@ -276,7 +333,11 @@ export function useBoardView({
       if (element.hasPointerCapture(event.pointerId))
         element.releasePointerCapture(event.pointerId);
       if (pointers.size < 2) pinch = null;
-      if (pointers.size === 0) element.dataset.boardDragging = "false";
+      if (pointers.size === 0) {
+        element.dataset.boardDragging = "false";
+        // Also after a plain click or a pan: either may have stopped a settle.
+        settleYaw();
+      }
       const remaining = pointers.values().next().value;
       if (remaining) start = last = remaining;
     };
@@ -361,6 +422,6 @@ export function useBoardView({
       window.removeEventListener("keyup", keyup);
       window.removeEventListener("blur", blur);
     };
-  }, [layer, resetView, stopReset]);
+  }, [layer, resetView, stopReset, stopSettle, settleYaw]);
   return effectivePan;
 }
