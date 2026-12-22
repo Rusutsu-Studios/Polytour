@@ -27,6 +27,7 @@ export default defineConfig({
       testMatch: [
         "client-flow.spec.ts",
         "big-table.spec.ts",
+        "lobby-seats.spec.ts",
         "ui-clarity.spec.ts",
         "settings-help.spec.ts",
         "network-flow.spec.ts",
