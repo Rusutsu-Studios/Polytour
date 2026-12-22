@@ -379,12 +379,27 @@ test("everyone follows a sale, then sees who goes bankrupt", async ({
   const notice = page.locator(".notice-dialog");
   await expect(notice.getByRole("heading")).toHaveText("Cleo est en faillite");
   await expect(page.locator("#notice-description")).toHaveText(
-    "Il manquait à Camille 350 k · 2 propriétés de nouveau libres",
+    "Camille reçoit tout : la banque paie les 350 k manquants · 2 propriétés de nouveau libres",
   );
   // The seventh colour has no picture of its own: it is tinted over another.
   await expect(notice.locator("image")).toHaveCount(2);
   await page.getByRole("button", { name: "Continuer", exact: true }).click();
   await expect(notice).toHaveCount(0);
+  // Nobody at the table was owed anything: the bank is not said to pay itself.
+  table.events([
+    {
+      type: "PlayerBankrupt",
+      seat: 7,
+      creditor: null,
+      writtenOff: 120_000,
+      turnOrder: [0, 1, 2, 3, 4, 5],
+      roundSeatsRemaining: [0, 1, 2, 3, 4, 5],
+    },
+  ]);
+  await expect(notice.getByRole("heading")).toHaveText("Hugo est en faillite");
+  await expect(page.locator("#notice-description")).toHaveText(
+    /^(Aucune propriété à reprendre|\d+ propriétés? de nouveau libres?)$/,
+  );
 });
 
 test("a seller shares the city they look at before confirming", async ({

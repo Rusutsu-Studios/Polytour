@@ -304,8 +304,9 @@ it to the bank.
    discarded, and they are removed from turn order. Their negative balance is set
    to zero: the bank absorbs that amount, and the bankruptcy event records it as
    `writtenOff` so that money conservation (player cash + bank ledger) still holds.
-   The creditor is recorded for presentation only; it receives no extra property or
-   payment. This is deliberately simple and prevents debt cascades from making
+   The creditor has already received the full amount, so the bank pays what the
+   bankrupt player could not. It is recorded for presentation only and receives no
+   extra property. This is deliberately simple and prevents debt cascades from making
    games unwinnable.
 
 ## Turn flow

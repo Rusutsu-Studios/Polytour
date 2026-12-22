@@ -291,7 +291,10 @@ export default function PurchaseNotice({
   );
 }
 
-/** A player is out: everyone sees who, their debt and what is for sale again. */
+/**
+ * A player is out: everyone sees who, that their creditor loses nothing, and
+ * what is for sale again. A debt to the bank itself needs no such line.
+ */
 export function BankruptcyNotice({
   event,
   previous,
@@ -307,7 +310,7 @@ export function BankruptcyNotice({
   const nameOf = (seat: Seat | null) =>
     previous.players.find((player) => player.seat === seat)?.name;
   const name = nameOf(event.seat) ?? t("Joueur", "Player");
-  const creditor = nameOf(event.creditor) ?? t("la banque", "the bank");
+  const creditor = nameOf(event.creditor);
   const freed = previous.properties.filter(
     (property) => property.owner === event.seat,
   ).length;
@@ -323,10 +326,14 @@ export function BankruptcyNotice({
           : t(`${name} est en faillite`, `${name} is bankrupt`)
       }
     >
-      {event.writtenOff > 0 && (
+      {creditor && event.writtenOff > 0 && (
         <>
-          {t(`Il manquait à ${creditor}`, `Still owed to ${creditor}`)}{" "}
-          <strong>{money(event.writtenOff)}</strong> ·{" "}
+          {t(
+            `${creditor} reçoit tout : la banque paie les`,
+            `${creditor} is paid in full: the bank covers the missing`,
+          )}{" "}
+          <strong>{money(event.writtenOff)}</strong>
+          {t(" manquants", "")} ·{" "}
         </>
       )}
       {freed === 0
