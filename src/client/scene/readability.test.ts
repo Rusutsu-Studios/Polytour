@@ -1,0 +1,119 @@
+import * as THREE from "three";
+import { describe, expect, it } from "vitest";
+import { SEATS } from "../../shared/board/index.js";
+import {
+  createGame,
+  DEFAULT_GAME_CONFIG,
+  toPublic,
+} from "../../shared/engine/index.js";
+import { PLAYER_COLORS } from "../ui/board-display.js";
+import { frameBoard, initializeBoardCamera } from "./board-framing.js";
+import { LOT_TOP, priceBandZ, tilePoint } from "./board-layout.js";
+import { PIXELS_PER_UNIT, RENT_INK, RENT_SIZE } from "./board-textures.js";
+import { championshipPole, championshipSpot } from "./ChampionshipMarker.js";
+
+/** Screen pixels of world points at the default view of a window. */
+function projector(width: number, height: number) {
+  const camera = initializeBoardCamera(new THREE.OrthographicCamera());
+  const { unitsPerPixel } = frameBoard(camera, width, height, false, 1);
+  const point = new THREE.Vector3();
+  return {
+    unitsPerPixel,
+    at(x: number, y: number, z: number) {
+      point.set(x, y, z).project(camera);
+      return {
+        x: ((point.x + 1) * width) / 2,
+        y: ((1 - point.y) * height) / 2,
+      };
+    },
+  };
+}
+
+function luminance(color: string) {
+  const [r, g, b] = [1, 3, 5].map((start) => {
+    const channel = Number.parseInt(color.slice(start, start + 2), 16) / 255;
+    return channel <= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+const state = toPublic(
+  createGame(
+    DEFAULT_GAME_CONFIG,
+    SEATS.map((seat) => ({
+      playerId: `p${seat}`,
+      name: `P${seat}`,
+      control: "human" as const,
+    })),
+    35,
+    { now: 0 },
+  ).state,
+);
+
+describe("reading the board at a glance", () => {
+  it.each([
+    [1280, 720],
+    [1440, 900],
+    [1920, 1080],
+  ])("prints rents at least 20 pixels tall at %ix%i", (width, height) => {
+    const screen = projector(width, height);
+    for (const { tile } of state.properties) {
+      const [x, z] = tilePoint(tile, 0, 0);
+      const [topX, topZ] = tilePoint(tile, 0, RENT_SIZE / PIXELS_PER_UNIT);
+      const foot = screen.at(x, LOT_TOP, z);
+      const top = screen.at(topX, LOT_TOP, topZ);
+      expect(Math.hypot(top.x - foot.x, top.y - foot.y)).toBeGreaterThanOrEqual(
+        20,
+      );
+    }
+  });
+
+  it("keeps rents readable on the colour of all eight players", () => {
+    for (const seat of SEATS)
+      expect(
+        (luminance(RENT_INK) + 0.05) / (luminance(PLAYER_COLORS[seat]) + 0.05),
+      ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each([false, true])(
+    "never hides a rent behind the championship cup (shields: %s)",
+    (shielded) => {
+      const screen = projector(1280, 720);
+      const match = shielded
+        ? {
+            ...state,
+            properties: state.properties.map((property) => ({
+              ...property,
+              shielded: true as const,
+            })),
+          }
+        : state;
+      for (const { tile: host } of state.properties) {
+        const [x, z] = championshipSpot(host);
+        const foot = screen.at(x, LOT_TOP + championshipPole(match, host), z);
+        // The cup stands on that point, and its tag hangs right below.
+        const units = (value: number) => value / screen.unitsPerPixel;
+        const box = {
+          left: foot.x - units(0.27),
+          right: foot.x + units(0.27),
+          top: foot.y - units(0.36),
+          bottom: foot.y + units(0.32),
+        };
+        for (const { tile } of state.properties)
+          for (const along of [-0.2, 0, 0.2]) {
+            const [rentX, rentZ] = tilePoint(tile, along, priceBandZ(tile));
+            const rent = screen.at(rentX, LOT_TOP, rentZ);
+            expect(
+              rent.x > box.left &&
+                rent.x < box.right &&
+                rent.y > box.top &&
+                rent.y < box.bottom,
+              `cup of ${host} over the rent of ${tile}`,
+            ).toBe(false);
+          }
+      }
+    },
+  );
+});

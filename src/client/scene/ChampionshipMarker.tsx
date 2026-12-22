@@ -3,25 +3,43 @@ import { type Ref, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { getProperty, type PublicState } from "../../shared/engine/index.js";
 import { bake } from "./bake.js";
-import { LOT_DEPTH, LOT_TOP, screenTop, tilePoint } from "./board-layout.js";
+import {
+  clearSide,
+  LOT_DEPTH,
+  LOT_TOP,
+  screenTop,
+  tilePoint,
+  touchesSideCorner,
+} from "./board-layout.js";
 import { championshipTagTexture } from "./board-textures.js";
 import { goldMatcap, haloTexture, trophyGeometry } from "./Landmarks.js";
 import { useDisposable } from "./use-disposable.js";
 
 const CUP_SCALE = 1.75;
-/** The cup's foot stands this far above the lot, over the roofs of houses. */
-const POLE = 0.95;
-/** A hotel or a floating shield needs a taller pole. */
-const TALL_POLE = 1.25;
+/** The cup's foot stands this far above the lot, over the roofs of a hotel. */
+const POLE = 1;
+/** A floating shield needs a taller pole. */
+const SHIELD_POLE = 1.28;
+/** Beside a side corner the cup stays below the rents behind it. */
+const LOW_POLE = 0.62;
+/** Half the width of a garland, where its masts stand. */
+export const BUNTING_HALF = 0.46;
 
 export function championshipPole(state: PublicState | null, tile: number) {
-  const property = state ? getProperty(state, tile) : null;
-  return (property?.level ?? 0) > 3 || property?.shielded ? TALL_POLE : POLE;
+  if (touchesSideCorner(tile)) return LOW_POLE;
+  return state && getProperty(state, tile)?.shielded ? SHIELD_POLE : POLE;
 }
 
-/** Where the pole stands: the middle of the garland, behind the buildings. */
+/**
+ * Where the pole stands, behind the buildings: the middle of the garland, or
+ * its mast away from a side corner.
+ */
 export function championshipSpot(tile: number) {
-  return tilePoint(tile, 0, screenTop(tile) * (LOT_DEPTH / 2 - 0.05));
+  return tilePoint(
+    tile,
+    clearSide(tile) * BUNTING_HALF,
+    screenTop(tile) * (LOT_DEPTH / 2 - 0.05),
+  );
 }
 
 function cupGeometry() {

@@ -39,7 +39,7 @@ import {
 // Printed board art, painted once per change into canvas textures. Every
 // canvas keeps one density on both axes so letters are never stretched.
 
-const PIXELS_PER_UNIT = 300;
+export const PIXELS_PER_UNIT = 300;
 export const INK = "#1d3a46";
 export const PAPER = "#fdfaf3";
 const DISPLAY_FONT =
@@ -99,6 +99,8 @@ export function boardAmount(value: number, locale: Locale) {
 
 /** Digits of a rent due, and of the price of a free lot, in print pixels. */
 export const RENT_SIZE = 124;
+/** Rents are printed in ivory on their owner's colour. */
+export const RENT_INK = "#fffaf0";
 const PRICE_SIZE = 96;
 /** The unit after a printed amount is smaller, which leaves room for digits. */
 const UNIT_SCALE = 0.68;
@@ -719,7 +721,7 @@ export function lotTexture(index: number, print: LotPrint) {
         : amount === null
           ? ""
           : boardAmount(amount, locale);
-    context.fillStyle = solid ? "#fffaf0" : (ownerColor ?? INK);
+    context.fillStyle = solid ? RENT_INK : (ownerColor ?? INK);
     figureText(
       context,
       figure,

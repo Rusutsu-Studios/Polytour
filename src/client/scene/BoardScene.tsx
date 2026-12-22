@@ -88,6 +88,7 @@ import {
   tilePoint,
   tileRotation,
   tileSize,
+  touchesSideCorner,
   visibleFaces,
 } from "./board-layout.js";
 import {
@@ -105,6 +106,7 @@ import {
   shieldTexture,
 } from "./board-textures.js";
 import ChampionshipMarker, {
+  BUNTING_HALF,
   ChampionshipCup,
   championshipPole,
   championshipSpot,
@@ -851,8 +853,9 @@ function pennantGeometry() {
 const GOLD_GARLAND = ["#ffd24a", "#f2a516", "#fff0b0"] as const;
 const BUNTING_FLAGS = 7;
 const BUNTING_HEIGHT = 0.62;
+/** Beside a side corner, low enough to leave the rents behind it readable. */
+const LOW_BUNTING_HEIGHT = 0.4;
 const BUNTING_SAG = 0.08;
-const BUNTING_HALF = 0.46;
 
 /** Tile-local z of a festival garland: the screen-top edge of the plot. */
 function buntingZ(index: number) {
@@ -933,22 +936,19 @@ function FestivalMarkers({ state }: { state: PublicState | null }) {
       const garland = tile === golden ? GOLD_GARLAND : FESTIVAL_COLORS;
       const angle = tileRotation(tile);
       const z = buntingZ(tile);
+      const top = touchesSideCorner(tile) ? LOW_BUNTING_HEIGHT : BUNTING_HEIGHT;
       for (const side of [-1, 1]) {
         const [x, worldZ] = tilePoint(tile, side * BUNTING_HALF, z);
-        transform.position.set(x, LOT_TOP + BUNTING_HEIGHT / 2, worldZ);
+        transform.position.set(x, LOT_TOP + top / 2, worldZ);
         transform.rotation.set(0, 0, 0);
-        transform.scale.set(1, BUNTING_HEIGHT, 1);
+        transform.scale.set(1, top, 1);
         transform.updateMatrix();
         mastMesh.setMatrixAt(mastCount++, transform.matrix);
       }
       // Two straight cord halves meet at the sagging middle of the garland.
       for (const side of [-1, 1]) {
         const [x, worldZ] = tilePoint(tile, (side * BUNTING_HALF) / 2, z);
-        transform.position.set(
-          x,
-          LOT_TOP + BUNTING_HEIGHT - BUNTING_SAG / 2,
-          worldZ,
-        );
+        transform.position.set(x, LOT_TOP + top - BUNTING_SAG / 2, worldZ);
         transform.rotation.set(
           0,
           angle,
@@ -964,7 +964,7 @@ function FestivalMarkers({ state }: { state: PublicState | null }) {
           (flag * BUNTING_HALF * 1.72) / (BUNTING_FLAGS - 1);
         const [x, worldZ] = tilePoint(tile, along, z);
         const drop = BUNTING_SAG * (1 - Math.abs(along) / BUNTING_HALF);
-        transform.position.set(x, LOT_TOP + BUNTING_HEIGHT - drop, worldZ);
+        transform.position.set(x, LOT_TOP + top - drop, worldZ);
         transform.rotation.set(0, angle, 0);
         transform.scale.set(0.085, 0.11, 1);
         transform.updateMatrix();
