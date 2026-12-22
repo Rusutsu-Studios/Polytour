@@ -174,10 +174,10 @@ have been verified.
 ## Browser checks
 
 GitHub CI keeps the complete Playwright suite, excluding the separate `@live`
-randomness check. It distributes individual scenarios across three isolated
-runners using `--fully-parallel --workers 1 --shard N/3`. Each runner has one
+randomness check. It distributes individual scenarios across four isolated
+runners using `--fully-parallel --workers 1 --shard N/4`. Each runner has one
 browser worker, so graphics-heavy scenarios do not compete on that machine.
-The required `verify` check waits for all three shards; failures retain separate
+The required `verify` check waits for all four shards; failures retain separate
 `playwright-report-N` artifacts. New feature-branch pushes cancel obsolete runs;
 main and release-tag runs always finish.
 

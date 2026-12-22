@@ -163,15 +163,16 @@ jobs:
           fi
 
   e2e:
-    name: E2E (Playwright ${{ matrix.shard }}/3)
+    name: E2E (Playwright ${{ matrix.shard }}/4)
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    # Software-rendered 4K gestures can bring a shard close to 20 minutes.
+    # Software-rendered 4K gestures can bring a shard close to 15 minutes.
+    # The rest is margin for slow runners and browser downloads.
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -182,7 +183,7 @@ jobs:
       # Split every scenario across isolated runners, one browser worker each.
       # fully-parallel enables test-level sharding, not extra workers per runner.
       # Live drand verification runs separately because it needs a public relay.
-      - run: pnpm test:e2e --grep-invert @live --fully-parallel --workers 1 --shard ${{ matrix.shard }}/3
+      - run: pnpm test:e2e --grep-invert @live --fully-parallel --workers 1 --shard ${{ matrix.shard }}/4
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
