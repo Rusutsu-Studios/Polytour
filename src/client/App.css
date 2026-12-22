@@ -412,11 +412,57 @@
   padding-block: 5px;
   font-size: 21px;
 }
+/* The journal opens above the two stacked cards of its corner. */
+.game-shell:has(.player-roster[data-crowded="true"]) .tool-drawer--journal {
+  bottom: 174px;
+}
+@media (min-width: 1700px) {
+  .player-roster[data-crowded="true"] .player-card {
+    --hud-step: 90px;
+    width: 292px;
+  }
+  .player-roster[data-crowded="true"] .player-avatar {
+    width: 70px;
+    height: 77px;
+  }
+  .player-roster[data-crowded="true"] .player-name-row strong {
+    font-size: 15px;
+  }
+  .player-roster[data-crowded="true"] .player-cash {
+    font-size: 26px;
+  }
+  .game-shell:has(.player-roster[data-crowded="true"]) .tool-drawer--journal {
+    bottom: 214px;
+  }
+}
+@media (max-width: 1050px) {
+  .player-roster[data-crowded="true"] .player-card {
+    --hud-inset: 10px;
+    --hud-step: 68px;
+    width: 176px;
+  }
+  .player-roster[data-crowded="true"] .player-avatar {
+    display: none;
+  }
+  .player-roster[data-crowded="true"] .player-card .player-card-body,
+  .player-roster[data-crowded="true"]
+    .player-card[data-side="right"]
+    .player-card-body {
+    margin: 0;
+  }
+}
+@media (max-width: 850px) {
+  .player-roster[data-crowded="true"] .player-card {
+    --hud-step: 64px;
+    width: 146px;
+  }
+}
 /* On large screens the HUD, choices and dialogs grow with the board, as on a
    1920×1080 screen. Only DOM layers zoom: the WebGL canvas keeps its own size. */
 .game-shell
 :is(
   .match-topbar,
+  .match-alerts,
   .game-tools,
   .player-card,
   .contextual-action,

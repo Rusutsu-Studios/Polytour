@@ -1234,6 +1234,47 @@ export function shieldTexture() {
   });
 }
 
+/** The host city's badge: a gold sign with a cup, a big multiplier and a tip. */
+export function championshipTexture(multiplier: number) {
+  return canvasTexture(320, 192, (context) => {
+    const sign = new Path2D();
+    sign.roundRect(12, 10, 296, 134, 40);
+    const tip = new Path2D("M130 138h60l-30 44Z");
+    context.lineJoin = "round";
+    context.lineWidth = 16;
+    context.strokeStyle = INK;
+    context.stroke(sign);
+    context.stroke(tip);
+    const gold = context.createLinearGradient(0, 10, 0, 150);
+    gold.addColorStop(0, "#ffe37e");
+    gold.addColorStop(1, "#f7ad16");
+    context.fillStyle = gold;
+    context.fill(tip);
+    context.fill(sign);
+    context.save();
+    context.translate(34, 25);
+    context.scale(1.04, 1.04);
+    context.fillStyle = "#fffaf0";
+    context.strokeStyle = "#7a4e00";
+    context.lineWidth = 8;
+    context.stroke(
+      new Path2D("M24 20H6c0 24 8 34 24 36m46-36h18c0 24-8 34-24 36"),
+    );
+    const cup = new Path2D(
+      "M22 8h56v26c0 22-12 34-28 34S22 56 22 34ZM42 66h16v18h14v14H28V84h14Z",
+    );
+    context.stroke(cup);
+    context.fill(cup);
+    context.restore();
+    context.font = `900 104px ${DISPLAY_FONT}`;
+    context.lineWidth = 12;
+    context.strokeStyle = "#fffaf0";
+    context.strokeText(`×${multiplier}`, 218, 82, 160);
+    context.fillStyle = INK;
+    context.fillText(`×${multiplier}`, 218, 82, 160);
+  });
+}
+
 export function markerTexture(
   text: string,
   background: string,

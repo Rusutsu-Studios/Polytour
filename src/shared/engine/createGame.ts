@@ -761,6 +761,8 @@ function animationBudget(events: readonly GameEvent[]): number {
         return total + DECISION_TIMING.noticeAnimation;
       case "PropertyDowngraded":
         return total + DECISION_TIMING.wreckAnimation;
+      case "ChampionshipChanged":
+        return total + (event.host ? DECISION_TIMING.championshipAnimation : 0);
       case "PropertiesSwapped":
       case "PowerCut":
       case "ShieldRaised":

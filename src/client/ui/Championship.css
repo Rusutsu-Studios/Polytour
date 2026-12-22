@@ -1,0 +1,68 @@
+/* The championship, always beside the clock: a city, its owner's colour and
+   what the event does to the rent. */
+.championship-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 3px 4px 3px 9px;
+  border: 2px solid var(--player-color);
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 150ms;
+}
+.championship-chip:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.championship-chip:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.championship-chip:focus-visible {
+  outline: 3px solid #203c42;
+  outline-offset: 2px;
+}
+.championship-chip > svg {
+  color: #b57c05;
+}
+.championship-chip[data-empty] {
+  padding-right: 11px;
+  border-color: transparent;
+  color: #225b6d;
+  background: #dcf3f2;
+  font-size: 12px;
+  font-weight: 650;
+}
+.championship-chip[data-empty] > svg {
+  color: inherit;
+}
+.championship-multiplier {
+  padding: 4px 9px;
+  border-radius: 999px;
+  color: #3d2a00;
+  background: linear-gradient(#ffd964, #f6b21b);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1050px) {
+  .championship-chip {
+    min-height: 26px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .championship-chip[data-empty] .championship-city,
+  .championship-word {
+    display: none;
+  }
+  .championship-chip[data-empty] {
+    padding-right: 9px;
+  }
+}
+:root[data-reduced-motion="true"] .championship-chip:hover {
+  transform: none;
+}

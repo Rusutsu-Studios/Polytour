@@ -163,6 +163,7 @@ export function LobbySeats({
   const firstOpen = SEATS.find(
     (seat) => !players.some((entry) => entry.seat === seat),
   );
+  const open = SEATS.length - players.length;
   function addLocal(event: FormEvent, seat: Seat) {
     event.preventDefault();
     const name = localName.trim();
@@ -184,7 +185,9 @@ export function LobbySeats({
           const style = {
             "--player-color": PLAYER_COLORS[seat],
           } as CSSProperties;
-          if (!player && naming === seat && seat === firstOpen && you !== null)
+          // One row stands for every open place, so the start button stays near.
+          if (!player && seat !== firstOpen) return null;
+          if (!player && naming === seat && you !== null)
             return (
               <li key={seat} className="lobby-seat empty" style={style}>
                 <form
@@ -242,15 +245,18 @@ export function LobbySeats({
               <li
                 key={seat}
                 className="lobby-seat empty"
-                data-next={(you !== null && seat === firstOpen) || undefined}
-                style={style}
+                data-alone={players.length % 2 === 0 || undefined}
               >
                 <span className="seat-plus" aria-hidden="true">
-                  {you !== null && seat === firstOpen ? "+" : ""}
+                  +
                 </span>
                 <div className="seat-who">
-                  <strong>{t("Place libre", "Open seat")}</strong>
-                  {you !== null && seat === firstOpen && (
+                  <strong>
+                    {open === 1
+                      ? t("1 place libre", "1 open seat")
+                      : t(`${open} places libres`, `${open} open seats`)}
+                  </strong>
+                  {you !== null && (
                     <div className="seat-choices">
                       {leader && (
                         <ActionButton
@@ -355,7 +361,7 @@ export function LobbySeats({
                     <span className="seat-status">
                       {local
                         ? player.controller === you
-                          ? t("Votre PC", "Your PC")
+                          ? t("Ce PC", "This PC")
                           : t(
                               `Sur le PC de ${controllerName}`,
                               `On ${controllerName}’s PC`,
@@ -474,6 +480,7 @@ export function WaitingRoom({
   onAdmit,
   onDeny,
   onReplaceBot,
+  onDeclineClaim,
 }: {
   lobby: LobbyState | null;
   /** Server bots still playing the match, whose place someone can take. */
@@ -483,9 +490,12 @@ export function WaitingRoom({
   onAdmit: (member: string) => void;
   onDeny: (member: string) => void;
   onReplaceBot: (member: string, seat: Seat) => void;
+  onDeclineClaim: (member: string) => void;
 }) {
   const { t } = useLocale();
   if (!lobby?.waiting.length) return null;
+  const nameOf = (seat: Seat) =>
+    lobby.seats.find((entry) => entry.seat === seat)?.name ?? "";
   return (
     <section className="waiting-room" aria-labelledby="waiting-room-heading">
       <h2 id="waiting-room-heading">{t("Salle d’attente", "Waiting room")}</h2>
@@ -497,12 +507,14 @@ export function WaitingRoom({
               <small>
                 {!member.approved
                   ? t("Demande à entrer", "Asks to join")
-                  : lobby.status === "lobby"
-                    ? t("Attend une place libre", "Waiting for an open seat")
-                    : t(
-                        "Attend la prochaine partie",
-                        "Waiting for the next game",
-                      )}
+                  : member.wants !== null
+                    ? t(
+                        `Veut remplacer ${nameOf(member.wants)}`,
+                        `Wants to replace ${nameOf(member.wants)}`,
+                      )
+                    : lobby.status === "lobby"
+                      ? t("Attend une place libre", "Waiting for an open seat")
+                      : t("Regarde la partie", "Watching the game")}
                 {!member.online && t(" · absent", " · away")}
               </small>
             </span>
@@ -537,11 +549,14 @@ export function WaitingRoom({
                   </>
                 ) : (
                   <>
-                    {bots.map((bot) => (
+                    {(member.wants === null
+                      ? bots
+                      : bots.filter((bot) => bot.seat === member.wants)
+                    ).map((bot) => (
                       <ActionButton
                         type="button"
                         key={bot.seat}
-                        className="button secondary"
+                        className={`button ${member.wants === null ? "secondary" : "primary"}`}
                         disabled={disabled}
                         aria-label={t(
                           `Donner la place de ${bot.name} à ${member.name}`,
@@ -549,10 +564,26 @@ export function WaitingRoom({
                         )}
                         onClick={() => onReplaceBot(member.id, bot.seat)}
                       >
-                        <Icon name="bot" size={15} />
-                        {t(`Place de ${bot.name}`, `${bot.name}’s seat`)}
+                        {member.wants === null && <Icon name="bot" size={15} />}
+                        {member.wants === null
+                          ? t(`Place de ${bot.name}`, `${bot.name}’s seat`)
+                          : t("Accepter", "Accept")}
                       </ActionButton>
                     ))}
+                    {member.wants !== null && (
+                      <ActionButton
+                        type="button"
+                        className="button secondary"
+                        disabled={disabled}
+                        aria-label={t(
+                          `Refuser que ${member.name} remplace ${nameOf(member.wants)}`,
+                          `Do not let ${member.name} replace ${nameOf(member.wants)}`,
+                        )}
+                        onClick={() => onDeclineClaim(member.id)}
+                      >
+                        {t("Refuser", "Decline")}
+                      </ActionButton>
+                    )}
                     <ActionButton
                       type="button"
                       className="icon-button"

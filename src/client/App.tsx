@@ -51,6 +51,12 @@ import {
 import { updateSettings, useSettings } from "./settings/store.js";
 import ActionButton from "./ui/ActionButton.js";
 import {
+  ReplaceBots,
+  replaceableBots,
+  SeatRequests,
+  TakeBotSeat,
+} from "./ui/BotTakeover.js";
+import {
   fullMoney,
   levelName,
   money,
@@ -67,6 +73,7 @@ import {
 } from "./ui/board-pick.js";
 import { botDifficultyName } from "./ui/bot-display.js";
 import CardMoment from "./ui/CardMoment.js";
+import ChampionshipChip from "./ui/Championship.js";
 import Changelog from "./ui/Changelog.js";
 import CityCard from "./ui/CityCard.js";
 import CoinIcon from "./ui/CoinIcon.js";
@@ -77,6 +84,7 @@ import HeldCardHand from "./ui/HeldCardHand.js";
 import Icon from "./ui/Icon.js";
 import InvitationEntry from "./ui/InvitationEntry.js";
 import LuckCardHelp from "./ui/LuckCardHelp.js";
+import MatchNews from "./ui/MatchNews.js";
 import PauseMenu, { type SettingsTab } from "./ui/PauseMenu.js";
 import {
   deviceSeats,
@@ -586,6 +594,16 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
           )}
         </>,
       );
+    case "PlayerControlChanged":
+      return event.control === "human"
+        ? entry(
+            "people",
+            <>
+              {name(event.seat)}{" "}
+              {t("prend la place d’un bot", "takes a bot’s seat")}
+            </>,
+          )
+        : null;
     case "PlayerBankrupt":
       return entry(
         "bank",
@@ -1182,9 +1200,27 @@ function MatchView({
   const leaderName = room.lobby?.seats.find(
     (entry) => entry.seat === room.lobby?.hostSeat,
   )?.name;
-  const askingToJoin = leader
-    ? (room.lobby?.waiting.filter((member) => !member.approved).length ?? 0)
+  // People at the door of a locked room, and people who want a bot's place.
+  const requests = leader
+    ? (room.lobby?.waiting.filter(
+        (member) => !member.approved || member.wants !== null,
+      ).length ?? 0)
     : 0;
+  const bots = replaceableBots(authoritative);
+  const member = room.you?.member ?? null;
+  const admitted = room.lobby?.waiting.some(
+    (entry) => entry.id === member && entry.approved,
+  );
+  const seatRequests = leader &&
+    room.lobby?.waiting.some((entry) => entry.wants !== null) && (
+      <SeatRequests
+        lobby={room.lobby}
+        pawns={pawns}
+        disabled={room.connection !== "online" || room.pending}
+        onAccept={room.replaceBot}
+        onDecline={room.declineClaim}
+      />
+    );
   const ownPlayer = game.players.find((player) => player.seat === controlSeat);
   const salePending =
     controlSeat !== null &&
@@ -1442,6 +1478,11 @@ function MatchView({
             </button>
           )}
         </div>
+        <ChampionshipChip
+          state={game}
+          disabled={pickTargets != null || salePending != null}
+          onInspect={inspectTile}
+        />
         {/* Only a problem is worth reading: a healthy connection stays silent. */}
         <span
           className="match-connection"
@@ -1458,6 +1499,11 @@ function MatchView({
           )}
         </span>
       </header>
+
+      <div className="match-alerts">
+        {!pauseOpen && tool !== "room" && seatRequests}
+        <MatchNews own={own} pawns={pawns} />
+      </div>
 
       <nav
         className="game-tools"
@@ -1523,10 +1569,10 @@ function MatchView({
           type="button"
           className="game-tool-button"
           aria-label={
-            askingToJoin
+            requests
               ? t(
-                  `Inviter des joueurs · ${askingToJoin} demande${askingToJoin > 1 ? "s" : ""} d’entrée`,
-                  `Invite players · ${askingToJoin} asking to join`,
+                  `Inviter des joueurs · ${requests} demande${requests > 1 ? "s" : ""}`,
+                  `Invite players · ${requests} request${requests > 1 ? "s" : ""}`,
                 )
               : t("Inviter des joueurs", "Invite players")
           }
@@ -1535,9 +1581,9 @@ function MatchView({
           onClick={(event) => showTool("room", event.currentTarget)}
         >
           <Icon name="people" size={18} />
-          {askingToJoin > 0 && (
+          {requests > 0 && (
             <span className="tool-badge" aria-hidden="true">
-              {askingToJoin}
+              {requests}
             </span>
           )}
         </button>
@@ -1602,21 +1648,39 @@ function MatchView({
                       below={place.edge === "top"}
                     />
                   )}
-                  {(mySeats.includes(player.seat) ||
-                    player.bankrupt ||
-                    player.control === "bot" ||
-                    !presence?.online) && (
-                    <span>
-                      {player.seat === own
-                        ? t("Vous", "You")
-                        : player.bankrupt
-                          ? t("Faillite", "Bankrupt")
-                          : mySeats.includes(player.seat)
-                            ? t("Ce PC", "This PC")
-                            : player.control === "bot"
-                              ? `Bot · ${botDifficultyName(player.botDifficulty ?? game.config.botDifficulty)}`
-                              : t("Absent", "Away")}
-                    </span>
+                  {leader &&
+                  player.control === "bot" &&
+                  bots.some((bot) => bot.seat === player.seat) ? (
+                    <button
+                      type="button"
+                      className="bot-swap"
+                      aria-expanded={tool === "room"}
+                      aria-label={t(
+                        `Bot · ${botDifficultyName(player.botDifficulty ?? game.config.botDifficulty)}. Remplacer ${player.name} par un ami`,
+                        `Bot · ${botDifficultyName(player.botDifficulty ?? game.config.botDifficulty)}. Replace ${player.name} with a friend`,
+                      )}
+                      title={t("Remplacer par un ami", "Replace with a friend")}
+                      onClick={(event) => showTool("room", event.currentTarget)}
+                    >
+                      {`Bot · ${botDifficultyName(player.botDifficulty ?? game.config.botDifficulty)}`}
+                    </button>
+                  ) : (
+                    (mySeats.includes(player.seat) ||
+                      player.bankrupt ||
+                      player.control === "bot" ||
+                      !presence?.online) && (
+                      <span>
+                        {player.seat === own
+                          ? t("Vous", "You")
+                          : player.bankrupt
+                            ? t("Faillite", "Bankrupt")
+                            : mySeats.includes(player.seat)
+                              ? t("Ce PC", "This PC")
+                              : player.control === "bot"
+                                ? `Bot · ${botDifficultyName(player.botDifficulty ?? game.config.botDifficulty)}`
+                                : t("Absent", "Away")}
+                      </span>
+                    )
                   )}
                 </div>
                 <TurnTimer
@@ -1694,14 +1758,22 @@ function MatchView({
             initial={false}
             animate={{ opacity: 1 }}
           >
-            {own === null && (
-              <div className="spectator-note">
-                <WaitingNotice
+            {own === null &&
+              (admitted && room.lobby && member !== null ? (
+                <TakeBotSeat
                   lobby={room.lobby}
-                  member={room.you?.member ?? null}
+                  member={member}
+                  state={authoritative}
+                  pawns={pawns}
+                  disabled={room.connection !== "online" || room.leaving}
+                  obscured={tool !== null || inspectorOpen}
+                  onClaim={room.claimSeat}
                 />
-              </div>
-            )}
+              ) : (
+                <div className="spectator-note">
+                  <WaitingNotice lobby={room.lobby} member={member} />
+                </div>
+              ))}
             <DecisionPanel
               state={serverState ?? game}
               seat={controlSeat}
@@ -1829,20 +1901,22 @@ function MatchView({
                   lobby={room.lobby}
                   // The match knows the real bots: a seat a bot only covers
                   // for an absent person stays theirs.
-                  bots={
-                    authoritative.status === "active"
-                      ? authoritative.players.filter(
-                          (player) =>
-                            player.control === "bot" && !player.bankrupt,
-                        )
-                      : []
-                  }
+                  bots={bots}
                   leader={leader}
                   disabled={room.connection !== "online"}
                   onAdmit={room.admit}
                   onDeny={room.deny}
                   onReplaceBot={room.replaceBot}
+                  onDeclineClaim={room.declineClaim}
                 />
+                {leader && (
+                  <ReplaceBots
+                    state={authoritative}
+                    pawns={pawns}
+                    disabled={room.connection !== "online" || room.pending}
+                    onLocal={room.replaceBotLocally}
+                  />
+                )}
                 {leader ? (
                   <div className="leader-tools">
                     <h3>{t("Vous menez la salle", "You lead this room")}</h3>
@@ -1899,6 +1973,7 @@ function MatchView({
         <PauseMenu
           initialSettingsTab={pauseSettingsTab}
           rules={{ config, disabled: true, onChange: () => {} }}
+          requests={seatRequests}
           willPause={menuPauses}
           returnFocus={overlayTrigger}
           game={authoritative}
@@ -2428,6 +2503,7 @@ function App() {
               onAdmit={room.admit}
               onDeny={room.deny}
               onReplaceBot={room.replaceBot}
+              onDeclineClaim={room.declineClaim}
             />
             {leader && (
               <RoomLock

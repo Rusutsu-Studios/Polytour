@@ -4,6 +4,7 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -91,6 +92,7 @@ import {
 } from "./board-layout.js";
 import {
   boardAmount,
+  championshipTexture,
   cornerTexture,
   FESTIVAL_COLORS,
   gainTexture,
@@ -102,6 +104,10 @@ import {
   scoreTexture,
   shieldTexture,
 } from "./board-textures.js";
+import ChampionshipMarker, {
+  CHAMPIONSHIP_BADGE,
+  championshipBadgeY,
+} from "./ChampionshipMarker.js";
 import { Downtown, type DowntownHandle } from "./Downtown.js";
 import { Landmarks } from "./Landmarks.js";
 import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
@@ -114,6 +120,7 @@ import {
   pawnGeometry,
   strapGeometry,
 } from "./models.js";
+import { outlineGeometry } from "./outline.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -478,23 +485,6 @@ function BoardTiles({
   );
 }
 
-function outlineGeometry(width: number, depth: number, border: number) {
-  const shape = new THREE.Shape();
-  shape.moveTo(-width / 2, -depth / 2);
-  shape.lineTo(width / 2, -depth / 2);
-  shape.lineTo(width / 2, depth / 2);
-  shape.lineTo(-width / 2, depth / 2);
-  shape.closePath();
-  const hole = new THREE.Path();
-  hole.moveTo(-width / 2 + border, -depth / 2 + border);
-  hole.lineTo(-width / 2 + border, depth / 2 - border);
-  hole.lineTo(width / 2 - border, depth / 2 - border);
-  hole.lineTo(width / 2 - border, -depth / 2 + border);
-  hole.closePath();
-  shape.holes.push(hole);
-  return new THREE.ShapeGeometry(shape);
-}
-
 function TileFocus({ state, selected, preview, targets }: BoardProps) {
   const outlines = useMemo(
     () => ({
@@ -842,7 +832,7 @@ function buntingZ(index: number) {
 
 /**
  * Festival cities keep their country colour; a garland of vivid pennants between
- * two masts marks the fête, and the championship host adds its searchlights.
+ * two masts marks the fête. `ChampionshipMarker` adds the host's gold lot.
  * The rent multiplier lives in the inspector.
  */
 /** A small shield floats over each shielded property until an attack breaks it. */
@@ -894,9 +884,6 @@ function FestivalMarkers({ state }: { state: PublicState | null }) {
     () => (festivalKey ? festivalKey.split(",").map(Number) : []),
     [festivalKey],
   );
-  const hostTile = state?.championshipHost?.tile ?? null;
-  const hostSpot =
-    hostTile === null ? null : tilePoint(hostTile, 0, buntingZ(hostTile));
   useEffect(() => () => pennant.dispose(), [pennant]);
   useEffect(() => {
     const mastMesh = masts.current;
@@ -977,35 +964,6 @@ function FestivalMarkers({ state }: { state: PublicState | null }) {
       >
         <meshBasicMaterial side={THREE.DoubleSide} toneMapped={false} />
       </instancedMesh>
-      {hostSpot && (
-        <group position={[hostSpot[0], LOT_TOP, hostSpot[1]]}>
-          <FestivalBeams />
-        </group>
-      )}
-    </>
-  );
-}
-
-/** Two crossed searchlights mark the city that a player chose to host. */
-function FestivalBeams() {
-  return (
-    <>
-      {[-1, 1].map((side) => (
-        <mesh
-          key={side}
-          position={[side * 0.16, 0.95, 0]}
-          rotation={[0, Math.PI / 4, side * -0.32]}
-        >
-          <cylinderGeometry args={[0.2, 0.025, 1.9, 14, 1, true]} />
-          <meshBasicMaterial
-            color="#fff1b0"
-            transparent
-            opacity={0.2}
-            depthWrite={false}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-      ))}
     </>
   );
 }
@@ -1421,6 +1379,9 @@ function interfaceZoom() {
   return Number.isFinite(value) && value > 0 ? value : 1;
 }
 
+/** Where the cup starts from while no city hosts the championship. */
+const STADIUM_TILE = 16;
+
 function SceneContent(props: BoardProps) {
   const { state, preview, zoom = 1, pan, onRollAnchor, onBoardHitTest } = props;
   const { pawns: chosenPawns } = props;
@@ -1474,6 +1435,8 @@ function SceneContent(props: BoardProps) {
   const localeRef = useRef(locale);
   localeRef.current = locale;
   const gain = useRef<THREE.Sprite>(null);
+  const champion = useRef<THREE.Group>(null);
+  const championFlight = useRef<THREE.Sprite>(null);
   const cashFlight = useRef<THREE.Group>(null);
   const cashNotes = useRef<THREE.InstancedMesh>(null);
   const cashStraps = useRef<THREE.InstancedMesh>(null);
@@ -1628,6 +1591,8 @@ function SceneContent(props: BoardProps) {
       if (destination.current) destination.current.visible = false;
       if (sparks.current) sparks.current.visible = false;
       if (cashFlight.current) cashFlight.current.visible = false;
+      if (champion.current) champion.current.visible = true;
+      if (championFlight.current) championFlight.current.visible = false;
       invalidate();
     }
     function play(
@@ -1774,6 +1739,97 @@ function SceneContent(props: BoardProps) {
           0,
         );
         timeline.set({}, {}, hold);
+      }, context);
+      if (effectGeneration === propertyEffectGeneration) {
+        ring.visible = burst.visible = false;
+        invalidate();
+      }
+    }
+    /** The cup leaves the stadium or the old host and lands on the new one. */
+    async function moveChampionship(
+      host: NonNullable<PublicState["championshipHost"]>,
+      context: AnimationContext,
+    ) {
+      const cup = championFlight.current;
+      const ring = pulse.current;
+      const burst = sparks.current;
+      if (!cup || !ring || !burst) return;
+      const effectGeneration = ++propertyEffectGeneration;
+      const key = `championship:${host.multiplier}`;
+      let texture = scoreTextures.current.get(key);
+      if (!texture) {
+        texture = championshipTexture(host.multiplier);
+        scoreTextures.current.set(key, texture);
+      }
+      cup.material.map = texture;
+      cup.material.needsUpdate = true;
+      const from = context.previous?.championshipHost?.tile ?? STADIUM_TILE;
+      const [fromX, fromZ] = tileCenter(from);
+      const [x, z] = tileCenter(host.tile);
+      const rest = championshipBadgeY(context.next, host.tile);
+      const { width, height } = CHAMPIONSHIP_BADGE;
+      cup.position.set(
+        fromX,
+        championshipBadgeY(context.previous, from),
+        fromZ,
+      );
+      cup.scale.set(width, height, 1);
+      if (champion.current) champion.current.visible = false;
+      cup.visible = true;
+      ring.position.set(x, LOT_TOP + 0.03, z);
+      paintEffect("#ffc21a", "#ffd84d");
+      await play((timeline) => {
+        const landing = 0.95;
+        timeline.to(
+          cup.scale,
+          { x: width * 1.5, y: height * 1.5, duration: 0.4, ease: "back.out" },
+          0,
+        );
+        timeline.to(
+          cup.position,
+          { x, z, duration: landing - 0.2, ease: "power1.inOut" },
+          0.2,
+        );
+        timeline.to(
+          cup.position,
+          { y: rest + 1.3, duration: 0.45, ease: "power2.out" },
+          0,
+        );
+        timeline.to(
+          cup.position,
+          { y: rest, duration: landing - 0.5, ease: "power2.in" },
+          0.5,
+        );
+        timeline.to(
+          cup.scale,
+          { x: width, y: height, duration: 0.35, ease: "back.out(3)" },
+          landing,
+        );
+        timeline.call(
+          () => {
+            ring.visible = burst.visible = true;
+          },
+          [],
+          landing,
+        );
+        timeline.fromTo(
+          ring.scale,
+          { x: 0.1, y: 0.1, z: 0.1 },
+          { x: 1.7, y: 1.7, z: 1.7, duration: 0.55, ease: "power2.out" },
+          landing,
+        );
+        timeline.fromTo(
+          sparkProgress,
+          { value: 0 },
+          {
+            value: 1,
+            duration: 0.6,
+            ease: "power2.out",
+            onUpdate: () => drawSparks(x, z, 0.7, 0.8),
+          },
+          landing,
+        );
+        timeline.set({}, {}, DECISION_TIMING.championshipAnimation / 1000);
       }, context);
       if (effectGeneration === propertyEffectGeneration) {
         ring.visible = burst.visible = false;
@@ -2303,6 +2359,8 @@ function SceneContent(props: BoardProps) {
             DECISION_TIMING.propertyAnimation / 1000,
             context,
           );
+        } else if (event.type === "ChampionshipChanged") {
+          if (event.host) await moveChampionship(event.host, context);
         } else if (event.type === "PropertyGiven") {
           towns.current?.draw(context.next, null);
           await flash(
@@ -2354,7 +2412,10 @@ function SceneContent(props: BoardProps) {
     destinationOutlines,
   ]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // The travelling cup hands over to the marker of the state now shown.
+    if (champion.current) champion.current.visible = true;
+    if (championFlight.current) championFlight.current.visible = false;
     if (state || preview) invalidate();
   }, [state, preview, invalidate]);
   useEffect(() => {
@@ -2432,6 +2493,12 @@ function SceneContent(props: BoardProps) {
         )}
         <FestivalMarkers state={state} />
         {!preview && <ShieldMarkers state={state} />}
+        <ChampionshipMarker
+          key={`${state?.championshipHost?.tile}:${state?.championshipHost?.multiplier}`}
+          state={state}
+          animated={ambient}
+          markerRef={champion}
+        />
         <Landmarks
           boardRule={rule}
           state={state}
@@ -2485,6 +2552,9 @@ function SceneContent(props: BoardProps) {
         >
           <meshBasicMaterial color="#e8a321" toneMapped={false} />
         </mesh>
+        <sprite ref={championFlight} visible={false} renderOrder={6}>
+          <spriteMaterial depthTest={false} transparent toneMapped={false} />
+        </sprite>
         <sprite ref={gain} visible={false} renderOrder={6}>
           <spriteMaterial depthTest={false} transparent toneMapped={false} />
         </sprite>

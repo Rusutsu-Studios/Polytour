@@ -24,6 +24,8 @@ export const DECISION_TIMING = {
   /** Earthquake: the city shakes, its top building sinks, the rest settle. */
   wreckAnimation: 2_000,
   islandAnimation: 700,
+  /** The championship's cup flies to its host city and lands there. */
+  championshipAnimation: 1_600,
 } as const;
 
 /** Server bots act only after the 1× presentation, then pause like a player. */

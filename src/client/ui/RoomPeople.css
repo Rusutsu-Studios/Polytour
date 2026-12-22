@@ -1,5 +1,12 @@
 /* biome-ignore-all lint/style/noDescendingSpecificity: The lobby, the match drawer and the leader's tools are never nested in each other. */
 /* Who is in the room: the table, the waiting room and the leader's tools. */
+.room-lobby-main .welcome-intro {
+  max-width: none;
+  margin: 8px 0 14px;
+}
+.room-lobby-main .room-code-block {
+  margin: 14px 0;
+}
 .lobby-seats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -15,7 +22,7 @@
   gap: 10px;
   min-width: 0;
   min-height: 44px;
-  padding: 6px 10px;
+  padding: 6px 8px;
   border-radius: 13px;
 }
 .lobby-seat.filled {
@@ -29,20 +36,26 @@
   border-left-style: dashed;
 }
 .lobby-seat.empty {
-  border: 2px dashed color-mix(in srgb, var(--player-color) 45%, #6fb2c2);
-  background: #bde7ed80;
-}
-.lobby-seat.empty[data-next] {
   min-height: 74px;
+  border: 2px dashed #6fb2c2;
   background: #bde7ed;
+}
+/* Alone on its line, the row takes it all and shows its choices beside the count. */
+.lobby-seat.empty[data-alone] {
+  grid-column: 1 / -1;
+  min-height: 54px;
+}
+.lobby-seat.empty[data-alone] .seat-who {
+  grid-template-columns: 1fr auto;
+  align-items: center;
 }
 .lobby-seat.empty:has(.seat-local-form) {
   padding: 0;
   border: 0;
 }
 .lobby-seat.filled .player-avatar {
-  width: 50px;
-  height: 60px;
+  width: 48px;
+  height: 58px;
 }
 .lobby-seat strong {
   min-width: 0;
@@ -50,11 +63,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 15px;
-}
-.lobby-seat.empty:not([data-next]) strong {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 650;
 }
 .seat-who {
   flex: 1;
@@ -91,24 +99,17 @@
 }
 .seat-plus {
   flex-shrink: 0;
-  width: 24px;
-  height: 24px;
+  width: 38px;
+  height: 38px;
   display: grid;
   place-items: center;
-  margin: 0 4px;
-  border: 2px solid color-mix(in srgb, var(--player-color) 60%, #bde7ed);
+  margin: 0 3px;
   border-radius: 50%;
-  color: var(--player-color);
+  color: #0b6d80;
+  background: var(--paper);
   font-size: 24px;
   font-weight: 800;
   line-height: 1;
-}
-.lobby-seat[data-next] .seat-plus {
-  width: 38px;
-  height: 38px;
-  margin: 0 3px;
-  border: 0;
-  background: var(--paper);
 }
 .seat-remove {
   position: absolute;
@@ -204,7 +205,7 @@
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
-  width: 66px;
+  width: 62px;
 }
 .seat-local-form {
   flex: 1;
