@@ -142,6 +142,21 @@ export function screenTop(index: number): 1 | -1 {
   return SIDES[tileSide(index)].front ? 1 : -1;
 }
 
+/**
+ * On screen, the two front lots before the left and right corners stand right
+ * below another side's rents. Direction along play, away from that corner,
+ * where a tall decoration hides none of them; 0 for every other lot.
+ */
+export function clearSide(index: number): -1 | 0 | 1 {
+  if (index === 6 || index === 7) return -1;
+  return index === 25 || index === 26 ? 1 : 0;
+}
+
+/** The one lot of those two that touches the corner needs low decorations. */
+export function touchesSideCorner(index: number) {
+  return index === 7 || index === 25;
+}
+
 /** Tile-local z of the center of the building plot. */
 export function buildingBandZ(index: number) {
   return screenTop(index) * (LOT_DEPTH / 2 - BUILDING_BAND / 2);

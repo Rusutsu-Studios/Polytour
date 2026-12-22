@@ -131,7 +131,7 @@ function arcSlab(
  * A painted gold matcap for the trophy: shiny metal without an environment
  * map, so nothing is prefiltered on the GPU when the board appears.
  */
-function goldMatcap() {
+export function goldMatcap() {
   return canvasTexture(256, 256, (context) => {
     const body = context.createRadialGradient(128, 128, 0, 128, 128, 128);
     body.addColorStop(0, "#fff0b8");
@@ -323,7 +323,7 @@ function pitchTexture() {
 }
 
 /** A soft round glow for the lamps of a hosted championship. */
-function haloTexture() {
+export function haloTexture() {
   return canvasTexture(128, 128, (context) => {
     const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
     gradient.addColorStop(0, "rgba(255, 255, 255, 1)");
@@ -581,7 +581,7 @@ function beamFade() {
 }
 
 /** The cup: a turned gold body with two handles. */
-function trophyGeometry() {
+export function trophyGeometry(scale: number = STADIUM.trophy.scale) {
   const profile = [
     [0, 0],
     [0.05, 0],
@@ -622,7 +622,7 @@ function trophyGeometry() {
         color: "#ffffff",
       }),
     ),
-  ]).scale(STADIUM.trophy.scale, STADIUM.trophy.scale, STADIUM.trophy.scale);
+  ]).scale(scale, scale, scale);
 }
 
 function flagGeometry() {
@@ -648,7 +648,7 @@ function Stadium({
   const stands = useDisposable(standsGeometry);
   const lights = useDisposable(stadiumLights);
   const beams = useDisposable(stadiumBeams);
-  const cup = useDisposable(trophyGeometry);
+  const cup = useDisposable(() => trophyGeometry());
   const pennant = useDisposable(flagGeometry);
   const seats = useDisposable(standsTexture);
   const turf = useDisposable(pitchTexture);

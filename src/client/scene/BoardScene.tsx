@@ -88,11 +88,11 @@ import {
   tilePoint,
   tileRotation,
   tileSize,
+  touchesSideCorner,
   visibleFaces,
 } from "./board-layout.js";
 import {
   boardAmount,
-  championshipTexture,
   cornerTexture,
   FESTIVAL_COLORS,
   gainTexture,
@@ -100,13 +100,16 @@ import {
   lawnTexture,
   lotTexture,
   noteTexture,
+  pawnSignTexture,
   roadTexture,
   scoreTexture,
   shieldTexture,
 } from "./board-textures.js";
 import ChampionshipMarker, {
-  CHAMPIONSHIP_BADGE,
-  championshipBadgeY,
+  BUNTING_HALF,
+  ChampionshipCup,
+  championshipPole,
+  championshipSpot,
 } from "./ChampionshipMarker.js";
 import { Downtown, type DowntownHandle } from "./Downtown.js";
 import { Landmarks } from "./Landmarks.js";
@@ -160,6 +163,8 @@ type BoardProps = {
   saleBlocked?: boolean;
   /** Everyone's figurine; also the people a lobby preview stands on Start. */
   pawns?: PawnChoice;
+  /** The player this screen belongs to: their pawn carries a "You" sign. */
+  ownSeat?: Seat | null;
 };
 
 export type PawnChoice = Readonly<Partial<Record<Seat, PawnId>>>;
@@ -845,10 +850,12 @@ function pennantGeometry() {
   return new THREE.ShapeGeometry(shape);
 }
 
+const GOLD_GARLAND = ["#ffd24a", "#f2a516", "#fff0b0"] as const;
 const BUNTING_FLAGS = 7;
 const BUNTING_HEIGHT = 0.62;
+/** Beside a side corner, low enough to leave the rents behind it readable. */
+const LOW_BUNTING_HEIGHT = 0.4;
 const BUNTING_SAG = 0.08;
-const BUNTING_HALF = 0.46;
 
 /** Tile-local z of a festival garland: the screen-top edge of the plot. */
 function buntingZ(index: number) {
@@ -857,7 +864,8 @@ function buntingZ(index: number) {
 
 /**
  * Festival cities keep their country colour; a garland of vivid pennants between
- * two masts marks the fête. `ChampionshipMarker` adds the host's gold lot.
+ * two masts marks the fête. A host without
+ * a festival flies gold ones under the cup of `ChampionshipMarker`.
  * The rent multiplier lives in the inspector.
  */
 /** A small shield floats over each shielded property until an attack breaks it. */
@@ -909,6 +917,12 @@ function FestivalMarkers({ state }: { state: PublicState | null }) {
     () => (festivalKey ? festivalKey.split(",").map(Number) : []),
     [festivalKey],
   );
+  // A host without a festival of its own flies gold.
+  const hostTile = state?.championshipHost?.tile ?? null;
+  const golden =
+    hostTile !== null && !state?.festivalTiles.includes(hostTile)
+      ? hostTile
+      : null;
   useEffect(() => () => pennant.dispose(), [pennant]);
   useEffect(() => {
     const mastMesh = masts.current;
@@ -919,24 +933,22 @@ function FestivalMarkers({ state }: { state: PublicState | null }) {
     let cordCount = 0;
     let flagCount = 0;
     for (const tile of festivals) {
+      const garland = tile === golden ? GOLD_GARLAND : FESTIVAL_COLORS;
       const angle = tileRotation(tile);
       const z = buntingZ(tile);
+      const top = touchesSideCorner(tile) ? LOW_BUNTING_HEIGHT : BUNTING_HEIGHT;
       for (const side of [-1, 1]) {
         const [x, worldZ] = tilePoint(tile, side * BUNTING_HALF, z);
-        transform.position.set(x, LOT_TOP + BUNTING_HEIGHT / 2, worldZ);
+        transform.position.set(x, LOT_TOP + top / 2, worldZ);
         transform.rotation.set(0, 0, 0);
-        transform.scale.set(1, BUNTING_HEIGHT, 1);
+        transform.scale.set(1, top, 1);
         transform.updateMatrix();
         mastMesh.setMatrixAt(mastCount++, transform.matrix);
       }
       // Two straight cord halves meet at the sagging middle of the garland.
       for (const side of [-1, 1]) {
         const [x, worldZ] = tilePoint(tile, (side * BUNTING_HALF) / 2, z);
-        transform.position.set(
-          x,
-          LOT_TOP + BUNTING_HEIGHT - BUNTING_SAG / 2,
-          worldZ,
-        );
+        transform.position.set(x, LOT_TOP + top - BUNTING_SAG / 2, worldZ);
         transform.rotation.set(
           0,
           angle,
@@ -952,14 +964,14 @@ function FestivalMarkers({ state }: { state: PublicState | null }) {
           (flag * BUNTING_HALF * 1.72) / (BUNTING_FLAGS - 1);
         const [x, worldZ] = tilePoint(tile, along, z);
         const drop = BUNTING_SAG * (1 - Math.abs(along) / BUNTING_HALF);
-        transform.position.set(x, LOT_TOP + BUNTING_HEIGHT - drop, worldZ);
+        transform.position.set(x, LOT_TOP + top - drop, worldZ);
         transform.rotation.set(0, angle, 0);
         transform.scale.set(0.085, 0.11, 1);
         transform.updateMatrix();
         flagMesh.setMatrixAt(flagCount, transform.matrix);
         flagMesh.setColorAt(
           flagCount++,
-          color.set(FESTIVAL_COLORS[(flag + tile) % FESTIVAL_COLORS.length]),
+          color.set(garland[(flag + tile) % garland.length]),
         );
       }
     }
@@ -971,7 +983,7 @@ function FestivalMarkers({ state }: { state: PublicState | null }) {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
     }
-  }, [festivals, transform, color]);
+  }, [festivals, golden, transform, color]);
   return (
     <>
       <instancedMesh ref={masts} args={[undefined, undefined, 48]} castShadow>
@@ -1096,19 +1108,65 @@ function Die({
   );
 }
 
+/** Height of a pawn's head above its base, before scaling. */
+const PAWN_HEAD = 0.86;
+/** The pawn whose turn it is grows a little at a crowded table. */
+const PLAYING_SCALE = 1.22;
+const SIGN_LIFT = 0.46;
+
+/** Over a pawn: an arrow for the player in turn, "You" for this screen's own. */
+function PawnSign({
+  text,
+  color,
+  playing,
+  y,
+}: {
+  text: string | null;
+  color: string;
+  playing: boolean;
+  y: number;
+}) {
+  const texture = useMemo(
+    () => pawnSignTexture(text, color, playing),
+    [text, color, playing],
+  );
+  useEffect(() => () => texture.dispose(), [texture]);
+  const size = text ? (playing ? 0.8 : 0.68) : 0.6;
+  return (
+    <sprite
+      position={[0, y + size * 0.3, 0]}
+      scale={[size, size * 0.625, 1]}
+      renderOrder={5}
+    >
+      <spriteMaterial
+        map={texture}
+        transparent
+        depthTest={false}
+        toneMapped={false}
+      />
+    </sprite>
+  );
+}
+
 function Pawn({
   seat,
   pawn,
   active,
+  own,
+  lifted,
   crowded,
   groupRef,
 }: {
   seat: Seat;
   pawn: PawnId;
   active: boolean;
+  own: boolean;
+  /** Its sign moves up, over the arrow of the player in turn on its space. */
+  lifted: boolean;
   crowded: boolean;
   groupRef: (group: THREE.Group | null) => void;
 }) {
+  const { t } = useLocale();
   const geometry = useMemo(
     () => pawnGeometry(pawn, PLAYER_COLORS[seat]),
     [pawn, seat],
@@ -1118,18 +1176,26 @@ function Pawn({
     invalidate();
     return () => geometry.dispose();
   }, [geometry, invalidate]);
-  const scale = pawnScale(crowded);
+  const scale = pawnScale(crowded) * (active && crowded ? PLAYING_SCALE : 1);
   return (
     <group ref={groupRef} position={pawnPosition(seat, 0, crowded)}>
       {active && (
         <mesh
-          position={[0, 0.05, 0]}
+          position={[0, 0.012, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
-          scale={scale / pawnScale(false)}
+          scale={scale}
         >
-          <ringGeometry args={[0.2, 0.245, 24]} />
+          <circleGeometry args={[0.31, 28]} />
           <meshBasicMaterial color="#ffcf59" toneMapped={false} />
         </mesh>
+      )}
+      {(active || own) && (
+        <PawnSign
+          text={own ? t("Vous", "You") : null}
+          color={PLAYER_COLORS[seat]}
+          playing={active}
+          y={PAWN_HEAD * scale + (lifted ? SIGN_LIFT : 0)}
+        />
       )}
       {/* The figurine faces the camera; it is one mesh in its own colours. */}
       <mesh
@@ -1420,6 +1486,13 @@ function SceneContent(props: BoardProps) {
   const crowded = isCrowded(
     preview ? Math.max(-1, ...seated) + 1 : seated.length,
   );
+  // Whoever decides now, even during somebody else's turn.
+  const playing =
+    !preview && state?.status === "active"
+      ? state.players.find(
+          (player) => player.seat === (state.pending?.seat ?? state.activeSeat),
+        )
+      : undefined;
   const potato = props.graphics === "potato";
   const lowGraphics = (props.graphics ?? "high") !== "high";
   const rotation = props.rotation ?? DEFAULT_BOARD_ROTATION;
@@ -1466,7 +1539,7 @@ function SceneContent(props: BoardProps) {
   localeRef.current = locale;
   const gain = useRef<THREE.Sprite>(null);
   const champion = useRef<THREE.Group>(null);
-  const championFlight = useRef<THREE.Sprite>(null);
+  const championFlight = useRef<THREE.Group>(null);
   const cashFlight = useRef<THREE.Group>(null);
   const cashNotes = useRef<THREE.InstancedMesh>(null);
   const cashStraps = useRef<THREE.InstancedMesh>(null);
@@ -1566,6 +1639,12 @@ function SceneContent(props: BoardProps) {
       const color = seat == null ? DICE_DEFAULT_COLOR : DICE_COLORS[seat];
       for (const material of diceMaterials.current) material?.color.set(color);
     }
+    /** The dice wait in the colour of whoever plays; the last total goes away. */
+    function passDice(view: PublicState | null) {
+      const roll = view?.lastRoll ?? null;
+      paintDice(view?.activeSeat ?? null);
+      showScore(roll?.seat === view?.activeSeat ? roll : null);
+    }
     /** Outlines the space a thrown pawn is about to reach, in the roller's colour. */
     function markDestination(tile: number | null, seat: Seat) {
       const mark = destination.current;
@@ -1603,8 +1682,7 @@ function SceneContent(props: BoardProps) {
         die.rotation.set(rotation[0], rotation[1], rotation[2]);
         die.position.set(...DIE_REST[index]);
       }
-      paintDice(next?.lastRoll?.seat ?? null);
-      showScore(next?.lastRoll ?? null);
+      passDice(next);
       towns.current?.draw(next, null);
       downtown.current?.draw(next, null);
       invalidate();
@@ -1785,25 +1863,16 @@ function SceneContent(props: BoardProps) {
       const burst = sparks.current;
       if (!cup || !ring || !burst) return;
       const effectGeneration = ++propertyEffectGeneration;
-      const key = `championship:${host.multiplier}`;
-      let texture = scoreTextures.current.get(key);
-      if (!texture) {
-        texture = championshipTexture(host.multiplier);
-        scoreTextures.current.set(key, texture);
-      }
-      cup.material.map = texture;
-      cup.material.needsUpdate = true;
       const from = context.previous?.championshipHost?.tile ?? STADIUM_TILE;
-      const [fromX, fromZ] = tileCenter(from);
-      const [x, z] = tileCenter(host.tile);
-      const rest = championshipBadgeY(context.next, host.tile);
-      const { width, height } = CHAMPIONSHIP_BADGE;
+      const [fromX, fromZ] = championshipSpot(from);
+      const [x, z] = championshipSpot(host.tile);
+      const rest = LOT_TOP + championshipPole(context.next, host.tile);
       cup.position.set(
         fromX,
-        championshipBadgeY(context.previous, from),
+        LOT_TOP + championshipPole(context.previous, from),
         fromZ,
       );
-      cup.scale.set(width, height, 1);
+      cup.scale.setScalar(1);
       if (champion.current) champion.current.visible = false;
       cup.visible = true;
       ring.position.set(x, LOT_TOP + 0.03, z);
@@ -1812,7 +1881,7 @@ function SceneContent(props: BoardProps) {
         const landing = 0.95;
         timeline.to(
           cup.scale,
-          { x: width * 1.5, y: height * 1.5, duration: 0.4, ease: "back.out" },
+          { x: 2, y: 2, z: 2, duration: 0.4, ease: "back.out" },
           0,
         );
         timeline.to(
@@ -1832,7 +1901,7 @@ function SceneContent(props: BoardProps) {
         );
         timeline.to(
           cup.scale,
-          { x: width, y: height, duration: 0.35, ease: "back.out(3)" },
+          { x: 1, y: 1, z: 1, duration: 0.35, ease: "back.out(3)" },
           landing,
         );
         timeline.call(
@@ -2413,6 +2482,9 @@ function SceneContent(props: BoardProps) {
               context,
             ),
           ]);
+        } else if (event.type === "TurnAdvanced") {
+          passDice(context.next);
+          invalidate();
         } else if (event.type === "ChampionshipChanged") {
           if (event.host) await moveChampionship(event.host, context);
         } else if (event.type === "PropertyGiven") {
@@ -2508,9 +2580,13 @@ function SceneContent(props: BoardProps) {
               ?.setAttribute("data-scene-ready", "true");
           }}
         />
-        {!potato && !preview && state && <CashReserves state={state} />}
+        {/* Eight piles of notes would only repeat what the cards say. */}
+        {!potato && !preview && state && !crowdedMatch(state) && (
+          <CashReserves state={state} />
+        )}
         {!preview &&
           state &&
+          !crowdedMatch(state) &&
           KEEP_CARDS.map((card) => (
             <HeldCards key={card} state={state} card={card} />
           ))}
@@ -2574,11 +2650,13 @@ function SceneContent(props: BoardProps) {
             key={seat}
             seat={seat}
             pawn={props.pawns?.[seat] ?? DEFAULT_PAWNS[seat]}
+            own={!preview && props.ownSeat === seat}
             crowded={crowded}
-            active={
-              !preview &&
-              state?.status === "active" &&
-              (state.pending?.seat ?? state.activeSeat) === seat
+            active={seat === playing?.seat}
+            lifted={
+              seat !== playing?.seat &&
+              playing?.position ===
+                state?.players.find((player) => player.seat === seat)?.position
             }
             groupRef={(group) => {
               pawns.current[seat] = group;
@@ -2615,9 +2693,9 @@ function SceneContent(props: BoardProps) {
         >
           <meshBasicMaterial color="#e8a321" toneMapped={false} />
         </mesh>
-        <sprite ref={championFlight} visible={false} renderOrder={6}>
-          <spriteMaterial depthTest={false} transparent toneMapped={false} />
-        </sprite>
+        <group ref={championFlight} visible={false}>
+          <ChampionshipCup multiplier={null} animated={ambient} />
+        </group>
         <sprite ref={gain} visible={false} renderOrder={6}>
           <spriteMaterial depthTest={false} transparent toneMapped={false} />
         </sprite>

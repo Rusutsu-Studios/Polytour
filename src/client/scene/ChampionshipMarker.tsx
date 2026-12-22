@@ -1,33 +1,119 @@
 import { useFrame } from "@react-three/fiber";
 import { type Ref, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import type { PublicState } from "../../shared/engine/index.js";
+import { getProperty, type PublicState } from "../../shared/engine/index.js";
+import { bake } from "./bake.js";
 import {
+  clearSide,
   LOT_DEPTH,
   LOT_TOP,
-  LOT_WIDTH,
-  tileCenter,
-  tileRotation,
+  screenTop,
+  tilePoint,
+  touchesSideCorner,
 } from "./board-layout.js";
-import { championshipTexture } from "./board-textures.js";
-import { outlineGeometry } from "./outline.js";
+import { championshipTagTexture } from "./board-textures.js";
+import { goldMatcap, haloTexture, trophyGeometry } from "./Landmarks.js";
 import { useDisposable } from "./use-disposable.js";
 
-/** The badge keeps the texture's proportions, so its number never stretches. */
-export const CHAMPIONSHIP_BADGE = { width: 1.12, height: 0.67 } as const;
+const CUP_SCALE = 1.75;
+/** The cup's foot stands this far above the lot, over the roofs of a hotel. */
+const POLE = 1;
+/** A floating shield needs a taller pole. */
+const SHIELD_POLE = 1.28;
+/** Beside a side corner the cup stays below the rents behind it. */
+const LOW_POLE = 0.62;
+/** Half the width of a garland, where its masts stand. */
+export const BUNTING_HALF = 0.46;
 
-/** Where the badge floats: over the roofs, and over a shield when there is one. */
-export function championshipBadgeY(state: PublicState | null, tile: number) {
-  const shielded = state?.properties.some(
-    (property) => property.tile === tile && property.shielded,
-  );
-  return LOT_TOP + (shielded ? 1.55 : 1.2);
+export function championshipPole(state: PublicState | null, tile: number) {
+  if (touchesSideCorner(tile)) return LOW_POLE;
+  return state && getProperty(state, tile)?.shielded ? SHIELD_POLE : POLE;
 }
 
 /**
- * The host city: a gold lot, two searchlights and a floating cup with the
- * multiplier it puts on the rent. Every graphics level keeps it, because it
- * tells players what stopping there costs.
+ * Where the pole stands, behind the buildings: the middle of the garland, or
+ * its mast away from a side corner.
+ */
+export function championshipSpot(tile: number) {
+  return tilePoint(
+    tile,
+    clearSide(tile) * BUNTING_HALF,
+    screenTop(tile) * (LOT_DEPTH / 2 - 0.05),
+  );
+}
+
+function cupGeometry() {
+  return bake([
+    {
+      geometry: new THREE.CylinderGeometry(0.1, 0.075, 0.035, 20),
+      color: "#ffffff",
+      position: [0, -0.018, 0],
+    },
+    { geometry: trophyGeometry(CUP_SCALE), color: "#ffffff" },
+  ]);
+}
+
+/** The gold cup in its soft light, and the tag with what it does to the rent. */
+export function ChampionshipCup({
+  multiplier,
+  animated,
+}: {
+  /** Null while the cup travels: its tag waits for the new host. */
+  multiplier: number | null;
+  animated: boolean;
+}) {
+  const geometry = useDisposable(cupGeometry);
+  const gold = useDisposable(goldMatcap);
+  const halo = useDisposable(haloTexture);
+  const tag = useMemo(
+    () => (multiplier === null ? null : championshipTagTexture(multiplier)),
+    [multiplier],
+  );
+  useEffect(() => () => tag?.dispose(), [tag]);
+  const cup = useRef<THREE.Mesh>(null);
+  const light = useRef<THREE.SpriteMaterial>(null);
+  useFrame(({ clock }) => {
+    const time = animated ? clock.elapsedTime : 0;
+    if (cup.current) cup.current.rotation.y = 0.55 + time * 0.7;
+    if (light.current)
+      light.current.opacity = 0.8 + Math.sin(time * 1.7) * 0.12;
+  });
+  return (
+    <>
+      <sprite position={[0, 0.2, 0]} scale={[1.2, 1.2, 1]} renderOrder={3}>
+        <spriteMaterial
+          ref={light}
+          map={halo}
+          color="#fff3c4"
+          transparent
+          opacity={0.8}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </sprite>
+      <mesh ref={cup} geometry={geometry} castShadow>
+        <meshMatcapMaterial matcap={gold} side={THREE.DoubleSide} />
+      </mesh>
+      {tag && (
+        <sprite position={[0, -0.2, 0]} scale={[0.64, 0.32, 1]} renderOrder={5}>
+          <spriteMaterial
+            map={tag}
+            transparent
+            depthTest={false}
+            toneMapped={false}
+          />
+        </sprite>
+      )}
+    </>
+  );
+}
+
+/**
+ * The host city: the stadium's gold cup on a pole in the middle of the garland,
+ * with a small tag for the rent multiplier. The ground, the owner's colour and
+ * the rent of the lot stay as they are, and nothing outlines it, so it never
+ * looks like a selected space. Every graphics level keeps it, because it tells
+ * players what stopping there costs.
  */
 export default function ChampionshipMarker({
   state,
@@ -40,91 +126,18 @@ export default function ChampionshipMarker({
   markerRef: Ref<THREE.Group>;
 }) {
   const host = state?.championshipHost ?? null;
-  const multiplier = host?.multiplier ?? null;
-  const frame = useDisposable(() =>
-    outlineGeometry(LOT_WIDTH - 0.02, LOT_DEPTH - 0.02, 0.075),
-  );
-  const badge = useMemo(
-    () => (multiplier === null ? null : championshipTexture(multiplier)),
-    [multiplier],
-  );
-  useEffect(() => () => badge?.dispose(), [badge]);
-  const floating = useRef<THREE.Sprite>(null);
-  const glow = useRef<THREE.MeshBasicMaterial>(null);
-  const tile = host?.tile ?? 0;
-  const badgeY = championshipBadgeY(state, tile);
-  useFrame(({ clock }) => {
-    const time = animated ? clock.elapsedTime : 0;
-    if (floating.current)
-      floating.current.position.y = badgeY + Math.sin(time * 1.7) * 0.035;
-    if (glow.current) glow.current.opacity = 0.3 + Math.sin(time * 1.7) * 0.08;
-  });
-  if (!host || !badge) return null;
-  const [x, z] = tileCenter(host.tile);
-  const rotation = tileRotation(host.tile);
+  if (!host) return null;
+  const [x, z] = championshipSpot(host.tile);
+  const pole = championshipPole(state, host.tile);
   return (
     <group ref={markerRef}>
-      <group position={[x, 0, z]}>
-        <mesh
-          position={[0, LOT_TOP + 0.0025, 0]}
-          rotation={[-Math.PI / 2, 0, rotation]}
-          renderOrder={1}
-        >
-          <planeGeometry args={[LOT_WIDTH, LOT_DEPTH]} />
-          <meshBasicMaterial
-            ref={glow}
-            color="#ffc21a"
-            transparent
-            opacity={0.3}
-            depthWrite={false}
-            toneMapped={false}
-          />
-        </mesh>
-        <mesh
-          geometry={frame}
-          position={[0, LOT_TOP + 0.0035, 0]}
-          rotation={[-Math.PI / 2, 0, rotation]}
-          renderOrder={1}
-        >
-          <meshBasicMaterial color="#f2a900" toneMapped={false} />
-        </mesh>
-        <Searchlights />
-        <sprite
-          ref={floating}
-          position={[0, badgeY, 0]}
-          scale={[CHAMPIONSHIP_BADGE.width, CHAMPIONSHIP_BADGE.height, 1]}
-          renderOrder={5}
-        >
-          <spriteMaterial
-            map={badge}
-            transparent
-            depthTest={false}
-            toneMapped={false}
-          />
-        </sprite>
+      <mesh position={[x, LOT_TOP + pole / 2, z]}>
+        <cylinderGeometry args={[0.017, 0.02, pole, 8]} />
+        <meshStandardMaterial color="#d99a1e" roughness={0.5} />
+      </mesh>
+      <group position={[x, LOT_TOP + pole, z]}>
+        <ChampionshipCup multiplier={host.multiplier} animated={animated} />
       </group>
     </group>
   );
-}
-
-/** Two crossed gold beams behind the badge. */
-function Searchlights() {
-  return [-1, 1].map((side) => (
-    <mesh
-      key={side}
-      position={[side * 0.19, 1.05, 0]}
-      rotation={[0, Math.PI / 4, side * -0.32]}
-      renderOrder={3}
-    >
-      <cylinderGeometry args={[0.24, 0.03, 2.1, 14, 1, true]} />
-      <meshBasicMaterial
-        color="#ffdc6b"
-        transparent
-        opacity={0.3}
-        depthWrite={false}
-        side={THREE.DoubleSide}
-        toneMapped={false}
-      />
-    </mesh>
-  ));
 }

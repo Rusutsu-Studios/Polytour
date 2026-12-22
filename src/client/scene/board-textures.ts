@@ -39,7 +39,7 @@ import {
 // Printed board art, painted once per change into canvas textures. Every
 // canvas keeps one density on both axes so letters are never stretched.
 
-const PIXELS_PER_UNIT = 300;
+export const PIXELS_PER_UNIT = 300;
 export const INK = "#1d3a46";
 export const PAPER = "#fdfaf3";
 const DISPLAY_FONT =
@@ -95,6 +95,48 @@ export function boardAmount(value: number, locale: Locale) {
   if (Math.abs(value) >= 1_000_000) return `${format(value / 1_000_000, 2)}M`;
   if (Math.abs(value) >= 1000) return `${format(value / 1000, 1)}K`;
   return format(value, 0);
+}
+
+/** Digits of a rent due, and of the price of a free lot, in print pixels. */
+export const RENT_SIZE = 124;
+/** Rents are printed in ivory on their owner's colour. */
+export const RENT_INK = "#fffaf0";
+const PRICE_SIZE = 96;
+/** The unit after a printed amount is smaller, which leaves room for digits. */
+const UNIT_SCALE = 0.68;
+
+/** An amount in large digits followed by its smaller unit, centred on x. */
+function figureText(
+  context: Context,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  size: number,
+) {
+  const unit = /[KM]$/.exec(text)?.[0] ?? "";
+  const digits = unit ? text.slice(0, -1) : text;
+  const font = (scale: number) => `900 ${scale}px ${DISPLAY_FONT}`;
+  const measure = (value: string, scale: number) => {
+    context.font = font(scale);
+    return context.measureText(value).width;
+  };
+  const widthAt = (scale: number) =>
+    measure(digits, scale) + (unit ? measure(unit, scale * UNIT_SCALE) : 0);
+  const scale = Math.min(size, (size * maxWidth) / widthAt(size));
+  const left = x - widthAt(scale) / 2;
+  context.save();
+  context.textAlign = "left";
+  // Digits and unit share one baseline.
+  context.textBaseline = "alphabetic";
+  const baseline = y + scale * 0.355;
+  const split = left + measure(digits, scale);
+  context.fillText(digits, left, baseline);
+  if (unit) {
+    context.font = font(scale * UNIT_SCALE);
+    context.fillText(unit, split, baseline);
+  }
+  context.restore();
 }
 
 /** Largest font size up to `size` that fits `text` within `maxWidth`. */
@@ -630,8 +672,9 @@ export function lotTexture(index: number, print: LotPrint) {
       );
       return;
     }
-    // Beaches are one piece of sand; every other lot has a city ground with
-    // its buildings and name, then a separate concrete price strip.
+    // A free beach is one piece of sand; every other lot has a city ground with
+    // its buildings and name, then a separate price strip. The strip of an owned
+    // lot is solid owner colour, so taken and free lots differ at a glance.
     const beach = tile.kind === "resort";
     if (beach) paintBeach(context, index, width, height, band);
     else paintGround(context, index, width, ground, band, boardRule);
@@ -646,41 +689,46 @@ export function lotTexture(index: number, print: LotPrint) {
       800,
       LABEL_FONT,
     );
-    if (!beach) {
+    const ownerColor = owner == null ? null : PLAYER_COLORS[owner];
+    // A city offered for sale turns white, with its rent in the owner's ink.
+    const solid = ownerColor !== null && !forSale;
+    if (!beach || ownerColor) {
+      if (solid) {
+        context.fillStyle = ownerColor;
+        context.fillRect(0, ground, width, strip);
+      } else
+        paintConcrete(
+          context,
+          index + 101,
+          width,
+          strip,
+          ground,
+          forSale ? "#ffffff" : CONCRETE,
+        );
       // A dark seam and the strip's lit edge part it from the ground; a shade
       // along its far edge finishes the slab.
-      paintConcrete(
-        context,
-        index + 101,
-        width,
-        strip,
-        ground,
-        forSale ? "#ffffff" : CONCRETE,
-      );
       context.fillStyle = "#1d3a4666";
       context.fillRect(0, ground - 2, width, 4);
-      context.fillStyle = "#ffffffd9";
+      context.fillStyle = solid ? "#ffffff59" : "#ffffffd9";
       context.fillRect(0, ground + 2, width, 4);
       context.fillStyle = "#1d3a461a";
       context.fillRect(0, height - 6, width, 6);
     }
-    // The purchase price in ink, or the rent in the owner's color.
+    // The purchase price in ink, or the rent in ivory on the owner's colour.
     const figure =
       tile.kind === "tax"
         ? `${ECONOMY.taxPercent} %`
         : amount === null
           ? ""
           : boardAmount(amount, locale);
-    context.fillStyle = owner == null ? INK : PLAYER_COLORS[owner];
-    fitText(
+    context.fillStyle = solid ? RENT_INK : (ownerColor ?? INK);
+    figureText(
       context,
       figure,
       width / 2,
       ground + strip / 2 + 3,
-      width - 26,
-      96,
-      900,
-      DISPLAY_FONT,
+      width - 20,
+      ownerColor ? RENT_SIZE : PRICE_SIZE,
     );
   });
 }
@@ -1174,6 +1222,38 @@ export function labelTexture(text: string) {
   });
 }
 
+/**
+ * The sign over a pawn. The player whose turn it is gets an arrow filled with
+ * their colour; this screen's own player keeps a sign with "You" on it.
+ */
+export function pawnSignTexture(
+  text: string | null,
+  color: string,
+  playing: boolean,
+) {
+  return canvasTexture(256, 160, (context) => {
+    const sign = new Path2D();
+    if (text) sign.roundRect(24, 14, 208, 88, 40);
+    const tip = new Path2D(text ? "M88 88h80l-40 60Z" : "M58 26h140l-70 108Z");
+    context.lineJoin = "round";
+    for (const [width, stroke] of [
+      [26, INK],
+      [16, "#fffaf0"],
+    ] as const) {
+      context.lineWidth = width;
+      context.strokeStyle = stroke;
+      context.stroke(tip);
+      context.stroke(sign);
+    }
+    context.fillStyle = playing ? color : "#fffaf0";
+    context.fill(tip);
+    context.fill(sign);
+    if (!text) return;
+    context.fillStyle = playing ? "#fffaf0" : color;
+    fitText(context, text, 128, 62, 176, 72, 900, DISPLAY_FONT);
+  });
+}
+
 /** The dice total, shown on a small scoreboard above the dice. */
 export function scoreTexture(total: number, double: boolean) {
   return canvasTexture(160, 160, (context) => {
@@ -1234,44 +1314,20 @@ export function shieldTexture() {
   });
 }
 
-/** The host city's badge: a gold sign with a cup, a big multiplier and a tip. */
-export function championshipTexture(multiplier: number) {
-  return canvasTexture(320, 192, (context) => {
-    const sign = new Path2D();
-    sign.roundRect(12, 10, 296, 134, 40);
-    const tip = new Path2D("M130 138h60l-30 44Z");
-    context.lineJoin = "round";
-    context.lineWidth = 16;
-    context.strokeStyle = INK;
-    context.stroke(sign);
-    context.stroke(tip);
-    const gold = context.createLinearGradient(0, 10, 0, 150);
-    gold.addColorStop(0, "#ffe37e");
-    gold.addColorStop(1, "#f7ad16");
-    context.fillStyle = gold;
-    context.fill(tip);
-    context.fill(sign);
-    context.save();
-    context.translate(34, 25);
-    context.scale(1.04, 1.04);
+/** The host city's tag: what the championship does to the rent, under the cup. */
+export function championshipTagTexture(multiplier: number) {
+  return canvasTexture(256, 128, (context) => {
+    const width = multiplier > 9 ? 212 : 168;
     context.fillStyle = "#fffaf0";
-    context.strokeStyle = "#7a4e00";
-    context.lineWidth = 8;
-    context.stroke(
-      new Path2D("M24 20H6c0 24 8 34 24 36m46-36h18c0 24-8 34-24 36"),
-    );
-    const cup = new Path2D(
-      "M22 8h56v26c0 22-12 34-28 34S22 56 22 34ZM42 66h16v18h14v14H28V84h14Z",
-    );
-    context.stroke(cup);
-    context.fill(cup);
-    context.restore();
-    context.font = `900 104px ${DISPLAY_FONT}`;
-    context.lineWidth = 12;
-    context.strokeStyle = "#fffaf0";
-    context.strokeText(`×${multiplier}`, 218, 82, 160);
-    context.fillStyle = INK;
-    context.fillText(`×${multiplier}`, 218, 82, 160);
+    context.strokeStyle = "#d9960f";
+    context.lineWidth = 9;
+    context.beginPath();
+    context.roundRect(128 - width / 2, 12, width, 104, 34);
+    context.fill();
+    context.stroke();
+    context.font = `900 92px ${DISPLAY_FONT}`;
+    context.fillStyle = "#7a4e00";
+    context.fillText(`×${multiplier}`, 128, 68, width - 26);
   });
 }
 

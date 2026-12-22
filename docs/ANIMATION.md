@@ -54,9 +54,22 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   cool fill, environment map for subtle reflections on coins and landmarks.
 - **Post:** ACES/AgX tone mapping, *selective* bloom (coins, landmarks, UI glows only),
   light vignette, SMAA. Bloom and shadows are the first things to drop on low tiers.
-- **Player identity:** 4 colors chosen to be color-blind distinguishable, used on
-  pawns, roofs, ownership flags, rents and corner HUDs. Color is the only player
-  marker: no per-player symbols or icons.
+- **Player identity:** one color per seat, used on pawns, roofs, ownership flags,
+  price strips and corner HUDs. Color is the only player marker: no per-player
+  symbols or icons. An owned lot prints its rent in ivory on a strip in its
+  owner's color; a free lot prints its price in ink on concrete, so taken and
+  free lots differ before anything is read. `readability.test.ts` keeps rents at
+  least 20 px tall at 1280x720 and their contrast at 4.5 or more on every color.
+- **Whose turn:** the card in turn grows inside a gold frame, with a short label
+  beside it saying what its player is doing. The label hides when a lower-center
+  panel already says it. The pawn in turn stands on a gold disc under an arrow
+  in its color, and the resting dice take that color too. Your own card is
+  tinted and your own pawn carries a "You" sign, above the arrow when both stand
+  on one space.
+- **Busy tables:** above four players the board drops what does not answer a
+  question: the banknote reserves, the kept cards beside them and the owner
+  colors of the central town's roofs. Every portrait shows how many properties
+  its player owns.
 - **UI:** compact ivory corner HUDs with bold tabular numerals and a discreet
   action area near the bottom center. Avoid permanent sidebars, oversized card
   grids and glass overlays that cover the board. Details open as dismissible
@@ -128,7 +141,7 @@ flowchart LR
 | Landmark | Slow-mo: camera pushes in, landmark rises, beam of light, confetti in owner color, choir hit. The most expensive moment - earn it. | 2.0 s |
 | `RentPaid` | Coins burst from the payer's pawn, stream along a bezier to the owner's corner HUD. Coin count scales (log) with amount. Big rents: screen-edge red flash, heavier coin sound, both counters tick. | 1.0–1.6 s |
 | `BoughtOut` | Owner's flag tears away, buyer's color sweeps into the tile; "SOLD!" stamp; the old owner's corner HUD reacts. | 1.2 s |
-| `ChampionshipChanged` | The cup flies from the stadium (or its previous city) and lands on the host city: gold lot and frame, two searchlights and a floating cup badge (×2, ×3…) that stays. A top-bar chip names the city and its rent multiplier for the whole championship. | 1.6 s |
+| `ChampionshipChanged` | The cup flies from the stadium (or its previous city) and lands on the host city: the stadium's gold cup turns slowly on a slim pole in its garland, in a soft light, above a small ×2, ×3… tag that stays. A top-bar chip names the city and its rent multiplier for the whole championship. | 1.6 s |
 | `CardDrawn` | Card flies out of the Chance deck, flips in 3D in front of the camera, holds for reading, then flies to its effect. | 1.4 s |
 | `SentToIsland` | Pawn launched in an arc onto the Island corner; waves ripple; pawn gets a small life-ring. After three doubles in a row, an illustrated notice for everyone gives the reason first, then the pawn leaves. | 1.0 s, after 4.0 s of reading for three doubles |
 | `MonopolyThreat` | Missing tiles pulse with a warning glow + a tense sting. | 1.0 s |
@@ -176,13 +189,24 @@ only while that kind stands on the board.
 - **Light:** the hemisphere light leans to the right, so walls away from the sun
   stay warm without the per-pixel cost of a second lamp.
 
+### Championship host
+
+`ChampionshipMarker.tsx` marks the host city without touching its lot: the
+ground, the houses, the owner's color and the rent stay as they are, and nothing
+outlines it, because an outline means a selected space. A host without a festival
+flies a gold garland. The pole is taller over a shield. On the two front lots
+before the left and right corners, the cup moves to the garland's far mast, and
+beside the corner it also stands lower, since another side's rents are right
+behind it (`clearSide`). `readability.test.ts` checks that the cup and its tag
+hide no rent, whichever lot hosts. Reduced motion and Low graphics keep it still.
+
 ## Current town in the center
 
 `client/scene/town-layout.ts` holds the town's geometry and
 `client/scene/Downtown.tsx` draws it. Each city and resort has one plot in the
 street facing its side, in play order. The plot mirrors `viewState`: an empty
 outline while unsold, then the lot's level under the owner's color (a pool and parasol
-for a resort). Buildings stand on a pale slab, so the printed country outline is
+for a resort). Above four players the town's roofs turn neutral. Buildings stand on a pale slab, so the printed country outline is
 the only coloured edge around a plot. Buildings and trees are instanced. The two near
 streets have no trees in front of them, so what is built there stays visible.
 
@@ -209,9 +233,10 @@ streets have no trees in front of them, so what is built there stays visible.
 
 ## Current dice feedback
 
-The dice take the roller's color, shake briefly on the roller's side of the
-board, then fly high across the town, tumbling, and bounce to the server's values
-on the central plaza. A small scoreboard then pops up with their total (gold for a
+The resting dice take the color of the player in turn; a total stays above them
+only while it belongs to that player. A roll shakes them briefly on the roller's side of
+the board, then they fly high across the town, tumbling, and bounce to the
+server's values on the central plaza. A small scoreboard then pops up with their total (gold for a
 double) and holds long enough to read before the pawn sets off. The shake, throw
 and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s,
 stretching in the air and squashing on landing within that hop, and
@@ -238,7 +263,7 @@ keeps the decision title and live countdown and restores the selected option.
 Inspecting a space opens a large title-deed dialog over the board. It shows the
 owner, the rent due there now, and the buyout price or purchase price. A table
 gives the cost and rent of every building level, with the current one marked. A
-city's festival or full-country bonus adds its own column. Resorts list their
+city's festival or monopoly bonus adds its own column. Resorts list their
 rent by how many resorts the owner holds. Every figure comes from the shared
 engine (`propertyRentAt`, `rentBoost`, `buyoutPrice`), never from UI arithmetic.
 Every space opens at the same size. The card describes only the clicked space;
@@ -282,7 +307,8 @@ Reduced motion keeps a
 static card and its instructions. Card art and prompts are documented in
 [CARD_ART.md](CARD_ART.md).
 
-Four capped banknote reserves and coin piles sit just outside the track. Bundles
+At tables of up to four, capped banknote reserves and coin piles sit just outside
+the track. Bundles
 of printed notes, their straps in the owner's colour and star-stamped coins are three
 instanced meshes; the HUD's coin icon carries the same star. Salary, rent, transfers,
 purchases, building, buyouts and sales animate a pooled bundle along the actual

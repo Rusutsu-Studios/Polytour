@@ -10,7 +10,7 @@ import {
   getProperty,
 } from "../../shared/engine/index.js";
 import { PLAYER_COLORS, tileColor } from "../ui/board-display.js";
-import { LAWN_TOP, visibleFaces } from "./board-layout.js";
+import { isCrowded, LAWN_TOP, visibleFaces } from "./board-layout.js";
 import { mix } from "./board-textures.js";
 import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
 import {
@@ -83,6 +83,8 @@ const CABIN_COLORS = [
   "#f59fc1",
 ] as const;
 const TREE_GREENS = ["#5fa84b", "#73b84f", "#4f9a4d", "#86c45a"] as const;
+/** Every roof of the town at a crowded table. */
+const QUIET_ROOF = "#c9b8a4";
 const growthEase = gsap.parseEase("back.out(2.2)");
 
 const TREES = 96;
@@ -96,7 +98,13 @@ function owned(
 ) {
   const property = view ? getProperty(view, plot.tile) : null;
   if (property?.owner != null)
-    return { level: property.level, color: PLAYER_COLORS[property.owner] };
+    return {
+      level: property.level,
+      // Eight colours belong to the lots; the town behind the dice stays calm.
+      color: isCrowded(view?.players.length ?? 0)
+        ? QUIET_ROOF
+        : PLAYER_COLORS[property.owner],
+    };
   // The lobby echoes the preview lots: a busy town in the board's colors.
   if (preview && getBoard(rule)[plot.tile].kind === "city")
     return {

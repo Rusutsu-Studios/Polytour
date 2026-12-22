@@ -315,8 +315,16 @@ for (const locale of ["fr", "en"] as const) {
     ]) {
       await page.setViewportSize(viewport);
       await frozen.scrollIntoViewIfNeeded();
-      for (const card of await page.locator(".player-card").all())
-        await expectContained(card, viewport.width, viewport.height);
+      // The property count and the turn label sit on the card's edge on purpose:
+      // the name row and cash must fit inside, those two only on the screen.
+      const bodies = page.locator(".player-card-body");
+      await expect(bodies).toHaveCount(4);
+      for (const body of await bodies.all())
+        await expectContained(body, viewport.width, viewport.height);
+      for (const edge of await page
+        .locator(".player-card, .player-lots, .player-turn")
+        .all())
+        await expect(edge).toBeInViewport({ ratio: 0.99 });
       await page.screenshot({
         path: `.local/verification/bot-difficulty-match-${locale}-${viewport.width}.png`,
       });

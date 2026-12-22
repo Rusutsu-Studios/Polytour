@@ -633,7 +633,7 @@ choice; neither the UI nor a bot may infer it from board state.
   block Resort Monopoly and its side's Line Monopoly for good; if either rate is
   near zero, revisit that rule.
 - Prototype rooms: Landmark build rate and rent earned per Landmark vs.
-  full-country or hosted Hotels (see the balance question under Economy).
+  monopoly or hosted Hotels (see the balance question under Economy).
 
 Change one parameter at a time and commit the sim output alongside the config change.
 `pnpm sim -- --rules prototype|reference --rounds N` selects the rule set and round
