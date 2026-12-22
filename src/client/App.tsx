@@ -2312,6 +2312,7 @@ function App() {
   )?.name;
   const seated =
     room.lobby?.seats.filter((seat) => seat.control !== null).length ?? 0;
+  const places = room.lobby?.seats.length ?? ECONOMY.maximumPlayers;
   const tablePawns = useMemo(() => seatedPawns(room.lobby), [room.lobby]);
   return (
     <main
@@ -2520,8 +2521,8 @@ function App() {
             <h1>{t("Joueurs", "Players")}</h1>
             <p className="welcome-intro">
               {t(
-                "De 2 à 8 joueurs. Vos amis prennent la place d’un bot en entrant ce code ; un joueur assis à côté de vous peut jouer sur ce PC.",
-                "2 to 8 players. Friends take a bot’s seat by entering this code; someone next to you can play on this PC.",
+                `De 2 à ${places} joueurs. Vos amis prennent la place d’un bot en entrant ce code ; un joueur assis à côté de vous peut jouer sur ce PC.`,
+                `2 to ${places} players. Friends take a bot’s seat by entering this code; someone next to you can play on this PC.`,
               )}
             </p>
             <div className="room-code-block">
@@ -2583,7 +2584,7 @@ function App() {
                         "Il faut au moins 2 joueurs : ajoutez un bot ou invitez un ami.",
                         "At least 2 players are needed: add a bot or invite a friend.",
                       )
-                    : seated < ECONOMY.maximumPlayers
+                    : seated < places
                       ? t(
                           `Partie à ${seated} joueurs. Les places libres resteront vides.`,
                           `${seated}-player game. Open seats will stay empty.`,

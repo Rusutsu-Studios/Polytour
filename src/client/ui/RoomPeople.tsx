@@ -1,6 +1,6 @@
 import type { CSSProperties, FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
-import { type PawnId, SEATS } from "../../shared/board/index.js";
+import type { PawnId } from "../../shared/board/index.js";
 import type { BotDifficulty, Seat } from "../../shared/engine/index.js";
 import type { LobbyState } from "../../shared/protocol/index.js";
 import { useLocale } from "../i18n.js";
@@ -159,11 +159,11 @@ export function LobbySeats({
   const [choosing, setChoosing] = useState<Seat | null>(null);
   const pawns = seatPawns(lobby);
   const mine = deviceSeats(lobby, you);
-  const players = (lobby?.seats ?? []).filter((entry) => entry.control);
-  const firstOpen = SEATS.find(
-    (seat) => !players.some((entry) => entry.seat === seat),
-  );
-  const open = SEATS.length - players.length;
+  // The room says how many places it has: eight, or four in an older one.
+  const places = lobby?.seats ?? [];
+  const players = places.filter((entry) => entry.control);
+  const firstOpen = places.find((entry) => !entry.control)?.seat;
+  const open = places.length - players.length;
   function addLocal(event: FormEvent, seat: Seat) {
     event.preventDefault();
     const name = localName.trim();
@@ -180,7 +180,7 @@ export function LobbySeats({
   return (
     <>
       <ul className="lobby-seats">
-        {SEATS.map((seat) => {
+        {places.map(({ seat }) => {
           const player = players.find((item) => item.seat === seat);
           const style = {
             "--player-color": PLAYER_COLORS[seat],

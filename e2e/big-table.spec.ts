@@ -1,5 +1,5 @@
 import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
-import { PAWNS } from "../src/shared/board/index.js";
+import { PAWNS, SEATS } from "../src/shared/board/index.js";
 import {
   createGame,
   DEFAULT_GAME_CONFIG,
@@ -9,6 +9,7 @@ import {
   toPublic,
 } from "../src/shared/engine/index.js";
 import {
+  type LobbyState,
   PROTOCOL_VERSION,
   RoomConfigSchema,
   type ServerMessage,
@@ -174,6 +175,36 @@ test("friends take over bots in a running match of eight, and keep their seat", 
   expect(errors).toEqual([]);
 });
 
+function lobbyOf(
+  players: readonly Pick<SeatInfo, "name" | "control">[],
+  status: LobbyState["status"],
+): LobbyState {
+  return {
+    roomCode: "ABCD35",
+    hostSeat: 0,
+    locked: false,
+    waiting: [],
+    status,
+    config: RoomConfigSchema.parse({ decisionSeconds: 60 }),
+    boardRule: DEFAULT_GAME_CONFIG.boardRule,
+    economyRule: DEFAULT_GAME_CONFIG.economyRule,
+    hotelPurchaseRule: DEFAULT_GAME_CONFIG.hotelPurchaseRule,
+    sellBackPercent: DEFAULT_GAME_CONFIG.sellBackPercent,
+    worldTourRule: DEFAULT_GAME_CONFIG.worldTourRule,
+    fourResortRent: DEFAULT_GAME_CONFIG.fourResortRent,
+    buildAfterBuyout: DEFAULT_GAME_CONFIG.buildAfterBuyout,
+    chanceRule: DEFAULT_GAME_CONFIG.chanceRule,
+    seats: players.map((player, index) => ({
+      seat: SEATS[index],
+      name: player.name,
+      control: player.control,
+      controller: null,
+      online: true,
+      pawn: PAWNS[index],
+    })),
+  };
+}
+
 /** A match of eight made by the engine, seen by seat 0 without a server. */
 async function tableOfEight(
   page: Page,
@@ -222,30 +253,7 @@ async function tableOfEight(
           seq,
           snapshot,
           randomness: null,
-          lobby: {
-            roomCode: "ABCD35",
-            hostSeat: 0,
-            locked: false,
-            waiting: [],
-            status: "playing",
-            config: RoomConfigSchema.parse({ decisionSeconds: 60 }),
-            boardRule: DEFAULT_GAME_CONFIG.boardRule,
-            economyRule: DEFAULT_GAME_CONFIG.economyRule,
-            hotelPurchaseRule: DEFAULT_GAME_CONFIG.hotelPurchaseRule,
-            sellBackPercent: DEFAULT_GAME_CONFIG.sellBackPercent,
-            worldTourRule: DEFAULT_GAME_CONFIG.worldTourRule,
-            fourResortRent: DEFAULT_GAME_CONFIG.fourResortRent,
-            buildAfterBuyout: DEFAULT_GAME_CONFIG.buildAfterBuyout,
-            chanceRule: DEFAULT_GAME_CONFIG.chanceRule,
-            seats: snapshot.players.map((player) => ({
-              seat: player.seat,
-              name: player.name,
-              control: player.control,
-              controller: null,
-              online: true,
-              pawn: PAWNS[player.seat],
-            })),
-          },
+          lobby: lobbyOf(snapshot.players, "playing"),
         } satisfies ServerMessage),
       );
     });
@@ -404,4 +412,61 @@ test("a seller shares the city they look at before confirming", async ({
   await page.locator(".sale-tile-quote").first().click();
   await expect.poll(() => looks().length).toBe(1);
   expect([1, 6]).toContain(looks()[0].tile);
+});
+
+test("a room opened with four places never offers more", async ({ page }) => {
+  await page.route("**/api/rooms", (route) =>
+    route.fulfill({
+      status: 201,
+      json: { roomCode: "ABCD35", seat: 0, token: "ui-test-token-not-real" },
+    }),
+  );
+  let socket: WebSocketRoute | undefined;
+  const welcome = (names: number) => {
+    const seats = EIGHT.slice(0, 4).map((name, seat) => ({
+      name: seat < names ? name : "",
+      control: seat === 0 ? ("human" as const) : ("bot" as const),
+    }));
+    const lobby = lobbyOf(seats, "lobby");
+    socket?.send(
+      JSON.stringify({
+        type: "welcome",
+        protocolVersion: PROTOCOL_VERSION,
+        you: { seat: 0, member: null },
+        seq: 0,
+        snapshot: null,
+        randomness: null,
+        lobby: {
+          ...lobby,
+          seats: lobby.seats.map((seat, index) =>
+            index < names ? seat : { ...seat, control: null, pawn: null },
+          ),
+        },
+      } satisfies ServerMessage),
+    );
+  };
+  let synced = 0;
+  await page.routeWebSocket("**/ws/room/**", (ws) => {
+    socket = ws;
+    ws.onMessage((raw) => {
+      if (String(raw).includes('"sync"')) synced++;
+    });
+  });
+  await page.goto("/");
+  await page.getByLabel("Votre nom de joueur").fill(EIGHT[0]);
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await expect.poll(() => synced).toBeGreaterThan(0);
+  // Until the room answers, nothing is promised.
+  await expect(page.locator(".room-code-block")).toBeVisible();
+  await expect(page.locator(".lobby-seat")).toHaveCount(0);
+  welcome(4);
+  await expect(page.locator(".lobby-seat.filled")).toHaveCount(4);
+  await expect(page.locator(".lobby-seat.empty")).toHaveCount(0);
+  await expect(page.locator(".welcome-intro")).toContainText(
+    "De 2 à 4 joueurs",
+  );
+  welcome(3);
+  await expect(page.locator(".lobby-seat.empty")).toContainText(
+    "1 place libre",
+  );
 });
