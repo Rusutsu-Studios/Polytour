@@ -219,7 +219,7 @@ function resortTotal(count: number) {
 function boostLabel(boost: RentBoost) {
   const source =
     boost.source === "country"
-      ? t("Monopole", "Country monopoly")
+      ? t("Monopole", "Monopoly")
       : boost.source === "championship"
         ? t("Championnat", "Championship")
         : boost.source === "combined"
