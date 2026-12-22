@@ -82,6 +82,8 @@ type Attachment = {
   member?: string | null;
   synced: boolean;
   departing?: boolean;
+  /** Who plays in the place this device had: its first message hears so. */
+  replacedBy?: string;
   invalid: number;
   tokens: number;
   rateAt: number;
@@ -995,7 +997,7 @@ export class GameRoom extends DurableObject<Env> {
       const newcomer = this.readMeta<string>(`replaced:${tokenHash}`);
       return newcomer === null
         ? Response.json({ error: "unauthorized" }, { status: 401 })
-        : this.tellReplaced(newcomer);
+        : this.tellReplaced(tokenHash, newcomer);
     }
     const existing = entry
       ? this.socketsWhere((attachment) => attachment.seat === entry.seat)
@@ -1036,20 +1038,25 @@ export class GameRoom extends DurableObject<Env> {
 
   /**
    * Browsers hide the status of a refused upgrade, so a player whose place was
-   * given away gets a socket that only says who has it now, then closes.
+   * given away gets a socket that only says who has it now. It closes on the
+   * first message: a close sent along with the upgrade can overtake it, and the
+   * browser then never hears the reason.
    */
-  private tellReplaced(newcomer: string): Response {
+  private tellReplaced(tokenHash: string, newcomer: string): Response {
+    const tag = `replaced:${tokenHash}`;
+    if (this.ctx.getWebSockets(tag).length >= 2)
+      return Response.json({ error: "too-many-connections" }, { status: 429 });
     const pair = new WebSocketPair();
-    this.ctx.acceptWebSocket(pair[1], ["replaced"]);
+    this.ctx.acceptWebSocket(pair[1], [tag]);
     pair[1].serializeAttachment({
       seat: null,
       synced: false,
       departing: true,
+      replacedBy: newcomer,
       invalid: 0,
       tokens: 0,
       rateAt: Date.now(),
     } satisfies Attachment);
-    pair[1].close(SEAT_GIVEN_CODE, newcomer);
     return new Response(null, {
       status: 101,
       webSocket: pair[0],
@@ -1162,6 +1169,8 @@ export class GameRoom extends DurableObject<Env> {
       return socket.close(1000, "Room expired");
     const attachment = socket.deserializeAttachment() as Attachment | null;
     if (!attachment) return socket.close(1008, "Session missing");
+    if (attachment.replacedBy !== undefined)
+      return socket.close(SEAT_GIVEN_CODE, attachment.replacedBy);
     if (attachment.departing) return socket.close(1008, "Left room");
     const now = Date.now();
     attachment.tokens =

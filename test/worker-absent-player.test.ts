@@ -295,6 +295,7 @@ describe("A friend takes the place of a player who is gone", () => {
     // after the room slept.
     await evictDurableObject(roomOf(code));
     const back = await upgrade(credentials[1]);
+    back.send({ type: "sync", lastSeq: null });
     expect(await back.closed).toEqual({ code: SEAT_GIVEN_CODE, reason: "Dee" });
     expect(back.messages).toEqual([]);
     const left = await exports.default.fetch(
