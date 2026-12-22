@@ -41,7 +41,6 @@ export type PauseMenuProps = {
   zoomAvailable: boolean;
   streamer: boolean;
   onStreamerChange: (enabled: boolean) => void;
-  debugAvailable: boolean;
   connection: string;
   ping: PingState;
   roomDebug: RoomDebugState | null;
@@ -81,7 +80,6 @@ export default function PauseMenu({
   zoomAvailable,
   streamer,
   onStreamerChange,
-  debugAvailable,
   connection,
   ping,
   roomDebug,
@@ -481,7 +479,6 @@ export default function PauseMenu({
               zoomAvailable={zoomAvailable}
               streamer={streamer}
               onStreamerChange={onStreamerChange}
-              debugAvailable={debugAvailable}
               hasGame={Boolean(game)}
               connection={connection}
               ping={ping}

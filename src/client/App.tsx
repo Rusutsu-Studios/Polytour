@@ -4,6 +4,7 @@ import {
   Component,
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -1061,8 +1062,9 @@ function MatchView({
   copyRoom,
   onLeave,
   onHelp,
-  debug,
+  badges,
   cloudflarePing,
+  onDebugActiveChange,
 }: {
   game: PublicState;
   credentials: RoomCredentials;
@@ -1079,8 +1081,10 @@ function MatchView({
   copyRoom: () => Promise<void>;
   onLeave: () => void;
   onHelp: () => void;
-  debug: boolean;
+  /** Shows the network badge and the frame monitor over the board. */
+  badges: boolean;
   cloudflarePing: PingState;
+  onDebugActiveChange: (active: boolean) => void;
 }) {
   const {
     boardZoom: zoom,
@@ -2024,7 +2028,7 @@ function MatchView({
         )}
       </AnimatePresence>
 
-      {debug && (
+      {badges && (
         <NetworkStatus
           className="match-network"
           ping={cloudflarePing}
@@ -2065,12 +2069,11 @@ function MatchView({
           zoomAvailable={boardZoomAvailable}
           streamer={streamer}
           onStreamerChange={onStreamerChange}
-          debugAvailable={debug}
           connection={room.connection}
           ping={cloudflarePing}
           roomDebug={room.roomDebug}
           ownSeat={own}
-          onDebugActiveChange={room.setDebugActive}
+          onDebugActiveChange={onDebugActiveChange}
           bank={{
             received: authoritative.bankReceived,
             paidOut: authoritative.bankPaidOut,
@@ -2078,7 +2081,7 @@ function MatchView({
           }}
         />
       )}
-      {debug && (
+      {badges && (
         <div id="frame-monitor" className="frame-monitor">
           {t(
             "Scène au repos · rendu à la demande",
@@ -2166,13 +2169,27 @@ function App() {
     updateSettings({ boardZoom: BOARD_ZOOM.default });
     setViewResetKey((key) => key + 1);
   }
-  const debug =
+  // Everyone has the Debug tab; the small badges stay for development and ?debug.
+  const badges =
     import.meta.env.DEV ||
     new URLSearchParams(window.location.search).has("debug");
   const { serverState, viewState, reducedMotion } = useDirector();
   const room = useRoom(credentials);
   useGameAudio(deviceSeats(room.lobby, room.you?.seat ?? null));
-  const cloudflarePing = useCloudflarePing(debug, room.connection);
+  // Measuring costs requests, so it only runs while somebody can read it.
+  const [debugOpen, setDebugOpen] = useState(false);
+  const { setDebugActive } = room;
+  const changeDebugOpen = useCallback(
+    (open: boolean) => {
+      setDebugOpen(open);
+      setDebugActive(open);
+    },
+    [setDebugActive],
+  );
+  const cloudflarePing = useCloudflarePing(
+    badges || debugOpen,
+    room.connection,
+  );
   const serverConfigKey = room.lobby ? JSON.stringify(room.lobby.config) : null;
   const activePosition = viewState?.players.find(
     (player) => player.seat === viewState.activeSeat,
@@ -2713,8 +2730,9 @@ function App() {
           copyRoom={copyRoom}
           onLeave={() => void leave()}
           onHelp={() => setHelpOpen(true)}
-          debug={debug}
+          badges={badges}
           cloudflarePing={cloudflarePing}
+          onDebugActiveChange={changeDebugOpen}
         />
       )}
       {credentials && !game && (
@@ -2778,12 +2796,11 @@ function App() {
           zoomAvailable={previewZoomAvailable}
           streamer={streamer}
           onStreamerChange={changeStreamer}
-          debugAvailable={debug}
           connection={room.connection}
           ping={cloudflarePing}
           roomDebug={credentials ? room.roomDebug : null}
           ownSeat={room.you?.seat ?? null}
-          onDebugActiveChange={room.setDebugActive}
+          onDebugActiveChange={changeDebugOpen}
           bank={null}
           rules={
             room.lobby
@@ -2806,7 +2823,7 @@ function App() {
         <footer className="lobby-footer">
           <span className="lobby-credit">
             <span>{t("Crée par Poli & GJJS", "Made by Poli & GJJS")}</span>
-            {debug && (
+            {badges && (
               <>
                 <span aria-hidden="true">-</span>
                 <NetworkStatus

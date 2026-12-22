@@ -146,17 +146,20 @@ favicon, share-image and crawler policy.
 
 ## Browser diagnostics
 
-The app measures the full HTTP round trip to the same-origin static asset
+Settings always offer a Debug tab, in the lobby and in a match, in production too.
+Nothing is measured until somebody opens it. While it is open, the app measures the
+full HTTP round trip to the same-origin static asset
 `GET /connection-probe.txt`, without browser caching, every five seconds while
 the browser page is visible and the browser is online. Only
 one request can be pending; a five-second timeout releases it even if the
 transport never settles after cancellation. Browser connectivity changes,
 game reconnects and returning to a visible page immediately restart measurement,
 discarding superseded responses. Commit-phase teardown removes timers and listeners
-and aborts pending work. The `AMS · 42 ms` button beside the welcome credits or at
-the bottom right of a match opens settings directly on Debug. These buttons and
-the Debug tab share this stream; closing Debug or leaving a match keeps the
-welcome probe running. The probe validates its complete sentinel
+and aborts pending work. In development or with `?debug` in the address, an
+`AMS · 42 ms` button beside the welcome credits or at
+the bottom right of a match opens settings directly on Debug. That button and
+the Debug tab share this stream; with it on screen, closing Debug or leaving a match
+keeps the probe running. The probe validates its complete sentinel
 body before accepting a sample, so an SPA fallback cannot look like a successful
 measurement. The response's `Cf-Ray` suffix identifies the current Cloudflare
 entry point, and its URL identifies the contacted hostname, including a branch
