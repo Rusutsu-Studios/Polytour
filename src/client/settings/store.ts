@@ -112,10 +112,15 @@ export function getSettings(): ClientSettings {
   return settings;
 }
 
+/**
+ * An explicit answer always wins. Without one, the device decides, and Potato PC
+ * also asks for less motion so slow computers skip the choreography.
+ */
 export function getReducedMotion(): boolean {
   return (
     settings.reducedMotion === "on" ||
-    (settings.reducedMotion === "system" && systemReducedMotion)
+    (settings.reducedMotion === "system" &&
+      (systemReducedMotion || settings.graphics === "potato"))
   );
 }
 

@@ -127,7 +127,7 @@ test("legacy preferences migrate intact and shared settings update another open 
   await otherTab.close();
 });
 
-test("graphics presets set motion defaults while manual overrides survive reload", async ({
+test("Potato PC reduces motion by default and no graphics choice changes the saved answer", async ({
   page,
 }) => {
   await page.goto("/");
@@ -142,64 +142,46 @@ test("graphics presets set motion defaults while manual overrides survive reload
     name: "Réduire les animations",
     exact: true,
   });
+  const answer = (name: string) =>
+    motion.getByRole("radio", { name, exact: true });
+  const quality = (name: string) =>
+    graphics.getByRole("radio", { name, exact: true });
+  const reduced = (value: "true" | "false") =>
+    expect(page.locator("main")).toHaveAttribute("data-reduced-motion", value);
   await expect(graphics.locator("label")).toHaveText([
     "Potato PC",
     "Faible",
     "Élevé",
   ]);
-  await expect(graphics.locator(".settings-description")).toHaveCount(0);
-  await graphics.getByRole("radio", { name: "Potato PC", exact: true }).check();
+  await quality("Potato PC").check();
+  await reduced("true");
+  await quality("Faible").check();
+  await reduced("false");
+  await quality("Potato PC").check();
   await accessibility.click();
-  await expect(
-    motion.getByRole("radio", { name: "Activé", exact: true }),
-  ).toBeChecked();
-  await expect(page.locator("main")).toHaveAttribute(
-    "data-reduced-motion",
-    "true",
-  );
-  await motion.getByRole("radio", { name: "Désactivé", exact: true }).check();
+  await expect(answer("Système")).toBeChecked();
+  await answer("Désactivé").check();
+  await reduced("false");
   await page.reload();
+  await reduced("false");
   await page.locator(".personal-settings-trigger").click();
-  await expect(
-    graphics.getByRole("radio", { name: "Potato PC", exact: true }),
-  ).toBeChecked();
+  await expect(quality("Potato PC")).toBeChecked();
   await accessibility.click();
-  await expect(
-    motion.getByRole("radio", { name: "Désactivé", exact: true }),
-  ).toBeChecked();
-  await motion.getByRole("radio", { name: "Activé", exact: true }).check();
+  await expect(answer("Désactivé")).toBeChecked();
+  await answer("Activé").check();
   await video.click();
-  await graphics.getByRole("radio", { name: "Élevé", exact: true }).check();
+  await quality("Élevé").check();
+  await reduced("true");
   await accessibility.click();
-  await expect(
-    motion.getByRole("radio", { name: "Désactivé", exact: true }),
-  ).toBeChecked();
-  await motion.getByRole("radio", { name: "Activé", exact: true }).check();
+  await expect(answer("Activé")).toBeChecked();
+  await answer("Système").check();
+  await reduced("false");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await reduced("true");
   await video.click();
-  await expect(
-    graphics.getByRole("radio", { name: "Élevé", exact: true }),
-  ).toBeChecked();
-  await graphics.getByRole("radio", { name: "Faible", exact: true }).check();
-  await accessibility.click();
-  await expect(
-    motion.getByRole("radio", { name: "Activé", exact: true }),
-  ).toBeChecked();
-  await page.reload();
-  await expect(page.locator("main")).toHaveAttribute(
-    "data-reduced-motion",
-    "true",
-  );
-  await page.locator(".personal-settings-trigger").click();
-  await video.click();
-  await graphics.getByRole("radio", { name: "Élevé", exact: true }).check();
-  await accessibility.click();
-  await expect(
-    motion.getByRole("radio", { name: "Désactivé", exact: true }),
-  ).toBeChecked();
-  await expect(page.locator("main")).toHaveAttribute(
-    "data-reduced-motion",
-    "false",
-  );
+  await quality("Faible").check();
+  await quality("Élevé").check();
+  await reduced("true");
 });
 
 test("System follows operating-system motion changes while explicit answers survive reload", async ({

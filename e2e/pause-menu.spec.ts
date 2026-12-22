@@ -2359,7 +2359,7 @@ test("locked board freezes every gesture and zoom preference but toolbar reset r
   ).toEqual(["sync", "sync"]);
 });
 
-test("center map and streamer toolbar buttons explain themselves without pinning help", async ({
+test("the center map toolbar button explains itself without pinning help", async ({
   page,
 }) => {
   await enterMatch(page, { realClock: true });
@@ -2373,7 +2373,9 @@ test("center map and streamer toolbar buttons explain themselves without pinning
   await expect(hint.locator("strong")).toHaveText("Recentrer le plateau");
   await expect(hint.locator("p")).toHaveText("Revenir à la vue par défaut.");
   await page.keyboard.press("Escape");
-  await page.locator(".game-tools .streamer-toggle").focus();
+  await page
+    .getByRole("button", { name: "Règles de la partie", exact: true })
+    .focus();
   await reset.focus();
   await expect(hint.locator("strong")).toHaveText("Recentrer le plateau");
   await expect(reset).toHaveAttribute(
@@ -2382,15 +2384,7 @@ test("center map and streamer toolbar buttons explain themselves without pinning
   );
   await expect(reset).not.toHaveAttribute("title");
   await expect(reset).not.toHaveAttribute("aria-expanded");
-  const streamer = page.locator(".game-tools .streamer-toggle");
-  await streamer.hover();
-  await expect(hint.locator("strong")).toHaveText("Mode streamer");
-  await expect(hint).toContainText("Masque le code");
-  await expect(streamer).toHaveAttribute("aria-pressed", "false");
-  await streamer.click();
-  await expect(hint).not.toBeVisible();
-  await expect(streamer).toHaveAttribute("aria-pressed", "true");
-  await expect(streamer).not.toHaveAttribute("aria-expanded");
+  await expect(page.locator(".game-tools .streamer-toggle")).toHaveCount(0);
   await dragBoard(
     page,
     await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),

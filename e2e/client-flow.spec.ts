@@ -410,7 +410,22 @@ test.describe("low graphics", () => {
       }, original),
     ).toBe(true);
     await original.dispose();
-    await potatoGraphics.press("Escape");
+    // Potato PC reduces motion until the player says otherwise. Asking for full
+    // motion here plays the real roll below without the town it hides.
+    await expect(page.locator("main")).toHaveAttribute(
+      "data-reduced-motion",
+      "true",
+    );
+    await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
+    const fullMotion = page
+      .getByRole("group", { name: "Réduire les animations", exact: true })
+      .getByRole("radio", { name: "Désactivé", exact: true });
+    await fullMotion.check();
+    await expect(page.locator("main")).toHaveAttribute(
+      "data-reduced-motion",
+      "false",
+    );
+    await fullMotion.press("Escape");
     await expect(
       page
         .locator(".pause-dialog")
@@ -481,12 +496,10 @@ test.describe("low graphics", () => {
       shadows: false,
       shadowLights: 0,
     });
-    await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(page.locator("main")).toHaveAttribute(
       "data-reduced-motion",
-      "true",
+      "false",
     );
-    await expect(scene).toHaveAttribute("data-graphics-quality", "potato");
     expect(errors).toEqual([]);
   });
 });

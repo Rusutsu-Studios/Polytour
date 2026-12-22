@@ -4,7 +4,7 @@ import { updateSettings, useSettings } from "../settings/store.js";
 
 export default function GraphicsToggle() {
   const { t } = useLocale();
-  const { graphics, reducedMotion } = useSettings();
+  const { graphics } = useSettings();
   const labels = {
     high: t("Élevé", "High"),
     low: t("Faible", "Low"),
@@ -27,17 +27,7 @@ export default function GraphicsToggle() {
               name={name}
               value={quality}
               checked={graphics === quality}
-              onChange={() =>
-                updateSettings({
-                  graphics: quality,
-                  reducedMotion:
-                    quality === "potato"
-                      ? "on"
-                      : quality === "high"
-                        ? "off"
-                        : reducedMotion,
-                })
-              }
+              onChange={() => updateSettings({ graphics: quality })}
             />
             <span>{labels[quality]}</span>
           </label>

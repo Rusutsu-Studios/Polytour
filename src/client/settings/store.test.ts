@@ -269,6 +269,33 @@ describe("local settings", () => {
     expect(listener).toHaveBeenCalledTimes(4);
   });
 
+  it("lets Potato PC reduce motion only while the answer is System", async () => {
+    const store = await setup();
+    const listener = vi.fn();
+    store.subscribeReducedMotion(listener);
+    store.updateSettings({ graphics: "potato" });
+    expect(store.getReducedMotion()).toBe(true);
+    store.updateSettings({ graphics: "low" });
+    expect(store.getReducedMotion()).toBe(false);
+    store.updateSettings({ graphics: "potato", reducedMotion: "off" });
+    expect(store.getReducedMotion()).toBe(false);
+    expect(store.getSettings().reducedMotion).toBe("off");
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps reduced motion when a higher graphics tier is chosen", async () => {
+    const device = await setup({ reducedMotion: true });
+    device.updateSettings({ graphics: "potato" });
+    device.updateSettings({ graphics: "high" });
+    expect(device.getReducedMotion()).toBe(true);
+    const chosen = await setup();
+    chosen.updateSettings({ reducedMotion: "on" });
+    chosen.updateSettings({ graphics: "potato" });
+    chosen.updateSettings({ graphics: "high" });
+    expect(chosen.getSettings().reducedMotion).toBe("on");
+    expect(chosen.getReducedMotion()).toBe(true);
+  });
+
   it("preserves a page's title when unrelated preferences change", async () => {
     const store = await setup();
     await import("../i18n.js");

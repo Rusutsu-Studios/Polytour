@@ -240,6 +240,13 @@ test("Potato PC preserves developed properties, sale picking and city inspection
   await expect.poll(() => room.intents.length).toBe(1);
   expect(room.intents[0].action).toEqual({ type: "Sell", tile: 11 });
   room.commit(0);
+  // The settled sale stays open until its seller says they are done.
+  await page
+    .getByRole("button", { name: "Terminer les ventes", exact: true })
+    .click();
+  await expect.poll(() => room.intents.length).toBe(2);
+  expect(room.intents[1].action).toEqual({ type: "Decline" });
+  room.commit(1);
   await expect(page.locator(".decision-sale")).toHaveCount(0);
   await clickBoardSpace(page, 1);
   await expect(page.locator(".city-card")).toBeVisible();
