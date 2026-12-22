@@ -4,26 +4,50 @@
 
 - Rooms now welcome up to eight players. The board, prices and time limits stay the
   same; with five players or more, two player cards share each corner.
-- A friend can take a bot's place during a match. They open the invitation, see every
-  bot's cash and properties and ask for the one they want; the leader accepts or
-  refuses from the board. The newcomer keeps that bot's money, cities, cards and turn.
-- The leader can also hand a bot's place to someone beside them on the same computer.
+- A friend can take a place during a match: a bot's, or the place of a player who is
+  gone. They open the invitation, see the cash and properties that come with each place
+  and ask for the one they want; the leader decides from the board. The newcomer keeps
+  that place's money, cities, cards and turn.
+- A player counts as gone after a minute offline, or after letting two decisions in a
+  row run out without touching anything. A player who is only distracted is warned
+  first, and a single click keeps their place. Someone who returns too late learns who
+  plays there now and can wait for another place.
+- When the leader is gone, the next player who is present leads the room.
+- The leader can also hand a place to someone beside them on the same computer.
 - Choose your pawn in the lobby: twelve figurines, including a dog, a cat, a car, a
   rocket, a boat and a dinosaur. No two players ever share one.
 - While someone sells to pay a debt, everyone sees which city they are looking at, what
   it would bring in and how much is still missing. The same goes for the destination of
   a World Tour, the championship's host city and the target of a card.
-- A big picture tells everyone when a player goes bankrupt, with the debt left unpaid
-  and the number of properties free again.
+- A big picture tells everyone when a player goes bankrupt. It also says that the player
+  they owed is paid in full, and how much of that comes from the bank.
+- A big picture explains why three doubles in a row send a player to the Island.
+- In new rooms, stopping exactly on Start also lets you roll again. A short line under
+  the dice button says why you play again, after a double or a card too.
+- A new room rule plays without Hotels: cities stop at three houses.
 
 ### Changed
 
-- The championship is much easier to spot: its city turns gold, with searchlights and
-  a floating cup showing the rent multiplier. The top of the screen always names the
-  host city, and a click opens its card. A short message says when it starts, moves or
-  ends.
+- The lobby shows eight clear places, each with its own buttons. A new room starts with
+  only its creator, and bots are added one by one where you want them.
+- A friend who joins a lobby takes an open place first, then a bot's place once the room
+  is full. Players no longer change places when someone leaves.
+- The board is easier to read, above all with eight players: rents stand on their
+  owner's colour, and the player whose turn it is stands out.
+- The championship is easier to spot and nicer to look at: a small golden cup with the
+  rent multiplier stands behind its city. The top of the screen always names the host
+  city, and a click opens its card. A short message says when it starts, moves or ends.
+- In new rooms, a Power Cut lasts one lap instead of three.
+- A country owned by one player is now called a monopoly everywhere, and every city's
+  card says that it doubles the rent.
+- The Debug page is back in the settings for everyone.
 - A sold city now shows its price rising from the board while its buildings disappear.
-- Play still opens a table of four with three bots. Add the other places one by one.
-- A friend who joins a lobby takes a bot's place first, then an empty one.
-- Matches and rooms opened before this update keep their four places. Bots can be
-  replaced there too.
+- Matches and rooms opened before this update keep their four places and their own
+  rules. Bots and missing players can be replaced there too.
+
+### Fixed
+
+- The plane of a World Tour you paid for is always heard to its end, even when you pass
+  Start on the way.
+- The board in the menu and the lobby is always shown whole, whatever zoom you use in a
+  match.
