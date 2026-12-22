@@ -1005,6 +1005,35 @@ function TurnTimer({
   );
 }
 
+/** Two words beside the active card: what everybody is waiting for. */
+function turnLabel(pending: PublicState["pending"], mine: boolean) {
+  if (mine) return t("À vous", "Your turn");
+  switch (pending?.kind) {
+    case undefined:
+      return t("Joue", "Playing");
+    case "roll":
+      return t("Lance les dés", "Rolling");
+    case "island":
+      return t("Sur l’île", "On the island");
+    case "travel":
+      return t("Voyage", "Travelling");
+    case "buy":
+      return t("Achète ?", "Buying?");
+    case "build":
+      return t("Construit ?", "Building?");
+    case "buyout":
+      return t("Rachète ?", "Buying out?");
+    case "rent-card":
+      return t("Doit un loyer", "Owes rent");
+    case "host":
+      return t("Choisit", "Choosing");
+    case "card-target":
+      return t("Joue une carte", "Plays a card");
+    case "sell":
+      return t("Vend", "Selling");
+  }
+}
+
 type GameTool = "journal" | "proof" | "room" | null;
 
 function NetworkStatus({
@@ -1341,6 +1370,14 @@ function MatchView({
           : [watchedTile];
     return { seat: watchedPending.seat, targets, tile: watchedTile };
   }, [watchedPending, watchedTile, authoritative]);
+  // The bar or panel at the bottom centre already names the decision and needs
+  // the room there; the cards of the upper corners keep their label.
+  const bottomTaken =
+    watchedPending !== null ||
+    own === null ||
+    (game.pending !== null &&
+      game.pending.kind !== "roll" &&
+      mySeats.includes(game.pending.seat));
   const diceToolLabel =
     config.randomnessMode === "drand"
       ? t("Dés et preuve", "Dice and proof")
@@ -1471,6 +1508,7 @@ function MatchView({
             <BoardScene
               state={game}
               pawns={pawns}
+              ownSeat={own}
               selected={decisionSelected}
               onSelect={selectOnBoard}
               targets={pickTargets}
@@ -1675,12 +1713,18 @@ function MatchView({
             (entry) => entry.seat === player.seat,
           );
           const place = cardPlace(player.seat, seats);
+          const botLabel = `Bot · ${botDifficultyName(player.botDifficulty ?? game.config.botDifficulty)}`;
+          const lots = t(
+            `${player.properties.length} propriété${player.properties.length > 1 ? "s" : ""}`,
+            `${player.properties.length} ${player.properties.length === 1 ? "property" : "properties"}`,
+          );
           return (
             <motion.article
               key={player.seat}
               data-seat={player.seat}
               data-side={place.side}
               data-edge={place.edge}
+              data-own={player.seat === own || undefined}
               className={`player-card ${active ? "active" : ""} ${player.bankrupt ? "bankrupt" : ""}`}
               style={
                 {
@@ -1710,20 +1754,22 @@ function MatchView({
                       className="bot-swap"
                       aria-expanded={tool === "room"}
                       aria-label={t(
-                        `Bot · ${botDifficultyName(player.botDifficulty ?? game.config.botDifficulty)}. Remplacer ${player.name} par un ami`,
-                        `Bot · ${botDifficultyName(player.botDifficulty ?? game.config.botDifficulty)}. Replace ${player.name} with a friend`,
+                        `${botLabel}. Remplacer ${player.name} par un ami`,
+                        `${botLabel}. Replace ${player.name} with a friend`,
                       )}
                       title={t("Remplacer par un ami", "Replace with a friend")}
                       onClick={(event) => showTool("room", event.currentTarget)}
                     >
-                      {`Bot · ${botDifficultyName(player.botDifficulty ?? game.config.botDifficulty)}`}
+                      {crowded ? "Bot" : botLabel}
                     </button>
                   ) : (
                     (mySeats.includes(player.seat) ||
                       player.bankrupt ||
                       player.control === "bot" ||
                       !presence?.online) && (
-                      <span>
+                      <span
+                        title={player.control === "bot" ? botLabel : undefined}
+                      >
                         {player.seat === own
                           ? t("Vous", "You")
                           : player.bankrupt
@@ -1731,7 +1777,9 @@ function MatchView({
                             : mySeats.includes(player.seat)
                               ? t("Ce PC", "This PC")
                               : player.control === "bot"
-                                ? `Bot · ${botDifficultyName(player.botDifficulty ?? game.config.botDifficulty)}`
+                                ? crowded
+                                  ? "Bot"
+                                  : botLabel
                                 : t("Absent", "Away")}
                       </span>
                     )
@@ -1747,14 +1795,30 @@ function MatchView({
                 <div
                   className="player-cash"
                   title={t(
-                    `Fortune ${money(netWorth(game, player.seat))} · ${player.properties.length} propriété${player.properties.length > 1 ? "s" : ""}`,
-                    `Net worth ${money(netWorth(game, player.seat))} · ${player.properties.length} ${player.properties.length === 1 ? "property" : "properties"}`,
+                    `Fortune ${money(netWorth(game, player.seat))} · ${lots}`,
+                    `Net worth ${money(netWorth(game, player.seat))} · ${lots}`,
                   )}
                 >
                   <CoinIcon />
                   <MoneyCounter value={player.cash} />
                 </div>
               </div>
+              {!player.bankrupt && (
+                <span
+                  className="player-lots"
+                  role="img"
+                  aria-label={lots}
+                  title={lots}
+                >
+                  <Icon name="build" size={14} />
+                  {player.properties.length}
+                </span>
+              )}
+              {active && !(bottomTaken && place.edge === "bottom") && (
+                <span className="player-turn" aria-hidden="true">
+                  {turnLabel(game.pending, mySeats.includes(player.seat))}
+                </span>
+              )}
               {player.heldCards.length > 0 && (
                 <span
                   className="player-held-cards"

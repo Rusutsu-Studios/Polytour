@@ -285,11 +285,62 @@
 .player-card[data-side="right"][data-edge="bottom"] {
   transform-origin: right bottom;
 }
+/* The player in turn: a larger card in a gold frame, and a label beside it that
+   says what everybody is waiting for. */
 .player-card.active {
-  scale: 1.05;
+  scale: 1.08;
   filter: drop-shadow(
     0 0 14px color-mix(in srgb, var(--player-color) 65%, transparent)
   );
+}
+.player-card.active .player-card-body {
+  box-shadow:
+    0 0 0 3px #ffcf59,
+    0 5px 0 3px var(--hud-dark);
+}
+.player-turn {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 13px);
+  translate: 0 -50%;
+  padding: 5px 11px 6px;
+  border: 3px solid #ffcf59;
+  border-radius: 11px;
+  background: var(--player-color);
+  color: #fffaf0;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.player-turn::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -11px;
+  width: 9px;
+  height: 14px;
+  translate: 0 -50%;
+  background: #ffcf59;
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+.player-card[data-side="right"] .player-turn {
+  left: auto;
+  right: calc(100% + 13px);
+}
+.player-card[data-side="right"] .player-turn::before {
+  left: auto;
+  right: -11px;
+  clip-path: polygon(0 0, 0 100%, 100% 50%);
+}
+/* This screen's own card is tinted, with a solid "You". */
+.player-card[data-own] .player-card-body {
+  background: color-mix(in srgb, var(--player-color) 14%, #fffaf0);
+}
+.player-card[data-own] .player-name-row > span {
+  background: #fffaf0;
+  color: var(--player-color);
+  font-weight: 900;
 }
 .player-name-row {
   display: flex;
@@ -301,7 +352,7 @@
   color: #fffaf0;
 }
 .player-card[data-side="right"] .player-name-row {
-  padding: 6px var(--hud-inset) 6px 12px;
+  padding-inline: 12px var(--hud-inset);
 }
 .player-card[data-edge="bottom"] .player-name-row {
   order: 3;
@@ -336,7 +387,30 @@
   letter-spacing: -0.02em;
 }
 .player-card[data-side="right"] .player-cash {
-  padding: 10px var(--hud-inset) 10px 12px;
+  padding-inline: 12px var(--hud-inset);
+}
+/* How many cities and beaches they own, on the foot of their portrait. */
+.player-lots {
+  position: absolute;
+  z-index: 3;
+  bottom: -5px;
+  left: -5px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px 2px 4px;
+  border: 2px solid var(--player-color);
+  border-radius: 9px;
+  background: #fffaf0;
+  color: #173b45;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.player-card[data-side="right"] .player-lots {
+  left: auto;
+  right: -5px;
 }
 .coin-symbol {
   flex-shrink: 0;
@@ -378,7 +452,7 @@
    the figurine readable, and the cash stays the largest line. */
 .player-roster[data-crowded="true"] .player-card {
   --hud-inset: 20px;
-  --hud-step: 74px;
+  --hud-step: 80px;
   width: 244px;
 }
 .player-roster[data-crowded="true"] .player-avatar {
@@ -410,15 +484,15 @@
 }
 .player-roster[data-crowded="true"] .player-cash {
   padding-block: 5px;
-  font-size: 21px;
+  font-size: 22px;
 }
 /* The journal opens above the two stacked cards of its corner. */
 .game-shell:has(.player-roster[data-crowded="true"]) .tool-drawer--journal {
-  bottom: 174px;
+  bottom: 182px;
 }
 @media (min-width: 1700px) {
   .player-roster[data-crowded="true"] .player-card {
-    --hud-step: 90px;
+    --hud-step: 97px;
     width: 292px;
   }
   .player-roster[data-crowded="true"] .player-avatar {
@@ -432,7 +506,7 @@
     font-size: 26px;
   }
   .game-shell:has(.player-roster[data-crowded="true"]) .tool-drawer--journal {
-    bottom: 214px;
+    bottom: 223px;
   }
 }
 @media (max-width: 1050px) {
@@ -2560,7 +2634,9 @@ input::placeholder {
     --hud-inset: 12px;
     width: 190px;
   }
-  .player-card .player-avatar {
+  .player-card .player-avatar,
+  .player-turn,
+  .player-lots {
     display: none;
   }
   .player-card .player-card-body,
