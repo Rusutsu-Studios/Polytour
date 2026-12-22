@@ -45,14 +45,15 @@ export function RoomLeaderPicker({
               leader &&
               !current &&
               entry.control === "human" &&
-              entry.controller === null;
+              entry.controller === null &&
+              !entry.absent;
             const status = current
               ? t("Chef de salle", "Room leader")
               : entry.control === "bot"
                 ? t("Bot", "Bot")
-                : entry.controller !== null
+                : entry.controller !== null && !entry.absent
                   ? t("Joueur local", "Local player")
-                  : !entry.online
+                  : !entry.online || entry.absent
                     ? t("Absent", "Away")
                     : t("Joueur", "Player");
             return (
@@ -469,12 +470,12 @@ export function LobbySeats({
 
 /**
  * People without a place: they asked to enter a locked room, joined during a
- * match or found every place taken. The leader admits or turns them away,
- * and during a match can hand one of them a bot's place.
+ * match or found every place taken. The leader admits or turns them away, and
+ * during a match can hand one of them the place of a bot or an absent player.
  */
 export function WaitingRoom({
   lobby,
-  bots = [],
+  places = [],
   leader,
   disabled,
   onAdmit,
@@ -483,8 +484,8 @@ export function WaitingRoom({
   onDeclineClaim,
 }: {
   lobby: LobbyState | null;
-  /** Server bots still playing the match, whose place someone can take. */
-  bots?: readonly { seat: Seat; name: string }[];
+  /** Absent players and bots of the match, whose place someone can take. */
+  places?: readonly { seat: Seat; name: string; control: "human" | "bot" }[];
   leader: boolean;
   disabled: boolean;
   onAdmit: (member: string) => void;
@@ -550,23 +551,28 @@ export function WaitingRoom({
                 ) : (
                   <>
                     {(member.wants === null
-                      ? bots
-                      : bots.filter((bot) => bot.seat === member.wants)
-                    ).map((bot) => (
+                      ? places
+                      : places.filter(({ seat }) => seat === member.wants)
+                    ).map(({ seat, name, control }) => (
                       <ActionButton
                         type="button"
-                        key={bot.seat}
+                        key={seat}
                         className={`button ${member.wants === null ? "secondary" : "primary"}`}
                         disabled={disabled}
                         aria-label={t(
-                          `Donner la place de ${bot.name} à ${member.name}`,
-                          `Give ${bot.name}’s seat to ${member.name}`,
+                          `Donner la place de ${name} à ${member.name}`,
+                          `Give ${name}’s seat to ${member.name}`,
                         )}
-                        onClick={() => onReplaceBot(member.id, bot.seat)}
+                        onClick={() => onReplaceBot(member.id, seat)}
                       >
-                        {member.wants === null && <Icon name="bot" size={15} />}
+                        {member.wants === null && (
+                          <Icon
+                            name={control === "bot" ? "bot" : "people"}
+                            size={15}
+                          />
+                        )}
                         {member.wants === null
-                          ? t(`Place de ${bot.name}`, `${bot.name}’s seat`)
+                          ? t(`Place de ${name}`, `${name}’s seat`)
                           : t("Accepter", "Accept")}
                       </ActionButton>
                     ))}
@@ -687,8 +693,8 @@ export function WaitingNotice({
               "Every seat is taken. You will get the next one that opens.",
             )
           : t(
-              "Vous regardez la partie. Le chef de salle peut vous donner la place d’un bot, sinon vous jouerez à la suivante.",
-              "You are watching this game. The room leader can give you a bot’s seat; otherwise you play in the next one.",
+              "Vous regardez la partie. Le chef de salle peut vous donner la place d’un bot ou d’un absent, sinon vous jouerez à la suivante.",
+              "You are watching this game. The room leader can give you the seat of a bot or an absent player; otherwise you play in the next one.",
             )}
     </p>
   );

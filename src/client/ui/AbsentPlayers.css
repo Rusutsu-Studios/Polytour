@@ -1,0 +1,135 @@
+/* A player who is gone, and what people do about it. The mark sits on the
+   portrait, so the name and the cash keep their room on a small card. */
+.player-card[data-absent] .player-avatar > * {
+  filter: grayscale(0.85) opacity(0.65);
+}
+.player-card[data-absent] .player-avatar::after,
+.take-seat-choice[data-absent] .player-avatar::after {
+  content: var(--absent-label, none);
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2px 0 3px;
+  color: #3d2a00;
+  background: #ffcf4d;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+}
+.player-name-row > span.absent-tag,
+.player-name-row > button.absent-swap {
+  color: #3d2a00;
+  background: #ffcf4d;
+}
+.player-name-row > button.absent-swap:hover {
+  background: #fff1bf;
+}
+.still-here {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px 12px 16px;
+  border-radius: 16px;
+  color: #3d2a00;
+  background: #ffd766;
+  box-shadow:
+    0 5px 0 #a8791a99,
+    0 14px 34px #17485940;
+}
+.still-here p {
+  flex: 1;
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.still-here strong {
+  font-size: 19px;
+}
+.still-here .button {
+  flex-shrink: 0;
+}
+.seat-requests p small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.replace-bots li[data-absent] .take-seat-facts small {
+  color: #8a4b00;
+  font-weight: 750;
+}
+.replace-bots li[data-absent] {
+  background: #fff0c2;
+}
+.seat-question {
+  width: min(500px, calc(100vw / var(--ui-zoom) - 32px));
+  max-height: calc(100svh / var(--ui-zoom) - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  overflow: auto;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow:
+    0 10px 0 #15394333,
+    0 28px 70px #0c2d5360;
+  zoom: var(--ui-zoom);
+}
+.seat-question::backdrop {
+  background: rgb(18 48 64 / 42%);
+}
+.seat-question > div {
+  display: grid;
+  gap: 14px;
+  padding: 22px 24px 24px;
+}
+.seat-question h2 {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.seat-question p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.seat-question-text {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.seat-question-text .player-avatar {
+  flex-shrink: 0;
+  width: 56px;
+  height: 64px;
+  border-radius: 12px;
+}
+.seat-question .seat-question-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #edf0df;
+  font-size: 14px;
+}
+.seat-question-note svg {
+  flex-shrink: 0;
+}
+.seat-question .seat-question-error {
+  color: #842e20;
+  font-weight: 700;
+}
+.seat-question-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+.match-news[data-news="leader"] > svg {
+  color: #b07800;
+}

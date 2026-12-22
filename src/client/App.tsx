@@ -49,10 +49,20 @@ import {
   useCloudflarePing,
 } from "./net/use-cloudflare-ping.js";
 import { updateSettings, useSettings } from "./settings/store.js";
+import {
+  GiveSeat,
+  LeaderNews,
+  type SeatGift,
+  SeatGiven,
+  StillHere,
+  useSignOfLife,
+} from "./ui/AbsentPlayers.js";
 import ActionButton from "./ui/ActionButton.js";
 import {
-  ReplaceBots,
-  replaceableBots,
+  isAbsent,
+  ReplacePlayers,
+  replaceablePlayers,
+  type SeatOffer,
   SeatRequests,
   TakeBotSeat,
 } from "./ui/BotTakeover.js";
@@ -601,10 +611,16 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
             "people",
             <>
               {name(event.seat)}{" "}
-              {t("prend la place d’un bot", "takes a bot’s seat")}
+              {t("prend une place en cours de partie", "takes a seat mid-game")}
             </>,
           )
-        : null;
+        : entry(
+            "bot",
+            <>
+              {name(event.seat)}{" "}
+              {t("est maintenant un bot", "is now played by a bot")}
+            </>,
+          );
     case "PlayerBankrupt":
       return entry(
         "bank",
@@ -1201,25 +1217,102 @@ function MatchView({
   const leaderName = room.lobby?.seats.find(
     (entry) => entry.seat === room.lobby?.hostSeat,
   )?.name;
-  // People at the door of a locked room, and people who want a bot's place.
+  // People at the door of a locked room, and people who want a place.
   const requests = leader
     ? (room.lobby?.waiting.filter(
         (member) => !member.approved || member.wants !== null,
       ).length ?? 0)
     : 0;
-  const bots = replaceableBots(authoritative);
+  const replaceable = replaceablePlayers(authoritative, room.lobby);
+  const absent = replaceable.filter((player) => player.control === "human");
   const member = room.you?.member ?? null;
   const admitted = room.lobby?.waiting.some(
     (entry) => entry.id === member && entry.approved,
   );
+  // Someone who waits without having chosen a place, while one could be theirs.
+  const waiting =
+    room.lobby?.waiting.filter((entry) => entry.approved && entry.online) ?? [];
+  const undecided = waiting.filter((entry) => entry.wants === null);
+  const offer: SeatOffer | null =
+    leader && absent.length && undecided.length
+      ? { waiting: undecided.map((entry) => entry.name), absent }
+      : null;
+  const offerKey = `${absent.map(({ seat }) => seat)}/${undecided.map(({ id }) => id)}`;
+  const [laterOffer, setLaterOffer] = useState<string | null>(null);
+  const [gift, setGift] = useState<SeatGift | null>(null);
+  // Only the leader of a running match gives a place, and only one still in play.
+  if (
+    gift &&
+    (!leader ||
+      !authoritative.players.some(
+        (player) =>
+          player.seat === gift.seat &&
+          !player.bankrupt &&
+          authoritative.status === "active",
+      ))
+  )
+    setGift(null);
+  // A bot's place changes hands at once; a person's place asks first.
+  const give = (member: string | null, name: string, seat: Seat) => {
+    if (isAbsent(room.lobby, seat))
+      setGift({
+        seat,
+        name:
+          room.lobby?.seats.find((entry) => entry.seat === seat)?.name ?? "",
+        to: { name, member },
+      });
+    else if (member === null) room.replaceBotLocally(seat, name);
+    else room.replaceBot(member, seat);
+  };
+  const giveToMember = (id: string, seat: Seat) =>
+    give(
+      id,
+      room.lobby?.waiting.find((entry) => entry.id === id)?.name ?? "",
+      seat,
+    );
+  /** Straight to the question when someone waits, else how to invite them. */
+  const replaceAbsent = (
+    seat: Seat,
+    name: string,
+    trigger: HTMLButtonElement,
+  ) => {
+    if (waiting.length)
+      setGift({
+        seat,
+        name,
+        to:
+          waiting.length === 1
+            ? { name: waiting[0].name, member: waiting[0].id }
+            : null,
+      });
+    else showTool("room", trigger);
+  };
+  const doubted = room.lobby?.seats.find((entry) => entry.seat === own);
+  useSignOfLife((doubted?.missed ?? 0) > 0, room.here);
   const seatRequests = leader &&
-    room.lobby?.waiting.some((entry) => entry.wants !== null) && (
+    room.lobby &&
+    (room.lobby.waiting.some((entry) => entry.wants !== null) ||
+      (offer && laterOffer !== offerKey)) && (
       <SeatRequests
         lobby={room.lobby}
         pawns={pawns}
+        offer={laterOffer === offerKey ? null : offer}
         disabled={room.connection !== "online" || room.pending}
-        onAccept={room.replaceBot}
+        onAccept={giveToMember}
         onDecline={room.declineClaim}
+        onOffer={(current, trigger) => {
+          if (current.absent.length === 1)
+            replaceAbsent(
+              current.absent[0].seat,
+              current.absent[0].name,
+              trigger,
+            );
+          else {
+            setPauseOpen(false);
+            showTool("room", trigger);
+          }
+        }}
+        onLater={() => setLaterOffer(offerKey)}
       />
     );
   const ownPlayer = game.players.find((player) => player.seat === controlSeat);
@@ -1555,7 +1648,11 @@ function MatchView({
       </header>
 
       <div className="match-alerts">
+        {doubted?.absent && room.connection === "online" && (
+          <StillHere onHere={room.here} />
+        )}
         {!pauseOpen && tool !== "room" && seatRequests}
+        <LeaderNews lobby={room.lobby} own={own} pawns={pawns} />
         <MatchNews own={own} pawns={pawns} />
       </div>
 
@@ -1675,17 +1772,23 @@ function MatchView({
             (entry) => entry.seat === player.seat,
           );
           const place = cardPlace(player.seat, seats);
+          const gone = absent.some((entry) => entry.seat === player.seat);
           return (
             <motion.article
               key={player.seat}
               data-seat={player.seat}
               data-side={place.side}
               data-edge={place.edge}
+              data-absent={gone || undefined}
               className={`player-card ${active ? "active" : ""} ${player.bankrupt ? "bankrupt" : ""}`}
               style={
                 {
                   "--player-color": PLAYER_COLORS[player.seat],
                   "--hud-rank": place.rank,
+                  // The portrait says it wherever the ribbon does not.
+                  ...(leader || player.seat === own
+                    ? { "--absent-label": `"${t("Absent", "Away")}"` }
+                    : {}),
                 } as CSSProperties
               }
               animate={{ opacity: player.bankrupt ? 0.7 : 1 }}
@@ -1702,9 +1805,31 @@ function MatchView({
                       below={place.edge === "top"}
                     />
                   )}
-                  {leader &&
-                  player.control === "bot" &&
-                  bots.some((bot) => bot.seat === player.seat) ? (
+                  {leader && gone && !mySeats.includes(player.seat) ? (
+                    <button
+                      type="button"
+                      className="bot-swap absent-swap"
+                      aria-label={t(
+                        `${player.name} est absent. Remplacer ${player.name}`,
+                        `${player.name} is away. Replace ${player.name}`,
+                      )}
+                      title={t(
+                        "Donner sa place à quelqu’un d’autre",
+                        "Give this seat to someone else",
+                      )}
+                      onClick={(event) =>
+                        replaceAbsent(
+                          player.seat,
+                          player.name,
+                          event.currentTarget,
+                        )
+                      }
+                    >
+                      {t("Remplacer", "Replace")}
+                    </button>
+                  ) : leader &&
+                    player.control === "bot" &&
+                    replaceable.some((bot) => bot.seat === player.seat) ? (
                     <button
                       type="button"
                       className="bot-swap"
@@ -1722,8 +1847,15 @@ function MatchView({
                     (mySeats.includes(player.seat) ||
                       player.bankrupt ||
                       player.control === "bot" ||
+                      gone ||
                       !presence?.online) && (
-                      <span>
+                      <span
+                        className={
+                          gone && !mySeats.includes(player.seat)
+                            ? "absent-tag"
+                            : undefined
+                        }
+                      >
                         {player.seat === own
                           ? t("Vous", "You")
                           : player.bankrupt
@@ -1732,7 +1864,9 @@ function MatchView({
                               ? t("Ce PC", "This PC")
                               : player.control === "bot"
                                 ? `Bot · ${botDifficultyName(player.botDifficulty ?? game.config.botDifficulty)}`
-                                : t("Absent", "Away")}
+                                : gone
+                                  ? t("Absent", "Away")
+                                  : t("Hors ligne", "Offline")}
                       </span>
                     )
                   )}
@@ -1961,22 +2095,21 @@ function MatchView({
                 </div>
                 <WaitingRoom
                   lobby={room.lobby}
-                  // The match knows the real bots: a seat a bot only covers
-                  // for an absent person stays theirs.
-                  bots={bots}
+                  places={replaceable}
                   leader={leader}
                   disabled={room.connection !== "online"}
                   onAdmit={room.admit}
                   onDeny={room.deny}
-                  onReplaceBot={room.replaceBot}
+                  onReplaceBot={giveToMember}
                   onDeclineClaim={room.declineClaim}
                 />
                 {leader && (
-                  <ReplaceBots
+                  <ReplacePlayers
                     state={authoritative}
+                    lobby={room.lobby}
                     pawns={pawns}
                     disabled={room.connection !== "online" || room.pending}
-                    onLocal={room.replaceBotLocally}
+                    onLocal={(seat, name) => give(null, name, seat)}
                   />
                 )}
                 {leader ? (
@@ -2076,6 +2209,21 @@ function MatchView({
             paidOut: authoritative.bankPaidOut,
             balance: authoritative.bankReceived - authoritative.bankPaidOut,
           }}
+        />
+      )}
+      {gift && leader && room.lobby && (
+        <GiveSeat
+          gift={gift}
+          lobby={room.lobby}
+          pawns={pawns}
+          disabled={room.connection !== "online" || room.pending}
+          onPick={setGift}
+          onGive={({ seat, to }) => {
+            setGift(null);
+            if (to?.member) room.replaceBot(to.member, seat);
+            else if (to) room.replaceBotLocally(seat, to.name);
+          }}
+          onCancel={() => setGift(null)}
         />
       )}
       {debug && (
@@ -2186,10 +2334,10 @@ function App() {
   // Rules closed while offline cannot be sent yet; they follow the reconnection.
   const rulesWaiting = useRef(false);
   // Play opens a lobby with three bots; a code joins a friend's room instead.
-  async function enter(join = false) {
+  async function enter(join = false, target = invitationCode ?? joinCode) {
     if (entering.current) return;
     const cleanName = name.trim();
-    const code = (invitationCode ?? joinCode).trim().toUpperCase();
+    const code = target.trim().toUpperCase();
     if (!cleanName) {
       setFormError(
         t(
@@ -2259,6 +2407,14 @@ function App() {
     setSelected(null);
     window.history.replaceState(null, "", window.location.pathname);
     return true;
+  }
+  // A player whose place was given away comes back like anyone with the code:
+  // they watch the match and may ask for another place.
+  async function rejoin() {
+    if (!credentials) return;
+    const code = credentials.roomCode;
+    if (name.trim()) return enter(true, code);
+    if (await leave()) setInvitationCode(code);
   }
   async function copyRoom() {
     if (!credentials) return;
@@ -2751,6 +2907,15 @@ function App() {
             <Icon name="close" size={18} />
           </button>
         </div>
+      )}
+      {room.replacedBy !== null && (
+        <SeatGiven
+          newcomer={room.replacedBy}
+          busy={loading || room.leaving}
+          error={formError}
+          onRejoin={() => void rejoin()}
+          onHome={() => void leave()}
+        />
       )}
       <Help
         open={helpOpen}
