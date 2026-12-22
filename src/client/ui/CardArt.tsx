@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { ChanceCard } from "../../shared/engine/index.js";
 
-const PIPS: Record<number, readonly (readonly [number, number])[]> = {
+export const PIPS: Record<number, readonly (readonly [number, number])[]> = {
   1: [[1, 1]],
   2: [
     [0, 0],

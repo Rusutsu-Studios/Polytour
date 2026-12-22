@@ -6,6 +6,7 @@ import type {
 } from "../../shared/engine/index.js";
 import { createGame, DEFAULT_GAME_CONFIG } from "../../shared/engine/index.js";
 import type { AnimationContext } from "../director/director.js";
+import type { SoundId } from "./catalogue.js";
 import { cuesFor } from "./cues.js";
 import { GameSounds, type SoundOutput } from "./game-sounds.js";
 import { AUDIO_TIMING, MIX } from "./mix.js";
@@ -77,6 +78,22 @@ const turn = (activeSeat: Seat): GameEvent => ({
   roundSeatsRemaining: [],
 });
 const over = { type: "GameOver", winner: 1 } as unknown as GameEvent;
+/** A paid World Tour flight from space 24 that passes Start. */
+const flight = (seat: Seat, steps = 28) => {
+  const salary = { type: "SalaryPaid", seat, amount: 1, cash: 1 } as const;
+  const move = walk({ seat, from: 24, steps, position: (24 + steps) % 32 });
+  return {
+    leave: {
+      type: "TravelOptionChanged",
+      seat,
+      available: false,
+    } as GameEvent,
+    move,
+    salary,
+    leaving: { upcoming: [move, salary] },
+    crossing: { salary: { event: salary, settle: () => {} } },
+  };
+};
 
 describe("the sound of an event", () => {
   const soundOf = (event: GameEvent, patch: Partial<AnimationContext> = {}) =>
@@ -181,20 +198,31 @@ describe("the sound of an event", () => {
         steps: [],
       });
   });
+
+  it("still plays the flight this screen paid for, and only that one", () => {
+    const late = (seat: Seat) => {
+      const { leave, leaving } = flight(seat);
+      return cuesFor(leave, context({ ...leaving, playbackRate: 2.5 }), [ME]);
+    };
+    expect(late(ME).main).toMatchObject({ sound: "travel", own: true });
+    expect(late(1)).toEqual({ steps: [] });
+  });
 });
 
 describe("one main sound at a time", () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  function setup(length = 1_000) {
+  function setup(length: number | ((sound: SoundId) => number) = 1_000) {
     const log: string[] = [];
     const gains: number[] = [];
     const output: SoundOutput = {
       play: (sound, gain) => {
+        const lasts = typeof length === "number" ? length : length(sound);
+        if (lasts === 0) return 0;
         log.push(`${Date.now() - start} ${sound}`);
         gains.push(gain);
-        return length;
+        return lasts;
       },
       stop: (sound) => void log.push(`${Date.now() - start} stop ${sound}`),
       now: () => Date.now(),
@@ -275,6 +303,72 @@ describe("one main sound at a time", () => {
     expect(log).toEqual(["300 step-1", "600 salary"]);
   });
 
+  describe("a World Tour departure", () => {
+    const PLANE = 1_800;
+    const plane = (sound: SoundId) => (sound === "travel" ? PLANE : 1_000);
+    const fly = (
+      sounds: GameSounds,
+      seat: Seat,
+      patch: Partial<AnimationContext> = {},
+    ) => {
+      const { leave, move, leaving, crossing } = flight(seat);
+      void sounds.animate(leave, context({ ...leaving, ...patch }));
+      void sounds.animate(move, context({ ...crossing, ...patch }));
+    };
+    const main = (log: string[]) => log.filter((line) => !/step/.test(line));
+
+    it("is heard to its end by the traveller, then the salary plays", () => {
+      const { sounds, log } = setup(plane);
+      fly(sounds, ME);
+      vi.advanceTimersByTime(8_000);
+      // 28 hops in 3.6 s: the pawn reaches Start after about a second.
+      expect(main(log)).toEqual(["0 travel", `${PLANE} salary`]);
+    });
+
+    it("leaves out a salary that would come long after its moment", () => {
+      const { sounds, log } = setup(plane);
+      fly(sounds, ME, { reducedMotion: true });
+      vi.advanceTimersByTime(8_000);
+      expect(main(log)).toEqual(["0 travel"]);
+    });
+
+    it("keeps its place when an earlier sound is still being heard", () => {
+      const { sounds, log } = setup(plane);
+      void sounds.animate(turn(ME), context());
+      vi.advanceTimersByTime(100);
+      fly(sounds, ME, { reducedMotion: true });
+      vi.advanceTimersByTime(8_000);
+      expect(main(log)).toEqual(["0 turn", "600 stop turn", "600 travel"]);
+    });
+
+    it("gives way as usual when somebody else flies", () => {
+      const { sounds, log } = setup(plane);
+      fly(sounds, 1);
+      vi.advanceTimersByTime(1_000);
+      void sounds.animate(turn(ME), context());
+      vi.advanceTimersByTime(8_000);
+      expect(main(log)).toEqual(["0 travel", "1000 stop travel", "1000 turn"]);
+    });
+
+    it("starts a little late when its file has only just been requested", () => {
+      let loaded = 350;
+      const { sounds, log } = setup((sound) =>
+        Date.now() - began < loaded ? 0 : plane(sound),
+      );
+      const began = Date.now();
+      fly(sounds, ME);
+      vi.advanceTimersByTime(8_000);
+      expect(main(log)).toEqual(["400 travel", "2200 salary"]);
+
+      // Past the walk it would announce, the plane is given up.
+      loaded = 9_500;
+      log.length = 0;
+      fly(sounds, ME);
+      vi.advanceTimersByTime(8_000);
+      expect(main(log)).toEqual([]);
+    });
+  });
+
   it("plays other players' actions more quietly", () => {
     const { sounds, gains } = setup();
     void sounds.animate(buy(1), context());
@@ -335,6 +429,44 @@ describe("with the Director", () => {
     await settled();
     expect(director.getSnapshot().busy).toBe(false);
     expect(played).toEqual(["turn"]);
+  });
+
+  it("plays a flight paid for here while an older move still runs", async () => {
+    const { director, sounds, played } = await setup();
+    director.registerPresenter(sounds);
+    const rates: number[] = [];
+    // The payment of the flight is on its way when two more actions arrive.
+    let release = () => {};
+    director.registerPresenter({
+      animate: (event, { playbackRate }) => {
+        if (event.type === "TravelOptionChanged") rates.push(playbackRate);
+        return event.type === "MoneyTransferred"
+          ? new Promise<void>((resolve) => {
+              release = resolve;
+            })
+          : Promise.resolve();
+      },
+      snap: () => {},
+      cancel: () => {},
+    });
+    const { leave, move } = flight(ME);
+    director.receive([
+      {
+        type: "MoneyTransferred",
+        from: ME,
+        to: null,
+        amount: 1,
+        reason: "World Tour",
+      },
+      leave,
+      move,
+    ]);
+    director.receive([{ type: "DecisionClosed" }]);
+    director.receive([{ type: "DecisionClosed" }]);
+    release();
+    await settled();
+    expect(rates[0]).toBeGreaterThan(1);
+    expect(played).toEqual(["travel"]);
   });
 
   it("plays nothing for moves replayed late or recovered in one go", async () => {

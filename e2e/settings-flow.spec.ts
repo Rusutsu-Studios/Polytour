@@ -195,10 +195,8 @@ test("every setting stays reachable in a very short window", async ({
 
 test("the settings sheet keeps its size and every category fits its entry", async ({
   page,
-}, testInfo) => {
-  // Joining a room drops ?debug from the address, so only development keeps it.
-  const debug = testInfo.project.name === "desktop-ui";
-  await page.goto("/?debug");
+}) => {
+  await page.goto("/");
   await page.getByLabel("Votre nom de joueur").fill("Alice");
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
   const dialog = page.locator(".pause-dialog");
@@ -206,26 +204,8 @@ test("the settings sheet keeps its size and every category fits its entry", asyn
     await page.setViewportSize(viewport);
     await page.locator(".settings-trigger").click();
     for (const [locale, names] of [
-      [
-        "en",
-        [
-          "Rules",
-          "Video",
-          "Accessibility",
-          "Audio",
-          ...(debug ? ["Debug"] : []),
-        ],
-      ],
-      [
-        "fr",
-        [
-          "Règles",
-          "Vidéo",
-          "Accessibilité",
-          "Audio",
-          ...(debug ? ["Débogage"] : []),
-        ],
-      ],
+      ["en", ["Rules", "Video", "Accessibility", "Audio", "Debug"]],
+      ["fr", ["Règles", "Vidéo", "Accessibilité", "Audio", "Débogage"]],
     ] as const) {
       await dialog.locator(".settings-language select").selectOption(locale);
       await expect(dialog.getByRole("tab")).toHaveText([...names]);
@@ -402,7 +382,7 @@ test("Video enters and exits the browser fullscreen mode", async ({ page }) => {
   await expect(fullscreen).toHaveAttribute("aria-pressed", "false");
 });
 
-test("production exposes Debug and network diagnostics only with the debug flag", async ({
+test("production measures the connection only while Debug is open, and shows badges only with the debug flag", async ({
   page,
 }, testInfo) => {
   test.skip(
@@ -418,6 +398,29 @@ test("production exposes Debug and network diagnostics only with the debug flag"
       contentType: "text/plain",
     });
   });
+  // Any extra frame on the game socket is a diagnostic one.
+  let diagnostics = 0;
+  page.on("websocket", (socket) =>
+    socket.on("framesent", ({ payload }) => {
+      if (/debug/.test(String(payload))) diagnostics += 1;
+    }),
+  );
+  const panel = page.locator(".pause-debug");
+  const debugTab = page.getByRole("tab", { name: "Débogage", exact: true });
+  /** Opens Debug, then checks that leaving it stops every measurement. */
+  const readDebug = async (leave: () => Promise<void>) => {
+    await expect(panel).toHaveCount(0);
+    expect([probes, diagnostics]).toEqual([0, 0]);
+    await debugTab.click();
+    await expect(panel).toBeVisible();
+    await expect.poll(() => probes).toBeGreaterThan(0);
+    await leave();
+    await expect(panel).toHaveCount(0);
+    const measured = [probes, diagnostics];
+    await page.waitForTimeout(5_500);
+    expect([probes, diagnostics]).toEqual(measured);
+    probes = diagnostics = 0;
+  };
   await page.goto("/");
   await expect(page.locator(".lobby-network")).toHaveCount(0);
   await page.locator(".personal-settings-trigger").click();
@@ -425,13 +428,31 @@ test("production exposes Debug and network diagnostics only with the debug flag"
     "Vidéo",
     "Accessibilité",
     "Audio",
+    "Débogage",
   ]);
-  await expect(page.locator(".pause-debug")).toHaveCount(0);
-  expect(probes).toBe(0);
+  await readDebug(() => page.getByRole("tab", { name: "Vidéo" }).click());
+  await page.keyboard.press("Escape");
+
+  await page.getByLabel("Votre nom de joueur").fill("Alice");
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await page.getByRole("button", { name: "Démarrer la partie" }).click();
+  await expect(page.locator(".player-roster")).toBeVisible();
+  await expect(page.locator(".match-network, .frame-monitor")).toHaveCount(0);
+  await page.getByRole("button", { name: "Menu pause", exact: true }).click();
+  await page
+    .locator(".pause-dialog")
+    .getByRole("button", { name: "Réglages", exact: true })
+    .click();
+  await readDebug(async () => {
+    await expect(page.locator(".room-debug-route")).toContainText("GameRoom");
+    await expect.poll(() => diagnostics).toBeGreaterThan(0);
+    await page
+      .getByRole("button", { name: "Revenir au plateau", exact: true })
+      .click();
+  });
+
+  await page.evaluate(() => sessionStorage.clear());
   await page.goto("/?debug");
   await expect(page.locator(".lobby-network")).toBeVisible();
-  await page.locator(".personal-settings-trigger").click();
-  await page.getByRole("tab", { name: "Débogage", exact: true }).click();
-  await expect(page.locator(".pause-debug")).toBeVisible();
   await expect.poll(() => probes).toBeGreaterThan(0);
 });

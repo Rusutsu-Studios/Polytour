@@ -590,9 +590,9 @@ test("win conditions follow the settings draft and saved rules in both languages
   await expect(wins).toContainText("10000-round limit");
   await dialog.getByLabel("Win with a full side", { exact: true }).uncheck();
   await expect(wins).not.toContainText("one side of the board");
-  await expect(wins).toContainText("three complete country sets");
+  await expect(wins).toContainText("every city of three countries");
   await dialog
-    .getByLabel("Win with three complete sets", { exact: true })
+    .getByLabel("Win with three monopolies", { exact: true })
     .uncheck();
   await expect(wins.getByRole("listitem")).toHaveCount(4);
   await dialog.getByRole("radio", { name: "20 min", exact: true }).check();
@@ -657,10 +657,10 @@ test("win conditions follow the settings draft and saved rules in both languages
     .getByLabel("Victoire par ligne complète", { exact: true })
     .check();
   await dialog
-    .getByLabel("Victoire par trois collections", { exact: true })
+    .getByLabel("Victoire par trois monopoles", { exact: true })
     .check();
   await expect(frenchWins.getByRole("listitem")).toHaveCount(6);
-  await expect(frenchWins).toContainText("trois collections de pays complètes");
+  await expect(frenchWins).toContainText("toutes les villes de trois pays");
   await page.setViewportSize({ width: 1280, height: 720 });
   await frenchWins.scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -956,7 +956,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   ).toBeChecked();
   await expect(
     page.getByRole("checkbox", {
-      name: "Victoire par trois collections",
+      name: "Victoire par trois monopoles",
       exact: true,
     }),
   ).toBeChecked();

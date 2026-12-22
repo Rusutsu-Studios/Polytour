@@ -26,6 +26,8 @@ export const DECISION_TIMING = {
   /** Earthquake: the city shakes, its top building sinks, the rest settle. */
   wreckAnimation: 2_000,
   islandAnimation: 700,
+  /** Everyone reads why a third double sends the player to the Island first. */
+  tripleDoubleAnimation: 4_000,
   /** The championship's cup flies to its host city and lands there. */
   championshipAnimation: 1_600,
 } as const;

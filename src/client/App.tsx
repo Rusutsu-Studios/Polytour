@@ -4,6 +4,7 @@ import {
   Component,
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -163,8 +164,8 @@ function victoryReason(kind: WinKind) {
       "All other players went bankrupt.",
     ),
     "triple-monopoly": t(
-      "Trois collections complètes.",
-      "Three complete city groups.",
+      "Trois monopoles : toutes les villes de trois pays.",
+      "Three monopolies: every city of three countries.",
     ),
     "line-monopoly": t(
       "Une ligne entière du plateau à votre nom.",
@@ -891,8 +892,8 @@ function Help({
           <b>{t("Achetez et construisez", "Buy and build")}</b>
           <span>
             {t(
-              "Choisissez un terrain ou un bâtiment. Vos visiteurs paient le loyer ; les collections de villes, les festivals et le championnat l’augmentent.",
-              "Choose land or a building. Other players pay rent when they land there; complete city groups, festivals and the championship increase the rent.",
+              "Choisissez un terrain ou un bâtiment. Vos visiteurs paient le loyer ; les monopoles (toutes les villes d’un pays), les festivals et le championnat l’augmentent.",
+              "Choose land or a building. Other players pay rent when they land there; monopolies (every city of a country), festivals and the championship increase the rent.",
             )}
           </span>
         </li>
@@ -909,8 +910,8 @@ function Help({
           <b>{t("Visez la victoire", "Winning the game")}</b>
           <span>
             {t(
-              "Dernier joueur debout, trois collections complètes, une ligne complète ou les quatre plages : plusieurs routes mènent à la victoire selon les réglages. À la fin du temps, la fortune totale départage les joueurs.",
-              "Win by being the last player standing, completing three city groups, owning a whole side or all four beaches, depending on the room settings. When time runs out, highest net worth wins.",
+              "Dernier joueur debout, trois monopoles, une ligne complète ou les quatre plages : plusieurs routes mènent à la victoire selon les réglages. À la fin du temps, la fortune totale départage les joueurs.",
+              "Win by being the last player standing, holding three monopolies, owning a whole side or all four beaches, depending on the room settings. When time runs out, highest net worth wins.",
             )}
           </span>
         </li>
@@ -1061,8 +1062,9 @@ function MatchView({
   copyRoom,
   onLeave,
   onHelp,
-  debug,
+  badges,
   cloudflarePing,
+  onDebugActiveChange,
 }: {
   game: PublicState;
   credentials: RoomCredentials;
@@ -1079,8 +1081,10 @@ function MatchView({
   copyRoom: () => Promise<void>;
   onLeave: () => void;
   onHelp: () => void;
-  debug: boolean;
+  /** Shows the network badge and the frame monitor over the board. */
+  badges: boolean;
   cloudflarePing: PingState;
+  onDebugActiveChange: (active: boolean) => void;
 }) {
   const {
     boardZoom: zoom,
@@ -2024,7 +2028,7 @@ function MatchView({
         )}
       </AnimatePresence>
 
-      {debug && (
+      {badges && (
         <NetworkStatus
           className="match-network"
           ping={cloudflarePing}
@@ -2065,12 +2069,11 @@ function MatchView({
           zoomAvailable={boardZoomAvailable}
           streamer={streamer}
           onStreamerChange={onStreamerChange}
-          debugAvailable={debug}
           connection={room.connection}
           ping={cloudflarePing}
           roomDebug={room.roomDebug}
           ownSeat={own}
-          onDebugActiveChange={room.setDebugActive}
+          onDebugActiveChange={onDebugActiveChange}
           bank={{
             received: authoritative.bankReceived,
             paidOut: authoritative.bankPaidOut,
@@ -2078,7 +2081,7 @@ function MatchView({
           }}
         />
       )}
-      {debug && (
+      {badges && (
         <div id="frame-monitor" className="frame-monitor">
           {t(
             "Scène au repos · rendu à la demande",
@@ -2162,13 +2165,27 @@ function App() {
     updateSettings({ boardZoom: BOARD_ZOOM.default });
     setViewResetKey((key) => key + 1);
   }
-  const debug =
+  // Everyone has the Debug tab; the small badges stay for development and ?debug.
+  const badges =
     import.meta.env.DEV ||
     new URLSearchParams(window.location.search).has("debug");
   const { serverState, viewState, reducedMotion } = useDirector();
   const room = useRoom(credentials);
   useGameAudio(deviceSeats(room.lobby, room.you?.seat ?? null));
-  const cloudflarePing = useCloudflarePing(debug, room.connection);
+  // Measuring costs requests, so it only runs while somebody can read it.
+  const [debugOpen, setDebugOpen] = useState(false);
+  const { setDebugActive } = room;
+  const changeDebugOpen = useCallback(
+    (open: boolean) => {
+      setDebugOpen(open);
+      setDebugActive(open);
+    },
+    [setDebugActive],
+  );
+  const cloudflarePing = useCloudflarePing(
+    badges || debugOpen,
+    room.connection,
+  );
   const serverConfigKey = room.lobby ? JSON.stringify(room.lobby.config) : null;
   const activePosition = viewState?.players.find(
     (player) => player.seat === viewState.activeSeat,
@@ -2707,8 +2724,9 @@ function App() {
           copyRoom={copyRoom}
           onLeave={() => void leave()}
           onHelp={() => setHelpOpen(true)}
-          debug={debug}
+          badges={badges}
           cloudflarePing={cloudflarePing}
+          onDebugActiveChange={changeDebugOpen}
         />
       )}
       {credentials && !game && (
@@ -2772,12 +2790,11 @@ function App() {
           zoomAvailable={previewZoomAvailable}
           streamer={streamer}
           onStreamerChange={changeStreamer}
-          debugAvailable={debug}
           connection={room.connection}
           ping={cloudflarePing}
           roomDebug={credentials ? room.roomDebug : null}
           ownSeat={room.you?.seat ?? null}
-          onDebugActiveChange={room.setDebugActive}
+          onDebugActiveChange={changeDebugOpen}
           bank={null}
           rules={
             room.lobby
@@ -2800,7 +2817,7 @@ function App() {
         <footer className="lobby-footer">
           <span className="lobby-credit">
             <span>{t("Crée par Poli & GJJS", "Made by Poli & GJJS")}</span>
-            {debug && (
+            {badges && (
               <>
                 <span aria-hidden="true">-</span>
                 <NetworkStatus

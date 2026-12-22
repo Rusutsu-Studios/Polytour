@@ -1,16 +1,21 @@
 import { motion } from "motion/react";
 import type { CSSProperties, ReactNode, Ref } from "react";
-import type {
-  GameEvent,
-  PublicState,
-  Seat,
+import { ruleEconomy } from "../../shared/board/index.js";
+import {
+  economyRule,
+  type GameEvent,
+  type PublicState,
+  type Seat,
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
 import { money, PLAYER_COLORS, tileName } from "./board-display.js";
+import DoublesArt from "./DoublesArt.js";
 import "./Notice.css";
 
 type Unaffordable = Extract<GameEvent, { type: "PurchaseUnaffordable" }>;
 type Bankruptcy = Extract<GameEvent, { type: "PlayerBankrupt" }>;
+type IslandTrip = Extract<GameEvent, { type: "SentToIsland" }>;
+type Tint = { readonly layer: string; readonly seat: Seat };
 
 /** The stage window: an irregular cloud over the board. */
 const STAGE =
@@ -27,7 +32,7 @@ const SCENES = import.meta.glob<string>("./notice/*.webp", {
 const PAINTED_SEATS = 4;
 /** The picture for these players, and the clothes to tint over it. */
 function castScene(buyer: Seat, owner: Seat | null) {
-  const tints: { layer: string; seat: Seat }[] = [];
+  const tints: Tint[] = [];
   if (owner === null) {
     if (buyer >= PAINTED_SEATS) tints.push({ layer: "tint-buy", seat: buyer });
     return { scene: `buy-${buyer % PAINTED_SEATS}`, tints };
@@ -60,18 +65,19 @@ const SIGNS = {
   buyout: { x: 530, y: 265, width: 231 },
 } as const;
 
-/** The scene in its cloud, with the real price written on its blank sign. */
-function NoticeArt({
-  buyer,
-  owner,
-  price,
+/** A painted scene in its cloud, or the drawing that stands in for it. */
+function NoticeStage({
+  scene,
+  tints,
+  drawing,
+  children,
 }: {
-  buyer: Seat;
-  owner: Seat | null;
-  price: string;
+  scene: string;
+  tints: readonly Tint[];
+  drawing?: ReactNode;
+  children?: ReactNode;
 }) {
-  const { scene, tints } = castScene(buyer, owner);
-  const sign = SIGNS[scene.startsWith("buyout") ? "buyout" : "buy"];
+  const painting = SCENES[`./notice/${scene}.webp`];
   return (
     <svg className="notice-art" viewBox="0 0 800 470" aria-hidden="true">
       <defs>
@@ -93,14 +99,17 @@ function NoticeArt({
         ))}
       </defs>
       <path d={STAGE} fill="#fffdf6" stroke="#fffdf6" strokeWidth="14" />
-      <image
-        href={SCENES[`./notice/${scene}.webp`]}
-        width="800"
-        height="470"
-        preserveAspectRatio="xMidYMid slice"
-        clipPath="url(#notice-stage)"
-      />
       <g clipPath="url(#notice-stage)">
+        {painting ? (
+          <image
+            href={painting}
+            width="800"
+            height="470"
+            preserveAspectRatio="xMidYMid slice"
+          />
+        ) : (
+          drawing
+        )}
         {tints.map(({ layer }) => (
           <image
             key={layer}
@@ -112,6 +121,25 @@ function NoticeArt({
           />
         ))}
       </g>
+      {children}
+    </svg>
+  );
+}
+
+/** A purchase scene, with the real price written on its blank sign. */
+function NoticeArt({
+  buyer,
+  owner,
+  price,
+}: {
+  buyer: Seat;
+  owner: Seat | null;
+  price: string;
+}) {
+  const { scene, tints } = castScene(buyer, owner);
+  const sign = SIGNS[scene.startsWith("buyout") ? "buyout" : "buy"];
+  return (
+    <NoticeStage scene={scene} tints={tints}>
       <text
         x={sign.x}
         y={sign.y}
@@ -125,7 +153,7 @@ function NoticeArt({
       >
         {price}
       </text>
-    </svg>
+    </NoticeStage>
   );
 }
 
@@ -148,7 +176,7 @@ function NoticeDialog({
   reducedMotion,
   onDone,
 }: NoticeProps & {
-  kind: "notice" | "bankruptcy";
+  kind: "notice" | "bankruptcy" | "doubles";
   seat: Seat;
   art: ReactNode;
   headline: string;
@@ -263,7 +291,10 @@ export default function PurchaseNotice({
   );
 }
 
-/** A player is out: everyone sees who, their debt and what is for sale again. */
+/**
+ * A player is out: everyone sees who, that their creditor loses nothing, and
+ * what is for sale again. A debt to the bank itself needs no such line.
+ */
 export function BankruptcyNotice({
   event,
   previous,
@@ -279,7 +310,7 @@ export function BankruptcyNotice({
   const nameOf = (seat: Seat | null) =>
     previous.players.find((player) => player.seat === seat)?.name;
   const name = nameOf(event.seat) ?? t("Joueur", "Player");
-  const creditor = nameOf(event.creditor) ?? t("la banque", "the bank");
+  const creditor = nameOf(event.creditor);
   const freed = previous.properties.filter(
     (property) => property.owner === event.seat,
   ).length;
@@ -295,10 +326,14 @@ export function BankruptcyNotice({
           : t(`${name} est en faillite`, `${name} is bankrupt`)
       }
     >
-      {event.writtenOff > 0 && (
+      {creditor && event.writtenOff > 0 && (
         <>
-          {t(`Il manquait à ${creditor}`, `Still owed to ${creditor}`)}{" "}
-          <strong>{money(event.writtenOff)}</strong> ·{" "}
+          {t(
+            `${creditor} reçoit tout : la banque paie les`,
+            `${creditor} is paid in full: the bank covers the missing`,
+          )}{" "}
+          <strong>{money(event.writtenOff)}</strong>
+          {t(" manquants", "")} ·{" "}
         </>
       )}
       {freed === 0
@@ -309,6 +344,60 @@ export function BankruptcyNotice({
               `${freed} propriétés de nouveau libres`,
               `${freed} properties are free again`,
             )}
+    </NoticeDialog>
+  );
+}
+
+/** Three doubles in a row: everyone reads why the pawn leaves for the Island. */
+export function DoublesNotice({
+  event,
+  state,
+  own,
+  ...frame
+}: NoticeProps & {
+  event: IslandTrip;
+  state: PublicState;
+  own: boolean;
+}) {
+  const { t } = useLocale();
+  const name =
+    state.players.find((player) => player.seat === event.seat)?.name ??
+    t("Joueur", "Player");
+  const fee = money(ruleEconomy(economyRule(state.config)).islandReleaseFee);
+  return (
+    <NoticeDialog
+      {...frame}
+      kind="doubles"
+      seat={event.seat}
+      art={
+        // Adding `notice/doubles.webp` is enough to replace the drawing.
+        <NoticeStage
+          scene="doubles"
+          tints={[]}
+          drawing={<DoublesArt value={state.lastRoll?.dice[0] ?? 6} />}
+        />
+      }
+      headline={
+        own
+          ? t(
+              "Trois doubles de suite : direction l’Île paisible",
+              "Three doubles in a row: off to the Island",
+            )
+          : t(
+              `Trois doubles de suite : ${name} part sur l’Île paisible`,
+              `Three doubles in a row: ${name} goes to the Island`,
+            )
+      }
+    >
+      {own
+        ? t(
+            `Votre tour s’arrête. Au prochain, un double ou ${fee} pour repartir.`,
+            `Your turn ends. On the next one, roll doubles or pay ${fee} to leave.`,
+          )
+        : t(
+            "Le troisième double ne fait pas avancer et termine le tour.",
+            "The third double moves nobody and ends the turn.",
+          )}
     </NoticeDialog>
   );
 }

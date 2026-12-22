@@ -17,7 +17,7 @@
 </p>
 
 A multiplayer property-strategy board game for PC browsers. Two to eight players travel from
-French cities to Tokyo, buy land, build, pay rent and compete for collections on an
+French cities to Tokyo, buy land, build, pay rent and compete for monopolies on an
 original Three.js toy board. Cloudflare Workers and one SQLite Durable Object per
 room own the rules, persistence and WebSockets.
 
@@ -29,7 +29,7 @@ back to the lobby for another game, and pass the leader role on. A friend who ar
 during a match picks the bot they want to replace; the leader accepts, or seats
 someone beside them on the same PC. Everyone chooses a pawn in the lobby. A match
 starts with two to eight players. The default preset is
-2 M starting cash, 400 k per lap, three festivals, line/triple collection wins and
+2 M starting cash, 400 k per lap, three festivals, line/triple monopoly wins and
 a two-hour maximum. Room settings can be adjusted before starting.
 
 French and English are available from the welcome header and the in-game view

@@ -76,3 +76,10 @@ the blazer as its only royal blue object.
 
 The bankruptcy notice reuses the `buy` scene with 0 on its sign until it has a
 picture of its own.
+
+The notice of three doubles in a row draws its scene in `DoublesArt.tsx`: three
+pairs of dice, the biggest showing the double just rolled, beside the palm island.
+A painting saved as `src/client/ui/notice/doubles.webp` replaces it without a code
+change; `DoublesArt.tsx` can then go. Paint the blazer royal blue, as its only royal
+blue object: a `tint-doubles.webp` layer made with `--blue` and named in the notice's
+`tints` then colours it for the other players.
