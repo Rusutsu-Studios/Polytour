@@ -1,6 +1,13 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import {
@@ -93,12 +100,16 @@ import { Downtown, type DowntownHandle } from "./Downtown.js";
 import { Landmarks } from "./Landmarks.js";
 import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
 import {
+  coinGeometry,
   LOT_MODELS,
   lotModels,
+  notesGeometry,
   parasolGeometry,
   pawnGeometry,
+  strapGeometry,
 } from "./models.js";
 import { useBoardView } from "./use-board-view.js";
+import { useDisposable } from "./use-disposable.js";
 
 const DEFAULT_BOARD_ROTATION = new THREE.Quaternion();
 type BoardHitTest = (x: number, y: number) => boolean;
@@ -605,12 +616,11 @@ function Towns({
 // bungalow beside it says who bought it.
 function ResortProps({ boardRule }: { boardRule: BoardRule }) {
   const parasols = useRef<THREE.InstancedMesh>(null);
-  const geometry = useMemo(parasolGeometry, []);
+  const geometry = useDisposable(parasolGeometry);
   const beaches = useMemo(
     () => getBoard(boardRule).filter((tile) => tile.kind === "resort"),
     [boardRule],
   );
-  useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => {
     const mesh = parasols.current;
     if (!mesh) return;
@@ -1130,75 +1140,103 @@ function cashBundleCount(cash: number) {
   );
 }
 
+/** Bundles of notes and their straps, instanced in step with each other. */
+function CashBundles({
+  notes,
+  straps,
+  capacity,
+  frustumCulled = true,
+}: {
+  notes: RefObject<THREE.InstancedMesh | null>;
+  straps: RefObject<THREE.InstancedMesh | null>;
+  capacity: number;
+  frustumCulled?: boolean;
+}) {
+  const texture = useDisposable(noteTexture);
+  const bundle = useDisposable(notesGeometry);
+  const strap = useDisposable(strapGeometry);
+  return (
+    <>
+      <instancedMesh
+        ref={notes}
+        args={[bundle, undefined, capacity]}
+        frustumCulled={frustumCulled}
+        castShadow
+        receiveShadow
+      >
+        <meshStandardMaterial map={texture} roughness={0.9} />
+      </instancedMesh>
+      <instancedMesh
+        ref={straps}
+        args={[strap, undefined, capacity]}
+        frustumCulled={frustumCulled}
+      >
+        <meshStandardMaterial vertexColors roughness={0.7} />
+      </instancedMesh>
+    </>
+  );
+}
+
 function CashReserves({ state }: { state: PublicState }) {
   const notes = useRef<THREE.InstancedMesh>(null);
-  const faces = useRef<THREE.InstancedMesh>(null);
-  const bands = useRef<THREE.InstancedMesh>(null);
-  const pageEdges = useRef<THREE.InstancedMesh>(null);
+  const straps = useRef<THREE.InstancedMesh>(null);
   const coins = useRef<THREE.InstancedMesh>(null);
   const transform = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
-  const texture = useMemo(noteTexture, []);
+  const coin = useDisposable(coinGeometry);
   const { invalidate } = useThree();
-  useEffect(() => () => texture.dispose(), [texture]);
   useEffect(() => {
     const body = notes.current;
-    const face = faces.current;
-    const band = bands.current;
-    const edges = pageEdges.current;
+    const strap = straps.current;
     const gold = coins.current;
-    if (!body || !face || !band || !edges || !gold) return;
+    if (!body || !strap || !gold) return;
     let count = 0;
     let coinCount = 0;
-    let edgeCount = 0;
     for (const player of state.players) {
       if (player.bankrupt || player.cash <= 0) continue;
       const { rotation } = reserveAnchor(player.seat);
       // This is a capped physical illustration, never an alternate cash counter.
       const bundles = cashBundleCount(player.cash);
       color.set(PLAYER_COLORS[player.seat]);
+      transform.scale.set(1, 1, 1);
       for (let index = 0; index < bundles; index++) {
         const column = index % 2;
         const layer = Math.floor(index / 2);
-        const y = BOARD_BOTTOM + 0.065 + layer * 0.15;
-        transform.position.set(
-          ...reserveSpot(player.seat, 0, (column - 0.5) * 0.56, y),
-        );
-        transform.rotation.set(0, rotation + (layer % 2 ? 0.05 : -0.02), 0);
-        transform.scale.set(1, 1, 1);
-        transform.updateMatrix();
-        body.setMatrixAt(count, transform.matrix);
-        band.setMatrixAt(count, transform.matrix);
-        band.setColorAt(count, color);
-        transform.position.y += 0.061;
-        transform.updateMatrix();
-        face.setMatrixAt(count, transform.matrix);
-        for (const offset of [-0.029, 0.006]) {
-          transform.position.y = y + offset;
-          transform.updateMatrix();
-          edges.setMatrixAt(edgeCount++, transform.matrix);
-        }
-        count += 1;
-      }
-      const goldCount = Math.min(6, Math.ceil(player.cash / 600_000));
-      for (let index = 0; index < goldCount; index++) {
         transform.position.set(
           ...reserveSpot(
             player.seat,
-            0.62,
-            -0.15 + Math.floor(index / 3) * 0.25,
-            BOARD_BOTTOM + 0.035 + (index % 3) * 0.048,
+            0,
+            (column - 0.5) * 0.56,
+            BOARD_BOTTOM + 0.065 + layer * 0.135,
           ),
         );
-        transform.rotation.set(0, 0, 0);
+        transform.rotation.set(0, rotation + (layer % 2 ? 0.05 : -0.02), 0);
+        transform.updateMatrix();
+        body.setMatrixAt(count, transform.matrix);
+        strap.setMatrixAt(count, transform.matrix);
+        strap.setColorAt(count++, color);
+      }
+      const goldCount = Math.min(6, Math.ceil(player.cash / 600_000));
+      for (let index = 0; index < goldCount; index++) {
+        // Coins in a stack never line up exactly.
+        const slip = ((index * 5) % 3) - 1;
+        transform.position.set(
+          ...reserveSpot(
+            player.seat,
+            0.64 + slip * 0.012,
+            -0.15 + Math.floor(index / 3) * 0.27 - slip * 0.01,
+            BOARD_BOTTOM + 0.03 + (index % 3) * 0.045,
+          ),
+        );
+        // The stamped star stands upright for the default camera.
+        transform.rotation.set(0, Math.PI / 4 + slip * 0.25, 0);
         transform.updateMatrix();
         gold.setMatrixAt(coinCount++, transform.matrix);
       }
     }
-    body.count = face.count = band.count = count;
-    edges.count = edgeCount;
+    body.count = strap.count = count;
     gold.count = coinCount;
-    for (const mesh of [body, face, band, edges, gold]) {
+    for (const mesh of [body, strap, gold]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
@@ -1207,44 +1245,13 @@ function CashReserves({ state }: { state: PublicState }) {
   }, [state, transform, color, invalidate]);
   return (
     <group>
-      <instancedMesh
-        ref={notes}
-        args={[undefined, undefined, CASH_BUNDLES_PER_SEAT * 4]}
-        castShadow
-        receiveShadow
-      >
-        <boxGeometry args={[0.94, 0.12, 0.48]} />
-        <meshStandardMaterial color="#dae4bd" roughness={0.85} />
-      </instancedMesh>
-      <instancedMesh
-        ref={faces}
-        args={[undefined, undefined, CASH_BUNDLES_PER_SEAT * 4]}
-      >
-        <boxGeometry args={[0.95, 0.012, 0.49]} />
-        <meshStandardMaterial map={texture} roughness={0.9} />
-      </instancedMesh>
-      <instancedMesh
-        ref={pageEdges}
-        args={[undefined, undefined, CASH_BUNDLES_PER_SEAT * 8]}
-      >
-        <boxGeometry args={[0.948, 0.008, 0.488]} />
-        <meshStandardMaterial color="#8da57d" roughness={0.9} />
-      </instancedMesh>
-      <instancedMesh
-        ref={bands}
-        args={[undefined, undefined, CASH_BUNDLES_PER_SEAT * 4]}
-        castShadow
-      >
-        <boxGeometry args={[0.16, 0.145, 0.51]} />
-        <meshStandardMaterial roughness={0.7} />
-      </instancedMesh>
-      <instancedMesh ref={coins} args={[undefined, undefined, 24]} castShadow>
-        <cylinderGeometry args={[0.115, 0.115, 0.04, 12]} />
-        <meshStandardMaterial
-          color="#ffcf59"
-          metalness={0.3}
-          roughness={0.45}
-        />
+      <CashBundles
+        notes={notes}
+        straps={straps}
+        capacity={CASH_BUNDLES_PER_SEAT * 4}
+      />
+      <instancedMesh ref={coins} args={[coin, undefined, 24]} castShadow>
+        <meshStandardMaterial vertexColors metalness={0.2} roughness={0.45} />
       </instancedMesh>
     </group>
   );
@@ -1396,12 +1403,10 @@ function SceneContent(props: BoardProps) {
   const gain = useRef<THREE.Sprite>(null);
   const cashFlight = useRef<THREE.Group>(null);
   const cashNotes = useRef<THREE.InstancedMesh>(null);
-  const cashFaces = useRef<THREE.InstancedMesh>(null);
-  const cashBands = useRef<THREE.InstancedMesh>(null);
+  const cashStraps = useRef<THREE.InstancedMesh>(null);
   const cashTransform = useMemo(() => new THREE.Object3D(), []);
   const cashProgress = useMemo(() => ({ value: 0 }), []);
   const cashColor = useMemo(() => new THREE.Color(), []);
-  const cashTexture = useMemo(noteTexture, []);
   const dieGeometry = useMemo(
     () => new RoundedBoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE, 4, 0.085),
     [],
@@ -1409,12 +1414,11 @@ function SceneContent(props: BoardProps) {
   const rendered = useRef(false);
   useEffect(
     () => () => {
-      cashTexture.dispose();
       dieGeometry.dispose();
       for (const texture of scoreTextures.current.values()) texture.dispose();
       scoreTextures.current.clear();
     },
-    [cashTexture, dieGeometry],
+    [dieGeometry],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: R3F resets the orthographic frustum on DPR changes; restore the board framing.
@@ -1706,16 +1710,8 @@ function SceneContent(props: BoardProps) {
     ) {
       const flight = cashFlight.current;
       const notes = cashNotes.current;
-      const faces = cashFaces.current;
-      const bands = cashBands.current;
-      if (
-        !transfer ||
-        transfer.amount <= 0 ||
-        !flight ||
-        !notes ||
-        !faces ||
-        !bands
-      )
+      const straps = cashStraps.current;
+      if (!transfer || transfer.amount <= 0 || !flight || !notes || !straps)
         return true;
       const generation = ++cashEffectGeneration;
       const lot = transfer.tile;
@@ -1735,10 +1731,10 @@ function SceneContent(props: BoardProps) {
       );
       const identity = transfer.to ?? transfer.from;
       cashColor.set(identity === null ? "#ffcf59" : PLAYER_COLORS[identity]);
-      notes.count = faces.count = bands.count = count;
+      notes.count = straps.count = count;
       for (let index = 0; index < count; index++)
-        bands.setColorAt(index, cashColor);
-      if (bands.instanceColor) bands.instanceColor.needsUpdate = true;
+        straps.setColorAt(index, cashColor);
+      if (straps.instanceColor) straps.instanceColor.needsUpdate = true;
       const updateCash = () => {
         for (let index = 0; index < count; index++) {
           const progress = THREE.MathUtils.clamp(
@@ -1760,14 +1756,10 @@ function SceneContent(props: BoardProps) {
           cashTransform.scale.setScalar(0.72 + arc * 0.28);
           cashTransform.updateMatrix();
           notes.setMatrixAt(index, cashTransform.matrix);
-          bands.setMatrixAt(index, cashTransform.matrix);
-          cashTransform.position.y += 0.066 * cashTransform.scale.y;
-          cashTransform.updateMatrix();
-          faces.setMatrixAt(index, cashTransform.matrix);
+          straps.setMatrixAt(index, cashTransform.matrix);
         }
         notes.instanceMatrix.needsUpdate = true;
-        faces.instanceMatrix.needsUpdate = true;
-        bands.instanceMatrix.needsUpdate = true;
+        straps.instanceMatrix.needsUpdate = true;
       };
       cashProgress.value = 0;
       updateCash();
@@ -2429,31 +2421,12 @@ function SceneContent(props: BoardProps) {
           <meshBasicMaterial color="#ffcf59" toneMapped={false} />
         </instancedMesh>
         <group ref={cashFlight} visible={false}>
-          <instancedMesh
-            ref={cashNotes}
-            args={[undefined, undefined, CASH_TRANSFER_BUNDLES]}
+          <CashBundles
+            notes={cashNotes}
+            straps={cashStraps}
+            capacity={CASH_TRANSFER_BUNDLES}
             frustumCulled={false}
-            castShadow
-          >
-            <boxGeometry args={[0.94, 0.12, 0.48]} />
-            <meshStandardMaterial color="#dae4bd" roughness={0.85} />
-          </instancedMesh>
-          <instancedMesh
-            ref={cashFaces}
-            args={[undefined, undefined, CASH_TRANSFER_BUNDLES]}
-            frustumCulled={false}
-          >
-            <boxGeometry args={[0.95, 0.012, 0.49]} />
-            <meshStandardMaterial map={cashTexture} roughness={0.9} />
-          </instancedMesh>
-          <instancedMesh
-            ref={cashBands}
-            args={[undefined, undefined, CASH_TRANSFER_BUNDLES]}
-            frustumCulled={false}
-          >
-            <boxGeometry args={[0.16, 0.145, 0.51]} />
-            <meshStandardMaterial roughness={0.7} />
-          </instancedMesh>
+          />
         </group>
         <FrameMonitor />
       </group>

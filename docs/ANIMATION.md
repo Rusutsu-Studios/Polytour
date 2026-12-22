@@ -163,7 +163,9 @@ only while that kind stands on the board.
 - **All sides:** every building has windows on four sides because the player can turn
   the board. The front door faces the default camera.
 - **Pawns:** one figurine per seat with its own hat. The hat always covers the
-  top of the head and leaves the face open to the camera.
+  top of the head and leaves the face open to the camera. `ui/PawnPortrait.tsx` draws
+  the same four hats as inline SVG for the HUD, the lobby and the end screen: change
+  a hat in both places.
 - **Limits:** `models.test.ts` keeps each model on its plot and under the height that
   the framing and the town's visibility tests assume, and bounds triangle counts.
   Small details use few segments: software rendering pays for every triangle.
@@ -195,7 +197,7 @@ streets have no trees in front of them, so what is built there stays visible.
   tallest building (0.68) stays under a die's top face. `town-layout.test.ts`
   projects every envelope through the camera against pawn spots, lot prints,
   the board road and the dice, and checks plots, trees and roads never overlap.
-- **Cost:** a developed four-player board takes 175 draw calls including the shadow
+- **Cost:** a developed four-player board takes 172 draw calls including the shadow
   pass, against 294 before its models were baked (see
   [PERFORMANCE.md](PERFORMANCE.md#baked-models---22-december-2026)). Ambient
   life keeps the match canvas rendering at 30 fps between game animations
@@ -263,8 +265,9 @@ Reduced motion keeps a
 static card and its instructions. Card art and prompts are documented in
 [CARD_ART.md](CARD_ART.md).
 
-Four capped banknote reserves and coin piles sit just outside the track. Repeated
-note faces, straps and coin details are instanced. Salary, rent, transfers,
+Four capped banknote reserves and coin piles sit just outside the track. Bundles
+of printed notes, their straps in the owner's colour and star-stamped coins are three
+instanced meshes; the HUD's coin icon carries the same star. Salary, rent, transfers,
 purchases, building, buyouts and sales animate a pooled bundle along the actual
 payer/recipient path, using the existing 200 ms money or 450 ms property budget.
 Cancelled timelines cannot hide a later effect. Static reserves follow view

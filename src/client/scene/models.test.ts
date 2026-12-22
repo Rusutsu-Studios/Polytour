@@ -9,11 +9,15 @@ import {
 } from "./board-layout.js";
 import type { Model } from "./ModelBatch.js";
 import {
+  coinGeometry,
   crownGeometry,
   HEAD_TOP,
   hatParts,
   lotModels,
+  NOTE_EDGE,
+  notesGeometry,
   pawnGeometry,
+  strapGeometry,
   TOWN_LEVELS,
   townModels,
 } from "./models.js";
@@ -113,6 +117,25 @@ describe("board models", () => {
       expect(pawn.getAttribute("color")).toBeDefined();
       expect(triangles(pawn)).toBeLessThan(2100);
     }
+  });
+
+  it("prints only the top of a bundle and wraps it in its strap", () => {
+    const notes = notesGeometry();
+    const uv = notes.getAttribute("uv");
+    const normal = notes.getAttribute("normal");
+    for (let vertex = 0; vertex < uv.count; vertex++)
+      if (normal.getY(vertex) > 0.9)
+        expect(uv.getY(vertex)).toBeGreaterThanOrEqual(NOTE_EDGE - 1e-6);
+      else expect(uv.getY(vertex)).toBeLessThanOrEqual(NOTE_EDGE + 1e-6);
+    const strap = strapGeometry();
+    notes.computeBoundingBox();
+    strap.computeBoundingBox();
+    for (const axis of ["y", "z"] as const)
+      expect(strap.boundingBox?.max[axis]).toBeGreaterThan(
+        notes.boundingBox?.max[axis] ?? Number.POSITIVE_INFINITY,
+      );
+    // Up to 24 coins lie on the table, each drawn again for its shadow.
+    expect(triangles(coinGeometry())).toBeLessThanOrEqual(110);
   });
 
   it("keeps tree crowns inside the radius the layout reserves", () => {

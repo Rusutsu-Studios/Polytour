@@ -108,21 +108,21 @@ unexplained; no speculative renderer workaround was added.
 
 ## Baked models - 22 December 2026
 
-The pawns, buildings, island and town rides are now baked into vertex-coloured
-geometries. The same developed four-player board at 1440 x 900, DPR 1, High graphics,
-with the shadow pass included, compared with `05dfdde`:
+The pawns, buildings, island, town rides and money piles are now baked into
+vertex-coloured geometries. The same developed four-player board at 1440 x 900, DPR 1,
+High graphics, with the shadow pass included, compared with `05dfdde`:
 
 | | Before | After |
 | --- | ---: | ---: |
-| Draw calls | 294 | 175 |
-| Submitted triangles | 56,738 | 81,128 |
-| Median frame, SwiftShader | 87.7 ms | 88.1 ms |
+| Draw calls | 294 | 172 |
+| Submitted triangles | 56,738 | 82,904 |
+| Median frame, SwiftShader | 92.3 ms | 95.4 ms |
 
-Frames were rendered back to back with a pixel readback, alternating both versions in
-fresh pages over five rounds. An earlier build of this change was about 10% slower than
-before in software. Removing a second lamp was not enough; fewer triangles and lot
-buildings that only cast shadows, as before, then brought it back level. These last two
-were changed together, so their separate shares are unknown. With the D3D11 GPU of the same desktop PC both versions took about 2-3 ms,
+Software rendering is about 5% slower: the median of 40 paired ratios is 1.047, with
+half of them between 1.021 and 1.075. Both versions stayed open in one browser and
+drew bursts of four frames in turn, each followed by a pixel readback. Fresh pages
+measured one after the other varied by more than this difference, so they cannot
+settle it. With the D3D11 GPU of the same desktop PC both versions took about 2-3 ms,
 too short to rank them. No older or integrated GPU was measured.
 
 ## Further work worth considering

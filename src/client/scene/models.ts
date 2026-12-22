@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Seat } from "../../shared/engine/index.js";
 import { bake, type Part } from "./bake.js";
-import type { Vec3 } from "./board-layout.js";
+import { STAR, type Vec3 } from "./board-layout.js";
 import type { Model } from "./ModelBatch.js";
 
 // The board's toys: buildings, pawns, plants and town rides. Every model stands
@@ -1015,6 +1015,89 @@ export function pawnGeometry(seat: Seat, color: string) {
 
 /** Highest point of the head, which every hat must cover. */
 export const HEAD_TOP = HEAD.y + HEAD.radius;
+
+// ── Money ─────────────────────────────────────────────────────────────────
+
+/** Share of the note texture's height taken by the strip of paper edges. */
+export const NOTE_EDGE = 0.2;
+
+/** Maps a box's top onto the printed note and its other faces onto paper edges. */
+function noteBox(width: number, height: number, depth: number) {
+  const geometry = box(width, height, depth);
+  const uv = geometry.getAttribute("uv");
+  // A box lists its faces as +x, -x, +y, -y, +z, -z, four corners each.
+  for (let corner = 0; corner < uv.count; corner++) {
+    const top = Math.floor(corner / 4) === 2;
+    const v = uv.getY(corner);
+    uv.setY(corner, top ? NOTE_EDGE + v * (1 - NOTE_EDGE) : v * NOTE_EDGE);
+  }
+  return geometry;
+}
+
+/** A bundle of notes that were not quite squared up; its texture is the note. */
+export function notesGeometry() {
+  return bake(
+    [
+      { y: -0.04, turn: 0.014, x: 0.004 },
+      { y: 0, turn: -0.02, x: -0.006 },
+      { y: 0.04, turn: 0.008, x: 0.003 },
+    ].map(
+      ({ y, turn, x }): Part => ({
+        geometry: noteBox(0.94, 0.038, 0.48),
+        position: [x, y, 0],
+        rotation: [0, turn, 0],
+      }),
+    ),
+    ["uv"],
+  );
+}
+
+/** The paper strap around a bundle, tinted with its owner's colour. */
+export function strapGeometry() {
+  return bake([
+    { geometry: box(0.17, 0.132, 0.505), color: "#ffffff" },
+    ...[-1, 1].map(
+      (side): Part => ({
+        geometry: box(0.018, 0.138, 0.511),
+        color: "#c4c4c4",
+        position: [side * 0.066, 0, 0],
+      }),
+    ),
+  ]);
+}
+
+/** A thick coin with a raised rim, stamped with a star. */
+export function coinGeometry() {
+  const star = new THREE.Shape(
+    STAR.map(([x, y]) => new THREE.Vector2(x * 0.066, y * 0.066)),
+  );
+  return bake([
+    {
+      geometry: lathe(
+        [
+          [0.112, -0.022],
+          [0.118, 0.014],
+          [0.108, 0.022],
+          [0.09, 0.022],
+        ],
+        14,
+      ),
+      color: GOLD,
+      fade: "#d8982c",
+    },
+    // The stamp is flat: it is a few pixels wide, so it needs no depth.
+    {
+      geometry: new THREE.CircleGeometry(0.092, 14).rotateX(-Math.PI / 2),
+      color: "#e9ab38",
+      position: [0, 0.018, 0],
+    },
+    {
+      geometry: new THREE.ShapeGeometry(star).rotateX(-Math.PI / 2),
+      color: "#ffe39a",
+      position: [0, 0.021, 0],
+    },
+  ]);
+}
 
 // ── Town life ─────────────────────────────────────────────────────────────
 

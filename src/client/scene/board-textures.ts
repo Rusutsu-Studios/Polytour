@@ -11,6 +11,7 @@ import {
   LOT_WIDTH,
   PRICE_BAND,
   ROAD_WIDTH,
+  STAR,
   START_BANK_PRINT,
   screenTop,
 } from "./board-layout.js";
@@ -1248,27 +1249,45 @@ export function markerTexture(
 }
 
 export function noteTexture() {
-  return canvasTexture(256, 128, (context) => {
-    context.fillStyle = "#b9d98f";
-    context.fillRect(0, 0, 256, 128);
-    context.strokeStyle = "#689056";
-    context.lineWidth = 7;
-    context.strokeRect(9, 9, 238, 110);
-    context.strokeStyle = "#8db470";
-    context.lineWidth = 3;
-    context.strokeRect(19, 19, 218, 90);
-    for (const x of [42, 214]) {
-      context.fillStyle = "#749955";
-      context.beginPath();
-      context.ellipse(x, 64, 18, 29, 0, 0, Math.PI * 2);
-      context.fill();
-      context.fillStyle = "#e4eec7";
-      context.fillRect(x - 6, 51, 12, 26);
-    }
-    context.fillStyle = "#91b66a";
+  return canvasTexture(512, 320, (context) => {
+    context.fillStyle = "#cfe5a4";
+    context.fillRect(0, 0, 512, 256);
+    context.fillStyle = "#6f9c55";
+    context.fillRect(12, 12, 488, 232);
+    context.fillStyle = "#b5d788";
     context.beginPath();
-    context.ellipse(128, 64, 39, 34, 0, 0, Math.PI * 2);
+    context.roundRect(26, 26, 460, 204, 22);
     context.fill();
+    // Fine waves, as on real banknotes.
+    context.strokeStyle = "#a0c673";
+    context.lineWidth = 4;
+    for (let line = 0; line < 6; line++) {
+      context.beginPath();
+      for (let x = 34; x <= 478; x += 12)
+        context.lineTo(x, 56 + line * 29 + Math.sin(x / 26 + line) * 8);
+      context.stroke();
+    }
+    // The strap covers the middle, so each half carries its own star.
+    for (const x of [122, 390]) {
+      context.fillStyle = "#f3f6da";
+      context.beginPath();
+      context.arc(x, 128, 66, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = "#5c8a48";
+      context.lineWidth = 7;
+      context.stroke();
+      context.fillStyle = "#4d7c40";
+      context.beginPath();
+      for (const [across, up] of STAR)
+        context.lineTo(x + across * 50, 128 - up * 50);
+      context.closePath();
+      context.fill();
+    }
+    // Below the note: the edges of a stack of paper, for a bundle's sides.
+    context.fillStyle = "#e9efcf";
+    context.fillRect(0, 256, 512, 64);
+    context.fillStyle = "#a9c08a";
+    for (const y of [268, 286, 304]) context.fillRect(0, y, 512, 6);
   });
 }
 
