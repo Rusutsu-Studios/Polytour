@@ -88,8 +88,10 @@ criterion is required for this prototype.
 1. Model in **Blender** (low-poly, stylized; bake AO into textures).
 2. Export glTF → `gltf-transform` (`meshopt` + `ktx2`/`etc1s` for textures, `uastc` for normal maps).
 3. `gltfjsx --types` to generate typed R3F components into `src/client/scene/models/`.
-4. Audio: author at 48 kHz, export `.webm` (Opus) + `.mp3` fallback; pack SFX into
-   sprites with `audiosprite`.
+4. Audio: `node tools/audio/build.ts` trims each original, brings them all to
+   -20 LUFS and exports 48 kHz `.webm` (Opus), one file per sound: 80 kbps for
+   music, streamed one piece at a time, 96 kbps for effects. The originals stay out
+   of the repository; `public/assets/audio/CREDITS.md` lists where each came from.
 5. Fonts: one display face + one UI face, self-hosted `woff2`, subset.
 
 ## Desktop first, other platforms later

@@ -108,7 +108,7 @@ results do not establish that the replacement layout passes.
 The supplied first-city and Tokyo building costs and 200 k resort price are
 implemented. Intermediate prices, rents, cards and festival behavior are still
 prototype rules; exact reference parity and balance need further playtesting.
-Accounts, matchmaking, rankings, audio and premium artwork remain planned.
+Accounts, matchmaking, rankings and premium artwork remain planned.
 The scene uses original procedural geometry and an accessible light board when
 WebGL is unavailable. Earlier mobile-emulation checks are historical evidence,
 not a requirement for the desktop redesign. A dedicated touch layout or phone

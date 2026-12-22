@@ -13,6 +13,7 @@ import type { RoomDebugState } from "../net/room-debug.js";
 import type { PingState } from "../net/use-cloudflare-ping.js";
 import { updateSettings, useSettings } from "../settings/store.js";
 import ActionButton from "./ActionButton.js";
+import AudioSettings from "./AudioSettings.js";
 import { fullMoney } from "./board-display.js";
 import GraphicsToggle from "./GraphicsToggle.js";
 import Icon from "./Icon.js";
@@ -411,11 +412,7 @@ export default function SettingsPanel({
               </p>
             </div>
           )}
-          {value === "audio" && (
-            <p className="pause-audio-soon">
-              {t("Bientôt disponible", "Coming soon")}
-            </p>
-          )}
+          {value === "audio" && <AudioSettings />}
           {value === "debug" && debugActive && (
             <div
               className="pause-debug"

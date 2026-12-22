@@ -1,0 +1,110 @@
+import { useId } from "react";
+import {
+  type AudioCredit,
+  BUILT_SOUNDS,
+  LICENSE_LINKS,
+  MUSIC,
+  SOUNDS,
+} from "../audio/catalogue.js";
+import { useLocale } from "../i18n.js";
+import { updateSettings, useSettings } from "../settings/store.js";
+
+const STEP = 0.05;
+
+function CreditList({ credits }: { credits: readonly AudioCredit[] }) {
+  const { t } = useLocale();
+  return (
+    <ul>
+      {credits.map(({ title, author, source }) => (
+        <li key={source + title}>
+          <a
+            href={source}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={t(`${title} (nouvel onglet)`, `${title} (new tab)`)}
+          >
+            {title}
+          </a>{" "}
+          - {author}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default function AudioSettings() {
+  const { t } = useLocale();
+  const { muted, musicVolume, soundVolume } = useSettings();
+  const id = useId();
+  const sliders = [
+    {
+      key: "musicVolume",
+      label: t("Musique", "Music"),
+      value: musicVolume,
+    },
+    {
+      key: "soundVolume",
+      label: t("Bruitages", "Sound effects"),
+      value: soundVolume,
+    },
+  ] as const;
+  return (
+    <div className="settings-audio">
+      <label className="pause-view-lock">
+        <input
+          type="checkbox"
+          checked={muted}
+          onChange={(event) => updateSettings({ muted: event.target.checked })}
+        />
+        {t("Couper le son", "Mute sound")}
+      </label>
+      {sliders.map(({ key, label, value }) => (
+        <div className="settings-volume" key={key}>
+          <label htmlFor={`${id}-${key}`}>{label}</label>
+          <input
+            id={`${id}-${key}`}
+            type="range"
+            className="pause-zoom-slider"
+            min={0}
+            max={1}
+            step={STEP}
+            value={value}
+            disabled={muted}
+            aria-valuetext={`${Math.round(value * 100)} %`}
+            onChange={(event) =>
+              updateSettings({ [key]: Number(event.target.value) })
+            }
+          />
+          <output htmlFor={`${id}-${key}`}>{Math.round(value * 100)} %</output>
+        </div>
+      ))}
+      <details className="settings-credits">
+        <summary>{t("Crédits audio", "Audio credits")}</summary>
+        <h3>{t("Musique", "Music")}</h3>
+        <p>
+          {t(
+            "Kevin MacLeod (incompetech.com), sous licence",
+            "Kevin MacLeod (incompetech.com), licensed under",
+          )}{" "}
+          <a href={LICENSE_LINKS["CC BY 4.0"]} target="_blank" rel="noreferrer">
+            Creative Commons: By Attribution 4.0
+          </a>
+          {t(
+            ". Morceaux adaptés : volume égalisé et fichiers recompressés.",
+            ". Pieces adapted: volume evened out and files compressed again.",
+          )}
+        </p>
+        <CreditList credits={Object.values(MUSIC)} />
+        <h3>{t("Bruitages", "Sound effects")}</h3>
+        <p>
+          {t("Domaine public", "Public domain")} (
+          <a href={LICENSE_LINKS["CC0 1.0"]} target="_blank" rel="noreferrer">
+            CC0 1.0
+          </a>
+          ).
+        </p>
+        <CreditList credits={BUILT_SOUNDS.map((sound) => SOUNDS[sound])} />
+      </details>
+    </div>
+  );
+}

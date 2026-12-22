@@ -281,15 +281,53 @@ only during automatic catch-up. UI transitions keep their normal durations.
 Consistency matters more than any single animation: reuse these presets from
 `client/director/easings.ts`, don't invent per-component curves.
 
-## Sound (half of the "feel")
+## Sound
 
-- Every animation has a sound; every sound has a small random pitch variation (±5%).
-- Layers: UI clicks, dice (roll + impacts), footsteps/ticks (rising pitch per tile),
-  coins (small/medium/huge variants), building thunks, stingers (double, monopoly
-  threat, landmark, bankrupt, victory), and a looping music bed that ducks under stingers.
-- Mix bus: master / music / SFX sliders, persisted in `localStorage`.
-- A future mobile adaptation must unlock the AudioContext on its first touch;
-  this is not a PC prototype gate.
+The game must feel alive without becoming a stream of noises: real, short,
+recognizable recordings, chosen by ear, and one main sound per action.
+
+`client/audio` registers as a presenter of the Director, like a dialog. It never
+delays the queue. `cues.ts` maps an event to its sound and to the moment of the
+animation it belongs to; `game-sounds.ts` decides whether it plays.
+
+| Event | Sound | Heard by |
+| --- | --- | --- |
+| `DiceRolled` | dice on the board, at first impact | everyone |
+| `PlayerMoved` | one soft wooden knock per tile, at least 280 ms apart, pitch climbing | everyone |
+| `PropertyBought`, `PropertySold` | till, banknote counter | everyone |
+| `RentPaid`, `SalaryPaid` | coins, slot machine (as the pawn reaches Start) | the player who earns it |
+| `SentToIsland` | splash | everyone |
+| World Tour departure | plane | everyone |
+| `ChampionshipChanged` with a host | whistle | everyone |
+| `TurnAdvanced` | desk bell | the screen whose turn begins |
+| `GameOver` | crowd | everyone |
+
+Construction is silent on purpose. Rent paid, taxes, Chance cards, buyouts and
+bankruptcy have no sound yet. The dice and the knocks are built; the others are
+mapped and wait for their recordings (`AWAITED` in `catalogue.ts`).
+
+Rules that keep it quiet:
+
+- One main sound at a time. The next one takes over after the current one has been
+  heard for 600 ms; only the latest one waits. Nothing interrupts the final crowd.
+- The same action within 1.5 s makes no second sound.
+- Knocks are about 13 dB below the dice and stop under any main sound.
+- Other players' actions play at 60% of the volume of one's own.
+- Nothing plays while the view catches up, and recovery cancels what was pending.
+
+Music: one piece in the lobby, a shuffled playlist of five in a match, 3 s
+crossfades between pieces and 2 s between scenes. It pauses when the tab is hidden
+or the sound is muted, and steps back behind the final crowd.
+
+Levels: every file is built at the same loudness, so `mix.ts` is the only place
+that decides what stands out. Volumes (music, effects) and the mute are saved with
+the other preferences. The audio code and files load after the first click or key,
+which browsers require before any sound anyway; muted, nothing is downloaded.
+
+To add or replace a sound: declare it with its source and licence in
+`catalogue.ts`, map it in `cues.ts`, give its cut in `tools/audio/build.ts`, then
+run `node tools/audio/build.ts <folder of originals> <id>`. Accept only licences
+that allow commercial use and redistribution.
 
 ## Performance rules for the scene
 

@@ -9,6 +9,10 @@ export type ClientSettings = {
   boardViewLocked: boolean;
   reducedMotion: "system" | "on" | "off";
   locale: "fr" | "en";
+  muted: boolean;
+  /** Slider positions from 0 to 1. */
+  musicVolume: number;
+  soundVolume: number;
 };
 
 export const SETTINGS_KEY = "polytour.settings.v1";
@@ -33,7 +37,16 @@ function defaults(): ClientSettings {
     boardViewLocked: false,
     reducedMotion: "system",
     locale: browserLocale(),
+    muted: false,
+    musicVolume: 0.5,
+    soundVolume: 0.7,
   };
+}
+
+function volume(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.min(1, Math.max(0, value))
+    : fallback;
 }
 
 function validate(value: unknown, fallback: ClientSettings): ClientSettings {
@@ -65,6 +78,9 @@ function validate(value: unknown, fallback: ClientSettings): ClientSettings {
       record.locale === "fr" || record.locale === "en"
         ? record.locale
         : fallback.locale,
+    muted: typeof record.muted === "boolean" ? record.muted : fallback.muted,
+    musicVolume: volume(record.musicVolume, fallback.musicVolume),
+    soundVolume: volume(record.soundVolume, fallback.soundVolume),
   };
 }
 
@@ -131,7 +147,10 @@ function apply(next: ClientSettings) {
     next.boardZoom === settings.boardZoom &&
     next.boardViewLocked === settings.boardViewLocked &&
     next.reducedMotion === settings.reducedMotion &&
-    next.locale === settings.locale
+    next.locale === settings.locale &&
+    next.muted === settings.muted &&
+    next.musicVolume === settings.musicVolume &&
+    next.soundVolume === settings.soundVolume
   )
     return;
   const previousMotion = getReducedMotion();

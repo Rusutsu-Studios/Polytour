@@ -549,12 +549,50 @@
   line-height: 1.45;
 }
 
-.pause-audio-soon {
-  margin: 36px 0;
+.settings-audio {
+  display: grid;
+  gap: 14px;
+}
+.settings-volume {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 14px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.settings-volume output {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.settings-credits {
+  margin-top: 10px;
   color: #47666c;
-  font-size: 17px;
-  font-weight: 650;
-  text-align: center;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.settings-credits summary {
+  width: fit-content;
+  color: #173b45;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.settings-credits h3 {
+  margin: 14px 0 4px;
+  color: #173b45;
+  font-size: 14px;
+}
+.settings-credits p {
+  margin: 0 0 6px;
+}
+.settings-credits ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.settings-credits a {
+  color: #1856a7;
 }
 
 .pause-debug dl {
@@ -854,7 +892,8 @@
   text-align: left;
 }
 
-.pause-dialog :is(button, select, input, .pause-tab-panel):focus-visible {
+.pause-dialog
+  :is(button, select, input, summary, a, .pause-tab-panel):focus-visible {
   outline: 3px solid #173b45;
   outline-offset: 4px;
 }

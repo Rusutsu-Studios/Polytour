@@ -29,7 +29,7 @@ The existing architecture specifies a Cloudflare Worker, one authoritative Durab
 - Cheap-end captured costs are 60,000 land, three 50,000 houses, and a 150,000 hotel; Tokyo costs are 400,000 land, three 200,000 houses, and a 500,000 hotel. Intermediate cities, rents, taxes, and card effects are provisional tuning, not an exact-parity claim.
 - New rooms limit an initial purchase to three houses. A hotel requires a later landing on an owned three-house city and a completed lap, unless the host explicitly enables direct hotels. Existing rooms keep their frozen earlier rule. Construction choices show the total cost or additional payment and the rent from the shared engine's candidate-state calculation.
 - No payments, paid dice, paid boosts, or account progression belong in the first match.
-- Production publication, durable user accounts, trading, audio, advanced physical dice, and cosmetic purchases are separate work.
+- Production publication, durable user accounts, trading, advanced physical dice, and cosmetic purchases are separate work.
 - New rolls require no external randomness service. Saved drand matches still honor their committed round, without silently changing their source mid-game.
 - Host settings remain a local draft until explicitly saved. A room cannot start with unsaved edits. The match toolbar counts down to the server-provided end time.
 - Room sliders support precise cash/salary entry; duration and decision time use discrete choices. Illustrated central decisions separate comparing an option from confirming it. Chance cards show their effect before event playback resumes; the server clock continues while the bounded reading moment is open.

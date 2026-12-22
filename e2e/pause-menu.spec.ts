@@ -617,8 +617,7 @@ test("settings tabs stay local, keyboard navigation and desktop layouts remain u
   ).toHaveCount(0);
   await page.getByRole("tab", { name: "Audio", exact: true }).click();
   const panel = page.getByRole("tabpanel");
-  await expect(panel).toContainText("Bientôt disponible");
-  await expect(panel.getByRole("slider")).toHaveCount(0);
+  await expect(panel.getByRole("slider")).toHaveCount(2);
   for (const viewport of DESKTOP_SIZES) {
     await page.setViewportSize(viewport);
     await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
