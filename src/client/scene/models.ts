@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import type { Seat } from "../../shared/engine/index.js";
 import { bake, type Part } from "./bake.js";
 import { STAR, type Vec3 } from "./board-layout.js";
+import { bungalow } from "./hotels/bungalow.js";
 import type { Model } from "./model.js";
 
 // The board's toys: buildings, pawns, plants and town rides. Every model stands
@@ -433,55 +434,6 @@ function landmark(): Model {
   return { body: bake(body), trim: bake(trim) };
 }
 
-/** The bungalow of a bought beach: a wooden deck under a wide thatch. */
-function beachHut(): Model {
-  return {
-    body: bake([
-      {
-        geometry: box(0.4, 0.028, 0.34),
-        color: PLANK,
-        fade: "#a97a48",
-        position: [0, 0.014, 0],
-      },
-      ...[-1, 1].flatMap((x) =>
-        [-1, 1].map(
-          (z): Part => ({
-            geometry: tube(0.01, 0.012, 0.15, 6),
-            color: "#a97a48",
-            position: [x * 0.165, 0.1, z * 0.135],
-          }),
-        ),
-      ),
-      block(0.26, 0.15, 0.2, 0.028),
-      ...panes({
-        width: 0.26,
-        depth: 0.2,
-        rows: [0.112],
-        front: [-0.26, 0.26],
-        side: [0],
-        pane: [0.052, 0.05],
-      }),
-      {
-        geometry: box(0.054, 0.095, 0.012),
-        color: WOOD,
-        position: [0, 0.075, 0.104],
-      },
-    ]),
-    trim: bake([
-      {
-        geometry: hipRoof(0.42, 0.085, 0.36, 0.56),
-        color: "#ffffff",
-        position: [0, 0.17, 0],
-      },
-      {
-        geometry: hipRoof(0.27, 0.085, 0.23, 0.16),
-        color: "#ececec",
-        position: [0, 0.243, 0],
-      },
-    ]),
-  };
-}
-
 export const LOT_MODELS = {
   claim: 32,
   house: 96,
@@ -496,7 +448,7 @@ export function lotModels(): Record<keyof typeof LOT_MODELS, Model> {
     house: smallHouse(),
     hotel: hotel(),
     landmark: landmark(),
-    hut: beachHut(),
+    hut: bungalow(),
   };
 }
 

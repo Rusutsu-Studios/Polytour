@@ -1,153 +1,226 @@
 import * as THREE from "three";
 import type { Part } from "../bake.js";
 import type { Model } from "../model.js";
-import { ball, block, GLASS, GOLD, hipRoof, panes, tube } from "../models.js";
+import { ball, box, GLASS, GOLD, tube } from "../models.js";
 import { facet, hotelModel, PLINTH_TOP } from "./plinth.js";
 
-const STEEL = "#dcebf6";
-const STEEL_SHADE = "#a9c6dc";
 const WHITE = "#fbfdff";
+const STEEL = "#cfe2f0";
+const WEB = "#b4d1e6";
+const WEB_SHADE = "#7fa9c8";
+const LAWN = "#86b35c";
+const PAVING = "#e6ddcb";
+const PAVING_SHADE = "#c2b69f";
+const BARK = "#6f4a3a";
+const BLOSSOM = "#f7b3c6";
+const BLOSSOM_SHADE = "#dd809f";
 
-/** Height of the shaft, and its radius from the foot (0) to the top (1). */
-const SHAFT = 0.53;
-const radius = (rise: number) => 0.04 + 0.1 * (1 - rise) ** 2.6;
+/** The foot is a tripod: how far its three ribs stand from the axis, by height. */
+const RIB = [
+  [PLINTH_TOP, 0.142],
+  [0.13, 0.104],
+  [0.215, 0.076],
+  [0.3, 0.056],
+  [0.41, 0.036],
+] as const;
+const THIRD = (Math.PI * 2) / 3;
 
-/** A tapering shaft: a triangle at the foot, turning round on its way up. */
-function shaft() {
-  const geometry = new THREE.CylinderGeometry(1, 1, SHAFT, 12, 6).translate(
-    0,
-    SHAFT / 2,
-    0,
-  );
-  const position = geometry.getAttribute("position");
-  const third = (Math.PI * 2) / 3;
-  for (let vertex = 0; vertex < position.count; vertex++) {
-    const [x, y, z] = [
-      position.getX(vertex),
-      position.getY(vertex),
-      position.getZ(vertex),
-    ];
-    const rise = y / SHAFT;
-    // How far the triangle's edge is from the middle, one corner toward +z.
-    const angle = Math.atan2(x, z) + Math.PI * 2;
-    const edge = 0.5 / Math.cos((angle % third) - third / 2);
-    const round = THREE.MathUtils.smoothstep(rise, 0, 0.6);
-    const reach = radius(rise) * THREE.MathUtils.lerp(edge, 1, round);
-    position.setXYZ(vertex, x * reach, y, z * reach);
-  }
-  return facet(geometry);
-}
-
-/** A straight bar between two points. */
-function bar(from: THREE.Vector3, to: THREE.Vector3, thickness: number): Part {
-  const along = to.clone().sub(from);
-  return {
-    geometry: tube(thickness * 0.8, thickness, along.length(), 6),
-    color: WHITE,
-    fade: STEEL_SHADE,
-    matrix: new THREE.Matrix4().compose(
-      from.clone().add(to).multiplyScalar(0.5),
-      new THREE.Quaternion().setFromUnitVectors(
-        new THREE.Vector3(0, 1, 0),
-        along.normalize(),
-      ),
-      new THREE.Vector3(1, 1, 1),
+/** A three-sided piece between two heights of the tripod, just inside its ribs. */
+function storey(from: number, to: number) {
+  const [low, high] = [RIB[from], RIB[to]];
+  const height = high[0] - low[0];
+  return facet(
+    new THREE.CylinderGeometry(high[1], low[1], height, 3, 1, true).translate(
+      0,
+      low[0] + height / 2,
+      0,
     ),
-  };
+  );
 }
 
-/** A round deck: a flared foot, a ring of glass and a roof; its band is trim. */
-function deck(y: number, r: number): { body: Part[]; band: Part } {
+/** A round wall without lids, for rings whose ends are hidden. */
+const ring = (top: number, bottom: number, height: number, segments = 12) =>
+  new THREE.CylinderGeometry(top, bottom, height, segments, 1, true);
+
+/** One rib of the tripod, bending up toward the shaft. */
+function rib(turn: number) {
+  const steps = RIB.length - 1;
+  const geometry = new THREE.CylinderGeometry(1, 1, 1, 5, steps, true);
+  const position = geometry.getAttribute("position");
+  for (let vertex = 0; vertex < position.count; vertex++) {
+    const step = Math.round((position.getY(vertex) + 0.5) * steps);
+    const [y, away] = RIB[step];
+    const thick = 0.0155 - step * 0.0015;
+    position.setXYZ(
+      vertex,
+      position.getX(vertex) * thick,
+      y,
+      position.getZ(vertex) * thick + away,
+    );
+  }
+  geometry.computeVertexNormals();
+  return geometry.rotateY(turn);
+}
+
+/**
+ * A round deck: a flared underside and a ring of glass below an owner's roof,
+ * which closes around a `neck`: a little less than what rises through it.
+ */
+function deck(
+  y: number,
+  r: number,
+  neck: number,
+): { body: Part[]; roof: Part[] } {
   return {
     body: [
       {
-        geometry: tube(r, r * 0.55, 0.026, 12),
-        color: STEEL,
-        fade: STEEL_SHADE,
-        position: [0, y - 0.013, 0],
-      },
-      {
-        geometry: tube(r * 0.96, r * 0.96, 0.018, 12),
-        color: GLASS,
-        position: [0, y + 0.009, 0],
-      },
-      {
-        geometry: tube(r * 0.5, r * 0.94, 0.016, 12),
+        geometry: ring(r, r * 0.5, 0.034),
         color: WHITE,
-        position: [0, y + 0.054, 0],
+        fade: WEB_SHADE,
+        position: [0, y - 0.017, 0],
+      },
+      {
+        geometry: ring(r * 0.95, r * 0.95, 0.022),
+        color: GLASS,
+        position: [0, y + 0.011, 0],
       },
     ],
-    band: {
-      geometry: tube(r * 1.06, r * 1.06, 0.028, 12),
-      color: "#ffffff",
-      position: [0, y + 0.032, 0],
-    },
+    roof: [
+      {
+        geometry: ring(r * 1.05, r * 1.05, 0.02),
+        color: "#ffffff",
+        position: [0, y + 0.032, 0],
+      },
+      {
+        geometry: ring(neck, r * 1.05, 0.02),
+        color: "#ffffff",
+        position: [0, y + 0.052, 0],
+      },
+    ],
   };
 }
 
-/** A pale broadcasting tower with two decks, between two low halls. */
+/** A cherry tree in bloom. */
+function cherry(x: number, z: number, scale: number): Part[] {
+  const at = PLINTH_TOP + 0.01;
+  return [
+    {
+      geometry: ring(0.009, 0.012, 0.05 * scale, 5),
+      color: BARK,
+      position: [x, at + 0.025 * scale, z],
+    },
+    ...[
+      [0, 0.075, 0, 0.042],
+      [0.03, 0.066, -0.022, 0.029],
+    ].map(
+      ([dx, y, dz, r]): Part => ({
+        geometry: new THREE.IcosahedronGeometry(r * scale, 0),
+        color: BLOSSOM,
+        fade: BLOSSOM_SHADE,
+        position: [x + dx * scale, at + y * scale, z + dz * scale],
+      }),
+    ),
+  ];
+}
+
+/** A gate's top beam, whose ends sweep up. */
+function sweptBeam(width: number, height: number, depth: number, lift: number) {
+  const beam = new THREE.BoxGeometry(width, height, depth, 4, 1, 1);
+  const position = beam.getAttribute("position");
+  for (let vertex = 0; vertex < position.count; vertex++) {
+    const along = (position.getX(vertex) / width) * 2;
+    position.setY(vertex, position.getY(vertex) + along * along * lift);
+  }
+  return facet(beam);
+}
+
+/** A shrine gate in the owner's colour: two posts under two beams. */
+function gate(x: number): Part[] {
+  const color = "#ffffff";
+  return [
+    ...[-0.065, 0.065].map(
+      (side): Part => ({
+        geometry: facet(ring(0.017, 0.019, 0.2, 4)).rotateY(Math.PI / 4),
+        color,
+        position: [x + side, PLINTH_TOP + 0.1, 0],
+      }),
+    ),
+    {
+      geometry: box(0.184, 0.02, 0.022),
+      color,
+      position: [x, PLINTH_TOP + 0.148, 0],
+    },
+    {
+      geometry: sweptBeam(0.21, 0.028, 0.04, 0.012),
+      color,
+      position: [x, PLINTH_TOP + 0.208, 0],
+    },
+  ];
+}
+
+/** A pale tower with two decks on a tripod, between a gate and cherry trees. */
 export function tokyo(): Model {
-  const hall = { x: 0.285, width: 0.19, height: 0.075, depth: 0.23 };
-  const lower = deck(0.41, 0.09);
-  const upper = deck(0.55, 0.066);
+  const gateX = 0.27;
+  const lower = deck(0.43, 0.08, 0.03);
+  const upper = deck(0.565, 0.058, 0.022);
   return hotelModel(
     [
-      ...[-1, 1].flatMap((side): Part[] => [
-        block(hall.width, hall.height, hall.depth, PLINTH_TOP, side * hall.x),
-        ...panes({
-          ...hall,
-          x: side * hall.x,
-          rows: [PLINTH_TOP + 0.036],
-          front: [0],
-          side: [0],
-          pane: [0.14, 0.036],
-        }),
-      ]),
       {
-        geometry: shaft(),
-        color: STEEL,
-        fade: STEEL_SHADE,
-        position: [0, PLINTH_TOP, 0],
+        geometry: box(0.2, 0.012, 0.24),
+        color: PAVING,
+        fade: PAVING_SHADE,
+        position: [gateX, PLINTH_TOP + 0.006, 0],
       },
-      // One brace leans on each corner of the foot.
-      ...[0, 1, 2].map((corner) => {
-        const angle = (corner * Math.PI * 2) / 3;
-        const at = (reach: number, y: number) =>
-          new THREE.Vector3(
-            Math.sin(angle) * reach,
-            y,
-            Math.cos(angle) * reach,
-          );
-        return bar(at(0.2, PLINTH_TOP), at(0.048, 0.35), 0.018);
-      }),
+      {
+        geometry: box(0.19, 0.012, 0.24),
+        color: LAWN,
+        position: [-0.27, PLINTH_TOP + 0.006, 0],
+      },
+      ...cherry(-0.33, -0.06, 1),
+      ...cherry(-0.215, -0.05, 1.1),
+      ...cherry(-0.26, 0.08, 0.9),
+      // Three storeys of pale steel between the ribs, tied by white beams.
+      ...[0, 1, 2].flatMap((floor): Part[] => [
+        { geometry: storey(floor, floor + 1), color: WEB, fade: WEB_SHADE },
+        {
+          geometry: facet(
+            tube(RIB[floor + 1][1] + 0.008, RIB[floor + 1][1] + 0.01, 0.018, 3),
+          ),
+          color: WHITE,
+          position: [0, RIB[floor + 1][0], 0],
+        },
+      ]),
+      ...[0, 1, 2].map(
+        (corner): Part => ({
+          geometry: rib(corner * THIRD),
+          color: WHITE,
+          fade: STEEL,
+        }),
+      ),
+      {
+        geometry: ring(0.034, 0.027, 0.3),
+        color: WHITE,
+        fade: WEB,
+        position: [0, 0.45, 0],
+      },
       ...lower.body,
       ...upper.body,
       {
-        geometry: tube(0.014, 0.02, 0.1, 8),
+        geometry: tube(0.014, 0.027, 0.09, 7),
         color: WHITE,
-        position: [0, 0.66, 0],
+        position: [0, 0.665, 0],
       },
       {
-        geometry: tube(0.009, 0.01, 0.07, 6),
+        geometry: ring(0.0095, 0.0105, 0.075, 6),
         color: STEEL,
         position: [0, 0.74, 0],
       },
       {
-        geometry: ball(0.015, 6),
+        geometry: ball(0.014, 5),
         color: GOLD,
-        position: [0, 0.775, 0],
+        position: [0, 0.776, 0],
       },
     ],
-    [
-      ...[-1, 1].map(
-        (side): Part => ({
-          geometry: hipRoof(hall.width + 0.03, 0.045, hall.depth + 0.04, 0.55),
-          color: "#ffffff",
-          position: [side * hall.x, PLINTH_TOP + hall.height, 0],
-        }),
-      ),
-      lower.band,
-      upper.band,
-    ],
+    [...gate(gateX), ...lower.roof, ...upper.roof],
   );
 }

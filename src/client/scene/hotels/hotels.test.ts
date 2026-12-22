@@ -4,10 +4,16 @@ import { getBoard } from "../../../shared/board/index.js";
 import { TILE_NAMES } from "../../ui/board-display.js";
 import type { Model } from "../model.js";
 import { block, box, tube } from "../models.js";
+import { BUNGALOW_LIMITS, bungalow } from "./bungalow.js";
 import { HOTEL_CITIES, type HotelCity, hotelCity } from "./cities.js";
 import { HOTEL_BATCH_SIZE, hotelBatch } from "./HotelBatch.js";
 import { HOTELS } from "./index.js";
-import { HOTEL_RULES, type HotelMeasure, measureHotel } from "./measure.js";
+import {
+  FRONTS,
+  HOTEL_RULES,
+  type HotelMeasure,
+  measureHotel,
+} from "./measure.js";
 import { drawModel, hotelView } from "./picture.js";
 import { hotelModel, PLINTH_TOP } from "./plinth.js";
 
@@ -64,6 +70,22 @@ describe("Hotels on the board", () => {
       0,
     );
     expect(triangles).toBeLessThanOrEqual(14_000);
+  });
+});
+
+describe("the bungalow of a bought beach", () => {
+  it("says who owns it, from either side of its parasol", () => {
+    const measure = measureHotel(bungalow());
+    for (const side of FRONTS) {
+      const { owner, framed } = measure.sides[side];
+      expect(owner, side).toBeGreaterThanOrEqual(BUNGALOW_LIMITS.owner);
+      expect(framed, side).toBe(true);
+    }
+    for (const rule of [
+      "paints owner parts in light shades",
+      "is closed on all four sides",
+    ] as const)
+      expect(HOTEL_RULES[rule](measure)).toBeNull();
   });
 });
 
