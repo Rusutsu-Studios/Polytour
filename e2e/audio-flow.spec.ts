@@ -98,6 +98,59 @@ test("waits for a first click, changes music with the match and remembers the mu
   expect(errors).toEqual([]);
 });
 
+test("resumes a piece where it was, however slowly it starts again", async ({
+  page,
+}) => {
+  await watchMusic(page);
+  // The first start is normal. The next ones take longer than the fade-in.
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    let starts = 0;
+    HTMLMediaElement.prototype.play = async function () {
+      if (this.src.includes("/assets/audio/")) starts += 1;
+      if (starts > 1) await new Promise((done) => setTimeout(done, 500));
+      return play.call(this);
+    };
+  });
+  const music = () =>
+    page.evaluate(() => {
+      const media = (window as unknown as AudioWindow).polytourMedia.find(
+        ({ src }) => src.includes("/assets/audio/"),
+      );
+      return media
+        ? { at: media.currentTime, paused: media.paused, volume: media.volume }
+        : { at: 0, paused: true, volume: 0 };
+    });
+  await page.goto("/");
+  await page.locator("#player-name").click();
+  await expect.poll(async () => (await music()).at).toBeGreaterThan(3);
+  const { volume } = await music();
+  expect(volume).toBeGreaterThan(0);
+
+  const mute = page.locator(".sound-toggle");
+  const hide = (hidden: boolean) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        value,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  for (const [stop, resume] of [
+    [() => mute.click(), () => mute.click()],
+    [() => hide(true), () => hide(false)],
+  ] as const) {
+    await stop();
+    await expect.poll(async () => (await music()).paused).toBe(true);
+    const { at } = await music();
+    await resume();
+    await expect
+      .poll(async () => (await music()).volume)
+      .toBeCloseTo(volume, 2);
+    expect((await music()).at).toBeGreaterThan(at);
+  }
+});
+
 test("sets both volumes and shows the music credits in the audio settings", async ({
   page,
 }, testInfo) => {

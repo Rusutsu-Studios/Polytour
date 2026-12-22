@@ -1,8 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { Seat } from "../../shared/engine/index.js";
 import { getSettings, subscribeSettings } from "../settings/store.js";
-
-const GESTURES = ["click", "keydown", "pointerup"] as const;
+import { GESTURES } from "./gestures.js";
 
 function wanted() {
   const { muted, musicVolume, soundVolume } = getSettings();

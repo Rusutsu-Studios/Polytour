@@ -5,64 +5,12 @@ import { getSettings, subscribeSettings } from "../settings/store.js";
 import { audioUrl, BUILT_SOUNDS, type SoundId } from "./catalogue.js";
 import { GameSounds } from "./game-sounds.js";
 import { AUDIO_TIMING, MIX, volumeGain } from "./mix.js";
-import { MusicPlayer, type MusicTrack } from "./music.js";
+import { MusicPlayer } from "./music.js";
+import { openTrack } from "./track.js";
 
 function after(delay: number, callback: () => void) {
   const timer = setTimeout(callback, delay);
   return () => clearTimeout(timer);
-}
-
-const RAMP_STEP = 40;
-
-/** Streams a piece instead of decoding minutes of audio into memory. */
-function openTrack(
-  id: Parameters<typeof audioUrl>[0],
-  onFailure: () => void,
-): MusicTrack {
-  const howl = new Howl({
-    src: [audioUrl(id)],
-    html5: true,
-    volume: 0,
-    onloaderror: onFailure,
-    // The browser still wants a gesture: Howler starts it at the next one.
-    onplayerror: () => howl.once("unlock", () => howl.play()),
-  });
-  let ramp: ReturnType<typeof setInterval> | undefined;
-  return {
-    play: () => {
-      if (!howl.playing()) howl.play();
-    },
-    pause: () => howl.pause(),
-    // Howler rounds its own fades to hundredths, which steps audibly at a low
-    // volume. This one keeps two overlapping pieces at a constant power.
-    fade: (gain, duration) => {
-      clearInterval(ramp);
-      const from = howl.volume();
-      const start = performance.now();
-      const move = () => {
-        const angle =
-          (Math.min(1, (performance.now() - start) / duration) * Math.PI) / 2;
-        howl.volume(
-          gain > from
-            ? from + (gain - from) * Math.sin(angle)
-            : gain + (from - gain) * Math.cos(angle),
-        );
-        if (angle >= Math.PI / 2) clearInterval(ramp);
-      };
-      ramp = setInterval(move, RAMP_STEP);
-    },
-    remaining: () => {
-      const length = howl.duration();
-      const position = howl.seek();
-      return howl.playing() && length > 0 && Number.isFinite(length)
-        ? (length - position) * 1000
-        : null;
-    },
-    unload: () => {
-      clearInterval(ramp);
-      howl.unload();
-    },
-  };
 }
 
 /**
@@ -112,10 +60,12 @@ export function startAudio(localSeats: () => readonly Seat[]) {
 
   const sync = () => {
     const { muted, musicVolume, soundVolume } = getSettings();
-    soundGain = muted ? 0 : volumeGain(soundVolume);
+    const audible = !muted && !document.hidden;
+    soundGain = audible ? volumeGain(soundVolume) : 0;
     if (soundGain > 0) loadEffects();
+    else sounds.cancel();
     music.setGain(MIX.music * volumeGain(musicVolume));
-    music.setActive(!muted && musicVolume > 0 && !document.hidden);
+    music.setActive(audible && musicVolume > 0);
   };
   const follow = () =>
     music.setScene(director.getSnapshot().viewState ? "game" : "lobby");

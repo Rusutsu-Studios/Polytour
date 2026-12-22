@@ -25,7 +25,7 @@ versions at scaffold time and record them in `package.json`; this doc records th
 | Styling | **Tailwind CSS v4** | Fast iteration on HUD/menus; design tokens as CSS vars. | CSS modules (fine, slower to iterate). |
 | Client state | **Zustand** | Tiny; works inside and outside React (Director and R3F `useFrame` read it without re-renders). | Redux Toolkit (more ceremony), Jotai (fine, but Zustand fits the two-store model better). |
 | Networking | **`partysocket`** client | Reconnecting WebSocket with backoff; made for DO-backed rooms. Use it with `maxEnqueuedMessages: 0`: its offline buffer would replay stale intents before `sync` (see PROTOCOL.md). | Hand-rolled reconnect logic. |
-| Audio | **Howler.js** | Audio sprites, pooling, mobile unlock quirks handled. | Raw Web Audio (more work), Tone.js (music-focused, overkill). |
+| Audio | **Howler.js** | Audio sprites, pooling, mobile unlock quirks handled. Sound effects only: the music streams through a bare media element (see ANIMATION.md, Sound). | Raw Web Audio (more work), Tone.js (music-focused, overkill). |
 | Tests | **Vitest 4** + **`@cloudflare/vitest-plugin`**, **fast-check**, **Playwright** | Engine unit + property tests, DO tests inside `workerd`, end-to-end multi-tab games. | Jest (not supported for Workers). |
 | Lint/format | **Biome** | One fast tool for lint + format. | ESLint + Prettier (slower, more config). |
 | Package manager | **pnpm** | Fast, strict. | npm/yarn. |

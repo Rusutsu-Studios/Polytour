@@ -342,10 +342,15 @@ Rules that keep it quiet:
 - Knocks are about 13 dB below the dice and stop under any main sound.
 - Other players' actions play at 60% of the volume of one's own.
 - Nothing plays while the view catches up, and recovery cancels what was pending.
+- Muting or hiding the tab stops the current sound and everything planned after it.
 
 Music: one piece in the lobby, a shuffled playlist of five in a match, 3 s
 crossfades between pieces and 2 s between scenes. It pauses when the tab is hidden
-or the sound is muted, and steps back behind the final crowd.
+or the sound is muted, resumes where it was, and steps back behind the final crowd.
+`track.ts` plays it through a bare media element and never seeks: Workers Static
+Assets ignore range requests, so Chromium can only seek a streamed piece to its
+start. The Vite dev server accepts them and hides the problem; check music changes
+on the production build.
 
 Levels: every file is built at the same loudness, so `mix.ts` is the only place
 that decides what stands out. Volumes (music, effects) and the mute are saved with
