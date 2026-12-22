@@ -48,6 +48,7 @@ import {
 import CardArt from "./CardArt.js";
 import CityIllustration from "./CityIllustration.js";
 import { cardName } from "./chance-display.js";
+import { buildShortfall } from "./decision-shortfall.js";
 import Icon from "./Icon.js";
 import "./DecisionPanel.css";
 
@@ -363,9 +364,9 @@ function confirmLabel(action: Action, state: PublicState): string {
         `Travel here · ${money(actionCost(state, action))}`,
       );
     case "Decline":
-      return settledSale(state)
-        ? t("Terminer les ventes", "Finish selling")
-        : t("Confirmer la faillite", "Confirm bankruptcy");
+      return state.pending?.kind === "sell" && !settledSale(state)
+        ? t("Confirmer la faillite", "Confirm bankruptcy")
+        : actionLabel(action, state);
     default:
       return actionLabel(action, state);
   }
@@ -441,8 +442,13 @@ export default function DecisionPanel({
     : destinations.length
       ? destinations
       : actions.filter((action) => action.type !== "Decline");
-  const fallbackChoice =
-    pending?.kind === "travel" && freeRoll
+  const decline = actions.find((action) => action.type === "Decline");
+  // Not even the next level fits the budget: passing is the only choice left,
+  // so it becomes the card's main action.
+  const shortfall = ownTurn ? buildShortfall(state) : null;
+  const fallbackChoice = shortfall
+    ? decline
+    : pending?.kind === "travel" && freeRoll
       ? freeRoll
       : (destinationChoice ?? choices[0]);
   const selectedAction =
@@ -456,7 +462,6 @@ export default function DecisionPanel({
         ? (actions.find((action) => actionKey(action) === selection.action) ??
           fallbackChoice)
         : fallbackChoice;
-  const decline = actions.find((action) => action.type === "Decline");
   const decisionTile =
     pending && "tile" in pending
       ? pending.tile
@@ -658,7 +663,15 @@ export default function DecisionPanel({
                   `Moving the championship costs ${money(ruleEconomy(economyRule(state.config)).championshipFee)}; renewing it is free. Each edition adds ×1 to the host city’s rent.`,
                 ),
               ]
-            : decisionCopy(pending?.kind ?? "roll");
+            : shortfall
+              ? [
+                  t("Travaux hors budget", "Building out of budget"),
+                  t(
+                    `Pas assez d’argent pour construire : il vous manque ${money(shortfall.missing)}.`,
+                    `Not enough cash to build: you are ${money(shortfall.missing)} short.`,
+                  ),
+                ]
+              : decisionCopy(pending?.kind ?? "roll");
   const bankruptcy =
     selectedAction?.type === "Decline" &&
     pending?.kind === "sell" &&
@@ -1269,7 +1282,11 @@ export default function DecisionPanel({
           </h2>
         )}
         {(bankruptcy || copy[1]) && (
-          <p id="decision-description">
+          <p
+            id="decision-description"
+            className={shortfall ? "decision-shortfall" : undefined}
+          >
+            {shortfall && <Icon name="lock" size={17} />}
             {bankruptcy
               ? t(
                   "Cette décision est définitive. Vos propriétés seront remises à la banque.",
@@ -1310,12 +1327,32 @@ export default function DecisionPanel({
                   ? resort
                     ? t("Plage", "Beach")
                     : levelName(selectedAction.level)
-                  : selectedAction
-                    ? actionLabel(selectedAction, state)
-                    : t("Votre choix", "Your choice")}
+                  : shortfall
+                    ? t(
+                        `Prochain niveau : ${levelName(shortfall.level)}`,
+                        `Next level: ${levelName(shortfall.level)}`,
+                      )
+                    : selectedAction
+                      ? actionLabel(selectedAction, state)
+                      : t("Votre choix", "Your choice")}
             </span>
             <dl className="decision-ledger">
-              {pending?.kind === "rent-card" ? (
+              {shortfall ? (
+                <>
+                  <div className="ledger-main">
+                    <dt>{t("Coût des travaux", "Building cost")}</dt>
+                    <dd>{money(shortfall.cost)}</dd>
+                  </div>
+                  <div>
+                    <dt>{t("Votre argent", "Your cash")}</dt>
+                    <dd>{money(shortfall.cash)}</dd>
+                  </div>
+                  <div className="ledger-balance" data-negative="true">
+                    <dt>{t("Il vous manque", "Short by")}</dt>
+                    <dd>{money(shortfall.missing)}</dd>
+                  </div>
+                </>
+              ) : pending?.kind === "rent-card" ? (
                 <>
                   <div>
                     <dt>
@@ -1351,6 +1388,7 @@ export default function DecisionPanel({
                 </div>
               )}
               {rent !== null &&
+                !shortfall &&
                 !bankruptcy &&
                 pending?.kind !== "rent-card" && (
                   <div>
@@ -1368,23 +1406,26 @@ export default function DecisionPanel({
                   <dd>+{money(salary)}</dd>
                 </div>
               )}
-              {construction && decisionTile !== undefined && !bankruptcy && (
-                <div className="ledger-buyout">
-                  <dt>{t("Rachat par un adversaire", "Opponent buyout")}</dt>
-                  <dd>
-                    {(() => {
-                      const price = buyoutPriceAt(
-                        state,
-                        decisionTile,
-                        selectedLevel,
-                      );
-                      return price === null
-                        ? t("Protégé", "Protected")
-                        : money(price);
-                    })()}
-                  </dd>
-                </div>
-              )}
+              {construction &&
+                !shortfall &&
+                decisionTile !== undefined &&
+                !bankruptcy && (
+                  <div className="ledger-buyout">
+                    <dt>{t("Rachat par un adversaire", "Opponent buyout")}</dt>
+                    <dd>
+                      {(() => {
+                        const price = buyoutPriceAt(
+                          state,
+                          decisionTile,
+                          selectedLevel,
+                        );
+                        return price === null
+                          ? t("Protégé", "Protected")
+                          : money(price);
+                      })()}
+                    </dd>
+                  </div>
+                )}
               {projectedCash !== null && !bankruptcy && (
                 <div
                   className="ledger-balance"
@@ -1633,7 +1674,7 @@ export default function DecisionPanel({
           ) : null}
         </div>
         <div className="decision-confirmation">
-          {decline && (
+          {decline && !shortfall && (
             <ActionButton
               type="button"
               className="button quiet"

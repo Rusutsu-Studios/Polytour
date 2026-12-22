@@ -523,6 +523,176 @@ test("cash shortages have their own explanation", async ({ page }) => {
   await expect(house).toBeDisabled();
 });
 
+/** The player stands on their own one-house city after a first full lap. */
+function buildDecision(state: PublicState): PublicState {
+  return {
+    ...state,
+    players: state.players.map((player) =>
+      player.seat === 0 ? { ...player, laps: 1 } : player,
+    ),
+    properties: state.properties.map((property) =>
+      property.tile === 1 ? { ...property, owner: 0, level: 1 } : property,
+    ),
+    pending: {
+      kind: "build",
+      seat: 0,
+      tile: 1,
+      maxLevel: 3,
+      deadline: Date.now() + 60_000,
+    },
+  };
+}
+
+for (const size of DESKTOP_SIZES.slice(0, 3)) {
+  test(`a building beyond the player's cash says so at ${size.width}×${size.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    const room = await decisionRoom(page, 30_000, buildDecision);
+    const dialog = page.locator('.decision-popup[data-kind="build"][open]');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator(".decision-popup-ribbon")).toHaveText(
+      "Travaux hors budget",
+    );
+    const reason = "Pas assez d’argent pour construire : il vous manque 20 k.";
+    await expect(dialog.locator(".decision-shortfall")).toHaveText(reason);
+    // The reason is announced with the city when the card takes the focus.
+    await expect(dialog).toHaveAccessibleDescription(reason);
+    await expect(dialog.locator("#decision-heading")).toBeFocused();
+    await expect(dialog.locator(".decision-preview-name")).toHaveText(
+      "Prochain niveau : 2 maisons",
+    );
+    await expect(dialog.locator(".decision-ledger dt")).toHaveText([
+      "Coût des travaux",
+      "Votre argent",
+      "Il vous manque",
+    ]);
+    await expect(dialog.locator(".decision-ledger dd")).toHaveText([
+      "50 k",
+      "30 k",
+      "20 k",
+    ]);
+    // Every level stays visible and locked; none of them can be confirmed.
+    await expect(dialog.locator(".construction-choice")).toHaveCount(3);
+    await expect(
+      dialog.locator('.construction-choice[data-locked="true"]'),
+    ).toHaveCount(3);
+    await dialog.locator(".construction-choice").first().focus();
+    await page.keyboard.press("Enter");
+    const hint = page.getByRole("tooltip");
+    await expect(hint).toContainText("Pas assez d’argent");
+    await page.keyboard.press("Escape");
+    await expect(hint).not.toBeVisible();
+    expect(room.intents).toEqual([]);
+    const buttons = dialog.locator(".decision-confirmation button");
+    await expect(buttons).toHaveCount(1);
+    const pass = dialog.getByRole("button", { name: "Passer", exact: true });
+    await expect(pass).toBeEnabled();
+    await expect(pass).toHaveClass(/primary/);
+    for (const part of [dialog, dialog.locator(".decision-popup-ribbon")]) {
+      const box = await part.boundingBox();
+      expect(box?.x).toBeGreaterThanOrEqual(0);
+      expect(box?.y).toBeGreaterThanOrEqual(0);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(size.width);
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(
+        size.height,
+      );
+    }
+    // Everything fits without scrolling inside the card.
+    expect(
+      await dialog
+        .locator(".decision-popup-inner")
+        .evaluate((element) => element.scrollHeight - element.clientHeight),
+    ).toBeLessThanOrEqual(0);
+    await expect(pass).toBeInViewport({ ratio: 1 });
+
+    await page.keyboard.press("Escape");
+    const dock = page.getByRole("button", { name: /Reprendre le choix/ });
+    await expect(dock).toBeFocused();
+    await expect(dock).toContainText("Travaux hors budget");
+    await dock.press("Enter");
+    await expect(dialog.locator("#decision-heading")).toBeFocused();
+    await page.screenshot({
+      path: `.local/verification/build-shortfall-${size.width}.png`,
+    });
+
+    await pass.click();
+    expect(room.intents).toHaveLength(1);
+    expect(JSON.parse(room.intents[0]).action).toEqual({ type: "Decline" });
+  });
+}
+
+test("an affordable building level keeps the usual card", async ({ page }) => {
+  const room = await decisionRoom(page, 50_000, buildDecision);
+  const dialog = page.locator('.decision-popup[data-kind="build"][open]');
+  await expect(dialog.locator(".decision-popup-ribbon")).toHaveText(
+    "Construire",
+  );
+  await expect(dialog.locator(".decision-shortfall")).toHaveCount(0);
+  await expect(dialog).toHaveAccessibleDescription("");
+  await expect(dialog.locator(".decision-preview-name")).toHaveText(
+    "2 maisons",
+  );
+  await expect(dialog.locator(".decision-ledger dt")).toHaveText([
+    "Coût des travaux",
+    "Nouveau loyer",
+    "Rachat par un adversaire",
+    "Argent restant",
+  ]);
+  await expect(
+    dialog.locator('.construction-choice[data-locked="true"]'),
+  ).toHaveCount(2);
+  await expect(dialog.locator(".decision-confirmation button")).toHaveText([
+    "Passer",
+    "Construire · 50 k",
+  ]);
+  await page.screenshot({ path: ".local/verification/build-affordable.png" });
+  await dialog.locator(".decision-confirm").click();
+  expect(room.intents).toHaveLength(1);
+  expect(JSON.parse(room.intents[0]).action).toEqual({
+    type: "Build",
+    level: 2,
+  });
+});
+
+test("someone watching a building out of budget sees whose turn it is", async ({
+  page,
+}) => {
+  const room = await decisionRoom(page, 30_000, (state) => ({
+    ...buildDecision(state),
+    players: state.players.map((player) => ({
+      ...player,
+      cash: 30_000,
+      laps: 1,
+    })),
+  }));
+  room.send([
+    { type: "DecisionClosed" },
+    { type: "PropertyBought", seat: 1, tile: 9, level: 1, amount: 0 },
+    {
+      type: "TurnAdvanced",
+      activeSeat: 1,
+      round: 1,
+      roundSeatsRemaining: [1],
+    },
+    {
+      type: "DecisionOpened",
+      pending: {
+        kind: "build",
+        seat: 1,
+        tile: 9,
+        maxLevel: 3,
+        deadline: Date.now() + 60_000,
+      },
+    },
+  ]);
+  await expect(
+    page.getByRole("status").filter({ hasText: /^Atlas joue$/ }),
+  ).toHaveCount(1);
+  await expect(page.locator(".decision-popup")).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("hors budget");
+});
+
 for (const size of [
   { width: 1280, height: 720 },
   { width: 1440, height: 900 },
