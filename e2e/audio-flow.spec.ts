@@ -1,9 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
   audioUrl,
-  BUILT_SOUNDS,
   MUSIC,
   type MusicId,
+  SOUND_IDS,
   SOUNDS,
 } from "../src/client/audio/catalogue.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
@@ -40,7 +40,7 @@ async function watchMusic(page: Page) {
 }
 
 test("serves every audio file the game can play", async ({ request }) => {
-  for (const id of [...(Object.keys(MUSIC) as MusicId[]), ...BUILT_SOUNDS]) {
+  for (const id of [...(Object.keys(MUSIC) as MusicId[]), ...SOUND_IDS]) {
     const response = await request.get(audioUrl(id));
     expect(response.status(), id).toBe(200);
     expect(response.headers()["content-type"], id).toMatch(/webm/);
@@ -175,7 +175,7 @@ test("sets both volumes and shows the music credits in the audio settings", asyn
   ).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/");
   for (const { title } of [
     ...Object.values(MUSIC),
-    ...BUILT_SOUNDS.map((sound) => SOUNDS[sound]),
+    ...SOUND_IDS.map((sound) => SOUNDS[sound]),
   ])
     await expect(panel).toContainText(title);
   for (const viewport of DESKTOP_SIZES.slice(0, 3)) {

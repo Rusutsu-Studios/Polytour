@@ -75,15 +75,7 @@ export const SOUNDS = {
 } as const satisfies Record<string, AudioCredit>;
 export type SoundId = keyof typeof SOUNDS;
 
-/**
- * Chosen and mapped to their action, but not built yet: the originals still
- * have to be downloaded by hand. Build one, then take it off this list.
- */
-const AWAITED: readonly SoundId[] = ["island", "travel"];
-/** The sounds that have a file: what the game loads and credits. */
-export const BUILT_SOUNDS = (Object.keys(SOUNDS) as SoundId[]).filter(
-  (sound) => !AWAITED.includes(sound),
-);
+export const SOUND_IDS = Object.keys(SOUNDS) as SoundId[];
 
 export const audioUrl = (id: MusicId | SoundId) =>
   `/assets/audio/${id in MUSIC ? "music-" : ""}${id}.webm`;

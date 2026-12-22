@@ -2,7 +2,7 @@ import { Howl, Howler } from "howler";
 import type { Seat } from "../../shared/engine/index.js";
 import { director } from "../director/director.js";
 import { getSettings, subscribeSettings } from "../settings/store.js";
-import { audioUrl, BUILT_SOUNDS, type SoundId } from "./catalogue.js";
+import { audioUrl, SOUND_IDS, type SoundId } from "./catalogue.js";
 import { GameSounds } from "./game-sounds.js";
 import { AUDIO_TIMING, MIX, volumeGain } from "./mix.js";
 import { MusicPlayer } from "./music.js";
@@ -21,7 +21,7 @@ export function startAudio(localSeats: () => readonly Seat[]) {
   const effects = new Map<SoundId, Howl>();
   const loadEffects = () => {
     if (effects.size) return;
-    for (const sound of BUILT_SOUNDS)
+    for (const sound of SOUND_IDS)
       effects.set(sound, new Howl({ src: [audioUrl(sound)] }));
   };
   const music = new MusicPlayer({

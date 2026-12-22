@@ -35,6 +35,8 @@ Public domain dedication (CC0): no credit is required, these are given anyway.
 | `sell.webm` | [banknote-counter.wav](https://freesound.org/people/madvedj/sounds/178097/) | madvedj | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `rent.webm` | [Coins](https://freesound.org/people/Mateusz_Chenc/sounds/512216/) | Mateusz_Chenc | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `salary.webm` | [slot machine payout.wav](https://freesound.org/people/jack126guy/sounds/361346/) | jack126guy | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `island.webm` | [Splash, Big #1](https://bigsoundbank.com/splash-big-1-s1519.html) | Joseph Sardin | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `travel.webm` | [Airplane, Pass #5](https://bigsoundbank.com/airplane-pass-5-s3008.html) | Dj Lio | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `championship.webm` | [metal whistle.wav](https://freesound.org/people/strongbot/sounds/568995/) | strongbot | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `turn.webm` | [Service Bell ringing (Angry)](https://freesound.org/people/EpicWizard/sounds/325193/) | EpicWizard | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `victory.webm` | [cheering and clapping crowd 1](https://freesound.org/people/AlaskaRobotics/sounds/221568/) | AlaskaRobotics | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

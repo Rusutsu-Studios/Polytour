@@ -1,9 +1,9 @@
 import { useId } from "react";
 import {
   type AudioCredit,
-  BUILT_SOUNDS,
   LICENSE_LINKS,
   MUSIC,
+  SOUND_IDS,
   SOUNDS,
 } from "../audio/catalogue.js";
 import { useLocale } from "../i18n.js";
@@ -107,7 +107,7 @@ export default function AudioSettings() {
           </a>
           ).
         </p>
-        <CreditList credits={BUILT_SOUNDS.map((sound) => SOUNDS[sound])} />
+        <CreditList credits={SOUND_IDS.map((sound) => SOUNDS[sound])} />
       </details>
     </>
   );

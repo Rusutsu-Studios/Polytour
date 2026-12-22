@@ -14,10 +14,10 @@ import { chromium, type Page } from "@playwright/test";
 import {
   type AudioCredit,
   audioUrl,
-  BUILT_SOUNDS,
   LICENSE_LINKS,
   MUSIC,
   type MusicId,
+  SOUND_IDS,
   SOUNDS,
   type SoundId,
 } from "../../src/client/audio/catalogue.ts";
@@ -54,7 +54,7 @@ const CUTS: Record<MusicId | SoundId, Cut> = {
   sell: { duration: 1.4, fadeOut: 0.25 },
   rent: {},
   salary: { duration: 1.8, fadeOut: 0.5 },
-  island: { duration: 1.2, fadeOut: 0.3 },
+  island: { start: 0.14, duration: 1.06, fadeOut: 0.3 },
   travel: { start: 4, duration: 1.8, fadeIn: 0.15, fadeOut: 0.6 },
   // The first of eight whistles.
   championship: { start: 0.77, duration: 0.6, fadeOut: 0.1 },
@@ -180,7 +180,7 @@ ${table(MUSIC)}
 
 Public domain dedication (CC0): no credit is required, these are given anyway.
 
-${table(Object.fromEntries(BUILT_SOUNDS.map((id) => [id, SOUNDS[id]])))}
+${table(Object.fromEntries(SOUND_IDS.map((id) => [id, SOUNDS[id]])))}
 `,
 );
 if (missing.length)
