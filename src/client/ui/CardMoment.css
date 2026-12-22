@@ -102,7 +102,12 @@
   display: grid;
   place-items: center;
   background: #dfe9e4;
-  color: #47666c;
+}
+/* The block stands low in its picture; bring it to the middle. */
+.tax-illustration img {
+  width: 116%;
+  height: auto;
+  translate: 0 -8%;
 }
 @media (max-height: 760px) {
   .chance-card header {

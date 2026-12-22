@@ -266,6 +266,11 @@ gives the cost and rent of every building level, with the current one marked. A
 city's festival or monopoly bonus adds its own column. Resorts list their
 rent by how many resorts the owner holds. Every figure comes from the shared
 engine (`propertyRentAt`, `rentBoost`, `buyoutPrice`), never from UI arithmetic.
+A space nobody can buy (`SpaceCard.tsx`) shows its picture from the board, one
+line and two or three large figures instead of a paragraph: the championship adds
+its ladder of multipliers with the current one lit, Taxes the amount this player
+would pay now (`taxDue`), and a Chance space how many good and bad cards the
+full deck holds. Add a figure or a picture there before adding a sentence.
 Every space opens at the same size. The card describes only the clicked space;
 close it and select another space on the board to inspect that space.
 Escape, the close button or a backdrop click closes it.

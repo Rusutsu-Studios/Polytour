@@ -19,6 +19,7 @@ import CardArt from "./CardArt.js";
 import { type CardDraw, describeCard } from "./chance-display.js";
 import Icon from "./Icon.js";
 import PurchaseNotice, { BankruptcyNotice, DoublesNotice } from "./Notice.js";
+import taxPicture from "./space/tax.webp";
 import "./CardMoment.css";
 
 type TaxPayment = Extract<GameEvent, { type: "MoneyTransferred" }>;
@@ -243,7 +244,7 @@ export default function CardMoment({
             />
           ) : (
             <div className="chance-art tax-illustration" aria-hidden="true">
-              <Icon name="bank" size={80} />
+              <img src={taxPicture} alt="" />
             </div>
           )}
           <p id="chance-description" className="chance-impact">

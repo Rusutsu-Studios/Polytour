@@ -4,13 +4,11 @@ import { createPortal } from "react-dom";
 import {
   type BuildLevel,
   CHANCE_AMOUNTS,
-  ECONOMY,
   getBoard,
   getTileBaseRent,
   getTileBuildCost,
   getTileLandPrice,
   ruleEconomy,
-  startLandingSalary,
 } from "../../shared/board/index.js";
 import {
   boardRule,
@@ -27,7 +25,6 @@ import {
   resortCount,
   resortFestivals,
   type Seat,
-  worldTourRule,
 } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
 import { translate as t, useLocale } from "../i18n.js";
@@ -43,6 +40,7 @@ import {
 } from "./board-display.js";
 import CityIllustration from "./CityIllustration.js";
 import Icon from "./Icon.js";
+import SpaceCard from "./SpaceCard.js";
 import "./CityCard.css";
 
 const LEVELS: readonly BuildLevel[] = [0, 1, 2, 3, 4, 5];
@@ -98,7 +96,7 @@ export default function CityCard({
       ? t("Ville", "City")
       : tile.kind === "resort"
         ? t("Plage", "Beach")
-        : t("Case spéciale", "Special space");
+        : null;
 
   return createPortal(
     // biome-ignore lint/a11y/useKeyWithClickEvents: the backdrop click is a mouse shortcut; Escape and the close button cover the keyboard.
@@ -138,7 +136,7 @@ export default function CityCard({
               </span>
               {t(`Case ${index + 1} / 32`, `Space ${index + 1} / 32`)}
             </span>
-            <span className="city-card-kind-name">{kind}</span>
+            {kind && <span className="city-card-kind-name">{kind}</span>}
           </div>
           <button
             type="button"
@@ -203,7 +201,7 @@ export default function CityCard({
             )}
           </div>
         ) : (
-          <SpaceRule state={state} index={index} />
+          <SpaceCard state={state} seat={seat} index={index} />
         )}
       </motion.section>
     </dialog>,
@@ -509,96 +507,6 @@ function ResortDeed({
               "Beaches have no buildings, Festival or buyout. Rent depends on the owner’s beach count.",
             )}
       </p>
-    </div>
-  );
-}
-
-function SpaceRule({ state, index }: { state: PublicState; index: number }) {
-  const host = state.championshipHost;
-  const rules = ruleEconomy(economyRule(state.config));
-  const text = (() => {
-    switch (getBoard(state.config)[index].kind) {
-      case "start":
-        if (state.config.startLandingBonus !== true)
-          return t(
-            `Recevez ${money(state.config.startSalary)} en passant par le départ.`,
-            `Receive ${money(state.config.startSalary)} when passing Start.`,
-          );
-        return state.config.startExtraRoll === true
-          ? t(
-              `Recevez ${money(state.config.startSalary)} en passant par le départ. Si vous vous y arrêtez, recevez ${money(startLandingSalary(state.config.startSalary))} et rejouez.`,
-              `Receive ${money(state.config.startSalary)} when passing Start. Land on it to receive ${money(startLandingSalary(state.config.startSalary))} and roll again.`,
-            )
-          : t(
-              `Recevez ${money(state.config.startSalary)} en passant par le départ, et ${money(startLandingSalary(state.config.startSalary))} en vous y arrêtant.`,
-              `Receive ${money(state.config.startSalary)} when passing Start, and ${money(startLandingSalary(state.config.startSalary))} for landing on it.`,
-            );
-      case "island":
-        return state.config.escapeCard === true
-          ? t(
-              `Faites un double, utilisez votre carte d’évasion ou payez ${money(rules.islandReleaseFee)} pour repartir. Vous êtes libéré après ${rules.islandMaxFailedEscapes} lancers ratés.`,
-              `Roll doubles, use your escape card or pay ${money(rules.islandReleaseFee)} to leave. You are released after ${rules.islandMaxFailedEscapes} failed rolls.`,
-            )
-          : t(
-              `Un double ou le paiement de ${money(rules.islandReleaseFee)} vous permet de repartir. Vous êtes libéré après ${rules.islandMaxFailedEscapes} lancers ratés.`,
-              `Roll doubles or pay ${money(rules.islandReleaseFee)} to leave. You are released after ${rules.islandMaxFailedEscapes} failed rolls.`,
-            );
-      case "championship":
-        return rules.championshipFee > 0
-          ? t(
-              `Organisez le championnat dans une de vos villes : ${money(rules.championshipFee)} pour le déplacer, gratuit pour le renouveler. Chaque édition augmente son multiplicateur, jusqu’à ×${rules.maxHostMultiplier}.`,
-              `Host the Championship in one of your cities: ${money(rules.championshipFee)} to move it, free to renew. Each edition increases its multiplier, up to ×${rules.maxHostMultiplier}.`,
-            )
-          : t(
-              `Organisez gratuitement le championnat dans une de vos villes éligibles pour multiplier son loyer jusqu’à ×${rules.maxHostMultiplier}.`,
-              `Host the Championship for free in an eligible city to multiply its rent up to ×${rules.maxHostMultiplier}.`,
-            );
-      case "world-tour":
-        if (!rules.travelToFreeProperties)
-          return t(
-            `Au prochain tour, voyagez pour ${money(ECONOMY.worldTourFee)} vers une case libre, une de vos propriétés ou le départ, ou lancez les dés gratuitement.`,
-            `On your next turn, travel for ${money(ECONOMY.worldTourFee)} to an unowned space, one of your properties or Start, or roll for free.`,
-          );
-        return worldTourRule(state.config) === "free-and-own"
-          ? t(
-              `Au prochain tour, voyagez pour ${money(ECONOMY.worldTourFee)} vers une propriété libre ou l’une des vôtres. Vous pouvez aussi lancer les dés gratuitement.`,
-              `On your next turn, travel for ${money(ECONOMY.worldTourFee)} to an unowned property or one of your own. You may also roll for free.`,
-            )
-          : t(
-              `Au prochain tour, voyagez pour ${money(ECONOMY.worldTourFee)} vers une propriété libre, ou vers vos propriétés si aucune n’est libre. Vous pouvez aussi lancer les dés gratuitement.`,
-              `On your next turn, travel for ${money(ECONOMY.worldTourFee)} to an unowned property, or one of your properties when none is free. You may also roll for free.`,
-            );
-      case "chance":
-        return t(
-          "Piochez une carte. Fortune, voyage ou surprise au programme.",
-          "Draw a card and follow its instructions.",
-        );
-      default:
-        return t(
-          `La taxe représente ${ECONOMY.taxPercent} % du montant investi dans vos propriétés${rules.minimumTax > 0 ? `, avec un minimum de ${money(rules.minimumTax)}` : ""}.`,
-          `Tax is ${ECONOMY.taxPercent}% of the amount invested in your properties${rules.minimumTax > 0 ? `, with a ${money(rules.minimumTax)} minimum` : ""}.`,
-        );
-    }
-  })();
-  return (
-    <div className="city-card-rule">
-      <span
-        className="city-card-rule-icon"
-        style={{ backgroundColor: tileColor(index, state.config) }}
-        aria-hidden="true"
-      >
-        {TILE_ICONS[getBoard(state.config)[index].kind]}
-      </span>
-      <p className="tile-rule">{text}</p>
-      {getBoard(state.config)[index].kind === "championship" && host && (
-        <p className="city-card-boost" data-source="championship">
-          <span aria-hidden="true">★</span>
-          {t(
-            `En ce moment : ${tileName(host.tile, state.config)} · loyer ×${host.multiplier}`,
-            `Now hosting: ${tileName(host.tile, state.config)} · rent ×${host.multiplier}`,
-          )}
-        </p>
-      )}
     </div>
   );
 }

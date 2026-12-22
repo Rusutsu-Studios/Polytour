@@ -43,6 +43,7 @@ import {
   rentBoost,
   rentCardPayment,
   resortCount,
+  taxDue,
   toPublic,
   travelSalary,
   worldTourTargets,
@@ -2260,6 +2261,8 @@ describe("rounding and simultaneous win edges", () => {
     let state = newGame(4, { ...CONFIG, boardRule: "country" });
     const seat = state.activeSeat;
     state = grant(grant(state, 1, seat, 3), 31, seat, 4);
+    // The space's card announces the same amount before anyone lands on it.
+    expect(taxDue(state, seat)).toBe(171_000);
     const taxed = land(state, 30).state;
     expect(getPlayer(taxed, seat).cash).toBe(1_829_000);
   });

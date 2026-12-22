@@ -37,6 +37,10 @@
 - The championship is easier to spot and nicer to look at: a small golden cup with the
   rent multiplier stands behind its city. The top of the screen always names the host
   city, and a click opens its card. A short message says when it starts, moves or ends.
+- Click the Championship, World Tour, Island, Start, Taxes or a Chance space: its card now
+  shows a large picture and the few figures that matter instead of a paragraph. The
+  Championship shows how high its multiplier has climbed, and Taxes what you would pay
+  right now.
 - In new rooms, a Power Cut lasts one lap instead of three.
 - A country owned by one player is now called a monopoly everywhere, and every city's
   card says that it doubles the rent.

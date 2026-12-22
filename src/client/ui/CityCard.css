@@ -279,33 +279,6 @@
   line-height: 1.5;
   color: #557370;
 }
-.city-card-rule {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  max-width: 520px;
-  margin: auto;
-  text-align: center;
-}
-.city-card-rule-icon {
-  width: 74px;
-  height: 74px;
-  display: grid;
-  place-items: center;
-  border-radius: 18px;
-  font-size: 40px;
-  color: #183e45;
-}
-.city-card-rule .tile-rule {
-  margin: 0;
-  font-size: 18px;
-  line-height: 1.5;
-  color: #2f5359;
-}
-.city-card-rule .city-card-boost {
-  margin: 0;
-}
-
 @media (max-width: 760px) {
   .city-card-dialog {
     width: calc(100vw - 24px);

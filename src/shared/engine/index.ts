@@ -47,6 +47,7 @@ export {
   rentCardPayment,
   resortCount,
   resortFestivals,
+  taxDue,
   toPublic,
   travelSalary,
   worldTourRule,

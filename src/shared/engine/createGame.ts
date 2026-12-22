@@ -223,6 +223,17 @@ export function propertyInvestedValue(
   if (tile && isResortTile(tile)) return ECONOMY.resortPrice;
   return 0;
 }
+/** What landing on Taxes costs this player right now. */
+export function taxDue(state: PublicState, seat: Seat): number {
+  const invested = getPlayer(state, seat).properties.reduce(
+    (sum, tile) => sum + propertyInvestedValue(state, tile),
+    0,
+  );
+  return Math.max(
+    rules(state).minimumTax,
+    Math.ceil((invested * ECONOMY.taxPercent) / 100),
+  );
+}
 export function netWorth(state: PublicState, seat: Seat | PlayerState): number {
   const player = typeof seat === "number" ? getPlayer(state, seat) : seat;
   return (
@@ -1472,17 +1483,7 @@ function resolver(
           kind: "payment",
           from: seat,
           to: null,
-          amount: Math.max(
-            rules(state).minimumTax,
-            Math.ceil(
-              (player.properties.reduce(
-                (sum, index) => sum + propertyInvestedValue(state, index),
-                0,
-              ) *
-                ECONOMY.taxPercent) /
-                100,
-            ),
-          ),
+          amount: taxDue(state, seat),
           reason: "Tax",
         });
         break;

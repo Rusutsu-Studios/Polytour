@@ -395,17 +395,56 @@ for (const scenario of [
     }
     await page.keyboard.press("Escape");
     await clickBoardSpace(page, 8);
-    const rule = page.locator(".city-card .tile-rule");
-    await expect(rule).toContainText(scenario.fee);
+    const card = page.locator(".city-card .space-card");
+    await expect(card).toContainText(scenario.fee);
     if (scenario.escapeCard) {
-      await expect(rule).toContainText("use your escape card");
-      await expect(rule).toContainText("3 failed rolls");
+      await expect(card).toContainText("Escape card");
+      await expect(card).toContainText("3 failed rolls");
     } else {
-      await expect(rule).not.toContainText("carte d’évasion");
-      await expect(rule).toContainText("2 lancers ratés");
+      await expect(card).not.toContainText("Carte d’évasion");
+      await expect(card).toContainText("2 lancers ratés");
     }
   });
 }
+
+test("special spaces show a picture and their figures", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => localStorage.setItem("polytour.locale", "en"));
+  await decisionRoom(page, 2_000_000, (state) => ({
+    ...state,
+    championshipHost: { tile: 1, multiplier: 3 },
+  }));
+  await page.keyboard.press("Escape");
+  const card = page.locator(".city-card");
+  for (const [tile, figures] of [
+    [0, ["+400 k", "+600 k", "Roll again"]],
+    [16, ["50 k", "Free", "Now:"]],
+    [20, ["good cards", "bad cards"]],
+    [24, ["50 k", "Free"]],
+    [30, ["10%", "For you right now:"]],
+  ] as const) {
+    await clickBoardSpace(page, tile);
+    await expect(card).toHaveAttribute("data-space", `${tile}`);
+    for (const figure of figures) await expect(card).toContainText(figure);
+    if (tile === 16)
+      await expect(card.locator('[aria-current="step"]')).toHaveText("×3");
+    const picture = card.locator(".space-picture img");
+    if (tile === 20)
+      await expect(card.locator(".space-fan svg")).toHaveCount(3);
+    else
+      await expect
+        .poll(() =>
+          picture.evaluate((image: HTMLImageElement) => image.naturalWidth),
+        )
+        .toBeGreaterThan(0);
+    // Nothing is cut off or needs scrolling at the smallest desktop size.
+    expect(
+      await card.evaluate((node) => node.scrollHeight - node.clientHeight),
+    ).toBeLessThanOrEqual(0);
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+  }
+});
 
 test("a drawn escape card explains its use and becomes available on the Island", async ({
   page,

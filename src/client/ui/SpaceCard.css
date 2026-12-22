@@ -1,0 +1,153 @@
+/* A space nobody can buy: a big picture, one line and a few figures. */
+.space-card {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 34px;
+  align-items: center;
+  padding-bottom: 14px;
+}
+.space-picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 14px 10px #173b4526);
+}
+.space-copy {
+  display: grid;
+  gap: 20px;
+}
+.space-copy .tile-rule {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.4;
+  font-weight: 650;
+  color: #2f5359;
+  text-wrap: balance;
+}
+.space-facts {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.space-facts li {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: 15px;
+  line-height: 1.25;
+  color: #47666c;
+}
+.space-facts strong {
+  margin-right: 4px;
+  font-size: 25px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  color: #173b45;
+}
+.space-fact-icon {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #246c7b;
+  background: #e4f0ea;
+}
+/* The pips of the die vanish at the default line width. */
+.space-fact-icon svg {
+  stroke-width: 2.4;
+}
+.space-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: 11px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: #2f5359;
+  background: #eef0dd;
+}
+.space-now strong {
+  font-weight: 850;
+  color: #173b45;
+}
+.space-now-dot {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 50%;
+  background: #9bb09a;
+}
+.space-ladder {
+  display: grid;
+  grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
+  gap: 4px;
+  align-items: end;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.space-ladder li {
+  display: grid;
+  place-items: center;
+  height: 32px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #5d777a;
+  background: #eceddb;
+}
+.space-ladder li[data-reached="true"] {
+  color: #5d4b12;
+  background: #f9e6a9;
+}
+.space-ladder li[aria-current="step"] {
+  height: 40px;
+  font-size: 16px;
+  font-weight: 900;
+  background: #f6cf57;
+  box-shadow: 0 3px 0 #d3ae45;
+}
+.space-fan {
+  position: relative;
+  aspect-ratio: 6 / 5;
+}
+.space-fan svg {
+  position: absolute;
+  left: 27%;
+  top: 14%;
+  width: 46%;
+  padding: 7px;
+  border-radius: 20px;
+  background: #fffdf6;
+  box-shadow:
+    0 0 0 1px #173b4514,
+    0 12px 22px #173b4530;
+}
+.space-fan svg:nth-child(1) {
+  translate: -48% 12%;
+  rotate: -14deg;
+}
+.space-fan svg:nth-child(2) {
+  translate: 48% 12%;
+  rotate: 14deg;
+}
+
+@media (max-width: 760px) {
+  .space-card {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .space-picture {
+    width: min(100%, 280px);
+    margin: auto;
+  }
+}

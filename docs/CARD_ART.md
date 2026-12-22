@@ -10,6 +10,12 @@ In game, a drawn card shows only its title, its drawing and one short line, in a
 gold frame for a good card and a wooden one for a bad card. How to play keeps the
 full description and rule notes for each card.
 
+The cards of the special spaces use `src/client/ui/space/<kind>.webp` (720x600,
+transparent): the board's own Three.js models of the stadium, the island and the
+airport, rendered alone on a cut-out block with the board's camera angle. Start and
+Taxes are the same block with the banknotes and coins of the cash piles. The tax
+event shows the same picture. Render them again when those models change.
+
 No competitor artwork is shipped. Property previews and physical banknote
 stacks are original code-native geometry.
 
