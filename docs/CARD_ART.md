@@ -74,12 +74,9 @@ layer from the pixels that differ between two colours of one scene; `--blue` fin
 the clothes in a single image instead, so a new scene needs only one picture with
 the blazer as its only royal blue object.
 
-The bankruptcy notice reuses the `buy` scene with 0 on its sign until it has a
-picture of its own.
-
-The notice of three doubles in a row draws its scene in `DoublesArt.tsx`: three
-pairs of dice, the biggest showing the double just rolled, beside the palm island.
-A painting saved as `src/client/ui/notice/doubles.webp` replaces it without a code
-change; `DoublesArt.tsx` can then go. Paint the blazer royal blue, as its only royal
-blue object: a `tint-doubles.webp` layer made with `--blue` and named in the notice's
-`tints` then colours it for the other players.
+The bankruptcy and triple-double notices have one picture each, `bankrupt.webp` and
+`doubles.webp`, painted with the royal blue blazer of seat 1. `tint-bankrupt.webp` and
+`tint-doubles.webp`, made with `--blue`, colour it for every other player (`SoloArt` in
+`Notice.tsx`). The maintainer generated both from the prompts in the recipe file, with
+`buy-1.webp` as the reference. Each is placed so that the cloud and the banner hide
+nothing important, with its sky and edges extended to fill the 800 x 470 stage.

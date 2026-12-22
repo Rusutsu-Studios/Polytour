@@ -9,7 +9,6 @@ import {
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
 import { money, PLAYER_COLORS, tileName } from "./board-display.js";
-import DoublesArt from "./DoublesArt.js";
 import "./Notice.css";
 
 type Unaffordable = Extract<GameEvent, { type: "PurchaseUnaffordable" }>;
@@ -21,8 +20,9 @@ type Tint = { readonly layer: string; readonly seat: Seat };
 const STAGE =
   "M118 122C150 62 262 74 332 64C424 50 522 42 612 58C706 70 756 132 738 232C728 300 746 360 690 404C600 444 222 446 120 412C60 382 72 302 80 242C86 182 88 150 118 122Z";
 /**
- * Generated scenes (docs/CARD_ART.md), one per player colour:
- * `buy-<seat>` and `buyout-<buyer seat>-<owner seat>`.
+ * Generated scenes (docs/CARD_ART.md): `buy-<seat>` and
+ * `buyout-<buyer seat>-<owner seat>` for a purchase, `bankrupt` and `doubles`
+ * for everyone.
  */
 const SCENES = import.meta.glob<string>("./notice/*.webp", {
   eager: true,
@@ -48,6 +48,23 @@ function castScene(buyer: Seat, owner: Seat | null) {
       ? { scene: `buyout-${(other + 1) % PAINTED_SEATS}-${other}`, tints }
       : { scene: `buyout-${painted}-${(painted + 1) % PAINTED_SEATS}`, tints };
 }
+/** The one seat whose colour the royal blue scenes already wear. */
+const BLUE_SEAT: Seat = 1;
+/** A scene painted once, in royal blue, and tinted for every other player. */
+function SoloArt({
+  scene,
+  seat,
+}: {
+  scene: "bankrupt" | "doubles";
+  seat: Seat;
+}) {
+  return (
+    <NoticeStage
+      scene={scene}
+      tints={seat === BLUE_SEAT ? [] : [{ layer: `tint-${scene}`, seat }]}
+    />
+  );
+}
 /** Turns a grey clothing layer, where plain cloth is 200, into one colour. */
 function tintMatrix(color: string) {
   const row = (start: number) =>
@@ -65,19 +82,16 @@ const SIGNS = {
   buyout: { x: 530, y: 265, width: 231 },
 } as const;
 
-/** A painted scene in its cloud, or the drawing that stands in for it. */
+/** A painted scene in its cloud. */
 function NoticeStage({
   scene,
   tints,
-  drawing,
   children,
 }: {
   scene: string;
   tints: readonly Tint[];
-  drawing?: ReactNode;
   children?: ReactNode;
 }) {
-  const painting = SCENES[`./notice/${scene}.webp`];
   return (
     <svg className="notice-art" viewBox="0 0 800 470" aria-hidden="true">
       <defs>
@@ -100,16 +114,12 @@ function NoticeStage({
       </defs>
       <path d={STAGE} fill="#fffdf6" stroke="#fffdf6" strokeWidth="14" />
       <g clipPath="url(#notice-stage)">
-        {painting ? (
-          <image
-            href={painting}
-            width="800"
-            height="470"
-            preserveAspectRatio="xMidYMid slice"
-          />
-        ) : (
-          drawing
-        )}
+        <image
+          href={SCENES[`./notice/${scene}.webp`]}
+          width="800"
+          height="470"
+          preserveAspectRatio="xMidYMid slice"
+        />
         {tints.map(({ layer }) => (
           <image
             key={layer}
@@ -319,7 +329,7 @@ export function BankruptcyNotice({
       {...frame}
       kind="bankruptcy"
       seat={event.seat}
-      art={<NoticeArt buyer={event.seat} owner={null} price="0" />}
+      art={<SoloArt scene="bankrupt" seat={event.seat} />}
       headline={
         own
           ? t("Vous êtes en faillite", "You are bankrupt")
@@ -369,14 +379,7 @@ export function DoublesNotice({
       {...frame}
       kind="doubles"
       seat={event.seat}
-      art={
-        // Adding `notice/doubles.webp` is enough to replace the drawing.
-        <NoticeStage
-          scene="doubles"
-          tints={[]}
-          drawing={<DoublesArt value={state.lastRoll?.dice[0] ?? 6} />}
-        />
-      }
+      art={<SoloArt scene="doubles" seat={event.seat} />}
       headline={
         own
           ? t(

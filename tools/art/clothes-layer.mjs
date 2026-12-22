@@ -30,12 +30,24 @@ const compared = await Promise.all(others.map(read));
 const size = width * height;
 const at = (image, pixel, channel) => image.data[pixel * 3 + channel];
 
+const ramp = (value, from, to) =>
+  Math.min(1, Math.max(0, (value - from) / (to - from)));
+
 /** How surely each pixel belongs to the clothes, from 0 to 1. */
 const sure = new Float32Array(size);
+/** What lies in front of the clothes and keeps its own colour, from 0 to 1. */
+const front = new Float32Array(size);
 for (let pixel = 0; pixel < size; pixel++) {
   if (blue) {
     const [r, g, b] = [0, 1, 2].map((channel) => at(scene, pixel, channel));
-    sure[pixel] = Math.min(1, Math.max(0, (b - Math.max(r, g) - 40) / 45));
+    // Bright reflections stand out by how much blue they hold, and folds in the
+    // shade by its share.
+    const extra = b - Math.max(r, g);
+    sure[pixel] = Math.max(
+      ramp(extra, 40, 85),
+      ramp(extra / Math.max(1, b), 0.36, 0.5) * ramp(b, 25, 50),
+    );
+    front[pixel] = ramp(r - b, -60, -20) * ramp(r, 90, 140);
     continue;
   }
   let difference = 0;
@@ -85,7 +97,9 @@ const layer = Buffer.alloc(size * 4);
 for (let pixel = 0; pixel < size; pixel++) {
   // 200 is the plain cloth: folds stay darker and highlights lighter.
   const tone = Math.min(255, (at(scene, pixel, channel) / cloth) * 200);
-  const alpha = Math.min(solid[pixel], Math.max(sure[pixel], inside[pixel]));
+  const alpha =
+    Math.min(solid[pixel], Math.max(sure[pixel], inside[pixel])) *
+    (1 - front[pixel]);
   layer.fill(tone, pixel * 4, pixel * 4 + 3);
   layer[pixel * 4 + 3] = Math.round(alpha * 255);
 }

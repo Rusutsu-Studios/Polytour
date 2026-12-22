@@ -1124,6 +1124,9 @@ for (const size of DESKTOP_SIZES) {
     await expect(title).toHaveText(
       "Trois doubles de suite : Atlas part sur l’Île paisible",
     );
+    // The picture is painted in Atlas’s blue: every other player tints it.
+    const layers = notice.locator("image");
+    await expect(layers).toHaveCount(1);
     await expect(text).toHaveText(
       "Le troisième double ne fait pas avancer et termine le tour.",
     );
@@ -1145,6 +1148,7 @@ for (const size of DESKTOP_SIZES) {
     await expect(title).toHaveText(
       "Trois doubles de suite : direction l’Île paisible",
     );
+    await expect(layers).toHaveCount(2);
     await expect(text).toHaveText(
       "Votre tour s’arrête. Au prochain, un double ou 200 k pour repartir.",
     );
