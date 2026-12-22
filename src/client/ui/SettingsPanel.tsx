@@ -113,18 +113,15 @@ export default function SettingsPanel({
         )
       : rules.disabled
         ? t(
-            "Reconnexion en cours. Vous pourrez ensuite modifier les règles.",
-            "Reconnecting. You can change the rules afterwards.",
+            "Reconnexion en cours. Vos changements seront envoyés ensuite.",
+            "Reconnecting. Your changes will be sent afterwards.",
           )
-        : t(
-            "Vos changements sont enregistrés à la fermeture.",
-            "Your changes are saved when you close this menu.",
-          );
+        : null;
   const pages: Record<SettingsTab, () => ReactNode> = {
     rules: () =>
       rules && (
         <div className="pause-rules">
-          <p className="field-note">{rulesNote}</p>
+          {rulesNote && <p className="field-note">{rulesNote}</p>}
           <RoomSettingsFields {...rules} />
         </div>
       ),

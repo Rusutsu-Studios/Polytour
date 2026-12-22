@@ -186,6 +186,14 @@ export default function VideoSettings({
             <h3>
               {t("Bouger la vue en partie", "Moving the view in a match")}
             </h3>
+            {boardViewLocked && (
+              <p>
+                {t(
+                  "La vue est verrouillée : ces gestes sont désactivés.",
+                  "The view is locked, so these gestures are off.",
+                )}
+              </p>
+            )}
             <dl>
               {shortcuts.map(([keys, action]) => (
                 <div key={keys}>

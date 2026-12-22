@@ -217,8 +217,7 @@
   text-wrap: pretty;
 }
 
-.pause-dialog
-  :is(button, select, input, .settings-panel, .streamer-toggle):focus-visible {
+.pause-dialog :is(button, select, input, .pause-vote):focus-visible {
   outline: 3px solid #173b45;
   outline-offset: 3px;
 }

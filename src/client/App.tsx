@@ -2028,6 +2028,8 @@ function App() {
   }, [serverConfigKey]);
   const settingsDirty =
     serverConfigKey !== null && JSON.stringify(config) !== serverConfigKey;
+  // Rules closed while offline cannot be sent yet; they follow the reconnection.
+  const rulesWaiting = useRef(false);
   // Play opens a lobby with three bots; a code joins a friend's room instead.
   async function enter(join = false) {
     if (entering.current) return;
@@ -2143,6 +2145,13 @@ function App() {
   };
   const you = room.you?.seat ?? null;
   const leader = you !== null && you === room.lobby?.hostSeat;
+  useEffect(() => {
+    if (serverConfigKey === null) rulesWaiting.current = false;
+    if (!rulesWaiting.current || roomOffline || homeSettingsTab !== null)
+      return;
+    rulesWaiting.current = false;
+    if (leader && settingsDirty) room.settings(config);
+  });
   const leaderName = room.lobby?.seats.find(
     (entry) => entry.seat === room.lobby?.hostSeat,
   )?.name;
@@ -2593,7 +2602,10 @@ function App() {
           onVote={() => {}}
           onResume={() => {}}
           error={null}
-          onClose={() => setHomeSettingsTab(null)}
+          onClose={() => {
+            rulesWaiting.current = leader && roomOffline && settingsDirty;
+            setHomeSettingsTab(null);
+          }}
           onLeave={() => {}}
           onViewReset={resetBoardView}
           zoomAvailable={previewZoomAvailable}

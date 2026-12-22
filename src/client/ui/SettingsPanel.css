@@ -133,7 +133,9 @@
   display: none;
 }
 
-.pause-dialog .settings-panel:focus-visible {
+/* The page fills its corner of the sheet, so its focus ring sits inside. */
+.settings-panel:focus-visible {
+  outline: 3px solid #173b45;
   outline-offset: -5px;
 }
 
@@ -279,11 +281,15 @@
   padding: 12px 0;
   border: 0;
   border-radius: 8px;
-  color: inherit;
   background: none;
   font-size: 16px;
   font-weight: 700;
   text-align: left;
+}
+
+/* On, off or hovered, the name keeps its ink; only the switch changes. */
+.settings-panel .settings-streamer .streamer-toggle {
+  color: inherit;
 }
 
 .settings-streamer .streamer-toggle svg {
@@ -324,8 +330,7 @@
   background-color: #236cce;
 }
 
-:root[data-reduced-motion="true"]
-  :is(.settings-switch, .settings-streamer .streamer-toggle::after),
+:root[data-reduced-motion="true"] .settings-switch,
 :root[data-reduced-motion="true"] .settings-streamer .streamer-toggle::after {
   transition: none;
 }
@@ -359,6 +364,10 @@
   color: #47666c;
   font-size: 14px;
   font-weight: 700;
+}
+
+.settings-shortcuts h3 + p {
+  margin: 0 0 12px;
 }
 
 .settings-shortcuts dl {

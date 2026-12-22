@@ -600,7 +600,14 @@ test("each local human must accept, and a unanimous paused snapshot survives rel
     await host.page
       .getByRole("button", { name: "Voir le vote", exact: true })
       .click();
-    await expect(host.page.locator(".pause-vote")).toBeVisible();
+    await expect(host.page.locator(".pause-vote")).toBeFocused();
+    await host.page.keyboard.press("Tab");
+    await expect(
+      host.page.getByRole("button", {
+        name: "Accepter la pause pour Sora",
+        exact: true,
+      }),
+    ).toBeFocused();
     await host.page
       .getByRole("button", { name: "Réglages", exact: true })
       .click();

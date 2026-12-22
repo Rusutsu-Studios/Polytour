@@ -12,5 +12,7 @@
 
 - Guests in a room are told that the leader chooses the rules, instead of
   reading that the rules are fixed for a game that has not started.
+- Rules changed while the connection drops are sent once the room is back,
+  instead of leaving Start game greyed out.
 - The notice about a purchase you cannot afford now follows the "Reduce motion"
   setting chosen in the game.

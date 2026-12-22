@@ -1659,9 +1659,7 @@ test("desktop room controls fit, create and join preserve the host settings", as
       "Le chef de salle choisit les règles de la partie.",
     );
     await page.locator(".settings-trigger").click();
-    await expect(page.locator(".pause-rules .field-note")).toHaveText(
-      "Vos changements sont enregistrés à la fermeture.",
-    );
+    await expect(page.locator(".pause-rules .field-note")).toHaveCount(0);
     await page
       .getByRole("spinbutton", { name: "Capital de départ : valeur exacte" })
       .fill("1250000");

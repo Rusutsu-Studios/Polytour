@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { chooseLanguage } from "./language.js";
 
 test.use({ reducedMotion: "reduce" });
@@ -15,6 +16,22 @@ async function dismissHelp(page: Page, dialog?: Locator) {
   await expect(page.locator("#disabled-action-hint")).not.toBeVisible();
   await page.mouse.move(2, 2);
   if (dialog) await expect(dialog).toBeVisible();
+}
+
+/** Help stays on screen and never covers the setting it explains. */
+async function expectHelpBeside(page: Page, setting: Locator) {
+  const viewport = page.viewportSize();
+  const help = await page.locator("#disabled-action-hint").boundingBox();
+  const anchor = await setting.boundingBox();
+  if (!viewport || !help || !anchor)
+    throw new Error("Visible help popup expected");
+  expect(help.x).toBeGreaterThanOrEqual(0);
+  expect(help.y).toBeGreaterThanOrEqual(0);
+  expect(help.x + help.width).toBeLessThanOrEqual(viewport.width);
+  expect(help.y + help.height).toBeLessThanOrEqual(viewport.height);
+  expect(
+    help.y + help.height <= anchor.y || help.y >= anchor.y + anchor.height,
+  ).toBe(true);
 }
 
 for (const locale of ["fr", "en"] as const) {
@@ -147,9 +164,13 @@ for (const locale of ["fr", "en"] as const) {
     await dialog
       .getByRole("tab", { name: words.accessibility, exact: true })
       .click();
-    await settingsStreamer.hover();
-    await expect(popup.locator("strong")).toHaveText(words.streamer);
-    await dismissHelp(page, dialog);
+    for (const viewport of DESKTOP_SIZES) {
+      await page.setViewportSize(viewport);
+      await settingsStreamer.hover();
+      await expect(popup.locator("strong")).toHaveText(words.streamer);
+      await expectHelpBeside(page, settingsStreamer);
+      await dismissHelp(page, dialog);
+    }
     await dialog.getByRole("tab", { name: words.rules, exact: true }).click();
     await dialog.getByRole("slider", { name: words.cash, exact: true }).focus();
     await expect(popup).not.toBeVisible();
@@ -167,7 +188,7 @@ for (const locale of ["fr", "en"] as const) {
     const hard = defaults.getByRole("radio", { name: words.hard, exact: true });
     await hard.check();
     await building.uncheck();
-    for (const viewport of DESKTOPS) {
+    for (const viewport of DESKTOP_SIZES) {
       await page.setViewportSize(viewport);
       await hard.locator("..").scrollIntoViewIfNeeded();
       await hard.focus();
@@ -176,12 +197,7 @@ for (const locale of ["fr", "en"] as const) {
       await expect(popup).toContainText(words.hardCopy);
       await expect(popup).toContainText(words.noBuilding);
       await expect(hard).toBeChecked();
-      const bounds = await popup.boundingBox();
-      if (!bounds) throw new Error("Visible help popup expected");
-      expect(bounds.x).toBeGreaterThanOrEqual(0);
-      expect(bounds.y).toBeGreaterThanOrEqual(0);
-      expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
-      expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
+      await expectHelpBeside(page, hard.locator(".."));
       await page.screenshot({
         path: `.local/verification/settings-help-${locale}-${viewport.width}.png`,
       });

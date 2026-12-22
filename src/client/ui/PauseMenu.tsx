@@ -1,5 +1,12 @@
 import { motion } from "motion/react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import type { PublicState, Seat } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
@@ -120,8 +127,10 @@ export default function PauseMenu({
       {` · ${vote.acceptedSeats.length}/${vote.requiredSeats.length} · ${countdown(Math.max(0, Math.ceil((vote.deadline - now) / 1000)))}`}
     </>
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!vote && cooldown === 0) return;
+    // A vote can start long after this menu opened: never show it an old time.
+    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [vote, cooldown]);
@@ -132,7 +141,10 @@ export default function PauseMenu({
   const settingsRef = useRef<HTMLButtonElement>(null);
   const leaveRef = useRef<HTMLButtonElement>(null);
   const stayRef = useRef<HTMLButtonElement>(null);
-  const returnTo = useRef<"continue" | "settings" | "leave">("continue");
+  const voteRef = useRef<HTMLElement>(null);
+  const returnTo = useRef<"continue" | "settings" | "leave" | "vote">(
+    "continue",
+  );
   const returnFocusRef = useRef(returnFocus);
   returnFocusRef.current = returnFocus;
   useEffect(() => {
@@ -162,8 +174,10 @@ export default function PauseMenu({
           ? settingsRef.current
           : returnTo.current === "leave"
             ? leaveRef.current
-            : continueRef.current;
-      target?.focus();
+            : returnTo.current === "vote"
+              ? voteRef.current
+              : null;
+      (target ?? continueRef.current)?.focus();
     }
   }, [page]);
 
@@ -185,6 +199,11 @@ export default function PauseMenu({
 
   const backToMenu = () => {
     returnTo.current = page === "settings" ? "settings" : "leave";
+    setPage("menu");
+  };
+  const showVote = () => {
+    flushRules();
+    returnTo.current = "vote";
     setPage("menu");
   };
   // Leaders send their rule changes once, whichever way the panel closes.
@@ -288,7 +307,7 @@ export default function PauseMenu({
               <button
                 type="button"
                 className="pause-action pause-secondary"
-                onClick={backToMenu}
+                onClick={showVote}
               >
                 {t("Voir le vote", "See the vote")}
               </button>
@@ -296,6 +315,10 @@ export default function PauseMenu({
           )}
           {game && vote && page !== "settings" && (
             <section
+              ref={voteRef}
+              // Focus lands on the vote, never on an answer: holding Enter on
+              // the way here must not accept a pause.
+              tabIndex={-1}
               className="pause-vote"
               aria-label={t("Vote de pause", "Pause vote")}
             >

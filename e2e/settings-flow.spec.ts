@@ -131,9 +131,43 @@ test("legacy preferences migrate intact and shared settings update another open 
   await otherTab.close();
 });
 
-test("the settings sheet keeps its size and every category fits its entry", async ({
+test("settings rows keep their ink, show keyboard focus and say when the view is locked", async ({
   page,
 }) => {
+  await page.goto("/");
+  await page.locator(".personal-settings-trigger").click();
+  const dialog = page.locator(".pause-dialog");
+  const shortcuts = dialog.locator(".settings-shortcuts");
+  await expect(shortcuts).not.toContainText("La vue est verrouillée");
+  await dialog
+    .getByLabel("Verrouiller la vue du plateau", { exact: true })
+    .check();
+  await expect(shortcuts).toContainText("La vue est verrouillée");
+  await dialog.locator(".settings-language select").focus();
+  await page.keyboard.press("Tab");
+  const panel = dialog.locator(".settings-panel:not([hidden])");
+  await expect(panel).toBeFocused();
+  // The sheet clips what leaves the page, so the ring is drawn inside it.
+  await expect(panel).toHaveCSS("outline-style", "solid");
+  await expect(panel).toHaveCSS("outline-offset", "-5px");
+  await dialog.getByRole("tab", { name: "Accessibilité", exact: true }).click();
+  const streamer = dialog.getByRole("button", {
+    name: "Mode streamer",
+    exact: true,
+  });
+  const ink = await panel.evaluate(
+    (element) => getComputedStyle(element).color,
+  );
+  await streamer.click();
+  await expect(streamer).toHaveAttribute("aria-pressed", "true");
+  await expect(streamer).toHaveCSS("color", ink);
+});
+
+test("the settings sheet keeps its size and every category fits its entry", async ({
+  page,
+}, testInfo) => {
+  // Joining a room drops ?debug from the address, so only development keeps it.
+  const debug = testInfo.project.name === "desktop-ui";
   await page.goto("/?debug");
   await page.getByLabel("Votre nom de joueur").fill("Alice");
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
@@ -142,8 +176,11 @@ test("the settings sheet keeps its size and every category fits its entry", asyn
     await page.setViewportSize(viewport);
     await page.locator(".settings-trigger").click();
     for (const [locale, names] of [
-      ["en", ["Rules", "Video", "Accessibility", "Debug"]],
-      ["fr", ["Règles", "Vidéo", "Accessibilité", "Débogage"]],
+      ["en", ["Rules", "Video", "Accessibility", ...(debug ? ["Debug"] : [])]],
+      [
+        "fr",
+        ["Règles", "Vidéo", "Accessibilité", ...(debug ? ["Débogage"] : [])],
+      ],
     ] as const) {
       await dialog.locator(".settings-language select").selectOption(locale);
       await expect(dialog.getByRole("tab")).toHaveText([...names]);
