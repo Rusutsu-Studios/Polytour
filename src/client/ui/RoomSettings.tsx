@@ -18,8 +18,8 @@ const TOGGLES = [
   ["lineMonopoly", "Victoire par ligne complète", "Win with a full side"],
   [
     "tripleMonopoly",
-    "Victoire par trois collections",
-    "Win with three complete sets",
+    "Victoire par trois monopoles",
+    "Win with three monopolies",
   ],
   [
     "resortMonopoly",
@@ -178,8 +178,8 @@ function botDifficultyHelp(
         )
       : difficulty === "hard"
         ? t(
-            "Vise les collections, bloque vos victoires et garde une réserve pour les loyers.",
-            "Targets collections, blocks your wins and keeps cash for rent.",
+            "Vise les monopoles, bloque vos victoires et garde une réserve pour les loyers.",
+            "Targets monopolies, blocks your wins and keeps cash for rent.",
           )
         : t(
             config.botCanBuild
@@ -596,8 +596,8 @@ export function RoomSettings({
           {config.tripleMonopoly && (
             <li>
               {t(
-                "Posséder trois collections de pays complètes.",
-                "Own three complete country sets.",
+                "Posséder trois monopoles : toutes les villes de trois pays.",
+                "Own three monopolies: every city of three countries.",
               )}
             </li>
           )}

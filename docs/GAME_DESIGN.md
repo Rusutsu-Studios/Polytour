@@ -201,7 +201,7 @@ pending choice cannot bypass the new cap. See
 [REFERENCE_PARITY.md](REFERENCE_PARITY.md#hotel-progression-and-source-checks--1-october-2026)
 for the historical reference evidence and the retained Polytour lap condition.
 
-Three modifiers raise rent: owning every city of a country (×2), a festival (×2)
+Three modifiers raise rent: a monopoly, every city of one country (×2), a festival (×2)
 and the Championship host (×2 and up, defined below). In reference rooms they
 **add up**: each adds its bonus to ×1, so a full country with a ×2 championship
 pays ×3, and a festival on top pays ×4. The total is capped at ×10. Prototype rooms
@@ -525,7 +525,7 @@ to the saved room default, or Medium when neither marker exists.
   and tile modulo four; it never reads private entropy or changes dice.
 - **Medium:** retains the existing development and buyout policy with a simple
   cash margin.
-- **Hard:** uses public-state heuristics for collections, instant wins, blocking,
+- **Hard:** uses public-state heuristics for monopolies, instant wins, blocking,
   probable next-roll rent exposure and the strategic loss of a forced sale.
 
 All levels use the same authoritative rules, legal actions and random sources.

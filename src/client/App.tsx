@@ -163,8 +163,8 @@ function victoryReason(kind: WinKind) {
       "All other players went bankrupt.",
     ),
     "triple-monopoly": t(
-      "Trois collections complètes.",
-      "Three complete city groups.",
+      "Trois monopoles : toutes les villes de trois pays.",
+      "Three monopolies: every city of three countries.",
     ),
     "line-monopoly": t(
       "Une ligne entière du plateau à votre nom.",
@@ -891,8 +891,8 @@ function Help({
           <b>{t("Achetez et construisez", "Buy and build")}</b>
           <span>
             {t(
-              "Choisissez un terrain ou un bâtiment. Vos visiteurs paient le loyer ; les collections de villes, les festivals et le championnat l’augmentent.",
-              "Choose land or a building. Other players pay rent when they land there; complete city groups, festivals and the championship increase the rent.",
+              "Choisissez un terrain ou un bâtiment. Vos visiteurs paient le loyer ; les monopoles (toutes les villes d’un pays), les festivals et le championnat l’augmentent.",
+              "Choose land or a building. Other players pay rent when they land there; monopolies (every city of a country), festivals and the championship increase the rent.",
             )}
           </span>
         </li>
@@ -909,8 +909,8 @@ function Help({
           <b>{t("Visez la victoire", "Winning the game")}</b>
           <span>
             {t(
-              "Dernier joueur debout, trois collections complètes, une ligne complète ou les quatre plages : plusieurs routes mènent à la victoire selon les réglages. À la fin du temps, la fortune totale départage les joueurs.",
-              "Win by being the last player standing, completing three city groups, owning a whole side or all four beaches, depending on the room settings. When time runs out, highest net worth wins.",
+              "Dernier joueur debout, trois monopoles, une ligne complète ou les quatre plages : plusieurs routes mènent à la victoire selon les réglages. À la fin du temps, la fortune totale départage les joueurs.",
+              "Win by being the last player standing, holding three monopolies, owning a whole side or all four beaches, depending on the room settings. When time runs out, highest net worth wins.",
             )}
           </span>
         </li>

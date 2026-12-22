@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
   type BuildLevel,
+  CHANCE_AMOUNTS,
   ECONOMY,
   getBoard,
   getTileBaseRent,
@@ -218,7 +219,7 @@ function resortTotal(count: number) {
 function boostLabel(boost: RentBoost) {
   const source =
     boost.source === "country"
-      ? t("Pays complet", "Full country")
+      ? t("Monopole", "Country monopoly")
       : boost.source === "championship"
         ? t("Championnat", "Championship")
         : boost.source === "combined"
@@ -373,14 +374,20 @@ function CityDeed({
         </tbody>
       </table>
       <p className="city-card-note">
+        <strong>
+          {t(
+            `Un monopole (toutes les villes du pays au même propriétaire) donne un loyer ×${CHANCE_AMOUNTS.countryMultiplier}.`,
+            `A monopoly (one owner for every city of the country) makes the rent ×${CHANCE_AMOUNTS.countryMultiplier}.`,
+          )}
+        </strong>{" "}
         {rules.rentModifiers === "additive"
           ? t(
-              `Rachat : deux fois l’investissement, sauf les hôtels protégés. Festival, pays complet et championnat additionnent leurs bonus, jusqu’à ×${rules.maxRentMultiplier}.`,
-              `Buyout: twice the investment, except protected Hotels. Festival, full-country and Championship bonuses add together, up to ×${rules.maxRentMultiplier}.`,
+              `Rachat : deux fois l’investissement, sauf les hôtels protégés. Festival, monopole et championnat additionnent leurs bonus, jusqu’à ×${rules.maxRentMultiplier}.`,
+              `Buyout: twice the investment, except protected Hotels. Festival, monopoly and Championship bonuses add together, up to ×${rules.maxRentMultiplier}.`,
             )
           : t(
-              "Rachat : deux fois l’investissement. Seul le plus grand bonus de festival, de pays complet ou de championnat s’applique. Les monuments sont protégés et ne reçoivent aucun bonus.",
-              "Buyout: twice the investment. Only the largest Festival, full-country or Championship bonus applies. Landmarks are protected and receive no bonus.",
+              "Rachat : deux fois l’investissement. Seul le plus grand bonus de festival, de monopole ou de championnat s’applique. Les monuments sont protégés et ne reçoivent aucun bonus.",
+              "Buyout: twice the investment. Only the largest Festival, monopoly or Championship bonus applies. Landmarks are protected and receive no bonus.",
             )}
       </p>
     </div>
