@@ -98,6 +98,9 @@ test("legacy preferences migrate intact and shared settings update another open 
       boardZoom: 1,
       boardViewLocked: false,
       reducedMotion: "off",
+      muted: false,
+      musicVolume: 0.5,
+      soundVolume: 0.7,
     },
     locale: "en",
     graphics: "true",
@@ -203,10 +206,25 @@ test("the settings sheet keeps its size and every category fits its entry", asyn
     await page.setViewportSize(viewport);
     await page.locator(".settings-trigger").click();
     for (const [locale, names] of [
-      ["en", ["Rules", "Video", "Accessibility", ...(debug ? ["Debug"] : [])]],
+      [
+        "en",
+        [
+          "Rules",
+          "Video",
+          "Accessibility",
+          "Audio",
+          ...(debug ? ["Debug"] : []),
+        ],
+      ],
       [
         "fr",
-        ["Règles", "Vidéo", "Accessibilité", ...(debug ? ["Débogage"] : [])],
+        [
+          "Règles",
+          "Vidéo",
+          "Accessibilité",
+          "Audio",
+          ...(debug ? ["Débogage"] : []),
+        ],
       ],
     ] as const) {
       await dialog.locator(".settings-language select").selectOption(locale);
@@ -403,7 +421,11 @@ test("production exposes Debug and network diagnostics only with the debug flag"
   await page.goto("/");
   await expect(page.locator(".lobby-network")).toHaveCount(0);
   await page.locator(".personal-settings-trigger").click();
-  await expect(page.getByRole("tab")).toHaveText(["Vidéo", "Accessibilité"]);
+  await expect(page.getByRole("tab")).toHaveText([
+    "Vidéo",
+    "Accessibilité",
+    "Audio",
+  ]);
   await expect(page.locator(".pause-debug")).toHaveCount(0);
   expect(probes).toBe(0);
   await page.goto("/?debug");

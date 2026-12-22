@@ -120,7 +120,7 @@ flowchart LR
 | `PawnMoved` | Pawn hops tile-to-tile on an arc with squash & stretch (anticipation → hop → land squash). Each tile gives a small "press" and a soft tick sound whose pitch climbs. Camera follows with damped lerp. Teleports: pawn spins up into a light beam, lands with a ring shockwave. | 0.28 s / tile |
 | `SalaryPaid` | Start tile flares; coins arc into the player's corner HUD; counter rolls up. | 0.8 s |
 | `PropertyBought` | Ownership flag/tile border sweeps in the player's color; land plot "unfolds". | 0.7 s |
-| `PropertyUpgraded` | Building rises out of the tile with overshoot (elastic ease), dust puff particles, a thunk + sparkle sound. | 0.9 s |
+| `PropertyUpgraded` | Building rises out of the tile with overshoot (elastic ease) and dust puff particles. | 0.9 s |
 | Landmark | Slow-mo: camera pushes in, landmark rises, beam of light, confetti in owner color, choir hit. The most expensive moment - earn it. | 2.0 s |
 | `RentPaid` | Coins burst from the payer's pawn, stream along a bezier to the owner's corner HUD. Coin count scales (log) with amount. Big rents: screen-edge red flash, heavier coin sound, both counters tick. | 1.0–1.6 s |
 | `BoughtOut` | Owner's flag tears away, buyer's color sweeps into the tile; "SOLD!" stamp; the old owner's corner HUD reacts. | 1.2 s |
@@ -309,15 +309,57 @@ only during automatic catch-up. UI transitions keep their normal durations.
 Consistency matters more than any single animation: reuse these presets from
 `client/director/easings.ts`, don't invent per-component curves.
 
-## Sound (half of the "feel")
+## Sound
 
-- Every animation has a sound; every sound has a small random pitch variation (±5%).
-- Layers: UI clicks, dice (roll + impacts), footsteps/ticks (rising pitch per tile),
-  coins (small/medium/huge variants), building thunks, stingers (double, monopoly
-  threat, landmark, bankrupt, victory), and a looping music bed that ducks under stingers.
-- Mix bus: master / music / SFX sliders, persisted in `localStorage`.
-- A future mobile adaptation must unlock the AudioContext on its first touch;
-  this is not a PC prototype gate.
+The game must feel alive without becoming a stream of noises: real, short,
+recognizable recordings, chosen by ear, and one main sound per action.
+
+`client/audio` registers as a presenter of the Director, like a dialog. It never
+delays the queue. `cues.ts` maps an event to its sound and to the moment of the
+animation it belongs to; `game-sounds.ts` decides whether it plays.
+
+| Event | Sound | Heard by |
+| --- | --- | --- |
+| `DiceRolled` | dice on the board, at first impact | everyone |
+| `PlayerMoved` | one soft wooden knock per tile, at least 280 ms apart, pitch climbing | everyone |
+| `PropertyBought`, `PropertySold` | till, banknote counter | everyone |
+| `RentPaid`, `SalaryPaid` | coins, slot machine (as the pawn reaches Start) | the player who earns it |
+| `SentToIsland` | splash | everyone |
+| World Tour departure | plane | everyone |
+| `ChampionshipChanged` with a host | whistle | everyone |
+| `TurnAdvanced` | desk bell | the screen whose turn begins |
+| `GameOver` | crowd | everyone |
+
+Construction is silent on purpose. Rent paid, taxes, Chance cards, buyouts and
+bankruptcy have no sound yet.
+
+Rules that keep it quiet:
+
+- One main sound at a time. The next one takes over after the current one has been
+  heard for 600 ms; only the latest one waits. Nothing interrupts the final crowd.
+- The same action within 1.5 s makes no second sound.
+- Knocks are about 13 dB below the dice and stop under any main sound.
+- Other players' actions play at 60% of the volume of one's own.
+- Nothing plays while the view catches up, and recovery cancels what was pending.
+- Muting or hiding the tab stops the current sound and everything planned after it.
+
+Music: one piece in the lobby, a shuffled playlist of five in a match, 3 s
+crossfades between pieces and 2 s between scenes. It pauses when the tab is hidden
+or the sound is muted, resumes where it was, and steps back behind the final crowd.
+`track.ts` plays it through a bare media element and never seeks: Workers Static
+Assets ignore range requests, so Chromium can only seek a streamed piece to its
+start. The Vite dev server accepts them and hides the problem; check music changes
+on the production build.
+
+Levels: every file is built at the same loudness, so `mix.ts` is the only place
+that decides what stands out. Volumes (music, effects) and the mute are saved with
+the other preferences. The audio code and files load after the first click or key,
+which browsers require before any sound anyway; muted, nothing is downloaded.
+
+To add or replace a sound: declare it with its source and licence in
+`catalogue.ts`, map it in `cues.ts`, give its cut in `tools/audio/build.ts`, then
+run `node tools/audio/build.ts <folder of originals> <id>`. Accept only licences
+that allow commercial use and redistribution.
 
 ## Performance rules for the scene
 

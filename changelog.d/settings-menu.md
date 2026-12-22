@@ -6,7 +6,6 @@
   setting takes one row, and the window keeps the same size on every page.
   Video settings no longer need scrolling, and long names fit.
 - The settings menu grows with the rest of the interface on large screens.
-- The empty Audio page is hidden until the game has sound.
 
 ### Fixed
 

@@ -11,18 +11,25 @@ import { useLocale } from "../i18n.js";
 import AccessibilitySettings, {
   type AccessibilitySettingsProps,
 } from "./AccessibilitySettings.js";
+import AudioSettings from "./AudioSettings.js";
 import DebugSettings, { type DebugSettingsProps } from "./DebugSettings.js";
 import Icon from "./Icon.js";
 import RoomSettingsFields, { type RoomSettingsProps } from "./RoomSettings.js";
 import VideoSettings, { type VideoSettingsProps } from "./VideoSettings.js";
 import "./SettingsPanel.css";
 
-export type SettingsTab = "rules" | "video" | "accessibility" | "debug";
+export type SettingsTab =
+  | "rules"
+  | "video"
+  | "accessibility"
+  | "audio"
+  | "debug";
 
 const TAB_ICONS = {
   rules: "sliders",
   video: "screen",
   accessibility: "accessibility",
+  audio: "sound",
   debug: "pulse",
 } as const satisfies Record<SettingsTab, string>;
 
@@ -71,6 +78,7 @@ export default function SettingsPanel({
     ...(rules ? (["rules"] as const) : []),
     "video",
     "accessibility",
+    "audio",
     ...(debugAvailable ? (["debug"] as const) : []),
   ];
   const [selectedTab, setTab] = useState<SettingsTab>(initialTab);
@@ -99,6 +107,7 @@ export default function SettingsPanel({
     rules: t("Règles", "Rules"),
     video: t("Vidéo", "Video"),
     accessibility: t("Accessibilité", "Accessibility"),
+    audio: t("Audio", "Audio"),
     debug: t("Débogage", "Debug"),
   };
   const rulesNote = diagnostics.hasGame
@@ -134,6 +143,7 @@ export default function SettingsPanel({
         onStreamerChange={onStreamerChange}
       />
     ),
+    audio: () => <AudioSettings />,
     debug: () => debugActive && <DebugSettings {...diagnostics} />,
   };
 

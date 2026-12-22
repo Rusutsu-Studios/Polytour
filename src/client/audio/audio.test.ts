@@ -1,0 +1,157 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GameEvent } from "../../shared/engine/index.js";
+import type { AnimationContext, SceneAnimator } from "../director/director.js";
+
+/** Every effect started or stopped, by file name. */
+const heard = vi.hoisted(() => ({
+  started: [] as string[],
+  stopped: [] as string[],
+}));
+vi.mock("howler", () => ({
+  Howler: { unload: () => {} },
+  Howl: class {
+    private name: string;
+    constructor({ src }: { src: string[] }) {
+      this.name = src[0]?.match(/([^/]+)\.webm$/)?.[1] ?? "";
+    }
+    state = () => "loaded";
+    duration = () => 5;
+    play = () => heard.started.push(this.name);
+    rate = () => {};
+    volume = () => 1;
+    once = (_: string, callback: () => void) => callback();
+    fade = () => {};
+    stop = () => heard.stopped.push(this.name);
+    pause = () => {};
+    playing = () => false;
+    seek = () => 0;
+    unload = () => {};
+  },
+}));
+
+class SilentAudio extends EventTarget {
+  volume = 0;
+  paused = true;
+  readyState = 4;
+  duration = 180;
+  currentTime = 0;
+  play = async () => {
+    this.paused = false;
+  };
+  pause = () => {
+    this.paused = true;
+  };
+  load = () => {};
+  removeAttribute = () => {};
+}
+
+/** The Workers runtime that runs the tests has no capture phase. */
+class FakeWindow extends EventTarget {
+  override addEventListener(type: string, listener: EventListener) {
+    super.addEventListener(type, listener);
+  }
+  override removeEventListener(type: string, listener: EventListener) {
+    super.removeEventListener(type, listener);
+  }
+}
+
+async function setup() {
+  vi.resetModules();
+  const page = Object.assign(new EventTarget(), {
+    documentElement: { dataset: {} as Record<string, string>, lang: "" },
+    querySelector: () => null,
+    title: "",
+    hidden: false,
+  });
+  vi.stubGlobal("document", page);
+  vi.stubGlobal(
+    "window",
+    Object.assign(new FakeWindow(), {
+      localStorage: { getItem: () => null, setItem: () => {} },
+      matchMedia: () => Object.assign(new EventTarget(), { matches: false }),
+    }),
+  );
+  vi.stubGlobal("Audio", SilentAudio);
+  const { director } = await import("../director/director.js");
+  const { updateSettings } = await import("../settings/store.js");
+  const { startAudio } = await import("./audio.js");
+  let sounds: SceneAnimator | undefined;
+  vi.spyOn(director, "registerPresenter").mockImplementation((presenter) => {
+    sounds = presenter;
+    return () => {};
+  });
+  const stop = startAudio(() => [0]);
+  const play = (event: GameEvent) =>
+    sounds?.animate(event, {
+      previous: null,
+      next: { players: [] },
+      upcoming: [],
+      salary: false,
+      playbackRate: 1,
+      reducedMotion: false,
+    } as unknown as AnimationContext);
+  return {
+    play,
+    stop,
+    mute: (muted: boolean) => updateSettings({ muted }),
+    hide: (hidden: boolean) => {
+      page.hidden = hidden;
+      page.dispatchEvent(new Event("visibilitychange"));
+    },
+  };
+}
+
+const walk: GameEvent = {
+  type: "PlayerMoved",
+  seat: 0,
+  from: 1,
+  position: 9,
+  steps: 8,
+} as GameEvent;
+const end = { type: "GameOver" } as GameEvent;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  heard.started.length = 0;
+  heard.stopped.length = 0;
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe.each(["mute", "hide"] as const)("to %s the game", (silence) => {
+  it("stops the sound that is playing", async () => {
+    const game = await setup();
+    game.play(end);
+    expect(heard.started).toEqual(["victory"]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    game[silence](true);
+    expect(heard.stopped).toEqual(["victory"]);
+    game.stop();
+  });
+
+  it("drops the knocks of a pawn on its way, even once sound is back", async () => {
+    const game = await setup();
+    game.play(walk);
+    await vi.advanceTimersByTimeAsync(700);
+    const knocks = heard.started.length;
+    expect(knocks).toBeGreaterThan(0);
+    game[silence](true);
+    await vi.advanceTimersByTimeAsync(100);
+    game[silence](false);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(heard.started).toHaveLength(knocks);
+    game.stop();
+  });
+
+  it("plays nothing new meanwhile", async () => {
+    const game = await setup();
+    game[silence](true);
+    game.play(end);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(heard.started).toEqual([]);
+    game.stop();
+  });
+});

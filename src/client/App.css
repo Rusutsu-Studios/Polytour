@@ -145,7 +145,8 @@
   font-size: 20px;
   flex-shrink: 0;
 }
-.streamer-toggle[aria-pressed="true"] {
+.streamer-toggle[aria-pressed="true"],
+.sound-toggle[aria-pressed="true"] {
   color: var(--coral-dark);
 }
 .icon-button:hover:not(:is(:disabled, [aria-disabled="true"])) {

@@ -1,0 +1,86 @@
+import { Howl, Howler } from "howler";
+import type { Seat } from "../../shared/engine/index.js";
+import { director } from "../director/director.js";
+import { getSettings, subscribeSettings } from "../settings/store.js";
+import { audioUrl, SOUND_IDS, type SoundId } from "./catalogue.js";
+import { GameSounds } from "./game-sounds.js";
+import { AUDIO_TIMING, MIX, volumeGain } from "./mix.js";
+import { MusicPlayer } from "./music.js";
+import { openTrack } from "./track.js";
+
+function after(delay: number, callback: () => void) {
+  const timer = setTimeout(callback, delay);
+  return () => clearTimeout(timer);
+}
+
+/**
+ * Starts the music and the game sounds. Loaded after the first interaction, so
+ * neither this code nor any audio file weighs on the first screen.
+ */
+export function startAudio(localSeats: () => readonly Seat[]) {
+  const effects = new Map<SoundId, Howl>();
+  const loadEffects = () => {
+    if (effects.size) return;
+    for (const sound of SOUND_IDS)
+      effects.set(sound, new Howl({ src: [audioUrl(sound)] }));
+  };
+  const music = new MusicPlayer({
+    open: openTrack,
+    after,
+    random: Math.random,
+  });
+  let soundGain = 0;
+  const playing = new Map<SoundId, number>();
+  const sounds = new GameSounds(
+    {
+      play: (sound, gain, rate) => {
+        const howl = effects.get(sound);
+        if (howl?.state() !== "loaded" || soundGain === 0) return 0;
+        const id = howl.play();
+        howl.rate(rate, id);
+        howl.volume(gain * soundGain, id);
+        playing.set(sound, id);
+        const length = (howl.duration() * 1000) / rate;
+        if (sound === "victory") music.duck(MIX.duck, length);
+        return length;
+      },
+      stop: (sound) => {
+        const howl = effects.get(sound);
+        const id = playing.get(sound);
+        if (!howl || id === undefined) return;
+        howl.fade(howl.volume(id) as number, 0, AUDIO_TIMING.cut, id);
+        howl.once("fade", () => howl.stop(id), id);
+      },
+      now: () => performance.now(),
+      after,
+      random: Math.random,
+    },
+    localSeats,
+  );
+
+  const sync = () => {
+    const { muted, musicVolume, soundVolume } = getSettings();
+    const audible = !muted && !document.hidden;
+    soundGain = audible ? volumeGain(soundVolume) : 0;
+    if (soundGain > 0) loadEffects();
+    else sounds.cancel();
+    music.setGain(MIX.music * volumeGain(musicVolume));
+    music.setActive(audible && musicVolume > 0);
+  };
+  const follow = () =>
+    music.setScene(director.getSnapshot().viewState ? "game" : "lobby");
+  follow();
+  sync();
+  const stops = [
+    director.registerPresenter(sounds),
+    director.subscribe(follow),
+    subscribeSettings(sync),
+  ];
+  document.addEventListener("visibilitychange", sync);
+  return () => {
+    for (const stop of stops) stop();
+    document.removeEventListener("visibilitychange", sync);
+    music.dispose();
+    Howler.unload();
+  };
+}

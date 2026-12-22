@@ -48,6 +48,7 @@ export default defineConfig({
         "smoke.spec.ts",
         "seo.spec.ts",
         "not-found.spec.ts",
+        "audio-flow.spec.ts",
         "settings-flow.spec.ts",
       ],
       use: { baseURL: remoteBaseURL ?? productionURL },

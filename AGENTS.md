@@ -76,9 +76,9 @@ changing `RULES_VERSION`, update the Status block and the saved-room notes in
   Tailwind CSS v4, Zustand, Howler.js, `partysocket` (reconnecting WebSocket).
 - **Tooling:** pnpm, Biome, Vitest 4 + `@cloudflare/vitest-plugin`, fast-check, Playwright.
 
-The prototype uses Three.js/R3F, GSAP, Motion, ordinary CSS, React state, and a
-small reconnecting socket adapter. Drei, postprocessing, Tailwind, Zustand,
-Howler and partysocket remain planned; see TECH_STACK.md.
+The prototype uses Three.js/R3F, GSAP, Motion, Howler, ordinary CSS, React state,
+and a small reconnecting socket adapter. Drei, postprocessing, Tailwind, Zustand
+and partysocket remain planned; see TECH_STACK.md.
 
 ## Layout (planned - single package, one Worker, one deploy)
 
@@ -89,9 +89,10 @@ src/
     board/    # Board definition + economy config (data, not code)
     protocol/ # Zod schemas + types for every WS/HTTP message
   worker/     # Worker entry (Hono), GameRoom + Matchmaker Durable Objects, D1 access
-  client/     # React app: ui/ (DOM HUD, menus), scene/ (R3F), director/ (animation queue), net/
-public/assets # Compressed glTF, KTX2 textures, audio sprites, fonts
+  client/     # React app: ui/ (DOM HUD, menus), scene/ (R3F), director/ (animation queue), audio/, net/
+public/assets # Compressed glTF, KTX2 textures, audio, fonts
 tools/sim/    # Headless bot-vs-bot simulator for balancing
+tools/audio/  # Builds public/assets/audio: same loudness, Opus, credits
 tools/ci/     # CI checks: bundle budgets, wrangler.jsonc guard (run with Node, no build step)
 e2e/          # Playwright tests against the production build
 test/         # Worker/DO integration tests (workerd)
@@ -257,6 +258,11 @@ every branch, PR head, commit message, PR body, and review or issue comment.
 - Play game-event animations at their normal rate, with automatic catch-up and
   snapshot recovery for delayed views. Respect `prefers-reduced-motion`: no camera
   shake, no slow-mo, camera cuts instead of sweeps.
+- Sounds follow the same rule: `client/audio` listens to the Director and plays at
+  most one main sound at a time, never during catch-up or recovery. Components
+  don't play sounds. Every audio file is listed with its source and licence in
+  `client/audio/catalogue.ts` and built by `node tools/audio/build.ts`; see
+  ANIMATION.md, Sound.
 - Never allocate in `useFrame`. Reuse vectors/quaternions; use instancing for
   repeated meshes (tiles, houses, coins).
 - 3D assets: glTF + Meshopt/Draco + KTX2 textures, generated components via gltfjsx.

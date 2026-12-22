@@ -1,0 +1,55 @@
+import { useEffect, useRef } from "react";
+import type { Seat } from "../../shared/engine/index.js";
+import { getSettings, subscribeSettings } from "../settings/store.js";
+import { GESTURES } from "./gestures.js";
+
+function wanted() {
+  const { muted, musicVolume, soundVolume } = getSettings();
+  return !muted && (musicVolume > 0 || soundVolume > 0);
+}
+
+/**
+ * Brings in the audio once the browser allows sound (a first click or key) and
+ * the player has not muted it. Until then nothing is downloaded.
+ */
+export function useGameAudio(localSeats: readonly Seat[]) {
+  const seats = useRef(localSeats);
+  useEffect(() => {
+    seats.current = localSeats;
+  });
+  useEffect(() => {
+    let state: "idle" | "loading" | "started" | "disposed" = "idle";
+    let stop: (() => void) | undefined;
+    const start = () => {
+      if (state !== "idle" || !wanted()) return;
+      if (navigator.userActivation && !navigator.userActivation.hasBeenActive)
+        return;
+      state = "loading";
+      import("./audio.js").then(
+        ({ startAudio }) => {
+          if (state !== "loading") return;
+          state = "started";
+          forget();
+          stop = startAudio(() => seats.current);
+        },
+        () => {
+          // The game plays on without sound; the next gesture tries again.
+          if (state === "loading") state = "idle";
+        },
+      );
+    };
+    const unsubscribe = subscribeSettings(start);
+    const forget = () => {
+      unsubscribe();
+      for (const gesture of GESTURES)
+        window.removeEventListener(gesture, start, true);
+    };
+    for (const gesture of GESTURES)
+      window.addEventListener(gesture, start, true);
+    return () => {
+      state = "disposed";
+      forget();
+      stop?.();
+    };
+  }, []);
+}

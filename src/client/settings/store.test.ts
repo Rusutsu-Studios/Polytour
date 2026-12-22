@@ -96,6 +96,9 @@ describe("local settings", () => {
       boardViewLocked: false,
       reducedMotion: "off",
       locale: "fr",
+      muted: false,
+      musicVolume: 0.5,
+      soundVolume: 0.7,
     });
     expect(JSON.parse(store.saved.get(KEY) ?? "null")).toEqual(
       store.getSettings(),
@@ -135,6 +138,9 @@ describe("local settings", () => {
         boardViewLocked: false,
         reducedMotion: "system",
         locale: "en",
+        muted: false,
+        musicVolume: 0.5,
+        soundVolume: 0.7,
       });
       expect(store.saved.get(KEY)).toBe(value);
     }
@@ -170,6 +176,39 @@ describe("local settings", () => {
     expect(store.getSettings().boardZoom).toBe(0.8);
     store.updateSettings({ boardZoom: Number.POSITIVE_INFINITY });
     expect(store.getSettings().boardZoom).toBe(0.8);
+  });
+
+  it("remembers the mute and both volumes, within the sliders' range", async () => {
+    const store = await setup();
+    const listener = vi.fn();
+    store.subscribeSettings(listener);
+    store.updateSettings({ muted: true });
+    store.updateSettings({ musicVolume: 0.25, soundVolume: 7 });
+    expect(listener).toHaveBeenCalledTimes(2);
+    const saved = store.saved.get(KEY) ?? "";
+    const reloaded = await setup({ values: { [KEY]: saved } });
+    expect(reloaded.getSettings()).toMatchObject({
+      muted: true,
+      musicVolume: 0.25,
+      soundVolume: 1,
+    });
+    reloaded.updateSettings({ musicVolume: Number.NaN, soundVolume: -1 });
+    expect(reloaded.getSettings()).toMatchObject({
+      musicVolume: 0.25,
+      soundVolume: 0,
+    });
+  });
+
+  it("gives settings saved before the game had sound the default volumes", async () => {
+    const store = await setup({
+      values: { [KEY]: JSON.stringify({ version: 1, graphics: "low" }) },
+    });
+    expect(store.getSettings()).toMatchObject({
+      graphics: "low",
+      muted: false,
+      musicVolume: 0.5,
+      soundVolume: 0.7,
+    });
   });
 
   it("applies preferences in memory even when storage is unavailable", async () => {

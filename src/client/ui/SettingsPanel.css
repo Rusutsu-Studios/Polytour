@@ -354,6 +354,40 @@
   opacity: 0.45;
 }
 
+.settings-credits {
+  margin-top: 18px;
+  color: #47666c;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.settings-credits summary {
+  width: fit-content;
+  color: #173b45;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.settings-credits h3 {
+  margin: 14px 0 4px;
+  color: #173b45;
+  font-size: 14px;
+}
+
+.settings-credits p {
+  margin: 0 0 6px;
+}
+
+.settings-credits ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.settings-credits a {
+  color: #1856a7;
+}
+
 .settings-description,
 .settings-shortcuts p {
   margin: 14px 0 0;

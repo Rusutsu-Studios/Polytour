@@ -121,7 +121,8 @@ budget. Aiming for 60 fps is a PC target, not an unverified claim or a phone gat
 
 ## Phase 5 - Juice & polish (2–3 weeks, ongoing)
 
-- [ ] Full sound pass (Howler sprites, music bed, ducking)
+- [x] First sound pass: lobby and match music, the main actions, volumes and mute
+- [ ] Remaining sounds: rent paid, taxes, Chance cards, buyouts, bankruptcy, UI clicks
 - [ ] Signature moments from [ANIMATION.md](ANIMATION.md): landmark, bankrupt, game over
 - [ ] Physics dice with face remapping (Rapier)
 - [ ] Particles, post-processing, quality tiers, reduced-motion mode

@@ -615,10 +615,8 @@ test("settings tabs stay local, keyboard navigation and desktop layouts remain u
       name: /Terminer l’animation|Passer l’animation/,
     }),
   ).toHaveCount(0);
-  // No page is offered before it has something to set.
-  await expect(
-    page.getByRole("tab", { name: "Audio", exact: true }),
-  ).toHaveCount(0);
+  await page.getByRole("tab", { name: "Audio", exact: true }).click();
+  await expect(page.getByRole("tabpanel").getByRole("slider")).toHaveCount(2);
   for (const viewport of DESKTOP_SIZES) {
     await page.setViewportSize(viewport);
     await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
@@ -2443,6 +2441,8 @@ test("center map eases the whole view home", async ({ page }) => {
         new Promise<number[][]>((resolve) => {
           const frames: number[][] = [];
           const started = performance.now();
+          // GSAP advances 33 ms per frame once frames take over 500 ms, so a
+          // slow software renderer can need many seconds for this 0.55 s move.
           const sample = () => {
             const data = (element as HTMLElement).dataset;
             frames.push(
@@ -2454,7 +2454,8 @@ test("center map eases the whole view home", async ({ page }) => {
                 data.boardPitch,
               ].map(Number),
             );
-            if (performance.now() - started >= 1100) resolve(frames);
+            const home = String(frames.at(-1)) === "1,0,0,0,0";
+            if (home || performance.now() - started >= 30_000) resolve(frames);
             else requestAnimationFrame(sample);
           };
           sample();

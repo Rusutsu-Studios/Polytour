@@ -33,6 +33,7 @@ import type {
   RoomCredentials,
 } from "../shared/protocol/index.js";
 import { RoomCodeSchema, RoomConfigSchema } from "../shared/protocol/index.js";
+import { useGameAudio } from "./audio/useGameAudio.js";
 import { BOARD_ZOOM } from "./board-view.js";
 import { director, useDirector } from "./director/director.js";
 import { translate as t, useLocale } from "./i18n.js";
@@ -87,6 +88,7 @@ import {
   WaitingRoom,
 } from "./ui/RoomPeople.js";
 import { QuickSettings } from "./ui/RoomSettings.js";
+import SoundToggle from "./ui/SoundToggle.js";
 import StartOrderMoment from "./ui/StartOrderMoment.js";
 import StreamerToggle from "./ui/StreamerToggle.js";
 import "./App.css";
@@ -1452,6 +1454,7 @@ function MatchView({
         className="game-tools"
         aria-label={t("Outils de la partie", "Game tools")}
       >
+        <SoundToggle compact />
         <ActionButton
           type="button"
           className="game-tool-button"
@@ -2016,6 +2019,7 @@ function App() {
     new URLSearchParams(window.location.search).has("debug");
   const { serverState, viewState, reducedMotion } = useDirector();
   const room = useRoom(credentials);
+  useGameAudio(deviceSeats(room.lobby, room.you?.seat ?? null));
   const cloudflarePing = useCloudflarePing(debug, room.connection);
   const serverConfigKey = room.lobby ? JSON.stringify(room.lobby.config) : null;
   const activePosition = viewState?.players.find(
@@ -2171,6 +2175,7 @@ function App() {
             {!credentials && (
               <StreamerToggle enabled={streamer} onChange={changeStreamer} />
             )}
+            <SoundToggle />
             <button
               type="button"
               className="text-button personal-settings-trigger"
