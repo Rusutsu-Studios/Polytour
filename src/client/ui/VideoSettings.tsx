@@ -184,7 +184,10 @@ export default function VideoSettings({
         {zoomAvailable ? (
           <>
             <h3>
-              {t("Bouger la vue en partie", "Moving the view in a match")}
+              {t(
+                "Bouger la vue pendant la partie",
+                "Moving the view in a match",
+              )}
             </h3>
             {boardViewLocked && (
               <p>

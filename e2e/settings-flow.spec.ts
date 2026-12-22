@@ -163,6 +163,29 @@ test("settings rows keep their ink, show keyboard focus and say when the view is
   await expect(streamer).toHaveCSS("color", ink);
 });
 
+test("every setting stays reachable in a very short window", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator(".personal-settings-trigger").click();
+  const dialog = page.locator(".pause-dialog");
+  // A 1366x768 laptop at 175 % and 200 % browser zoom.
+  for (const viewport of [
+    { width: 780, height: 371 },
+    { width: 683, height: 325 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const target of [
+      dialog.getByRole("tab", { name: "Accessibilité", exact: true }),
+      dialog.locator(".settings-language select"),
+      dialog.getByRole("button", { name: "Plein écran", exact: true }),
+    ]) {
+      await target.scrollIntoViewIfNeeded();
+      await expect(target).toBeInViewport({ ratio: 1 });
+    }
+  }
+});
+
 test("the settings sheet keeps its size and every category fits its entry", async ({
   page,
 }, testInfo) => {

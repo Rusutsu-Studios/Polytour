@@ -79,6 +79,8 @@
   font-size: 15px;
   font-weight: 700;
   text-align: left;
+  /* The name changes colour with the marker, so it stays readable meanwhile. */
+  transition: color 180ms;
 }
 
 .settings-tabs button svg {
@@ -330,6 +332,7 @@
   background-color: #236cce;
 }
 
+:root[data-reduced-motion="true"] .settings-tabs button,
 :root[data-reduced-motion="true"] .settings-switch,
 :root[data-reduced-motion="true"] .settings-streamer .streamer-toggle::after {
   transition: none;
@@ -475,10 +478,25 @@
   }
 
   .settings-segments label[data-selected="true"],
-  .settings-tabs button[aria-selected="true"],
-  .settings-streamer .streamer-toggle[aria-pressed="true"]::after {
+  .settings-tabs button[aria-selected="true"] {
     outline: 2px solid Highlight;
     outline-offset: -3px;
+  }
+
+  /* Forced colours drop the drawn knob, so this switch brings its own. */
+  .settings-streamer .streamer-toggle::after {
+    forced-color-adjust: none;
+    border-color: ButtonText;
+    background:
+      radial-gradient(circle 9px, ButtonText 94%, transparent) 0 50% / 24px 24px
+      no-repeat Canvas;
+  }
+
+  .settings-streamer .streamer-toggle[aria-pressed="true"]::after {
+    border-color: Highlight;
+    background:
+      radial-gradient(circle 9px, HighlightText 94%, transparent) 20px 50% /
+      24px 24px no-repeat Highlight;
   }
 }
 
@@ -542,5 +560,21 @@
 
   .pause-rules .room-settings {
     display: block;
+  }
+}
+
+/* A very short window, or a strong browser zoom, scrolls the whole sheet: the
+   categories and the language must never end up out of reach. */
+@media (max-height: 520px) {
+  .pause-dialog[data-page="settings"] .pause-dialog-body {
+    overflow-y: auto;
+  }
+
+  .personal-settings {
+    flex: none;
+  }
+
+  .settings-panel {
+    overflow: visible;
   }
 }

@@ -31,8 +31,8 @@ export default function AccessibilitySettings({
       />
       <p className="settings-description">
         {t(
-          "Système suit la préférence d’animation de votre appareil. Potato PC réduit aussi les animations.",
-          "System follows your device’s motion preference. Potato PC also reduces motion.",
+          "Système suit la préférence d’animation de votre appareil et réduit aussi les animations avec Potato PC.",
+          "System follows your device’s motion preference, and also reduces motion with Potato PC.",
         )}
       </p>
     </>
