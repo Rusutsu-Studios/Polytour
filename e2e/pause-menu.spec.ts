@@ -2441,6 +2441,8 @@ test("center map eases the whole view home", async ({ page }) => {
         new Promise<number[][]>((resolve) => {
           const frames: number[][] = [];
           const started = performance.now();
+          // GSAP advances 33 ms per frame once frames take over 500 ms, so a
+          // slow software renderer can need many seconds for this 0.55 s move.
           const sample = () => {
             const data = (element as HTMLElement).dataset;
             frames.push(
@@ -2452,7 +2454,8 @@ test("center map eases the whole view home", async ({ page }) => {
                 data.boardPitch,
               ].map(Number),
             );
-            if (performance.now() - started >= 1100) resolve(frames);
+            const home = String(frames.at(-1)) === "1,0,0,0,0";
+            if (home || performance.now() - started >= 30_000) resolve(frames);
             else requestAnimationFrame(sample);
           };
           sample();
