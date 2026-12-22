@@ -220,6 +220,7 @@ async function enterMatch(page: Page, options: MatchFixtureOptions = {}) {
               control: player.control,
               online: player.seat === 0,
               controller: null,
+              pawn: null,
             })),
           },
         };

@@ -14,8 +14,11 @@ import {
   BOARD_SIZE,
   type BoardRule,
   DECISION_TIMING,
+  DEFAULT_PAWNS,
   ECONOMY,
   getBoard,
+  type PawnId,
+  SEATS,
 } from "../../shared/board/index.js";
 import type {
   GameConfig,
@@ -65,6 +68,7 @@ import {
   faceRotation,
   INNER_HALF,
   isCorner,
+  isCrowded,
   LAWN_HALF,
   LAWN_TOP,
   LOT_DEPTH,
@@ -72,11 +76,12 @@ import {
   LOT_TOP,
   LOT_WIDTH,
   passingSpot,
+  pawnScale,
   pawnSpot,
   ROAD_TOP,
   reserveAnchor,
   screenTop,
-  sideFrame,
+  seatFrame,
   startBankPoint,
   tileCenter,
   tilePoint,
@@ -140,7 +145,11 @@ type BoardProps = {
   onRollAnchor?: (point: { x: number; y: number }) => void;
   saleSeat?: Seat;
   saleBlocked?: boolean;
+  /** Everyone's figurine; also the people a lobby preview stands on Start. */
+  pawns?: PawnChoice;
 };
+
+export type PawnChoice = Readonly<Partial<Record<Seat, PawnId>>>;
 
 function saleTargets(state: PublicState | null, seat?: Seat): number[] {
   if (seat === undefined || state?.pending?.kind !== "sell") return [];
@@ -164,9 +173,8 @@ function choiceTargets(props: BoardProps): readonly number[] | null {
 // FIRST VIEWPORT: a diamond board between four corner players, the choice below it.
 // FORM: large corners (a printed Start, three landmarks), seven deep lots per side, a road.
 
-const PAWN_SCALE = 0.85;
-// The pawn base sits this far below the pawn group's origin.
-const PAWN_LIFT = 0.03 * PAWN_SCALE;
+// The pawn base sits this far below the pawn group's origin, before scaling.
+const PAWN_BASE = 0.03;
 const DIE_SIZE = 0.6;
 const DIE_SCALE = 1.25;
 const DIE_REST_Y = LAWN_TOP + (DIE_SIZE * DIE_SCALE) / 2;
@@ -178,7 +186,16 @@ const DIE_REST: readonly [number, number, number][] = [
 const ROLL_SPOT: readonly [number, number, number] = [1.05, LAWN_TOP, 1.05];
 const DICE_DEFAULT_COLOR = "#d9473a";
 // The dice take the roller's color, brighter than the pawn so pips stay crisp.
-const DICE_COLORS = ["#e0533b", "#3a87e2", "#9564d3", "#2f9b5f"] as const;
+const DICE_COLORS = [
+  "#e0533b",
+  "#3a87e2",
+  "#9564d3",
+  "#2f9b5f",
+  "#0f9bb3",
+  "#566b79",
+  "#a3672a",
+  "#de4796",
+] as const;
 const [BANK_X, BANK_Z] = startBankPoint();
 // Bank money leaves and lands just above the bank printed on Start.
 const BANK_POSITION: readonly [number, number, number] = [
@@ -187,15 +204,31 @@ const BANK_POSITION: readonly [number, number, number] = [
   BANK_Z,
 ];
 
-function pawnPosition(seat: Seat, tile: number): [number, number, number] {
-  const [x, z] = pawnSpot(seat, tile);
-  return [x, (isCorner(tile) ? LOT_TOP : ROAD_TOP) + PAWN_LIFT, z];
+/** More than four pawns on the board stand smaller and closer together. */
+const crowdedMatch = (state: PublicState | null | undefined) =>
+  isCrowded(state?.players.length ?? 0);
+
+function pawnPosition(
+  seat: Seat,
+  tile: number,
+  crowded: boolean,
+): [number, number, number] {
+  const [x, z] = pawnSpot(seat, tile, crowded);
+  return [
+    x,
+    (isCorner(tile) ? LOT_TOP : ROAD_TOP) + PAWN_BASE * pawnScale(crowded),
+    z,
+  ];
 }
 
 /** Where a walking pawn touches down on a tile it passes without stopping. */
-function passingPosition(seat: Seat, tile: number): [number, number, number] {
-  const [x, z] = passingSpot(seat, tile);
-  return [x, ROAD_TOP + PAWN_LIFT, z];
+function passingPosition(
+  seat: Seat,
+  tile: number,
+  crowded: boolean,
+): [number, number, number] {
+  const [x, z] = passingSpot(seat, tile, crowded);
+  return [x, ROAD_TOP + PAWN_BASE * pawnScale(crowded), z];
 }
 
 function BoardBase({
@@ -1082,22 +1115,35 @@ function Die({
 
 function Pawn({
   seat,
+  pawn,
   active,
+  crowded,
   groupRef,
 }: {
   seat: Seat;
+  pawn: PawnId;
   active: boolean;
+  crowded: boolean;
   groupRef: (group: THREE.Group | null) => void;
 }) {
   const geometry = useMemo(
-    () => pawnGeometry(seat, PLAYER_COLORS[seat]),
-    [seat],
+    () => pawnGeometry(pawn, PLAYER_COLORS[seat]),
+    [pawn, seat],
   );
-  useEffect(() => () => geometry.dispose(), [geometry]);
+  const { invalidate } = useThree();
+  useEffect(() => {
+    invalidate();
+    return () => geometry.dispose();
+  }, [geometry, invalidate]);
+  const scale = pawnScale(crowded);
   return (
-    <group ref={groupRef} position={pawnPosition(seat, 0)}>
+    <group ref={groupRef} position={pawnPosition(seat, 0, crowded)}>
       {active && (
-        <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh
+          position={[0, 0.05, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={scale / pawnScale(false)}
+        >
           <ringGeometry args={[0.2, 0.245, 24]} />
           <meshBasicMaterial color="#ffcf59" toneMapped={false} />
         </mesh>
@@ -1106,7 +1152,7 @@ function Pawn({
       <mesh
         geometry={geometry}
         rotation={[0, Math.PI / 4, 0]}
-        scale={PAWN_SCALE}
+        scale={scale}
         castShadow
       >
         <meshStandardMaterial vertexColors roughness={0.65} />
@@ -1116,16 +1162,18 @@ function Pawn({
 }
 
 const CASH_BUNDLES_PER_SEAT = 6;
+const COINS_PER_SEAT = 6;
 const KEEP_CARDS: readonly KeepCard[] = ["Guardian Angel", "Coupon", "Escape"];
 const CASH_TRANSFER_BUNDLES = 3;
 
 function reserveSpot(
   seat: Seat,
+  seats: readonly Seat[],
   localX: number,
   localZ: number,
   y: number,
 ): [number, number, number] {
-  const { position, rotation } = reserveAnchor(seat);
+  const { position, rotation } = reserveAnchor(seat, seats);
   return [
     position[0] + localX * Math.cos(rotation) + localZ * Math.sin(rotation),
     y,
@@ -1193,6 +1241,7 @@ function CashReserves({ state }: { state: PublicState }) {
     if (!body || !strap || !gold) return;
     let count = 0;
     let coinCount = 0;
+    const seats = state.players.map((player) => player.seat);
     for (const player of state.players) {
       if (player.bankrupt || player.cash <= 0) continue;
       const { rotation } = reserveAnchor(player.seat);
@@ -1206,6 +1255,7 @@ function CashReserves({ state }: { state: PublicState }) {
         transform.position.set(
           ...reserveSpot(
             player.seat,
+            seats,
             0,
             (column - 0.5) * 0.56,
             BOARD_BOTTOM + 0.065 + layer * 0.135,
@@ -1217,13 +1267,17 @@ function CashReserves({ state }: { state: PublicState }) {
         strap.setMatrixAt(count, transform.matrix);
         strap.setColorAt(count++, color);
       }
-      const goldCount = Math.min(6, Math.ceil(player.cash / 600_000));
+      const goldCount = Math.min(
+        COINS_PER_SEAT,
+        Math.ceil(player.cash / 600_000),
+      );
       for (let index = 0; index < goldCount; index++) {
         // Coins in a stack never line up exactly.
         const slip = ((index * 5) % 3) - 1;
         transform.position.set(
           ...reserveSpot(
             player.seat,
+            seats,
             0.64 + slip * 0.012,
             -0.15 + Math.floor(index / 3) * 0.27 - slip * 0.01,
             BOARD_BOTTOM + 0.03 + (index % 3) * 0.045,
@@ -1249,9 +1303,13 @@ function CashReserves({ state }: { state: PublicState }) {
       <CashBundles
         notes={notes}
         straps={straps}
-        capacity={CASH_BUNDLES_PER_SEAT * 4}
+        capacity={CASH_BUNDLES_PER_SEAT * SEATS.length}
       />
-      <instancedMesh ref={coins} args={[coin, undefined, 24]} castShadow>
+      <instancedMesh
+        ref={coins}
+        args={[coin, undefined, COINS_PER_SEAT * SEATS.length]}
+        castShadow
+      >
         <meshStandardMaterial vertexColors metalness={0.2} roughness={0.45} />
       </instancedMesh>
     </group>
@@ -1269,6 +1327,7 @@ function HeldCards({ state, card }: { state: PublicState; card: KeepCard }) {
     const mesh = cards.current;
     if (!mesh) return;
     let count = 0;
+    const seats = state.players.map((player) => player.seat);
     for (const player of state.players) {
       const slot = player.heldCards.indexOf(card);
       if (player.bankrupt || slot < 0) continue;
@@ -1276,6 +1335,7 @@ function HeldCards({ state, card }: { state: PublicState; card: KeepCard }) {
       transform.position.set(
         ...reserveSpot(
           player.seat,
+          seats,
           -0.86 - slot * 0.14,
           (slot - 0.3) * 0.44,
           BOARD_BOTTOM + 0.008 + slot * 0.006,
@@ -1291,7 +1351,11 @@ function HeldCards({ state, card }: { state: PublicState; card: KeepCard }) {
     invalidate();
   }, [state, card, transform, invalidate]);
   return (
-    <instancedMesh ref={cards} args={[undefined, undefined, 4]} castShadow>
+    <instancedMesh
+      ref={cards}
+      args={[undefined, undefined, SEATS.length]}
+      castShadow
+    >
       <boxGeometry args={[0.36, 0.012, 0.5]} />
       <meshStandardMaterial map={texture} roughness={0.55} />
     </instancedMesh>
@@ -1359,6 +1423,12 @@ function interfaceZoom() {
 
 function SceneContent(props: BoardProps) {
   const { state, preview, zoom = 1, pan, onRollAnchor, onBoardHitTest } = props;
+  const { pawns: chosenPawns } = props;
+  const seated = useMemo(() => {
+    if (state && !preview) return state.players.map((player) => player.seat);
+    if (chosenPawns) return SEATS.filter((seat) => chosenPawns[seat]);
+    return SEATS.slice(0, ECONOMY.standardPlayers);
+  }, [state, preview, chosenPawns]);
   const potato = props.graphics === "potato";
   const lowGraphics = (props.graphics ?? "high") !== "high";
   const rotation = props.rotation ?? DEFAULT_BOARD_ROTATION;
@@ -1523,10 +1593,13 @@ function SceneContent(props: BoardProps) {
     function snap(next: PublicState | null) {
       if (destination.current) destination.current.visible = false;
       if (cashFlight.current) cashFlight.current.visible = false;
+      const crowded = crowdedMatch(next);
       for (const player of next?.players ?? []) {
         const pawn = pawns.current[player.seat];
         if (!pawn) continue;
-        pawn.position.set(...pawnPosition(player.seat, player.position));
+        pawn.position.set(
+          ...pawnPosition(player.seat, player.position, crowded),
+        );
         pawn.scale.set(1, 1, 1);
         pawn.visible = !player.bankrupt;
       }
@@ -1718,10 +1791,12 @@ function SceneContent(props: BoardProps) {
         return true;
       const generation = ++cashEffectGeneration;
       const lot = transfer.tile;
+      const seats = context.next.players.map((player) => player.seat);
       const reserve = (
         seat: Seat | null,
       ): readonly [number, number, number] => {
-        if (seat !== null) return reserveSpot(seat, 0, 0, BOARD_BOTTOM + 0.2);
+        if (seat !== null)
+          return reserveSpot(seat, seats, 0, 0, BOARD_BOTTOM + 0.2);
         if (lot === undefined) return BANK_POSITION;
         const [x, z] = tileCenter(lot);
         return [x, LOT_TOP + 0.12, z];
@@ -1808,7 +1883,7 @@ function SceneContent(props: BoardProps) {
           );
           // The roller shakes the dice on their side of the board, throws
           // them high across the lawn, lets them settle, then shows the total.
-          const { inward } = sideFrame(event.seat);
+          const { inward } = seatFrame(event.seat);
           const budget = DECISION_TIMING.diceAnimation / 1000;
           const shake = 0.22;
           const throwTime = budget * 0.62;
@@ -1917,6 +1992,7 @@ function SceneContent(props: BoardProps) {
           const before = context.previous?.players.find(
             (player) => player.seat === event.seat,
           );
+          const crowded = crowdedMatch(context.next);
           const from = event.from ?? before?.position ?? 0;
           const steps = event.steps ?? (event.position - from + 32) % 32;
           // The salary is paid the moment the pawn reaches Start, not when
@@ -1936,7 +2012,11 @@ function SceneContent(props: BoardProps) {
           await play((timeline) => {
             if (steps === 0) {
               // A move without a route: one long leap to the destination.
-              const [x, y, z] = pawnPosition(event.seat, event.position);
+              const [x, y, z] = pawnPosition(
+                event.seat,
+                event.position,
+                crowded,
+              );
               const half = DECISION_TIMING.jumpAnimation / 2000;
               timeline.to(pawn.position, {
                 x,
@@ -1974,8 +2054,8 @@ function SceneContent(props: BoardProps) {
                   (((from + step * Math.sign(steps)) % 32) + 32) % 32;
                 const last = step === count;
                 const [x, y, z] = last
-                  ? pawnPosition(event.seat, tile)
-                  : passingPosition(event.seat, tile);
+                  ? pawnPosition(event.seat, tile, crowded)
+                  : passingPosition(event.seat, tile, crowded);
                 const at = (step - 1) * duration;
                 if (tile === 0)
                   timeline.call(paySalary, [], at + duration * 0.9);
@@ -2359,13 +2439,12 @@ function SceneContent(props: BoardProps) {
           lowGraphics={lowGraphics}
           potato={potato}
         />
-        {(state && !preview
-          ? state.players.map((player) => player.seat)
-          : ([0, 1, 2, 3] as const)
-        ).map((seat) => (
+        {seated.map((seat) => (
           <Pawn
             key={seat}
             seat={seat}
+            pawn={props.pawns?.[seat] ?? DEFAULT_PAWNS[seat]}
+            crowded={isCrowded(seated.length)}
             active={
               !preview &&
               state?.status === "active" &&

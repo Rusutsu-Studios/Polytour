@@ -5,6 +5,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import type { PawnId } from "../../shared/board/index.js";
 import type { Action, BotDifficulty, Seat } from "../../shared/engine/index.js";
 import type {
   ClientMessage,
@@ -321,6 +322,18 @@ export function useRoom(credentials: RoomCredentials | null) {
                   "Cette personne n’attend plus dans la salle.",
                   "That person is no longer waiting in this room.",
                 ],
+                "already-seated": [
+                  "Vous avez déjà une place dans cette partie.",
+                  "You already have a seat in this game.",
+                ],
+                "not-admitted": [
+                  "Le chef de salle doit d’abord vous laisser entrer.",
+                  "The room leader has to let you in first.",
+                ],
+                "pause-in-progress": [
+                  "Une pause est en cours de vote. Réessayez après le vote.",
+                  "A pause vote is under way. Try again after the vote.",
+                ],
                 "game-not-started": [
                   "La partie n’a pas encore commencé. Attendez le départ.",
                   "The game has not started yet. Wait for the host to start it.",
@@ -336,6 +349,10 @@ export function useRoom(credentials: RoomCredentials | null) {
                 "seat-taken": [
                   "Cette place vient d’être prise. La salle est à jour.",
                   "That seat was just taken. The room is up to date.",
+                ],
+                "pawn-taken": [
+                  "Ce pion est déjà pris. Choisissez-en un autre.",
+                  "That pawn is already taken. Choose another one.",
                 ],
                 "seat-order": [
                   "Remplissez d’abord la première place libre.",
@@ -601,6 +618,8 @@ export function useRoom(credentials: RoomCredentials | null) {
       lobbyOp({ type: "bot-difficulty", seat, difficulty }),
     addLocal: (seat: Seat, name: string) =>
       lobbyOp({ type: "add-local", seat, name }),
+    choosePawn: (seat: Seat, pawn: PawnId) =>
+      lobbyOp({ type: "choose-pawn", seat, pawn }),
     removeLocal: (seat: Seat) => lobbyOp({ type: "remove-local", seat }),
     transferHost: (seat: Seat) => lobbyOp({ type: "transfer-host", seat }),
     lock: (locked: boolean) => lobbyOp({ type: "lock", locked }),
@@ -608,6 +627,12 @@ export function useRoom(credentials: RoomCredentials | null) {
     deny: (member: string) => lobbyOp({ type: "deny", member }),
     replaceBot: (member: string, seat: Seat) =>
       lobbyOp({ type: "replace-bot", member, seat }),
+    replaceBotLocally: (seat: Seat, name: string) =>
+      lobbyOp({ type: "replace-bot-local", seat, name }),
+    /** Someone waiting asks for a bot's place; null withdraws the request. */
+    claimSeat: (seat: Seat | null) => lobbyOp({ type: "claim-seat", seat }),
+    declineClaim: (member: string) =>
+      lobbyOp({ type: "decline-claim", member }),
     returnToLobby: () => lobbyOp({ type: "return-to-lobby" }),
   };
 }

@@ -153,6 +153,7 @@ async function decisionRoom(
                       ?.control ?? null,
                   controller: null,
                   online: true,
+                  pawn: null,
                 })),
               },
             } satisfies ServerMessage),

@@ -1,9 +1,13 @@
 import { z } from "zod";
-import type {
-  BoardRule,
-  ChanceRule,
-  EconomyRule,
-  WorldTourRule,
+import {
+  type BoardRule,
+  type ChanceRule,
+  ECONOMY,
+  type EconomyRule,
+  PAWNS,
+  type PawnId,
+  SEATS,
+  type WorldTourRule,
 } from "../board/index.js";
 import type {
   Action,
@@ -15,9 +19,10 @@ import type {
 import type { DiceCommitment, DiceProof } from "../randomness/types.js";
 import type { RoomDiagnostics } from "./room-diagnostics.js";
 
-// Version 10 adds the public PurchaseUnaffordable notice; version 9 added
-// per-bot lobby choices and frozen player difficulty. Stale clients reload.
-export const PROTOCOL_VERSION = 10;
+// Version 11 opens eight places and lets a person ask for a bot's place during
+// a match; version 10 added the public PurchaseUnaffordable notice. Stale
+// clients reload.
+export const PROTOCOL_VERSION = 11;
 export const RoomCodeSchema = z
   .string()
   .regex(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
@@ -48,12 +53,20 @@ export const CreateRoomSchema = z
     name: NameSchema,
     config: RoomConfigSchema.optional(),
     /** Server bots seated after the creator. Play opens a lobby with three. */
-    bots: z.number().int().min(0).max(3).default(0),
+    bots: z
+      .number()
+      .int()
+      .min(0)
+      .max(ECONOMY.maximumPlayers - 1)
+      .default(0),
   })
   .strict();
 export const JoinRoomSchema = z.object({ name: NameSchema }).strict();
 
-const seat = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
+/** A table place. The room itself decides how many of them it offers. */
+export const SeatSchema = z.literal(SEATS);
+const seat = SeatSchema;
+export const PawnSchema = z.enum(PAWNS);
 /** A waiting member's public id: random, and never a capability. */
 export const MemberIdSchema = z.string().regex(/^[a-f0-9]{16}$/);
 const tile = z.number().int().min(0).max(31);
@@ -123,6 +136,9 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
           .object({ type: z.literal("add-local"), seat, name: NameSchema })
           .strict(),
         z.object({ type: z.literal("remove-local"), seat }).strict(),
+        z
+          .object({ type: z.literal("choose-pawn"), seat, pawn: PawnSchema })
+          .strict(),
         z.object({ type: z.literal("transfer-host"), seat }).strict(),
         z.object({ type: z.literal("lock"), locked: z.boolean() }).strict(),
         z.object({ type: z.literal("admit"), member: MemberIdSchema }).strict(),
@@ -134,6 +150,19 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
             seat,
           })
           .strict(),
+        z
+          .object({
+            type: z.literal("replace-bot-local"),
+            seat,
+            name: NameSchema,
+          })
+          .strict(),
+        z
+          .object({ type: z.literal("claim-seat"), seat: seat.nullable() })
+          .strict(),
+        z
+          .object({ type: z.literal("decline-claim"), member: MemberIdSchema })
+          .strict(),
         z.object({ type: z.literal("return-to-lobby") }).strict(),
       ]),
     })
@@ -143,11 +172,18 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
 ]);
 /**
  * Room operations. The room leader (`hostSeat`) owns all of them except the
- * local-player pair: any seated device may add a player sharing its screen,
- * and remove that player again. `start` with `fillBots` seats bots in every
- * empty place; without it, the room starts with its occupied seats (two or
- * more). `start`, `settings`, the bot pair and the local pair are lobby-only;
- * `replace-bot` needs a match in progress and `return-to-lobby` a match.
+ * local-player pair, where any seated device may add a player sharing its
+ * screen and remove that player again, `choose-pawn`, where each device
+ * chooses for its own players, and `claim-seat`, which belongs to people
+ * without a place. `start` with `fillBots` completes the table to four
+ * players with bots; without it, the room starts with its occupied seats (two
+ * or more). `start`, `settings`, `choose-pawn`, the bot pair and the
+ * local pair are lobby-only; the `replace-bot` pair, `claim-seat` and `decline-claim` need a
+ * match in progress, and `return-to-lobby` a match.
+ *
+ * During a match, a waiting person asks for a bot's place with `claim-seat`
+ * (null withdraws the request). The leader answers with `replace-bot` or
+ * `decline-claim`, or seats a friend beside them with `replace-bot-local`.
  */
 export type LobbyOp =
   | { type: "start"; fillBots: boolean }
@@ -157,11 +193,15 @@ export type LobbyOp =
   | { type: "bot-difficulty"; seat: Seat; difficulty: BotDifficulty }
   | { type: "add-local"; seat: Seat; name: string }
   | { type: "remove-local"; seat: Seat }
+  | { type: "choose-pawn"; seat: Seat; pawn: PawnId }
   | { type: "transfer-host"; seat: Seat }
   | { type: "lock"; locked: boolean }
   | { type: "admit"; member: string }
   | { type: "deny"; member: string }
   | { type: "replace-bot"; member: string; seat: Seat }
+  | { type: "replace-bot-local"; seat: Seat; name: string }
+  | { type: "claim-seat"; seat: Seat | null }
+  | { type: "decline-claim"; member: string }
   | { type: "return-to-lobby" };
 export type ClientMessage =
   | { type: "sync"; lastSeq: number | null }
@@ -189,6 +229,8 @@ export type LobbySeat = {
   control: "human" | "bot" | null;
   /** Only bots carry an individual level; missing fields use room config. */
   botDifficulty?: BotDifficulty;
+  /** This player's figurine, different from everyone else's; null if empty. */
+  pawn: PawnId | null;
   online: boolean;
   /** A local player shares this seat's device and screen. */
   controller: Seat | null;
@@ -202,6 +244,8 @@ export type LobbyMember = {
   name: string;
   approved: boolean;
   online: boolean;
+  /** The bot's place this person asks the leader for, during a match. */
+  wants: Seat | null;
 };
 export type LobbyState = {
   roomCode: string;
@@ -232,6 +276,7 @@ export type LobbyState = {
   readonly festivalDistribution?: "spread" | "random";
   /** Omitted by older servers; those rooms retain their economy's festival rule. */
   readonly resortFestivals?: boolean;
+  /** One entry per place: eight, or four in rooms opened before eight existed. */
   seats: LobbySeat[];
 };
 export type RandomnessStatus = {

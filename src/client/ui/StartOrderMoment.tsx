@@ -2,16 +2,41 @@ import { motion } from "motion/react";
 import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { DECISION_TIMING } from "../../shared/board/index.js";
-import type { PublicState } from "../../shared/engine/index.js";
+import {
+  DECISION_TIMING,
+  ECONOMY,
+  SEAT_PLACES,
+  TABLE_ORDER,
+} from "../../shared/board/index.js";
+import type { PublicState, Seat } from "../../shared/engine/index.js";
 import { director, useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS } from "./board-display.js";
+import { cardPlace } from "./table.js";
 import "./StartOrderMoment.css";
 
-const CORNERS = [3, 0, 1, 2] as const;
-// CSS rotation starts at twelve o'clock; each arrow lands in a HUD quadrant.
-const POINTER_ANGLES = [225, 315, 45, 135] as const;
+/**
+ * The wheel mirrors the screen: each corner owns a quarter, and two players
+ * who share a corner split it. CSS angles start at twelve o'clock.
+ */
+function wheelSectors(seats: readonly Seat[]) {
+  const quarters = {
+    left: { bottom: 180, top: 270 },
+    right: { top: 0, bottom: 90 },
+  };
+  return TABLE_ORDER.filter((seat) => seats.includes(seat)).map((seat) => {
+    const { side, edge } = SEAT_PLACES[seat];
+    const corner = TABLE_ORDER.filter(
+      (other) =>
+        seats.includes(other) &&
+        SEAT_PLACES[other].side === side &&
+        SEAT_PLACES[other].edge === edge,
+    );
+    const size = 90 / corner.length;
+    const from = quarters[side][edge] + corner.indexOf(seat) * size;
+    return { seat, from, to: from + size };
+  });
+}
 
 type StartMoment = {
   state: PublicState;
@@ -103,14 +128,20 @@ export default function StartOrderMoment() {
   const starter = state.players.find(
     (player) => player.seat === state.activeSeat,
   );
-  const angle = POINTER_ANGLES[state.activeSeat];
+  const seats = state.players.map((player) => player.seat);
+  const sectors = wheelSectors(seats);
+  const first = sectors.find((sector) => sector.seat === state.activeSeat);
+  const angle = first ? (first.from + first.to) / 2 : 0;
   const order = state.startingTurnOrder
     .map((seat) => state.players.find((player) => player.seat === seat))
     .filter((player) => player !== undefined);
-  const sectors = [2, 3, 0, 1].map(
-    (seat, index) =>
-      `${state.players.some((player) => player.seat === seat) ? PLAYER_COLORS[seat] : "#dce3df"} ${index * 90}deg ${(index + 1) * 90}deg`,
-  );
+  const colors = [...sectors]
+    .sort((left, right) => left.from - right.from)
+    .flatMap(({ seat, from, to }, index, all) => [
+      // An empty corner stays pale, up to the next player's part.
+      `#dce3df ${all[index - 1]?.to ?? 0}deg ${from}deg`,
+      `${PLAYER_COLORS[seat]} ${from}deg ${to}deg`,
+    ]);
 
   return createPortal(
     <dialog
@@ -133,7 +164,9 @@ export default function StartOrderMoment() {
         <div className="start-order-stage">
           <div
             className="start-order-wheel"
-            style={{ background: `conic-gradient(${sectors.join(", ")})` }}
+            style={{
+              background: `conic-gradient(${colors.join(", ")}, #dce3df 0)`,
+            }}
             aria-hidden="true"
           >
             <motion.div
@@ -148,17 +181,23 @@ export default function StartOrderMoment() {
             />
             <span className="start-order-hub" />
           </div>
-          {CORNERS.map((seat) => {
+          {sectors.map(({ seat }) => {
             const player = state.players.find((entry) => entry.seat === seat);
             if (!player) return null;
+            const place = cardPlace(seat, seats);
             return (
               <div
                 key={seat}
                 className="start-order-player"
                 data-seat={seat}
+                data-side={place.side}
+                data-edge={place.edge}
                 data-first={settled && seat === state.activeSeat}
                 style={
-                  { "--starter-color": PLAYER_COLORS[seat] } as CSSProperties
+                  {
+                    "--starter-color": PLAYER_COLORS[seat],
+                    "--corner-rank": place.rank,
+                  } as CSSProperties
                 }
               >
                 <span className="start-order-number" aria-hidden="true">
@@ -181,6 +220,7 @@ export default function StartOrderMoment() {
           className="start-order-sequence"
           aria-label={t("Ordre de jeu", "Turn order")}
           data-revealed={settled}
+          data-crowded={order.length > ECONOMY.standardPlayers}
         >
           {order.map((player, index) => (
             <li key={player.seat} data-seat={player.seat} title={player.name}>

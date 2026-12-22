@@ -1,18 +1,149 @@
-/* Who is in the room: seat choices, the waiting room and the leader's tools.
-   Seat cards themselves keep their base look in App.css. */
+/* biome-ignore-all lint/style/noDescendingSpecificity: The lobby, the match drawer and the leader's tools are never nested in each other. */
+/* Who is in the room: the table, the waiting room and the leader's tools. */
+.lobby-seats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+.lobby-seat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 13px;
+}
+.lobby-seat.filled {
+  min-height: 74px;
+  background: var(--paper);
+  border-left: 6px solid var(--player-color);
+  box-shadow: 0 3px 0 #56a7bf;
+}
+/* A player sharing this screen: the same card, its edge dashed like a hand-off. */
+.lobby-seat.filled[data-local] {
+  border-left-style: dashed;
+}
+.lobby-seat.empty {
+  border: 2px dashed color-mix(in srgb, var(--player-color) 45%, #6fb2c2);
+  background: #bde7ed80;
+}
+.lobby-seat.empty[data-next] {
+  min-height: 74px;
+  background: #bde7ed;
+}
+.lobby-seat.empty:has(.seat-local-form) {
+  padding: 0;
+  border: 0;
+}
+.lobby-seat.filled .player-avatar {
+  width: 50px;
+  height: 60px;
+}
+.lobby-seat strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+.lobby-seat.empty:not([data-next]) strong {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.seat-who {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+.seat-name-row,
+.seat-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.lobby-seat[data-removable] .seat-name-row {
+  padding-right: 26px;
+}
+.seat-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+.host-label {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #8a5a00;
+}
+.seat-plus {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  margin: 0 4px;
+  border: 2px solid color-mix(in srgb, var(--player-color) 60%, #bde7ed);
+  border-radius: 50%;
+  color: var(--player-color);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
+}
+.lobby-seat[data-next] .seat-plus {
+  width: 38px;
+  height: 38px;
+  margin: 0 3px;
+  border: 0;
+  background: var(--paper);
+}
+.seat-remove {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #425b5f;
+  background: #ecede1;
+  cursor: pointer;
+}
+.seat-remove:hover:not(:is(:disabled, [aria-disabled="true"])) {
+  color: var(--paper);
+  background: var(--coral);
+}
+.seat-remove:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.55;
+  cursor: default;
+}
 .seat-choices {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 5px;
 }
 .seat-choice {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   min-height: 30px;
-  padding: 5px 10px;
+  padding: 5px 9px;
   border: 0;
   border-radius: 999px;
   color: var(--ink);
@@ -20,6 +151,7 @@
   box-shadow: 0 2px 0 color-mix(in srgb, var(--player-color) 45%, #6fb2c2);
   font-size: 12px;
   font-weight: 750;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background 150ms,
@@ -33,46 +165,58 @@
   opacity: 0.55;
   cursor: default;
 }
-
-.seat-bot-difficulty {
+/* A small setting of the player on this row: a bot's level, or a figurine. */
+.seat-pill {
+  justify-self: start;
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 32px;
-  padding: 5px 9px;
+  min-height: 30px;
+  padding: 4px 8px;
   border: 1px solid #7999a2;
-  border-radius: 7px;
+  border-radius: 8px;
+  color: var(--ink);
   background: #e4f2e8;
   font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
   cursor: pointer;
 }
-
-.seat-bot-difficulty:hover:not([aria-disabled="true"]) {
+.seat-bot-difficulty {
+  color: color-mix(in srgb, var(--player-color) 70%, var(--ink));
+}
+.seat-pill:hover:not([aria-disabled="true"]) {
   background: #d5e698;
   border-color: #557122;
 }
-
-.seat-bot-difficulty[aria-disabled="true"] {
+.seat-pill[aria-disabled="true"] {
   background: #e2e9df;
   cursor: default;
 }
-
-.seat-bot-difficulty:focus-visible {
+.seat-pill:focus-visible {
   outline: 3px solid #236cce;
   outline-offset: 3px;
 }
+/* The portrait beside the button opens the same choice. */
+.seat-pill[data-kind="pawn"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 66px;
+}
 .seat-local-form {
-  height: 100%;
-  min-height: 138px;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 7px;
-  padding: 12px;
+  padding: 10px 12px;
   background: #d4f1f4;
   border: 2px solid color-mix(in srgb, var(--player-color) 55%, #6fb2c2);
-  border-radius: 14px;
+  border-radius: 13px;
 }
 .seat-local-form label {
   font-size: 12px;
@@ -98,15 +242,12 @@
   padding: 7px 14px;
   font-size: 12px;
 }
-/* A player sharing this screen: the same card, its edge dashed like a hand-off. */
-.lobby-seat.filled[data-local] {
-  border-top-style: dashed;
-}
 .seat-promote {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-top: 3px;
+  min-height: 26px;
   padding: 3px 8px;
   border: 0;
   border-radius: 999px;
@@ -114,6 +255,7 @@
   background: #f6e7b8;
   font-size: 11px;
   font-weight: 750;
+  white-space: nowrap;
   cursor: pointer;
 }
 .seat-promote:hover:not(:is(:disabled, [aria-disabled="true"])) {

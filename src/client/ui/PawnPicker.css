@@ -1,0 +1,103 @@
+.pawn-picker {
+  width: min(620px, calc(100vw / var(--ui-zoom) - 32px));
+  max-height: calc(100svh / var(--ui-zoom) - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  overflow: auto;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow:
+    0 10px 0 #15394333,
+    0 28px 70px #0c2d5360;
+  zoom: var(--ui-zoom);
+}
+.pawn-picker::backdrop {
+  background: rgb(18 48 64 / 42%);
+}
+.pawn-picker-body {
+  padding: 20px 22px 24px;
+}
+.pawn-picker header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.pawn-picker h2 {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 24px;
+  line-height: 1.2;
+}
+.pawn-picker ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pawn-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 6px 9px;
+  border: 3px solid transparent;
+  border-radius: 14px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--player-color) 7%, #f3f1e3);
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+  transition:
+    background 150ms,
+    transform 150ms;
+}
+.pawn-choice .player-avatar {
+  width: 74px;
+  height: 82px;
+  background: none;
+}
+.pawn-choice:hover:not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--player-color) 22%, #fffaf0);
+  transform: translateY(-2px);
+}
+.pawn-choice:focus-visible {
+  outline: 3px solid #203c42;
+  outline-offset: 2px;
+}
+.pawn-choice[aria-pressed="true"] {
+  border-color: var(--player-color);
+  background: #fff;
+}
+.pawn-choice[aria-disabled="true"] {
+  cursor: default;
+}
+.pawn-choice[aria-disabled="true"] :is(.player-avatar, .pawn-choice-name) {
+  opacity: 0.38;
+}
+.pawn-choice-holder {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  translate: -50% 0;
+  max-width: calc(100% - 12px);
+  padding: 2px 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fffaf0;
+  background: var(--ink);
+  font-size: 11px;
+}
+:root[data-reduced-motion="true"] .pawn-choice:hover {
+  transform: none;
+}

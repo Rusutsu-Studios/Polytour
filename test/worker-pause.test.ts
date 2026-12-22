@@ -490,6 +490,13 @@ describe("Authoritative game pause", () => {
       1,
       "not-your-seat",
     );
+    // Asking is fine during the vote; it changes nobody's place.
+    waiting.inbox.send({
+      type: "lobby",
+      id: "ask",
+      op: { type: "claim-seat", seat: 2 },
+    });
+    expect((await waiting.inbox.next("ack", "ask")).id).toBe("ask");
 
     const local = await start(1, true);
     await intent(local.code, local.inboxes[0], "local-request", {
@@ -514,6 +521,56 @@ describe("Authoritative game pause", () => {
         )
       ).state.pause,
     ).toBeNull();
+  });
+
+  it("lets a friend take a bot's place during a pause, with a full clock on resume", async () => {
+    const game = await start();
+    await editState(game.code, (state) => ({
+      ...state,
+      activeSeat: 1,
+      pending: { kind: "roll", seat: 1, deadline: Date.now() + 2_000 },
+    }));
+    const paused = await intent(game.code, game.inboxes[0], "pause", {
+      type: "RequestPause",
+    });
+    if (paused.state.pause?.kind !== "paused")
+      throw new Error("Pause expected");
+    const waiting = await connect(await join(game.code));
+    waiting.inbox.send({
+      type: "lobby",
+      id: "ask",
+      op: { type: "claim-seat", seat: 1 },
+    });
+    await waiting.inbox.next("ack", "ask");
+    game.inboxes[0].send({
+      type: "lobby",
+      id: "accept",
+      op: {
+        type: "replace-bot",
+        member: waiting.welcome.you.member,
+        seat: 1,
+      },
+    });
+    await game.inboxes[0].next("ack", "accept");
+    expect((await waiting.inbox.next("welcome")).you.seat).toBe(1);
+    const joined = await readRoom(game.code);
+    // Still paused, with no clock running; the roll keeps its whole minute.
+    expect(joined.state.pause).toEqual(paused.state.pause);
+    expect(joined.timers).toEqual([]);
+    expect(joined.state.pending?.deadline).toBe(
+      paused.state.pause.startedAt + 60_000,
+    );
+    const before = Date.now();
+    const resumed = await intent(game.code, waiting.inbox, "resume", {
+      type: "ResumeGame",
+    });
+    expect(resumed.state.pending?.deadline).toBeGreaterThanOrEqual(
+      before + 60_000,
+    );
+    expect(resumed.timers.map((timer) => timer.kind)).toEqual([
+      "decision",
+      "match-end",
+    ]);
   });
 
   it("applies an already expired decision before a pause and refuses an expired match", async () => {

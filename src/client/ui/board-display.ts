@@ -2,6 +2,7 @@ import {
   ECONOMY,
   getBoard,
   getTileLandPrice,
+  type PawnId,
 } from "../../shared/board/index.js";
 import {
   boardRule,
@@ -12,13 +13,48 @@ import {
 } from "../../shared/engine/index.js";
 import { getLocale, translate } from "../i18n.js";
 
+/**
+ * One colour per place. All eight read as text on ivory (at least 4.5:1) and
+ * stay apart for people who confuse red with green; the two players who share
+ * a corner of the screen never have neighbouring hues.
+ */
 export const PLAYER_COLORS = [
   "#be3d24",
   "#236cce",
   "#8151b5",
   "#26764c",
+  "#007d92",
+  "#3b4a54",
+  "#7a4a12",
+  "#c4287c",
 ] as const;
-export const PLAYER_LABELS = ["Corail", "Océan", "Lavande", "Forêt"] as const;
+export const PLAYER_LABELS = [
+  "Corail",
+  "Océan",
+  "Lavande",
+  "Forêt",
+  "Lagon",
+  "Ardoise",
+  "Caramel",
+  "Fuchsia",
+] as const;
+const PAWN_NAMES: Readonly<Record<PawnId, readonly [string, string]>> = {
+  cap: ["Casquette", "Cap"],
+  beanie: ["Bonnet", "Beanie"],
+  wizard: ["Magicien", "Wizard"],
+  "top-hat": ["Haut-de-forme", "Top hat"],
+  dog: ["Chien", "Dog"],
+  car: ["Voiture", "Car"],
+  cat: ["Chat", "Cat"],
+  rocket: ["Fusée", "Rocket"],
+  duck: ["Canard", "Duck"],
+  robot: ["Robot", "Robot"],
+  boat: ["Bateau", "Boat"],
+  dino: ["Dinosaure", "Dinosaur"],
+};
+export function pawnName(pawn: PawnId) {
+  return translate(...PAWN_NAMES[pawn]);
+}
 // Six vivid hues spread around the wheel and two muted concrete tones, so
 // groups stay apart even as the light tints printed on the board. Look-alike
 // pairs (orange and yellow, blue and teal) sit on different sides, yellow

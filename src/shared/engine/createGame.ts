@@ -28,6 +28,7 @@ import {
   PAUSE_TIMING,
   ruleEconomy,
   startLandingSalary,
+  TABLE_ORDER,
 } from "../board/index.js";
 import { selectInitialFestivals } from "./festivals.js";
 import { applyEvent, toPublic } from "./reducer.js";
@@ -2183,12 +2184,15 @@ export function applyTimeout(
 /**
  * Hands a seat to another controller during a match, as when someone who
  * joined late takes a server bot's place. The seat keeps its cash, cities,
- * position, cards and turn; only its name and control change.
+ * position, cards and turn; only its name and control change. A person who
+ * takes over in the middle of the bot's choice gets that decision's whole
+ * window, counted from now (or from the resume, if the game is paused).
  */
 export function changeControl(
   state: GameState,
   seat: Seat,
   control: "human" | "bot",
+  now: number,
   name?: string,
 ): ApplyActionResult {
   if (state.status !== "active")
@@ -2216,10 +2220,21 @@ export function changeControl(
     control,
     ...(name === undefined ? {} : { name }),
   };
+  const events: GameEvent[] = [event];
+  const pending = state.pending;
+  if (control === "human" && pending?.seat === seat) {
+    const clock = state.pause?.kind === "paused" ? state.pause.startedAt : now;
+    const deadline = clock + decisionWindow(state.config, pending.kind);
+    if (deadline > pending.deadline)
+      events.push({
+        type: "DecisionOpened",
+        pending: { ...pending, deadline },
+      });
+  }
   return {
     ok: true,
-    state: { ...state, ...applyEvent(toPublic(state), event) },
-    events: [event],
+    state: { ...state, ...events.reduce(applyEvent, toPublic(state)) },
+    events,
   };
 }
 function acquiredState(
@@ -2672,7 +2687,9 @@ export function createGame(
     ) ||
     new Set(tableSeats).size !== tableSeats.length
   )
-    throw new RangeError("Every player needs a unique table seat from 0 to 3");
+    throw new RangeError(
+      `Every player needs a unique table seat from 0 to ${ECONOMY.maximumPlayers - 1}`,
+    );
   const players: PlayerState[] = seats
     .map((seat, index) => ({
       playerId: seat.playerId,
@@ -2698,14 +2715,13 @@ export function createGame(
     .sort((a, b) => a.seat - b.seat);
   const occupiedSeats = players.map((player) => player.seat);
   const order = shuffle(occupiedSeats, seed);
-  const startingIndex = occupiedSeats.indexOf(order.items[0]);
+  // Four places read 0, 1, 2, 3 around the table; the others sit in between.
+  const table = TABLE_ORDER.filter((seat) => occupiedSeats.includes(seat));
+  const startingIndex = table.indexOf(order.items[0]);
   const turnOrder =
     turnOrderRule === "shuffled"
       ? order.items
-      : [
-          ...occupiedSeats.slice(startingIndex),
-          ...occupiedSeats.slice(0, startingIndex),
-        ];
+      : [...table.slice(startingIndex), ...table.slice(0, startingIndex)];
   const deck = shuffle(
     chanceDeck({
       chanceRule: chances,

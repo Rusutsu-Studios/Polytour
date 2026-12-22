@@ -61,8 +61,3 @@
   stroke: #d8cbb4;
   stroke-width: 2;
 }
-.avatar-portrait {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}

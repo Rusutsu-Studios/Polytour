@@ -417,7 +417,7 @@ describe("room debug server envelopes", () => {
       parseServerMessage(
         JSON.stringify({
           type: "room-diagnostics",
-          value: { ...diagnostics, peers: Array(5).fill(diagnostics.peers[0]) },
+          value: { ...diagnostics, peers: Array(9).fill(diagnostics.peers[0]) },
         }),
       ),
     ).toThrow();

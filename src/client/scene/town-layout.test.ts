@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOARD, getBoard } from "../../shared/board/index.js";
-import type { Seat } from "../../shared/engine/index.js";
+import { BOARD, getBoard, SEATS } from "../../shared/board/index.js";
 import {
   CAMERA_OFFSET,
   isCorner,
@@ -43,7 +42,6 @@ import {
   townPlots,
 } from "./town-layout.js";
 
-const SEATS: readonly Seat[] = [0, 1, 2, 3];
 // Where the dice rest on the plaza. A die at rest sits square to the world
 // axes, 0.75 wide; a small margin covers its rounded edges and shadow.
 const DICE: readonly Vec2[] = [
@@ -191,13 +189,16 @@ function protectedPoints(): Spot[] {
   const points: { at: [number, number, number]; name: string }[] = [];
   for (const tile of BOARD) {
     for (const seat of SEATS) {
-      const [x, z] = pawnSpot(seat, tile.index);
-      points.push({
-        at: [x, isCorner(tile.index) ? LOT_TOP : ROAD_TOP, z],
-        name: `pawn ${seat} on ${tile.index}`,
-      });
+      const crowds = seat < 4 ? [false, true] : [true];
+      for (const crowded of crowds) {
+        const [x, z] = pawnSpot(seat, tile.index, crowded);
+        points.push({
+          at: [x, isCorner(tile.index) ? LOT_TOP : ROAD_TOP, z],
+          name: `pawn ${seat} on ${tile.index}`,
+        });
+      }
       // Walking pawns turn corners on the road's corner square.
-      const [px, pz] = passingSpot(seat, tile.index);
+      const [px, pz] = passingSpot(seat, tile.index, true);
       points.push({
         at: [px, ROAD_TOP, pz],
         name: `pawn ${seat} passing ${tile.index}`,

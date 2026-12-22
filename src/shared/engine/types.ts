@@ -1,3 +1,4 @@
+import type { Seat } from "../board/seats.js";
 import type {
   BoardRule,
   BuildLevel,
@@ -6,7 +7,7 @@ import type {
   WorldTourRule,
 } from "../board/types.js";
 
-export type Seat = 0 | 1 | 2 | 3;
+export type { Seat } from "../board/seats.js";
 export type SeatInfo = {
   readonly playerId: string;
   readonly name: string;

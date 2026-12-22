@@ -1,3 +1,4 @@
+import { ECONOMY } from "../../shared/board/index.js";
 import type { Seat } from "../../shared/engine/index.js";
 
 // Board geometry in world units, shared by the scene and its tests.
@@ -162,37 +163,108 @@ export function visibleFaces(index: number): Vec2 {
   return [along2 > 0 ? 1 : -1, inward2 > 0 ? 1 : -1];
 }
 
-const PAWN_SLOTS: readonly Vec2[] = [
+/**
+ * How a table's pawns share a tile. Every seat keeps the same slot on every
+ * tile, so a full tile never moves anyone aside.
+ */
+type PawnLayout = {
+  /** Size of the figurines, whose base has a radius of 0.203. */
+  readonly scale: number;
+  /** Offsets [along play, toward the outer edge] on the road beside a lot. */
+  readonly lot: readonly Vec2[];
+  /** The same on the inner quarter of a corner square. */
+  readonly corner: readonly Vec2[];
+  /** How far the pawns of a lot beside a corner step away from it. */
+  readonly clearance: number;
+};
+
+const slots = (points: readonly Vec2[], along: number, across: number) =>
+  points.map(([x, y]): Vec2 => [x * along, y * across]);
+const SQUARE: readonly Vec2[] = [
   [-1, -1],
   [1, -1],
   [-1, 1],
   [1, 1],
 ];
+const ROOMY: PawnLayout = {
+  scale: 0.85,
+  lot: slots(SQUARE, 0.17, 0.155),
+  corner: slots(SQUARE, 0.19, 0.19),
+  clearance: 0.22,
+};
+/** Up to eight smaller pawns: three staggered rows on the road. */
+const CROWDED: PawnLayout = {
+  scale: 0.64,
+  lot: slots(
+    [
+      [-2, -1],
+      [2, -1],
+      [-2, 1],
+      [2, 1],
+      [0, -1],
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+    ],
+    0.125,
+    0.185,
+  ),
+  // Eight of nine places: the one beside the landmark stays empty.
+  corner: slots(
+    [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [0, 1],
+      [0, -1],
+      [1, 0],
+      [-1, 0],
+      [0, 0],
+    ],
+    0.25,
+    0.25,
+  ),
+  clearance: 0.245,
+};
+
+const START_ROOM = 1.35;
+
+/** More players than the standard table need smaller pawns, closer together. */
+export function isCrowded(players: number) {
+  return players > ECONOMY.standardPlayers;
+}
+
+export function pawnScale(crowded: boolean) {
+  return (crowded ? CROWDED : ROOMY).scale;
+}
 
 /**
  * Where a seat's pawn stands for a tile. Pawns walk on the road just inside
  * the lots, side by side, never on a printed amount or inside a building.
  */
-export function pawnSpot(seat: Seat, index: number): Vec2 {
+export function pawnSpot(seat: Seat, index: number, crowded = false): Vec2 {
   const side = tileSide(index);
   const step = index % 8;
-  const [slotAlong, slotAcross] = PAWN_SLOTS[seat];
+  const layout = crowded ? CROWDED : ROOMY;
   if (isCorner(index)) {
     // The inner quarter of a corner square stays free of its landmark.
-    const reach = INNER_HALF + LOT_DEPTH / 4;
-    return fromSide(side, -reach - slotAlong * 0.19, reach + slotAcross * 0.19);
+    const [along, across] = layout.corner[seat];
+    // Start is only printed: everyone waits there before the first roll, so a
+    // full table spreads out toward its middle.
+    const roam = crowded && index === 0 ? START_ROOM : 1;
+    const reach = INNER_HALF + (LOT_DEPTH / 4) * roam;
+    return fromSide(side, -reach - along * roam, reach + across * roam);
   }
   // The lots beside a corner share the road's corner square. Their pawns step
   // away from it, and slots mirror around each corner, so the only slots that
   // come close there always belong to the same seat.
+  const [along, across] = layout.lot[seat];
   const towardCorner = step < 4 ? -1 : 1;
-  const clearance = step === 1 || step === 7 ? 0.22 : 0;
+  const clearance = step === 1 || step === 7 ? layout.clearance : 0;
   return fromSide(
     side,
-    (step - 4) * LOT_WIDTH -
-      towardCorner * clearance +
-      towardCorner * slotAlong * 0.17,
-    INNER_HALF - ROAD_WIDTH / 2 + slotAcross * 0.155,
+    (step - 4) * LOT_WIDTH - towardCorner * clearance + towardCorner * along,
+    INNER_HALF - ROAD_WIDTH / 2 + across,
   );
 }
 
@@ -208,19 +280,50 @@ const CORNER_TURN = INNER_HALF - 0.2;
  * counted like any tile, but the pawn keeps to the road and turns on the road's
  * corner square instead of climbing onto the corner and back down.
  */
-export function passingSpot(seat: Seat, index: number): Vec2 {
-  if (!isCorner(index)) return pawnSpot(seat, index);
+export function passingSpot(seat: Seat, index: number, crowded = false): Vec2 {
+  if (!isCorner(index)) return pawnSpot(seat, index, crowded);
   return fromSide(tileSide(index), -CORNER_TURN, CORNER_TURN);
 }
 
+/**
+ * The board edge nearest each place's corner of the screen, and which way its
+ * reserve moves along that edge once another player shares it.
+ */
+const RESERVES: Readonly<
+  Record<Seat, { side: number; partner: Seat; shift: 1 | -1 }>
+> = {
+  0: { side: 0, partner: 4, shift: -1 },
+  4: { side: 0, partner: 0, shift: 1 },
+  6: { side: 1, partner: 1, shift: -1 },
+  1: { side: 1, partner: 6, shift: 1 },
+  2: { side: 2, partner: 5, shift: -1 },
+  5: { side: 2, partner: 2, shift: 1 },
+  7: { side: 3, partner: 3, shift: -1 },
+  3: { side: 3, partner: 7, shift: 1 },
+};
+const RESERVE_SHIFT = 1.55;
+
+/** The side of the board a player sits at, where their dice come from. */
+export function seatFrame(seat: Seat): SideFrame {
+  return SIDES[RESERVES[seat].side];
+}
+
 /** Each seat keeps its reserve beside the board edge nearest its corner HUD. */
-export function reserveAnchor(seat: Seat): {
+export function reserveAnchor(
+  seat: Seat,
+  seats: readonly Seat[] = [],
+): {
   position: Vec2;
   rotation: number;
 } {
+  const { side, partner, shift } = RESERVES[seat];
   return {
-    position: fromSide(seat, 0, BOARD_HALF + 1.2),
-    rotation: SIDES[seat].rotation,
+    position: fromSide(
+      side,
+      seats.includes(partner) ? shift * RESERVE_SHIFT : 0,
+      BOARD_HALF + 1.2,
+    ),
+    rotation: SIDES[side].rotation,
   };
 }
 

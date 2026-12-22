@@ -1,10 +1,15 @@
 import { z } from "zod";
+import { SEATS } from "../../shared/board/index.js";
 import type { GameEvent, PublicState } from "../../shared/engine/index.js";
 import type { ServerMessage } from "../../shared/protocol/index.js";
-import { RoomConfigSchema } from "../../shared/protocol/index.js";
+import {
+  PawnSchema,
+  RoomConfigSchema,
+  SeatSchema,
+} from "../../shared/protocol/index.js";
 import { RoomDiagnosticsSchema } from "../../shared/protocol/room-diagnostics.js";
 
-const seat = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
+const seat = SeatSchema;
 const botDifficulty = z.enum(["easy", "medium", "hard"]);
 const tile = z.number().int().min(0).max(31);
 const integer = z.number().int();
@@ -13,8 +18,8 @@ const pause = z
     z.object({
       kind: z.literal("vote"),
       requestedBy: seat,
-      requiredSeats: z.array(seat).min(2).max(4),
-      acceptedSeats: z.array(seat).min(1).max(4),
+      requiredSeats: z.array(seat).min(2).max(SEATS.length),
+      acceptedSeats: z.array(seat).min(1).max(SEATS.length),
       deadline: integer.nonnegative(),
     }),
     z.object({
@@ -199,6 +204,7 @@ const lobby = z.object({
         name: z.string(),
         approved: z.boolean(),
         online: z.boolean(),
+        wants: seat.nullable().default(null),
       }),
     )
     .default([]),
@@ -227,11 +233,13 @@ const lobby = z.object({
         name: z.string(),
         control: z.enum(["human", "bot"]).nullable(),
         botDifficulty: botDifficulty.optional(),
+        pawn: PawnSchema.nullable().default(null),
         online: z.boolean(),
         controller: seat.nullable().default(null),
       }),
     )
-    .length(4),
+    // Rooms opened before the table grew to eight places keep their four.
+    .refine((seats) => seats.length === SEATS.length || seats.length === 4),
 });
 const commitment = z.object({
   mode: z.enum(["secure", "drand"]),

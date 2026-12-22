@@ -26,6 +26,7 @@ import {
   changeControl,
   createGame,
   DEFAULT_GAME_CONFIG,
+  decisionWindow,
   economyRule,
   getPlayer,
   getProperty,
@@ -1750,7 +1751,8 @@ describe("configurable captured room options", () => {
       botDifficulty: "hard",
     });
     const bot = land(state, 6).state;
-    const handed = changeControl(bot, seat, "human", "Bo");
+    // The bot's window has barely begun, so its clock needs no extension.
+    const handed = changeControl(bot, seat, "human", 0, "Bo");
     if (!handed.ok) throw new Error(handed.error.message);
     expect(handed.events).toEqual([
       { type: "PlayerControlChanged", seat, control: "human", name: "Bo" },
@@ -1774,26 +1776,76 @@ describe("configurable captured room options", () => {
       type: "Buy",
       level: 3,
     });
-    const back = changeControl(handed.state, seat, "bot");
+    const back = changeControl(handed.state, seat, "bot", 1_000);
     expect(back.ok && getPlayer(back.state, seat)).toMatchObject({
       name: "Bo",
       control: "bot",
     });
   });
+  it("gives a person who takes over mid-decision that decision's whole window", () => {
+    let state = newGame(4);
+    const seat = state.activeSeat;
+    state = setPlayer(state, seat, { control: "bot", name: "Iris" });
+    const bot = land(state, 6).state;
+    if (!bot.pending) throw new Error("Expected a decision");
+    const window = decisionWindow(bot.config, bot.pending.kind);
+    const now = bot.pending.deadline - 500;
+    const handed = changeControl(bot, seat, "human", now, "Bo");
+    if (!handed.ok) throw new Error(handed.error.message);
+    expect(handed.events).toEqual([
+      { type: "PlayerControlChanged", seat, control: "human", name: "Bo" },
+      {
+        type: "DecisionOpened",
+        pending: { ...bot.pending, deadline: now + window },
+      },
+    ]);
+    expect(handed.events.reduce(applyEvent, toPublic(bot))).toEqual(
+      toPublic(handed.state),
+    );
+    expect(legalActions(handed.state, seat)).toEqual(
+      legalActions(setPlayer(bot, seat, { control: "human" }), seat),
+    );
+
+    // Someone else's decision keeps its own clock.
+    const beside = other(bot);
+    const elsewhere = changeControl(
+      setPlayer(bot, beside, { control: "bot" }),
+      beside,
+      "human",
+      now,
+      "Cy",
+    );
+    expect(elsewhere.ok && elsewhere.state.pending).toEqual(bot.pending);
+
+    // During a pause the clock stands still: the window counts from its start.
+    const paused: GameState = {
+      ...bot,
+      pause: { kind: "paused", requestedBy: beside, startedAt: now },
+    };
+    const joined = changeControl(paused, seat, "human", now + 90_000, "Bo");
+    expect(joined.ok && joined.state.pending?.deadline).toBe(now + window);
+  });
   it("only hands over a seat that is still playing, and only to a named player", () => {
     const state = newGame(4);
     const seat = other(state);
-    expect(changeControl(state, seat, "human", "  ")).toMatchObject({
+    expect(changeControl(state, seat, "human", 0, "  ")).toMatchObject({
       ok: false,
       error: { code: "illegal-action" },
     });
     expect(
-      changeControl(setPlayer(state, seat, { bankrupt: true }), seat, "human"),
+      changeControl(
+        setPlayer(state, seat, { bankrupt: true }),
+        seat,
+        "human",
+        0,
+      ),
     ).toMatchObject({ ok: false, error: { code: "illegal-action" } });
     expect(
-      changeControl({ ...state, status: "finished" }, seat, "human"),
+      changeControl({ ...state, status: "finished" }, seat, "human", 0),
     ).toMatchObject({ ok: false, error: { code: "game-over" } });
-    expect(changeControl(newGame(2), 3 as Seat, "human", "Bo")).toMatchObject({
+    expect(
+      changeControl(newGame(2), 3 as Seat, "human", 0, "Bo"),
+    ).toMatchObject({
       ok: false,
       error: { code: "illegal-action" },
     });

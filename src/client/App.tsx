@@ -9,12 +9,13 @@ import {
   useRef,
   useState,
 } from "react";
-import { ECONOMY, getBoard } from "../shared/board/index.js";
+import { ECONOMY, getBoard, type PawnId } from "../shared/board/index.js";
 import type {
   GameConfig,
   GameEvent,
   PlayerState,
   PublicState,
+  Seat,
   WinKind,
 } from "../shared/engine/index.js";
 import {
@@ -91,6 +92,7 @@ import { QuickSettings } from "./ui/RoomSettings.js";
 import SoundToggle from "./ui/SoundToggle.js";
 import StartOrderMoment from "./ui/StartOrderMoment.js";
 import StreamerToggle from "./ui/StreamerToggle.js";
+import { cardPlace, seatedPawns, seatPawns } from "./ui/table.js";
 import "./App.css";
 
 const BoardScene = lazy(() => import("./scene/BoardScene.js"));
@@ -177,6 +179,7 @@ function victoryReason(kind: WinKind) {
 
 function MatchResults({
   players,
+  pawns,
   result,
   leader,
   leaderName,
@@ -187,6 +190,7 @@ function MatchResults({
   leaving,
 }: {
   players: readonly PlayerState[];
+  pawns: Readonly<Record<Seat, PawnId>>;
   result: NonNullable<PublicState["result"]>;
   /** Only the room leader brings everyone back for another game. */
   leader: boolean;
@@ -209,7 +213,7 @@ function MatchResults({
           { "--player-color": PLAYER_COLORS[result.winner] } as CSSProperties
         }
       >
-        <PlayerAvatar seat={result.winner} />
+        <PlayerAvatar seat={result.winner} pawn={pawns[result.winner]} />
         <span className="winner-trophy" aria-hidden="true">
           <Icon name="trophy" size={31} />
         </span>
@@ -837,8 +841,8 @@ function Help({
       </div>
       <p>
         {t(
-          "Une partie de 2 à 4 joueurs, avec des amis ou des bots.",
-          "Two to four players, with friends or bots.",
+          "Une partie de 2 à 8 joueurs, avec des amis ou des bots.",
+          "Two to eight players, with friends or bots.",
         )}
       </p>
       <button
@@ -1170,6 +1174,10 @@ function MatchView({
     ? authoritativeSeat
     : own;
   const sharedScreen = mySeats.length > 1;
+  const pawns = useMemo(() => seatPawns(room.lobby), [room.lobby]);
+  const seats = game.players.map((player) => player.seat);
+  // More than the standard table: two smaller cards share a corner.
+  const crowded = seats.length > ECONOMY.standardPlayers;
   const leader = own !== null && own === room.lobby?.hostSeat;
   const leaderName = room.lobby?.seats.find(
     (entry) => entry.seat === room.lobby?.hostSeat,
@@ -1373,6 +1381,7 @@ function MatchView({
           >
             <BoardScene
               state={game}
+              pawns={pawns}
               selected={decisionSelected}
               onSelect={selectOnBoard}
               targets={pickTargets}
@@ -1556,6 +1565,7 @@ function MatchView({
 
       <section
         className="player-roster"
+        data-crowded={crowded}
         aria-label={t("Joueurs de la partie", "Players")}
       >
         {game.players.map((player) => {
@@ -1564,20 +1574,24 @@ function MatchView({
           const presence = room.lobby?.seats.find(
             (entry) => entry.seat === player.seat,
           );
+          const place = cardPlace(player.seat, seats);
           return (
             <motion.article
               key={player.seat}
               data-seat={player.seat}
+              data-side={place.side}
+              data-edge={place.edge}
               className={`player-card ${active ? "active" : ""} ${player.bankrupt ? "bankrupt" : ""}`}
               style={
                 {
                   "--player-color": PLAYER_COLORS[player.seat],
+                  "--hud-rank": place.rank,
                 } as CSSProperties
               }
               animate={{ opacity: player.bankrupt ? 0.7 : 1 }}
               transition={{ duration: reducedMotion ? 0 : 0.2 }}
             >
-              <PlayerAvatar seat={player.seat} />
+              <PlayerAvatar seat={player.seat} pawn={pawns[player.seat]} />
               <div className="player-card-body">
                 <div className="player-name-row">
                   <strong title={player.name}>{player.name}</strong>
@@ -1585,7 +1599,7 @@ function MatchView({
                     <HeldCardHand
                       cards={player.heldCards}
                       config={game.config}
-                      below={player.seat === 1 || player.seat === 2}
+                      below={place.edge === "top"}
                     />
                   )}
                   {(mySeats.includes(player.seat) ||
@@ -1653,6 +1667,7 @@ function MatchView({
           >
             <MatchResults
               players={game.players}
+              pawns={pawns}
               result={game.result}
               leader={leader}
               leaderName={leaderName}
@@ -2160,6 +2175,7 @@ function App() {
   )?.name;
   const seated =
     room.lobby?.seats.filter((seat) => seat.control !== null).length ?? 0;
+  const tablePawns = useMemo(() => seatedPawns(room.lobby), [room.lobby]);
   return (
     <main
       className={isGame ? "game-shell" : "lobby-shell"}
@@ -2228,7 +2244,10 @@ function App() {
             <div className="welcome-copy">
               <span className="travel-stamp">
                 <Icon name="people" size={17} />
-                {t("4 places · amis ou bots", "4 seats · friends or bots")}
+                {t(
+                  "2 à 8 joueurs · amis ou bots",
+                  "2-8 players · friends or bots",
+                )}
               </span>
               <h1>{t("Nouvelle partie", "New game")}</h1>
               <p className="welcome-intro">
@@ -2364,8 +2383,8 @@ function App() {
             <h1>{t("Joueurs", "Players")}</h1>
             <p className="welcome-intro">
               {t(
-                "De 2 à 4 joueurs. Vos amis prennent la place d’un bot en entrant ce code ; un joueur assis à côté de vous peut jouer sur ce PC.",
-                "2 to 4 players. Friends take a bot’s seat by entering this code; someone next to you can play on this PC.",
+                "De 2 à 8 joueurs. Vos amis prennent la place d’un bot en entrant ce code ; un joueur assis à côté de vous peut jouer sur ce PC.",
+                "2 to 8 players. Friends take a bot’s seat by entering this code; someone next to you can play on this PC.",
               )}
             </p>
             <div className="room-code-block">
@@ -2400,6 +2419,7 @@ function App() {
               onAddLocal={room.addLocal}
               onRemoveLocal={room.removeLocal}
               onTransferHost={room.transferHost}
+              onPawn={room.choosePawn}
             />
             <WaitingRoom
               lobby={room.lobby}
@@ -2430,7 +2450,10 @@ function App() {
                           `Partie à ${seated} joueurs. Les places libres resteront vides.`,
                           `${seated}-player game. Open seats will stay empty.`,
                         )
-                      : t("Partie à 4 joueurs.", "4-player game.")}
+                      : t(
+                          `Partie à ${seated} joueurs.`,
+                          `${seated}-player game.`,
+                        )}
                 </p>
                 <ActionButton
                   type="button"
@@ -2521,6 +2544,7 @@ function App() {
                 <BoardScene
                   state={null}
                   config={previewConfig}
+                  pawns={tablePawns}
                   selected={null}
                   onSelect={setSelected}
                   preview

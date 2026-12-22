@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  SEATS as BOARD_SEATS,
   BOT_TIMING,
   DECISION_TIMING,
   getBoard,
   isCityTile,
+  TABLE_ORDER,
 } from "../board/index.js";
 import type { GameState, Seat, SeatInfo } from "./index.js";
 import {
@@ -113,6 +115,56 @@ describe("createGame", () => {
         starters.add(starter);
       }
       expect([...starters].sort()).toEqual(table);
+    }
+  });
+  it("circles the screen from place to place at tables of five to eight", () => {
+    // Two places share each corner: bottom-left, top-left, top-right, bottom-right.
+    expect(TABLE_ORDER).toEqual([0, 4, 6, 1, 2, 5, 7, 3]);
+    expect([...TABLE_ORDER].sort()).toEqual([...BOARD_SEATS]);
+    for (const [table, clockwise] of [
+      [
+        [0, 1, 2, 3, 4],
+        [0, 4, 1, 2, 3],
+      ],
+      [
+        [0, 1, 2, 3, 4, 5],
+        [0, 4, 1, 2, 5, 3],
+      ],
+      [
+        [0, 1, 2, 3, 4, 5, 6],
+        [0, 4, 6, 1, 2, 5, 3],
+      ],
+      [[...BOARD_SEATS], [...TABLE_ORDER]],
+      [
+        [3, 4, 7],
+        [4, 7, 3],
+      ],
+    ] satisfies [Seat[], Seat[]][]) {
+      const starters = new Set<Seat>();
+      for (let seed = 0; seed < 60; seed += 1) {
+        const { state } = createGame(
+          DEFAULT_GAME_CONFIG,
+          table.map((seat) => ({
+            playerId: `player-${seat}`,
+            name: `P${seat}`,
+            control: "human",
+            seat,
+          })),
+          seed,
+          { now: 100 },
+        );
+        const starter = shuffle([...table].sort(), seed).items[0];
+        const index = clockwise.indexOf(starter);
+        expect(state.turnOrder).toEqual([
+          ...clockwise.slice(index),
+          ...clockwise.slice(0, index),
+        ]);
+        expect(state.players.map((player) => player.seat)).toEqual(
+          [...table].sort(),
+        );
+        starters.add(starter);
+      }
+      expect(starters.size).toBe(table.length);
     }
   });
   it("keeps the old shuffle and setup RNG consumption for legacy lobbies", () => {
@@ -429,7 +481,7 @@ describe("createGame", () => {
     ).toThrow("festival rule");
     expect(() =>
       createGame(DEFAULT_GAME_CONFIG, SEATS.slice(0, 1), 1, { now: 0 }),
-    ).toThrow("2 to 4 seats");
+    ).toThrow("2 to 8 seats");
     expect(() =>
       createGame(DEFAULT_GAME_CONFIG, [SEATS[0], SEATS[0]], 1, { now: 0 }),
     ).toThrow("unique player ID");
