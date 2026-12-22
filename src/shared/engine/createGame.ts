@@ -731,8 +731,9 @@ function animationBudget(events: readonly GameEvent[]): number {
         );
       }
       case "SentToIsland":
-      case "PlayerBankrupt":
         return total + DECISION_TIMING.islandAnimation;
+      case "PlayerBankrupt":
+        return total + DECISION_TIMING.bankruptcyAnimation;
       case "CardDrawn":
         return total + DECISION_TIMING.cardAnimation;
       case "SalaryPaid":

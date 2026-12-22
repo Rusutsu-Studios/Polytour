@@ -75,6 +75,11 @@ export function useRoom(credentials: RoomCredentials | null) {
   const [connection, setConnection] = useState<Connection>("offline");
   const [error, setError] = useState<string | null>(null);
   const [randomness, setRandomness] = useState<RandomnessStatus | null>(null);
+  /** What the deciding player looks at on another device, until they act. */
+  const [considering, setConsidering] = useState<{
+    seat: Seat;
+    tile: number | null;
+  } | null>(null);
   // What awaits the room's answer: a lobby operation's type, or "intent".
   // Screens show waiting only for their own command, not for every quick one.
   const [pendingOp, setPendingOp] = useState<string | null>(null);
@@ -222,6 +227,7 @@ export function useRoom(credentials: RoomCredentials | null) {
             setError(null);
             sequence.current = message.seq;
             setLobby(message.lobby);
+            setConsidering(null);
             // A waiting member can be welcomed again into a seat, and the
             // leader's return to the lobby welcomes everyone without a game.
             setYou(message.you);
@@ -246,6 +252,8 @@ export function useRoom(credentials: RoomCredentials | null) {
               break;
             }
             sequence.current = message.toSeq;
+            // Something happened, so what they were looking at is settled.
+            setConsidering(null);
             director.receive(message.events);
             if (message.proofs?.length)
               setRandomness({
@@ -413,6 +421,9 @@ export function useRoom(credentials: RoomCredentials | null) {
                   }
                 : current,
             );
+            break;
+          case "considering":
+            setConsidering({ seat: message.seat, tile: message.tile });
             break;
           case "pong":
             break;
@@ -610,6 +621,21 @@ export function useRoom(credentials: RoomCredentials | null) {
         action,
         ...(seat === undefined ? {} : { seat }),
       }),
+    /** Lets the others see the space this player is looking at. */
+    consider: (tile: number | null, seat: Seat) => {
+      if (
+        connection === "online" &&
+        socket.current?.readyState === WebSocket.OPEN
+      )
+        socket.current.send(
+          JSON.stringify({
+            type: "consider",
+            tile,
+            seat,
+          } satisfies ClientMessage),
+        );
+    },
+    considering,
     start: (fillBots = true) => lobbyOp({ type: "start", fillBots }),
     settings: (config: RoomConfig) => lobbyOp({ type: "settings", config }),
     addBot: (seat: Seat) => lobbyOp({ type: "add-bot", seat }),

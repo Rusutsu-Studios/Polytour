@@ -18,13 +18,14 @@ import { money, PLAYER_COLORS } from "./board-display.js";
 import CardArt from "./CardArt.js";
 import { type CardDraw, describeCard } from "./chance-display.js";
 import Icon from "./Icon.js";
-import PurchaseNotice from "./Notice.js";
+import PurchaseNotice, { BankruptcyNotice } from "./Notice.js";
 import "./CardMoment.css";
 
 type TaxPayment = Extract<GameEvent, { type: "MoneyTransferred" }>;
 type Unaffordable = Extract<GameEvent, { type: "PurchaseUnaffordable" }>;
+type Bankruptcy = Extract<GameEvent, { type: "PlayerBankrupt" }>;
 type Moment = {
-  event: CardDraw | TaxPayment | Unaffordable;
+  event: CardDraw | TaxPayment | Unaffordable | Bankruptcy;
   context: AnimationContext;
   readingMs: number;
 };
@@ -63,6 +64,7 @@ export default function CardMoment({
         if (
           event.type !== "CardDrawn" &&
           event.type !== "PurchaseUnaffordable" &&
+          event.type !== "PlayerBankrupt" &&
           !(
             event.type === "MoneyTransferred" &&
             event.reason === "Tax" &&
@@ -86,7 +88,9 @@ export default function CardMoment({
               )
             : event.type === "PurchaseUnaffordable"
               ? DECISION_TIMING.noticeAnimation
-              : DECISION_TIMING.taxAnimation;
+              : event.type === "PlayerBankrupt"
+                ? DECISION_TIMING.bankruptcyAnimation
+                : DECISION_TIMING.taxAnimation;
         return new Promise<void>((done) => {
           resolve = done;
           setMoment({ event, context, readingMs });
@@ -126,6 +130,19 @@ export default function CardMoment({
         ref={dialog}
         event={event}
         state={context.next}
+        own={event.seat === ownSeat}
+        readingMs={readingMs}
+        reducedMotion={reducedMotion}
+        onDone={() => finish.current()}
+      />,
+      document.body,
+    );
+  if (event.type === "PlayerBankrupt")
+    return createPortal(
+      <BankruptcyNotice
+        ref={dialog}
+        event={event}
+        previous={context.previous ?? context.next}
         own={event.seat === ownSeat}
         readingMs={readingMs}
         reducedMotion={reducedMotion}

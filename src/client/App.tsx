@@ -79,6 +79,7 @@ import CityCard from "./ui/CityCard.js";
 import CoinIcon from "./ui/CoinIcon.js";
 import { cardName } from "./ui/chance-display.js";
 import DecisionPanel from "./ui/DecisionPanel.js";
+import DecisionWatch from "./ui/DecisionWatch.js";
 import DiceExplanation from "./ui/DiceExplanation.js";
 import HeldCardHand from "./ui/HeldCardHand.js";
 import Icon from "./ui/Icon.js";
@@ -1288,6 +1289,58 @@ function MatchView({
     pickTargets.includes(pick.tile)
       ? pick.tile
       : null;
+  // The others follow the city this screen's player is looking at.
+  const looking = salePending ? saleSelected : picked;
+  const sentLook = useRef<string | null>(null);
+  const { consider } = room;
+  useEffect(() => {
+    if (controlSeat === null || (!salePending && !picking)) {
+      sentLook.current = null;
+      return;
+    }
+    const look = `${controlSeat}:${looking}`;
+    if (sentLook.current === look) return;
+    // Nothing to say before the first look of a decision.
+    if (sentLook.current === null && looking === null) return;
+    // Browsing the list with the keyboard only shares where it settles.
+    const timer = setTimeout(() => {
+      sentLook.current = look;
+      consider(looking, controlSeat);
+    }, 90);
+    return () => clearTimeout(timer);
+  });
+  const pending = authoritative.pending;
+  // Bots answer in a moment: only their sales, often several, are worth a bar.
+  const watchedPending =
+    pending !== null &&
+    authoritative.status === "active" &&
+    pausedAt === null &&
+    !busy &&
+    !mySeats.includes(pending.seat) &&
+    (pending.kind === "sell" ||
+      (isBoardPick(authoritative) &&
+        authoritative.players.some(
+          (player) =>
+            player.seat === pending.seat && player.control === "human",
+        )))
+      ? pending
+      : null;
+  const watchedTile =
+    watchedPending && room.considering?.seat === watchedPending.seat
+      ? room.considering.tile
+      : null;
+  const watch = useMemo(() => {
+    if (!watchedPending) return null;
+    const targets =
+      watchedPending.kind === "sell"
+        ? legalActions(authoritative, watchedPending.seat).flatMap((action) =>
+            action.type === "Sell" ? [action.tile] : [],
+          )
+        : watchedTile === null
+          ? []
+          : [watchedTile];
+    return { seat: watchedPending.seat, targets, tile: watchedTile };
+  }, [watchedPending, watchedTile, authoritative]);
   const diceToolLabel =
     config.randomnessMode === "drand"
       ? t("Dés et preuve", "Dice and proof")
@@ -1424,6 +1477,7 @@ function MatchView({
               picked={picked}
               pickKey={pickKey}
               pickSeat={controlSeat ?? undefined}
+              watch={watch}
               zoom={zoom}
               onZoom={(next) => updateSettings({ boardZoom: next })}
               viewResetKey={viewResetKey}
@@ -1774,6 +1828,14 @@ function MatchView({
                   <WaitingNotice lobby={room.lobby} member={member} />
                 </div>
               ))}
+            {watchedPending && (
+              <DecisionWatch
+                state={authoritative}
+                pending={watchedPending}
+                tile={watchedTile}
+                pawns={pawns}
+              />
+            )}
             <DecisionPanel
               state={serverState ?? game}
               seat={controlSeat}

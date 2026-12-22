@@ -1,0 +1,59 @@
+/* Someone else is choosing: one quiet bar where their own panel would be. */
+.decision-watch {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 8px 16px 8px 11px;
+  border-left: 6px solid var(--player-color);
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow:
+    0 4px 0 #488aa380,
+    0 10px 28px #17485933;
+}
+.decision-watch .player-avatar {
+  width: 46px;
+  height: 52px;
+}
+.decision-watch-text {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.decision-watch-text strong {
+  font-size: 16px;
+  line-height: 1.25;
+}
+.decision-watch-text span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 650;
+}
+.decision-watch-text b {
+  color: #1c7a43;
+  font-variant-numeric: tabular-nums;
+}
+.decision-watch-debt {
+  flex-shrink: 0;
+  display: grid;
+  justify-items: end;
+  padding-left: 14px;
+  border-left: 1px solid #d3d8c8;
+}
+.decision-watch-debt small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.decision-watch-debt strong {
+  color: #b23a22;
+  font-size: 20px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}

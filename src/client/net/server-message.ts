@@ -297,6 +297,7 @@ const envelope = z.discriminatedUnion("type", [
     status: z.enum(["online", "away", "bot"]),
   }),
   randomness.extend({ type: z.literal("randomness") }),
+  z.object({ type: z.literal("considering"), seat, tile: tile.nullable() }),
   z.object({ type: z.literal("pong"), t: z.number(), serverNow: z.number() }),
   z.object({
     type: z.literal("room-diagnostics"),

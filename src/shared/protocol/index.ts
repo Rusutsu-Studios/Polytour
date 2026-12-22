@@ -167,6 +167,13 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
       ]),
     })
     .strict(),
+  z
+    .object({
+      type: z.literal("consider"),
+      tile: tile.nullable(),
+      seat: seat.optional(),
+    })
+    .strict(),
   z.object({ type: z.literal("ping"), t: z.number().finite() }).strict(),
   z.object({ type: z.literal("debug-info") }).strict(),
 ]);
@@ -214,6 +221,11 @@ export type ClientMessage =
       seat?: Seat;
     }
   | { type: "lobby"; id: string; op: LobbyOp }
+  /**
+   * The space the deciding player is looking at, before they confirm; null when
+   * they look away. A hint for the others, never stored and never answered.
+   */
+  | { type: "consider"; tile: number | null; seat?: Seat }
   | { type: "ping"; t: number }
   | { type: "debug-info" };
 
@@ -307,6 +319,7 @@ export type ServerMessage =
   | { type: "ack"; id: string }
   | { type: "reject"; id: string; reason: string; message?: string }
   | { type: "lobby"; lobby: LobbyState }
+  | { type: "considering"; seat: Seat; tile: number | null }
   | { type: "presence"; seat: Seat; status: "online" | "away" | "bot" }
   | ({ type: "randomness" } & RandomnessStatus)
   | { type: "pong"; t: number; serverNow: number }

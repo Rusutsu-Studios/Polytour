@@ -931,6 +931,34 @@ export class GameRoom extends DurableObject<Env> {
       if (attachment?.synced) this.send(socket, message);
     }
   }
+  /**
+   * Passes on what the deciding player looks at. Only a space they may really
+   * choose goes out, so nobody can be misled; anything else is just dropped.
+   */
+  private consider(
+    from: WebSocket,
+    attachment: Attachment,
+    message: Extract<ClientMessage, { type: "consider" }>,
+    state: GameState | null,
+  ): void {
+    const seat = message.seat ?? attachment.seat;
+    if (
+      attachment.seat === null ||
+      seat === null ||
+      state?.pending?.seat !== seat ||
+      !this.controlledSeats(attachment.seat).includes(seat) ||
+      (message.tile !== null &&
+        !legalActions(state, seat).some(
+          (action) => "tile" in action && action.tile === message.tile,
+        ))
+    )
+      return;
+    for (const socket of this.openSockets()) {
+      const other = socket.deserializeAttachment() as Attachment | null;
+      if (socket !== from && other?.synced)
+        this.send(socket, { type: "considering", seat, tile: message.tile });
+    }
+  }
   private reject(
     socket: WebSocket,
     id: string,
@@ -1052,6 +1080,8 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
     if (!attachment.synced) return;
+    if (message.type === "consider")
+      return this.consider(socket, attachment, message, saved?.state ?? null);
     if (message.type === "lobby")
       return this.handleLobby(socket, attachment, message);
     if (attachment.seat === null)

@@ -137,6 +137,12 @@ type BoardProps = {
   picked?: number | null;
   pickKey?: string;
   pickSeat?: Seat;
+  /** Another player's choice: what they may take, and what they look at. */
+  watch?: {
+    readonly seat: Seat;
+    readonly targets: readonly number[];
+    readonly tile: number | null;
+  } | null;
   preview?: boolean;
   zoom?: number;
   onZoom?: (zoom: number) => void;
@@ -696,11 +702,14 @@ function PickHighlights({
   targets,
   picked,
   color,
+  watched = false,
   lowGraphics = false,
 }: {
   targets: readonly number[];
   picked: number | null;
   color: string;
+  /** Someone else is choosing: their pin stands out over their own roofs. */
+  watched?: boolean;
   lowGraphics?: boolean;
 }) {
   const { reducedMotion } = useDirector();
@@ -784,7 +793,23 @@ function PickHighlights({
         <meshBasicMaterial color={color} toneMapped={false} />
       </instancedMesh>
       {picked !== null && (
-        <group position={[pinX, LOT_TOP, pinZ]}>
+        <group position={[pinX, LOT_TOP, pinZ]} scale={watched ? 1.75 : 1}>
+          {watched && (
+            <mesh
+              position={[0, 0.0032, 0]}
+              rotation={[-Math.PI / 2, 0, 0]}
+              renderOrder={1}
+            >
+              <circleGeometry args={[0.36, 36]} />
+              <meshBasicMaterial
+                color={color}
+                transparent
+                opacity={0.5}
+                depthWrite={false}
+                toneMapped={false}
+              />
+            </mesh>
+          )}
           <group ref={pin}>
             <group position={[0, 0.82, 0]}>
               <mesh
@@ -1920,6 +1945,9 @@ function SceneContent(props: BoardProps) {
           snap(context.next);
           return;
         }
+        // The price rises from the city while its money flies to the seller.
+        if (event.type === "PropertySold")
+          void showGain(event.tile, event.amount, context);
         if (!(await animateCash(cashTransfer(event), context))) return;
         // The outline of the space ahead stays through the walk and the
         // decision that opens there; any later event clears it.
@@ -2359,6 +2387,27 @@ function SceneContent(props: BoardProps) {
             DECISION_TIMING.propertyAnimation / 1000,
             context,
           );
+        } else if (event.type === "PropertySold") {
+          // The sold buildings sink back into the ground, in the seller's ring.
+          const sunk = { tile: event.tile, progress: 1, shake: 0, time: 0 };
+          await Promise.all([
+            play((timeline) => {
+              timeline.to(sunk, {
+                progress: 0,
+                duration: (DECISION_TIMING.propertyAnimation / 1000) * 0.7,
+                ease: "power2.in",
+                onUpdate: () =>
+                  towns.current?.draw(context.previous ?? context.next, sunk),
+              });
+            }, context),
+            flash(
+              event.tile,
+              PLAYER_COLORS[event.seat],
+              "#ffcf59",
+              DECISION_TIMING.propertyAnimation / 1000,
+              context,
+            ),
+          ]);
         } else if (event.type === "ChampionshipChanged") {
           if (event.host) await moveChampionship(event.host, context);
         } else if (event.type === "PropertyGiven") {
@@ -2470,6 +2519,15 @@ function SceneContent(props: BoardProps) {
               chosen != null && props.targets.includes(chosen) ? chosen : null
             }
             color={PLAYER_COLORS[props.pickSeat ?? state?.pending?.seat ?? 0]}
+            lowGraphics={lowGraphics}
+          />
+        )}
+        {!preview && !props.targets && props.watch && (
+          <PickHighlights
+            targets={props.watch.targets}
+            picked={props.watch.tile}
+            watched
+            color={PLAYER_COLORS[props.watch.seat]}
             lowGraphics={lowGraphics}
           />
         )}

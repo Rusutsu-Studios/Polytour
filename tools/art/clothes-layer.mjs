@@ -1,0 +1,95 @@
+/**
+ * Cuts one piece of clothing out of a generated notice scene and saves it as a
+ * grey layer that the game tints in any player's colour (docs/CARD_ART.md).
+ *
+ *   node tools/art/clothes-layer.mjs out.webp source.webp other.webp [...]
+ *   node tools/art/clothes-layer.mjs out.webp source.webp --blue
+ *
+ * With several images, the clothes are what changes between the scene and its
+ * other colours. With `--blue`, they are the only royal blue in the scene.
+ */
+import { createRequire } from "node:module";
+
+// Wrangler already brings sharp: this offline tool adds no dependency.
+const wrangler = createRequire(
+  createRequire(import.meta.url).resolve("wrangler/package.json"),
+);
+const sharp = createRequire(wrangler.resolve("miniflare"))("sharp");
+
+const [out, source, ...rest] = process.argv.slice(2);
+const blue = rest.includes("--blue");
+const others = rest.filter((file) => file !== "--blue");
+if (!out || !source || (!blue && !others.length))
+  throw new Error("Usage: clothes-layer.mjs out.webp source.webp other.webp");
+
+const read = (file) =>
+  sharp(file).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+const scene = await read(source);
+const { width, height } = scene.info;
+const compared = await Promise.all(others.map(read));
+const size = width * height;
+const at = (image, pixel, channel) => image.data[pixel * 3 + channel];
+
+/** How surely each pixel belongs to the clothes, from 0 to 1. */
+const sure = new Float32Array(size);
+for (let pixel = 0; pixel < size; pixel++) {
+  if (blue) {
+    const [r, g, b] = [0, 1, 2].map((channel) => at(scene, pixel, channel));
+    sure[pixel] = Math.min(1, Math.max(0, (b - Math.max(r, g) - 40) / 45));
+    continue;
+  }
+  let difference = 0;
+  for (const image of compared)
+    for (let channel = 0; channel < 3; channel++)
+      difference = Math.max(
+        difference,
+        Math.abs(at(scene, pixel, channel) - at(image, pixel, channel)),
+      );
+  sure[pixel] = Math.min(1, Math.max(0, (difference - 60) / 30));
+}
+
+/** The largest or smallest value around each pixel. */
+function spread(values, radius, pick) {
+  const pass = (from, step, count, stride, lines) => {
+    const to = new Float32Array(size);
+    for (let line = 0; line < lines; line++)
+      for (let index = 0; index < count; index++) {
+        let value = from[line * stride + index * step];
+        for (let near = -radius; near <= radius; near++) {
+          const place = index + near;
+          if (place >= 0 && place < count)
+            value = pick(value, from[line * stride + place * step]);
+        }
+        to[line * stride + index * step] = value;
+      }
+    return to;
+  };
+  const rows = pass(values, 1, width, width, height);
+  return pass(rows, width, height, 1, width);
+}
+// Redrawn outlines elsewhere are a few pixels thin: opening removes them. Then
+// closing fills the seams and buttons inside the clothes.
+const solid = spread(spread(sure, 3, Math.min), 5, Math.max);
+const filled = spread(spread(solid, 9, Math.max), 9, Math.min);
+const inside = spread(spread(filled, 2, Math.min), 0, Math.max);
+
+const channel = blue ? 2 : 0;
+const tones = [];
+for (let pixel = 0; pixel < size; pixel++)
+  if (inside[pixel] > 0.9 && sure[pixel] > 0.9)
+    tones.push(at(scene, pixel, channel));
+tones.sort((a, b) => a - b);
+const cloth = tones[Math.floor(tones.length / 2)];
+
+const layer = Buffer.alloc(size * 4);
+for (let pixel = 0; pixel < size; pixel++) {
+  // 200 is the plain cloth: folds stay darker and highlights lighter.
+  const tone = Math.min(255, (at(scene, pixel, channel) / cloth) * 200);
+  const alpha = Math.min(solid[pixel], Math.max(sure[pixel], inside[pixel]));
+  layer.fill(tone, pixel * 4, pixel * 4 + 3);
+  layer[pixel * 4 + 3] = Math.round(alpha * 255);
+}
+const saved = await sharp(layer, { raw: { width, height, channels: 4 } })
+  .webp({ quality: 88, alphaQuality: 90, effort: 6 })
+  .toFile(out);
+console.log(`${out}: ${saved.size} bytes, cloth tone ${cloth}`);

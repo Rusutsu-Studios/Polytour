@@ -21,6 +21,8 @@ export const DECISION_TIMING = {
   noticeAnimation: 4_000,
   moneyAnimation: 650,
   propertyAnimation: 1_100,
+  /** A player leaves the game: everyone sees who, and what comes back for sale. */
+  bankruptcyAnimation: 5_000,
   /** Earthquake: the city shakes, its top building sinks, the rest settle. */
   wreckAnimation: 2_000,
   islandAnimation: 700,
