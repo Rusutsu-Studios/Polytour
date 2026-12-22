@@ -31,3 +31,10 @@ Public domain dedication (CC0): no credit is required, these are given anyway.
 | `step-1.webm` | [impactWood_light_000 (Impact Sounds)](https://kenney.nl/assets/impact-sounds) | Kenney | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `step-2.webm` | [impactWood_light_001 (Impact Sounds)](https://kenney.nl/assets/impact-sounds) | Kenney | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `step-3.webm` | [impactWood_light_002 (Impact Sounds)](https://kenney.nl/assets/impact-sounds) | Kenney | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `buy.webm` | [Cash Register Fake.wav](https://freesound.org/people/CapsLok/sounds/184438/) | CapsLok | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sell.webm` | [banknote-counter.wav](https://freesound.org/people/madvedj/sounds/178097/) | madvedj | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `rent.webm` | [Coins](https://freesound.org/people/Mateusz_Chenc/sounds/512216/) | Mateusz_Chenc | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `salary.webm` | [slot machine payout.wav](https://freesound.org/people/jack126guy/sounds/361346/) | jack126guy | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `championship.webm` | [metal whistle.wav](https://freesound.org/people/strongbot/sounds/568995/) | strongbot | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `turn.webm` | [Service Bell ringing (Angry)](https://freesound.org/people/EpicWizard/sounds/325193/) | EpicWizard | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `victory.webm` | [cheering and clapping crowd 1](https://freesound.org/people/AlaskaRobotics/sounds/221568/) | AlaskaRobotics | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

@@ -24,7 +24,7 @@ import {
 import { writeWebm } from "./webm.ts";
 
 type Cut = {
-  /** Seconds into the original. Silence at both ends is trimmed anyway. */
+  /** Seconds into the original. Silence at both ends is trimmed, background noise is not. */
   start?: number;
   duration?: number;
   fadeIn?: number;
@@ -56,9 +56,11 @@ const CUTS: Record<MusicId | SoundId, Cut> = {
   salary: { duration: 1.8, fadeOut: 0.5 },
   island: { duration: 1.2, fadeOut: 0.3 },
   travel: { start: 4, duration: 1.8, fadeIn: 0.15, fadeOut: 0.6 },
-  championship: { duration: 1.1, fadeOut: 0.1 },
-  turn: { duration: 1.2, fadeOut: 0.5 },
-  victory: { start: 0.6, duration: 5, fadeOut: 2 },
+  // The first of eight whistles.
+  championship: { start: 0.77, duration: 0.6, fadeOut: 0.1 },
+  // The first ring, up to just before the second one.
+  turn: { start: 0.6, duration: 0.93, fadeOut: 0.4 },
+  victory: { start: 0.9, duration: 5, fadeOut: 2 },
 };
 
 type Built = {

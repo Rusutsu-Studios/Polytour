@@ -331,8 +331,8 @@ animation it belongs to; `game-sounds.ts` decides whether it plays.
 | `GameOver` | crowd | everyone |
 
 Construction is silent on purpose. Rent paid, taxes, Chance cards, buyouts and
-bankruptcy have no sound yet. The dice and the knocks are built; the others are
-mapped and wait for their recordings (`AWAITED` in `catalogue.ts`).
+bankruptcy have no sound yet. The splash and the plane are mapped and wait for
+their recordings (`AWAITED` in `catalogue.ts`).
 
 Rules that keep it quiet:
 
