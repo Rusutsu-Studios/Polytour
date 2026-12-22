@@ -15,6 +15,7 @@ import {
   type ServerMessage,
 } from "../src/shared/protocol/index.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { addBots } from "./lobby.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -61,16 +62,8 @@ test("friends take over bots in a running match of eight, and keep their seat", 
   await leader.goto("/");
   await leader.getByLabel("Votre nom de joueur").fill("Alice");
   await leader.getByRole("button", { name: "Jouer", exact: true }).click();
-  await expect(leader.locator(".lobby-seat.filled")).toHaveCount(4);
-  await expect(leader.locator(".lobby-seat.empty")).toContainText(
-    "4 places libres",
-  );
-  for (let place = 5; place <= 8; place++) {
-    await leader
-      .getByRole("button", { name: `Ajouter un bot à la place ${place}` })
-      .click();
-    await expect(leader.locator(".lobby-seat.filled")).toHaveCount(place);
-  }
+  await addBots(leader, 7);
+  await expect(leader.locator(".lobby-seat.filled")).toHaveCount(8);
   await expect(leader.locator(".lobby-seat.empty")).toHaveCount(0);
 
   // A pawn that a bot holds is free to take; the bot gets another one.
@@ -462,10 +455,13 @@ test("a room opened with four places never offers more", async ({ page }) => {
     );
   };
   let synced = 0;
+  const ops: unknown[] = [];
   await page.routeWebSocket("**/ws/room/**", (ws) => {
     socket = ws;
     ws.onMessage((raw) => {
       if (String(raw).includes('"sync"')) synced++;
+      if (String(raw).includes('"lobby"'))
+        ops.push((JSON.parse(String(raw)) as { op: unknown }).op);
     });
   });
   await page.goto("/");
@@ -478,11 +474,11 @@ test("a room opened with four places never offers more", async ({ page }) => {
   welcome(4);
   await expect(page.locator(".lobby-seat.filled")).toHaveCount(4);
   await expect(page.locator(".lobby-seat.empty")).toHaveCount(0);
-  await expect(page.locator(".welcome-intro")).toContainText(
-    "De 2 à 4 joueurs",
-  );
-  welcome(3);
-  await expect(page.locator(".lobby-seat.empty")).toContainText(
-    "1 place libre",
-  );
+  welcome(1);
+  await expect(page.locator(".lobby-seat.filled")).toHaveCount(1);
+  await expect(page.locator(".lobby-seat.empty")).toHaveCount(3);
+  await page
+    .getByRole("button", { name: "Ajouter un bot à la place 4" })
+    .click();
+  await expect.poll(() => ops).toEqual([{ type: "add-bot", seat: 3 }]);
 });

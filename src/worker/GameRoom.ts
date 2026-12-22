@@ -5,6 +5,7 @@ import {
   CHANCE_AMOUNTS,
   ECONOMY,
   type PawnId,
+  SEAT_PLACES,
   SEATS,
   TABLE_ORDER,
 } from "../shared/board/index.js";
@@ -604,42 +605,54 @@ export class GameRoom extends DurableObject<Env> {
   private hostSeat(): Seat {
     return this.readMeta<Seat>("host") ?? 0;
   }
-  /** Only a lobby can change places; match seats keep their state and colour. */
-  private compactLobbySeats(): void {
+  /**
+   * In the lobby everyone stays where they sit, with open places between them.
+   * A match needs its four corners first: when it starts, people and bots from
+   * the last four places take the corners nobody chose. Nobody else moves, and
+   * everyone keeps the figurine they had, chosen or not.
+   */
+  private fillCorners(): void {
     const seats = this.seats();
-    if (seats.every((entry, index) => entry.seat === index)) return;
-    const moved = new Map(
-      seats.map((entry, index) => [entry.seat, SEATS[index]]),
+    const beside = seats.filter((entry) => SEAT_PLACES[entry.seat].rank > 0);
+    const corners = SEATS.filter(
+      (seat) =>
+        SEAT_PLACES[seat].rank === 0 &&
+        !seats.some((entry) => entry.seat === seat),
     );
+    const moved = new Map<Seat, Seat>();
+    for (const [index, corner] of corners.entries())
+      if (beside[index]) moved.set(beside[index].seat, corner);
+    if (!moved.size) return;
+    const placeOf = (seat: Seat) => moved.get(seat) ?? seat;
     const locals = this.localSeats();
-    const host = moved.get(this.hostSeat()) ?? 0;
+    const host = placeOf(this.hostSeat());
+    this.ensureSeatColumns();
     this.ctx.storage.transactionSync(() => {
-      // Moving left in seat order never overwrites a remaining occupant.
-      for (const entry of seats) {
-        const target = moved.get(entry.seat);
-        if (target === undefined || target === entry.seat) continue;
+      for (const [seat, pawn] of assignPawns(seats))
+        this.ctx.storage.sql.exec(
+          "UPDATE seats SET pawn=? WHERE seat=?",
+          pawn,
+          seat,
+        );
+      for (const [seat, corner] of moved) {
         this.ctx.storage.sql.exec(
           "UPDATE seats SET seat=? WHERE seat=?",
-          target,
-          entry.seat,
+          corner,
+          seat,
         );
         this.ctx.storage.sql.exec(
           "UPDATE commands SET seat=? WHERE seat=?",
-          target,
-          entry.seat,
+          corner,
+          seat,
         );
       }
       this.ctx.storage.sql.exec("DELETE FROM local_seats");
-      for (const local of locals) {
-        const seat = moved.get(local.seat);
-        const controller = moved.get(local.controller);
-        if (seat !== undefined && controller !== undefined)
-          this.ctx.storage.sql.exec(
-            "INSERT INTO local_seats(seat,controller) VALUES(?,?)",
-            seat,
-            controller,
-          );
-      }
+      for (const local of locals)
+        this.ctx.storage.sql.exec(
+          "INSERT INTO local_seats(seat,controller) VALUES(?,?)",
+          placeOf(local.seat),
+          placeOf(local.controller),
+        );
       this.writeMeta("host", host);
     });
     const shifted: { socket: WebSocket; attachment: Attachment }[] = [];
@@ -647,9 +660,8 @@ export class GameRoom extends DurableObject<Env> {
       const attachment = socket.deserializeAttachment() as Attachment | null;
       if (!attachment || attachment.departing || attachment.seat === null)
         continue;
-      const target = moved.get(attachment.seat);
-      if (target === undefined || target === attachment.seat) continue;
-      attachment.seat = target;
+      if (!moved.has(attachment.seat)) continue;
+      attachment.seat = placeOf(attachment.seat);
       socket.serializeAttachment(attachment);
       shifted.push({ socket, attachment });
     }
@@ -660,17 +672,13 @@ export class GameRoom extends DurableObject<Env> {
   private places(): readonly Seat[] {
     return placesOf(this.readMeta<number>("rulesVersion"));
   }
-  private openSeat(seats = this.seats()): Seat | undefined {
-    return this.places().find(
-      (seat) => !seats.some((entry) => entry.seat === seat),
-    );
-  }
-  /** A person arriving takes a bot's place first, then an open place. */
+  /** A person arriving takes an open place, or a bot's once the room is full. */
   private freeSeat(): Seat | undefined {
     const seats = this.seats();
     return (
-      seats.find((entry) => entry.control === "bot")?.seat ??
-      this.openSeat(seats)
+      this.places().find(
+        (seat) => !seats.some((entry) => entry.seat === seat),
+      ) ?? seats.find((entry) => entry.control === "bot")?.seat
     );
   }
   /** A place's own bot name, unless a bot that moved places already has it. */
@@ -727,10 +735,10 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /**
-   * An open lobby seats a newcomer at once, instead of a bot or in an empty
-   * place. A locked room or a match holds them in the waiting list instead:
-   * locked rooms until the leader admits them, matches until the next lobby
-   * or until the leader hands them the place they ask for.
+   * An open lobby seats a newcomer at once, in an empty place or instead of a
+   * bot when none is left. A locked room or a match holds them in the waiting
+   * list instead: locked rooms until the leader admits them, matches until the
+   * next lobby or until the leader hands them the place they ask for.
    */
   async join(name: string): Promise<RoomCredentials | { error: string }> {
     if (this.deletingRoom) return { error: "room-not-found" };
@@ -848,10 +856,7 @@ export class GameRoom extends DurableObject<Env> {
       socket.serializeAttachment({ ...attachment, departing: true });
       socket.close(1008, "Left room");
     }
-    if (!saved) {
-      this.compactLobbySeats();
-      this.seatWaitingMembers();
-    }
+    if (!saved) this.seatWaitingMembers();
     this.broadcast({ type: "lobby", lobby: this.lobby() });
     if (entry && saved) {
       for (const seat of seats)
@@ -937,7 +942,7 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /**
-   * In a lobby, admitted people who are present take bots' places, then open
+   * In a lobby, admitted people who are present take open places, then bots'
    * places. Their sockets stay open and are welcomed again in their new seat.
    */
   private seatWaitingMembers(): boolean {
@@ -1471,8 +1476,8 @@ export class GameRoom extends DurableObject<Env> {
       );
       if (op.type === "add-local") {
         if (entry) return this.reject(socket, message.id, "seat-taken");
-        if (op.seat !== this.openSeat())
-          return this.reject(socket, message.id, "seat-order");
+        if (!this.places().includes(op.seat))
+          return this.reject(socket, message.id, "unknown-seat");
         done(() => {
           this.ctx.storage.sql.exec(
             "INSERT INTO seats(seat,name,control,token_hash) VALUES(?,?,'human',NULL)",
@@ -1499,7 +1504,6 @@ export class GameRoom extends DurableObject<Env> {
         );
         this.ctx.storage.sql.exec("DELETE FROM commands WHERE seat=?", op.seat);
       });
-      this.compactLobbySeats();
       this.seatWaitingMembers();
       return finish();
     }
@@ -1628,8 +1632,8 @@ export class GameRoom extends DurableObject<Env> {
       const entry = this.seats().find((candidate) => candidate.seat === target);
       if (op.type === "add-bot" && entry)
         return this.reject(socket, message.id, "seat-taken");
-      if (op.type === "add-bot" && target !== this.openSeat())
-        return this.reject(socket, message.id, "seat-order");
+      if (op.type === "add-bot" && !this.places().includes(target))
+        return this.reject(socket, message.id, "unknown-seat");
       if (op.type === "remove-bot" && entry?.control !== "bot")
         return this.reject(socket, message.id, "not-a-bot");
       const adding = op.type === "add-bot";
@@ -1652,23 +1656,21 @@ export class GameRoom extends DurableObject<Env> {
           );
         }
       });
-      if (!adding) {
-        this.compactLobbySeats();
-        this.seatWaitingMembers();
-      }
+      if (!adding) this.seatWaitingMembers();
       return finish();
     }
-    const seats = this.seats();
     const fillBots = op.fillBots;
-    if (!fillBots && seats.length < ECONOMY.minimumPlayers)
+    if (!fillBots && this.seats().length < ECONOMY.minimumPlayers)
       return this.reject(
         socket,
         message.id,
         "players-required",
         `A game needs ${ECONOMY.minimumPlayers} to ${ECONOMY.maximumPlayers} players`,
       );
-    // Seats keep their lobby number (colour and corner) in the match. Bots
-    // complete a small table to the standard four, never to all eight places.
+    this.fillCorners();
+    // Seats keep this number (colour and corner) in the match. Bots complete a
+    // small table to the standard four, never to all eight places.
+    const seats = this.seats();
     let missing = fillBots
       ? Math.max(0, ECONOMY.standardPlayers - seats.length)
       : 0;
@@ -1743,7 +1745,11 @@ export class GameRoom extends DurableObject<Env> {
           );
       this.ctx.storage.sql.exec("DELETE FROM timers WHERE kind='cleanup'");
     });
-    this.persist(result.state, result.events, { seat, id: message.id });
+    // The leader sent this, and may just have moved to a corner.
+    this.persist(result.state, result.events, {
+      seat: this.hostSeat(),
+      id: message.id,
+    });
     this.send(socket, { type: "ack", id: message.id });
     this.broadcast({ type: "lobby", lobby: this.lobby() });
     await this.scheduleAlarm();

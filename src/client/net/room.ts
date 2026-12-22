@@ -48,14 +48,13 @@ export async function enterRoom(
   name: string,
   config?: RoomConfig,
   code?: string,
-  bots = 0,
 ): Promise<RoomCredentials> {
   let response: Response;
   try {
     response = await fetch(code ? `/api/rooms/${code}/join` : "/api/rooms", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(code ? { name } : { name, config, bots }),
+      body: JSON.stringify(code ? { name } : { name, config }),
     });
   } catch {
     throw new Error(
@@ -369,9 +368,9 @@ export function useRoom(credentials: RoomCredentials | null) {
                   "Ce pion est déjà pris. Choisissez-en un autre.",
                   "That pawn is already taken. Choose another one.",
                 ],
-                "seat-order": [
-                  "Remplissez d’abord la première place libre.",
-                  "Fill the first open seat first.",
+                "unknown-seat": [
+                  "Cette salle n’a pas autant de places.",
+                  "This room does not have that many seats.",
                 ],
                 "not-a-bot": [
                   "Cette place n’est plus occupée par un bot.",

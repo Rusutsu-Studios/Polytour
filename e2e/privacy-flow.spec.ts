@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { chooseLanguage } from "./language.js";
+import { addBots } from "./lobby.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -82,6 +83,7 @@ test("streamer mode masks joining, lobby and match codes and survives reload", a
   expect(
     await page.locator("body").evaluate((body) => body.outerHTML),
   ).not.toContain(roomCode);
+  await addBots(page, 1);
   await page.getByRole("button", { name: "Start game", exact: true }).click();
   await expect(page.locator(".game-shell")).toBeVisible();
   await page

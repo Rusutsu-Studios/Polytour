@@ -63,7 +63,7 @@ export const CreateRoomSchema = z
   .object({
     name: NameSchema,
     config: RoomConfigSchema.optional(),
-    /** Server bots seated after the creator. Play opens a lobby with three. */
+    /** Server bots seated after the creator. Play asks for none. */
     bots: z
       .number()
       .int()

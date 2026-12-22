@@ -2376,7 +2376,7 @@ function App() {
     serverConfigKey !== null && JSON.stringify(config) !== serverConfigKey;
   // Rules closed while offline cannot be sent yet; they follow the reconnection.
   const rulesWaiting = useRef(false);
-  // Play opens a lobby with three bots; a code joins a friend's room instead.
+  // Play opens an empty lobby; a code joins a friend's room instead.
   async function enter(join = false, target = invitationCode ?? joinCode) {
     if (entering.current) return;
     const cleanName = name.trim();
@@ -2408,7 +2408,6 @@ function App() {
         cleanName,
         join ? config : { ...config, randomnessMode: "secure" },
         join ? code : undefined,
-        join ? 0 : 3,
       );
       try {
         localStorage.setItem("polytour-name", cleanName);
@@ -2723,8 +2722,8 @@ function App() {
             <h1>{t("Joueurs", "Players")}</h1>
             <p className="welcome-intro">
               {t(
-                `De 2 à ${places} joueurs. Vos amis prennent la place d’un bot en entrant ce code ; un joueur assis à côté de vous peut jouer sur ce PC.`,
-                `2 to ${places} players. Friends take a bot’s seat by entering this code; someone next to you can play on this PC.`,
+                "Avec ce code, un ami prend une place libre, ou celle d’un bot si la salle est pleine. Une personne à côté de vous peut jouer sur ce PC.",
+                "With this code, a friend takes an open seat, or a bot’s seat if the room is full. Someone next to you can play on this PC.",
               )}
             </p>
             <div className="room-code-block">
@@ -2771,16 +2770,12 @@ function App() {
               onDeclineClaim={room.declineClaim}
             />
             {leader && (
-              <RoomLock
-                locked={room.lobby?.locked ?? false}
-                pending={room.pending}
-                disabled={roomOffline}
-                onChange={room.lock}
-              />
-            )}
-            {leader && (
               <>
-                <p className="lobby-count" role="status">
+                <p
+                  className="lobby-count"
+                  role="status"
+                  data-missing={seated < ECONOMY.minimumPlayers || undefined}
+                >
                   {seated < ECONOMY.minimumPlayers
                     ? t(
                         "Il faut au moins 2 joueurs : ajoutez un bot ou invitez un ami.",
@@ -2844,6 +2839,14 @@ function App() {
             )}
             {you === null && room.you && (
               <WaitingNotice lobby={room.lobby} member={room.you.member} />
+            )}
+            {leader && (
+              <RoomLock
+                locked={room.lobby?.locked ?? false}
+                pending={room.pending}
+                disabled={roomOffline}
+                onChange={room.lock}
+              />
             )}
             <button
               type="button"

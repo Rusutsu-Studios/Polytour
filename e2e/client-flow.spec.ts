@@ -10,6 +10,7 @@ import { APP_VERSION } from "../src/shared/version.js";
 import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { chooseLanguage } from "./language.js";
+import { addBots } from "./lobby.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -37,11 +38,12 @@ async function expectDiceHelp(panel: Locator) {
   await expect(documentation).toHaveAttribute("target", "_blank");
 }
 
-// Play opens a lobby with three bots; the room starts once its leader says so.
+// Play opens a lobby with its leader alone; the room starts once they say so.
 // The full settings live in that lobby; the home screen keeps quick sliders.
-async function openLobby(page: Page) {
+async function openLobby(page: Page, bots = 3) {
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
-  await expect(page.locator(".lobby-seats")).toContainText("Atlas");
+  await expect(page.locator(".lobby-seat.filled")).toHaveCount(1);
+  await addBots(page, bots);
 }
 async function playWithBots(page: Page) {
   await openLobby(page);
@@ -510,7 +512,7 @@ test("room lobby board fills its preview across desktop sizes", async ({
 }) => {
   await page.goto("/");
   await page.getByLabel("Votre nom de joueur").fill("Lobby preview");
-  await openLobby(page);
+  await openLobby(page, 1);
   const preview = page.locator(".room-preview");
   const scene = preview.locator(".canvas-layer");
   await expect(scene).toHaveAttribute("data-scene-ready", "true");
@@ -575,7 +577,7 @@ test("win conditions follow the settings draft and saved rules in both languages
   await chooseLanguage(page, "en");
   await page.getByLabel("Player name").fill("Rules check");
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  await expect(page.locator(".lobby-seats")).toContainText("Atlas");
+  await addBots(page, 1);
   await page.locator(".settings-trigger").click();
   const dialog = page.locator(".pause-dialog");
   const wins = dialog.getByRole("region", {
@@ -669,7 +671,7 @@ test("win conditions follow the settings draft and saved rules in both languages
   await page.getByLabel("Hôtels autorisés", { exact: true }).uncheck();
   await saveSettings(page);
   await page.getByRole("button", { name: "Démarrer la partie" }).click();
-  await expect(page.locator(".player-card")).toHaveCount(4);
+  await expect(page.locator(".player-card")).toHaveCount(2);
   await page
     .getByRole("button", { name: "Lancer les dés", exact: true })
     .waitFor({ state: "visible" });
@@ -1606,7 +1608,7 @@ test("desktop room controls fit, create and join preserve the host settings", as
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/");
   await page.getByLabel("Votre nom de joueur").fill("Alice");
-  await openLobby(page);
+  await openLobby(page, 0);
   await page.locator(".settings-trigger").click();
   // No intermediate blur or render wait: switching from a slider to the exact
   // field must preserve the entered amount, even while a draft sync is pending.
@@ -1714,16 +1716,8 @@ test("desktop room controls fit, create and join preserve the host settings", as
       .locator(".pause-dialog")
       .getByRole("button", { name: "Fermer les réglages" })
       .click();
-    // Friends took the first two bots' places. Only the leader sends the last
-    // bot away or seats one again on the open card.
-    await expect(second.locator(".lobby-seats")).toContainText("Atlas");
-    await expect(
-      second.getByRole("button", { name: "Retirer le bot Atlas" }),
-    ).toHaveCount(0);
-    await hostCommand("remove-bot", () =>
-      page.getByRole("button", { name: "Retirer le bot Atlas" }).click(),
-    );
-    await expect(second.locator(".lobby-seats")).not.toContainText("Atlas");
+    // Friends took the first two open places. Only the leader seats a bot in
+    // another one or sends it away.
     await expect(
       second.getByRole("button", { name: /Ajouter un bot/ }),
     ).toHaveCount(0);
@@ -1732,6 +1726,9 @@ test("desktop room controls fit, create and join preserve the host settings", as
     );
     await expect(page.locator(".lobby-seats")).toContainText("Atlas");
     await expect(second.locator(".lobby-seats")).toContainText("Atlas");
+    await expect(
+      second.getByRole("button", { name: "Retirer le bot Atlas" }),
+    ).toHaveCount(0);
     await hostCommand("remove-bot", () =>
       page.getByRole("button", { name: "Retirer le bot Atlas" }).click(),
     );
@@ -2216,21 +2213,17 @@ test("the room leader seats a local player, admits a friend, hands over during p
   const hostCommand = observeRoomCommands(page);
   await page.goto("/");
   await page.getByLabel("Votre nom de joueur").fill("Alice");
-  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await openLobby(page, 1);
   const seats = page.locator(".lobby-seats");
   await expect(seats).toContainText("Milo");
   await expect(seats.locator(".host-label")).toHaveCount(1);
-  // Removing Milo shifts the other bots left; the local player takes the
-  // next open place on this screen.
-  await hostCommand("remove-bot", () =>
-    page.getByRole("button", { name: "Retirer le bot Milo" }).click(),
-  );
+  // The local player takes any open place on this screen, not only the next.
   await page
     .getByRole("button", {
       name: "Ajouter un joueur sur ce PC à la place 4",
     })
     .click();
-  await page.getByLabel("Joueur sur ce PC").fill("Bea");
+  await page.getByLabel("Joueur sur ce PC", { exact: true }).fill("Bea");
   await hostCommand("add-local", () =>
     page.getByRole("button", { name: "Ajouter", exact: true }).click(),
   );
@@ -2265,8 +2258,9 @@ test("the room leader seats a local player, admits a friend, hands over during p
     await expect(friend.locator(".waiting-host")).toContainText(
       "En attente du démarrage par Alice.",
     );
-    await expect(seats).toContainText("Cora");
-    await expect(seats).not.toContainText("Nova");
+    // Cora takes the place left open between them; the bot keeps its own.
+    await expect(seats.locator('[data-seat="2"]')).toContainText("Cora");
+    await expect(seats).toContainText("Milo");
     // The role goes to Cora, then back to Alice.
     await hostCommand("transfer-host", () =>
       page.getByRole("button", { name: "Nommer Cora chef de salle" }).click(),
@@ -2289,7 +2283,7 @@ test("the room leader seats a local player, admits a friend, hands over during p
     await expect(page.locator('.player-card[data-seat="3"]')).toContainText(
       "Ce PC",
     );
-    await expect(friend.locator('.player-card[data-seat="1"]')).toContainText(
+    await expect(friend.locator('.player-card[data-seat="2"]')).toContainText(
       "Vous",
     );
     // The room keeps every player's avatar visible, with only independent
@@ -2304,13 +2298,13 @@ test("the room leader seats a local player, admits a friend, hands over during p
     await expect(picker).toContainText("Alice");
     await expect(picker).toContainText("Bea");
     await expect(picker).toContainText("Cora");
-    await expect(picker).toContainText("Atlas");
+    await expect(picker).toContainText("Milo");
     const aliceChoice = picker.locator('.room-leader-choice[data-seat="0"]');
-    const coraChoice = picker.locator('.room-leader-choice[data-seat="1"]');
+    const coraChoice = picker.locator('.room-leader-choice[data-seat="2"]');
     await expect(aliceChoice).toHaveAttribute("aria-pressed", "true");
     await expect(aliceChoice).toBeDisabled();
     await expect(
-      picker.locator('.room-leader-choice[data-seat="2"]'),
+      picker.locator('.room-leader-choice[data-seat="1"]'),
     ).toBeDisabled();
     await expect(
       picker.locator('.room-leader-choice[data-seat="3"]'),
@@ -2401,7 +2395,7 @@ test("the room leader seats a local player, admits a friend, hands over during p
     ).toHaveCount(0);
     await expect(page.getByLabel(/Verrouiller la salle/)).toHaveCount(0);
     await expect(
-      friendPicker.locator('.room-leader-choice[data-seat="1"]'),
+      friendPicker.locator('.room-leader-choice[data-seat="2"]'),
     ).toHaveAttribute("aria-pressed", "true");
     await expect(friend.getByLabel(/Verrouiller la salle/)).toBeEnabled();
     await friendCommand("transfer-host", () =>

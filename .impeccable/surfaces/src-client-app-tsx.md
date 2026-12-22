@@ -13,7 +13,7 @@ App.tsx, App.css and BoardScene.tsx. Experience: the board is the play surface.
 
 ## Audience, task and constraints
 
-Four friends on PC, or one human with three server bots. Roll, buy, build and finish
+Four friends on PC, or one human with server bots. Roll, buy, build and finish
 a match using mouse and keyboard. Preserve authoritative rules, credentials,
 reconnect, the Director, central illustrated decisions and hidden detail tools.
 

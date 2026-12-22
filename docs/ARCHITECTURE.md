@@ -44,13 +44,14 @@ audience: with only them connected, the room sleeps like an abandoned match.
 Explicit departure uses a capability-authenticated HTTP request, even while the
 socket reconnects. In a lobby it releases the device's own and local places,
 revokes its capability, closes all its sockets and transfers the persisted leader
-to another person with their own device. Remaining occupied lobby places shift
-left after departure or removal of a bot/local player. Capabilities remain valid;
-the leader, local controllers, commands and socket attachments follow their
-players, and connected devices receive a new welcome with their current seat.
-Bots and local players can only be added in the first open place. Waiting members
-may leave too. Released places admit connected, approved members; with no devices left, the room unlocks
-and its next seated person becomes leader. Ordinary socket disconnection keeps
+to another person with their own device. The others keep their lobby places, and
+bots and local players can be added in any open one. A match needs its four corners
+first, so its start moves players from the last four places into the corners nobody
+chose. Capabilities remain valid; the leader, local controllers, commands and socket
+attachments follow their players, and connected devices receive a new welcome with
+their current seat. Waiting members may leave too. Released places admit connected,
+approved members; with no devices left, the room unlocks and its next seated person
+becomes leader. Ordinary socket disconnection keeps
 places and leadership for recovery. During a match, departure closes the device's
 sockets but preserves its places, match state and usual reconnect grace. The leader
 can then give the place of a device that is gone to somebody else. The room checks
@@ -65,8 +66,8 @@ survives retry/reconnect and keeps its original source. See [RANDOMNESS.md](RAND
 Each lobby bot can keep an individual `botDifficulty` choice on its seat row.
 Unselected bots follow the room default; changing that default preserves explicit
 choices. Starting freezes each bot's effective level in its public player state
-and seat row, so returning to the lobby retains it. Compaction moves the entire
-seat row, including its level. Humans carry no individual bot level; taking a bot's
+and seat row, so returning to the lobby retains it. Taking a corner at the start
+moves the entire seat row, including its level. Humans carry no individual bot level; taking a bot's
 place clears that field, and temporary disconnect replacements use the frozen
 match default. The same engine `botAction` policy reads only public state and
 legal actions. Missing player fields use match config, then Medium.

@@ -650,12 +650,15 @@ describe("Authoritative private rooms", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true });
     expect(await closed).toEqual({ code: 1008, reason: "Left room" });
-    const shifted = await nextHostInbox.next("welcome");
-    expect(shifted.you.seat).toBe(1);
-    expect(shifted.lobby.hostSeat).toBe(1);
-    expect(
-      shifted.lobby.seats.map((seat) => [seat.name, seat.control]),
-    ).toEqual([["Bo", "human"], ["Cam", "human"], ...openPlaces(6)]);
+    // The others keep their places; the leader's stays open.
+    const left = await readLobby(host.roomCode);
+    expect(left.hostSeat).toBe(2);
+    expect(left.seats.map((seat) => [seat.name, seat.control])).toEqual([
+      ...openPlaces(1),
+      ["Bo", "human"],
+      ["Cam", "human"],
+      ...openPlaces(5),
+    ]);
     const rejectedReconnect = await exports.default.fetch(
       new Request(`${origin}/ws/room/${host.roomCode}`, {
         headers: {
@@ -672,8 +675,8 @@ describe("Authoritative private rooms", () => {
     await evictDurableObject(stub);
     const resumed = await connect(nextHost);
     const welcome = await resumed.next("welcome");
-    expect(welcome.you.seat).toBe(1);
-    expect(welcome.lobby.hostSeat).toBe(1);
+    expect(welcome.you.seat).toBe(2);
+    expect(welcome.lobby.hostSeat).toBe(2);
     const guestInbox = await connect(offlineGuest);
     await guestInbox.next("welcome");
     guestInbox.send({
@@ -695,7 +698,7 @@ describe("Authoritative private rooms", () => {
       3_000_000,
     );
     for (const type of ["add-bot", "remove-bot"] as const) {
-      resumed.send({ type: "lobby", id: type, op: { type, seat: 2 } });
+      resumed.send({ type: "lobby", id: type, op: { type, seat: 0 } });
       expect((await resumed.next("ack")).id).toBe(type);
     }
     resumed.send({
@@ -710,8 +713,8 @@ describe("Authoritative private rooms", () => {
     ).toMatchObject({
       state: {
         players: [
-          { seat: 0, name: "Bo" },
-          { seat: 1, name: "Cam" },
+          { seat: 1, name: "Bo" },
+          { seat: 2, name: "Cam" },
         ],
       },
     });
@@ -742,13 +745,13 @@ describe("Authoritative private rooms", () => {
     await closed;
     const departed = await readLobby(host.roomCode);
     expect(departed.hostSeat).toBe(host.seat);
-    expect(departed.seats[guest.seat]).toMatchObject({
+    expect(departed.seats[guest.seat].control).toBeNull();
+    expect(departed.seats[lastGuest.seat]).toMatchObject({
       name: "Cam",
       control: "human",
       online: true,
     });
-    expect((await lastGuestInbox.next("welcome")).you.seat).toBe(1);
-    expect((await join(host.roomCode, "Replacement")).seat).toBe(2);
+    expect((await join(host.roomCode, "Replacement")).seat).toBe(guest.seat);
     expect((await leave(guest)).status).toBe(401);
   });
 
@@ -787,9 +790,9 @@ describe("Authoritative private rooms", () => {
           .exec("SELECT id FROM commands WHERE seat=0")
           .toArray(),
       })),
-    ).toEqual({ seats: [{ seat: 0 }], commands: [] });
+    ).toEqual({ seats: [], commands: [] });
     const replacement = await joinSeated(host.roomCode, "Replacement");
-    expect(replacement.seat).toBe(1);
+    expect(replacement.seat).toBe(host.seat);
     const stalePresence = await runInDurableObject(stub, async (instance) => {
       const handlers = instance as unknown as {
         departedSockets: WebSocket[];
@@ -812,7 +815,7 @@ describe("Authoritative private rooms", () => {
     });
     expect(stalePresence).toBe(0);
     const reused = await readLobby(host.roomCode);
-    expect(reused.hostSeat).toBe(0);
+    expect(reused.hostSeat).toBe(guest.seat);
     expect(reused.seats[replacement.seat]).toMatchObject({
       name: "Replacement",
       control: "human",
@@ -853,7 +856,7 @@ describe("Authoritative private rooms", () => {
     const closed = waitForClose(hostInbox);
     expect((await leave(host)).status).toBe(200);
     await closed;
-    expect((await readLobby(host.roomCode)).hostSeat).toBe(0);
+    expect((await readLobby(host.roomCode)).hostSeat).toBe(guest.seat);
   });
 
   it("makes the next human host after everyone leaves even when bots occupy earlier seats", async () => {
@@ -865,7 +868,7 @@ describe("Authoritative private rooms", () => {
     guestInbox.send({
       type: "lobby",
       id: "earlier-bot",
-      op: { type: "add-bot", seat: 1 },
+      op: { type: "add-bot", seat: 0 },
     });
     expect((await guestInbox.next("ack")).id).toBe("earlier-bot");
     expect(
@@ -881,14 +884,10 @@ describe("Authoritative private rooms", () => {
     const stub = env.GAME_ROOM.getByName(host.roomCode);
     await evictDurableObject(stub);
     const replacement = await join(host.roomCode, "Replacement");
-    // The bot that kept the empty room gives its place to the first arrival.
-    expect(replacement.seat).toBe(0);
+    expect(replacement.seat).toBe(1);
     const replacementInbox = await connect(replacement);
     const welcome = await replacementInbox.next("welcome");
     expect(welcome.lobby.hostSeat).toBe(replacement.seat);
-    expect(
-      await roomOp(replacementInbox, "new-bot", { type: "add-bot", seat: 1 }),
-    ).toBe("ack");
     replacementInbox.send({
       type: "lobby",
       id: "new-human-start",
@@ -1379,7 +1378,7 @@ describe("Authoritative private rooms", () => {
     },
   );
 
-  it("freezes mixed bot choices through reload, alarms, another lobby and shifted seats", async () => {
+  it("freezes mixed bot choices through reload, alarms, another lobby and a freed seat", async () => {
     const host = await create("secure", 3);
     let inbox = await connect(host);
     const welcome = await inbox.next("welcome");
@@ -1516,7 +1515,7 @@ describe("Authoritative private rooms", () => {
       restarted?.type === "GameCreated"
         ? restarted.state.players.map((player) => player.botDifficulty)
         : [],
-    ).toEqual([undefined, "easy", "medium", "hard"]);
+    ).toEqual([undefined, "easy", "hard", "medium"]);
   });
 
   it("restricts individual bot choices to a room leader and a real lobby bot", async () => {
@@ -2115,9 +2114,17 @@ describe("Authoritative private rooms", () => {
     expect(await lobbyOp("alone", { type: "start", fillBots: false })).toBe(
       "players-required",
     );
-    expect(await lobbyOp("skip-bot-1", { type: "add-bot", seat: 2 })).toBe(
-      "seat-order",
+    // Any open place takes a bot, and nobody moves to fill the others.
+    expect(await lobbyOp("last-bot", { type: "add-bot", seat: 7 })).toBe("ack");
+    expect(await seats()).toEqual([
+      ["Alex", "human"],
+      ...openPlaces(6),
+      ["Hugo", "bot"],
+    ]);
+    expect(await lobbyOp("drop-last", { type: "remove-bot", seat: 7 })).toBe(
+      "ack",
     );
+    expect(await seats()).toEqual([["Alex", "human"], ...openPlaces(7)]);
     expect(await lobbyOp("bot-1", { type: "add-bot", seat: 1 })).toBe("ack");
     expect(await seats()).toEqual([
       ["Alex", "human"],
@@ -2136,9 +2143,6 @@ describe("Authoritative private rooms", () => {
     expect(await lobbyOp("empty", { type: "remove-bot", seat: 2 })).toBe(
       "not-a-bot",
     );
-    expect(await lobbyOp("skip-bot-2", { type: "add-bot", seat: 3 })).toBe(
-      "seat-order",
-    );
     expect(await lobbyOp("bot-2", { type: "add-bot", seat: 2 })).toBe("ack");
     await hostSocket.next("lobby");
     expect(await lobbyOp("bot-3", { type: "add-bot", seat: 3 })).toBe("ack");
@@ -2149,44 +2153,29 @@ describe("Authoritative private rooms", () => {
     expect(await seats()).toEqual([
       ["Alex", "human"],
       ["Milo", "bot"],
+      ...openPlaces(1),
       ["Atlas", "bot"],
-      ...openPlaces(5),
+      ...openPlaces(4),
     ]);
     expect(await lobbyOp("drop-1", { type: "remove-bot", seat: 1 })).toBe(
       "ack",
     );
     expect(await seats()).toEqual([
       ["Alex", "human"],
+      ...openPlaces(2),
       ["Atlas", "bot"],
-      ...openPlaces(6),
-    ]);
-    // A bot that moved to another place kept its name, so the next one takes a
-    // name nobody at the table has.
-    expect(await lobbyOp("bot-4", { type: "add-bot", seat: 2 })).toBe("ack");
-    expect(await lobbyOp("bot-5", { type: "add-bot", seat: 3 })).toBe("ack");
-    await hostSocket.next("lobby");
-    expect(await seats()).toEqual([
-      ["Alex", "human"],
-      ["Atlas", "bot"],
-      ["Nova", "bot"],
-      ["Iris", "bot"],
       ...openPlaces(4),
     ]);
-    for (const seat of [3, 2])
-      expect(
-        await lobbyOp(`drop-again-${seat}`, { type: "remove-bot", seat }),
-      ).toBe("ack");
-    // A friend takes the bot's place; only the host manages bots.
+    // A friend takes the first open place; only the host manages bots.
     const friend = await join(host.roomCode, "Bo");
     expect(friend.seat).toBe(1);
-    expect(await lobbyOp("bot-6", { type: "add-bot", seat: 2 })).toBe("ack");
-    while (hostSocket.messages.some((message) => message.type === "lobby"))
-      await hostSocket.next("lobby");
+    await hostSocket.next("lobby");
     const friendSocket = await connect(friend);
     await friendSocket.next("welcome");
     expect(
       await lobbyOp("guest", { type: "add-bot", seat: 2 }, friendSocket),
     ).toBe("host-only");
+    // Atlas already has a corner of the board, so nobody moves for the gap.
     expect(await lobbyOp("start", { type: "start", fillBots: false })).toBe(
       "ack",
     );
@@ -2203,15 +2192,15 @@ describe("Authoritative private rooms", () => {
     ).toEqual([
       [0, "Alex", "human"],
       [1, "Bo", "human"],
-      [2, "Nova", "bot"],
+      [3, "Atlas", "bot"],
     ]);
-    expect([...created.state.turnOrder].sort()).toEqual([0, 1, 2]);
+    expect([...created.state.turnOrder].sort()).toEqual([0, 1, 3]);
     let started = (await hostSocket.next("lobby")).lobby;
     while (started.status === "lobby")
       started = (await hostSocket.next("lobby")).lobby;
     expect(started.status).toBe("playing");
-    expect(started.seats[3].control).toBeNull();
-    expect(await lobbyOp("late-bot", { type: "add-bot", seat: 3 })).toBe(
+    expect(started.seats[2].control).toBeNull();
+    expect(await lobbyOp("late-bot", { type: "add-bot", seat: 2 })).toBe(
       "game-already-started",
     );
     const lateJoin = await exports.default.fetch(
@@ -4500,20 +4489,16 @@ describe("Room leader, waiting room and shared screens", () => {
     expect((await leave(host)).status).toBe(200);
     expect(await closed).toEqual({ code: 1008, reason: "Left room" });
     const lobby = await lobbyOf(host.roomCode);
-    expect(lobby.hostSeat).toBe(0);
-    for (const inbox of [guestSocket, guestTab]) {
-      const shifted = await inbox.next("welcome");
-      expect(shifted.you).toEqual({ seat: 0, member: null });
-      expect(
-        shifted.lobby.seats.slice(0, 2).map((seat) => seat.online),
-      ).toEqual([true, true]);
-    }
+    expect(lobby.hostSeat).toBe(2);
+    const empty = [null, null, false];
     expect(
       lobby.seats.map((seat) => [seat.control, seat.controller, seat.online]),
     ).toEqual([
+      empty,
+      empty,
       ["human", null, true],
-      ["human", 0, true],
-      ...Array.from({ length: 6 }, () => [null, null, false]),
+      ["human", 2, true],
+      ...Array.from({ length: 4 }, () => empty),
     ]);
     expect(
       await runInDurableObject(stub, (_instance, durableState) => ({
@@ -4531,7 +4516,7 @@ describe("Room leader, waiting room and shared screens", () => {
           .toArray(),
       })),
     ).toEqual({
-      locals: [{ seat: 1, controller: 0 }],
+      locals: [{ seat: 3, controller: 2 }],
       commands: [],
       takeover: [],
       grace: [],
@@ -4545,7 +4530,7 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(
       await roomOp(guestTab, "guest-local", {
         type: "add-local",
-        seat: 2,
+        seat: 0,
         name: "Duplicate",
       }),
     ).toBe("duplicate");
@@ -4554,10 +4539,10 @@ describe("Room leader, waiting room and shared screens", () => {
     await evictDurableObject(stub);
     const resumed = await connect(guest);
     const welcome = await resumed.next("welcome");
-    expect(welcome.you).toEqual({ seat: 0, member: null });
-    expect(welcome.lobby.seats[1]).toMatchObject({
+    expect(welcome.you).toEqual({ seat: 2, member: null });
+    expect(welcome.lobby.seats[3]).toMatchObject({
       name: "Kim",
-      controller: 0,
+      controller: 2,
       online: true,
     });
     await expectRevoked(host);
@@ -4570,70 +4555,99 @@ describe("Room leader, waiting room and shared screens", () => {
     await expectRevoked(guest);
   });
 
-  it("compacts a removed local place and keeps the shifted device authorized for its local player", async () => {
-    const host = await create();
+  it("keeps lobby places where they are, then fills the empty corners when the match starts", async () => {
+    const host = await create(undefined, 3);
     const hostSocket = await connect(host);
     await hostSocket.next("welcome");
-    expect(
-      await roomOp(hostSocket, "first-local", {
-        type: "add-local",
-        seat: 2,
-        name: "Gap",
-      }),
-    ).toBe("seat-order");
-    expect(
-      await roomOp(hostSocket, "host-local", {
-        type: "add-local",
-        seat: 1,
-        name: "Sam",
-      }),
-    ).toBe("ack");
     const guest = await joinSeated(host.roomCode, "Bo");
+    expect(guest.seat).toBe(4);
     const guestSocket = await connect(guest);
     await guestSocket.next("welcome");
     expect(
       await roomOp(guestSocket, "guest-local", {
         type: "add-local",
-        seat: 3,
+        seat: 6,
         name: "Kim",
       }),
     ).toBe("ack");
     expect(
-      await roomOp(hostSocket, "remove-sam", { type: "remove-local", seat: 1 }),
+      await roomOp(hostSocket, "last-bot", { type: "add-bot", seat: 7 }),
     ).toBe("ack");
-    const shifted = await guestSocket.next("welcome");
-    expect(shifted.you).toEqual({ seat: 1, member: null });
+    for (const seat of [1, 2])
+      expect(
+        await roomOp(hostSocket, `drop-${seat}`, { type: "remove-bot", seat }),
+      ).toBe("ack");
+    // The leader may be one of those who move.
     expect(
-      shifted.lobby.seats.map((seat) => [seat.name, seat.controller]),
-    ).toEqual([["Alex", null], ["Bo", null], ["Kim", 1], ...openPlaces(5)]);
+      await roomOp(hostSocket, "hand-over", { type: "transfer-host", seat: 4 }),
+    ).toBe("ack");
+    const lobby = await lobbyOf(host.roomCode);
+    expect(lobby.seats.map((seat) => [seat.name, seat.controller])).toEqual([
+      ["Alex", null],
+      ...openPlaces(2),
+      ["Atlas", null],
+      ["Bo", null],
+      ...openPlaces(1),
+      ["Kim", 4],
+      ["Hugo", null],
+    ]);
+    const pawns = lobby.seats.map((seat) => seat.pawn);
     expect(
-      await roomOp(guestSocket, "guest-local", {
-        type: "add-local",
-        seat: 3,
-        name: "Duplicate",
-      }),
-    ).toBe("duplicate");
-    expect(
-      await roomOp(hostSocket, "start-compacted", {
+      await roomOp(guestSocket, "start-gaps", {
         type: "start",
         fillBots: false,
       }),
     ).toBe("ack");
+    const moved = await guestSocket.next("welcome");
+    expect(moved.you).toEqual({ seat: 1, member: null });
+    expect(moved.lobby.hostSeat).toBe(1);
+    // Hugo stays: four corners are enough.
+    expect(
+      moved.lobby.seats.map((seat) => [seat.name, seat.controller]),
+    ).toEqual([
+      ["Alex", null],
+      ["Bo", null],
+      ["Kim", 1],
+      ["Atlas", null],
+      ...openPlaces(3),
+      ["Hugo", null],
+    ]);
+    // Nobody's figurine changes on the way, even one nobody chose.
+    expect(
+      (await lobbyOf(host.roomCode)).seats.map((seat) => seat.pawn),
+    ).toEqual([
+      pawns[0],
+      pawns[4],
+      pawns[6],
+      pawns[3],
+      null,
+      null,
+      null,
+      pawns[7],
+    ]);
     const started = await guestSocket.next("events");
     const created = started.events.find(
       (event) => event.type === "GameCreated",
     );
     if (created?.type !== "GameCreated")
       throw new Error("GameCreated expected");
+    expect(created.state.players.map((player) => player.seat)).toEqual([
+      0, 1, 2, 3, 7,
+    ]);
+    // Their earlier messages moved with them: none can be replayed.
+    for (const id of ["guest-local", "start-gaps"])
+      expect(
+        await roomOp(guestSocket, id, { type: "lock", locked: true }),
+      ).toBe("duplicate");
     const state = started.events.reduce(applyEvent, created.state);
     guestSocket.send({
       type: "intent",
-      id: "shifted-local-roll",
+      id: "moved-local-roll",
       atSeq: started.toSeq,
       seat: 2,
       action: { type: "Roll" },
     });
-    expect(await answer(guestSocket, "shifted-local-roll")).toBe(
+    expect(await answer(guestSocket, "moved-local-roll")).toBe(
       state.activeSeat === 2 ? "ack" : "not-your-turn",
     );
   });
@@ -4795,7 +4809,7 @@ describe("Room leader, waiting room and shared screens", () => {
     },
   );
 
-  it("opens a lobby with the bots Play asks for and seats friends in their places", async () => {
+  it("seats friends in the open places, then instead of bots once the room is full", async () => {
     const host = await create(undefined, 3);
     const lobby = await lobbyOf(host.roomCode);
     expect(lobby).toMatchObject({ hostSeat: 0, locked: false, waiting: [] });
@@ -4806,15 +4820,14 @@ describe("Room leader, waiting room and shared screens", () => {
       ["Atlas", "bot"],
       ...openPlaces(4),
     ]);
-    // Each friend takes the next bot's place, in seat order, then a free one.
     for (const [name, seat] of [
-      ["Bo", 1],
-      ["Cam", 2],
-      ["Dee", 3],
-      ["Fay", 4],
-      ["Gil", 5],
-      ["Hana", 6],
-      ["Ivo", 7],
+      ["Bo", 4],
+      ["Cam", 5],
+      ["Dee", 6],
+      ["Fay", 7],
+      ["Gil", 1],
+      ["Hana", 2],
+      ["Ivo", 3],
     ] as const)
       expect((await join(host.roomCode, name)).seat).toBe(seat);
     const full = await exports.default.fetch(
@@ -4832,13 +4845,13 @@ describe("Room leader, waiting room and shared screens", () => {
       ]),
     ).toEqual([
       ["Alex", "human"],
+      ["Gil", "human"],
+      ["Hana", "human"],
+      ["Ivo", "human"],
       ["Bo", "human"],
       ["Cam", "human"],
       ["Dee", "human"],
       ["Fay", "human"],
-      ["Gil", "human"],
-      ["Hana", "human"],
-      ["Ivo", "human"],
     ]);
     for (const bots of [8, -1, 1.5])
       expect((await createRoom({ name: "Alex", bots })).status).toBe(400);
@@ -4878,7 +4891,14 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(fifth.status).toBe(409);
     expect(
       await roomOp(hostSocket, "fifth-bot", { type: "add-bot", seat: 4 }),
-    ).toBe("seat-order");
+    ).toBe("unknown-seat");
+    expect(
+      await roomOp(hostSocket, "fifth-local", {
+        type: "add-local",
+        seat: 7,
+        name: "Eve",
+      }),
+    ).toBe("unknown-seat");
     expect(
       await roomOp(hostSocket, "old-room-pawn", {
         type: "choose-pawn",
@@ -4904,12 +4924,9 @@ describe("Room leader, waiting room and shared screens", () => {
   it("plays a full table of eight and completes a small one to four", async () => {
     const host = await create(undefined, 6);
     const bo = await join(host.roomCode, "Bo");
-    expect(bo.seat).toBe(1);
+    expect(bo.seat).toBe(7);
     const hostSocket = await connect(host);
     await hostSocket.next("welcome");
-    expect(
-      await roomOp(hostSocket, "eighth", { type: "add-bot", seat: 7 }),
-    ).toBe("ack");
     expect(
       await roomOp(hostSocket, "start-eight", {
         type: "start",
@@ -4943,12 +4960,16 @@ describe("Room leader, waiting room and shared screens", () => {
   });
 
   it("lets each device choose different figurines and keeps them for the match", async () => {
-    const host = await create(undefined, 3);
+    const host = await create();
     const bo = await join(host.roomCode, "Bo");
     const hostSocket = await connect(host);
     const boSocket = await connect(bo);
     await hostSocket.next("welcome");
     await boSocket.next("welcome");
+    for (const seat of [2, 3])
+      expect(
+        await roomOp(hostSocket, `bot-${seat}`, { type: "add-bot", seat }),
+      ).toBe("ack");
     const pawns = async () =>
       (await lobbyOf(host.roomCode)).seats.map((seat) => seat.pawn);
     expect(await pawns()).toEqual([
@@ -4989,17 +5010,18 @@ describe("Room leader, waiting room and shared screens", () => {
     ).toBe("ack");
     expect(await choose(hostSocket, "sam-car", 4, "car")).toBe("ack");
 
-    // Removing a bot moves the later places without changing anyone's choice.
+    // The start seats Sam in the removed bot's corner, with the same figurine.
     expect(
       await roomOp(hostSocket, "drop-bot", { type: "remove-bot", seat: 2 }),
     ).toBe("ack");
-    expect((await pawns())[3]).toBe("car");
+    expect((await pawns())[4]).toBe("car");
     expect(
       await roomOp(hostSocket, "start", { type: "start", fillBots: false }),
     ).toBe("ack");
     const started = await pawns();
     expect(started.slice(0, 2)).toEqual(["dog", "wizard"]);
-    expect(started[3]).toBe("car");
+    expect(started[2]).toBe("car");
+    expect(started[4]).toBeNull();
     expect(await choose(hostSocket, "late", 0, "boat")).toBe(
       "game-already-started",
     );
@@ -5011,7 +5033,7 @@ describe("Room leader, waiting room and shared screens", () => {
       await roomOp(hostSocket, "swap", {
         type: "replace-bot",
         member,
-        seat: 2,
+        seat: 3,
       }),
     ).toBe("ack");
     expect(await pawns()).toEqual(started);
@@ -5020,12 +5042,16 @@ describe("Room leader, waiting room and shared screens", () => {
   });
 
   it("lets a friend ask for a bot's place and the leader accept or decline", async () => {
-    const host = await create(undefined, 3);
+    const host = await create();
     const bo = await join(host.roomCode, "Bo");
     const hostSocket = await connect(host);
     const boSocket = await connect(bo);
     await hostSocket.next("welcome");
     await boSocket.next("welcome");
+    for (const seat of [2, 3])
+      expect(
+        await roomOp(hostSocket, `bot-${seat}`, { type: "add-bot", seat }),
+      ).toBe("ack");
     const early = await roomOp(boSocket, "early", {
       type: "claim-seat",
       seat: 2,
@@ -5232,13 +5258,18 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(await roomOp(boSocket, "ask", { type: "claim-seat", seat: 1 })).toBe(
       "ack",
     );
-    // Back in the lobby the request is gone and the bot's place is Bo's.
+    // Back in the lobby the request is gone: Bo has an open place of their own.
     expect(
       await roomOp(hostSocket, "return", { type: "return-to-lobby" }),
     ).toBe("ack");
     const lobby = await lobbyOf(host.roomCode);
     expect(lobby.waiting).toEqual([]);
-    expect(lobby.seats[1]).toMatchObject({ name: "Bo", control: "human" });
+    expect(lobby.seats.map((seat) => [seat.name, seat.control])).toEqual([
+      ["Alex", "human"],
+      ["Milo", "bot"],
+      ["Bo", "human"],
+      ...openPlaces(5),
+    ]);
   });
 
   it("hands a bot's place to a friend sharing the leader's screen, on the bot's own turn", async () => {
@@ -5428,13 +5459,13 @@ describe("Room leader, waiting room and shared screens", () => {
         member: lobby.waiting[0].id,
       }),
     ).toBe("ack");
-    // A bot's place comes before an open one.
+    // An open place comes before a bot's.
     expect((await boSocket.next("welcome")).you).toEqual({
-      seat: 1,
+      seat: 3,
       member: null,
     });
     lobby = await lobbyOf(host.roomCode);
-    expect(lobby.seats[1]).toMatchObject({
+    expect(lobby.seats[3]).toMatchObject({
       name: "Bo",
       control: "human",
       online: true,
@@ -5475,14 +5506,16 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(
       await roomOp(hostSocket, "unlock", { type: "lock", locked: false }),
     ).toBe("ack");
-    expect((await deeSocket.next("welcome")).you.seat).toBe(2);
+    expect((await deeSocket.next("welcome")).you.seat).toBe(4);
     lobby = await lobbyOf(host.roomCode);
     expect(lobby.locked).toBe(false);
     expect(lobby.seats.map((seat) => [seat.name, seat.control])).toEqual([
       ["Alex", "human"],
+      ["Milo", "bot"],
+      ["Nova", "bot"],
       ["Bo", "human"],
       ["Dee", "human"],
-      ...openPlaces(5),
+      ...openPlaces(3),
     ]);
   });
 
@@ -5567,7 +5600,7 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(lobby.waiting.map((entry) => entry.name)).toEqual(["Next"]);
 
     // Back to the lobby: the match is discarded, places and bots remain, and
-    // whoever waited takes the next bot's place.
+    // whoever waited takes the next open place.
     expect(
       await roomOp(boSocket, "bo-return", { type: "return-to-lobby" }),
     ).toBe("host-only");
@@ -5580,7 +5613,7 @@ describe("Room leader, waiting room and shared screens", () => {
       expect(back.lobby.status).toBe("lobby");
     }
     expect((await nextSocket.next("welcome")).you).toEqual({
-      seat: 3,
+      seat: 4,
       member: null,
     });
     lobby = await lobbyOf(host.roomCode);
@@ -5590,8 +5623,9 @@ describe("Room leader, waiting room and shared screens", () => {
       ["Alex", "human"],
       ["Bo", "human"],
       ["Late", "human"],
+      ["Atlas", "bot"],
       ["Next", "human"],
-      ...openPlaces(4),
+      ...openPlaces(3),
     ]);
     const storage = await runInDurableObject(
       env.GAME_ROOM.getByName(host.roomCode),
@@ -5617,7 +5651,7 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(
       created?.type === "GameCreated" &&
         created.state.players.map((player) => player.name),
-    ).toEqual(["Alex", "Bo", "Late", "Next"]);
+    ).toEqual(["Alex", "Bo", "Late", "Atlas", "Next"]);
   });
 
   it("seats a player who shares a device and lets only that device act for them", async () => {

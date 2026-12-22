@@ -6,7 +6,7 @@ export const ECONOMY = {
   startSalary: 400_000,
   minimumPlayers: 2,
   maximumPlayers: 8,
-  /** The table Play opens: its creator and three bots. */
+  /** One player per corner; more players share the corners. */
   standardPlayers: 4,
   roundLimit: 20,
   buyoutMultiplier: 2,

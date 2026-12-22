@@ -5,6 +5,7 @@ import type {
   ServerMessage,
 } from "../src/shared/protocol/index.js";
 import { chooseLanguage } from "./language.js";
+import { addBots } from "./lobby.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -166,6 +167,7 @@ for (const locale of ["fr", "en"] as const) {
     await page.getByLabel(words.name).fill(`Difficulty ${locale}`);
     await page.getByRole("button", { name: words.play, exact: true }).click();
     await expect.poll(() => room.lobby()?.config.botDifficulty).toBe("easy");
+    await addBots(page, 3);
     await expect(page.locator(".lobby-seat.bot .seat-status")).toHaveText([
       `Bot · ${words.easy}`,
       `Bot · ${words.easy}`,
@@ -341,7 +343,7 @@ test("a guest can read each bot level but cannot cycle it", async ({
   await chooseLanguage(page, "en");
   await page.getByLabel("Player name").fill("Difficulty leader");
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  await expect(page.locator(".seat-bot-difficulty")).toHaveCount(3);
+  await addBots(page, 2);
   const roomCode = hostRoom.lobby()?.roomCode;
   if (!roomCode) throw new Error("Expected the created room code");
   const context = await browser.newContext({
