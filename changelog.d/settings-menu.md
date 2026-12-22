@@ -16,3 +16,5 @@
   instead of leaving Start game greyed out.
 - The notice about a purchase you cannot afford now follows the "Reduce motion"
   setting chosen in the game.
+- Help shown when pointing at a setting no longer disappears right after the
+  page scrolled.

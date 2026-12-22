@@ -218,7 +218,9 @@ export default function DisabledHints() {
       if (
         anchor &&
         element.dataset.hintKind === "help" &&
-        (pinned || anchor.contains(document.activeElement))
+        (pinned ||
+          anchor.contains(document.activeElement) ||
+          anchor.matches(":hover"))
       ) {
         const positionAnchor = anchor.closest("label") ?? anchor;
         const rect = positionAnchor.getBoundingClientRect();
@@ -229,7 +231,8 @@ export default function DisabledHints() {
           ),
         );
         const hint = hintFor(anchor);
-        // Focusing an off-screen setting scrolls it into view before its scroll event arrives.
+        // Focusing or pointing at a setting while its page scrolls shows the help
+        // before the scroll event arrives.
         if (visible && hint?.kind === "help") {
           show(hint, true);
           return;

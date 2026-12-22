@@ -232,6 +232,7 @@ for (const locale of ["fr", "en"] as const) {
     await expect(page.locator("#disabled-action-hint")).toContainText(
       words.hardDescription,
     );
+    await expect(page.locator("#disabled-action-hint")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(sheet).toBeVisible();
     // The custom building rule remains an independent restriction on every level.
@@ -240,6 +241,7 @@ for (const locale of ["fr", "en"] as const) {
     await expect(page.locator("#disabled-action-hint")).toContainText(
       words.noBuilding,
     );
+    await expect(page.locator("#disabled-action-hint")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(sheet).toBeVisible();
     await expect(

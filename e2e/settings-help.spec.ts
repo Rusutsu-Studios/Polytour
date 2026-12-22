@@ -205,3 +205,37 @@ for (const locale of ["fr", "en"] as const) {
     }
   });
 }
+
+test("help stays under the pointer after its page scrolled, and leaves with its setting", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+  await page.getByLabel("Votre nom de joueur").fill("Scroll help");
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await page.locator(".settings-trigger").click();
+  const panel = page.locator(".settings-panel:not([hidden])");
+  const hard = panel
+    .getByRole("group", { name: "Niveau par défaut", exact: true })
+    .getByRole("radio", { name: "Difficile", exact: true })
+    .locator("..");
+  const popup = page.locator("#disabled-action-hint");
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await page.mouse.move(2, 2);
+    await panel.evaluate((element) => element.scrollTo(0, 0));
+    await expect(popup).not.toBeVisible();
+    // Pointing at it scrolls the page: that late scroll must not hide the help.
+    await hard.hover();
+    await expect(popup).toBeVisible();
+    await panel.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    await expect(popup).toBeVisible();
+    await expectHelpBeside(page, hard);
+  }
+  await page.mouse.wheel(0, -2000);
+  await expect(popup).not.toBeVisible();
+});
