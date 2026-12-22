@@ -16,7 +16,11 @@ import type {
   RoomCredentials,
   ServerMessage,
 } from "../../shared/protocol/index.js";
-import { PROTOCOL_VERSION } from "../../shared/protocol/index.js";
+import {
+  NOT_ADMITTED_CODE,
+  PROTOCOL_VERSION,
+  SEAT_GIVEN_CODE,
+} from "../../shared/protocol/index.js";
 import { DEBUG_PING_RESPONSE } from "../../shared/protocol/room-diagnostics.js";
 import { director } from "../director/director.js";
 import { translate } from "../i18n.js";
@@ -75,6 +79,8 @@ export function useRoom(credentials: RoomCredentials | null) {
   const [connection, setConnection] = useState<Connection>("offline");
   const [error, setError] = useState<string | null>(null);
   const [randomness, setRandomness] = useState<RandomnessStatus | null>(null);
+  /** Who plays in this browser's place, given away while nobody was here. */
+  const [replacedBy, setReplacedBy] = useState<string | null>(null);
   /** What the deciding player looks at on another device, until they act. */
   const [considering, setConsidering] = useState<{
     seat: Seat;
@@ -132,6 +138,7 @@ export function useRoom(credentials: RoomCredentials | null) {
       setConnection(value);
       debugController.setConnection(value);
     }
+    setReplacedBy(null);
     if (!credentials) {
       setLobby(null);
       setYou(null);
@@ -370,6 +377,10 @@ export function useRoom(credentials: RoomCredentials | null) {
                   "Cette place n’est plus occupée par un bot.",
                   "That seat is no longer held by a bot.",
                 ],
+                "player-present": [
+                  "Cette personne joue toujours : elle garde sa place.",
+                  "That person is still playing and keeps their seat.",
+                ],
                 "game-over": [
                   "La partie est terminée. Revenez à l’accueil pour en créer une autre.",
                   "The game has ended. Return to the home screen to create another.",
@@ -441,9 +452,16 @@ export function useRoom(credentials: RoomCredentials | null) {
           updateConnection("offline");
           return;
         }
+        // This place is gone for good: trying again would change nothing.
+        if (event.code === SEAT_GIVEN_CODE) {
+          updateConnection("offline");
+          setError(null);
+          setReplacedBy(event.reason);
+          return;
+        }
         if (
           event.code === 1008 ||
-          event.code === 4003 ||
+          event.code === NOT_ADMITTED_CODE ||
           event.reason === "Room expired"
         ) {
           updateConnection("offline");
@@ -460,7 +478,7 @@ export function useRoom(credentials: RoomCredentials | null) {
                     "Cette salle a expiré. Revenez à l’accueil pour créer une partie.",
                     "This room has expired. Return to the home screen to create a game.",
                   )
-                : event.code === 4003
+                : event.code === NOT_ADMITTED_CODE
                   ? translate(
                       "Le chef de salle n’a pas accepté votre entrée. Revenez à l’accueil pour rejoindre une autre partie.",
                       "The room leader did not let you in. Return to the home screen to join another game.",
@@ -594,6 +612,16 @@ export function useRoom(credentials: RoomCredentials | null) {
     }
     socket.current.send(JSON.stringify(message));
   }
+  /** Hints never wait for an answer, and are worth nothing once late. */
+  function hint(
+    message: Extract<ClientMessage, { type: "consider" | "here" }>,
+  ) {
+    if (
+      connection === "online" &&
+      socket.current?.readyState === WebSocket.OPEN
+    )
+      socket.current.send(JSON.stringify(message));
+  }
   const lobbyOp = (op: LobbyOp) =>
     send({ type: "lobby", id: crypto.randomUUID(), op });
   return {
@@ -622,19 +650,11 @@ export function useRoom(credentials: RoomCredentials | null) {
         ...(seat === undefined ? {} : { seat }),
       }),
     /** Lets the others see the space this player is looking at. */
-    consider: (tile: number | null, seat: Seat) => {
-      if (
-        connection === "online" &&
-        socket.current?.readyState === WebSocket.OPEN
-      )
-        socket.current.send(
-          JSON.stringify({
-            type: "consider",
-            tile,
-            seat,
-          } satisfies ClientMessage),
-        );
-    },
+    consider: (tile: number | null, seat: Seat) =>
+      hint({ type: "consider", tile, seat }),
+    /** Somebody is behind this screen after all. */
+    here: () => hint({ type: "here" }),
+    replacedBy,
     considering,
     start: (fillBots = true) => lobbyOp({ type: "start", fillBots }),
     settings: (config: RoomConfig) => lobbyOp({ type: "settings", config }),
@@ -655,7 +675,7 @@ export function useRoom(credentials: RoomCredentials | null) {
       lobbyOp({ type: "replace-bot", member, seat }),
     replaceBotLocally: (seat: Seat, name: string) =>
       lobbyOp({ type: "replace-bot-local", seat, name }),
-    /** Someone waiting asks for a bot's place; null withdraws the request. */
+    /** Someone waiting asks for a place; null withdraws the request. */
     claimSeat: (seat: Seat | null) => lobbyOp({ type: "claim-seat", seat }),
     declineClaim: (member: string) =>
       lobbyOp({ type: "decline-claim", member }),

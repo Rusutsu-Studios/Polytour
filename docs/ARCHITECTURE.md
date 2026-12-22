@@ -27,10 +27,14 @@ or fair admission: abusive callers can exhaust the shared budget. See
 [CLOUDFLARE_OPERATIONS.md](CLOUDFLARE_OPERATIONS.md#room-allocation-controls).
 
 Besides `seats`, the room stores a `members` table (people waiting for a place:
-an approval, a bot's seat or the next game, each with a capability hash) and a
+an approval, the seat of a bot or an absent player, or the next game, each with a
+capability hash) and a
 `local_seats` table (players sharing a device with a controller seat; they have no
 token of their own). `meta` holds the leader seat (`host`, default 0 for older
-rooms) and the `locked` flag. Both tables are created with the room; a room
+rooms) and the `locked` flag, plus three kinds of keys about people who are gone:
+`takeover:<seat>` once a grace ran out, `missed:<seat>` for the decisions a connected
+device let run out in a row, and `replaced:<token hash>` with the name of whoever
+has that person's place now. The last kind stays until the room is deleted. Both tables are created with the room; a room
 saved before them gains them with `IF NOT EXISTS` when it next wakes (unknown
 rooms still allocate nothing), so saved rooms need no state migration. Sockets are matched to seats and
 members through their attachments rather than tags, so a waiting member's socket
@@ -48,7 +52,11 @@ Bots and local players can only be added in the first open place. Waiting member
 may leave too. Released places admit connected, approved members; with no devices left, the room unlocks
 and its next seated person becomes leader. Ordinary socket disconnection keeps
 places and leadership for recovery. During a match, departure closes the device's
-sockets but preserves its places, match state and usual reconnect grace.
+sockets but preserves its places, match state and usual reconnect grace. The leader
+can then give the place of a device that is gone to somebody else. The room checks
+it in the same synchronous step that stores the change, so a player who comes back
+is either seen in time or arrives after it. A leader who is gone during a match, or
+on its results, passes the role on clockwise. See [PROTOCOL.md](PROTOCOL.md).
 
 Persisted alarms drive bots, decision deadlines, disconnect grace, real-time match
 expiry and pause-vote expiry. New-room rolls resolve immediately through server Web Crypto, without a
@@ -396,8 +404,8 @@ info is added later, redact per socket using the seat in the attachment.
 | --- | --- | --- |
 | `pause-vote` | `state.pause.deadline` during voting | Clear an expired vote; gameplay continues. Deferred during a pending dice commitment. |
 | `match-end` | `state.matchDeadline` | Finish an active unpaused match, including an unattended match. |
-| `decision` | `state.pending.deadline` (computed by the engine) | `applyTimeout` applies the rule-defined default for a human seat (auto-roll, decline purchase, auto-sell cheapest to cover debt). |
-| `grace:<seat>` | 60 s after socket close | A bot uses the match's frozen default for the human's seat until the player reconnects. |
+| `decision` | `state.pending.deadline` (computed by the engine) | `applyTimeout` applies the rule-defined default for a human seat (auto-roll, decline purchase, auto-sell cheapest to cover debt). A connected device that lets two in a row run out without a sign of life counts as absent. |
+| `grace:<seat>` | 60 s after socket close | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
 | `bot` | `botDecisionAt`: once the events that opened the decision have played at 1×, plus 0.7 s (roll) or 1.4 s (choice); 0.9 s after a wake-up | Bot picks an action via `botAction`; bot seats never hit the `decision` timeout. |
 | `cleanup` | 10 min after `Finished` | `deleteAll()` storage. |
 

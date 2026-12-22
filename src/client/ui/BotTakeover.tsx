@@ -23,39 +23,59 @@ import PlayerAvatar from "./PlayerAvatar.js";
 import "./BotTakeover.css";
 
 type Pawns = Readonly<Record<Seat, PawnId>>;
+/** People who wait for a place while these players are gone. */
+export type SeatOffer = {
+  readonly waiting: readonly string[];
+  readonly absent: readonly PlayerState[];
+};
 
-/**
- * The bots whose place someone can take. A seat the room only plays for an
- * absent person stays theirs: the match still counts that player as human.
- */
-export function replaceableBots(state: PublicState): PlayerState[] {
-  return state.status === "active"
-    ? state.players.filter(
-        (player) => player.control === "bot" && !player.bankrupt,
-      )
-    : [];
+/** The room says this person is gone; everyone else keeps their place. */
+export function isAbsent(lobby: LobbyState | null, seat: Seat): boolean {
+  return lobby?.seats.find((entry) => entry.seat === seat)?.absent === true;
 }
 
-function useBotFacts() {
+/**
+ * The players whose place someone can take: people the room calls absent
+ * first, then the bots.
+ */
+export function replaceablePlayers(
+  state: PublicState,
+  lobby: LobbyState | null,
+): PlayerState[] {
+  if (state.status !== "active") return [];
+  const playing = state.players.filter((player) => !player.bankrupt);
+  return [
+    ...playing.filter(
+      (player) => player.control === "human" && isAbsent(lobby, player.seat),
+    ),
+    ...playing.filter((player) => player.control === "bot"),
+  ];
+}
+
+function usePlayerFacts() {
   const { t } = useLocale();
-  return (bot: PlayerState, state: PublicState) => {
-    const count = bot.properties.length;
+  return (player: PlayerState, state: PublicState) => {
+    const count = player.properties.length;
     return {
-      cash: money(bot.cash),
+      cash: money(player.cash),
       properties: t(
         `${count} propriété${count > 1 ? "s" : ""}`,
         `${count} ${count === 1 ? "property" : "properties"}`,
       ),
-      level: botDifficultyName(
-        bot.botDifficulty ?? state.config.botDifficulty ?? "medium",
-      ),
+      status:
+        player.control === "bot"
+          ? botDifficultyName(
+              player.botDifficulty ?? state.config.botDifficulty ?? "medium",
+            )
+          : t("Absent", "Away"),
     };
   };
 }
 
 /**
- * What a newcomer sees while a match runs: the bots they can take over, then
- * their request until the leader answers. They can also simply watch.
+ * What a newcomer sees while a match runs: the absent players and the bots
+ * they can replace, then their request until the leader answers. They can also
+ * simply watch.
  */
 export function TakeBotSeat({
   lobby,
@@ -77,27 +97,35 @@ export function TakeBotSeat({
   onClaim: (seat: Seat | null) => void;
 }) {
   const { t } = useLocale();
-  const facts = useBotFacts();
+  const facts = usePlayerFacts();
   const titleId = useId();
   const [open, setOpen] = useState(true);
   const [news, setNews] = useState<string | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const entry = lobby.waiting.find((candidate) => candidate.id === member);
   const wants = entry?.wants ?? null;
-  const bots = replaceableBots(state);
+  const players = replaceablePlayers(state, lobby);
+  const someAbsent = players.some((player) => player.control === "human");
   const leaderName =
     lobby.seats.find((seat) => seat.seat === lobby.hostSeat)?.name ??
     t("Le chef de salle", "The room leader");
   const nameOf = (seat: Seat) =>
     lobby.seats.find((candidate) => candidate.seat === seat)?.name ?? "";
   // The request ends without this player when the leader declines it, when
-  // someone else gets the place, or when the bot leaves the game.
-  const asked = useRef<{ seat: Seat; name: string } | null>(null);
+  // someone else gets the place, when its absent player comes back, or when
+  // that player leaves the game.
+  const asked = useRef<{ seat: Seat; name: string; human: boolean } | null>(
+    null,
+  );
   const withdrawn = useRef(false);
   useEffect(() => {
     const before = asked.current;
     if (wants !== null) {
-      asked.current = { seat: wants, name: nameOf(wants) };
+      asked.current = {
+        seat: wants,
+        name: nameOf(wants),
+        human: isAbsent(lobby, wants),
+      };
       setNews(null);
       return;
     }
@@ -107,9 +135,9 @@ export function TakeBotSeat({
       withdrawn.current = false;
       return;
     }
+    const now = lobby.seats.find((seat) => seat.seat === before.seat);
     const taken =
-      lobby.seats.find((seat) => seat.seat === before.seat)?.control ===
-      "human";
+      now?.control === "human" && (!before.human || now.name !== before.name);
     const out = state.players.find(
       (player) => player.seat === before.seat,
     )?.bankrupt;
@@ -124,10 +152,15 @@ export function TakeBotSeat({
               `${before.name} vient de faire faillite.`,
               `${before.name} has just gone bankrupt.`,
             )
-          : t(
-              `${leaderName} préfère garder ${before.name} pour le moment.`,
-              `${leaderName} is keeping ${before.name} for now.`,
-            ),
+          : before.human && !now?.absent
+            ? t(
+                `${before.name} est de retour et garde sa place.`,
+                `${before.name} is back and keeps their seat.`,
+              )
+            : t(
+                `${leaderName} préfère garder ${before.name} pour le moment.`,
+                `${leaderName} is keeping ${before.name} for now.`,
+              ),
     );
     setOpen(true);
   });
@@ -167,7 +200,7 @@ export function TakeBotSeat({
         </ActionButton>
       </div>
     );
-  if (!bots.length || !open)
+  if (!players.length || !open)
     return (
       <div className="take-seat-bar" role="status">
         <p>
@@ -175,19 +208,24 @@ export function TakeBotSeat({
             {t("Vous regardez la partie.", "You are watching the game.")}
           </strong>
           <span>
-            {bots.length
+            {someAbsent
               ? t(
-                  "Vous pouvez encore remplacer un bot.",
-                  "You can still replace a bot.",
+                  "Vous pouvez prendre la place d’un joueur absent.",
+                  "You can take the seat of a player who is away.",
                 )
-              : (news ??
-                t(
-                  "Il n’y a plus de bot à remplacer : vous jouerez la prochaine.",
-                  "There is no bot left to replace: you will play the next one.",
-                ))}
+              : players.length
+                ? t(
+                    "Vous pouvez encore remplacer un bot.",
+                    "You can still replace a bot.",
+                  )
+                : (news ??
+                  t(
+                    "Aucune place à prendre pour le moment. Si un joueur s’absente, vous pourrez demander la sienne.",
+                    "No seat to take right now. If a player goes away, you can ask for theirs.",
+                  ))}
           </span>
         </p>
-        {bots.length > 0 && (
+        {players.length > 0 && (
           <button
             type="button"
             className="button primary"
@@ -197,7 +235,9 @@ export function TakeBotSeat({
               requestAnimationFrame(() => title.current?.focus());
             }}
           >
-            {t("Remplacer un bot", "Replace a bot")}
+            {someAbsent
+              ? t("Voir les places", "See the seats")
+              : t("Remplacer un bot", "Replace a bot")}
           </button>
         )}
       </div>
@@ -216,7 +256,9 @@ export function TakeBotSeat({
     >
       <header>
         <h2 id={titleId} ref={title} tabIndex={-1}>
-          {t("Prenez la place d’un bot", "Take a bot’s seat")}
+          {someAbsent
+            ? t("Prenez une place", "Take a seat")
+            : t("Prenez la place d’un bot", "Take a bot’s seat")}
         </h2>
         <button
           type="button"
@@ -228,25 +270,34 @@ export function TakeBotSeat({
       </header>
       <p className="take-seat-news" role="status">
         {news ??
-          t(
-            "Vous reprenez son argent, ses propriétés et son tour.",
-            "You take over its cash, its properties and its turn.",
-          )}
+          (someAbsent
+            ? t(
+                "Un joueur absent ne répond plus. Comme pour un bot, vous reprenez son argent, ses propriétés et son tour, sauf si la personne revient avant.",
+                "A player who is away no longer answers. As with a bot, you take over their cash, properties and turn, unless they come back first.",
+              )
+            : t(
+                "Vous reprenez son argent, ses propriétés et son tour.",
+                "You take over its cash, its properties and its turn.",
+              ))}
       </p>
       <ul>
-        {bots.map((bot) => {
-          const { cash, properties, level } = facts(bot, state);
+        {players.map((player) => {
+          const { cash, properties, status } = facts(player, state);
           const rival = lobby.waiting.find(
             (candidate) =>
-              candidate.id !== member && candidate.wants === bot.seat,
+              candidate.id !== member && candidate.wants === player.seat,
           );
           return (
-            <li key={bot.seat}>
+            <li key={player.seat}>
               <ActionButton
                 type="button"
                 className="take-seat-choice"
+                data-absent={player.control === "human" || undefined}
                 style={
-                  { "--player-color": PLAYER_COLORS[bot.seat] } as CSSProperties
+                  {
+                    "--player-color": PLAYER_COLORS[player.seat],
+                    "--absent-label": `"${t("Absent", "Away")}"`,
+                  } as CSSProperties
                 }
                 disabled={disabled}
                 disabledReason={t(
@@ -254,22 +305,24 @@ export function TakeBotSeat({
                   "Waiting for the server connection.",
                 )}
                 aria-label={t(
-                  `Demander la place de ${bot.name} · ${cash} · ${properties}`,
-                  `Ask for ${bot.name}’s seat · ${cash} · ${properties}`,
+                  `Demander la place de ${player.name} · ${cash} · ${properties} · ${status}`,
+                  `Ask for ${player.name}’s seat · ${cash} · ${properties} · ${status}`,
                 )}
                 onClick={() => {
                   setNews(null);
-                  onClaim(bot.seat);
+                  onClaim(player.seat);
                 }}
               >
-                <PlayerAvatar seat={bot.seat} pawn={pawns[bot.seat]} />
+                <PlayerAvatar seat={player.seat} pawn={pawns[player.seat]} />
                 <span className="take-seat-facts">
-                  <strong>{bot.name}</strong>
+                  <strong>{player.name}</strong>
                   <b>{cash}</b>
                   <small>
                     {rival
                       ? t(`Demandé par ${rival.name}`, `${rival.name} asked`)
-                      : `${properties} · ${level}`}
+                      : player.control === "bot"
+                        ? `${properties} · ${status}`
+                        : properties}
                   </small>
                 </span>
               </ActionButton>
@@ -282,21 +335,33 @@ export function TakeBotSeat({
   );
 }
 
-/** The leader's answer to people asking for a bot's place, over the board. */
+/**
+ * What the leader has to decide, over the board: people asking for a place,
+ * and people who wait while an absent player's place could be theirs.
+ */
 export function SeatRequests({
   lobby,
   pawns,
+  offer,
   disabled,
   onAccept,
   onDecline,
+  onOffer,
+  onLater,
 }: {
   lobby: LobbyState;
   pawns: Pawns;
+  /** Someone waits for a place and these players are gone. */
+  offer: SeatOffer | null;
   disabled: boolean;
   onAccept: (member: string, seat: Seat) => void;
   onDecline: (member: string) => void;
+  onOffer: (offer: SeatOffer, trigger: HTMLButtonElement) => void;
+  onLater: (offer: SeatOffer) => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const list = (names: readonly string[]) =>
+    new Intl.ListFormat(locale).format(names);
   return (
     <ul
       className="seat-requests"
@@ -305,7 +370,8 @@ export function SeatRequests({
     >
       {lobby.waiting.map(({ id, name, wants }) => {
         if (wants === null) return null;
-        const bot = lobby.seats.find((seat) => seat.seat === wants)?.name ?? "";
+        const player =
+          lobby.seats.find((seat) => seat.seat === wants)?.name ?? "";
         return (
           <li
             key={id}
@@ -314,8 +380,16 @@ export function SeatRequests({
             <PlayerAvatar seat={wants} pawn={pawns[wants]} />
             <p>
               {t(
-                `${name} veut remplacer ${bot}.`,
-                `${name} wants to replace ${bot}.`,
+                `${name} veut remplacer ${player}.`,
+                `${name} wants to replace ${player}.`,
+              )}
+              {isAbsent(lobby, wants) && (
+                <small>
+                  {t(
+                    `${player} ne répond plus.`,
+                    `${player} no longer answers.`,
+                  )}
+                </small>
               )}
             </p>
             <ActionButton
@@ -323,8 +397,8 @@ export function SeatRequests({
               className="button primary"
               disabled={disabled}
               aria-label={t(
-                `Accepter que ${name} remplace ${bot}`,
-                `Let ${name} replace ${bot}`,
+                `Accepter que ${name} remplace ${player}`,
+                `Let ${name} replace ${player}`,
               )}
               onClick={() => onAccept(id, wants)}
             >
@@ -335,8 +409,8 @@ export function SeatRequests({
               className="button secondary"
               disabled={disabled}
               aria-label={t(
-                `Refuser que ${name} remplace ${bot}`,
-                `Do not let ${name} replace ${bot}`,
+                `Refuser que ${name} remplace ${player}`,
+                `Do not let ${name} replace ${player}`,
               )}
               onClick={() => onDecline(id)}
             >
@@ -345,29 +419,87 @@ export function SeatRequests({
           </li>
         );
       })}
+      {offer && (
+        <li
+          data-offer
+          style={
+            {
+              "--player-color": PLAYER_COLORS[offer.absent[0].seat],
+            } as CSSProperties
+          }
+        >
+          <PlayerAvatar
+            seat={offer.absent[0].seat}
+            pawn={pawns[offer.absent[0].seat]}
+          />
+          <p>
+            {offer.waiting.length > 1
+              ? t(
+                  `${list(offer.waiting)} attendent une place.`,
+                  `${list(offer.waiting)} are waiting for a seat.`,
+                )
+              : t(
+                  `${offer.waiting[0]} attend une place.`,
+                  `${offer.waiting[0]} is waiting for a seat.`,
+                )}
+            <small>
+              {offer.absent.length > 1
+                ? t(
+                    `${list(offer.absent.map(({ name }) => name))} ne répondent plus.`,
+                    `${list(offer.absent.map(({ name }) => name))} no longer answer.`,
+                  )
+                : t(
+                    `${offer.absent[0].name} ne répond plus.`,
+                    `${offer.absent[0].name} no longer answers.`,
+                  )}
+            </small>
+          </p>
+          <ActionButton
+            type="button"
+            className="button primary"
+            disabled={disabled}
+            onClick={(event) => onOffer(offer, event.currentTarget)}
+          >
+            {t("Donner la place", "Give the seat")}
+          </ActionButton>
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() => onLater(offer)}
+          >
+            {t("Plus tard", "Later")}
+          </button>
+        </li>
+      )}
     </ul>
   );
 }
 
-/** The leader's list of bots: an invitation, or a friend beside them. */
-export function ReplaceBots({
+/**
+ * The leader's list of absent players and bots: an invitation for a friend who
+ * is far away, or a name for one beside them.
+ */
+export function ReplacePlayers({
   state,
+  lobby,
   pawns,
   disabled,
   onLocal,
 }: {
   state: PublicState;
+  lobby: LobbyState | null;
   pawns: Pawns;
   disabled: boolean;
   onLocal: (seat: Seat, name: string) => void;
 }) {
   const { t } = useLocale();
-  const facts = useBotFacts();
+  const facts = usePlayerFacts();
   const id = useId();
   const [naming, setNaming] = useState<Seat | null>(null);
   const [name, setName] = useState("");
-  const bots = replaceableBots(state);
-  if (!bots.length) return null;
+  const players = replaceablePlayers(state, lobby);
+  if (!players.length) return null;
+  const someAbsent = players.some((player) => player.control === "human");
   function submit(event: FormEvent, seat: Seat) {
     event.preventDefault();
     if (disabled || !name.trim()) return;
@@ -377,26 +509,39 @@ export function ReplaceBots({
   return (
     <section className="replace-bots" aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`}>
-        {t("Remplacer un bot par un ami", "Replace a bot with a friend")}
+        {someAbsent
+          ? t(
+              "Remplacer un absent ou un bot",
+              "Replace an absent player or a bot",
+            )
+          : t("Remplacer un bot par un ami", "Replace a bot with a friend")}
       </h3>
       <p>
-        {t(
-          "À distance : envoyez l’invitation. Votre ami choisit un bot, puis vous acceptez. À côté de vous : ajoutez-le ici.",
-          "Far away: send the invite. Your friend picks a bot, then you accept. Next to you: add them here.",
-        )}
+        {someAbsent
+          ? t(
+              "À distance : envoyez l’invitation. Votre ami choisit une place, puis vous acceptez. À côté de vous : ajoutez-le ici.",
+              "Far away: send the invite. Your friend picks a seat, then you accept. Next to you: add them here.",
+            )
+          : t(
+              "À distance : envoyez l’invitation. Votre ami choisit un bot, puis vous acceptez. À côté de vous : ajoutez-le ici.",
+              "Far away: send the invite. Your friend picks a bot, then you accept. Next to you: add them here.",
+            )}
       </p>
       <ul>
-        {bots.map((bot) => {
-          const { cash, properties } = facts(bot, state);
+        {players.map((player) => {
+          const { cash, properties, status } = facts(player, state);
           return (
-            <li key={bot.seat}>
-              <PlayerAvatar seat={bot.seat} pawn={pawns[bot.seat]} />
-              {naming === bot.seat ? (
-                <form onSubmit={(event) => submit(event, bot.seat)}>
+            <li
+              key={player.seat}
+              data-absent={player.control === "human" || undefined}
+            >
+              <PlayerAvatar seat={player.seat} pawn={pawns[player.seat]} />
+              {naming === player.seat ? (
+                <form onSubmit={(event) => submit(event, player.seat)}>
                   <label htmlFor={`${id}-name`}>
                     {t(
-                      `Qui remplace ${bot.name} ?`,
-                      `Who replaces ${bot.name}?`,
+                      `Qui remplace ${player.name} ?`,
+                      `Who replaces ${player.name}?`,
                     )}
                   </label>
                   <input
@@ -436,8 +581,12 @@ export function ReplaceBots({
               ) : (
                 <>
                   <span className="take-seat-facts">
-                    <strong>{bot.name}</strong>
-                    <small>{`${cash} · ${properties}`}</small>
+                    <strong>{player.name}</strong>
+                    <small>
+                      {player.control === "human"
+                        ? `${status} · ${cash} · ${properties}`
+                        : `${cash} · ${properties}`}
+                    </small>
                   </span>
                   <ActionButton
                     type="button"
@@ -448,12 +597,12 @@ export function ReplaceBots({
                       "Waiting for the server connection.",
                     )}
                     aria-label={t(
-                      `Remplacer ${bot.name} par un joueur sur ce PC`,
-                      `Replace ${bot.name} with a player on this PC`,
+                      `Remplacer ${player.name} par un joueur sur ce PC`,
+                      `Replace ${player.name} with a player on this PC`,
                     )}
                     onClick={() => {
                       setName("");
-                      setNaming(bot.seat);
+                      setNaming(player.seat);
                     }}
                   >
                     <Icon name="screen" size={15} />

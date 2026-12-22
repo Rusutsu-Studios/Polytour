@@ -3,9 +3,9 @@
 Polytour is a fast, aggressive property game for two to eight players. A room has
 eight seats (four in rooms opened before rules version 15); its leader can seat
 server bots in empty places, and several people can share one screen. A player who
-takes over a bot mid-match inherits that seat's cash, cities, cards and turn
-(`PlayerControlChanged`); nothing else changes, except that a decision the bot was
-making starts its clock again. The board, the prices and the limits are the same at
+takes over a bot, or a player who is gone, mid-match inherits that seat's cash,
+cities, cards and turn (`PlayerControlChanged`); nothing else changes, except that a
+decision that seat was making starts its clock again. The board, the prices and the limits are the same at
 every table size. Compared to classic
 Monopoly: a smaller board (32 tiles), bigger rents, **buyouts** (you can take an
 opponent's city), several **instant-win monopolies**, and a round limit so a match
@@ -511,6 +511,12 @@ connected or inside the disconnect grace period. **Bot** seats never time out: t
 act through `botAction` at their difficulty. A disconnected human seat becomes a
 bot seat at the match's frozen room default (Medium for unmarked saves) when its
 grace period ends, until the player reconnects.
+
+A player counts as absent once that grace has ended, or when they are connected but
+let two of their decisions in a row expire without a click or a key. The leader may
+then give the place to a friend. A present player never loses their place: any sign
+of life clears the mark, up to the moment of the change. When the leader is absent,
+the next person clockwise with their own device leads the room.
 
 Opening the pause menu in a match with one human immediately pauses play. In a
 match with multiple humans, any non-bankrupt human may request a pause; every
