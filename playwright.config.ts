@@ -26,6 +26,7 @@ export default defineConfig({
       name: "desktop-ui",
       testMatch: [
         "client-flow.spec.ts",
+        "big-table.spec.ts",
         "ui-clarity.spec.ts",
         "settings-help.spec.ts",
         "network-flow.spec.ts",

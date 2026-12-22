@@ -4889,6 +4889,66 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(claims).toEqual([]);
   });
 
+  it("shows the others the city a seller looks at, and only what they may sell", async () => {
+    const { credentials, inboxes, state } = await startFour();
+    const [host, bo, cam] = inboxes;
+    const seat = 1 as const;
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    await runInDurableObject(stub, (_instance, durableState) => {
+      const sql = durableState.storage.sql;
+      const row = sql
+        .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+        .toArray()[0];
+      const saved = JSON.parse(row.json) as GameState;
+      sql.exec(
+        "UPDATE state SET json=? WHERE id=1",
+        JSON.stringify({
+          ...saved,
+          activeSeat: seat,
+          properties: saved.properties.map((property) =>
+            [1, 6].includes(property.tile)
+              ? { ...property, owner: seat, level: 1 }
+              : property,
+          ),
+          players: saved.players.map((player) =>
+            player.seat === seat
+              ? { ...player, cash: -50_000, properties: [1, 6] }
+              : player,
+          ),
+          pending: {
+            kind: "sell",
+            seat,
+            targets: [1, 6],
+            creditor: 0,
+            deadline: Date.now() + 60_000,
+          },
+        } satisfies GameState),
+      );
+    });
+    expect(state.players).toHaveLength(4);
+    // Somebody else's city, somebody else's turn and a made-up seat are dropped.
+    bo.send({ type: "consider", tile: 9 });
+    host.send({ type: "consider", tile: 1 });
+    host.send({ type: "consider", tile: 1, seat });
+    bo.send({ type: "consider", tile: 6 });
+    for (const inbox of [host, cam])
+      expect(await inbox.next("considering")).toEqual({
+        type: "considering",
+        seat,
+        tile: 6,
+      });
+    bo.send({ type: "consider", tile: null });
+    expect(await host.next("considering")).toMatchObject({ tile: null });
+    // A hint costs nothing: no event, no answer and nothing saved.
+    bo.send({ type: "ping", t: 7 });
+    await bo.next("pong");
+    expect(
+      bo.messages.filter((message) =>
+        ["considering", "ack", "reject"].includes(message.type),
+      ),
+    ).toEqual([]);
+  });
+
   it("keeps a bot's place closed to someone the leader has not let in", async () => {
     const host = await create(undefined, 1);
     const hostSocket = await connect(host);

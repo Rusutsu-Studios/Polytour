@@ -26,6 +26,7 @@ import {
   changeControl,
   createGame,
   DEFAULT_GAME_CONFIG,
+  decisionOpensAt,
   decisionWindow,
   economyRule,
   getPlayer,
@@ -947,6 +948,33 @@ describe("forced sales and bankruptcy", () => {
       winner: owner,
       kind: "last-standing",
     });
+  });
+  it("keeps the next decision closed while the championship moves or a player leaves", () => {
+    let state = newGame(3);
+    const seat = state.activeSeat;
+    state = grant(state, 1, seat, 1);
+    const landed = land(state, 16).state;
+    expect(landed.pending?.kind).toBe("host");
+    const hosted = act(landed, { type: "ChooseHost", tile: 1 });
+    expect(hosted.events).toContainEqual(
+      expect.objectContaining({ type: "ChampionshipChanged" }),
+    );
+    expect(decisionOpensAt(hosted.state)).toBeGreaterThanOrEqual(
+      1 + DECISION_TIMING.championshipAnimation,
+    );
+
+    let debtor = newGame(3);
+    const loser = debtor.activeSeat;
+    debtor = grant(debtor, 31, other(debtor), 4);
+    debtor = setPlayer(debtor, loser, { cash: 0 });
+    const out = land(debtor, 31);
+    expect(out.events).toContainEqual(
+      expect.objectContaining({ type: "PlayerBankrupt", seat: loser }),
+    );
+    expect(out.state.status).toBe("active");
+    expect(decisionOpensAt(out.state)).toBeGreaterThanOrEqual(
+      1 + DECISION_TIMING.bankruptcyAnimation,
+    );
   });
   it("resolves Birthday payers in order, including another player's forced sale", () => {
     let state = newGame(4, { ...CONFIG, boardRule: "country" });
