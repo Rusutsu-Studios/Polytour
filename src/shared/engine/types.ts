@@ -37,6 +37,9 @@ export type GameConfig = {
   readonly tripleMonopoly?: boolean;
   /** Missing on saved matches made before the option: they keep the win enabled. */
   readonly resortMonopoly?: boolean;
+  /** Room option. Missing on saved matches: cities may rise to the Hotel. */
+  readonly hotelsAllowed?: boolean;
+  /** Has no effect in a room without Hotels. */
   readonly hotelsDirectly?: boolean;
   /** Missing on existing saves: preserve the original lap-only hotel rule. */
   readonly hotelPurchaseRule?: "staged-hotels" | "legacy-lap";
@@ -52,10 +55,14 @@ export type GameConfig = {
   readonly buildAfterBuyout?: boolean;
   /** Missing on saves before rules version 11: landing on Start pays a flat salary. */
   readonly startLandingBonus?: boolean;
+  /** Missing on saves before rules version 15: a landing on Start ends there. */
+  readonly startExtraRoll?: boolean;
   /** Missing on saves before rules version 9: retain the original Chance deck. */
   readonly escapeCard?: boolean;
   /** Missing on saves before rules version 10: the original card set. */
   readonly chanceRule?: ChanceRule;
+  /** Missing on saves before rules version 15: a Power Cut lasts three laps. */
+  readonly powerCutLaps?: 1 | 3;
   /** Missing on saves before rules version 11: their recorded order stays shuffled. */
   readonly turnOrderRule?: "clockwise" | "shuffled";
   /** An explicit room rule wins; old prototype saves default to 50%. */
@@ -160,10 +167,19 @@ export type PropertyState = {
   /** Shield: absorbs the next attack card aimed at this property. */
   readonly shielded?: true;
 };
+/**
+ * Why a player rolls again in the same turn: a double, a stop on Start or the
+ * Roll Again card.
+ */
+export type ExtraRollReason = "double" | "start" | "card";
 type DecisionBase = { readonly seat: Seat; readonly deadline: number };
 export type PendingDecision = DecisionBase &
   (
-    | { readonly kind: "roll" }
+    | {
+        readonly kind: "roll";
+        /** Absent on the turn's first roll and on older saved decisions. */
+        readonly again?: ExtraRollReason;
+      }
     | { readonly kind: "island"; readonly fee: number }
     | {
         readonly kind: "travel";

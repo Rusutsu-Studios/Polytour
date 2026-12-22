@@ -615,9 +615,29 @@
   zoom: var(--ui-zoom);
   animation: roll-pop 360ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
-/* The button says it all; the heading stays for screen readers. */
+/* The button says it all; the heading stays for screen readers. An extra roll
+   is the exception: the heading says why, under the button. */
 .game-shell
-  .decision-panel[data-kind="roll"][data-own="true"][data-busy="false"]
+  .decision-panel[data-kind="roll"][data-own="true"][data-busy="false"][data-again]
+  h2 {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  padding: 5px 16px 6px;
+  border-radius: 999px;
+  color: #173b45;
+  background: #fffaf0;
+  box-shadow: 0 3px 0 #526f5f66;
+  font-size: 16px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.game-shell
+  .decision-panel[data-kind="roll"][data-own="true"][data-busy="false"]:not(
+    [data-again]
+  )
   h2 {
   position: absolute;
   width: 1px;

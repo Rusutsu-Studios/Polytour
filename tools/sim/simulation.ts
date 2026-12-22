@@ -15,6 +15,7 @@ import {
   botAction,
   botDecisionAt,
   chanceDeck,
+  cityTopLevel,
   createGame,
   DEFAULT_GAME_CONFIG,
   economyRule,
@@ -105,6 +106,8 @@ export function assertInvariants(state: GameState, expectedCash: number): void {
         throw new Error("Owner and property membership disagree");
   }
   for (const property of state.properties) {
+    if (property.level > cityTopLevel(state.config))
+      throw new Error("City built above the room's limit");
     if (!Number.isSafeInteger(propertyInvestedValue(state, property.tile)))
       throw new Error("Noninteger investment");
     if (

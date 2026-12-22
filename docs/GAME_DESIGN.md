@@ -60,12 +60,13 @@ the tie.
    never twice. From rules version 13 that landing pays **150% of the salary**
    (600,000 by default) instead of the flat amount, rounded down as a payout; a move
    that crosses Start and stops anywhere else pays the flat salary, and saved rooms
-   through version 12 always pay it flat. Every clockwise move (dice, World Tour,
+   through version 12 always pay it flat. From rules version 15 the pawn that stops
+   on Start also earns one extra roll (see Corners and special tiles). Every clockwise move (dice, World Tour,
    forward movement cards) pays salary exactly when its path crosses Start.
    Backward movement and "go to Island" never pay salary or count a lap.
 3. A **round** ends when every non-bankrupt seat that was still in `turnOrder` at
-   the start of that round has completed one turn. Extra rolls from doubles remain
-   part of that same turn. Bankrupt seats are skipped thereafter.
+   the start of that round has completed one turn. Extra rolls (a double, a stop on
+   Start, Roll Again) remain part of that same turn. Bankrupt seats are skipped thereafter.
 4. The match's wall-clock deadline is `startedAt + timeLimitMinutes * 60,000`.
    A persistent server alarm ends it at the configured 20/60/120-minute limit.
    Pending landing effects and owed payments settle deterministically without a
@@ -189,7 +190,11 @@ the player has completed a lap. An owned city
 with fewer than three houses also stops at House III for that landing. Hotel is
 available on a later landing when the city already has three houses and the player
 has completed at least one lap. The explicit `hotelsDirectly` custom setting bypasses
-these hotel prerequisites. In prototype rooms, the Landmark is only available when
+these hotel prerequisites. The `hotelsAllowed` room option (on by default; missing
+on older saves counts as on) removes Hotels altogether when it is off: every city
+stops at three houses for purchases, later visits, the build after a buyout,
+Contractor, Patron, bots and timeouts, and `hotelsDirectly` is ignored. Such a room
+has no city protected from buyouts and swaps. In prototype rooms, the Landmark is only available when
 that player lands on their own Hotel; reference rooms stop at the Hotel. An action
 is legal only when its full cost leaves the buyer with cash of at least zero.
 
@@ -227,6 +232,14 @@ it to the bank.
 - **Start:** collect salary when passing or landing (once per crossing, see laps
   above). A clockwise landing exactly on Start pays 150% of the salary from rules
   version 13, so Grand Tour collects it too; saved rooms before that pay it flat.
+  From rules version 15 (`startExtraRoll: true`) the active player whose pawn
+  **stops** on Start also rolls again, whether dice or a card brought it there
+  (Grand Tour, Tailwind, or a Detour on the legacy board). Crossing Start gives no
+  roll. It is one extra roll at most: a double that lands on Start does not add a
+  second one. It does not depend on `extraRollOnDouble`, and like Roll Again it
+  leaves the count of consecutive doubles as it is, so a third double in the turn
+  still leads to the Island. The roll decision carries `again: "start"` so the
+  interface can say why. Rooms through version 14 end the turn there.
 - **Island:** landing here, a "go to Island" effect, or a third consecutive double
   sends the pawn to tile 8 with `islandTurns = 0` and **ends the turn immediately**,
   forfeiting any pending doubles roll; it does not pass Start or resolve Island
@@ -337,7 +350,7 @@ flowchart TD
   D -- no --> W{Win condition?}
   SELL --> W
   W -- yes --> END[Game over]
-  W -- no --> DB{"Extra roll earned? (dice double, not escape roll, turn not ended)"}
+  W -- no --> DB{"Extra roll earned? (dice double but not escape roll, stop on Start, or Roll Again; turn not ended)"}
   DB -- yes --> R
   DB -- no --> E[End turn]
 ```
@@ -386,7 +399,7 @@ lack Escape.
 
 | Card | Effect | Keep? |
 | --- | --- | --- |
-| Grand Tour | Advance to Start, collect the landing salary | |
+| Grand Tour | Advance to Start, collect the landing salary and roll again (before v15: no extra roll) | |
 | Stranded | Go to Island | |
 | Jet Set | Move to World Tour | |
 | Stadium Call | Move to Championship | |
@@ -404,7 +417,7 @@ lack Escape.
 | Charity | Give 100,000 to the poorest player | |
 | Escape | Leave the Island for free at the start of your trapped turn, then roll normally (v9) | ✅ |
 | Tailwind | Roll one die and move forward that many tiles (v10) | |
-| Power Cut | An opponent's city earns no rent until its owner has passed Start 3 more times; a new owner restores it (v10) | |
+| Power Cut | An opponent's city earns no rent until its owner next passes Start (before v15: 3 more times); a new owner restores it (v10) | |
 | Forced Sale | An opponent's property returns to the bank and its owner gets the sale refund; a Hotel only loses its top level, refunded the same way (v10) | |
 | Shield | One of your properties absorbs the next Earthquake, Power Cut, Forced Sale or Land Swap aimed at it; the shield then breaks. Buyouts are not blocked (v10) | |
 | Patron | One of your cities gains a level; the opponent with the most cash pays the bank for it (v10) | |
@@ -423,13 +436,14 @@ lack Escape.
   uses fresh cryptographic rejection sampling, including from previously saved
   seeded decks. Seeded simulations shuffle on refill and remain reproducible.
 - A movement card moves and resolves its destination as though the pawn landed there.
-  It cannot grant a doubles roll. Grand Tour, Jet Set, and Stadium Call move
+  It cannot grant a doubles roll, but a pawn it stops on Start rolls again from
+  rules version 15. Grand Tour, Jet Set, and Stadium Call move
   **clockwise** along the board, so the lap rule applies: Grand Tour always pays
   salary once and counts a lap, and Stadium Call drawn on tile 19 goes all the way
   round and does too. (The client walks the pawn along that clockwise path, faster
   on a long move.) Tailwind moves clockwise and pays Start when it passes it.
   Detour moves counter-clockwise and never pays Start, even when it lands on
-  Start. The die of Detour and Tailwind is rolled with the draw, from the same
+  Start (it cannot reach Start on the current board). The die of Detour and Tailwind is rolled with the draw, from the same
   live Chance entropy as the draw itself, and shown on the card. Jet Set ends the turn on World Tour, and Stranded sends the
   pawn to Island; both use those tiles' rules.
 - A card with no legal target (or no legal effect) does nothing and is discarded.
@@ -444,7 +458,8 @@ lack Escape.
   The drawer may decline the swap. This preserves a single-tile target decision.
   The championship stays on its tile (prototype: a swapped host is cleared).
 - Contractor targets one of the drawer's non-Landmark cities and raises it exactly
-  one legal level for free (Hotel still requires a completed lap); the free level
+  one legal level for free (Hotel still requires a completed lap, and a room that
+  allows Hotels); the free level
   counts toward invested value. It cannot create a Landmark, so a Hotel is not a
   legal target. Rescue Boat clears Island status without moving pawns.
 - Birthday payments resolve one payer at a time in `turnOrder`, and each payer may
@@ -615,7 +630,7 @@ choice; neither the UI nor a bot may infer it from board state.
 
 Change one parameter at a time and commit the sim output alongside the config change.
 `pnpm sim -- --rules prototype|reference --rounds N` selects the rule set and round
-cap. The reference rules were adopted together at the user's request; their
+cap; `--no-hotels` plays rooms whose leader turned Hotels off. The reference rules were adopted together at the user's request; their
 20-round and 60-round results are in `tools/sim/reference.json`.
 
 `--difficulty easy|medium|hard` selects one policy for all simulator seats.

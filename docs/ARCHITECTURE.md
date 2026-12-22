@@ -107,8 +107,8 @@ New rooms freeze rules version 15: eight places, country-grouped board, referenc
 staged hotels, World Tour flights to free or own properties, a 200 k rent for
 four resorts, a build offer after a buyout, a keepable Island Escape card,
 the reworked Chance deck, clockwise seat order from a random starter,
-country-spread festivals, 150% salary for landing exactly on Start and optional
-extra sales after clearing a debt. Rooms through version 14 keep the four places
+country-spread festivals, 150% salary and an extra roll for landing exactly on
+Start, a one-lap Power Cut and optional extra sales after clearing a debt. Rooms through version 14 keep the four places
 they were created with (`placesOf()`), in the lobby and in their next matches.
 Rooms through version 13 stop selling once solvent.
 Rooms through version 12 retain their flat Start salary. Rooms through version 11
@@ -449,8 +449,8 @@ game:
   use version 15 with eight places, country-grouped tiles, reference economy, staged hotels, full
   nominal sale refunds, `worldTourRule: "free-and-own"`, `resortFestivals: false`,
   `fourResortRent: true`, `buildAfterBuyout: true`, `chanceRule: "reworked"`,
-  `sellBeyondDebt: true`, `startLandingBonus: true`,
-  `turnOrderRule: "clockwise"` and `festivalDistribution: "spread"`. The server chooses a random starter, then cycles
+  `sellBeyondDebt: true`, `startLandingBonus: true`, `startExtraRoll: true`,
+  `powerCutLaps: 1`, `turnOrderRule: "clockwise"` and `festivalDistribution: "spread"`. The server chooses a random starter, then cycles
   seats clockwise around the screen (`TABLE_ORDER`), skipping empty and
   bankrupt places. Places 0 to 3 keep their colours, corners and relative order, so
   version-14 and older rooms look and play as before: they never offer places 4 to 7. Saved version-10 and older lobbies use `turnOrderRule: "shuffled"`;
@@ -463,7 +463,12 @@ game:
   omit or freeze `startLandingBonus: false` and keep a flat salary.
   Version-13 and older rooms omit or freeze `sellBeyondDebt: false`: their forced
   sale closes as soon as the debt clears, while version-14 rooms leave it open
-  until the seller declines.
+  until the seller declines. Rooms through version 14 omit or freeze
+  `startExtraRoll: false` and `powerCutLaps: 3`: a stop on Start ends the turn and
+  a Power Cut lasts three laps of the owner. A cut already on a saved property keeps
+  its recorded `powerCutUntilLap`. A version-15 save must carry both markers.
+  `hotelsAllowed` is a room setting, not a marker: a saved room or match without it
+  keeps Hotels.
   The optional `pawn` seat column (a cosmetic figurine) is added when a lobby changes
   or starts, never on lookup; without it each place keeps its default figurine.
   Saves without the Chance marker keep the original deck. Version-4/5/6 rooms retain

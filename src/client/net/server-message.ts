@@ -13,6 +13,7 @@ const seat = SeatSchema;
 const botDifficulty = z.enum(["easy", "medium", "hard"]);
 const tile = z.number().int().min(0).max(31);
 const integer = z.number().int();
+const powerCutLaps = z.union([z.literal(1), z.literal(3)]);
 const pause = z
   .discriminatedUnion("kind", [
     z.object({
@@ -59,6 +60,9 @@ const publicState = z.object({
       resortFestivals: z.boolean().optional(),
       escapeCard: z.boolean().optional(),
       startLandingBonus: z.boolean().optional(),
+      startExtraRoll: z.boolean().optional(),
+      powerCutLaps: powerCutLaps.optional(),
+      hotelsAllowed: z.boolean().optional(),
       botDifficulty: botDifficulty.optional(),
       turnOrderRule: z.enum(["clockwise", "shuffled"]).optional(),
       festivalDistribution: z.enum(["spread", "random"]).optional(),
@@ -222,7 +226,9 @@ const lobby = z.object({
   buildAfterBuyout: z.boolean().default(true),
   escapeCard: z.boolean().optional(),
   startLandingBonus: z.boolean().optional(),
+  startExtraRoll: z.boolean().optional(),
   chanceRule: z.enum(["reworked", "original"]).default("reworked"),
+  powerCutLaps: powerCutLaps.optional(),
   turnOrderRule: z.enum(["clockwise", "shuffled"]).optional(),
   festivalDistribution: z.enum(["spread", "random"]).optional(),
   resortFestivals: z.boolean().optional(),

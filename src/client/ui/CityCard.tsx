@@ -15,6 +15,7 @@ import {
 import {
   boardRule,
   buyoutPrice,
+  cityTopLevel,
   economyRule,
   getProperty,
   type PublicState,
@@ -337,40 +338,44 @@ function CityDeed({
           </tr>
         </thead>
         <tbody>
-          {LEVELS.filter((level) => level <= rules.topLevel).map((level) => {
-            const current = owner !== null && property?.level === level;
-            const cost = getTileBuildCost(index, level, rule, board);
-            return (
-              <tr
-                key={level}
-                data-current={current}
-                aria-current={current ? "true" : undefined}
-              >
-                <th scope="row">
-                  {levelName(level)}
-                  {current && (
-                    <span className="city-card-now">{t("actuel", "now")}</span>
-                  )}
-                </th>
-                <td>{level === 0 ? money(cost) : `+${money(cost)}`}</td>
-                <td data-muted={boost !== null && level < 5}>
-                  {money(getTileBaseRent(index, level, rule, board))}
-                </td>
-                <td className="city-card-boosted">
-                  {money(
-                    owner === null
-                      ? previewPropertyRent(
-                          state,
-                          index,
-                          seat ?? state.activeSeat,
-                          level,
-                        )
-                      : propertyRentAt(state, index, level),
-                  )}
-                </td>
-              </tr>
-            );
-          })}
+          {LEVELS.filter((level) => level <= cityTopLevel(state.config)).map(
+            (level) => {
+              const current = owner !== null && property?.level === level;
+              const cost = getTileBuildCost(index, level, rule, board);
+              return (
+                <tr
+                  key={level}
+                  data-current={current}
+                  aria-current={current ? "true" : undefined}
+                >
+                  <th scope="row">
+                    {levelName(level)}
+                    {current && (
+                      <span className="city-card-now">
+                        {t("actuel", "now")}
+                      </span>
+                    )}
+                  </th>
+                  <td>{level === 0 ? money(cost) : `+${money(cost)}`}</td>
+                  <td data-muted={boost !== null && level < 5}>
+                    {money(getTileBaseRent(index, level, rule, board))}
+                  </td>
+                  <td className="city-card-boosted">
+                    {money(
+                      owner === null
+                        ? previewPropertyRent(
+                            state,
+                            index,
+                            seat ?? state.activeSeat,
+                            level,
+                          )
+                        : propertyRentAt(state, index, level),
+                    )}
+                  </td>
+                </tr>
+              );
+            },
+          )}
         </tbody>
       </table>
       <p className="city-card-note">
@@ -382,8 +387,8 @@ function CityDeed({
         </strong>{" "}
         {rules.rentModifiers === "additive"
           ? t(
-              `Rachat : deux fois l’investissement, sauf les hôtels protégés. Festival, monopole et championnat additionnent leurs bonus, jusqu’à ×${rules.maxRentMultiplier}.`,
-              `Buyout: twice the investment, except protected Hotels. Festival, monopoly and Championship bonuses add together, up to ×${rules.maxRentMultiplier}.`,
+              `Rachat : deux fois l’investissement${state.config.hotelsAllowed === false ? "" : ", sauf les hôtels protégés"}. Festival, monopole et championnat additionnent leurs bonus, jusqu’à ×${rules.maxRentMultiplier}.`,
+              `Buyout: twice the investment${state.config.hotelsAllowed === false ? "" : ", except protected Hotels"}. Festival, monopoly and Championship bonuses add together, up to ×${rules.maxRentMultiplier}.`,
             )
           : t(
               "Rachat : deux fois l’investissement. Seul le plus grand bonus de festival, de monopole ou de championnat s’applique. Les monuments sont protégés et ne reçoivent aucun bonus.",
@@ -514,14 +519,19 @@ function SpaceRule({ state, index }: { state: PublicState; index: number }) {
   const text = (() => {
     switch (getBoard(state.config)[index].kind) {
       case "start":
-        return state.config.startLandingBonus === true
+        if (state.config.startLandingBonus !== true)
+          return t(
+            `Recevez ${money(state.config.startSalary)} en passant par le départ.`,
+            `Receive ${money(state.config.startSalary)} when passing Start.`,
+          );
+        return state.config.startExtraRoll === true
           ? t(
-              `Recevez ${money(state.config.startSalary)} en passant par le départ, et ${money(startLandingSalary(state.config.startSalary))} en vous y arrêtant.`,
-              `Receive ${money(state.config.startSalary)} when passing Start, and ${money(startLandingSalary(state.config.startSalary))} for landing on it.`,
+              `Recevez ${money(state.config.startSalary)} en passant par le départ. Si vous vous y arrêtez, recevez ${money(startLandingSalary(state.config.startSalary))} et rejouez.`,
+              `Receive ${money(state.config.startSalary)} when passing Start. Land on it to receive ${money(startLandingSalary(state.config.startSalary))} and roll again.`,
             )
           : t(
-              `Recevez ${money(state.config.startSalary)} en passant par le départ.`,
-              `Receive ${money(state.config.startSalary)} when passing Start.`,
+              `Recevez ${money(state.config.startSalary)} en passant par le départ, et ${money(startLandingSalary(state.config.startSalary))} en vous y arrêtant.`,
+              `Receive ${money(state.config.startSalary)} when passing Start, and ${money(startLandingSalary(state.config.startSalary))} for landing on it.`,
             );
       case "island":
         return state.config.escapeCard === true

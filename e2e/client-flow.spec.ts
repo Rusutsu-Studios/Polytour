@@ -666,6 +666,7 @@ test("win conditions follow the settings draft and saved rules in both languages
   await page.screenshot({
     path: ".local/verification/win-settings-fr-1280.png",
   });
+  await page.getByLabel("Hôtels autorisés", { exact: true }).uncheck();
   await saveSettings(page);
   await page.getByRole("button", { name: "Démarrer la partie" }).click();
   await expect(page.locator(".player-card")).toHaveCount(4);
@@ -684,6 +685,10 @@ test("win conditions follow the settings draft and saved rules in both languages
   await expect(
     matchRules.getByLabel("Victoire par ligne complète", { exact: true }),
   ).toBeDisabled();
+  // The rules of the running match show the choice, read-only.
+  const hotels = matchRules.getByLabel("Hôtels autorisés", { exact: true });
+  await expect(hotels).not.toBeChecked();
+  await expect(hotels).toBeDisabled();
 });
 
 for (const locale of ["fr", "en"] as const) {

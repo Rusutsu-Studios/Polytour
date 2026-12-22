@@ -15,6 +15,7 @@ import {
   TABLE_ORDER,
 } from "../src/shared/board/index.js";
 import type {
+  GameConfig,
   GameEvent,
   GameState,
   PublicState,
@@ -241,6 +242,11 @@ async function startFour(): Promise<{
   const state = events.events.reduce(applyEvent, created.state);
   await Promise.all(inboxes.slice(1).map((inbox) => inbox.next("events")));
   return { credentials, inboxes, state, seq: events.toSeq };
+}
+/** Rooms saved through rules version 14 carry neither of these markers. */
+function beforeVersion15(config: GameConfig): GameConfig {
+  const { startExtraRoll: _roll, powerCutLaps: _laps, ...older } = config;
+  return older;
 }
 async function closeInbox(inbox: Inbox): Promise<void> {
   const closed = new Promise<void>((resolve) =>
@@ -2496,7 +2502,7 @@ describe("Authoritative private rooms", () => {
       type: "PowerCut",
       seat: host.seat,
       tile: 13,
-      untilLap: 3,
+      untilLap: 1,
     });
     await evictDurableObject(stub);
     const persisted = await runInDurableObject(
@@ -2510,7 +2516,7 @@ describe("Authoritative private rooms", () => {
     );
     expect(
       persisted.properties.find((property) => property.tile === 13),
-    ).toMatchObject({ owner: rival, powerCutUntilLap: 3 });
+    ).toMatchObject({ owner: rival, powerCutUntilLap: 1 });
     expect(propertyRent(persisted, 13)).toBe(0);
   });
 
@@ -2964,7 +2970,7 @@ describe("Authoritative private rooms", () => {
         festivalDistribution: _distribution,
         startLandingBonus: _bonus,
         ...config
-      } = saved.config;
+      } = beforeVersion15(saved.config);
       sql.exec("UPDATE meta SET v='11' WHERE k='rulesVersion'");
       sql.exec(
         "UPDATE state SET json=? WHERE id=1",
@@ -3029,7 +3035,10 @@ describe("Authoritative private rooms", () => {
           "UPDATE state SET json=? WHERE id=1",
           JSON.stringify({
             ...saved,
-            config: { ...saved.config, festivalDistribution: marker },
+            config: {
+              ...beforeVersion15(saved.config),
+              festivalDistribution: marker,
+            },
           }),
         );
       });
@@ -3054,7 +3063,10 @@ describe("Authoritative private rooms", () => {
             "UPDATE state SET json=? WHERE id=1",
             JSON.stringify({
               ...saved,
-              config: { ...saved.config, festivalDistribution: "spread" },
+              config: {
+                ...beforeVersion15(saved.config),
+                festivalDistribution: "spread",
+              },
             }),
           );
         });
@@ -3098,13 +3110,15 @@ describe("Authoritative private rooms", () => {
             .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
             .toArray()[0].json,
         ) as GameState;
-        const { sellBeyondDebt: _extraSales, ...oldConfig } = saved.config;
+        const { sellBeyondDebt: _extraSales, ...oldConfig } = beforeVersion15(
+          saved.config,
+        );
         sql.exec("UPDATE meta SET v=? WHERE k='rulesVersion'", String(version));
         sql.exec(
           "UPDATE state SET json=? WHERE id=1",
           JSON.stringify({
             ...saved,
-            config: version === 14 ? saved.config : oldConfig,
+            config: version === 14 ? beforeVersion15(saved.config) : oldConfig,
             phase: "resolve",
             players: saved.players.map((player) =>
               player.seat === active
@@ -3164,7 +3178,7 @@ describe("Authoritative private rooms", () => {
     },
   );
 
-  it("freezes new rooms on rules version 15 with eight places, open-ended sales, the Start landing bonus and the current economy", async () => {
+  it("freezes new rooms on rules version 15 with eight places, open-ended sales, both Start rewards, the one-lap Power Cut and the current economy", async () => {
     const game = await startFour();
     const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
     expect(game.state.config.hotelPurchaseRule).toBe("staged-hotels");
@@ -3181,6 +3195,9 @@ describe("Authoritative private rooms", () => {
     expect(game.state.config.escapeCard).toBe(true);
     expect(game.state.config.sellBeyondDebt).toBe(true);
     expect(game.state.config.startLandingBonus).toBe(true);
+    expect(game.state.config.startExtraRoll).toBe(true);
+    expect(game.state.config.powerCutLaps).toBe(1);
+    expect(game.state.config.hotelsAllowed).toBe(true);
     const cities = getBoard(game.state.config)
       .filter(isCityTile)
       .map((tile) => tile.index);
@@ -3213,6 +3230,10 @@ describe("Authoritative private rooms", () => {
     expect(welcome.snapshot?.config.escapeCard).toBe(true);
     expect(welcome.snapshot?.config.sellBeyondDebt).toBe(true);
     expect(welcome.snapshot?.config.startLandingBonus).toBe(true);
+    expect(welcome.lobby.startExtraRoll).toBe(true);
+    expect(welcome.lobby.powerCutLaps).toBe(1);
+    expect(welcome.snapshot?.config.startExtraRoll).toBe(true);
+    expect(welcome.snapshot?.config.powerCutLaps).toBe(1);
     expect(welcome.snapshot?.festivalTiles).toEqual(game.state.festivalTiles);
     expect(welcome.snapshot?.startingTurnOrder).toEqual(
       game.state.startingTurnOrder,
@@ -3244,7 +3265,9 @@ describe("Authoritative private rooms", () => {
           .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
           .toArray()[0];
         const saved = JSON.parse(row.json) as GameState;
-        const { sellBeyondDebt: _extraSales, ...v13 } = saved.config;
+        const { sellBeyondDebt: _extraSales, ...v13 } = beforeVersion15(
+          saved.config,
+        );
         const { startLandingBonus: _bonus, ...v12 } = v13;
         const { festivalDistribution: _distribution, ...v11 } = v12;
         const { chanceRule: _chance, ...v9 } = v11;
@@ -3256,14 +3279,15 @@ describe("Authoritative private rooms", () => {
           buildAfterBuyout: _build,
           ...bare
         } = v8;
-        // Versions before 13 predate the Start landing marker; before 12 the
+        // Versions before 15 predate the extra-roll and Power Cut markers;
+        // versions before 13 predate the Start landing marker; before 12 the
         // festival-distribution marker; before 10 the
         // Chance marker; before 9 the Escape card; before 8 the resort and
         // buyout markers; before 7 the festival marker, and before 6 the World
         // Tour marker.
         const config =
           version === "14"
-            ? saved.config
+            ? beforeVersion15(saved.config)
             : version === "13"
               ? v13
               : version === "12"
@@ -3335,6 +3359,10 @@ describe("Authoritative private rooms", () => {
       expect(welcome.snapshot?.config.sellBeyondDebt).toBe(
         version === "14" ? true : undefined,
       );
+      expect(welcome.lobby.startExtraRoll).toBe(false);
+      expect(welcome.lobby.powerCutLaps).toBe(3);
+      expect(welcome.snapshot?.config).not.toHaveProperty("startExtraRoll");
+      expect(welcome.snapshot?.config).not.toHaveProperty("powerCutLaps");
       expect(welcome.lobby.startLandingBonus).toBe(Number(version) >= 13);
       expect(welcome.snapshot?.config.startLandingBonus).toBe(
         Number(version) >= 13 ? true : undefined,
@@ -3357,6 +3385,236 @@ describe("Authoritative private rooms", () => {
       expect(opened.pending.targets.includes(2)).toBe(ownReachable);
     },
   );
+
+  it.each([
+    { version: 14, laps: 3, again: false },
+    { version: 15, laps: 1, again: true },
+  ])(
+    "plays a version-$version match with its own Power Cut length and Start landing",
+    async ({ version, laps, again }) => {
+      const game = await startFour();
+      const active = game.state.activeSeat;
+      const rival = ((active + 1) % 4) as Seat;
+      const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
+      /** Puts the active player on World Tour, one flight from the target. */
+      const fly = (target: number) =>
+        runInDurableObject(stub, (_instance, durableState) => {
+          const sql = durableState.storage.sql;
+          const saved = JSON.parse(
+            sql
+              .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+              .toArray()[0].json,
+          ) as GameState;
+          sql.exec(
+            "UPDATE meta SET v=? WHERE k='rulesVersion'",
+            String(version),
+          );
+          sql.exec(
+            "UPDATE state SET json=? WHERE id=1",
+            JSON.stringify({
+              ...saved,
+              config:
+                version === 14 ? beforeVersion15(saved.config) : saved.config,
+              activeSeat: active,
+              deck: ["Power Cut"],
+              discard: [],
+              properties: saved.properties.map((property) =>
+                property.tile === 13
+                  ? { tile: 13, owner: rival, level: 1 }
+                  : property,
+              ),
+              players: saved.players.map((player) =>
+                player.seat === active
+                  ? { ...player, position: 24, travelPending: true }
+                  : player.seat === rival
+                    ? { ...player, properties: [13] }
+                    : player,
+              ),
+              pending: {
+                kind: "travel",
+                seat: active,
+                fee: 0,
+                targets: [target],
+                deadline: Date.now() + 60_000,
+              },
+              resolutionQueue: [],
+            }),
+          );
+        });
+      const travel = async (target: number) => {
+        await fly(target);
+        await evictDurableObject(stub);
+        const inbox = await connect(game.credentials[active]);
+        const welcome = await inbox.next("welcome");
+        if (!welcome.snapshot) throw new Error("Expected saved match snapshot");
+        inbox.send({
+          type: "intent",
+          id: `fly-${target}`,
+          atSeq: welcome.seq,
+          action: { type: "Travel", tile: target },
+        });
+        const batch = await inbox.next("events");
+        return {
+          inbox,
+          batch,
+          state: batch.events.reduce(applyEvent, welcome.snapshot),
+        };
+      };
+      const start = await travel(0);
+      expect(start.state.players[active].position).toBe(0);
+      expect(start.state.activeSeat === active).toBe(again);
+      expect(start.state.pending).toMatchObject(
+        again
+          ? { kind: "roll", seat: active, again: "start" }
+          : { kind: "roll" },
+      );
+      if (!again) expect(start.state.pending).not.toHaveProperty("again");
+      await closeInbox(start.inbox);
+      const card = await travel(12);
+      expect(card.state.pending).toMatchObject({
+        kind: "card-target",
+        card: "Power Cut",
+        targets: [13],
+      });
+      card.inbox.send({
+        type: "intent",
+        id: "cut",
+        atSeq: card.batch.toSeq,
+        action: { type: "ChooseTarget", tile: 13 },
+      });
+      expect((await card.inbox.next("events")).events).toContainEqual({
+        type: "PowerCut",
+        seat: active,
+        tile: 13,
+        untilLap: laps,
+      });
+    },
+  );
+
+  it("starts a preexisting version-14 lobby on its three-lap Power Cut, without a roll on Start", async () => {
+    const host = await create();
+    const stub = env.GAME_ROOM.getByName(host.roomCode);
+    await runInDurableObject(stub, (_instance, durableState) => {
+      const sql = durableState.storage.sql;
+      sql.exec("UPDATE meta SET v='14' WHERE k='rulesVersion'");
+      // The previous build saved its room settings without the Hotel option.
+      const room = JSON.parse(
+        sql
+          .exec<{ v: string }>("SELECT v FROM meta WHERE k='room'")
+          .toArray()[0].v,
+      ) as { config: { hotelsAllowed?: boolean } };
+      delete room.config.hotelsAllowed;
+      sql.exec("UPDATE meta SET v=? WHERE k='room'", JSON.stringify(room));
+    });
+    await evictDurableObject(stub);
+    const inbox = await connect(host);
+    expect((await inbox.next("welcome")).lobby).toMatchObject({
+      startExtraRoll: false,
+      powerCutLaps: 3,
+    });
+    expect(
+      await roomOp(inbox, "version-14-start", {
+        type: "start",
+        fillBots: true,
+      }),
+    ).toBe("ack");
+    const created = (await eventsWith(inbox, "GameCreated")).events.find(
+      (event) => event.type === "GameCreated",
+    );
+    if (created?.type !== "GameCreated")
+      throw new Error("GameCreated expected");
+    expect(created.state.config).toMatchObject({
+      startExtraRoll: false,
+      powerCutLaps: 3,
+    });
+    // Hotels stay possible there.
+    expect(created.state.config).not.toHaveProperty("hotelsAllowed");
+    await evictDurableObject(stub);
+    expect(
+      (await (await connect(host)).next("welcome")).snapshot,
+    ).not.toBeNull();
+  });
+
+  it("starts a match without Hotels when the leader turned them off", async () => {
+    const host = await create();
+    const stub = env.GAME_ROOM.getByName(host.roomCode);
+    const inbox = await connect(host);
+    const { lobby } = await inbox.next("welcome");
+    expect(lobby.config.hotelsAllowed).toBe(true);
+    expect(
+      await roomOp(inbox, "no-hotels", {
+        type: "settings",
+        config: { ...lobby.config, hotelsAllowed: false, hotelsDirectly: true },
+      }),
+    ).toBe("ack");
+    expect(
+      await roomOp(inbox, "no-hotels-start", {
+        type: "start",
+        fillBots: true,
+      }),
+    ).toBe("ack");
+    await eventsWith(inbox, "GameCreated");
+    await runInDurableObject(stub, (_instance, durableState) => {
+      const sql = durableState.storage.sql;
+      const saved = JSON.parse(
+        sql
+          .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+          .toArray()[0].json,
+      ) as GameState;
+      sql.exec(
+        "UPDATE state SET json=? WHERE id=1",
+        JSON.stringify({
+          ...saved,
+          activeSeat: host.seat,
+          players: saved.players.map((player) =>
+            player.seat === host.seat
+              ? { ...player, position: 24, laps: 1, travelPending: true }
+              : player,
+          ),
+          pending: {
+            kind: "travel",
+            seat: host.seat,
+            fee: 0,
+            targets: [26],
+            deadline: Date.now() + 60_000,
+          },
+          resolutionQueue: [],
+        }),
+      );
+    });
+    await evictDurableObject(stub);
+    const resumed = await connect(host);
+    const welcome = await resumed.next("welcome");
+    expect(welcome.lobby.config.hotelsAllowed).toBe(false);
+    expect(welcome.snapshot?.config.hotelsAllowed).toBe(false);
+    resumed.send({
+      type: "intent",
+      id: "fly-to-city",
+      atSeq: welcome.seq,
+      action: { type: "Travel", tile: 26 },
+    });
+    const landed = await resumed.next("events");
+    expect(landed.events).toContainEqual(
+      expect.objectContaining({
+        type: "DecisionOpened",
+        pending: expect.objectContaining({
+          kind: "buy",
+          tile: 26,
+          maxLevel: 3,
+        }),
+      }),
+    );
+    resumed.send({
+      type: "intent",
+      id: "buy-hotel",
+      atSeq: landed.toSeq,
+      action: { type: "Buy", level: 4 },
+    });
+    expect(await resumed.next("reject")).toMatchObject({
+      id: "buy-hotel",
+      reason: "illegal-action",
+    });
+  });
 
   it("keeps an unmarked version-8 saved deck without the Escape card after eviction", async () => {
     const host = await create();
@@ -3387,7 +3645,7 @@ describe("Authoritative private rooms", () => {
         chanceRule: _chance,
         startLandingBonus: _bonus,
         ...config
-      } = saved.config;
+      } = beforeVersion15(saved.config);
       durableState.storage.sql.exec(
         "UPDATE state SET json=? WHERE id=1",
         JSON.stringify({ ...saved, config }),
@@ -3554,7 +3812,7 @@ describe("Authoritative private rooms", () => {
         chanceRule: _chance,
         startLandingBonus: _bonus,
         ...oldConfig
-      } = saved.config;
+      } = beforeVersion15(saved.config);
       durableState.storage.sql.exec(
         "UPDATE meta SET v='3' WHERE k='rulesVersion'",
       );
@@ -3675,7 +3933,7 @@ describe("Authoritative private rooms", () => {
         chanceRule: _chance,
         startLandingBonus: _bonus,
         ...oldConfig
-      } = saved.config;
+      } = beforeVersion15(saved.config);
       durableState.storage.sql.exec(
         "UPDATE meta SET v='6' WHERE k='rulesVersion'",
       );
@@ -3854,7 +4112,7 @@ describe("Authoritative private rooms", () => {
         chanceRule: _chance,
         startLandingBonus: _bonus,
         ...oldConfig
-      } = saved.config;
+      } = beforeVersion15(saved.config);
       durableState.storage.sql.exec(
         "UPDATE meta SET v='2' WHERE k='rulesVersion'",
       );
@@ -3970,13 +4228,14 @@ describe("Authoritative private rooms", () => {
   it("rejects saved games with unsupported or inconsistent frozen rules versions", async () => {
     const game = await startFour();
     const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
-    for (const rulesVersion of [2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 999]) {
+    for (const rulesVersion of [2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 999]) {
       // Versions 2 and 3 cannot use this new match's reference markers, version 5
       // cannot carry its World Tour marker, version 6 cannot exclude resort
       // festivals, version 7 the version-8 markers, version 8 the Escape card,
       // version 9 the reworked Chance deck, versions 10-12 the Start landing
       // bonus, version 11 the spread marker, version 13 the open-ended
-      // sale marker, and 999 is unknown.
+      // sale marker, version 14 the extra roll on Start and the one-lap Power
+      // Cut, and 999 is unknown.
       await runInDurableObject(stub, (_instance, durableState) =>
         durableState.storage.sql.exec(
           "UPDATE meta SET v=? WHERE k='rulesVersion'",
@@ -3994,7 +4253,7 @@ describe("Authoritative private rooms", () => {
     // Restore to let normal socket close callbacks finish under the supported rules.
     await runInDurableObject(stub, (_instance, durableState) =>
       durableState.storage.sql.exec(
-        "UPDATE meta SET v='14' WHERE k='rulesVersion'",
+        "UPDATE meta SET v='15' WHERE k='rulesVersion'",
       ),
     );
   });

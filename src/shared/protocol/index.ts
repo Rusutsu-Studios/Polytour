@@ -37,6 +37,8 @@ export const RoomConfigSchema = z
     lineMonopoly: z.boolean().default(true),
     tripleMonopoly: z.boolean().default(true),
     resortMonopoly: z.boolean().default(false),
+    /** Off: cities stop at three houses and `hotelsDirectly` has no effect. */
+    hotelsAllowed: z.boolean().default(true),
     hotelsDirectly: z.boolean().default(false),
     extraRollOnDouble: z.boolean().default(true),
     tripleDoubleToIsland: z.boolean().default(true),
@@ -280,8 +282,12 @@ export type LobbyState = {
   /** Omitted by older servers; those rooms retain their original Chance deck. */
   readonly escapeCard?: boolean;
   readonly chanceRule: ChanceRule;
+  /** Omitted by older servers; those rooms keep the three-lap Power Cut. */
+  readonly powerCutLaps?: 1 | 3;
   /** Omitted by older servers; those rooms pay a flat salary on every crossing. */
   readonly startLandingBonus?: boolean;
+  /** Omitted by older servers; a landing on Start gives no extra roll there. */
+  readonly startExtraRoll?: boolean;
   /** Omitted by older servers; existing rooms keep their recorded shuffled order. */
   readonly turnOrderRule?: "clockwise" | "shuffled";
   /** Omitted by older servers; existing rooms keep their original festival draw. */

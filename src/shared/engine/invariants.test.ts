@@ -95,6 +95,33 @@ describe("rules invariants for generated matches", () => {
       { numRuns: 40, seed: 20261222 },
     );
   });
+  it("plays rooms without Hotels to the end, never above three houses", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 0x7fff_ffff }),
+        fc.boolean(),
+        fc.array(fc.nat(1000), { minLength: 1, maxLength: 100 }),
+        (seed, hotelsDirectly, selections) => {
+          const config = {
+            ...SIM_CONFIG,
+            hotelsAllowed: false,
+            hotelsDirectly,
+          };
+          // Arbitrary legal choices, then the bots' own; each step checks the
+          // building limit along with every other invariant.
+          const result = simulateGame(
+            seed,
+            config,
+            (_state, actions, index) =>
+              actions[selections[index % selections.length] % actions.length],
+          );
+          expect(result.rounds).toBeLessThanOrEqual(config.roundLimit);
+          expect(simulateGame(seed, config).decisions).toBeGreaterThan(0);
+        },
+      ),
+      { numRuns: 15, seed: 20261223 },
+    );
+  });
   it("finishes a full table of eight bots", () => {
     for (let seed = 0; seed < 6; seed++) {
       const result = simulateGame(seed, SIM_CONFIG, undefined, SIM_SEATS);

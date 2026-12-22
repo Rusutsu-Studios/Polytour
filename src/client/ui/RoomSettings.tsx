@@ -26,6 +26,7 @@ const TOGGLES = [
     "Victoire par les quatre plages",
     "Win with all four beaches",
   ],
+  ["hotelsAllowed", "Hôtels autorisés", "Allow hotels"],
   ["hotelsDirectly", "Hôtels directement achetables", "Buy hotels directly"],
   ["extraRollOnDouble", "Rejouer après un double", "Roll again on doubles"],
   [
@@ -536,21 +537,33 @@ export function RoomSettings({
       <fieldset className="room-settings-rules">
         <legend>{t("Règles personnalisées", "Custom rules")}</legend>
         <div className="room-settings-toggles">
-          {TOGGLES.map(([key, fr, en]) => (
-            <div className="room-setting-toggle-row" key={key}>
-              <label className="room-setting-toggle">
-                <input
-                  type="checkbox"
-                  disabled={disabled}
-                  checked={config[key]}
-                  onChange={(event) =>
-                    update({ [key]: event.currentTarget.checked })
-                  }
-                />
-                <span>{t(fr, en)}</span>
-              </label>
-            </div>
-          ))}
+          {TOGGLES.map(([key, fr, en]) => {
+            // Without Hotels there is nothing to buy directly.
+            const idle = key === "hotelsDirectly" && !config.hotelsAllowed;
+            return (
+              <div
+                className="room-setting-toggle-row"
+                key={key}
+                data-disabled-reason={
+                  idle && !disabled
+                    ? t("Autorisez d’abord les hôtels.", "Allow hotels first.")
+                    : undefined
+                }
+              >
+                <label className="room-setting-toggle">
+                  <input
+                    type="checkbox"
+                    disabled={disabled || idle}
+                    checked={config[key] && !idle}
+                    onChange={(event) =>
+                      update({ [key]: event.currentTarget.checked })
+                    }
+                  />
+                  <span>{t(fr, en)}</span>
+                </label>
+              </div>
+            );
+          })}
         </div>
       </fieldset>
       {config.randomnessMode === "drand" && (

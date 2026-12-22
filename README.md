@@ -39,7 +39,8 @@ the lobby's full settings dialog covers every rule and supports precise values. 
 
 In newly created rooms, the first purchase is limited to land and three houses.
 Return to your own three-house city after a completed lap to build its hotel.
-The direct-hotel custom option is an explicit exception. Existing rooms preserve
+The direct-hotel custom option is an explicit exception, and another option plays
+without Hotels at all. Existing rooms preserve
 their earlier construction rule; create a fresh room to try the new progression.
 
 The current visual target is a viewport-filling isometric board with compact

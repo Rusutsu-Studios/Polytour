@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import {
   assignPawns,
   BOT_TIMING,
+  CHANCE_AMOUNTS,
   ECONOMY,
   type PawnId,
   SEATS,
@@ -116,7 +117,8 @@ const LOBBY_LIFETIME = 7_200_000;
  * 12 spreads initial festivals across sides and country groups;
  * 13 pays 1.5x salary for a clockwise landing exactly on Start;
  * 14 lets a seller who has settled their debt keep selling;
- * 15 opens eight places instead of four.
+ * 15 opens eight places instead of four, shortens a Power Cut to one lap and
+ *    lets a player who stops on Start roll again.
  */
 const RULES_VERSION = 15;
 /** Rooms opened before version 15 keep the four places they were created with. */
@@ -160,6 +162,11 @@ function frozenRules(version: number | null) {
     festivalDistribution:
       version >= 12 ? ("spread" as const) : ("random" as const),
     startLandingBonus: version >= 13,
+    startExtraRoll: version >= 15,
+    powerCutLaps:
+      version >= 15
+        ? CHANCE_AMOUNTS.powerCutLaps
+        : CHANCE_AMOUNTS.originalPowerCutLaps,
   };
 }
 
@@ -340,7 +347,16 @@ export class GameRoom extends DurableObject<Env> {
     const turnOrder = state.config.turnOrderRule;
     const festivalDistribution = state.config.festivalDistribution;
     const startBonus = state.config.startLandingBonus;
+    const startRoll = state.config.startExtraRoll;
+    const powerCut = state.config.powerCutLaps;
     if (
+      // Saves through version 14 keep their three-lap Power Cut and never roll
+      // again after a landing on Start.
+      (rulesVersion !== null &&
+        ((startRoll !== frozen.startExtraRoll &&
+          (rulesVersion >= 15 || startRoll !== undefined)) ||
+          (powerCut !== frozen.powerCutLaps &&
+            (rulesVersion >= 15 || powerCut !== undefined)))) ||
       // Saves through version 13 end a forced sale at zero cash.
       (rulesVersion !== null &&
         extraSales !== frozen.sellBeyondDebt &&
