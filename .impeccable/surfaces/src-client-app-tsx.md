@@ -48,11 +48,12 @@ immediately and resumes on closing. Multiplayer requires every human's consent,
 including local players, with a 30-second vote and one request per room every five
 minutes. Any human can resume an agreed pause; dismissing the menu keeps multiplayer
 paused and its visible status reopens the menu. Personal settings share one panel
-between the lobby gear and pause menu, with a language row and the streamer-mode
-shortcut above Video, Accessibility and Audio tabs. Video holds High/Low
-graphics, Default view, a board view lock, a persisted 80-200 % board zoom
-slider and fullscreen; Accessibility offers System/On/Off reduced motion. Audio remains
-marked coming soon. A versioned browser preference store preserves legacy
+between the lobby gear and pause menu: one fixed-size sheet with a rail of
+categories and the language on the left, and one row per setting on the right.
+Video holds Potato PC/Low/High graphics, a persisted 80-200 % board zoom slider,
+a board view lock, Default view and fullscreen; Accessibility offers streamer
+mode and System/On/Off reduced motion. The welcome screen keeps a streamer
+shortcut. Audio appears once there is sound. A versioned browser preference store preserves legacy
 choices and synchronizes open tabs. Debug is last and appears only in development
 or with ?debug. Room rules use a separate sliders icon and clear rules label.
 Board inspection opens only from a clicked space, without step arrows.

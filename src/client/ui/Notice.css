@@ -117,8 +117,6 @@
 .notice-continue span {
   margin-left: 10px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .notice-reading {
-    display: none;
-  }
+:root[data-reduced-motion="true"] .notice-reading {
+  display: none;
 }

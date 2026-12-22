@@ -20,6 +20,10 @@ test("the shared personal panel fits desktop sizes and supports tab keys", async
   await expect(accessibility).toHaveAttribute("aria-selected", "true");
   await accessibility.press("Home");
   await expect(video).toBeFocused();
+  await video.press("ArrowDown");
+  await expect(accessibility).toBeFocused();
+  await accessibility.press("ArrowUp");
+  await expect(video).toBeFocused();
   for (const viewport of DESKTOP_SIZES.slice(0, 3)) {
     await page.setViewportSize(viewport);
     for (const [name, tab] of [
@@ -111,6 +115,10 @@ test("legacy preferences migrate intact and shared settings update another open 
   await expect(
     page.getByRole("radio", { name: "High", exact: true }),
   ).toBeChecked();
+  await otherTab.getByRole("radio", { name: "Potato PC", exact: true }).check();
+  await expect(
+    page.getByRole("radio", { name: "Potato PC", exact: true }),
+  ).toBeChecked();
   await otherTab.getByLabel("Language", { exact: true }).selectOption("fr");
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await expect(page.getByLabel("Langue", { exact: true })).toHaveValue("fr");
@@ -118,9 +126,180 @@ test("legacy preferences migrate intact and shared settings update another open 
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await page.locator(".personal-settings-trigger").click();
   await expect(
-    page.getByRole("radio", { name: "Élevé", exact: true }),
+    page.getByRole("radio", { name: "Potato PC", exact: true }),
   ).toBeChecked();
   await otherTab.close();
+});
+
+test("settings rows keep their ink, show keyboard focus and say when the view is locked", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator(".personal-settings-trigger").click();
+  const dialog = page.locator(".pause-dialog");
+  const shortcuts = dialog.locator(".settings-shortcuts");
+  await expect(shortcuts).not.toContainText("La vue est verrouillée");
+  await dialog
+    .getByLabel("Verrouiller la vue du plateau", { exact: true })
+    .check();
+  await expect(shortcuts).toContainText("La vue est verrouillée");
+  await dialog.locator(".settings-language select").focus();
+  await page.keyboard.press("Tab");
+  const panel = dialog.locator(".settings-panel:not([hidden])");
+  await expect(panel).toBeFocused();
+  // The sheet clips what leaves the page, so the ring is drawn inside it.
+  await expect(panel).toHaveCSS("outline-style", "solid");
+  await expect(panel).toHaveCSS("outline-offset", "-5px");
+  // Ivory, not ink: the header buttons sit on the blue ribbon.
+  const close = dialog.getByRole("button", { name: "Fermer les réglages" });
+  await close.focus();
+  await expect(close).toHaveCSS("outline-color", "rgb(255, 250, 240)");
+  await dialog.getByRole("tab", { name: "Accessibilité", exact: true }).click();
+  const streamer = dialog.getByRole("button", {
+    name: "Mode streamer",
+    exact: true,
+  });
+  const ink = await panel.evaluate(
+    (element) => getComputedStyle(element).color,
+  );
+  await streamer.click();
+  await expect(streamer).toHaveAttribute("aria-pressed", "true");
+  await expect(streamer).toHaveCSS("color", ink);
+});
+
+test("every setting stays reachable in a very short window", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator(".personal-settings-trigger").click();
+  const dialog = page.locator(".pause-dialog");
+  // A 1366x768 laptop at 175 % and 200 % browser zoom.
+  for (const viewport of [
+    { width: 780, height: 371 },
+    { width: 683, height: 325 },
+  ]) {
+    await page.setViewportSize(viewport);
+    for (const target of [
+      dialog.getByRole("tab", { name: "Accessibilité", exact: true }),
+      dialog.locator(".settings-language select"),
+      dialog.getByRole("button", { name: "Plein écran", exact: true }),
+    ]) {
+      await target.scrollIntoViewIfNeeded();
+      await expect(target).toBeInViewport({ ratio: 1 });
+    }
+  }
+});
+
+test("the settings sheet keeps its size and every category fits its entry", async ({
+  page,
+}, testInfo) => {
+  // Joining a room drops ?debug from the address, so only development keeps it.
+  const debug = testInfo.project.name === "desktop-ui";
+  await page.goto("/?debug");
+  await page.getByLabel("Votre nom de joueur").fill("Alice");
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  const dialog = page.locator(".pause-dialog");
+  for (const viewport of DESKTOP_SIZES) {
+    await page.setViewportSize(viewport);
+    await page.locator(".settings-trigger").click();
+    for (const [locale, names] of [
+      ["en", ["Rules", "Video", "Accessibility", ...(debug ? ["Debug"] : [])]],
+      [
+        "fr",
+        ["Règles", "Vidéo", "Accessibilité", ...(debug ? ["Débogage"] : [])],
+      ],
+    ] as const) {
+      await dialog.locator(".settings-language select").selectOption(locale);
+      await expect(dialog.getByRole("tab")).toHaveText([...names]);
+      const boxes = [];
+      for (const name of names) {
+        await dialog.getByRole("tab", { name, exact: true }).click();
+        boxes.push(await dialog.boundingBox());
+        const layout = await dialog.evaluate((element) => {
+          const panel = element.querySelector(".settings-panel:not([hidden])");
+          if (!panel) throw new Error("Expected the selected page");
+          return {
+            sideways: panel.scrollWidth - panel.clientWidth,
+            spilled: [...element.querySelectorAll("[role=tab] span")].filter(
+              (label) => {
+                const text = label.getBoundingClientRect();
+                const entry = label.parentElement?.getBoundingClientRect();
+                return !entry || text.right > entry.right - 8;
+              },
+            ).length,
+          };
+        });
+        expect(layout).toEqual({ sideways: 0, spilled: 0 });
+      }
+      for (const box of boxes) expect(box).toEqual(boxes[0]);
+    }
+    // The video page needs no scrolling on any supported desktop.
+    await dialog.getByRole("tab", { name: "Vidéo", exact: true }).click();
+    expect(
+      await dialog
+        .locator(".settings-panel:not([hidden])")
+        .evaluate((panel) => panel.scrollHeight - panel.clientHeight),
+    ).toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
+test("Potato PC reduces motion by default and no graphics choice changes the saved answer", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator(".personal-settings-trigger").click();
+  const video = page.getByRole("tab", { name: "Vidéo", exact: true });
+  const accessibility = page.getByRole("tab", {
+    name: "Accessibilité",
+    exact: true,
+  });
+  const graphics = page.getByRole("group", { name: "Graphismes", exact: true });
+  const motion = page.getByRole("group", {
+    name: "Réduire les animations",
+    exact: true,
+  });
+  const answer = (name: string) =>
+    motion.getByRole("radio", { name, exact: true });
+  const quality = (name: string) =>
+    graphics.getByRole("radio", { name, exact: true });
+  const reduced = (value: "true" | "false") =>
+    expect(page.locator("main")).toHaveAttribute("data-reduced-motion", value);
+  await expect(graphics.locator("label")).toHaveText([
+    "Potato PC",
+    "Faible",
+    "Élevé",
+  ]);
+  await quality("Potato PC").check();
+  await reduced("true");
+  await quality("Faible").check();
+  await reduced("false");
+  await quality("Potato PC").check();
+  await accessibility.click();
+  await expect(answer("Système")).toBeChecked();
+  await answer("Désactivé").check();
+  await reduced("false");
+  await page.reload();
+  await reduced("false");
+  await page.locator(".personal-settings-trigger").click();
+  await expect(quality("Potato PC")).toBeChecked();
+  await accessibility.click();
+  await expect(answer("Désactivé")).toBeChecked();
+  await answer("Activé").check();
+  await video.click();
+  await quality("Élevé").check();
+  await reduced("true");
+  await accessibility.click();
+  await expect(answer("Activé")).toBeChecked();
+  await answer("Système").check();
+  await reduced("false");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await reduced("true");
+  await video.click();
+  await quality("Faible").check();
+  await quality("Élevé").check();
+  await reduced("true");
 });
 
 test("System follows operating-system motion changes while explicit answers survive reload", async ({
@@ -224,11 +403,7 @@ test("production exposes Debug and network diagnostics only with the debug flag"
   await page.goto("/");
   await expect(page.locator(".lobby-network")).toHaveCount(0);
   await page.locator(".personal-settings-trigger").click();
-  await expect(page.getByRole("tab")).toHaveText([
-    "Vidéo",
-    "Accessibilité",
-    "Audio",
-  ]);
+  await expect(page.getByRole("tab")).toHaveText(["Vidéo", "Accessibilité"]);
   await expect(page.locator(".pause-debug")).toHaveCount(0);
   expect(probes).toBe(0);
   await page.goto("/?debug");

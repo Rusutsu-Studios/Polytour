@@ -57,6 +57,22 @@ async function setup({
 afterEach(() => vi.unstubAllGlobals());
 
 describe("local settings", () => {
+  it("persists Potato PC and restores it without changing other preferences", async () => {
+    const store = await setup();
+    store.updateSettings({ graphics: "potato", boardZoom: 1.2 });
+    const saved = store.saved.get(KEY);
+    expect(JSON.parse(saved ?? "null")).toMatchObject({ graphics: "potato" });
+    const restored = await setup({ values: { [KEY]: saved ?? "" } });
+    expect(restored.getSettings()).toEqual(store.getSettings());
+    restored.updateSettings({ graphics: "low" });
+    expect(restored.getSettings()).toMatchObject({
+      graphics: "low",
+      boardZoom: 1.2,
+      reducedMotion: "system",
+      locale: "en",
+    });
+  });
+
   it("keeps the French fallback outside a browser even when navigator exists", async () => {
     vi.resetModules();
     vi.stubGlobal("window", undefined);
@@ -251,6 +267,33 @@ describe("local settings", () => {
     expect(store.getReducedMotion()).toBe(false);
     expect(store.document.documentElement.dataset.reducedMotion).toBe("false");
     expect(listener).toHaveBeenCalledTimes(4);
+  });
+
+  it("lets Potato PC reduce motion only while the answer is System", async () => {
+    const store = await setup();
+    const listener = vi.fn();
+    store.subscribeReducedMotion(listener);
+    store.updateSettings({ graphics: "potato" });
+    expect(store.getReducedMotion()).toBe(true);
+    store.updateSettings({ graphics: "low" });
+    expect(store.getReducedMotion()).toBe(false);
+    store.updateSettings({ graphics: "potato", reducedMotion: "off" });
+    expect(store.getReducedMotion()).toBe(false);
+    expect(store.getSettings().reducedMotion).toBe("off");
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps reduced motion when a higher graphics tier is chosen", async () => {
+    const device = await setup({ reducedMotion: true });
+    device.updateSettings({ graphics: "potato" });
+    device.updateSettings({ graphics: "high" });
+    expect(device.getReducedMotion()).toBe(true);
+    const chosen = await setup();
+    chosen.updateSettings({ reducedMotion: "on" });
+    chosen.updateSettings({ graphics: "potato" });
+    chosen.updateSettings({ graphics: "high" });
+    expect(chosen.getSettings().reducedMotion).toBe("on");
+    expect(chosen.getReducedMotion()).toBe(true);
   });
 
   it("preserves a page's title when unrelated preferences change", async () => {

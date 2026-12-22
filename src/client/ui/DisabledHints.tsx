@@ -131,8 +131,11 @@ export default function DisabledHints() {
       if (!element.matches(":popover-open")) element.showPopover();
       const rect = (anchor.closest("label") ?? anchor).getBoundingClientRect();
       const bounds = element.getBoundingClientRect();
-      element.style.left = `${Math.max(12, Math.min(window.innerWidth - bounds.width - 12, rect.left + (rect.width - bounds.width) / 2))}px`;
-      element.style.top = `${Math.max(12, rect.top >= bounds.height + 20 ? rect.top - bounds.height - 10 : Math.min(window.innerHeight - bounds.height - 12, rect.bottom + 10))}px`;
+      // Dialogs grow on large screens and scale the lengths set inside them,
+      // while the measured boxes are already in screen pixels.
+      const zoom = element.currentCSSZoom ?? 1;
+      element.style.left = `${Math.max(12, Math.min(window.innerWidth - bounds.width - 12, rect.left + (rect.width - bounds.width) / 2)) / zoom}px`;
+      element.style.top = `${Math.max(12, rect.top >= bounds.height + 20 ? rect.top - bounds.height - 10 : Math.min(window.innerHeight - bounds.height - 12, rect.bottom + 10)) / zoom}px`;
     };
     const pointer = (event: PointerEvent) => {
       // Closing a popup can reveal another setting without pointer movement.
@@ -215,7 +218,9 @@ export default function DisabledHints() {
       if (
         anchor &&
         element.dataset.hintKind === "help" &&
-        (pinned || anchor.contains(document.activeElement))
+        (pinned ||
+          anchor.contains(document.activeElement) ||
+          anchor.matches(":hover"))
       ) {
         const positionAnchor = anchor.closest("label") ?? anchor;
         const rect = positionAnchor.getBoundingClientRect();
@@ -226,7 +231,8 @@ export default function DisabledHints() {
           ),
         );
         const hint = hintFor(anchor);
-        // Focusing an off-screen setting scrolls it into view before its scroll event arrives.
+        // Focusing or pointing at a setting while its page scrolls shows the help
+        // before the scroll event arrives.
         if (visible && hint?.kind === "help") {
           show(hint, true);
           return;

@@ -225,6 +225,46 @@ test("coalesces snapshot recovery, suppresses duplicate commands and clears thei
   await expect(page.locator(".network-error")).toHaveCount(0);
 });
 
+test("rules closed while offline are sent once the room is back", async ({
+  page,
+}) => {
+  await pauseTimers(page);
+  const sockets: WebSocketRoute[] = [];
+  const messages: string[][] = [];
+  await page.routeWebSocket("**/ws/room/**", (ws) => {
+    const index = sockets.length;
+    sockets.push(ws);
+    messages.push([]);
+    ws.onMessage((message) => {
+      messages[index].push(String(message));
+      if (messages[index].length === 1) ws.send(welcome());
+    });
+  });
+  await enterMockRoom(page);
+  await page.locator(".settings-trigger").click();
+  const dialog = page.locator(".pause-dialog");
+  await expect(dialog.locator(".pause-rules .field-note")).toHaveCount(0);
+  await dialog
+    .getByRole("group", { name: "Durée de partie" })
+    .getByRole("radio", { name: "60 min", exact: true })
+    .check();
+  await sockets[0].close({ code: 1011, reason: "Fixture reconnect" });
+  await expect(dialog.locator(".pause-rules .field-note")).toHaveText(
+    "Reconnexion en cours. Vos changements seront envoyés ensuite.",
+  );
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  expect(messages[0]).toHaveLength(1);
+  await page.clock.runFor(1000);
+  await expect.poll(() => messages[1]?.length).toBe(2);
+  expect(JSON.parse(messages[1][1])).toMatchObject({
+    type: "lobby",
+    op: { type: "settings", config: { timeLimitMinutes: 60 } },
+  });
+  await page.clock.runFor(5000);
+  expect(messages[1]).toHaveLength(2);
+});
+
 test("does not retry a room that rejects its socket session", async ({
   page,
 }) => {

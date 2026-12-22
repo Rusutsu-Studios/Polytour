@@ -570,7 +570,7 @@ test("settings tabs stay local, keyboard navigation and desktop layouts remain u
     name: "Faible",
     exact: true,
   });
-  await expect(graphics.getByRole("radio")).toHaveCount(2);
+  await expect(graphics.getByRole("radio")).toHaveCount(3);
   await expect(highGraphics).toBeChecked();
   await expect(lowGraphics).not.toBeChecked();
   await lowGraphics.press("Space");
@@ -615,10 +615,10 @@ test("settings tabs stay local, keyboard navigation and desktop layouts remain u
       name: /Terminer l’animation|Passer l’animation/,
     }),
   ).toHaveCount(0);
-  await page.getByRole("tab", { name: "Audio", exact: true }).click();
-  const panel = page.getByRole("tabpanel");
-  await expect(panel).toContainText("Bientôt disponible");
-  await expect(panel.getByRole("slider")).toHaveCount(0);
+  // No page is offered before it has something to set.
+  await expect(
+    page.getByRole("tab", { name: "Audio", exact: true }),
+  ).toHaveCount(0);
   for (const viewport of DESKTOP_SIZES) {
     await page.setViewportSize(viewport);
     await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
@@ -737,7 +737,7 @@ test("Cloudflare HTTP ping refreshes every five seconds throughout a visible onl
   await completeProbe(page, () => page.clock.runFor(5000));
   await expect.poll(() => requests).toBe(initialRequests + 2);
   await expect(badge).toHaveText(/^FRA · \d+ ms$/);
-  await page.getByRole("tab", { name: "Audio", exact: true }).click();
+  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
   await completeProbe(page, () => page.clock.runFor(5000));
   await expect.poll(() => requests).toBe(initialRequests + 3);
   await expect(badge).toHaveText(/^FRA · \d+ ms$/);
@@ -808,7 +808,7 @@ test("Cloudflare HTTP ping refreshes every five seconds throughout a visible onl
         Number((element as HTMLElement).dataset.debugPingAborts ?? "0"),
       );
   const beforeClosing = await aborts();
-  await page.getByRole("tab", { name: "Audio", exact: true }).click();
+  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
   await page
     .getByRole("button", { name: "Revenir au plateau", exact: true })
     .click();
@@ -1035,7 +1035,7 @@ test("an abort-ignoring request cannot latch match polling or replace a newer en
     String(nextRequest + 2),
   );
   await expect(entry).toContainText("ZRH");
-  await page.getByRole("tab", { name: "Audio", exact: true }).click();
+  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
   const outsideDebug = pending.length;
   await page.clock.runFor(5000);
   await expect.poll(() => pending.length).toBe(outsideDebug + 1);
@@ -1359,7 +1359,7 @@ test("room diagnostics use the game socket only while Debug is visible and refre
   await freezeClock(page);
   await openSettings(page);
   await page.clock.runFor(10_000);
-  await page.getByRole("tab", { name: "Audio", exact: true }).click();
+  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
   await page.clock.runFor(10_000);
   expect(match.metadataRequests()).toBe(0);
   expect(match.pingRequests()).toBe(0);
@@ -2067,9 +2067,12 @@ test("home preview fills its stage and personal settings mirror the welcome stre
   const setting = page
     .locator(".pause-dialog")
     .getByRole("button", { name: "Mode streamer", exact: true });
+  await expect(setting).not.toBeVisible();
+  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
   await expect(setting).toHaveAttribute("aria-pressed", "true");
   await setting.click();
   await expect(shortcut).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   await page
     .getByLabel("Verrouiller la vue du plateau", { exact: true })
     .check();
@@ -2332,7 +2335,8 @@ test("locked board freezes every gesture and zoom preference but toolbar reset r
     page
       .locator(".game-tools")
       .getByRole("button", { name: "Mode streamer", exact: true }),
-  ).toHaveCount(1);
+  ).toHaveCount(0);
+  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
   const streamer = page
     .locator(".pause-dialog")
     .getByRole("button", { name: "Mode streamer", exact: true });
@@ -2355,7 +2359,7 @@ test("locked board freezes every gesture and zoom preference but toolbar reset r
   ).toEqual(["sync", "sync"]);
 });
 
-test("center map and streamer toolbar buttons explain themselves without pinning help", async ({
+test("the center map toolbar button explains itself without pinning help", async ({
   page,
 }) => {
   await enterMatch(page, { realClock: true });
@@ -2369,7 +2373,9 @@ test("center map and streamer toolbar buttons explain themselves without pinning
   await expect(hint.locator("strong")).toHaveText("Recentrer le plateau");
   await expect(hint.locator("p")).toHaveText("Revenir à la vue par défaut.");
   await page.keyboard.press("Escape");
-  await page.locator(".game-tools .streamer-toggle").focus();
+  await page
+    .getByRole("button", { name: "Règles de la partie", exact: true })
+    .focus();
   await reset.focus();
   await expect(hint.locator("strong")).toHaveText("Recentrer le plateau");
   await expect(reset).toHaveAttribute(
@@ -2378,15 +2384,7 @@ test("center map and streamer toolbar buttons explain themselves without pinning
   );
   await expect(reset).not.toHaveAttribute("title");
   await expect(reset).not.toHaveAttribute("aria-expanded");
-  const streamer = page.locator(".game-tools .streamer-toggle");
-  await streamer.hover();
-  await expect(hint.locator("strong")).toHaveText("Mode streamer");
-  await expect(hint).toContainText("Masque le code");
-  await expect(streamer).toHaveAttribute("aria-pressed", "false");
-  await streamer.click();
-  await expect(hint).not.toBeVisible();
-  await expect(streamer).toHaveAttribute("aria-pressed", "true");
-  await expect(streamer).not.toHaveAttribute("aria-expanded");
+  await expect(page.locator(".game-tools .streamer-toggle")).toHaveCount(0);
   await dragBoard(
     page,
     await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),

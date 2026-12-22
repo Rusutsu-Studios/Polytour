@@ -3,7 +3,7 @@ import { BOARD_ZOOM, clampBoardZoom } from "../board-view.js";
 
 export type ClientSettings = {
   version: 1;
-  graphics: "high" | "low";
+  graphics: "high" | "low" | "potato";
   boardZoom: number;
   /** Keeps the board still: no orbit, pan or zoom while it is on. */
   boardViewLocked: boolean;
@@ -44,7 +44,9 @@ function validate(value: unknown, fallback: ClientSettings): ClientSettings {
   return {
     version: 1,
     graphics:
-      record.graphics === "high" || record.graphics === "low"
+      record.graphics === "high" ||
+      record.graphics === "low" ||
+      record.graphics === "potato"
         ? record.graphics
         : fallback.graphics,
     boardZoom:
@@ -110,10 +112,15 @@ export function getSettings(): ClientSettings {
   return settings;
 }
 
+/**
+ * An explicit answer always wins. Without one, the device decides, and Potato PC
+ * also asks for less motion so slow computers skip the choreography.
+ */
 export function getReducedMotion(): boolean {
   return (
     settings.reducedMotion === "on" ||
-    (settings.reducedMotion === "system" && systemReducedMotion)
+    (settings.reducedMotion === "system" &&
+      (systemReducedMotion || settings.graphics === "potato"))
   );
 }
 

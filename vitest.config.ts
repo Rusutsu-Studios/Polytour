@@ -5,6 +5,8 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts", "test/**/*.test.ts"],
     exclude: [...configDefaults.exclude, "e2e/**"],
+    // Vitest blanks stylesheets by default; reduced-motion.test.ts reads them.
+    css: { include: [/\.css\?raw$/] },
   },
   plugins: [
     cloudflareTest({

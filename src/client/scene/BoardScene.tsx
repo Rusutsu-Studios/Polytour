@@ -37,6 +37,7 @@ import { clampBoardZoom } from "../board-view.js";
 import type { AnimationContext } from "../director/director.js";
 import { director, useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
+import type { ClientSettings } from "../settings/store.js";
 import {
   money,
   PLAYER_COLORS,
@@ -134,7 +135,7 @@ type BoardProps = {
   onBoardHitTest?: (test: BoardHitTest) => void;
   onWebGlAvailableChange?: (available: boolean) => void;
   pan?: BoardPan;
-  lowGraphics?: boolean;
+  graphics?: ClientSettings["graphics"];
   /** Where the roll button sits on screen, in canvas pixels. */
   onRollAnchor?: (point: { x: number; y: number }) => void;
   saleSeat?: Seat;
@@ -1358,6 +1359,8 @@ function interfaceZoom() {
 
 function SceneContent(props: BoardProps) {
   const { state, preview, zoom = 1, pan, onRollAnchor, onBoardHitTest } = props;
+  const potato = props.graphics === "potato";
+  const lowGraphics = (props.graphics ?? "high") !== "high";
   const rotation = props.rotation ?? DEFAULT_BOARD_ROTATION;
   const boardConfig = state?.config ?? props.config;
   const rule = boardConfig ? boardRule(boardConfig) : "country";
@@ -1367,7 +1370,7 @@ function SceneContent(props: BoardProps) {
   const ambient = useAmbientMotion({
     state,
     preview,
-    lowGraphics: props.lowGraphics,
+    lowGraphics,
   });
   const pawns = useRef<(THREE.Group | null)[]>([]);
   const dice = useRef<(THREE.Group | null)[]>([]);
@@ -2289,7 +2292,7 @@ function SceneContent(props: BoardProps) {
         position={[-6, 11, 4]}
         intensity={1.45}
         color="#fff4dc"
-        castShadow={!props.lowGraphics}
+        castShadow={!lowGraphics}
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-9}
         shadow-camera-right={9}
@@ -2310,7 +2313,7 @@ function SceneContent(props: BoardProps) {
               ?.setAttribute("data-scene-ready", "true");
           }}
         />
-        {!preview && state && <CashReserves state={state} />}
+        {!potato && !preview && state && <CashReserves state={state} />}
         {!preview &&
           state &&
           KEEP_CARDS.map((card) => (
@@ -2326,7 +2329,7 @@ function SceneContent(props: BoardProps) {
               chosen != null && props.targets.includes(chosen) ? chosen : null
             }
             color={PLAYER_COLORS[props.pickSeat ?? state?.pending?.seat ?? 0]}
-            lowGraphics={props.lowGraphics}
+            lowGraphics={lowGraphics}
           />
         )}
         <Towns
@@ -2335,21 +2338,26 @@ function SceneContent(props: BoardProps) {
           preview={preview}
           handle={towns}
         />
-        <Downtown
-          state={state}
-          config={boardConfig}
-          preview={preview}
-          animated={ambient}
-          handle={downtown}
-        />
-        <ResortProps boardRule={rule} />
+        {!potato && (
+          <>
+            <Downtown
+              state={state}
+              config={boardConfig}
+              preview={preview}
+              animated={ambient}
+              handle={downtown}
+            />
+            <ResortProps boardRule={rule} />
+          </>
+        )}
         <FestivalMarkers state={state} />
         {!preview && <ShieldMarkers state={state} />}
         <Landmarks
           boardRule={rule}
           state={state}
           animated={ambient}
-          lowGraphics={props.lowGraphics}
+          lowGraphics={lowGraphics}
+          potato={potato}
         />
         {(state && !preview
           ? state.players.map((player) => player.seat)
@@ -2525,6 +2533,8 @@ function SaleLabels({
 }
 
 export default function BoardScene(props: BoardProps) {
+  const graphics = props.graphics ?? "high";
+  const lowGraphics = graphics !== "high";
   const { t } = useLocale();
   const { reducedMotion } = useDirector();
   const config = props.state?.config ?? props.config;
@@ -2613,16 +2623,17 @@ export default function BoardScene(props: BoardProps) {
       )}
       data-board-rule={config ? boardRule(config) : "country"}
       data-scene-ready="false"
-      data-low-graphics={Boolean(props.lowGraphics)}
+      data-low-graphics={lowGraphics}
+      data-graphics-quality={graphics}
       data-sale-active={
         !props.preview && saleTargets(props.state, props.saleSeat).length > 0
       }
     >
       <Canvas
         orthographic
-        shadows={props.lowGraphics ? false : { type: THREE.PCFShadowMap }}
+        shadows={lowGraphics ? false : { type: THREE.PCFShadowMap }}
         frameloop="demand"
-        dpr={props.lowGraphics ? 1 : [1, 1.5]}
+        dpr={graphics === "potato" ? 0.75 : lowGraphics ? 1 : [1, 1.5]}
         camera={{ position: [...CAMERA_OFFSET], near: 0.1, far: 100, zoom: 1 }}
         gl={{
           antialias: true,

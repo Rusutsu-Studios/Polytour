@@ -1,5 +1,12 @@
 import { motion } from "motion/react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import type { PublicState, Seat } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
@@ -53,7 +60,7 @@ export type PauseMenuProps = {
 // THESIS: A small pause sheet lets the player adjust their view and return to play.
 // OWN-WORLD: Ivory paper, a blue ribbon and pressed toy buttons match the board.
 // STORY: Continue first; settings stay one step away, and leaving is deliberate.
-// FIRST VIEWPORT: A quiet three-action menu; tabs replace its body on request.
+// FIRST VIEWPORT: A quiet three-action menu; the settings sheet replaces it on request.
 // FORM: Native dialog focus protects settings and each human's pause consent.
 export default function PauseMenu({
   game,
@@ -87,8 +94,6 @@ export default function PauseMenu({
   const [page, setPage] = useState<Page>(
     !game || initialSettingsTab ? "settings" : "menu",
   );
-  const [debugActive, setDebugActive] = useState(false);
-  const [activeTab, setActiveTab] = useState<SettingsTab>("video");
   const [now, setNow] = useState(Date.now());
   const paused = game?.pause?.kind === "paused";
   const vote = game?.pause?.kind === "vote" ? game.pause : null;
@@ -113,8 +118,19 @@ export default function PauseMenu({
   );
   const countdown = (seconds: number) =>
     `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  useEffect(() => {
+  const voteSummary = vote && (
+    <>
+      {t("Pause demandée par ", "Pause requested by ")}
+      <strong>
+        {game?.players.find((player) => player.seat === vote.requestedBy)?.name}
+      </strong>
+      {` · ${vote.acceptedSeats.length}/${vote.requiredSeats.length} · ${countdown(Math.max(0, Math.ceil((vote.deadline - now) / 1000)))}`}
+    </>
+  );
+  useLayoutEffect(() => {
     if (!vote && cooldown === 0) return;
+    // A vote can start long after this menu opened: never show it an old time.
+    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [vote, cooldown]);
@@ -125,15 +141,10 @@ export default function PauseMenu({
   const settingsRef = useRef<HTMLButtonElement>(null);
   const leaveRef = useRef<HTMLButtonElement>(null);
   const stayRef = useRef<HTMLButtonElement>(null);
-  const returnTo = useRef<"continue" | "settings" | "leave">("continue");
-  const handleDebugActiveChange = useCallback(
-    (active: boolean) => {
-      setDebugActive(active);
-      onDebugActiveChange(active);
-    },
-    [onDebugActiveChange],
+  const voteRef = useRef<HTMLElement>(null);
+  const returnTo = useRef<"continue" | "settings" | "leave" | "vote">(
+    "continue",
   );
-
   const returnFocusRef = useRef(returnFocus);
   returnFocusRef.current = returnFocus;
   useEffect(() => {
@@ -163,8 +174,10 @@ export default function PauseMenu({
           ? settingsRef.current
           : returnTo.current === "leave"
             ? leaveRef.current
-            : continueRef.current;
-      target?.focus();
+            : returnTo.current === "vote"
+              ? voteRef.current
+              : null;
+      (target ?? continueRef.current)?.focus();
     }
   }, [page]);
 
@@ -186,6 +199,11 @@ export default function PauseMenu({
 
   const backToMenu = () => {
     returnTo.current = page === "settings" ? "settings" : "leave";
+    setPage("menu");
+  };
+  const showVote = () => {
+    flushRules();
+    returnTo.current = "vote";
     setPage("menu");
   };
   // Leaders send their rule changes once, whichever way the panel closes.
@@ -224,8 +242,7 @@ export default function PauseMenu({
     <dialog
       ref={dialogRef}
       className="pause-dialog"
-      data-debug={debugActive}
-      data-tab={page === "settings" ? activeTab : undefined}
+      data-page={page}
       aria-labelledby={`${id}-title`}
       aria-describedby={pauseNote ? `${id}-note` : undefined}
       onCancel={(event) => {
@@ -284,22 +301,28 @@ export default function PauseMenu({
               {error}
             </p>
           )}
-          {game && vote && (
+          {vote && page === "settings" && (
+            <div className="settings-vote">
+              <p role="status">{voteSummary}</p>
+              <button
+                type="button"
+                className="pause-action pause-secondary"
+                onClick={showVote}
+              >
+                {t("Voir le vote", "See the vote")}
+              </button>
+            </div>
+          )}
+          {game && vote && page !== "settings" && (
             <section
+              ref={voteRef}
+              // Focus lands on the vote, never on an answer: holding Enter on
+              // the way here must not accept a pause.
+              tabIndex={-1}
               className="pause-vote"
               aria-label={t("Vote de pause", "Pause vote")}
             >
-              <p role="status">
-                {t("Pause demandée par ", "Pause requested by ")}
-                <strong>
-                  {
-                    game.players.find(
-                      (player) => player.seat === vote.requestedBy,
-                    )?.name
-                  }
-                </strong>
-                {` · ${vote.acceptedSeats.length}/${vote.requiredSeats.length} · ${countdown(Math.max(0, Math.ceil((vote.deadline - now) / 1000)))}`}
-              </p>
+              <p role="status">{voteSummary}</p>
               <p>
                 {t(
                   "Tous les joueurs humains doivent accepter. La partie continue pendant le vote.",
@@ -355,6 +378,7 @@ export default function PauseMenu({
             </section>
           )}
           {game &&
+            page === "menu" &&
             !solo &&
             !game.pause &&
             game.status === "active" &&
@@ -448,7 +472,6 @@ export default function PauseMenu({
             <SettingsPanel
               initialTab={initialSettingsTab}
               rules={rules}
-              onTabChange={setActiveTab}
               onViewReset={onViewReset}
               zoomAvailable={zoomAvailable}
               streamer={streamer}
@@ -459,7 +482,7 @@ export default function PauseMenu({
               ping={ping}
               roomDebug={roomDebug}
               ownSeat={ownSeat}
-              onDebugActiveChange={handleDebugActiveChange}
+              onDebugActiveChange={onDebugActiveChange}
               bank={bank}
             />
           )}
