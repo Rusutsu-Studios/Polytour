@@ -100,9 +100,10 @@ test("friends take over bots in a running match of eight, and keep their seat", 
     await friend.goto(`/?room=${code}`);
     await friend.getByLabel("Votre nom de joueur").fill(name);
     await friend.getByRole("button", { name: "Rejoindre" }).click();
+    // Two boards start at once here, each drawn without a graphics card.
     await expect(
       friend.getByRole("heading", { name: "Prenez la place d’un bot" }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 20_000 });
     return friend;
   };
   const [lea, tom] = await Promise.all([arrive("Léa"), arrive("Tom")]);
@@ -166,7 +167,7 @@ test("friends take over bots in a running match of eight, and keep their seat", 
     );
 
     await lea.reload();
-    await expect(seat).toContainText("Vous");
+    await expect(seat).toContainText("Vous", { timeout: 20_000 });
     await expectClearTable(lea, 8);
   } finally {
     await lea.context().close();
