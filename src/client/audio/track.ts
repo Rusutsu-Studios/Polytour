@@ -55,8 +55,9 @@ export function openTrack(id: MusicId, onFailure: () => void): MusicTrack {
       let since = performance.now();
       ramp = setInterval(() => {
         const now = performance.now();
-        if (gain > from && (media.paused || media.readyState < CAN_PLAY))
-          since = now;
+        const silent = media.paused || media.readyState < CAN_PLAY;
+        // A clock set back would ask for a volume the element refuses.
+        if (now < since || (gain > from && silent)) since = now;
         const progress = Math.min(1, (now - since) / duration);
         const angle = (progress * Math.PI) / 2;
         media.volume =

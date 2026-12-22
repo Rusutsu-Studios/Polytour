@@ -67,6 +67,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function open(onFailure = () => {}) {
@@ -121,6 +122,30 @@ describe("a streamed piece", () => {
     expect(media.volume).toBe(0);
     media.readyState = 4;
     await vi.advanceTimersByTimeAsync(400);
+    expect(media.volume).toBe(0.4);
+  });
+
+  it("stays in range when the clock is set back during a fade", async () => {
+    const { track, media } = open();
+    const volumes: number[] = [];
+    let volume = media.volume;
+    Object.defineProperty(media, "volume", {
+      get: () => volume,
+      set: (value: number) => {
+        volume = value;
+        volumes.push(value);
+      },
+    });
+    let setBack = 0;
+    const now = performance.now.bind(performance);
+    vi.spyOn(performance, "now").mockImplementation(() => now() - setBack);
+    track.play();
+    track.fade(0.4, 1_000);
+    await vi.advanceTimersByTimeAsync(500);
+    setBack = 1_000;
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(Math.min(...volumes)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...volumes)).toBeLessThanOrEqual(0.4);
     expect(media.volume).toBe(0.4);
   });
 
