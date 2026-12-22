@@ -66,6 +66,14 @@ describe("build shortfall", () => {
 
   it("does not blame the budget for a level the rules still lock", () => {
     expect(buildShortfall(building(0, 3, 3))).toBeNull();
+    // An old saved decision can still allow the Hotel before a completed lap.
+    const stale = building(10_000, 3, 4);
+    const firstLap: PublicState = {
+      ...stale,
+      players: stale.players.map((player) => ({ ...player, laps: 0 })),
+    };
+    expect(buildShortfall(stale)?.level).toBe(4);
+    expect(buildShortfall(firstLap)).toBeNull();
   });
 
   it("covers building only", () => {

@@ -665,7 +665,7 @@ export default function DecisionPanel({
               ]
             : shortfall
               ? [
-                  t("Travaux hors budget", "Building out of budget"),
+                  t("Travaux hors budget", "Can’t afford to build"),
                   t(
                     `Pas assez d’argent pour construire : il vous manque ${money(shortfall.missing)}.`,
                     `Not enough cash to build: you are ${money(shortfall.missing)} short.`,

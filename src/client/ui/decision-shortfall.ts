@@ -2,6 +2,7 @@ import type { BuildLevel } from "../../shared/board/types.js";
 import {
   actionCost,
   getProperty,
+  maxBuildLevel,
   type PublicState,
 } from "../../shared/engine/index.js";
 
@@ -24,8 +25,15 @@ export function buildShortfall(state: PublicState): BuildShortfall | null {
     (player) => player.seat === pending.seat,
   )?.cash;
   const next = (getProperty(state, pending.tile)?.level ?? 0) + 1;
-  // A level the rules still lock is not a matter of cash.
-  if (cash === undefined || next > pending.maxLevel) return null;
+  // A level the rules still lock is not a matter of cash: same cap as the engine.
+  const cap =
+    state.config.hotelPurchaseRule === "staged-hotels"
+      ? Math.min(
+          pending.maxLevel,
+          maxBuildLevel(state, pending.seat, pending.tile, false),
+        )
+      : pending.maxLevel;
+  if (cash === undefined || next > cap) return null;
   const level = next as BuildLevel;
   const cost = actionCost(state, { type: "Build", level });
   return cost > cash ? { level, cost, cash, missing: cost - cash } : null;
