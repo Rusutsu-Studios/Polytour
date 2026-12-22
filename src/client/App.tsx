@@ -3081,6 +3081,8 @@ function App() {
       {!isGame && (
         <footer className="lobby-footer">
           <span className="lobby-credit">
+            <span>{t("Un jeu Rusutsu Studios", "A Rusutsu Studios game")}</span>
+            <span aria-hidden="true">-</span>
             <span>{t("Crée par Poli & GJJS", "Made by Poli & GJJS")}</span>
             {badges && (
               <>

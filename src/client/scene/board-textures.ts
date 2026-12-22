@@ -3,6 +3,7 @@ import { type BoardRule, ECONOMY, getBoard } from "../../shared/board/index.js";
 import type { KeepCard, Seat } from "../../shared/engine/index.js";
 import type { Locale } from "../i18n.js";
 import { PLAYER_COLORS, tileColor, tileName } from "../ui/board-display.js";
+import { BRANDED_SIDES, paintBoardBranding } from "./board-branding.js";
 import {
   BUILDING_BAND,
   INNER_HALF,
@@ -1028,6 +1029,7 @@ export function lawnTexture(boardRule: BoardRule = "country") {
     };
     // Footpaths from the board road to the roundabout, between the plots.
     for (let side = 0; side < 4; side++) {
+      if (BRANDED_SIDES.includes(side)) continue;
       // A seven-property street has a middle plot instead of a footpath gap.
       if (plots.filter((plot) => plot.side === side).length % 2 !== 0) continue;
       const [ax, az] = lawnPoint(side, 0, 0);
@@ -1173,6 +1175,7 @@ export function lawnTexture(boardRule: BoardRule = "country") {
     context.fillRect(0.035, -0.07, 0.025, 0.14);
     context.fillRect(-0.06, -0.0125, 0.12, 0.025);
     context.restore();
+    paintBoardBranding(context, unit);
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.strokeStyle = "#5f8f3a40";
     context.lineWidth = 14;
