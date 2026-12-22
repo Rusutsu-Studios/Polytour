@@ -152,31 +152,6 @@ function wheel(context: Context, x: number, y: number, radius: number) {
   context.restore();
 }
 
-function umbrella(context: Context, x: number, y: number, size: number) {
-  context.save();
-  context.strokeStyle = "#7b5a3c";
-  context.lineWidth = size * 0.07;
-  context.beginPath();
-  context.moveTo(x, y - size * 0.15);
-  context.lineTo(x + size * 0.12, y + size * 0.62);
-  context.stroke();
-  for (let panel = 0; panel < 4; panel++) {
-    context.fillStyle = panel % 2 ? "#fffaf0" : "#ef6a55";
-    context.beginPath();
-    context.moveTo(x, y - size * 0.15);
-    context.arc(
-      x,
-      y - size * 0.15,
-      size * 0.5,
-      Math.PI + (panel * Math.PI) / 4,
-      Math.PI + ((panel + 1) * Math.PI) / 4,
-    );
-    context.closePath();
-    context.fill();
-  }
-  context.restore();
-}
-
 /** Vivid pennant colors for festival garlands. */
 export const FESTIVAL_COLORS = [
   "#ff4a3d",
@@ -585,7 +560,6 @@ function paintBeach(
     context.arc(x, y, 14 + next() * 10, Math.PI * 1.15, Math.PI * 1.85);
     context.stroke();
   }
-  umbrella(context, width * 0.68, band * 0.58, band * 0.62);
 }
 
 /**
@@ -1087,7 +1061,15 @@ export function lawnTexture(boardRule: BoardRule = "country") {
     for (let side = 0; side < 4; side++) {
       const [x, z] = lawnPoint(side, 0, PLOT_INSET);
       const alongX = side % 2 === 0;
-      const halfAlong = 1.38;
+      // The pavement ends just past the street's outer plots.
+      const halfAlong =
+        Math.max(
+          ...plots
+            .filter((plot) => plot.side === side)
+            .map((plot) => Math.abs(plot.position[alongX ? 0 : 1])),
+        ) +
+        PLOT_WIDTH / 2 +
+        0.09;
       const halfDepth = PLOT_DEPTH / 2 + 0.07;
       rounded(
         x,
@@ -1142,18 +1124,6 @@ export function lawnTexture(boardRule: BoardRule = "country") {
     context.fillRect(0.035, -0.07, 0.025, 0.14);
     context.fillRect(-0.06, -0.0125, 0.12, 0.025);
     context.restore();
-    // Flower beds at the inner corners of the plot streets.
-    const flowers = ["#f2a5b8", "#ffd166", "#fffaf0", "#f59f7a"];
-    for (let corner = 0; corner < 4; corner++)
-      for (const across of [-1, 1])
-        for (let petal = 0; petal < 7; petal++) {
-          const [x, z] = avenuePoint(
-            corner,
-            1.78 + (petal % 3) * 0.05,
-            across * (0.24 + Math.floor(petal / 3) * 0.045),
-          );
-          disc(x, z, 0.022, flowers[(petal + corner) % flowers.length]);
-        }
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.strokeStyle = "#5f8f3a40";
     context.lineWidth = 14;

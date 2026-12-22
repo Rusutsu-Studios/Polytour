@@ -1,0 +1,130 @@
+import * as THREE from "three";
+import { describe, expect, it } from "vitest";
+import type { Seat } from "../../shared/engine/index.js";
+import {
+  BUILDING_BAND,
+  buildingBandZ,
+  LOT_DEPTH,
+  LOT_WIDTH,
+} from "./board-layout.js";
+import type { Model } from "./ModelBatch.js";
+import {
+  crownGeometry,
+  HEAD_TOP,
+  hatParts,
+  lotModels,
+  pawnGeometry,
+  TOWN_LEVELS,
+  townModels,
+} from "./models.js";
+import { PLOT_DEPTH, PLOT_WIDTH, TOWN_MAX_HEIGHT } from "./town-layout.js";
+
+const SEATS: readonly Seat[] = [0, 1, 2, 3];
+/** The camera framing reserves this height above every ordinary lot. */
+const LOT_ENVELOPE = 0.8;
+
+function bounds({ body, trim }: Model) {
+  const box = new THREE.Box3();
+  for (const geometry of [body, trim]) {
+    geometry.computeBoundingBox();
+    if (geometry.boundingBox) box.union(geometry.boundingBox);
+  }
+  return box;
+}
+
+function triangles(geometry: THREE.BufferGeometry) {
+  return geometry.getAttribute("position").count / 3;
+}
+
+describe("board models", () => {
+  it("keeps every lot building on its plot, below the framed height", () => {
+    for (const [kind, model] of Object.entries(lotModels())) {
+      const box = bounds(model);
+      const reach = Math.max(-box.min.x, box.max.x);
+      // The hut stands beside its parasol; two and three houses share a lot.
+      const spot = kind === "hut" ? 0.2 : kind === "house" ? 0.3 : 0;
+      expect(reach + spot, kind).toBeLessThan(LOT_WIDTH / 2);
+      const depth = Math.max(-box.min.z, box.max.z);
+      expect(depth, kind).toBeLessThanOrEqual(BUILDING_BAND / 2);
+      expect(Math.abs(buildingBandZ(1)) + depth, kind).toBeLessThanOrEqual(
+        LOT_DEPTH / 2,
+      );
+      expect(box.min.y, kind).toBeCloseTo(0, 5);
+      expect(box.max.y, kind).toBeLessThan(LOT_ENVELOPE);
+    }
+  });
+
+  it("keeps every town building inside the envelope the layout tests project", () => {
+    const models = townModels();
+    for (const [kind, model] of Object.entries(models)) {
+      const box = bounds(model);
+      expect(Math.max(-box.min.x, box.max.x), kind).toBeLessThanOrEqual(
+        PLOT_WIDTH / 2 + 0.02,
+      );
+      expect(Math.max(-box.min.z, box.max.z), kind).toBeLessThanOrEqual(
+        PLOT_DEPTH / 2 + 0.02,
+      );
+      expect(box.min.y, kind).toBeGreaterThanOrEqual(-1e-6);
+      expect(box.max.y, kind).toBeLessThanOrEqual(TOWN_MAX_HEIGHT);
+    }
+    // Each level stands taller than the one before it, from the first house.
+    const heights = TOWN_LEVELS.slice(1).map(
+      (kind) => bounds(models[kind]).max.y,
+    );
+    for (let level = 1; level < heights.length; level++)
+      expect(heights[level]).toBeGreaterThan(heights[level - 1]);
+  });
+
+  it("covers the whole top of every pawn's head with its hat", () => {
+    const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const ray = new THREE.Raycaster();
+    const down = new THREE.Vector3(0, -1, 0);
+    for (const seat of SEATS) {
+      const hat = new THREE.Group();
+      for (const { geometry, position, rotation } of hatParts(seat, "#fff")) {
+        const mesh = new THREE.Mesh(geometry, material);
+        if (position) mesh.position.set(...position);
+        if (rotation) mesh.rotation.set(...rotation);
+        hat.add(mesh);
+      }
+      hat.updateMatrixWorld(true);
+      for (let step = 0; step < 24; step++)
+        for (const radius of [0, 0.05, 0.09, 0.12]) {
+          const angle = (step / 24) * Math.PI * 2 + 0.01;
+          const x = Math.cos(angle) * radius;
+          const z = Math.sin(angle) * radius;
+          ray.set(new THREE.Vector3(x, 2, z), down);
+          const [hit] = ray.intersectObject(hat);
+          const head = HEAD_TOP - 0.155 + Math.sqrt(0.155 ** 2 - radius ** 2);
+          expect(
+            hit?.point.y ?? 0,
+            `seat ${seat} at ${radius}`,
+          ).toBeGreaterThan(head);
+        }
+    }
+  });
+
+  it("draws each pawn as one light mesh standing on its base", () => {
+    for (const seat of SEATS) {
+      const pawn = pawnGeometry(seat, "#be3d24");
+      pawn.computeBoundingBox();
+      expect(pawn.boundingBox?.min.y).toBeCloseTo(-0.03, 5);
+      expect(pawn.boundingBox?.max.y).toBeLessThan(0.85);
+      expect(pawn.getAttribute("color")).toBeDefined();
+      expect(triangles(pawn)).toBeLessThan(2100);
+    }
+  });
+
+  it("keeps tree crowns inside the radius the layout reserves", () => {
+    const crown = crownGeometry();
+    const position = crown.getAttribute("position");
+    for (let vertex = 0; vertex < position.count; vertex++)
+      expect(
+        Math.max(
+          Math.abs(position.getX(vertex)),
+          Math.abs(position.getZ(vertex)),
+        ),
+      ).toBeLessThanOrEqual(1);
+    expect(triangles(crown)).toBeLessThanOrEqual(240);
+  });
+});

@@ -106,10 +106,29 @@ correctly. Instrumented successful draws had matching CPU/GPU instance colors
 and the expected lighting. The intermittent software-rendering issue remains
 unexplained; no speculative renderer workaround was added.
 
+## Baked models - 22 December 2026
+
+The pawns, buildings, island and town rides are now baked into vertex-coloured
+geometries. The same developed four-player board at 1440 x 900, DPR 1, High graphics,
+with the shadow pass included, compared with `05dfdde`:
+
+| | Before | After |
+| --- | ---: | ---: |
+| Draw calls | 294 | 175 |
+| Submitted triangles | 56,738 | 81,128 |
+| Median frame, SwiftShader | 87.7 ms | 88.1 ms |
+
+Frames were rendered back to back with a pixel readback, alternating both versions in
+fresh pages over five rounds. An earlier build of this change was about 10% slower than
+before in software. Removing a second lamp was not enough; fewer triangles and lot
+buildings that only cast shadows, as before, then brought it back level. These last two
+were changed together, so their separate shares are unknown. With the D3D11 GPU of the same desktop PC both versions took about 2-3 ms,
+too short to rank them. No older or integrated GPU was measured.
+
 ## Further work worth considering
 
 Test High and Low on a physical older integrated-GPU PC with an ordinary roll
 and a developed board. Record frame times and hardware/browser versions. A smaller
 standard shadow map is a possible later compromise, but its default visual quality
-has not been changed. Pawn mesh merging, texture atlases, automatic quality tiers
-and a new renderer are not justified by this review.
+has not been changed. Texture atlases, automatic quality tiers and a new renderer
+are not justified by this review.
