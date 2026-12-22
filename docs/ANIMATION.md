@@ -144,10 +144,33 @@ after another with an overshoot; during that rise the instanced town draws the
 next state for that one tile, and every other tile stays on `viewState`. The Director
 owns the GSAP timeline; state recovery, reset and reduced motion cancel it and
 hide its effects. A generation guard prevents a cancelled older handler from
-hiding a newly started construction effect. Building bases, cornices and entrances are
-instanced; hotels and terraced landmarks stay visually distinct. These are the
-implemented construction accents, not the full sound/particle specification in
-the signature-moment table above.
+hiding a newly started construction effect. These are the implemented construction
+accents, not the full sound/particle specification in the signature-moment table above.
+
+## Current models
+
+`client/scene/models.ts` builds every toy from a few coloured parts, and
+`client/scene/bake.ts` merges them into one vertex-coloured geometry, so a whole
+pawn, palm island or ride costs one draw call. `client/scene/ModelBatch.tsx`
+instances the buildings of the lots and of the town: each kind has a body in its own
+colours and a trim (roof, awning, flag) multiplied by the owner's colour, drawn
+only while that kind stands on the board.
+
+- **Levels:** a waving flag on a round stone for bare land, one to three gabled
+  houses, then a grand hotel with two wings, an awning and a golden finial.
+  Saved rooms keep their stepped landmark under a golden spire. A bought beach
+  gets a hut under the owner's colour beside its parasol.
+- **All sides:** every building has windows on four sides because the player can turn
+  the board. The front door faces the default camera.
+- **Pawns:** one figurine per seat with its own hat. The hat always covers the
+  top of the head and leaves the face open to the camera. `ui/PawnPortrait.tsx` draws
+  the same four hats as inline SVG for the HUD, the lobby and the end screen: change
+  a hat in both places.
+- **Limits:** `models.test.ts` keeps each model on its plot and under the height that
+  the framing and the town's visibility tests assume, and bounds triangle counts.
+  Small details use few segments: software rendering pays for every triangle.
+- **Light:** the hemisphere light leans to the right, so walls away from the sun
+  stay warm without the per-pixel cost of a second lamp.
 
 ## Current town in the center
 
@@ -155,7 +178,9 @@ the signature-moment table above.
 `client/scene/Downtown.tsx` draws it. Each city and resort has one plot in the
 street facing its side, in play order. The plot mirrors `viewState`: an empty
 outline while unsold, then the lot's level under the owner's color (a pool and parasol
-for a resort). Plots, facades, roofs, windows and trees are instanced.
+for a resort). Buildings stand on a pale slab, so the printed country outline is
+the only coloured edge around a plot. Buildings and trees are instanced. The two near
+streets have no trees in front of them, so what is built there stays visible.
 
 - **Construction:** the property handler that raises a lot's buildings also
   replays the town plot when its owner or level changes, with the same growth
@@ -172,8 +197,9 @@ for a resort). Plots, facades, roofs, windows and trees are instanced.
   tallest building (0.68) stays under a die's top face. `town-layout.test.ts`
   projects every envelope through the camera against pawn spots, lot prints,
   the board road and the dice, and checks plots, trees and roads never overlap.
-- **Cost:** about 56 more draw calls per frame including the shadow pass
-  (295 against 239, measured with a WebGL hook in software rendering). Ambient
+- **Cost:** a developed four-player board takes 172 draw calls including the shadow
+  pass, against 294 before its models were baked (see
+  [PERFORMANCE.md](PERFORMANCE.md#baked-models---22-december-2026)). Ambient
   life keeps the match canvas rendering at 30 fps between game animations
   instead of idling; Low graphics, reduced motion and lobby previews stay fully on demand.
 
@@ -183,7 +209,8 @@ The dice take the roller's color, shake briefly on the roller's side of the
 board, then fly high across the town, tumbling, and bounce to the server's values
 on the central plaza. A small scoreboard then pops up with their total (gold for a
 double) and holds long enough to read before the pawn sets off. The shake, throw
-and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s and
+and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s,
+stretching in the air and squashing on landing within that hop, and
 bounce on the last; a corner they only pass counts as a hop but is turned on the
 road, never climbed. World Tour and card moves walk the same clockwise road, past
 Start when their route crosses it; a move longer than twelve tiles hops faster and
@@ -238,8 +265,9 @@ Reduced motion keeps a
 static card and its instructions. Card art and prompts are documented in
 [CARD_ART.md](CARD_ART.md).
 
-Four capped banknote reserves and coin piles sit just outside the track. Repeated
-note faces, straps and coin details are instanced. Salary, rent, transfers,
+Four capped banknote reserves and coin piles sit just outside the track. Bundles
+of printed notes, their straps in the owner's colour and star-stamped coins are three
+instanced meshes; the HUD's coin icon carries the same star. Salary, rent, transfers,
 purchases, building, buyouts and sales animate a pooled bundle along the actual
 payer/recipient path, using the existing 200 ms money or 450 ms property budget.
 Cancelled timelines cannot hide a later effect. Static reserves follow view

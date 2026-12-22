@@ -186,8 +186,9 @@ export const TOWN_TREES: readonly TownTree[] = [
       [-1, 1].map((left) => tree(avenuePoint(corner, distance, left * 0.32))),
     ),
   ),
-  // Park strips between each street of plots and the board road.
-  ...[0, 1, 2, 3].flatMap((side) =>
+  // Park strips behind the two far streets. On the near sides the same strip
+  // lies in front of the plots, so it stays clear and shows what is built.
+  ...[1, 2].flatMap((side) =>
     [-0.92, -0.48, 0.48, 0.92].map((along) =>
       tree(lawnPoint(side, along, 0.4)),
     ),

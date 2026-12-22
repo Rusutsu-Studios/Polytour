@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { useState } from "react";
 import type { Seat } from "../../shared/engine/index.js";
 import { PLAYER_COLORS } from "./board-display.js";
+import PawnPortrait from "./PawnPortrait.js";
 import "./PlayerAvatar.css";
 
 /** Cosmetic appearance is independent of the player's seat and room role. */
@@ -35,13 +36,7 @@ export default function PlayerAvatar({
           onError={() => setFailedPortrait(portrait)}
         />
       ) : (
-        <>
-          <i className="avatar-head">
-            <i className="avatar-cap" />
-            <i className="avatar-eyes" />
-          </i>
-          <i className="avatar-body" />
-        </>
+        <PawnPortrait seat={seat} />
       )}
     </div>
   );

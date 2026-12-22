@@ -240,3 +240,10 @@ export function screenPoint(x: number, y: number, z: number): Vec2 {
   const uz = rx * forward[1];
   return [x * rx + z * rz, x * ux + y * uy + z * uz];
 }
+
+/** A five-pointed star of radius 1, pointing up: the stamp of notes and coins. */
+export const STAR: readonly Vec2[] = Array.from({ length: 10 }, (_, point) => {
+  const radius = point % 2 ? 0.46 : 1;
+  const angle = (point * Math.PI) / 5;
+  return [Math.sin(angle) * radius, Math.cos(angle) * radius];
+});
