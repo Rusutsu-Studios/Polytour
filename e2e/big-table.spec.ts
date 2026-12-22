@@ -336,6 +336,77 @@ test("the championship and all eight players stay in view on every desktop", asy
   );
 });
 
+test("the player in turn and your own card stand out among eight", async ({
+  page,
+}) => {
+  const table = await tableOfEight(page, (state) => owning(state, 6));
+  const card = (seat: number) =>
+    page.locator(`.player-card[data-seat="${seat}"]`);
+  const label = page.locator(".player-turn");
+  await expect(card(0)).toHaveAttribute("data-own", "true");
+  await expect(page.locator(".player-card[data-own]")).toHaveCount(1);
+  await expect(label).toHaveText("À vous");
+  await expect(
+    card(6).getByRole("img", { name: "2 propriétés" }),
+  ).toBeVisible();
+  await expect(card(0).getByRole("img", { name: "0 propriété" })).toBeVisible();
+
+  // Every seat plays once, so every card is checked in its larger form.
+  for (const seat of SEATS) {
+    if (seat > 0)
+      table.events([
+        { type: "DecisionClosed" },
+        {
+          type: "TurnAdvanced",
+          activeSeat: seat,
+          round: 1,
+          roundSeatsRemaining: SEATS.filter((other) => other >= seat),
+        },
+        {
+          type: "DecisionOpened",
+          pending: { kind: "roll", seat, deadline: Date.now() + 60_000 },
+        },
+      ]);
+    await expect(card(seat)).toHaveClass(/\bactive\b/);
+    await expect(page.locator(".player-card.active")).toHaveCount(1);
+    await expect(label).toHaveCount(1);
+    if (seat > 0) await expect(label).toHaveText("Lance les dés");
+    // The smallest window is the tightest; seat 1 sits next to the logo.
+    for (const size of seat === 1 ? DESKTOP_SIZES : DESKTOP_SIZES.slice(0, 1)) {
+      await page.setViewportSize(size);
+      await expectClearTable(page, 8);
+      const { active, others, turn, middle } = await page.evaluate(() => {
+        const box = (element: Element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect();
+          return { left, right, top, bottom };
+        };
+        const all = (selector: string) =>
+          [...document.querySelectorAll(selector)].map(box);
+        return {
+          active: all(".player-card.active")[0],
+          others: all(".player-card:not(.active)"),
+          turn: all(".player-turn")[0],
+          middle: all(".championship-chip, .match-clock, .brand, .game-tools"),
+        };
+      });
+      expect(middle.length).toBeGreaterThanOrEqual(4);
+      const width = active.right - active.left;
+      for (const other of others)
+        expect(width).toBeGreaterThan((other.right - other.left) * 1.05);
+      expect(turn.left).toBeGreaterThanOrEqual(0);
+      expect(turn.right).toBeLessThanOrEqual(size.width);
+      expect(turn.bottom).toBeLessThanOrEqual(size.height);
+      for (const other of [...others, ...middle])
+        expect(
+          turn.right <= other.left ||
+            other.right <= turn.left ||
+            turn.bottom <= other.top ||
+            other.bottom <= turn.top,
+        ).toBe(true);
+    }
+  }
+});
+
 test("everyone follows a sale, then sees who goes bankrupt", async ({
   page,
 }) => {
