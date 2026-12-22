@@ -10,6 +10,26 @@ export async function boardScreenPoint(
     "data-scene-ready",
     "true",
   );
+  // The canvas and its camera follow a viewport change a little later, much
+  // later on a slow renderer. A point taken before that misses its target.
+  let point = { x: 0, y: 0 };
+  await expect
+    .poll(
+      async () => {
+        const { settled, ...projected } = await projectBoardPoint(page, world);
+        point = projected;
+        return settled;
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(true);
+  return point;
+}
+
+function projectBoardPoint(
+  page: Page,
+  world: { x: number; y: number; z: number },
+) {
   return page.evaluate(async (position) => {
     const modulePath = performance
       .getEntriesByType("resource")
@@ -22,8 +42,11 @@ export async function boardScreenPoint(
       ".canvas-layer canvas",
     );
     const scene = canvas && _roots.get(canvas)?.store.getState();
-    if (!canvas || !scene) throw new Error("Expected the mounted board");
-    const spot = scene.camera.position
+    const layer = canvas?.closest(".canvas-layer")?.getBoundingClientRect();
+    if (!canvas || !scene || !layer)
+      throw new Error("Expected the mounted board");
+    const { camera, size } = scene;
+    const spot = camera.position
       .clone()
       .set(position.x, position.y, position.z);
     const view = scene.scene.getObjectByName("board-user-view");
@@ -31,9 +54,16 @@ export async function boardScreenPoint(
       view.updateWorldMatrix(true, false);
       spot.applyMatrix4(view.matrixWorld);
     }
-    spot.project(scene.camera);
+    spot.project(camera);
     const rect = canvas.getBoundingClientRect();
     return {
+      settled:
+        Math.abs(size.width - layer.width) < 1 &&
+        Math.abs(size.height - layer.height) < 1 &&
+        // R3F first gives the camera a plain pixel frustum; then the board
+        // frames itself.
+        "right" in camera &&
+        camera.right !== size.width / 2,
       x: rect.x + ((spot.x + 1) * rect.width) / 2,
       y: rect.y + ((1 - spot.y) * rect.height) / 2,
     };
