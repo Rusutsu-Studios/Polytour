@@ -222,7 +222,7 @@
   outline-offset: 3px;
 }
 
-.pause-dialog-header button:focus-visible {
+.pause-dialog .pause-dialog-header button:focus-visible {
   outline-color: #fffaf0;
 }
 

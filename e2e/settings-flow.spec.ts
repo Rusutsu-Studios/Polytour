@@ -150,6 +150,10 @@ test("settings rows keep their ink, show keyboard focus and say when the view is
   // The sheet clips what leaves the page, so the ring is drawn inside it.
   await expect(panel).toHaveCSS("outline-style", "solid");
   await expect(panel).toHaveCSS("outline-offset", "-5px");
+  // Ivory, not ink: the header buttons sit on the blue ribbon.
+  const close = dialog.getByRole("button", { name: "Fermer les réglages" });
+  await close.focus();
+  await expect(close).toHaveCSS("outline-color", "rgb(255, 250, 240)");
   await dialog.getByRole("tab", { name: "Accessibilité", exact: true }).click();
   const streamer = dialog.getByRole("button", {
     name: "Mode streamer",
