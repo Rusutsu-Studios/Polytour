@@ -332,7 +332,7 @@ WebSocket hijacking on top of `SameSite=Lax`.
 ```mermaid
 stateDiagram-v2
   [*] --> Lobby: init() from POST /api/rooms or the Matchmaker
-  Lobby --> Playing: host starts (2–4 seats filled by players or host-added bots)
+  Lobby --> Playing: host starts (2–8 seats filled by players or host-added bots)
   Playing --> Playing: intents → engine → events
   Playing --> Finished: win condition or round limit
   Finished --> Archived: results → D1, log → R2

@@ -32,7 +32,7 @@ debug socket has been removed; `/api/health` remains.
   `Cache-Control: no-store`; edge denials use 60 seconds, durable denials wait for
   refill or UTC-day reset. Gate failures use the HTTP 503 error path below.
 - `POST /api/rooms/:code/join {name}` returns 200 and another capability. An open
-  lobby seats the newcomer in the first bot's place, otherwise in the first empty
+  lobby seats the newcomer in the first empty place, otherwise in the first bot's
   place. A locked room, a match in progress (or finished) puts them in the waiting
   list instead and returns `seat: null`. `room-full` (409) means people already hold
   every place of a lobby, or eight people already wait. During a match people can

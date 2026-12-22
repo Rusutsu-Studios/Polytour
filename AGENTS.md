@@ -44,6 +44,8 @@ a stylized 3D board with juicy, choreographed animations.
 > From version 15 a room has eight places; rooms through version 14 keep the four
 > they were created with. Clockwise order follows `TABLE_ORDER` in
 > [src/shared/board/seats.ts](src/shared/board/seats.ts), and pawns are cosmetic.
+> A new lobby holds only its creator: bots are added one by one. During a match the
+> leader can give a bot's place, or the place of a player who is gone, to someone else.
 > Two houses
 > before a first completed lap, three after; the Hotel follows on a later
 > visit to a three-house city. Direct
