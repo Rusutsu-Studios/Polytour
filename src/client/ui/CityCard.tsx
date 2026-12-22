@@ -512,21 +512,19 @@ function SpaceRule({ state, index }: { state: PublicState; index: number }) {
   const text = (() => {
     switch (getBoard(state.config)[index].kind) {
       case "start":
-        return state.config.startLandingBonus === true
-          ? `${t(
+        if (state.config.startLandingBonus !== true)
+          return t(
+            `Recevez ${money(state.config.startSalary)} en passant par le départ.`,
+            `Receive ${money(state.config.startSalary)} when passing Start.`,
+          );
+        return state.config.startExtraRoll === true
+          ? t(
+              `Recevez ${money(state.config.startSalary)} en passant par le départ. Si vous vous y arrêtez, recevez ${money(startLandingSalary(state.config.startSalary))} et rejouez.`,
+              `Receive ${money(state.config.startSalary)} when passing Start. Land on it to receive ${money(startLandingSalary(state.config.startSalary))} and roll again.`,
+            )
+          : t(
               `Recevez ${money(state.config.startSalary)} en passant par le départ, et ${money(startLandingSalary(state.config.startSalary))} en vous y arrêtant.`,
               `Receive ${money(state.config.startSalary)} when passing Start, and ${money(startLandingSalary(state.config.startSalary))} for landing on it.`,
-            )}${
-              state.config.startExtraRoll === true
-                ? t(
-                    " Si vous vous y arrêtez, vous rejouez aussi.",
-                    " Landing on it also lets you roll again.",
-                  )
-                : ""
-            }`
-          : t(
-              `Recevez ${money(state.config.startSalary)} en passant par le départ.`,
-              `Receive ${money(state.config.startSalary)} when passing Start.`,
             );
       case "island":
         return state.config.escapeCard === true
