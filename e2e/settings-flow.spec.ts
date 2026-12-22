@@ -20,6 +20,10 @@ test("the shared personal panel fits desktop sizes and supports tab keys", async
   await expect(accessibility).toHaveAttribute("aria-selected", "true");
   await accessibility.press("Home");
   await expect(video).toBeFocused();
+  await video.press("ArrowDown");
+  await expect(accessibility).toBeFocused();
+  await accessibility.press("ArrowUp");
+  await expect(video).toBeFocused();
   for (const viewport of DESKTOP_SIZES.slice(0, 3)) {
     await page.setViewportSize(viewport);
     for (const [name, tab] of [
@@ -125,6 +129,56 @@ test("legacy preferences migrate intact and shared settings update another open 
     page.getByRole("radio", { name: "Potato PC", exact: true }),
   ).toBeChecked();
   await otherTab.close();
+});
+
+test("the settings sheet keeps its size and every category fits its entry", async ({
+  page,
+}) => {
+  await page.goto("/?debug");
+  await page.getByLabel("Votre nom de joueur").fill("Alice");
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  const dialog = page.locator(".pause-dialog");
+  for (const viewport of DESKTOP_SIZES) {
+    await page.setViewportSize(viewport);
+    await page.locator(".settings-trigger").click();
+    for (const [locale, names] of [
+      ["en", ["Rules", "Video", "Accessibility", "Debug"]],
+      ["fr", ["Règles", "Vidéo", "Accessibilité", "Débogage"]],
+    ] as const) {
+      await dialog.locator(".settings-language select").selectOption(locale);
+      await expect(dialog.getByRole("tab")).toHaveText([...names]);
+      const boxes = [];
+      for (const name of names) {
+        await dialog.getByRole("tab", { name, exact: true }).click();
+        boxes.push(await dialog.boundingBox());
+        const layout = await dialog.evaluate((element) => {
+          const panel = element.querySelector(".settings-panel:not([hidden])");
+          if (!panel) throw new Error("Expected the selected page");
+          return {
+            sideways: panel.scrollWidth - panel.clientWidth,
+            spilled: [...element.querySelectorAll("[role=tab] span")].filter(
+              (label) => {
+                const text = label.getBoundingClientRect();
+                const entry = label.parentElement?.getBoundingClientRect();
+                return !entry || text.right > entry.right - 8;
+              },
+            ).length,
+          };
+        });
+        expect(layout).toEqual({ sideways: 0, spilled: 0 });
+      }
+      for (const box of boxes) expect(box).toEqual(boxes[0]);
+    }
+    // The video page needs no scrolling on any supported desktop.
+    await dialog.getByRole("tab", { name: "Vidéo", exact: true }).click();
+    expect(
+      await dialog
+        .locator(".settings-panel:not([hidden])")
+        .evaluate((panel) => panel.scrollHeight - panel.clientHeight),
+    ).toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
 });
 
 test("Potato PC reduces motion by default and no graphics choice changes the saved answer", async ({
@@ -285,11 +339,7 @@ test("production exposes Debug and network diagnostics only with the debug flag"
   await page.goto("/");
   await expect(page.locator(".lobby-network")).toHaveCount(0);
   await page.locator(".personal-settings-trigger").click();
-  await expect(page.getByRole("tab")).toHaveText([
-    "Vidéo",
-    "Accessibilité",
-    "Audio",
-  ]);
+  await expect(page.getByRole("tab")).toHaveText(["Vidéo", "Accessibilité"]);
   await expect(page.locator(".pause-debug")).toHaveCount(0);
   expect(probes).toBe(0);
   await page.goto("/?debug");

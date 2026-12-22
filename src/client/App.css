@@ -395,7 +395,7 @@
 ),
 .decision-popup,
 .chance-dialog,
-.settings-dialog,
+.pause-dialog,
 .help-dialog,
 .city-card-dialog {
   zoom: var(--ui-zoom);

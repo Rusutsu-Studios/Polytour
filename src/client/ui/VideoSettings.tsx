@@ -1,0 +1,209 @@
+import { useEffect, useId, useState } from "react";
+import { BOARD_ZOOM, clampBoardZoom } from "../board-view.js";
+import { useLocale } from "../i18n.js";
+import { updateSettings, useSettings } from "../settings/store.js";
+import ActionButton from "./ActionButton.js";
+import Icon from "./Icon.js";
+import SegmentedSetting from "./SegmentedSetting.js";
+
+export type VideoSettingsProps = {
+  /** Recentres the 3D board; the control is disabled without it. */
+  onViewReset: () => void;
+  /** False while the flat fallback board is on screen. */
+  zoomAvailable: boolean;
+};
+
+function useFullscreen() {
+  const [active, setActive] = useState(Boolean(document.fullscreenElement));
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const changed = () => setActive(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
+  async function toggle() {
+    setFailed(false);
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      setFailed(true);
+    }
+  }
+  return { active, failed, supported: document.fullscreenEnabled, toggle };
+}
+
+export default function VideoSettings({
+  onViewReset,
+  zoomAvailable,
+}: VideoSettingsProps) {
+  const { t } = useLocale();
+  const { graphics, boardZoom, boardViewLocked } = useSettings();
+  const fullscreen = useFullscreen();
+  const id = useId();
+  const zoomDisabled = !zoomAvailable || boardViewLocked;
+  const zoomDisabledReason = !zoomAvailable
+    ? t(
+        "Le zoom est disponible sur le plateau 3D.",
+        "Zoom is available on the 3D board.",
+      )
+    : t(
+        "Déverrouillez la vue du plateau pour ajuster le zoom.",
+        "Unlock the board view to adjust zoom.",
+      );
+  const setZoom = (value: number) =>
+    updateSettings({ boardZoom: clampBoardZoom(value) });
+  const shortcuts = [
+    [t("Glisser", "Drag"), t("Tourner et incliner", "Turn and tilt")],
+    [t("Maj + glisser", "Shift + drag"), t("Déplacer", "Move")],
+    [t("Molette ou + / -", "Wheel or + / -"), t("Zoomer", "Zoom")],
+    ["0", t("Vue par défaut", "Default view")],
+  ] as const;
+
+  return (
+    <>
+      <SegmentedSetting
+        className="graphics-quality"
+        label={t("Graphismes", "Graphics")}
+        options={[
+          { value: "potato", label: "Potato PC" },
+          { value: "low", label: t("Faible", "Low") },
+          { value: "high", label: t("Élevé", "High") },
+        ]}
+        value={graphics}
+        onChange={(value) => updateSettings({ graphics: value })}
+      />
+      <div className="settings-row">
+        <span id={`${id}-zoom-label`}>
+          {t("Zoom du plateau", "Board zoom")}
+        </span>
+        <fieldset
+          className="settings-zoom"
+          aria-labelledby={`${id}-zoom-label`}
+        >
+          <ActionButton
+            type="button"
+            aria-label={t("Dézoomer le plateau", "Zoom out")}
+            disabled={zoomDisabled || boardZoom <= BOARD_ZOOM.min}
+            disabledReason={
+              zoomDisabled
+                ? zoomDisabledReason
+                : t(
+                    "Le plateau est déjà dézoomé au maximum.",
+                    "The board is already zoomed out as far as possible.",
+                  )
+            }
+            onClick={() => setZoom(boardZoom - BOARD_ZOOM.step)}
+          >
+            -
+          </ActionButton>
+          <input
+            type="range"
+            min={BOARD_ZOOM.min}
+            max={BOARD_ZOOM.max}
+            step={BOARD_ZOOM.step}
+            value={boardZoom}
+            disabled={zoomDisabled}
+            aria-labelledby={`${id}-zoom-label`}
+            aria-describedby={`${id}-view-help`}
+            aria-valuetext={`${Math.round(boardZoom * 100)} %`}
+            onChange={(event) => setZoom(Number(event.target.value))}
+          />
+          <ActionButton
+            type="button"
+            aria-label={t("Zoomer le plateau", "Zoom in")}
+            disabled={zoomDisabled || boardZoom >= BOARD_ZOOM.max}
+            disabledReason={
+              zoomDisabled
+                ? zoomDisabledReason
+                : t(
+                    "Le plateau est déjà zoomé au maximum.",
+                    "The board is already zoomed in as far as possible.",
+                  )
+            }
+            onClick={() => setZoom(boardZoom + BOARD_ZOOM.step)}
+          >
+            +
+          </ActionButton>
+          <output aria-labelledby={`${id}-zoom-label`}>
+            {Math.round(boardZoom * 100)} %
+          </output>
+        </fieldset>
+      </div>
+      <label className="settings-row settings-switch-row">
+        {t("Verrouiller la vue du plateau", "Lock board view")}
+        <input
+          type="checkbox"
+          className="settings-switch"
+          checked={boardViewLocked}
+          onChange={(event) =>
+            updateSettings({ boardViewLocked: event.target.checked })
+          }
+        />
+      </label>
+      <div className="settings-actions">
+        <ActionButton
+          type="button"
+          className="pause-action pause-secondary"
+          disabled={!zoomAvailable}
+          disabledReason={t(
+            "Le recentrage est disponible sur le plateau 3D.",
+            "Reset view is available on the 3D board.",
+          )}
+          onClick={onViewReset}
+        >
+          <Icon name="reset" size={18} />
+          {t("Vue par défaut", "Default view")}
+        </ActionButton>
+        <ActionButton
+          type="button"
+          className="pause-action pause-secondary"
+          aria-pressed={fullscreen.active}
+          disabled={!fullscreen.supported}
+          disabledReason={t(
+            "Le plein écran est indisponible dans ce navigateur.",
+            "Fullscreen is unavailable in this browser.",
+          )}
+          onClick={() => void fullscreen.toggle()}
+        >
+          <Icon name="fullscreen" size={18} />
+          {fullscreen.active
+            ? t("Quitter le plein écran", "Exit fullscreen")
+            : t("Plein écran", "Fullscreen")}
+        </ActionButton>
+      </div>
+      {fullscreen.failed && (
+        <p className="pause-error" role="status">
+          {t(
+            "Le navigateur n’a pas pu changer le mode plein écran. Réessayez.",
+            "The browser could not change fullscreen mode. Try again.",
+          )}
+        </p>
+      )}
+      <div className="settings-shortcuts" id={`${id}-view-help`}>
+        {zoomAvailable ? (
+          <>
+            <h3>
+              {t("Bouger la vue en partie", "Moving the view in a match")}
+            </h3>
+            <dl>
+              {shortcuts.map(([keys, action]) => (
+                <div key={keys}>
+                  <dt>{keys}</dt>
+                  <dd>{action}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        ) : (
+          <p>
+            {t(
+              "Le plateau simplifié ne permet pas de zoomer ni de déplacer la vue.",
+              "The flat board does not support zooming or moving the view.",
+            )}
+          </p>
+        )}
+      </div>
+    </>
+  );
+}

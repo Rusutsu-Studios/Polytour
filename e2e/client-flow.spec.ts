@@ -1655,7 +1655,13 @@ test("desktop room controls fit, create and join preserve the host settings", as
         .getByRole("group", { name: "Durée de partie" })
         .getByRole("radio", { name: "20 min", exact: true }),
     ).toBeDisabled();
+    await expect(second.locator(".pause-rules .field-note")).toHaveText(
+      "Le chef de salle choisit les règles de la partie.",
+    );
     await page.locator(".settings-trigger").click();
+    await expect(page.locator(".pause-rules .field-note")).toHaveText(
+      "Vos changements sont enregistrés à la fermeture.",
+    );
     await page
       .getByRole("spinbutton", { name: "Capital de départ : valeur exacte" })
       .fill("1250000");

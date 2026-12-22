@@ -592,6 +592,18 @@ test("each local human must accept, and a unanimous paused snapshot survives rel
     await host.page
       .getByRole("button", { name: "Réglages", exact: true })
       .click();
+    // The settings keep one line of the vote and a way back to it.
+    await expect(host.page.locator(".settings-vote")).toContainText(
+      /Pause demandée par Milo · 2\/3/,
+    );
+    await expect(host.page.locator(".pause-vote")).toHaveCount(0);
+    await host.page
+      .getByRole("button", { name: "Voir le vote", exact: true })
+      .click();
+    await expect(host.page.locator(".pause-vote")).toBeVisible();
+    await host.page
+      .getByRole("button", { name: "Réglages", exact: true })
+      .click();
     await host.page.keyboard.press("Escape");
     await expect(
       host.page.getByRole("button", { name: "Réglages", exact: true }),

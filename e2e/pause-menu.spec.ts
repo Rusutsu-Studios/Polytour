@@ -615,10 +615,10 @@ test("settings tabs stay local, keyboard navigation and desktop layouts remain u
       name: /Terminer l’animation|Passer l’animation/,
     }),
   ).toHaveCount(0);
-  await page.getByRole("tab", { name: "Audio", exact: true }).click();
-  const panel = page.getByRole("tabpanel");
-  await expect(panel).toContainText("Bientôt disponible");
-  await expect(panel.getByRole("slider")).toHaveCount(0);
+  // No page is offered before it has something to set.
+  await expect(
+    page.getByRole("tab", { name: "Audio", exact: true }),
+  ).toHaveCount(0);
   for (const viewport of DESKTOP_SIZES) {
     await page.setViewportSize(viewport);
     await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
@@ -737,7 +737,7 @@ test("Cloudflare HTTP ping refreshes every five seconds throughout a visible onl
   await completeProbe(page, () => page.clock.runFor(5000));
   await expect.poll(() => requests).toBe(initialRequests + 2);
   await expect(badge).toHaveText(/^FRA · \d+ ms$/);
-  await page.getByRole("tab", { name: "Audio", exact: true }).click();
+  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
   await completeProbe(page, () => page.clock.runFor(5000));
   await expect.poll(() => requests).toBe(initialRequests + 3);
   await expect(badge).toHaveText(/^FRA · \d+ ms$/);
@@ -808,7 +808,7 @@ test("Cloudflare HTTP ping refreshes every five seconds throughout a visible onl
         Number((element as HTMLElement).dataset.debugPingAborts ?? "0"),
       );
   const beforeClosing = await aborts();
-  await page.getByRole("tab", { name: "Audio", exact: true }).click();
+  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
   await page
     .getByRole("button", { name: "Revenir au plateau", exact: true })
     .click();
@@ -1035,7 +1035,7 @@ test("an abort-ignoring request cannot latch match polling or replace a newer en
     String(nextRequest + 2),
   );
   await expect(entry).toContainText("ZRH");
-  await page.getByRole("tab", { name: "Audio", exact: true }).click();
+  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
   const outsideDebug = pending.length;
   await page.clock.runFor(5000);
   await expect.poll(() => pending.length).toBe(outsideDebug + 1);
@@ -1359,7 +1359,7 @@ test("room diagnostics use the game socket only while Debug is visible and refre
   await freezeClock(page);
   await openSettings(page);
   await page.clock.runFor(10_000);
-  await page.getByRole("tab", { name: "Audio", exact: true }).click();
+  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
   await page.clock.runFor(10_000);
   expect(match.metadataRequests()).toBe(0);
   expect(match.pingRequests()).toBe(0);
