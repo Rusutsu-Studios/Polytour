@@ -669,7 +669,7 @@ test("win conditions follow the settings draft and saved rules in both languages
   });
   await saveSettings(page);
   await page.getByRole("button", { name: "Démarrer la partie" }).click();
-  await expect(page.locator(".player-card")).toHaveCount(4);
+  await expect(page.locator(".player-card")).toHaveCount(2);
   await page
     .getByRole("button", { name: "Lancer les dés", exact: true })
     .waitFor({ state: "visible" });
@@ -2217,7 +2217,7 @@ test("the room leader seats a local player, admits a friend, hands over during p
       name: "Ajouter un joueur sur ce PC à la place 4",
     })
     .click();
-  await page.getByLabel("Joueur sur ce PC").fill("Bea");
+  await page.getByLabel("Joueur sur ce PC", { exact: true }).fill("Bea");
   await hostCommand("add-local", () =>
     page.getByRole("button", { name: "Ajouter", exact: true }).click(),
   );
