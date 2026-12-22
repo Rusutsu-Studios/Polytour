@@ -34,8 +34,9 @@ debug socket has been removed; `/api/health` remains.
   lobby seats the newcomer in the first bot's place, otherwise in the first empty
   place. A locked room, a match in progress (or finished) puts them in the waiting
   list instead and returns `seat: null`. `room-full` (409) means people already hold
-  every place, or eight people already wait. Creation limits do not apply to
-  joining, reconnecting or moves.
+  every place of a lobby, or eight people already wait. During a match people can
+  wait even when every place is held: any player can go away and leave one.
+  Creation limits do not apply to joining, reconnecting or moves.
 - `POST /api/rooms/:code/leave`, authenticated with `Authorization: Bearer <token>`,
   returns 200 and `{ok:true}` after departure. In a lobby it releases the device's
   seat and local players, revokes its capability and closes all its sockets with
@@ -79,6 +80,10 @@ debug socket has been removed; `/api/health` remains.
   cannot be attributed to a new measurement. Socket replacement resets that FIFO.
   Old servers without the capability are never sent these new debug messages.
 - The room leader is `lobby.hostSeat`: the creator, until they hand the role on.
+  During a match, and on its results, a leader who is gone (see `absent` below)
+  loses the role to the first person clockwise who is there with their own device.
+  With nobody there it passes when somebody comes back. A former leader returns as
+  an ordinary player, and a waiting member never leads.
   Leader operations are `start {fillBots}`, `settings {config}`, `add-bot {seat}`,
   `remove-bot {seat}` (these four in the lobby only), `transfer-host {seat}`,
   `lock {locked}`, `admit {member}`, `deny {member}`, `replace-bot {member, seat}`,
@@ -94,24 +99,43 @@ debug socket has been removed; `/api/health` remains.
   number (colour and corner) in the match, so a smaller match can have gaps such
   as seats 0, 1 and 3. Settings are validated and freeze when the match starts.
 - `transfer-host` needs another person with their own device (`not-transferable`
-  for the leader's seat, a bot, an empty place or a local player). `lock` holds
+  for the leader's seat, a bot, an empty place, a local player or, during a match,
+  a player who is gone). `lock` holds
   newcomers as `approved: false` members; unlocking admits them all. `admit` seats
   an admitted member at once in a lobby (instead of a bot, else in an empty place,
   while they are connected); `deny` removes a member and closes their sockets with code 4003
-  (`Not admitted`), so their capability stops working. `replace-bot` hands a bot's
-  place to an admitted member: the engine emits `PlayerControlChanged {seat,
+  (`Not admitted`), so their capability stops working. `replace-bot` hands the
+  place of a bot, or of a player who is gone, to an admitted member: the engine emits `PlayerControlChanged {seat,
   control: "human", name}` and the seat keeps its money, cities, cards and turn.
-  If the bot was deciding, `DecisionOpened` gives the newcomer the whole decision
+  If that seat was deciding, `DecisionOpened` gives the newcomer the whole decision
   window. It is refused while dice or a pause vote are pending; an accepted pause
   allows it. `replace-bot-local` does the same for someone sharing the leader's
   screen, who becomes a local player.
 - `claim-seat {seat | null}` belongs to admitted waiting members during a match:
-  they ask for a live bot's place, change their mind or withdraw (`already-seated`,
-  `not-admitted`, `game-not-started`, `game-over`, `not-a-bot`). The request shows
+  they ask for the place of a live bot or of a player who is gone, change their mind
+  or withdraw (`already-seated`, `not-admitted`, `game-not-started`, `game-over`,
+  `not-a-bot`, `player-present`). The request shows
   as `lobby.waiting[n].wants`, survives a reload and grants nothing by itself: the
   leader answers with `replace-bot` or `decline-claim`. Filling a place clears every
-  request for it. A person who is away keeps their place even while the room plays
-  it, so only a permanent bot can be asked for.
+  request for it, and so does the return of the player it belongs to.
+- `lobby.seats[n].absent: true` marks a player of an active match who is gone; the
+  field is omitted otherwise. Only the room decides it, for a whole device: every
+  socket stayed closed through the 60-second grace, or the device is connected but
+  let its last two decisions run out without a sign of life. `lobby.seats[n].missed`
+  (on a device's own seat, omitted at zero) counts those decisions. Any message a
+  person causes is a sign of life, even a refused one; `sync`, `ping`, `debug-info`
+  and `consider {tile: null}` are not. `here`, with no other field and no answer, is
+  the sign for a click or key that sends nothing else. A sign of life or a
+  reconnection clears the count, the mark and the requests for those places.
+- `replace-bot` and `replace-bot-local` check this again at the moment of the change
+  and answer `player-present` when the player is there: a present player never loses
+  their place. Other people sharing the screen of a replaced device become server
+  bots in the same change (`PlayerControlChanged {control: "bot"}`); replacing a
+  local player alone changes only that seat. The former capability stops working:
+  open sockets close with code 4004 and the newcomer's name as the reason, and a
+  later connection is accepted, then closed the same way on its first message. (A
+  close sent along with the upgrade can be lost.) That person can join again with
+  the code like anybody else.
 - `choose-pawn {seat, pawn}` (lobby only) picks a cosmetic figurine for the sender's
   own seat or local players (`not-your-seat`). Bots give theirs up; another person's
   is refused with `pawn-taken`. `lobby.seats[n].pawn` is the resolved figurine,
@@ -133,7 +157,8 @@ debug socket has been removed; `/api/health` remains.
   disconnect and get their 60-second grace together with their device.
 - Protocol version 11 opens seats 4 to 7 and adds `claim-seat`, `decline-claim`,
   `replace-bot-local`, `choose-pawn`, `consider` / `considering`,
-  `lobby.waiting[n].wants` and `lobby.seats[n].pawn`; older clients reload.
+  `lobby.waiting[n].wants`, `lobby.seats[n].pawn`, `absent` and `missed`, the
+  `here` message and close code 4004; older clients reload.
 - Protocol version 10 adds the public `PurchaseUnaffordable {seat, tile,
   purchase: "buy" | "buyout", price}` event, which changes no state; older
   clients reload.
