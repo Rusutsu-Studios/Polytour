@@ -245,7 +245,8 @@ test.describe("low graphics", () => {
     await page
       .getByRole("button", { name: "Zoomer le plateau", exact: true })
       .click();
-    await expect(preview).toHaveAttribute("data-board-zoom", "1.2");
+    // The zoom is for the match: the menu always shows the whole board.
+    await expect(preview).toHaveAttribute("data-board-zoom", "1");
     await page.keyboard.press("Escape");
     await expect(page.locator(".pause-dialog")).toHaveCount(0);
     await expect(homeSettings).toBeFocused();
@@ -254,7 +255,7 @@ test.describe("low graphics", () => {
     });
     await page.reload();
     await expect(preview).toHaveAttribute("data-low-graphics", "true");
-    await expect(preview).toHaveAttribute("data-board-zoom", "1.2");
+    await expect(preview).toHaveAttribute("data-board-zoom", "1");
     await homeSettings.click();
     await expect(
       homeGraphics.getByRole("radio", { name: "Faible", exact: true }),

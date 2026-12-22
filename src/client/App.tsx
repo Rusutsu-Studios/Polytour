@@ -2155,11 +2155,7 @@ function App() {
     null,
   );
   const [copied, setCopied] = useState(false);
-  const {
-    boardZoom: zoom,
-    boardViewLocked: viewLocked,
-    graphics,
-  } = useSettings();
+  const { boardViewLocked: viewLocked, graphics } = useSettings();
   const [viewResetKey, setViewResetKey] = useState(0);
   const [previewZoomAvailable, setPreviewZoomAvailable] = useState(false);
   function resetBoardView() {
@@ -2492,7 +2488,6 @@ function App() {
                     selected={null}
                     onSelect={setSelected}
                     preview
-                    zoom={zoom}
                     viewResetKey={viewResetKey}
                     viewLocked={viewLocked}
                     onWebGlAvailableChange={setPreviewZoomAvailable}
@@ -2687,7 +2682,6 @@ function App() {
                   selected={null}
                   onSelect={setSelected}
                   preview
-                  zoom={zoom}
                   viewResetKey={viewResetKey}
                   viewLocked={viewLocked}
                   onWebGlAvailableChange={setPreviewZoomAvailable}
