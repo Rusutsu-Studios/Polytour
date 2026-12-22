@@ -82,6 +82,9 @@ flowchart LR
   `shared/board/timing.ts` budgets. The server includes those motion budgets in
   decision deadlines, including the chance card's reading hold, so a decision
   clock never runs during an animation. Continue and Escape can end the card early.
+- A presenter plays beside the scene. When everyone must read something *before* the
+  scene moves, its optional `announce` runs first and the event waits for it: the
+  notice of three doubles closes, then the pawn drops onto the Island.
 - **Bot pacing:** a bot acts only after the events that opened its decision have
   played at 1×, plus a short pause (`BOT_TIMING`: 0.7 s before a roll, 1.4 s
   before a choice). The engine's `botDecisionAt` derives that moment from the
@@ -127,7 +130,7 @@ flowchart LR
 | `BoughtOut` | Owner's flag tears away, buyer's color sweeps into the tile; "SOLD!" stamp; the old owner's corner HUD reacts. | 1.2 s |
 | `ChampionshipChanged` | The cup flies from the stadium (or its previous city) and lands on the host city: gold lot and frame, two searchlights and a floating cup badge (×2, ×3…) that stays. A top-bar chip names the city and its rent multiplier for the whole championship. | 1.6 s |
 | `CardDrawn` | Card flies out of the Chance deck, flips in 3D in front of the camera, holds for reading, then flies to its effect. | 1.4 s |
-| `SentToIsland` | Pawn launched in an arc onto the Island corner; waves ripple; pawn gets a small life-ring. | 1.0 s |
+| `SentToIsland` | Pawn launched in an arc onto the Island corner; waves ripple; pawn gets a small life-ring. After three doubles in a row, an illustrated notice for everyone gives the reason first, then the pawn leaves. | 1.0 s, after 4.0 s of reading for three doubles |
 | `MonopolyThreat` | Missing tiles pulse with a warning glow + a tense sting. | 1.0 s |
 | `PlayerBankrupt` | An illustrated notice for everyone names the player, the debt left unpaid and how many properties are free again; the corner HUD marks bankruptcy while preserving player identity. | 5.0 s |
 | `GameOver` | Winner's pawn and board remain visible; a compact standings overlay opens after the celebration. Expanded statistics are a separate optional view. | 4–6 s |

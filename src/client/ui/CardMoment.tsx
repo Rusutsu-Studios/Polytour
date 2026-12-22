@@ -18,17 +18,46 @@ import { money, PLAYER_COLORS } from "./board-display.js";
 import CardArt from "./CardArt.js";
 import { type CardDraw, describeCard } from "./chance-display.js";
 import Icon from "./Icon.js";
-import PurchaseNotice, { BankruptcyNotice } from "./Notice.js";
+import PurchaseNotice, { BankruptcyNotice, DoublesNotice } from "./Notice.js";
 import "./CardMoment.css";
 
 type TaxPayment = Extract<GameEvent, { type: "MoneyTransferred" }>;
 type Unaffordable = Extract<GameEvent, { type: "PurchaseUnaffordable" }>;
 type Bankruptcy = Extract<GameEvent, { type: "PlayerBankrupt" }>;
+type IslandTrip = Extract<GameEvent, { type: "SentToIsland" }>;
+type MomentEvent =
+  | CardDraw
+  | TaxPayment
+  | Unaffordable
+  | Bankruptcy
+  | IslandTrip;
 type Moment = {
-  event: CardDraw | TaxPayment | Unaffordable | Bankruptcy;
+  event: MomentEvent;
   context: AnimationContext;
   readingMs: number;
 };
+
+/**
+ * The engine reserves this reading time before the next decision. Catch-up
+ * never compresses a card below six seconds, nor the shorter notices at all.
+ */
+function readingTime(event: MomentEvent, playbackRate: number) {
+  switch (event.type) {
+    case "CardDrawn":
+      return Math.max(
+        DECISION_TIMING.taxAnimation,
+        DECISION_TIMING.cardAnimation / playbackRate,
+      );
+    case "PurchaseUnaffordable":
+      return DECISION_TIMING.noticeAnimation;
+    case "PlayerBankrupt":
+      return DECISION_TIMING.bankruptcyAnimation;
+    case "SentToIsland":
+      return DECISION_TIMING.tripleDoubleAnimation;
+    case "MoneyTransferred":
+      return DECISION_TIMING.taxAnimation;
+  }
+}
 
 /** One bounded reading moment in the Director queue, before the card's effects. */
 export default function CardMoment({
@@ -59,44 +88,35 @@ export default function CardMoment({
       done?.();
     };
     finish.current = complete;
+    const show = (event: MomentEvent, context: AnimationContext) => {
+      complete();
+      restoreFocus.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      needsFocus.current = false;
+      const readingMs = readingTime(event, context.playbackRate);
+      return new Promise<void>((done) => {
+        resolve = done;
+        setMoment({ event, context, readingMs });
+        timer = setTimeout(complete, readingMs);
+      });
+    };
     return director.registerPresenter({
-      animate(event, context) {
-        if (
-          event.type !== "CardDrawn" &&
-          event.type !== "PurchaseUnaffordable" &&
-          event.type !== "PlayerBankrupt" &&
-          !(
-            event.type === "MoneyTransferred" &&
-            event.reason === "Tax" &&
-            event.from !== null
-          )
-        )
-          return Promise.resolve();
-        complete();
-        restoreFocus.current =
-          document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null;
-        needsFocus.current = false;
-        // The engine reserves this reading time before the next decision.
-        // Catch-up never compresses a reading moment below six seconds.
-        const readingMs =
-          event.type === "CardDrawn"
-            ? Math.max(
-                DECISION_TIMING.taxAnimation,
-                DECISION_TIMING.cardAnimation / context.playbackRate,
-              )
-            : event.type === "PurchaseUnaffordable"
-              ? DECISION_TIMING.noticeAnimation
-              : event.type === "PlayerBankrupt"
-                ? DECISION_TIMING.bankruptcyAnimation
-                : DECISION_TIMING.taxAnimation;
-        return new Promise<void>((done) => {
-          resolve = done;
-          setMoment({ event, context, readingMs });
-          timer = setTimeout(complete, readingMs);
-        });
-      },
+      // Read why first, then watch the pawn leave.
+      announce: (event, context) =>
+        event.type === "SentToIsland" && event.reason === "triple-double"
+          ? show(event, context)
+          : null,
+      animate: (event, context) =>
+        event.type === "CardDrawn" ||
+        event.type === "PurchaseUnaffordable" ||
+        event.type === "PlayerBankrupt" ||
+        (event.type === "MoneyTransferred" &&
+          event.reason === "Tax" &&
+          event.from !== null)
+          ? show(event, context)
+          : Promise.resolve(),
       cancel: complete,
       snap: complete,
     });
@@ -143,6 +163,19 @@ export default function CardMoment({
         ref={dialog}
         event={event}
         previous={context.previous ?? context.next}
+        own={event.seat === ownSeat}
+        readingMs={readingMs}
+        reducedMotion={reducedMotion}
+        onDone={() => finish.current()}
+      />,
+      document.body,
+    );
+  if (event.type === "SentToIsland")
+    return createPortal(
+      <DoublesNotice
+        ref={dialog}
+        event={event}
+        state={context.next}
         own={event.seat === ownSeat}
         readingMs={readingMs}
         reducedMotion={reducedMotion}

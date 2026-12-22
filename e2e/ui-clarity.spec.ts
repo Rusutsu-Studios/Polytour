@@ -1077,6 +1077,93 @@ for (const size of DESKTOP_SIZES) {
   });
 }
 
+for (const size of DESKTOP_SIZES) {
+  test(`everyone reads why a third double leads to the Island at ${size.width}x${size.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    // A frozen clock keeps the four-second hold open for slow 4K screenshots.
+    const clockTime = Date.now();
+    await page.clock.install({ time: clockTime - 60 * 60_000 });
+    await page.clock.pauseAt(clockTime);
+    const room = await decisionRoom(page, 2_000_000, (state) => ({
+      ...state,
+      lastRoll: { seat: 0, dice: [4, 4] },
+    }));
+    await page.keyboard.press("Escape");
+    await page.clock.runFor(1500);
+    const notice = page.locator('.notice-dialog[data-moment="doubles"][open]');
+    const title = page.locator("#notice-title");
+    const text = page.locator("#notice-description");
+    const fits = async () => {
+      const box = await notice.boundingBox();
+      expect(box).not.toBeNull();
+      if (!box) return;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    };
+    const nextTurn = (activeSeat: 0 | 1): GameEvent[] => [
+      { type: "TurnAdvanced", activeSeat, round: 1, roundSeatsRemaining: [] },
+      {
+        type: "DecisionOpened",
+        pending: {
+          kind: "roll",
+          seat: activeSeat,
+          deadline: clockTime + 60_000,
+        },
+      },
+    ];
+    room.send([
+      { type: "DecisionClosed" },
+      { type: "SentToIsland", seat: 1, reason: "triple-double" },
+      ...nextTurn(0),
+    ]);
+    await expect(notice).toBeVisible();
+    await expect(title).toHaveText(
+      "Trois doubles de suite : Atlas part sur l’Île paisible",
+    );
+    await expect(text).toHaveText(
+      "Le troisième double ne fait pas avancer et termine le tour.",
+    );
+    await fits();
+    await page.screenshot({
+      path: `.local/verification/notice-doubles-other-${size.width}x${size.height}.png`,
+    });
+    // The turn only goes on once the reason has been read.
+    const roll = page.locator(".decision-compact .roll-button");
+    await expect(roll).toHaveCount(0);
+    await page.clock.runFor(4_100);
+    await expect(page.locator(".notice-dialog")).toHaveCount(0);
+    await expect(roll).toBeVisible();
+    room.send([
+      { type: "DecisionClosed" },
+      { type: "SentToIsland", seat: 0, reason: "triple-double" },
+      ...nextTurn(1),
+    ]);
+    await expect(title).toHaveText(
+      "Trois doubles de suite : direction l’Île paisible",
+    );
+    await expect(text).toHaveText(
+      "Votre tour s’arrête. Au prochain, un double ou 200 k pour repartir.",
+    );
+    await fits();
+    await page.screenshot({
+      path: `.local/verification/notice-doubles-own-${size.width}x${size.height}.png`,
+    });
+    await expect(
+      page.getByRole("button", { name: "Continuer", exact: true }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".notice-dialog")).toHaveCount(0);
+    // Any other way to the Island speaks for itself.
+    room.send([{ type: "SentToIsland", seat: 0, reason: "card" }]);
+    await page.clock.runFor(200);
+    await expect(page.locator(".notice-dialog")).toHaveCount(0);
+  });
+}
+
 test("own and opponent cards and taxes keep readable holds and cancel on recovery", async ({
   page,
 }) => {

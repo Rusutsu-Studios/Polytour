@@ -731,7 +731,13 @@ function animationBudget(events: readonly GameEvent[]): number {
         );
       }
       case "SentToIsland":
-        return total + DECISION_TIMING.islandAnimation;
+        return (
+          total +
+          DECISION_TIMING.islandAnimation +
+          (event.reason === "triple-double"
+            ? DECISION_TIMING.tripleDoubleAnimation
+            : 0)
+        );
       case "PlayerBankrupt":
         return total + DECISION_TIMING.bankruptcyAnimation;
       case "CardDrawn":

@@ -537,6 +537,32 @@ describe("dice, Island, laps and World Tour", () => {
     });
     expect(third.activeSeat).not.toBe(seat);
   });
+  it("leaves everyone time to read why a third double sends to the Island", () => {
+    const state = newGame();
+    const third = act({ ...state, doublesInTurn: 2 }, { type: "Roll" }, [4, 4]);
+    expect(third.events).toContainEqual({
+      type: "SentToIsland",
+      seat: state.activeSeat,
+      reason: "triple-double",
+    });
+    expect(decisionOpensAt(third.state)).toBe(
+      1 +
+        DECISION_TIMING.diceAnimation +
+        DECISION_TIMING.tripleDoubleAnimation +
+        DECISION_TIMING.islandAnimation,
+    );
+    // Walking onto the Island needs no explanation, so its clock is unchanged.
+    const walked = land(newGame(), 8, [1, 2]);
+    expect(walked.events).toContainEqual(
+      expect.objectContaining({ type: "SentToIsland", reason: "tile" }),
+    );
+    expect(decisionOpensAt(walked.state)).toBe(
+      1 +
+        DECISION_TIMING.diceAnimation +
+        3 * DECISION_TIMING.stepAnimation +
+        DECISION_TIMING.islandAnimation,
+    );
+  });
   it("keeps a third double moving when the triple-double island rule is off", () => {
     const state = newGame(4, { ...CONFIG, tripleDoubleToIsland: false });
     const seat = state.activeSeat;
