@@ -67,6 +67,7 @@ import { botDifficultyName } from "./ui/bot-display.js";
 import CardMoment from "./ui/CardMoment.js";
 import Changelog from "./ui/Changelog.js";
 import CityCard from "./ui/CityCard.js";
+import CoinIcon from "./ui/CoinIcon.js";
 import { cardName } from "./ui/chance-display.js";
 import DecisionPanel from "./ui/DecisionPanel.js";
 import DiceExplanation from "./ui/DiceExplanation.js";
@@ -1621,9 +1622,7 @@ function MatchView({
                     `Net worth ${money(netWorth(game, player.seat))} · ${player.properties.length} ${player.properties.length === 1 ? "property" : "properties"}`,
                   )}
                 >
-                  <span className="coin-symbol" aria-hidden="true">
-                    ●
-                  </span>
+                  <CoinIcon />
                   <MoneyCounter value={player.cash} />
                 </div>
               </div>

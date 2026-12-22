@@ -12,6 +12,25 @@ import {
 import { PLAYER_COLORS, tileColor } from "../ui/board-display.js";
 import { LAWN_TOP, visibleFaces } from "./board-layout.js";
 import { mix } from "./board-textures.js";
+import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
+import {
+  basinGeometry,
+  boatGeometry,
+  carModel,
+  carouselGeometry,
+  crownGeometry,
+  gondolaGeometry,
+  helicopterGeometry,
+  horseGeometry,
+  jetGeometry,
+  rotorGeometry,
+  TOWN_LEVELS,
+  TOWN_MODELS,
+  type TownModel,
+  townModels,
+  wheelGeometry,
+  wheelLegsGeometry,
+} from "./models.js";
 import {
   CAROUSEL,
   FERRIS_WHEEL,
@@ -26,6 +45,7 @@ import {
   townCircuit,
   townPlots,
 } from "./town-layout.js";
+import { useDisposable } from "./use-disposable.js";
 
 // The living town in the middle of the board. Its plots mirror the board:
 // each city or resort has one, empty and wooded until someone buys it, then
@@ -40,6 +60,8 @@ export type DowntownHandle = {
   draw: (state: PublicState | null, growth: TownGrowth | null) => void;
 };
 
+/** Height of the big wheel's axle above the lawn. */
+const WHEEL_HUB = FERRIS_WHEEL.height - FERRIS_WHEEL_RADIUS - 0.06;
 const CAR_SPEED = 0.42;
 const CAR_COLORS = [
   "#fffaf0",
@@ -61,93 +83,8 @@ const CABIN_COLORS = [
   "#f59fc1",
 ] as const;
 const TREE_GREENS = ["#5fa84b", "#73b84f", "#4f9a4d", "#86c45a"] as const;
-const WINDOW_COLOR = "#35546a";
-const WATER_COLOR = "#68cbe2";
-const GOLD = "#f4c24f";
 const growthEase = gsap.parseEase("back.out(2.2)");
 
-// One building per plot and level, in plot-local units: x along play, z
-// toward the board center, y up from the lawn. Owner parts take the owner's
-// color; facades take a light tint of the city's country.
-type Part = {
-  readonly shape: "plinth" | "wall" | "gable" | "crown" | "spire" | "pole";
-  readonly x: number;
-  readonly z: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-  readonly depth: number;
-  readonly paint: "owner" | "facade" | "gold" | "water" | "pole";
-};
-
-function part(
-  shape: Part["shape"],
-  paint: Part["paint"],
-  [x, y, z]: readonly [number, number, number],
-  [width, height, depth]: readonly [number, number, number],
-): Part {
-  return { shape, paint, x, y, z, width, height, depth };
-}
-
-const PLINTH = part("plinth", "owner", [0, 0, 0], [0.34, 0.03, 0.38]);
-const CITY_LEVELS: readonly (readonly Part[])[] = [
-  // Land: a staked plot with a flag.
-  [
-    PLINTH,
-    part("pole", "pole", [-0.12, 0.03, 0.12], [0.014, 0.24, 0.014]),
-    part("crown", "owner", [-0.065, 0.2, 0.12], [0.1, 0.065, 0.01]),
-  ],
-  // One house.
-  [
-    PLINTH,
-    part("wall", "facade", [0, 0.03, 0], [0.22, 0.15, 0.22]),
-    part("gable", "owner", [0, 0.18, 0], [0.26, 0.1, 0.26]),
-  ],
-  // A town house.
-  [
-    PLINTH,
-    part("wall", "facade", [0, 0.03, 0], [0.27, 0.25, 0.28]),
-    part("gable", "owner", [0, 0.28, 0], [0.31, 0.11, 0.32]),
-  ],
-  // An apartment block with a flat roof.
-  [
-    PLINTH,
-    part("wall", "facade", [0, 0.03, 0], [0.3, 0.36, 0.32]),
-    part("crown", "owner", [0, 0.39, 0], [0.32, 0.04, 0.34]),
-  ],
-  // A hotel tower on its podium.
-  [
-    PLINTH,
-    part("wall", "facade", [0, 0.03, 0], [0.32, 0.1, 0.34]),
-    part("wall", "facade", [0, 0.13, 0], [0.24, 0.4, 0.26]),
-    part("crown", "owner", [0, 0.53, 0], [0.27, 0.045, 0.29]),
-  ],
-  // A landmark tower with a golden spire.
-  [
-    PLINTH,
-    part("wall", "facade", [0, 0.03, 0], [0.32, 0.08, 0.34]),
-    part("wall", "facade", [0, 0.11, 0], [0.22, 0.42, 0.22]),
-    part("crown", "owner", [0, 0.53, 0], [0.26, 0.035, 0.26]),
-    part("spire", "gold", [0, 0.565, 0], [0.05, 0.115, 0.05]),
-  ],
-];
-const RESORT: readonly Part[] = [
-  PLINTH,
-  part("crown", "water", [0.02, 0.03, 0.02], [0.24, 0.018, 0.26]),
-  part("pole", "pole", [-0.11, 0.03, -0.12], [0.012, 0.19, 0.012]),
-  part("spire", "owner", [-0.11, 0.2, -0.12], [0.11, 0.045, 0.11]),
-];
-
-const SHAPES = ["plinth", "wall", "gable", "crown", "spire", "pole"] as const;
-const CAPACITY = {
-  plinth: 32,
-  wall: 64,
-  gable: 32,
-  crown: 32,
-  spire: 32,
-  pole: 32,
-};
-const WINDOWS = 640;
 const TREES = 96;
 
 function owned(
@@ -186,32 +123,14 @@ function TownBuildings({
     boardConfig && economyRule(boardConfig) === "prototype" ? 5 : 4;
   const plots = townPlots(rule);
   const board = getBoard(rule);
-  const meshes = useRef<Record<string, THREE.InstancedMesh | null>>({});
-  const windows = useRef<THREE.InstancedMesh>(null);
+  const batch = useRef<ModelBatchHandle<TownModel> | null>(null);
   const trunks = useRef<THREE.InstancedMesh>(null);
   const crowns = useRef<THREE.InstancedMesh>(null);
   const crane = useRef<THREE.Group>(null);
   const jib = useRef<THREE.Group>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
-  const gableGeometry = useMemo(() => {
-    const triangle = new THREE.Shape();
-    triangle.moveTo(-0.5, 0);
-    triangle.lineTo(0.5, 0);
-    triangle.lineTo(0, 1);
-    triangle.closePath();
-    const geometry = new THREE.ExtrudeGeometry(triangle, {
-      depth: 1,
-      bevelEnabled: false,
-    });
-    geometry.translate(0, 0, -0.5);
-    return geometry;
-  }, []);
-  const spireGeometry = useMemo(() => {
-    const geometry = new THREE.ConeGeometry(0.5, 1, 8);
-    geometry.translate(0, 0.5, 0);
-    return geometry;
-  }, []);
+  const crownShape = useDisposable(crownGeometry);
   const facades = useMemo(
     () =>
       new Map(
@@ -224,14 +143,11 @@ function TownBuildings({
   );
   const draw = useCallback(
     (view: PublicState | null, growth: TownGrowth | null) => {
-      const instanced = meshes.current;
-      const glass = windows.current;
+      const models = batch.current;
       const trunk = trunks.current;
       const crown = crowns.current;
-      if (!glass || !trunk || !crown) return;
-      const counts: Record<string, number> = {};
-      for (const shape of SHAPES) counts[shape] = 0;
-      let windowCount = 0;
+      if (!models || !trunk || !crown) return;
+      models.begin();
       let treeCount = 0;
       const plantTree = (tree: TownTree, index: number) => {
         const radius = Math.min(0.11, tree.height * 0.36);
@@ -268,95 +184,24 @@ function TownBuildings({
           spread = 0.75 + 0.25 * Math.min(1, progress * 1.6);
           if (board[plot.tile].kind === "city") craneAt = plot;
         }
-        const parts =
-          board[plot.tile].kind === "resort"
-            ? RESORT
-            : CITY_LEVELS[building.level];
-        const [faceX, faceZ] = visibleFaces(plot.tile);
-        const [px, pz] = plot.position;
-        const cos = Math.cos(plot.rotation);
-        const sin = Math.sin(plot.rotation);
-        for (const piece of parts) {
-          const mesh = instanced[piece.shape];
-          if (!mesh) continue;
-          const plinth = piece.shape === "plinth";
-          const height = piece.height * (plinth ? 1 : rise);
-          const width = piece.width * (plinth ? 1 : spread);
-          const depth = piece.depth * (plinth ? 1 : spread);
-          const base = LAWN_TOP + piece.y * (plinth ? 1 : rise);
-          const x = px + piece.x * cos + piece.z * sin;
-          const z = pz - piece.x * sin + piece.z * cos;
-          dummy.rotation.set(0, plot.rotation, 0);
-          const centered = piece.shape === "plinth" || piece.shape === "wall";
-          dummy.position.set(
-            x,
-            centered || piece.shape === "pole" || piece.shape === "crown"
-              ? base + height / 2
-              : base,
-            z,
-          );
-          dummy.scale.set(width, height, depth);
-          dummy.updateMatrix();
-          const slot = counts[piece.shape]++;
-          mesh.setMatrixAt(slot, dummy.matrix);
-          mesh.setColorAt(
-            slot,
-            color.set(
-              piece.paint === "owner"
-                ? building.color
-                : piece.paint === "facade"
-                  ? (facades.get(plot.tile) ?? "#fffaf0")
-                  : piece.paint === "gold"
-                    ? GOLD
-                    : piece.paint === "water"
-                      ? WATER_COLOR
-                      : "#e7e3dc",
-            ),
-          );
-          if (piece.shape !== "wall" || piece.height < 0.09) continue;
-          // Windows on the two faces the camera sees, a row per storey.
-          const rows = Math.max(1, Math.round(piece.height / 0.1));
-          const pane = Math.min(0.05, (height / rows) * 0.45);
-          for (let row = 0; row < rows; row++) {
-            const y = base + (height * (row + 0.55)) / rows;
-            for (const column of [-1, 1]) {
-              const lx = piece.x + column * width * 0.24;
-              const lz = piece.z + faceZ * (depth / 2 + 0.004);
-              dummy.position.set(
-                px + lx * cos + lz * sin,
-                y,
-                pz - lx * sin + lz * cos,
-              );
-              dummy.scale.set(width * 0.2, pane, 0.01);
-              dummy.updateMatrix();
-              if (windowCount < WINDOWS)
-                glass.setMatrixAt(windowCount++, dummy.matrix);
-              const sx = piece.x + faceX * (width / 2 + 0.004);
-              const sz = piece.z + column * depth * 0.24;
-              dummy.position.set(
-                px + sx * cos + sz * sin,
-                y,
-                pz - sx * sin + sz * cos,
-              );
-              dummy.scale.set(0.01, pane, depth * 0.2);
-              dummy.updateMatrix();
-              if (windowCount < WINDOWS)
-                glass.setMatrixAt(windowCount++, dummy.matrix);
-            }
-          }
-        }
+        const resort = board[plot.tile].kind === "resort";
+        const [, faceZ] = visibleFaces(plot.tile);
+        const [x, z] = plot.position;
+        dummy.position.set(x, LAWN_TOP, z);
+        // Front doors and balconies turn toward the camera.
+        dummy.rotation.set(0, plot.rotation + (faceZ > 0 ? 0 : Math.PI), 0);
+        dummy.scale.set(spread, rise, spread);
+        dummy.updateMatrix();
+        models.place(
+          resort ? "pool" : TOWN_LEVELS[building.level],
+          dummy.matrix,
+          building.color,
+          resort ? undefined : facades.get(plot.tile),
+        );
       }
-      for (const shape of SHAPES) {
-        const mesh = instanced[shape];
-        if (!mesh) continue;
-        mesh.count = counts[shape];
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        mesh.computeBoundingSphere();
-      }
-      glass.count = windowCount;
+      models.commit();
       trunk.count = crown.count = treeCount;
-      for (const mesh of [glass, trunk, crown]) {
+      for (const mesh of [trunk, crown]) {
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         mesh.computeBoundingSphere();
@@ -393,56 +238,19 @@ function TownBuildings({
     };
   }, [handle, draw]);
   useEffect(() => draw(state, null), [state, draw]);
-  useEffect(
-    () => () => {
-      gableGeometry.dispose();
-      spireGeometry.dispose();
-    },
-    [gableGeometry, spireGeometry],
-  );
-  const register = (shape: string) => (mesh: THREE.InstancedMesh | null) => {
-    meshes.current[shape] = mesh;
-  };
   return (
     <>
-      {SHAPES.map((shape) => (
-        <instancedMesh
-          key={shape}
-          ref={register(shape)}
-          args={[
-            shape === "gable"
-              ? gableGeometry
-              : shape === "spire"
-                ? spireGeometry
-                : undefined,
-            undefined,
-            CAPACITY[shape],
-          ]}
-          castShadow={shape !== "plinth"}
-          receiveShadow
-        >
-          {shape === "gable" || shape === "spire" ? null : <boxGeometry />}
-          <meshStandardMaterial
-            roughness={shape === "spire" ? 0.35 : 0.85}
-            metalness={shape === "spire" ? 0.25 : 0}
-          />
-        </instancedMesh>
-      ))}
-      <instancedMesh ref={windows} args={[undefined, undefined, WINDOWS]}>
-        <boxGeometry />
-        <meshBasicMaterial color={WINDOW_COLOR} />
-      </instancedMesh>
+      <ModelBatch make={townModels} capacity={TOWN_MODELS} handle={batch} />
       <instancedMesh ref={trunks} args={[undefined, undefined, TREES]}>
         <cylinderGeometry args={[0.5, 0.7, 1, 5]} />
         <meshStandardMaterial color="#9a6a3e" roughness={1} />
       </instancedMesh>
       <instancedMesh
         ref={crowns}
-        args={[undefined, undefined, TREES]}
+        args={[crownShape, undefined, TREES]}
         castShadow
       >
-        <icosahedronGeometry args={[1, 1]} />
-        <meshStandardMaterial roughness={0.95} flatShading />
+        <meshStandardMaterial vertexColors roughness={0.95} />
       </instancedMesh>
       <group ref={crane} visible={false}>
         <mesh position={[0, 0.42, 0]} castShadow>
@@ -492,7 +300,24 @@ function AmbientLife({ animated }: { animated: boolean }) {
   const rotor = useRef<THREE.Group>(null);
   const jets = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
-  const hub = FERRIS_WHEEL.height - FERRIS_WHEEL_RADIUS - 0.06;
+  const car = useMemo(carModel, []);
+  useEffect(
+    () => () => {
+      car.body.dispose();
+      car.trim.dispose();
+    },
+    [car],
+  );
+  const legs = useDisposable(() => wheelLegsGeometry(WHEEL_HUB));
+  const rim = useDisposable(() => wheelGeometry(FERRIS_WHEEL_RADIUS));
+  const gondolaShape = useDisposable(gondolaGeometry);
+  const stage = useDisposable(carouselGeometry);
+  const horseShape = useDisposable(horseGeometry);
+  const sailboat = useDisposable(boatGeometry);
+  const chopper = useDisposable(helicopterGeometry);
+  const blades = useDisposable(rotorGeometry);
+  const basin = useDisposable(basinGeometry);
+  const jetShape = useDisposable(jetGeometry);
 
   useEffect(() => {
     const body = bodies.current;
@@ -534,17 +359,10 @@ function AmbientLife({ animated }: { animated: boolean }) {
           circuit[ahead * 2] - circuit[behind * 2],
         );
         dummy.rotation.set(0, heading, 0);
-        dummy.position.set(x, LAWN_TOP + 0.035, z);
-        dummy.scale.set(0.17, 0.05, 0.085);
+        dummy.position.set(x, LAWN_TOP, z);
+        dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         body.setMatrixAt(car, dummy.matrix);
-        dummy.position.set(
-          x - Math.cos(heading) * 0.015,
-          LAWN_TOP + 0.077,
-          z + Math.sin(heading) * 0.015,
-        );
-        dummy.scale.set(0.09, 0.04, 0.075);
-        dummy.updateMatrix();
         cabin.setMatrixAt(car, dummy.matrix);
       }
       body.instanceMatrix.needsUpdate = true;
@@ -560,10 +378,10 @@ function AmbientLife({ animated }: { animated: boolean }) {
         dummy.rotation.set(0, 0, 0);
         dummy.position.set(
           Math.cos(angle) * FERRIS_WHEEL_RADIUS,
-          hub + Math.sin(angle) * FERRIS_WHEEL_RADIUS - 0.035,
+          WHEEL_HUB + Math.sin(angle) * FERRIS_WHEEL_RADIUS - 0.035,
           0,
         );
-        dummy.scale.set(0.07, 0.06, 0.06);
+        dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         gondola.setMatrixAt(seat, dummy.matrix);
       }
@@ -580,7 +398,7 @@ function AmbientLife({ animated }: { animated: boolean }) {
           0.15 + Math.sin(time * 3 + index * 2) * 0.03,
           Math.sin(angle) * 0.14,
         );
-        dummy.scale.set(0.025, 0.05, 0.075);
+        dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         horse.setMatrixAt(index, dummy.matrix);
       }
@@ -615,7 +433,7 @@ function AmbientLife({ animated }: { animated: boolean }) {
         dummy.rotation.set(0, 0, 0);
         dummy.position.set(
           fountain.position[0],
-          LAWN_TOP + 0.03 + 0.08 * pulse,
+          LAWN_TOP + 0.05,
           fountain.position[1],
         );
         dummy.scale.set(1, pulse, 1);
@@ -626,46 +444,13 @@ function AmbientLife({ animated }: { animated: boolean }) {
     }
   });
 
-  const spokes = useMemo(() => {
-    const transforms: THREE.Matrix4[] = [];
-    const object = new THREE.Object3D();
-    for (let spoke = 0; spoke < 8; spoke++) {
-      const angle = (spoke * Math.PI) / 4;
-      object.position.set(
-        (Math.cos(angle) * FERRIS_WHEEL_RADIUS) / 2,
-        (Math.sin(angle) * FERRIS_WHEEL_RADIUS) / 2,
-        0,
-      );
-      object.rotation.set(0, 0, angle);
-      object.scale.set(FERRIS_WHEEL_RADIUS, 0.012, 0.012);
-      object.updateMatrix();
-      transforms.push(object.matrix.clone());
-    }
-    return transforms;
-  }, []);
-  const spokeMesh = useRef<THREE.InstancedMesh>(null);
-  useEffect(() => {
-    const mesh = spokeMesh.current;
-    if (!mesh) return;
-    for (const [index, matrix] of spokes.entries())
-      mesh.setMatrixAt(index, matrix);
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
-  }, [spokes]);
-  const legSpread = 0.17;
-  const legLength = Math.hypot(legSpread, hub);
-  const legTilt = Math.atan2(legSpread, hub);
   const fountainBasins = useRef<THREE.InstancedMesh>(null);
   useEffect(() => {
     const basins = fountainBasins.current;
     if (!basins) return;
     const object = new THREE.Object3D();
     for (const [index, fountain] of FOUNTAINS.entries()) {
-      object.position.set(
-        fountain.position[0],
-        LAWN_TOP + 0.015,
-        fountain.position[1],
-      );
+      object.position.set(fountain.position[0], LAWN_TOP, fountain.position[1]);
       object.updateMatrix();
       basins.setMatrixAt(index, object.matrix);
     }
@@ -677,20 +462,18 @@ function AmbientLife({ animated }: { animated: boolean }) {
     <>
       <instancedMesh
         ref={bodies}
-        args={[undefined, undefined, CAR_COLORS.length]}
+        args={[car.trim, undefined, CAR_COLORS.length]}
         frustumCulled={false}
         castShadow
       >
-        <boxGeometry />
-        <meshStandardMaterial roughness={0.45} />
+        <meshStandardMaterial vertexColors roughness={0.45} />
       </instancedMesh>
       <instancedMesh
         ref={cabins}
-        args={[undefined, undefined, CAR_COLORS.length]}
+        args={[car.body, undefined, CAR_COLORS.length]}
         frustumCulled={false}
       >
-        <boxGeometry />
-        <meshStandardMaterial color="#3d6277" roughness={0.3} />
+        <meshStandardMaterial vertexColors roughness={0.4} />
       </instancedMesh>
       {/* The big wheel turns square to the camera. */}
       <group
@@ -701,45 +484,21 @@ function AmbientLife({ animated }: { animated: boolean }) {
         ]}
         rotation={[0, Math.PI / 4, 0]}
       >
-        {[-1, 1].map((front) =>
-          [-1, 1].map((side) => (
-            <mesh
-              key={`${front}${side}`}
-              position={[(side * legSpread) / 2, hub / 2, front * 0.045]}
-              rotation={[0, 0, side * legTilt]}
-              castShadow
-            >
-              <boxGeometry args={[0.022, legLength, 0.022]} />
-              <meshStandardMaterial color="#fffaf0" />
-            </mesh>
-          )),
-        )}
-        <group ref={wheel} position={[0, hub, 0]}>
-          <mesh castShadow>
-            <torusGeometry args={[FERRIS_WHEEL_RADIUS, 0.013, 6, 40]} />
-            <meshStandardMaterial color="#e2574a" />
-          </mesh>
-          <mesh>
-            <torusGeometry args={[FERRIS_WHEEL_RADIUS * 0.55, 0.008, 5, 28]} />
-            <meshStandardMaterial color="#fffaf0" />
-          </mesh>
-          <instancedMesh ref={spokeMesh} args={[undefined, undefined, 8]}>
-            <boxGeometry />
-            <meshStandardMaterial color="#fffaf0" />
-          </instancedMesh>
-          <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.035, 0.035, 0.11, 10]} />
-            <meshStandardMaterial color={GOLD} />
+        <mesh geometry={legs} castShadow>
+          <meshStandardMaterial vertexColors />
+        </mesh>
+        <group ref={wheel} position={[0, WHEEL_HUB, 0]}>
+          <mesh geometry={rim} castShadow>
+            <meshStandardMaterial vertexColors />
           </mesh>
         </group>
         <instancedMesh
           ref={gondolas}
-          args={[undefined, undefined, CABIN_COLORS.length]}
+          args={[gondolaShape, undefined, CABIN_COLORS.length]}
           frustumCulled={false}
           castShadow
         >
-          <boxGeometry />
-          <meshStandardMaterial roughness={0.6} />
+          <meshStandardMaterial vertexColors roughness={0.6} />
         </instancedMesh>
       </group>
       {/* A carousel with bobbing horses under a striped canopy. */}
@@ -747,41 +506,22 @@ function AmbientLife({ animated }: { animated: boolean }) {
         ref={carousel}
         position={[CAROUSEL.position[0], LAWN_TOP, CAROUSEL.position[1]]}
       >
-        <mesh position={[0, 0.02, 0]} receiveShadow castShadow>
-          <cylinderGeometry args={[0.2, 0.21, 0.04, 20]} />
-          <meshStandardMaterial color="#fffaf0" />
-        </mesh>
-        <mesh position={[0, 0.18, 0]}>
-          <cylinderGeometry args={[0.025, 0.025, 0.32, 8]} />
-          <meshStandardMaterial color={GOLD} />
-        </mesh>
-        <mesh position={[0, 0.37, 0]} castShadow>
-          <coneGeometry args={[0.22, 0.1, 12]} />
-          <meshStandardMaterial color="#e2574a" flatShading />
-        </mesh>
-        <mesh position={[0, 0.31, 0]}>
-          <cylinderGeometry args={[0.215, 0.215, 0.025, 12, 1, true]} />
-          <meshStandardMaterial color="#fffaf0" side={THREE.DoubleSide} />
+        <mesh geometry={stage} castShadow receiveShadow>
+          <meshStandardMaterial vertexColors />
         </mesh>
         <instancedMesh
           ref={horses}
-          args={[undefined, undefined, 6]}
+          args={[horseShape, undefined, 6]}
           frustumCulled={false}
           castShadow
         >
-          <boxGeometry />
-          <meshStandardMaterial color="#fff2d6" />
+          <meshStandardMaterial vertexColors />
         </instancedMesh>
       </group>
       {/* A little sailing boat on the pond. */}
       <group ref={boat}>
-        <mesh position={[0, 0.015, 0]} scale={[0.05, 0.03, 0.11]} castShadow>
-          <boxGeometry />
-          <meshStandardMaterial color="#fffaf0" />
-        </mesh>
-        <mesh position={[0, 0.09, 0.005]} rotation={[0, Math.PI / 2, 0]}>
-          <coneGeometry args={[0.045, 0.13, 3]} />
-          <meshStandardMaterial color="#ffcb55" flatShading />
+        <mesh geometry={sailboat} castShadow>
+          <meshStandardMaterial vertexColors />
         </mesh>
       </group>
       {/* A helicopter on its pad near the world tour. */}
@@ -789,52 +529,33 @@ function AmbientLife({ animated }: { animated: boolean }) {
         ref={helicopter}
         position={[HELIPAD.position[0], LAWN_TOP, HELIPAD.position[1]]}
       >
-        <mesh position={[0, 0.07, 0]} scale={[0.1, 0.065, 0.065]} castShadow>
-          <sphereGeometry args={[1, 12, 8]} />
-          <meshStandardMaterial color="#ffcb55" roughness={0.4} />
+        <mesh geometry={chopper} castShadow>
+          <meshStandardMaterial vertexColors roughness={0.4} />
         </mesh>
-        <mesh position={[-0.13, 0.08, 0]} castShadow>
-          <boxGeometry args={[0.16, 0.025, 0.025]} />
-          <meshStandardMaterial color="#ffcb55" />
-        </mesh>
-        <mesh position={[0.05, 0.085, 0]} scale={[0.04, 0.035, 0.05]}>
-          <sphereGeometry args={[1, 8, 6]} />
-          <meshStandardMaterial color="#3d6277" roughness={0.25} />
-        </mesh>
-        {[-1, 1].map((side) => (
-          <mesh key={side} position={[0, 0.008, side * 0.045]}>
-            <boxGeometry args={[0.17, 0.012, 0.012]} />
-            <meshStandardMaterial color="#5c6b74" />
+        <group ref={rotor} position={[0, 0.147, 0]}>
+          <mesh geometry={blades}>
+            <meshStandardMaterial vertexColors />
           </mesh>
-        ))}
-        <group ref={rotor} position={[0, 0.145, 0]}>
-          {[0, Math.PI / 2].map((angle) => (
-            <mesh key={angle} rotation={[0, angle, 0]}>
-              <boxGeometry args={[0.32, 0.006, 0.022]} />
-              <meshStandardMaterial color="#3f4b52" />
-            </mesh>
-          ))}
         </group>
       </group>
       <instancedMesh
         ref={fountainBasins}
-        args={[undefined, undefined, FOUNTAINS.length]}
+        args={[basin, undefined, FOUNTAINS.length]}
         receiveShadow
       >
-        <cylinderGeometry args={[0.075, 0.08, 0.03, 14]} />
-        <meshStandardMaterial color="#efe7d6" />
+        <meshStandardMaterial vertexColors />
       </instancedMesh>
       <instancedMesh
         ref={jets}
-        args={[undefined, undefined, FOUNTAINS.length]}
+        args={[jetShape, undefined, FOUNTAINS.length]}
         frustumCulled={false}
       >
-        <coneGeometry args={[0.035, 0.16, 8]} />
         <meshStandardMaterial
-          color="#bfeefa"
+          color="#d3f4fc"
           transparent
-          opacity={0.85}
+          opacity={0.8}
           roughness={0.2}
+          side={THREE.DoubleSide}
         />
       </instancedMesh>
     </>

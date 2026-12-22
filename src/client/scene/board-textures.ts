@@ -11,6 +11,7 @@ import {
   LOT_WIDTH,
   PRICE_BAND,
   ROAD_WIDTH,
+  STAR,
   START_BANK_PRINT,
   screenTop,
 } from "./board-layout.js";
@@ -149,31 +150,6 @@ function wheel(context: Context, x: number, y: number, radius: number) {
   context.fillStyle = INK;
   context.font = `900 ${Math.round(radius * 0.42)}px ${DISPLAY_FONT}`;
   context.fillText("?", x, y + radius * 0.02);
-  context.restore();
-}
-
-function umbrella(context: Context, x: number, y: number, size: number) {
-  context.save();
-  context.strokeStyle = "#7b5a3c";
-  context.lineWidth = size * 0.07;
-  context.beginPath();
-  context.moveTo(x, y - size * 0.15);
-  context.lineTo(x + size * 0.12, y + size * 0.62);
-  context.stroke();
-  for (let panel = 0; panel < 4; panel++) {
-    context.fillStyle = panel % 2 ? "#fffaf0" : "#ef6a55";
-    context.beginPath();
-    context.moveTo(x, y - size * 0.15);
-    context.arc(
-      x,
-      y - size * 0.15,
-      size * 0.5,
-      Math.PI + (panel * Math.PI) / 4,
-      Math.PI + ((panel + 1) * Math.PI) / 4,
-    );
-    context.closePath();
-    context.fill();
-  }
   context.restore();
 }
 
@@ -585,7 +561,6 @@ function paintBeach(
     context.arc(x, y, 14 + next() * 10, Math.PI * 1.15, Math.PI * 1.85);
     context.stroke();
   }
-  umbrella(context, width * 0.68, band * 0.58, band * 0.62);
 }
 
 /**
@@ -1087,7 +1062,15 @@ export function lawnTexture(boardRule: BoardRule = "country") {
     for (let side = 0; side < 4; side++) {
       const [x, z] = lawnPoint(side, 0, PLOT_INSET);
       const alongX = side % 2 === 0;
-      const halfAlong = 1.38;
+      // The pavement ends just past the street's outer plots.
+      const halfAlong =
+        Math.max(
+          ...plots
+            .filter((plot) => plot.side === side)
+            .map((plot) => Math.abs(plot.position[alongX ? 0 : 1])),
+        ) +
+        PLOT_WIDTH / 2 +
+        0.09;
       const halfDepth = PLOT_DEPTH / 2 + 0.07;
       rounded(
         x,
@@ -1142,18 +1125,6 @@ export function lawnTexture(boardRule: BoardRule = "country") {
     context.fillRect(0.035, -0.07, 0.025, 0.14);
     context.fillRect(-0.06, -0.0125, 0.12, 0.025);
     context.restore();
-    // Flower beds at the inner corners of the plot streets.
-    const flowers = ["#f2a5b8", "#ffd166", "#fffaf0", "#f59f7a"];
-    for (let corner = 0; corner < 4; corner++)
-      for (const across of [-1, 1])
-        for (let petal = 0; petal < 7; petal++) {
-          const [x, z] = avenuePoint(
-            corner,
-            1.78 + (petal % 3) * 0.05,
-            across * (0.24 + Math.floor(petal / 3) * 0.045),
-          );
-          disc(x, z, 0.022, flowers[(petal + corner) % flowers.length]);
-        }
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.strokeStyle = "#5f8f3a40";
     context.lineWidth = 14;
@@ -1278,27 +1249,45 @@ export function markerTexture(
 }
 
 export function noteTexture() {
-  return canvasTexture(256, 128, (context) => {
-    context.fillStyle = "#b9d98f";
-    context.fillRect(0, 0, 256, 128);
-    context.strokeStyle = "#689056";
-    context.lineWidth = 7;
-    context.strokeRect(9, 9, 238, 110);
-    context.strokeStyle = "#8db470";
-    context.lineWidth = 3;
-    context.strokeRect(19, 19, 218, 90);
-    for (const x of [42, 214]) {
-      context.fillStyle = "#749955";
-      context.beginPath();
-      context.ellipse(x, 64, 18, 29, 0, 0, Math.PI * 2);
-      context.fill();
-      context.fillStyle = "#e4eec7";
-      context.fillRect(x - 6, 51, 12, 26);
-    }
-    context.fillStyle = "#91b66a";
+  return canvasTexture(512, 320, (context) => {
+    context.fillStyle = "#cfe5a4";
+    context.fillRect(0, 0, 512, 256);
+    context.fillStyle = "#6f9c55";
+    context.fillRect(12, 12, 488, 232);
+    context.fillStyle = "#b5d788";
     context.beginPath();
-    context.ellipse(128, 64, 39, 34, 0, 0, Math.PI * 2);
+    context.roundRect(26, 26, 460, 204, 22);
     context.fill();
+    // Fine waves, as on real banknotes.
+    context.strokeStyle = "#a0c673";
+    context.lineWidth = 4;
+    for (let line = 0; line < 6; line++) {
+      context.beginPath();
+      for (let x = 34; x <= 478; x += 12)
+        context.lineTo(x, 56 + line * 29 + Math.sin(x / 26 + line) * 8);
+      context.stroke();
+    }
+    // The strap covers the middle, so each half carries its own star.
+    for (const x of [122, 390]) {
+      context.fillStyle = "#f3f6da";
+      context.beginPath();
+      context.arc(x, 128, 66, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = "#5c8a48";
+      context.lineWidth = 7;
+      context.stroke();
+      context.fillStyle = "#4d7c40";
+      context.beginPath();
+      for (const [across, up] of STAR)
+        context.lineTo(x + across * 50, 128 - up * 50);
+      context.closePath();
+      context.fill();
+    }
+    // Below the note: the edges of a stack of paper, for a bundle's sides.
+    context.fillStyle = "#e9efcf";
+    context.fillRect(0, 256, 512, 64);
+    context.fillStyle = "#a9c08a";
+    for (const y of [268, 286, 304]) context.fillRect(0, y, 512, 6);
   });
 }
 
