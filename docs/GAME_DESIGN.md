@@ -1,8 +1,9 @@
 # Game design (new-room rules v0.4; v0.2–v0.3 saved rooms retained)
 
 Polytour is a fast, aggressive property game for two to eight players. A room has
-eight seats (four in rooms opened before rules version 15); its leader can seat
-server bots in empty places, and several people can share one screen. A player who
+eight seats (four in rooms opened before rules version 15) and opens with its creator
+alone: its leader can seat server bots in empty places, and several people can share one
+screen. A friend takes an empty place, or a bot's once the room is full. A player who
 takes over a bot mid-match inherits that seat's cash, cities, cards and turn
 (`PlayerControlChanged`); nothing else changes, except that a decision the bot was
 making starts its clock again. The board, the prices and the limits are the same at

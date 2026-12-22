@@ -21,16 +21,17 @@ French cities to Tokyo, buy land, build, pay rent and compete for collections on
 original Three.js toy board. Cloudflare Workers and one SQLite Durable Object per
 room own the rules, persistence and WebSockets.
 
-**Status:** first playable prototype. Play opens a private lobby with three server
-bots; friends who enter its code take the bots' places, and a player sitting next to
-you can join on the same PC. The room's creator leads it: they add or remove bots,
-start the match, can lock the room so newcomers wait for approval, bring everyone
-back to the lobby for another game, and pass the leader role on. A friend who arrives
-during a match picks the bot they want to replace; the leader accepts, or seats
-someone beside them on the same PC. Everyone chooses a pawn in the lobby. A match
-starts with two to eight players. The default preset is
-2 M starting cash, 400 k per lap, three festivals, line/triple collection wins and
-a two-hour maximum. Room settings can be adjusted before starting.
+**Status:** first playable prototype. Play opens a private lobby of eight places with
+only you in it. Add server bots one by one, or a player sitting next to you on the same
+PC, in any open place; friends who enter the room code take an open place, or a bot's
+once the room is full. The room's creator leads it: they add or remove bots, start the
+match, can lock the room so newcomers wait for approval, bring everyone back to the
+lobby for another game, and pass the leader role on. A friend who arrives during a match
+picks the bot they want to replace; the leader accepts, or seats someone beside them on
+the same PC. Everyone chooses a pawn in the lobby. A match starts with two to eight
+players. The default preset is 2 M starting cash, 400 k per lap, three festivals,
+line/triple collection wins and a two-hour maximum. Room settings can be adjusted before
+starting.
 
 French and English are available from the welcome header and the in-game view
 settings. Language changes update cards, decisions, board labels and tools while
@@ -62,8 +63,8 @@ pnpm install
 pnpm dev
 ```
 
-Open the displayed local URL, choose a name, and select a game against bots or
-create a room for friends in a desktop browser. Friends must use the same reachable
+Open the displayed local URL in a desktop browser, choose a name and press Play, then
+add bots or send the room code to friends. Friends must use the same reachable
 server; separate browser tabs share saved credentials, so use separate browser profiles/private
 windows for different seats. Refreshing resumes your seat. A disconnected human
 is temporarily controlled by a bot after 60 seconds and regains control on return.

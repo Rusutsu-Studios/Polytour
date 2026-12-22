@@ -71,7 +71,8 @@ results and the distinction between live gameplay and presentation fixtures.
 - [x] GameRoom DO: hibernatable sockets, attachments, SQLite state + event log, timers table + alarm
 - [x] Reconnect with `lastSeq`; bot takeover after grace period
 - [x] Private rooms: `POST /api/rooms`, join by code, lobby (seats, bots, start)
-- [x] Play opens a lobby with three bots; friends take the bots' places
+- [x] Play opens a lobby of eight places with its creator alone; bots are added one by
+      one, and friends take an open place, or a bot's once the room is full
 - [x] Transferable room leader: lock and approvals, late arrivals take a bot's place
       or wait for the next game, return to the lobby between matches
 - [x] Local players sharing one screen (hotseat), acting through their device's socket

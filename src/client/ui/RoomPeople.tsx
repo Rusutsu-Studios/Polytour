@@ -123,9 +123,10 @@ export function deviceSeats(lobby: LobbyState | null, seat: Seat | null) {
   ];
 }
 
-// The table: one row per person or bot, then the next open place. The leader
-// seats a bot there or sends it away; any player can seat a friend who shares
-// their screen, and chooses the figurine of everyone who plays on it.
+// The table: one card per place, taken or open, and nobody ever moves to
+// another card. The leader seats a bot in any open place or sends it away; any
+// player can seat a friend who shares their screen, and chooses the figurine
+// of everyone who plays on it.
 export function LobbySeats({
   lobby,
   you,
@@ -162,12 +163,28 @@ export function LobbySeats({
   // The room says how many places it has: eight, or four in an older one.
   const places = lobby?.seats ?? [];
   const players = places.filter((entry) => entry.control);
-  const firstOpen = places.find((entry) => !entry.control)?.seat;
-  const open = places.length - players.length;
+  // Filling, freeing or naming a place replaces the button just used: the
+  // keyboard stays on that card instead of going back to the top of the page.
+  const table = useRef<HTMLUListElement>(null);
+  const used = useRef<string | null>(null);
+  useEffect(() => {
+    if (pending || naming !== null || !used.current) return;
+    const button = table.current?.querySelector<HTMLElement>(used.current);
+    used.current = null;
+    if (document.activeElement === document.body) button?.focus();
+  }, [pending, naming]);
+  const stayOn = (seat: Seat, button = "button") => {
+    used.current = `[data-seat="${seat}"] ${button}`;
+  };
+  function closeForm(seat: Seat) {
+    stayOn(seat, ".seat-choice:last-child");
+    setNaming(null);
+  }
   function addLocal(event: FormEvent, seat: Seat) {
     event.preventDefault();
     const name = localName.trim();
-    if (!name || disabled || seat !== firstOpen) return;
+    if (!name || disabled) return;
+    stayOn(seat);
     onAddLocal(seat, name);
     setNaming(null);
     setLocalName("");
@@ -179,17 +196,20 @@ export function LobbySeats({
       : undefined;
   return (
     <>
-      <ul className="lobby-seats">
+      <ul className="lobby-seats" ref={table}>
         {places.map(({ seat }) => {
           const player = players.find((item) => item.seat === seat);
           const style = {
             "--player-color": PLAYER_COLORS[seat],
           } as CSSProperties;
-          // One row stands for every open place, so the start button stays near.
-          if (!player && seat !== firstOpen) return null;
           if (!player && naming === seat && you !== null)
             return (
-              <li key={seat} className="lobby-seat empty" style={style}>
+              <li
+                key={seat}
+                className="lobby-seat empty"
+                data-seat={seat}
+                style={style}
+              >
                 <form
                   className="seat-local-form"
                   onSubmit={(event) => addLocal(event, seat)}
@@ -207,55 +227,44 @@ export function LobbySeats({
                     placeholder={t("Son pseudo", "Their nickname")}
                     onChange={(event) => setLocalName(event.target.value)}
                     onKeyDown={(event) => {
-                      if (event.key === "Escape") setNaming(null);
+                      if (event.key === "Escape") closeForm(seat);
                     }}
                   />
-                  <div>
-                    <ActionButton
-                      type="submit"
-                      className="button primary"
-                      disabled={disabled || !localName.trim()}
-                      disabledReason={
-                        disabled
-                          ? t(
-                              "En attente de la connexion au serveur.",
-                              "Waiting for the server connection.",
-                            )
-                          : t(
-                              "Saisissez le nom du joueur.",
-                              "Enter the player’s name.",
-                            )
-                      }
-                    >
-                      {t("Ajouter", "Add")}
-                    </ActionButton>
-                    <button
-                      type="button"
-                      className="text-button"
-                      onClick={() => setNaming(null)}
-                    >
-                      {t("Annuler", "Cancel")}
-                    </button>
-                  </div>
+                  <ActionButton
+                    type="submit"
+                    className="button primary"
+                    disabled={disabled || !localName.trim()}
+                    disabledReason={
+                      disabled
+                        ? t(
+                            "En attente de la connexion au serveur.",
+                            "Waiting for the server connection.",
+                          )
+                        : t(
+                            "Saisissez le nom du joueur.",
+                            "Enter the player’s name.",
+                          )
+                    }
+                  >
+                    {t("Ajouter", "Add")}
+                  </ActionButton>
+                  <button
+                    type="button"
+                    className="seat-remove"
+                    aria-label={t("Annuler", "Cancel")}
+                    onClick={() => closeForm(seat)}
+                  >
+                    <Icon name="close" size={15} />
+                  </button>
                 </form>
               </li>
             );
           if (!player)
             return (
-              <li
-                key={seat}
-                className="lobby-seat empty"
-                data-alone={players.length % 2 === 0 || undefined}
-              >
-                <span className="seat-plus" aria-hidden="true">
-                  +
-                </span>
+              <li key={seat} className="lobby-seat empty" data-seat={seat}>
+                <span className="seat-outline" aria-hidden="true" />
                 <div className="seat-who">
-                  <strong>
-                    {open === 1
-                      ? t("1 place libre", "1 open seat")
-                      : t(`${open} places libres`, `${open} open seats`)}
-                  </strong>
+                  <strong>{t("Place libre", "Open seat")}</strong>
                   {you !== null && (
                     <div className="seat-choices">
                       {leader && (
@@ -267,9 +276,12 @@ export function LobbySeats({
                             `Ajouter un bot à la place ${seat + 1}`,
                             `Add a bot to seat ${seat + 1}`,
                           )}
-                          onClick={() => onAddBot(seat)}
+                          onClick={() => {
+                            stayOn(seat);
+                            onAddBot(seat);
+                          }}
                         >
-                          <Icon name="bot" size={16} />
+                          <Icon name="bot" size={15} />
                           Bot
                         </ActionButton>
                       )}
@@ -286,7 +298,7 @@ export function LobbySeats({
                           setNaming(seat);
                         }}
                       >
-                        <Icon name="screen" size={16} />
+                        <Icon name="screen" size={15} />
                         {t("Sur ce PC", "On this PC")}
                       </ActionButton>
                     </div>
@@ -430,11 +442,11 @@ export function LobbySeats({
                         )
                       : t(`Retirer ${player.name}`, `Remove ${player.name}`)
                   }
-                  onClick={() =>
-                    player.control === "bot"
-                      ? onRemoveBot(seat)
-                      : onRemoveLocal(seat)
-                  }
+                  onClick={() => {
+                    stayOn(seat);
+                    if (player.control === "bot") onRemoveBot(seat);
+                    else onRemoveLocal(seat);
+                  }}
                 >
                   <Icon name="close" size={15} />
                 </ActionButton>

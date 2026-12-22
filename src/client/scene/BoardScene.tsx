@@ -1415,6 +1415,11 @@ function SceneContent(props: BoardProps) {
     if (chosenPawns) return SEATS.filter((seat) => chosenPawns[seat]);
     return SEATS.slice(0, ECONOMY.standardPlayers);
   }, [state, preview, chosenPawns]);
+  // A lobby can use its last places before the first ones, and only the smaller
+  // pawns have a spot for those.
+  const crowded = isCrowded(
+    preview ? Math.max(-1, ...seated) + 1 : seated.length,
+  );
   const potato = props.graphics === "potato";
   const lowGraphics = (props.graphics ?? "high") !== "high";
   const rotation = props.rotation ?? DEFAULT_BOARD_ROTATION;
@@ -2569,7 +2574,7 @@ function SceneContent(props: BoardProps) {
             key={seat}
             seat={seat}
             pawn={props.pawns?.[seat] ?? DEFAULT_PAWNS[seat]}
-            crowded={isCrowded(seated.length)}
+            crowded={crowded}
             active={
               !preview &&
               state?.status === "active" &&
