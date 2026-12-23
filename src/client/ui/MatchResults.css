@@ -258,7 +258,10 @@
   gap: 0.8em;
   min-height: 6.1em;
   padding: 0.5em 0.8em;
-  border-top: 2px solid var(--surface-soft);
+  /* Every row keeps the room of the winner's outline, so the columns stay in line. */
+  border: solid transparent;
+  border-width: 2px var(--line-w-s) 0;
+  border-top-color: var(--surface-soft);
 }
 .standing-rank {
   flex: none;

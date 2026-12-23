@@ -182,6 +182,7 @@
 /* One line per level, with its own little toy; the city's line is raised. */
 .city-card-table {
   --cell: 10px;
+  --toy: 58px;
   width: 100%;
   border-spacing: 0 3px;
 }
@@ -223,8 +224,14 @@
   font-size: 19px;
 }
 .city-card-table tbody .city-art {
-  width: 58px;
-  margin-block: -6px;
+  width: var(--toy);
+  /* Clear of the outline of the raised line, under the lot as over the roofs. */
+  margin-block: -8px -4px;
+}
+/* A tower stands inside its line like a house, and its lot on the same level. */
+.city-card-table tbody .city-art[data-level="4"] {
+  width: calc(var(--toy) * 0.8);
+  margin: 0 calc(var(--toy) * 0.1) -5px;
 }
 .city-card-table td {
   font-size: 17px;
@@ -324,12 +331,10 @@
   }
   .city-card-table {
     --cell: 5px;
+    --toy: 44px;
   }
   .city-card-buyout {
     padding-right: 5px;
-  }
-  .city-card-table tbody .city-art {
-    width: 44px;
   }
   .city-sheet .city-card-close {
     position: fixed;
