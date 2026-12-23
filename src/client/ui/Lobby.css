@@ -154,8 +154,9 @@
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   align-items: stretch;
   gap: 14px;
-  /* The tab on the rules stands clear of the cards above. */
-  margin-top: 8px;
+  /* The tab on the rules stands clear of the cards above; eight of them leave a
+     720 px window nothing more. */
+  margin-top: clamp(4px, 2 * var(--uvh) - 11px, 8px);
 }
 .lobby-launch .welcome-play {
   min-height: clamp(76px, 11.5 * var(--uvh) - 7px, 116px);
