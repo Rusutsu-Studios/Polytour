@@ -13,8 +13,19 @@
   Your own marker leaves the board while a decision already names your space.
 - A pawn on a corner of the board now stands in front of the corner's name.
 
+- When several people play on one computer, none of them is called "You" any more: each
+  one reads "This PC".
+- A small note also says that a third double moves nobody and ends the turn.
+
 ### Fixed
 
+- At a table of five to eight, a small note no longer covers the other player of its
+  corner: that player moves aside while it shows.
+- The match clock stays where it was when the match ends, instead of falling to 0:00.
+- An amount and its unit always stay on the same line.
+- What a player wins or loses no longer covers their money at a large table.
+- The explanation of an unavailable button no longer opens by itself when the button
+  changes under a mouse that does not move.
 - Slanted lines, small pictures and large titles no longer look jagged on ordinary
   screens.
 - The pictures of the Championship call, Patron and Windfall cards no longer have
