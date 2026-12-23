@@ -461,6 +461,9 @@ test("off-turn debtor selects highlighted cities on the board before confirming 
 
 test.describe("standard animation playback", () => {
   test.use({ reducedMotion: "no-preference" });
+  // The panel returns once the sale has played. A slow software renderer draws
+  // less than two frames a second, which stretches that animation past 5 s.
+  const salePlayed = { timeout: 30_000 };
 
   test("remaining debt and recovered snapshots require a fresh choice", async ({
     page,
@@ -476,7 +479,7 @@ test.describe("standard animation playback", () => {
     await expect.poll(() => room.intents.length).toBe(1);
     room.commit(0);
     await expect(quote(page, 1)).toHaveCount(0);
-    await expect(page.locator(".sale-tile-quote")).toHaveCount(2);
+    await expect(page.locator(".sale-tile-quote")).toHaveCount(2, salePlayed);
     await expect(page.locator(".decision-sale")).toBeVisible();
     await expect(page.locator(".sale-selection")).toContainText(
       "Choisissez une ville",
@@ -523,6 +526,7 @@ test.describe("standard animation playback", () => {
     // One city is left and the debt is gone: selling on is the seller's call.
     await expect(page.locator(".decision-sale")).toContainText(
       "Vendre encore ?",
+      salePlayed,
     );
     await expect(page.locator(".sale-tile-quote")).toHaveCount(1);
     await page.getByRole("button", { name: "Terminer les ventes" }).click();
