@@ -73,13 +73,20 @@
 .lobby-seat:nth-child(even) .seat-name {
   transform: rotate(2deg);
 }
+.seat-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  max-width: 100%;
+  margin-top: 8px;
+}
 .seat-status {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
   min-height: 36px;
-  margin-top: 8px;
   color: var(--player-ink);
   font-size: 16px;
   font-weight: 800;
@@ -94,6 +101,10 @@ span.seat-status::before {
 }
 span.seat-status[data-online="false"]::before {
   background: transparent;
+}
+/* On this screen, being here goes without saying. */
+span.seat-status[data-here]::before {
+  display: none;
 }
 .seat-bot-difficulty {
   min-height: 38px;
@@ -132,23 +143,17 @@ span.seat-status[data-online="false"]::before {
 }
 .seat-promote {
   position: absolute;
-  top: -15px;
-  right: -9px;
-  min-height: 36px;
-  padding: 3px 10px 6px;
-  font-size: 15px;
+  top: -13px;
+  left: -9px;
+  width: 38px;
+  height: 38px;
 }
 /* The player's own cards let them change their figurine. */
 .seat-pawn {
-  position: absolute;
-  top: 8px;
-  right: 8px;
+  gap: 5px;
   min-height: 34px;
-  padding: 3px 10px 6px;
+  padding: 3px 10px 6px 8px;
   font-size: 15px;
-}
-.lobby-seat.filled:has(.seat-remove) .seat-pawn {
-  top: 32px;
 }
 
 /* A free place is only the outline of a card. */
@@ -218,7 +223,7 @@ span.seat-status[data-online="false"]::before {
   gap: 16px 14px;
 }
 .lobby-seats[data-crowded="true"] .lobby-seat {
-  --card-height: clamp(176px, 25 * var(--uvh), 276px);
+  --card-height: clamp(172px, 22.5 * var(--uvh), 276px);
   border-radius: 22px;
 }
 .lobby-seats[data-crowded="true"] .lobby-seat.filled {
@@ -234,9 +239,11 @@ span.seat-status[data-online="false"]::before {
 .lobby-seats[data-crowded="true"] .seat-name > span {
   -webkit-line-clamp: 1;
 }
-.lobby-seats[data-crowded="true"] .seat-status {
-  min-height: 32px;
+.lobby-seats[data-crowded="true"] .seat-line {
   margin-top: 5px;
+}
+.lobby-seats[data-crowded="true"] :is(.seat-status, .seat-pawn) {
+  min-height: 32px;
 }
 .lobby-seats[data-crowded="true"] .seat-plus {
   display: none;

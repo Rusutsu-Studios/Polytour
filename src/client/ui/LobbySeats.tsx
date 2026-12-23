@@ -262,47 +262,82 @@ export default function LobbySeats({
               <strong className="seat-name" title={player.name}>
                 <span>{player.name}</span>
               </strong>
-              {player.control === "bot" ? (
-                <ActionButton
-                  type="button"
-                  className="seat-status seat-bot-difficulty text-button"
-                  aria-label={t(
-                    `${player.name} : Bot · ${currentLevel}. Passer à ${nextLevel}`,
-                    `${player.name}: Bot · ${currentLevel}. Switch to ${nextLevel}`,
-                  )}
-                  disabled={disabled || !leader}
-                  waiting={pending}
-                  disabledReason={
-                    !leader
-                      ? t(
-                          "Seul le chef de salle peut changer le niveau de ce bot.",
-                          "Only the room leader can change this bot's level.",
-                        )
-                      : t(
-                          "Reconnectez-vous pour changer le niveau de ce bot.",
-                          "Reconnect to change this bot's level.",
-                        )
-                  }
-                  onClick={() => onBotDifficulty(seat, nextDifficulty)}
-                >
-                  {`Bot · ${currentLevel}`}
-                </ActionButton>
-              ) : (
-                <span className="seat-status" data-online={player.online}>
-                  {local
-                    ? player.controller === you
-                      ? t("Ce PC", "This PC")
-                      : t(
-                          `Sur le PC de ${controllerName}`,
-                          `On ${controllerName}’s PC`,
-                        )
-                    : !player.online
-                      ? t("Connexion…", "Connecting…")
-                      : seat === you
-                        ? t("Vous", "You")
-                        : t("En ligne", "Online")}
-                </span>
-              )}
+              <div className="seat-line">
+                {player.control === "bot" ? (
+                  <ActionButton
+                    type="button"
+                    className="seat-status seat-bot-difficulty text-button"
+                    aria-label={t(
+                      `${player.name} : Bot · ${currentLevel}. Passer à ${nextLevel}`,
+                      `${player.name}: Bot · ${currentLevel}. Switch to ${nextLevel}`,
+                    )}
+                    disabled={disabled || !leader}
+                    waiting={pending}
+                    disabledReason={
+                      !leader
+                        ? t(
+                            "Seul le chef de salle peut changer le niveau de ce bot.",
+                            "Only the room leader can change this bot's level.",
+                          )
+                        : t(
+                            "Reconnectez-vous pour changer le niveau de ce bot.",
+                            "Reconnect to change this bot's level.",
+                          )
+                    }
+                    onClick={() => onBotDifficulty(seat, nextDifficulty)}
+                  >
+                    {`Bot · ${currentLevel}`}
+                  </ActionButton>
+                ) : (
+                  <span
+                    className="seat-status"
+                    data-online={player.online}
+                    data-here={mine.includes(seat) || undefined}
+                  >
+                    {local
+                      ? player.controller === you
+                        ? t("Ce PC", "This PC")
+                        : t(
+                            `Sur le PC de ${controllerName}`,
+                            `On ${controllerName}’s PC`,
+                          )
+                      : !player.online
+                        ? t("Connexion…", "Connecting…")
+                        : seat === you
+                          ? t("Vous", "You")
+                          : t("En ligne", "Online")}
+                  </span>
+                )}
+                {mine.includes(seat) && (
+                  <ActionButton
+                    type="button"
+                    className="seat-pawn text-button"
+                    title={t("Changer de pion", "Change pawn")}
+                    aria-haspopup="dialog"
+                    disabled={disabled}
+                    waiting={pending}
+                    disabledReason={t(
+                      "En attente de la connexion au serveur.",
+                      "Waiting for the server connection.",
+                    )}
+                    aria-label={
+                      seat === you
+                        ? t(
+                            `Changer de pion : ${pawnName(pawns[seat])}`,
+                            `Change pawn: ${pawnName(pawns[seat])}`,
+                          )
+                        : t(
+                            `Changer le pion de ${player.name} : ${pawnName(pawns[seat])}`,
+                            `Change ${player.name}’s pawn: ${pawnName(pawns[seat])}`,
+                          )
+                    }
+                    onClick={() => setChoosing(seat)}
+                  >
+                    <Icon name="reset" size={16} />
+                    {t("Pion", "Pawn")}
+                  </ActionButton>
+                )}
+              </div>
               {seat === lobby?.hostSeat && (
                 <span className="host-label">
                   <Icon name="crown" size={20} />
@@ -334,37 +369,11 @@ export default function LobbySeats({
                   <Icon name="close" size={18} />
                 </ActionButton>
               )}
-              {mine.includes(seat) && (
-                <ActionButton
-                  type="button"
-                  className="seat-pawn text-button"
-                  aria-haspopup="dialog"
-                  disabled={disabled}
-                  waiting={pending}
-                  disabledReason={t(
-                    "En attente de la connexion au serveur.",
-                    "Waiting for the server connection.",
-                  )}
-                  aria-label={
-                    seat === you
-                      ? t(
-                          `Changer de pion : ${pawnName(pawns[seat])}`,
-                          `Change pawn: ${pawnName(pawns[seat])}`,
-                        )
-                      : t(
-                          `Changer le pion de ${player.name} : ${pawnName(pawns[seat])}`,
-                          `Change ${player.name}’s pawn: ${pawnName(pawns[seat])}`,
-                        )
-                  }
-                  onClick={() => setChoosing(seat)}
-                >
-                  {t("Changer de pion", "Change pawn")}
-                </ActionButton>
-              )}
               {guest && (
                 <ActionButton
                   type="button"
-                  className="seat-promote text-button"
+                  className="seat-promote icon-button"
+                  title={t("Nommer chef", "Make leader")}
                   disabled={disabled}
                   waiting={pending}
                   aria-label={t(
@@ -373,8 +382,7 @@ export default function LobbySeats({
                   )}
                   onClick={() => onTransferHost(seat)}
                 >
-                  <Icon name="crown" size={17} />
-                  {t("Nommer chef", "Make leader")}
+                  <Icon name="crown" size={19} />
                 </ActionButton>
               )}
             </li>

@@ -211,6 +211,17 @@ export default function PlayerHud({
     `${player.properties.length} propriété${player.properties.length > 1 ? "s" : ""}`,
     `${player.properties.length} ${player.properties.length === 1 ? "property" : "properties"}`,
   );
+  // Two medallions share a corner at a big table: the label closes the last row
+  // of its own card, so it can only belong to that player.
+  const turn = active && (
+    <span
+      className="player-turn"
+      data-yours={onDevice || undefined}
+      aria-hidden="true"
+    >
+      {turnLabel(game.pending, onDevice)}
+    </span>
+  );
   return (
     <article
       data-seat={player.seat}
@@ -240,15 +251,7 @@ export default function PlayerHud({
                   : "calm"
           }
         />
-        {active && (
-          <span
-            className="player-turn"
-            data-yours={onDevice || undefined}
-            aria-hidden="true"
-          >
-            {turnLabel(game.pending, onDevice)}
-          </span>
-        )}
+        {!crowded && turn}
       </div>
       <div className="player-card-body">
         <strong className="player-name" title={player.name}>
@@ -346,6 +349,7 @@ export default function PlayerHud({
               ×{held}
             </span>
           )}
+          {crowded && turn}
         </div>
       </div>
       <AnimatePresence>

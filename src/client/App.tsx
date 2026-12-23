@@ -24,12 +24,11 @@ import { SeatGiven } from "./ui/AbsentPlayers.js";
 import AppFooter from "./ui/AppFooter.js";
 import AppHeader from "./ui/AppHeader.js";
 import BoardCenterPicker from "./ui/BoardCenterPicker.js";
-import BoardPreview from "./ui/BoardPreview.js";
+import BoardPreview, { SceneLoading } from "./ui/BoardPreview.js";
 import Help from "./ui/Help.js";
 import Home from "./ui/Home.js";
 import InvitationEntry from "./ui/InvitationEntry.js";
 import Lobby from "./ui/Lobby.js";
-import MatchView from "./ui/MatchView.js";
 import NetworkError from "./ui/NetworkError.js";
 import PauseMenu, { type SettingsTab } from "./ui/PauseMenu.js";
 import { deviceSeats } from "./ui/RoomPeople.js";
@@ -41,6 +40,32 @@ const DEFAULT_CONFIG = RoomConfigSchema.parse({});
 
 /** What went wrong on the first page, and which of its two forms says so. */
 type FormError = { from: "play" | "join"; message: string };
+
+type MatchViewComponent = typeof import("./ui/MatchView.js").default;
+
+/**
+ * The match's own interface comes right behind the first page, so that page
+ * stays light and the match still opens at once. A start asks again for a
+ * download that failed.
+ */
+function useMatchView(wanted: boolean): MatchViewComponent | null {
+  const [view, setView] = useState<MatchViewComponent | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a start asks again.
+  useEffect(() => {
+    if (view) return;
+    let current = true;
+    import("./ui/MatchView.js").then(
+      (module) => {
+        if (current) setView(() => module.default);
+      },
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [view, wanted]);
+  return view;
+}
 
 function App() {
   useLocale();
@@ -249,6 +274,7 @@ function App() {
   }
   const game = viewState ?? serverState;
   const isGame = credentials && game;
+  const MatchView = useMatchView(Boolean(isGame));
   useEffect(() => {
     if (isGame) setHomeSettingsTab(null);
   }, [isGame]);
@@ -363,6 +389,8 @@ function App() {
           >
             {preview}
           </Lobby>
+        ) : !MatchView ? (
+          <SceneLoading />
         ) : (
           <MatchView
             game={game}

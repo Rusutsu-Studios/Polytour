@@ -376,6 +376,9 @@ body:has(.show-dialog[open]) .player-turn,
   .player-card[data-own] {
     --medallion: 80px;
   }
+  .player-card.active .player-medallion {
+    transform: scale(1.2);
+  }
   .player-name {
     max-width: clamp(130px, 50 * var(--uvw) - 420px, 200px);
     font-size: 16px;
@@ -385,20 +388,23 @@ body:has(.show-dialog[open]) .player-turn,
     height: 44px;
     font-size: calc(23px * min(1, 9 / var(--glyphs, 9)));
   }
-  /* Beside the money instead of between the two medallions. */
-  .player-turn,
-  .player-card[data-corner] .player-turn {
-    top: 50%;
-    bottom: auto;
-    left: calc(100% + 172px);
-    translate: 0 -50%;
-    transform: rotate(-3deg);
+  /* The label closes its player's own row, where "You" would say it twice. */
+  .player-tags > .player-turn {
+    position: static;
+    min-width: 0;
+    min-height: 0;
+    padding: 2px 9px 4px;
+    border-width: 2px;
+    background: var(--yellow);
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.1;
+    transform: rotate(-1.5deg);
+    animation: art-pop 380ms var(--ease-spring) backwards;
   }
-  .player-card[data-corner$="right"] .player-turn {
-    right: calc(100% + 172px);
-    left: auto;
-  }
-  .player-turn::before {
+  .player-turn::before,
+  .player-card.active .player-tags > span[data-status="own"] {
     display: none;
   }
 }

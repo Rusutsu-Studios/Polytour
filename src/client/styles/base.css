@@ -122,8 +122,9 @@ a {
 }
 
 /* The player's own answer wins over the device, so styles follow this attribute.
-   Loops and travel stop; a surface whose timing carries meaning opts back in. */
-:root[data-reduced-motion="true"] {
+   Loops and travel stop; a surface whose timing carries meaning opts back in.
+   The second :root outweighs a component's own two-class selector. */
+:root:root[data-reduced-motion="true"] {
   *,
   *::before,
   *::after {
@@ -196,10 +197,10 @@ a {
   font-family: var(--font-display);
   font-size: 24px;
 }
-.scene-loading svg {
+.scene-loading .space-art {
   width: 190px;
 }
-:root:not([data-reduced-motion="true"]) .scene-loading svg {
+:root:not([data-reduced-motion="true"]) .scene-loading .space-art {
   animation: dice-hop 900ms var(--ease-out) infinite;
 }
 @keyframes dice-hop {

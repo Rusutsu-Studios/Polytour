@@ -3,7 +3,6 @@ import {
   type Locator,
   type Page,
   type Route,
-  test,
   type WebSocketRoute,
 } from "@playwright/test";
 import {
@@ -45,6 +44,7 @@ import {
 } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { chooseLanguage } from "./language.js";
+import { test } from "./test.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -1990,13 +1990,13 @@ test("the match timer stands in the top bar, clear of the rest of the screen", a
         fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
         others: [
           ...document.querySelectorAll(
-            ".match-topbar .brand, .game-tools, .player-card",
+            ".game-tool-button, .player-card",
           ),
         ].map(box),
       };
     });
     expect(fontSize).toBeGreaterThanOrEqual(18);
-    expect(others.length).toBeGreaterThanOrEqual(6);
+    expect(others.length).toBeGreaterThanOrEqual(12);
     for (const other of others)
       expect(
         time.right <= other.left ||

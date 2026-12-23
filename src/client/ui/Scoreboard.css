@@ -6,6 +6,11 @@
   top: 8px;
   left: 50%;
   translate: -50% 0;
+  /* The board stays in reach on both sides of what hangs under the clock. */
+  pointer-events: none;
+}
+.scoreboard :is(.game-tools, .match-clock, button) {
+  pointer-events: auto;
 }
 .game-tools {
   display: grid;

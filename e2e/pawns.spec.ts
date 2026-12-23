@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { LOT_TOP, pawnSpot } from "../src/client/scene/board-layout.js";
 import { SEATS } from "../src/shared/board/index.js";
 import type { GameEvent, Seat } from "../src/shared/engine/index.js";
@@ -10,6 +10,7 @@ import {
 } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { tableOfEight } from "./table-of-eight.js";
+import { test } from "./test.js";
 
 test.use({ reducedMotion: "reduce" });
 

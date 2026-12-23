@@ -276,7 +276,7 @@ for (const locale of ["fr", "en"] as const) {
     );
     await expect.poll(() => room.state()?.config.botDifficulty).toBe("hard");
     await expect(
-      page.locator(".player-name-row > :is(span, button)"),
+      page.locator(".player-tags > :is([data-status], .bot-swap)"),
     ).toContainText([
       locale === "fr" ? "Vous" : "You",
       `Bot · ${words.medium}`,
@@ -294,10 +294,11 @@ for (const locale of ["fr", "en"] as const) {
     await expect(
       page.locator(".player-roster .seat-bot-difficulty"),
     ).toHaveCount(0);
-    // The opening wheel owns the keyboard until it closes by itself.
-    await expect(page.locator(".start-order-dialog[open]")).toHaveCount(0, {
-      timeout: 10_000,
-    });
+    // The opening wheel waits for the board, then owns the keyboard until it
+    // closes by itself.
+    const wheel = page.locator(".start-order-dialog[open]");
+    await expect(wheel).toBeVisible();
+    await expect(wheel).toHaveCount(0);
     // Escape minimizes any purchase offered while the board catches up.
     await page.keyboard.press("Escape");
     const rulesTrigger = page.getByRole("button", {
@@ -335,7 +336,7 @@ for (const locale of ["fr", "en"] as const) {
     }
     await page.reload();
     await expect(
-      page.locator(".player-name-row > :is(span, button)"),
+      page.locator(".player-tags > :is([data-status], .bot-swap)"),
     ).toContainText([
       locale === "fr" ? "Vous" : "You",
       `Bot · ${words.medium}`,

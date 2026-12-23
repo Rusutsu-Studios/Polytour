@@ -235,7 +235,7 @@ test("the code, eight places and the start button share every desktop screen", a
         for (const part of [".room-code-block", ".lobby-seats"])
           await expect(page.locator(part)).toBeInViewport({ ratio: 1 });
         await expect(
-          page.locator(".room-lobby-main > .welcome-play"),
+          page.locator(".lobby-launch > .welcome-play"),
         ).toBeInViewport({ ratio: 1 });
         const cut = await page.locator(".lobby-seat").evaluateAll((cards) =>
           cards.flatMap((card) => {
@@ -243,10 +243,12 @@ test("the code, eight places and the start button share every desktop screen", a
             return [...card.querySelectorAll("button")]
               .filter((button) => {
                 const inner = button.getBoundingClientRect();
+                // The leader's small buttons hang on the card's upper edge.
+                const edge = box.width * 0.1;
                 return (
-                  inner.left < box.left ||
-                  inner.right > box.right ||
-                  inner.top < box.top ||
+                  inner.left < box.left - edge ||
+                  inner.right > box.right + edge ||
+                  inner.top < box.top - edge ||
                   inner.bottom > box.bottom
                 );
               })

@@ -84,7 +84,7 @@ test("the home page keeps the town by default and remembers another board center
   for (const viewport of DESKTOP_SIZES) {
     await page.setViewportSize(viewport);
     const box = await picker.boundingBox();
-    const footer = await page.locator(".app-footer").boundingBox();
+    const footer = await page.locator(".lobby-footer").boundingBox();
     const form = await page.locator(".welcome-copy").boundingBox();
     if (!box || !footer || !form) throw new Error("Home page panels expected");
     expect(box.x).toBeGreaterThanOrEqual(form.x + form.width);

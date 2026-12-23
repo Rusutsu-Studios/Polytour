@@ -33,6 +33,10 @@
   font-weight: 700;
   --icon-tone: var(--off);
 }
+/* The price tags of a forced sale reach under the clock. */
+body:has(.sale-tile-quote) .championship-chip {
+  visibility: hidden;
+}
 .championship-multiplier {
   color: var(--violet);
 }

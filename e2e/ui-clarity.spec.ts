@@ -2,7 +2,6 @@ import {
   expect,
   type Locator,
   type Page,
-  test,
   type WebSocketRoute,
 } from "@playwright/test";
 import { LOT_TOP, tilePoint } from "../src/client/scene/board-layout.js";
@@ -23,6 +22,7 @@ import {
 } from "../src/shared/protocol/index.js";
 import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { test } from "./test.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -308,7 +308,7 @@ for (const size of [
       dialog.getByText("Quitter l’île", { exact: true }),
     ).toHaveCount(1);
     await expect(dialog.getByRole("heading")).toHaveCount(1);
-    await expect(dialog.locator("svg.decision-island-art")).toBeVisible();
+    await expect(dialog.locator("img.decision-island-art")).toBeVisible();
     await expect(dialog.locator(".city-art")).toHaveCount(0);
     await expect(dialog.locator("#decision-description")).toContainText(
       "utilisez votre carte d’évasion ou payez 200 k",
@@ -453,7 +453,9 @@ test("special spaces show a picture and their figures", async ({ page }) => {
         .toBeGreaterThan(0);
     // Nothing is cut off or needs scrolling at the smallest desktop size.
     expect(
-      await card.evaluate((node) => node.scrollHeight - node.clientHeight),
+      await card
+        .locator(".city-sheet")
+        .evaluate((node) => node.scrollHeight - node.clientHeight),
     ).toBeLessThanOrEqual(0);
     await page.keyboard.press("Escape");
     await expect(card).toHaveCount(0);
@@ -1198,8 +1200,13 @@ test("the starting order never opens under a player who has moved on", async ({
   start();
   await expect(page.locator(".decision-resume")).toHaveCount(0);
   await expect(wheel).toHaveCount(0);
+  // The server reserves the whole wheel for everybody, so nobody skips it.
   await page.keyboard.press("Escape");
   await page.clock.runFor(3000);
+  await expect(wheel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(wheel).toBeVisible();
+  await page.clock.runFor(2000);
   await expect(wheel).toHaveCount(0);
   await expect(roll).toBeEnabled();
 
@@ -1292,11 +1299,9 @@ for (const size of DESKTOP_SIZES) {
       "Prix 350 k · Argent 100 k",
     );
     await fits();
-    // The scene shows the buyer's own figurine, seat 0 here, and no owner.
-    await expect(
-      notice.locator('.notice-buyer[data-seat="0"] .avatar-pawn'),
-    ).toBeVisible();
-    await expect(notice.locator(".notice-owner")).toHaveCount(0);
+    // The scene shows the buyer, seat 0 here, and the price on its sign.
+    await expect(notice.locator("image")).toHaveAttribute("href", /buy-0/);
+    await expect(notice.locator(".notice-price")).toHaveText("350 k");
     await page.screenshot({
       path: `.local/verification/notice-buy-${size.width}x${size.height}.png`,
     });
@@ -1320,12 +1325,8 @@ for (const size of DESKTOP_SIZES) {
     );
     await fits();
     // Buyer seat 0 against owner seat 1.
-    await expect(
-      notice.locator('.notice-buyer[data-seat="0"] .avatar-pawn'),
-    ).toBeVisible();
-    await expect(
-      notice.locator('.notice-owner[data-seat="1"] .avatar-pawn'),
-    ).toBeVisible();
+    await expect(notice.locator("image")).toHaveAttribute("href", /buyout-0-1/);
+    await expect(notice.locator(".notice-price")).toHaveText("720 k");
     await page.screenshot({
       path: `.local/verification/notice-buyout-${size.width}x${size.height}.png`,
     });
@@ -1348,7 +1349,8 @@ for (const size of DESKTOP_SIZES) {
     await expect(title).toHaveText(
       /^Atlas n’a pas assez d’argent pour racheter \S/,
     );
-    await expect(note.locator(".price-tag")).toHaveText("880 k");
+    await expect(note.locator("image")).toHaveAttribute("href", /buyout-1-0/);
+    await expect(note.locator(".notice-price")).toHaveText("880 k");
     await page.clock.runFor(1000);
     await expectBesideMedallion(page, note, 1);
     await page.screenshot({
@@ -1375,6 +1377,7 @@ for (const size of DESKTOP_SIZES) {
     await page.keyboard.press("Escape");
     await page.clock.runFor(1500);
     const notice = page.locator('.notice-dialog[data-moment="doubles"][open]');
+    const note = page.locator('.event-note[data-moment="notice"]');
     const title = page.locator("#notice-title");
     const text = page.locator("#notice-description");
     const fits = async () => {
@@ -1402,25 +1405,23 @@ for (const size of DESKTOP_SIZES) {
       { type: "SentToIsland", seat: 1, reason: "triple-double" },
       ...nextTurn(0),
     ]);
-    await expect(notice).toBeVisible();
+    // Somebody else's trip is told beside their medallion.
+    await expect(note).toBeVisible();
     await expect(title).toHaveText(
       "Trois doubles de suite : Atlas part sur l’Île paisible",
     );
     // The picture is painted in Atlas’s blue: every other player tints it.
-    const layers = notice.locator("image");
-    await expect(layers).toHaveCount(1);
-    await expect(text).toHaveText(
-      "Le troisième double ne fait pas avancer et termine le tour.",
-    );
-    await fits();
+    await expect(note.locator("image")).toHaveCount(1);
+    await page.clock.runFor(1000);
+    await expectBesideMedallion(page, note, 1);
     await page.screenshot({
       path: `.local/verification/notice-doubles-other-${size.width}x${size.height}.png`,
     });
     // The turn only goes on once the reason has been read.
     const roll = page.locator(".decision-compact .roll-button");
     await expect(roll).toHaveCount(0);
-    await page.clock.runFor(4_100);
-    await expect(page.locator(".notice-dialog")).toHaveCount(0);
+    await page.clock.runFor(3_100);
+    await expect(note).toHaveCount(0);
     await expect(roll).toBeVisible();
     room.send([
       { type: "DecisionClosed" },
@@ -1430,7 +1431,7 @@ for (const size of DESKTOP_SIZES) {
     await expect(title).toHaveText(
       "Trois doubles de suite : direction l’Île paisible",
     );
-    await expect(layers).toHaveCount(2);
+    await expect(notice.locator("image")).toHaveCount(2);
     await expect(text).toHaveText(
       "Votre tour s’arrête. Au prochain, un double ou 200 k pour repartir.",
     );

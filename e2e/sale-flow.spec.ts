@@ -1,4 +1,4 @@
-import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
+import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { LOT_TOP, saleQuotePoint } from "../src/client/scene/board-layout.js";
 import {
   type Action,
@@ -26,6 +26,7 @@ import {
 } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { chooseLanguage } from "./language.js";
+import { test } from "./test.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -332,7 +333,7 @@ test("off-turn debtor selects highlighted cities on the board before confirming 
   await expect(quote(page, 1)).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".sale-selection")).toContainText("2 propriétés");
   await expect(page.locator(".sale-selection")).toContainText("Rome");
-  await expect(page.locator(".sale-selection")).toContainText("+870 k");
+  await expect(confirm).toContainText("870 k");
   await expect(page.locator(".sale-ledger")).toContainText(
     "Argent après vente",
   );
@@ -600,14 +601,14 @@ test.describe("standard animation playback", () => {
       if (granted) {
         for (const seat of [0, 2, 3] as const)
           move(seat, { type: "VotePause", accept: true });
-        await expect(page.locator(".match-time .text-button")).toBeVisible();
+        await expect(page.locator(".match-paused")).toBeVisible();
         const { pending } = room.state();
         move(1, { type: "ResumeGame" }, Date.now() + 5_000);
         // The same decision carries on, with the time the pause took.
         expect(room.state().pending?.deadline).toBeGreaterThan(
           pending?.deadline ?? Number.POSITIVE_INFINITY,
         );
-        await expect(page.locator(".match-time .text-button")).toHaveCount(0);
+        await expect(page.locator(".match-paused")).toHaveCount(0);
       } else {
         move(2, { type: "VotePause", accept: false });
         room.broadcast(changeControl(room.state(), 3, "bot", Date.now()));

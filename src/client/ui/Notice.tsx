@@ -269,10 +269,15 @@ export function DoublesNotice({
       }
     >
       <ShowFact id="notice-description">
-        {t(
-          `Le tour s’arrête. Au prochain, un double ou ${fee} pour repartir.`,
-          `The turn ends. On the next one, doubles or ${fee} to leave.`,
-        )}
+        {own
+          ? t(
+              `Votre tour s’arrête. Au prochain, un double ou ${fee} pour repartir.`,
+              `Your turn ends. On the next one, doubles or ${fee} to leave.`,
+            )
+          : t(
+              `Le tour s’arrête. Au prochain, un double ou ${fee} pour repartir.`,
+              `The turn ends. On the next one, doubles or ${fee} to leave.`,
+            )}
       </ShowFact>
     </NoticeShow>
   );

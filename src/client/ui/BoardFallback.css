@@ -62,7 +62,7 @@
   font-weight: 400;
   font-size: 15px;
 }
-.flat-board button > svg {
+.flat-board button > :is(svg, .space-art) {
   width: 48px;
   height: 30px;
 }
@@ -105,7 +105,7 @@
   font-weight: 800;
 }
 @media (max-height: 800px) {
-  .flat-board button > svg {
+  .flat-board button > :is(svg, .space-art) {
     height: 20px;
   }
 }

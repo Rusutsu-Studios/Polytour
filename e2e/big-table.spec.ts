@@ -229,7 +229,7 @@ test("the championship and all eight players stay in view on every desktop", asy
   await page.setViewportSize({ width: 1440, height: 900 });
   await chip.click();
   await expect(page.locator(".city-card-dialog")).toContainText(
-    "Championnat · ×2",
+    "Championnat ×2",
   );
 });
 
@@ -242,7 +242,7 @@ test("the player in turn and your own card stand out among eight", async ({
   const label = page.locator(".player-turn");
   await expect(card(0)).toHaveAttribute("data-own", "true");
   await expect(page.locator(".player-card[data-own]")).toHaveCount(1);
-  await expect(label).toHaveText("À vous");
+  await expect(label).toHaveText("À vous !");
   await expect(
     card(6).getByRole("img", { name: "2 propriétés" }),
   ).toBeVisible();
@@ -268,27 +268,33 @@ test("the player in turn and your own card stand out among eight", async ({
     await expect(page.locator(".player-card.active")).toHaveCount(1);
     await expect(label).toHaveCount(1);
     if (seat > 0) await expect(label).toHaveText("Lance les dés");
-    // The smallest window is the tightest; seat 1 sits next to the logo.
+    // The smallest window is the tightest; seat 1 sits next to the clock.
     for (const size of seat === 1 ? DESKTOP_SIZES : DESKTOP_SIZES.slice(0, 1)) {
       await page.setViewportSize(size);
       await expectClearTable(page, 8);
-      const { active, others, turn, middle } = await page.evaluate(() => {
-        const box = (element: Element) => {
-          const { left, right, top, bottom } = element.getBoundingClientRect();
-          return { left, right, top, bottom };
-        };
-        const all = (selector: string) =>
-          [...document.querySelectorAll(selector)].map(box);
-        return {
-          active: all(".player-card.active")[0],
-          others: all(".player-card:not(.active)"),
-          turn: all(".player-turn")[0],
-          middle: all(".championship-chip, .match-clock, .brand, .game-tools"),
-        };
-      });
-      expect(middle.length).toBeGreaterThanOrEqual(4);
+      const { active, medallions, others, turn, middle } = await page.evaluate(
+        () => {
+          const box = (element: Element) => {
+            const { left, right, top, bottom } =
+              element.getBoundingClientRect();
+            return { left, right, top, bottom };
+          };
+          const all = (selector: string) =>
+            [...document.querySelectorAll(selector)].map(box);
+          return {
+            active: all(".player-card.active .player-medallion")[0],
+            medallions: all(".player-card:not(.active) .player-medallion"),
+            others: all(".player-card:not(.active)"),
+            turn: all(".player-turn")[0],
+            middle: all(
+              ".championship-chip, .match-clock, .brand, .game-tools",
+            ),
+          };
+        },
+      );
+      expect(middle.length).toBeGreaterThanOrEqual(3);
       const width = active.right - active.left;
-      for (const other of others)
+      for (const other of medallions)
         expect(width).toBeGreaterThan((other.right - other.left) * 1.05);
       expect(turn.left).toBeGreaterThanOrEqual(0);
       expect(turn.right).toBeLessThanOrEqual(size.width);
@@ -361,7 +367,7 @@ test("everyone follows a sale, then sees who goes bankrupt", async ({
   const notice = page.locator(".notice-dialog");
   await expect(notice.getByRole("heading")).toHaveText("Cleo est en faillite");
   await expect(page.locator("#notice-description")).toHaveText(
-    "Camille reçoit tout : la banque paie les 350 k manquants · 2 propriétés de nouveau libres",
+    "Camille reçoit tout : la banque paie les 350 k manquants. 2 propriétés de nouveau libres.",
   );
   // The seventh colour has no picture of its own: it is tinted over another.
   await expect(notice.locator("image")).toHaveCount(2);
@@ -380,7 +386,7 @@ test("everyone follows a sale, then sees who goes bankrupt", async ({
   ]);
   await expect(notice.getByRole("heading")).toHaveText("Hugo est en faillite");
   await expect(page.locator("#notice-description")).toHaveText(
-    /^(Aucune propriété à reprendre|\d+ propriétés? de nouveau libres?)$/,
+    /^(Aucune propriété à reprendre|\d+ propriétés? de nouveau libres?)\.$/,
   );
 });
 
@@ -419,7 +425,7 @@ test("a seller shares the city they look at before confirming", async ({
   await quote(6).click();
   await expect.poll(looked).toEqual([1, 6, 1]);
   // A pause leaves the choice alone, so this screen says nothing about it.
-  const paused = page.locator(".match-time .text-button");
+  const paused = page.locator(".match-paused");
   table.events([
     {
       type: "PauseChanged",

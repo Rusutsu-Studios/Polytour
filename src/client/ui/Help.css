@@ -68,7 +68,7 @@
   font-size: 18px;
   line-height: 1;
 }
-.rules-list svg {
+.rules-list :is(svg, .space-art) {
   grid-row: 1 / 3;
   align-self: center;
   justify-self: center;
@@ -136,7 +136,7 @@
     grid-template-columns: 76px minmax(0, 1fr);
     column-gap: 12px;
   }
-  .rules-list svg {
+  .rules-list :is(svg, .space-art) {
     width: 76px;
     height: 70px;
   }

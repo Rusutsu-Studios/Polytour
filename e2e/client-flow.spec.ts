@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type {
   GameEvent,
   PublicState,
@@ -16,6 +16,7 @@ import {
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { chooseLanguage } from "./language.js";
 import { addBots } from "./lobby.js";
+import { test } from "./test.js";
 
 test.use({ reducedMotion: "reduce" });
 
