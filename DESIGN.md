@@ -253,7 +253,9 @@ Start, where no price stands behind it, when somebody waits in front.
 
 **The top bar and the board share the height.** Tags about the match (the championship,
 the round, a pause, a lost connection) hang from the two ends of the bar, never from its
-middle, where the stadium stands. Why a player rolls again hangs on the left end of the
+middle, where the stadium stands. "Are you still there?" stands at the lower centre,
+where choices go; during a choice of your own it is a yellow tag at the end of the bar.
+Why a player rolls again hangs on the left end of the
 roll button, never above it, where the Start corner stands.
 
 **Board framing.** A fixed isometric orthographic camera looks from the Start
