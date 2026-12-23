@@ -203,9 +203,10 @@ export const CLOCK_TOWER = {
 
 /**
  * Room for the sign of ClockSign.css, in letters: its height with the border,
- * and half the width of the longest time, 2:00:00.
+ * half the width of a time such as 2:00:00, and what one more digit adds to that
+ * half. A match can last a day, so its sign can start at 24:00:00.
  */
-export const SIGN_ROOM = { height: 1.6, half: 2.35 } as const;
+export const SIGN_ROOM = { height: 1.6, half: 2.35, digit: 0.31 } as const;
 /** Side of the scoreboard with the dice total, in board units. */
 export const TOTAL_SIZE = 0.7;
 

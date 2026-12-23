@@ -197,7 +197,10 @@ debug socket has been removed; `/api/health` remains.
   other synced sockets only when that seat owes the pending decision, the sender
   controls it and the tile is among its `legalActions`. Anything else is dropped
   silently. It is never stored, acknowledged, replayed or part of the event
-  sequence; clients clear it on the next `events` or `welcome`.
+  sequence; clients clear it on the next `events` or `welcome`, and on a `presence`
+  of that seat. During a `sell` decision they keep it through a batch made only of
+  `PauseChanged`, `GameResumed` and `PlayerControlChanged` for other seats, because
+  the seller keeps their choice too and does not send it again.
 - `return-to-lobby` discards the match
   (state, event log, commands, timers, requests) and keeps places, bots, settings and
   the frozen rules version; admitted members then take empty places, then bots'.

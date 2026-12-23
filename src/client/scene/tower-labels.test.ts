@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
+import { clockText } from "../ui/match-clock.js";
 import {
   BOARD_ELEVATION,
   boardViewRotation,
@@ -7,7 +8,12 @@ import {
   initializeBoardCamera,
 } from "./board-framing.js";
 import { facingPlayer, LAWN_TOP } from "./board-layout.js";
-import { signLetter, towerLabels } from "./tower-labels.js";
+import {
+  signHalf,
+  signLetter,
+  TEN_HOURS,
+  towerLabels,
+} from "./tower-labels.js";
 import {
   CLOCK_TOWER,
   DICE_REST,
@@ -49,21 +55,33 @@ const DICE_TOPS = DICE_REST.flatMap(([x, z]) =>
   ),
 );
 
-function view(yaw: number, pitch: number, letter: number) {
+function view(yaw: number, pitch: number, letter: number, seconds = 7_200) {
   const rotation = boardViewRotation({ yaw, pitch });
-  const { sign, total } = towerLabels({ yaw, pitch }, letter);
+  const { sign, total } = towerLabels(
+    { yaw, pitch },
+    letter,
+    signHalf(seconds),
+  );
   return { rotation, sign: seen(rotation, sign), total: seen(rotation, total) };
 }
 
 describe("labels over the clock tower", () => {
   it.each([
-    [1280, 720],
-    [1920, 1080],
-    [1024, 640],
-    [640, 480],
+    [1280, 720, "2:00:00", 7_200],
+    [1920, 1080, "2:00:00", 7_200],
+    [1024, 640, "2:00:00", 7_200],
+    [640, 480, "2:00:00", 7_200],
+    // The longest match, a whole day, has one more digit.
+    [1280, 720, "24:00:00", 86_400],
+    [1920, 1080, "24:00:00", 86_400],
+    [1024, 640, "24:00:00", 86_400],
+    [640, 480, "24:00:00", 86_400],
   ])(
-    "keep the total, the timer and the dice apart at every angle on %i x %i",
-    (width, height) => {
+    "keep the total, the timer and the dice apart at every angle on %i x %i at %s",
+    (width, height, time, seconds) => {
+      expect(clockText(seconds)).toBe(time);
+      const half =
+        SIGN_ROOM.half + (time.length - "2:00:00".length) * SIGN_ROOM.digit;
       const { unitsPerPixel } = frameBoard(
         initializeBoardCamera(new THREE.OrthographicCamera()),
         width,
@@ -79,7 +97,7 @@ describe("labels over the clock tower", () => {
       let overSign = Number.POSITIVE_INFINITY;
       for (const pitch of PITCHES)
         for (const yaw of YAWS) {
-          const { rotation, sign, total } = view(yaw, pitch, letter);
+          const { rotation, sign, total } = view(yaw, pitch, letter, seconds);
           expect(sign.x).toBeCloseTo(0, 6);
           expect(total.x).toBeCloseTo(0, 6);
           for (const top of DICE_TOPS) {
@@ -87,7 +105,7 @@ describe("labels over the clock tower", () => {
               rotation,
               new THREE.Vector3(...facingPlayer(top, yaw)),
             );
-            if (Math.abs(x) <= SIGN_ROOM.half * letter)
+            if (Math.abs(x) <= half * letter)
               overDice = Math.min(overDice, sign.y - y);
           }
           overSign = Math.min(
@@ -109,6 +127,15 @@ describe("labels over the clock tower", () => {
       onTower(CLOCK_TOWER.height + TOTAL_SIZE / 2),
       6,
     );
+  });
+
+  it("make room for one more digit from ten hours on only", () => {
+    for (const seconds of [null, 0, 7_200, TEN_HOURS - 1])
+      expect(signHalf(seconds)).toBe(SIGN_ROOM.half);
+    for (const seconds of [TEN_HOURS, 86_400])
+      expect(signHalf(seconds)).toBeGreaterThan(SIGN_ROOM.half);
+    expect(clockText(TEN_HOURS - 1)).toBe("9:59:59");
+    expect(clockText(TEN_HOURS)).toBe("10:00:00");
   });
 
   it("follow a drag without a jump", () => {

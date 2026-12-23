@@ -1448,6 +1448,8 @@ function MatchView({
       sentLook.current = null;
       return;
     }
+    // A pause only hides the sale: the choice is there again when it ends.
+    if (pausedAt !== null) return;
     const look = `${controlSeat}:${looking}`;
     if (sentLook.current === look) return;
     // Nothing to say before the first look of a decision.

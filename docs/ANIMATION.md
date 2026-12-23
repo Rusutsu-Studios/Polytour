@@ -15,9 +15,10 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
 
 ## Art direction
 
-- **Style:** stylized low-poly with soft gradients, baked ambient occlusion, rounded
-  bevels. Think "collectible toy", not realism. Each country gets a distinct color
-  and a signature landmark model.
+- **Style:** stylized low-poly, drawn like an illustration: flat colors in three
+  shades, with a thin ink line around the pieces that matter, and rounded bevels.
+  Think "collectible toy", not realism. Each country gets a distinct color and a
+  signature landmark model.
 - **Camera:** fixed isometric framing with an orthographic camera for the PC
   board, aimed from the Start corner: Start sits at the front and play leaves it
   to the left, clockwise on screen. Default view keeps all corners visible
@@ -55,8 +56,10 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   Framing, sale quotes and the floating Roll anchor share the same local transform
   and projection. View changes never cancel an event animation, advance the
   event queue, change a shared rule or send a server intent.
-- **Lighting:** one warm key light with soft shadows (or baked + `ContactShadows`),
-  cool fill, environment map for subtle reflections on coins and landmarks.
+- **Lighting:** one ambient light and one warm sun with soft shadows, both set in
+  `client/scene/toon.ts`. There is no hemisphere or fill light and no environment
+  map, so shades stay flat. Only the golden cup and the glass of the landmarks
+  shine, with painted glossy matcaps.
 - **Post:** ACES/AgX tone mapping, *selective* bloom (coins, landmarks, UI glows only),
   light vignette, SMAA. Bloom and shadows are the first things to drop on low tiers.
 - **Player identity:** one color per seat, used on pawns, roofs, ownership flags,

@@ -45,7 +45,7 @@ import {
 // A die at rest sits square to the world axes; a small margin covers its
 // rounded edges and shadow.
 const DIE_HALF = 0.4;
-/** Room for the widest sign, 2:00:00, in board units on screen. */
+/** Room for the sign in a usual match, up to 2:00:00, in board units on screen. */
 const SIGN_HALF = 0.7;
 const SIGN_HEIGHT = 0.5;
 

@@ -330,6 +330,20 @@ test("everyone follows a sale, then sees who goes bankrupt", async ({
   await expect(watch).toContainText("Regarde le plateau…");
   table.message({ type: "considering", seat: 6, tile: 1 });
   await expect(watch).toContainText(/Regarde (?!le plateau).+\+\d/);
+  // A refused pause and a new face at the table leave the seller's city in view.
+  table.events([{ type: "PauseChanged", pause: null, pauseCooldownUntil: 0 }]);
+  table.events([
+    { type: "PlayerControlChanged", seat: 3, control: "human", name: "Zoé" },
+  ]);
+  await expect(page.locator('.player-card[data-seat="3"]')).toContainText(
+    "Zoé",
+  );
+  await expect(watch).toContainText(/Regarde (?!le plateau).+\+\d/);
+  // A seller whose page comes back has nothing chosen yet.
+  table.message({ type: "presence", seat: 6, status: "online" });
+  await expect(watch).toContainText("Regarde le plateau…");
+  table.message({ type: "considering", seat: 6, tile: 1 });
+  await expect(watch).toContainText(/Regarde (?!le plateau).+\+\d/);
   // Another seat's hint never replaces the seller's.
   table.message({ type: "considering", seat: 4, tile: 6 });
   await expect(watch).toContainText("Regarde le plateau…");
@@ -373,6 +387,13 @@ test("everyone follows a sale, then sees who goes bankrupt", async ({
 test("a seller shares the city they look at before confirming", async ({
   page,
 }) => {
+  const pending = {
+    kind: "sell",
+    seat: 0,
+    targets: [1, 6],
+    creditor: null,
+    deadline: Date.now() + 60_000,
+  } as const;
   const table = await tableOfEight(page, (state) => {
     const owned = owning(state, 0);
     return {
@@ -380,13 +401,7 @@ test("a seller shares the city they look at before confirming", async ({
       players: owned.players.map((player) =>
         player.seat === 0 ? { ...player, cash: -350_000 } : player,
       ),
-      pending: {
-        kind: "sell",
-        seat: 0,
-        targets: [1, 6],
-        creditor: null,
-        deadline: Date.now() + 60_000,
-      },
+      pending,
     };
   });
   await expect(page.locator(".sale-confirm")).toBeVisible();
@@ -403,6 +418,26 @@ test("a seller shares the city they look at before confirming", async ({
   await expect.poll(looked).toEqual([1, 6]);
   await quote(6).click();
   await expect.poll(looked).toEqual([1, 6, 1]);
+  // A pause leaves the choice alone, so this screen says nothing about it.
+  const paused = page.locator(".match-time .text-button");
+  table.events([
+    {
+      type: "PauseChanged",
+      pause: { kind: "paused", requestedBy: 2, startedAt: Date.now() },
+      pauseCooldownUntil: 0,
+    },
+  ]);
+  await expect(paused).toBeVisible();
+  // Longer than a look takes to settle.
+  await page.waitForTimeout(300);
+  table.events([
+    { type: "GameResumed", seat: 2, pending, matchDeadline: null },
+  ]);
+  await expect(paused).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".pause-dialog")).toHaveCount(0);
+  await expect(quote(1)).toHaveAttribute("aria-pressed", "true");
+  expect(looked()).toEqual([1, 6, 1]);
   await quote(1).click();
   await expect.poll(looked).toEqual([1, 6, 1, null]);
 });

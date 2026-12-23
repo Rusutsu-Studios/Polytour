@@ -48,7 +48,10 @@ import {
   tileName,
   tilePrice,
 } from "../ui/board-display.js";
-import type { MatchClockState } from "../ui/match-clock.js";
+import {
+  type MatchClockState,
+  useRemainingSeconds,
+} from "../ui/match-clock.js";
 import "./BoardScene.css";
 import { useAmbientMotion } from "./ambient.js";
 import {
@@ -126,7 +129,13 @@ import { Pawn, pawnPosition } from "./Pawn.js";
 import PickPin from "./PickPin.js";
 import { isSolid } from "./pawn-look.js";
 import { AMBIENT, SHADES, SUN } from "./toon.js";
-import { signLetter, type TowerLabels, towerLabels } from "./tower-labels.js";
+import {
+  signHalf,
+  signLetter,
+  TEN_HOURS,
+  type TowerLabels,
+  towerLabels,
+} from "./tower-labels.js";
 import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./town-layout.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
@@ -2611,9 +2620,11 @@ export default function BoardScene(props: BoardProps) {
     canStartGesture,
   });
   const letter = signLetter(size.width, framing.unitsPerPixel);
+  // In such a large step, the seconds that pass never render the scene again.
+  const half = signHalf(useRemainingSeconds(props.clock ?? null, TEN_HOURS));
   const labels = useMemo(
-    () => towerLabels(orientation, letter),
-    [orientation, letter],
+    () => towerLabels(orientation, letter, half),
+    [orientation, letter, half],
   );
   const resolvedProps = {
     ...props,

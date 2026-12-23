@@ -13,7 +13,7 @@ import "./Championship.css";
 const STADIUM_TILE = 16;
 
 /**
- * Always beside the clock: the city that hosts the championship and what it
+ * Always in the top bar: the city that hosts the championship and what it
  * does to the rent. It opens that city's card, or the rule while there is none.
  */
 export default function ChampionshipChip({
