@@ -3,31 +3,18 @@
   position: relative;
   width: 28em;
 }
-.drawn-card::before,
-.drawn-card-face {
-  border: var(--outline);
-  border-radius: 2.4em;
-}
 .drawn-card::before {
   content: "";
   position: absolute;
   inset: 0;
+  border: var(--outline);
+  border-radius: 2.4em;
   background: var(--yellow);
-  rotate: 5deg;
+  rotate: 4deg;
 }
 .drawn-card-face {
   position: relative;
-  padding: 1.1em;
-  background: var(--surface);
-  box-shadow: inset 0 -0.7em 0 var(--surface-deep);
-  rotate: -6deg;
-}
-.drawn-card .chance-art {
-  width: 100%;
-  height: auto;
-  margin-bottom: 0.6em;
-  border: var(--outline);
-  border-radius: 1.5em;
+  rotate: -5deg;
 }
 .drawn-card-seal {
   position: absolute;

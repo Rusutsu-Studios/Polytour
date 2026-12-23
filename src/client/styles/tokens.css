@@ -53,11 +53,16 @@
   --title-m: 26px;
   --title-l: 34px;
 
-  /* Shape: 3 px outlines, 2 px on small pieces, and a lip inside the outline. */
+  /* Shape: one outline per level, with a lip inside it. 4 px holds other pieces,
+     3 px is a piece, 2 px is what lies on a piece. */
+  --line-w-l: 4px;
   --line-w: 3px;
   --line-w-s: 2px;
+  --outline-l: var(--line-w-l) solid var(--nuit);
   --outline: var(--line-w) solid var(--nuit);
   --outline-s: var(--line-w-s) solid var(--nuit);
+  /* Between a picture and the sides and foot of its frame. */
+  --air: 8px;
   --radius-tag: 10px;
   --radius-control: 16px;
   --radius-panel: 26px;

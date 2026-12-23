@@ -1283,8 +1283,7 @@ export const LANDMARK_PEAKS: readonly Vec3[] = [
 ];
 
 // How far below its corner's middle each name stands on screen, however the board
-// is turned: clear of the rents beside the corner. The festival's pawns stand
-// right before the stadium, so its name runs across their chests, below the hats.
+// is turned: clear of the rents beside the corner.
 const LABEL_DROP: Record<number, number> = { 8: 0.34, 16: 0.44, 24: 0.34 };
 const LABEL_SIZE = [1.55, 0.36] as const;
 
@@ -1309,7 +1308,8 @@ function CornerLabel({
       position={[x, LOT_TOP + 0.12, z]}
       scale={[...LABEL_SIZE, 1]}
       center={[0.5, 0.5 + drop / LABEL_SIZE[1]]}
-      renderOrder={4}
+      // Over the board and under the pawns: a name never crosses a face.
+      renderOrder={2.2}
     >
       <spriteMaterial
         map={texture}

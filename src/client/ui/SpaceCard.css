@@ -42,6 +42,10 @@
   border-radius: 14px;
   background: var(--surface-soft);
 }
+.space-fact-icon img {
+  width: 28px;
+  height: auto;
+}
 .space-now {
   display: flex;
   align-items: center;

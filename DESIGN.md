@@ -105,14 +105,34 @@ sinks under a press. There is no blurred shadow, glow, glass or gradient surface
 - **A piece that moves keeps its ground.** Hovered and pressed pieces travel a few
   pixels, so an invisible `::after` keeps the area they stood on. Without it a piece
   flickers under a still pointer. Add new moving pieces to that rule, and set
-  `--moves` when they travel more than 4 px, or `--sways` when they turn.
+  `--moves` when they travel more than 4 px.
 - **One stylesheet per component**, imported by it. Views live in `src/client/ui/`,
   and `App.tsx` only chooses which one is on screen.
 - **Icons** (`Icon.tsx`) are filled shapes in the text colour with a small part in
   `--icon-tone`, never a line around a body. Only arrows, crosses and other signs that
   are lines by nature are drawn as lines.
-- Tags, name ribbons, tickets and moments lean by 1 to 4 degrees. Text to read
-  stays straight.
+**How a piece is finished.** One set of rules, so every line looks drawn by the
+same hand. Judge it at a device pixel ratio of 1, enlarged without smoothing.
+
+- **Three weights.** `--outline-l` (4 px) goes round a piece that holds other pieces,
+  `--outline` (3 px) round a piece, `--outline-s` (2 px) round what lies on a piece.
+  Never thinner than 2 px, and never pale where the line closes a shape.
+- **Closed lines.** Every part of a piece is outlined on all its sides, or shares one
+  divider as thick as the line it runs into. A picture's part is a `.bay`: its divider
+  is a real border. Never draw a line with a gradient: it is not smoothed once turned.
+- **Lines never lie on lines.** Two pieces leave a clear gap, or one overlaps the other
+  by 8 px or more. A picture keeps `--air` (8 px) from the sides and foot of its frame
+  and is clipped by it. It stays inside, or stands out over the top edge by 10 px or more.
+- **What leans.** Only tags, ribbons, tickets, printed pictures and moments, by 1 to 5
+  degrees. A box with a line inside it, or with text to read, is straight.
+- **Buttons belong to their piece**: inside its outline, lined up with its text.
+- **Lips** are the darker tone of the piece's own colour, never the outline's.
+- **Printed pictures** share one frame, `.print`: line, white paper, line, lip.
+  **Bubbles** share one point, `.pointed`, which continues their outline.
+- **Pictures stay smooth when small.** Give an SVG `<image>` its whole size and let the
+  view cut it: a picture cropped with `slice` or `object-fit: cover` loses its smoothing.
+  What becomes a knot of lines when small, like the fan of cards, shows one part alone.
+- **Large lettering** is lined by `.stroked`, a ring of copies: a text stroke grows spikes.
 
 Later on 2 October 2026 the user found the middle of the board empty and asked
 for a living center that builds up during the match, like the familiar mobile
@@ -189,8 +209,8 @@ strips and special squares are smooth and light.
   goes through `Digits`, one cell per figure.
 - **Nunito** writes the rest: 15 px or more at 1440x900, never under 13 px.
 - Both are bundled with the app. See [docs/TECH_STACK.md](docs/TECH_STACK.md).
-- Titles of moments, plates and the pause menu carry a thick nuit stroke
-  (`paint-order: stroke fill`), so they read on any colour. Nothing else is stroked.
+- Titles of moments, plates and the pause menu carry a thick nuit line
+  (`.stroked`), so they read on any colour. Nothing else is stroked.
 - A name can be 24 characters long and an amount can reach 12 345 000. The title of
   a moment shrinks with its longest word instead of breaking it.
 - Board lettering is part of the track. Prices use the compact printed form (350K,
@@ -252,7 +272,7 @@ The board has a two-tone physical edge and slightly raised lot faces. Each lot i
 
 A decision is the player's hand: a violet tray (`Tray.css`) rises from the bottom,
 between the two bottom players, and the board stays in sight above it under a light
-scrim. A white title piece carries the picture, which stands out over its top edge,
+scrim. A white title piece carries the picture, which may stand out over its top edge,
 the name, what multiplies the rent, and the accounts on the stub of a ticket.
 
 **The space being decided is always in view.** The tray takes at most 45 % of a
@@ -263,8 +283,9 @@ yellow marker names it. Under 800 px of height the title piece loses its drawing
 the cards below already show it, and an amount already on the button is not repeated.
 
 - Building levels, ways off the island and rent cards are physical cards to pick, at
-  least 150 px wide at 1440x900 for the levels. The chosen one is lifted and yellow
-  with a mint check. A level out of reach stays visible, grey with a padlock, and its
+  least 150 px wide at 1440x900 for the levels. They stand straight, with their picture
+  in a bay on the left, or at the top from four cards on. The chosen one is lifted and
+  yellow with a mint check. A level out of reach stays visible, grey with a padlock, and its
   reason opens on hover or keyboard focus.
 - The single yellow button repeats what it does and its price on a tag
   (`PriceLabel`). Price, projected rent and remaining cash come from shared engine
@@ -288,9 +309,9 @@ list for the keyboard that says how many spaces can be picked, then the confirma
 whose hole takes the check mark, and a gauge shows how much of the debt the sale
 covers.
 
-**City card.** A portrait leans at the left of a white sheet: a frame in the
-country's colour, the drawing coming out of it, the name on a ribbon and the one
-figure that matters, green when it is yours and red when you pay it. The sheet lists
+**City card.** A portrait stands at the left of a white sheet: a frame in the
+country's colour, one closed card in it with the drawing at the top, the name on a ribbon
+across the divider and the one figure that matters, green when it is yours and red when you pay it. The sheet lists
 every level with its drawing and raises the current one in yellow. Special spaces use
 the same portrait beside their rule.
 
@@ -309,7 +330,7 @@ The band is as tall as its words need.
 
 **Somebody else's card, tax or refusal is a note** (`EventNote.tsx`) pointing at their
 medallion: the band in small, in the same colours, with the same drawing and one
-sentence about that player. It takes no focus, covers no space and lasts as long as the
+sentence about that player. The way on is the yellow end of the label, as tall as it. It takes no focus, covers no space and lasts as long as the
 band would. A card that lands on you, such as a birthday you pay for or an earthquake
 that can only strike your city, is your event: it takes the stage, in the colour it has
 for you, and says what it does to you (`card-news.ts`). On a shared screen, both apply

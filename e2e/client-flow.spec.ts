@@ -1465,6 +1465,11 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
     name: "Menu pause",
     exact: true,
   });
+  // The panel takes the focus one frame after it opens: on a busy machine that
+  // frame can come late and take it back from the pause button.
+  await expect(
+    page.getByRole("button", { name: "Fermer les outils", exact: true }),
+  ).toBeFocused();
   await pauseTrigger.focus();
   await clickBoardSpace(page, 31);
   await expect(page.locator(".city-card")).toHaveAttribute("data-space", "31");

@@ -78,6 +78,7 @@ export default function CityIllustration({
   return (
     <svg
       className="city-art"
+      data-level={level}
       viewBox="6 26 228 192"
       style={{ "--accent": tileColor(tile, { boardRule }) } as CSSProperties}
       aria-hidden="true"

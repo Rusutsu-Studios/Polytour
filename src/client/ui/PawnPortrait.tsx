@@ -426,6 +426,40 @@ function Person({
   );
 }
 
+/** Its mouth turns down, or wavers. */
+const isLow = (mood: Mood) => mood === "sad" || mood === "dizzy";
+
+/** What a machine without a face feels, in signs over it. */
+function Sign({ mood, paint }: { mood: Mood; paint: Paint }) {
+  if (mood === "sad")
+    return (
+      <path
+        className="avatar-tear"
+        d="M80 12c7 10 8 17 .8 17.8S72 23 80 12zM68 4c4.5 6.5 5 11 .5 11.5S63.5 11.5 68 4z"
+      />
+    );
+  if (mood !== "dizzy") return null;
+  const star =
+    "m0-6.5 1.9 4.1 4.5.5-3.300 3 .9 4.4L0 3.300l-4 2.200.9-4.4-3.300-3 4.5-.5z";
+  return (
+    <>
+      {[
+        [19, 17],
+        [80, 14],
+        [88, 33],
+      ].map(([x, y]) => (
+        <path
+          key={x}
+          className="avatar-thin"
+          fill={paint.gold}
+          transform={`translate(${x} ${y}) scale(1.3)`}
+          d={star}
+        />
+      ))}
+    </>
+  );
+}
+
 /** The other figurines, seen from the front like the model on the board. */
 const FIGURES: Record<
   Exclude<PawnId, HatId>,
@@ -470,7 +504,13 @@ const FIGURES: Record<
       />
       <path
         className="avatar-smile"
-        d="M50 61v4.5q-5 5-10 1M50 65.5q5 5 10 1"
+        d={
+          mood === "sad"
+            ? "M50 61v3M42 71.5q8-8 16 0"
+            : mood === "dizzy"
+              ? "M50 61v3M40.5 70q3.2-4.5 6.4 0t6.4 0 6.4 0"
+              : "M50 61v4.5q-5 5-10 1M50 65.5q5 5 10 1"
+        }
       />
       <path
         d="M41.5 53.5c0-4.5 3.5-6 8.5-6s8.5 1.5 8.5 6c0 5-4.5 8-8.5 8s-8.5-3-8.5-8z"
@@ -494,7 +534,7 @@ const FIGURES: Record<
       />
     </>
   ),
-  car: (paint) => (
+  car: (paint, mood) => (
     <>
       <rect x="13" y="82" width="20" height="27" rx="8" fill="#2f2b45" />
       <rect x="67" y="82" width="20" height="27" rx="8" fill="#2f2b45" />
@@ -545,6 +585,7 @@ const FIGURES: Record<
         rx="5.5"
         fill={paint.white}
       />
+      <Sign mood={mood} paint={paint} />
     </>
   ),
   cat: (paint, mood) => (
@@ -577,7 +618,16 @@ const FIGURES: Record<
         fill={paint.white}
         d="M50 60c4-3 21-1 21 8 0 7-13 11-21 5-8 6-21 2-21-5 0-9 17-11 21-8z"
       />
-      <path className="avatar-smile" d="M50 64v4q-4 4-8.5 1M50 68q4 4 8.5 1" />
+      <path
+        className="avatar-smile"
+        d={
+          mood === "sad"
+            ? "M50 64v3M43 73.5q7-7 14 0"
+            : mood === "dizzy"
+              ? "M50 64v3M41 72q3-4 6 0t6 0 6 0"
+              : "M50 64v4q-4 4-8.5 1M50 68q4 4 8.5 1"
+        }
+      />
       <path
         d="M45 58.5c2-1.5 8-1.5 10 0 1 1-3 6-5 6s-6-5-5-6z"
         fill="#ff8a94"
@@ -591,7 +641,7 @@ const FIGURES: Record<
       <Eyes mood={mood} left={34} right={66} y={50} size={5.2} />
     </>
   ),
-  rocket: (paint) => (
+  rocket: (paint, mood) => (
     <>
       <path d="M34 95c0 10 7 14 16 21 9-7 16-11 16-21z" fill="#ff8a1f" />
       <path d="M41 95c1 7 5 9 9 14 4-5 8-7 9-14z" fill="#ffe27a" />
@@ -632,6 +682,7 @@ const FIGURES: Record<
         fill="#ffffff"
         opacity="0.85"
       />
+      <Sign mood={mood} paint={paint} />
     </>
   ),
   duck: (paint, mood) => (
@@ -663,13 +714,21 @@ const FIGURES: Record<
         className="avatar-gloss"
         d="M28 38c4-8 11-12 19-13 1 1 0 2-1 2-6 2-11 6-14 12-2 3-5 2-4-1z"
       />
-      <path d="M31 69c8 13 30 13 38 0-8 2-30 2-38 0z" fill="#c55f08" />
+      {!isLow(mood) && (
+        <path d="M31 69c8 13 30 13 38 0-8 2-30 2-38 0z" fill="#c55f08" />
+      )}
       <path
         d="M28 66c3-8 13-12 22-12s19 4 22 12c1 3-9 7-22 7s-23-4-22-7z"
         fill={paint.gold}
       />
       <path
-        d="M29 66c12 3 30 3 42 0"
+        d={
+          mood === "sad"
+            ? "M31 70c10-8 28-8 38 0"
+            : mood === "dizzy"
+              ? "M31 67q6.3-4.5 12.6 0t12.6 0 12.6 0"
+              : "M29 66c12 3 30 3 42 0"
+        }
         fill="none"
         stroke="#c56a05"
         strokeWidth="1.8"
@@ -731,7 +790,13 @@ const FIGURES: Record<
       />
       <Eyes mood={mood} left={37} right={63} y={52} size={5.8} on="screen" />
       <path
-        d={mood === "sad" ? "M43 68q7-5 14 0" : "M42 65.5q8 4.5 16 0"}
+        d={
+          mood === "sad"
+            ? "M43 68q7-5 14 0"
+            : mood === "dizzy"
+              ? "M41 67q3-4 6 0t6 0 6 0"
+              : "M42 65.5q8 4.5 16 0"
+        }
         fill="none"
         stroke="#8df0dd"
         strokeWidth="3"
@@ -739,7 +804,7 @@ const FIGURES: Record<
       />
     </>
   ),
-  boat: (paint) => (
+  boat: (paint, mood) => (
     <>
       <rect x="46" y="5" width="5.5" height="76" rx="2.5" fill="#a8683e" />
       <path
@@ -792,16 +857,19 @@ const FIGURES: Record<
         stroke="#ffffff"
         strokeWidth="4.5"
       />
+      {/* A strip of sea with rounded ends: the picture is cut on no side. */}
       <path
-        d="M-4 106c9-7 18-7 27 0s18 7 27 0 18-7 27 0 18 7 27 0v14H-4z"
+        d="M3 112v-3c0-8 12-8 20-3 9 6 18 6 27 0s18-6 27 0c8-5 20-5 20 3v3z"
         fill="#45bdf5"
       />
       <path
-        d="M-4 106c9-7 18-7 27 0s18 7 27 0 18-7 27 0 18 7 27 0"
+        d="M4 107c3-6 12-6 19-1 9 6 18 6 27 0s18-6 27 0c7-5 16-5 19 1"
         fill="none"
         stroke="#d9f2ff"
         strokeWidth="3"
+        strokeLinecap="round"
       />
+      <Sign mood={mood} paint={paint} />
     </>
   ),
   dino: (paint, mood) => (
@@ -827,12 +895,23 @@ const FIGURES: Record<
         className="avatar-gloss"
         d="M26 33c4-7 10-10 17-11 1 1 0 2-1 2-5 2-9 5-12 10-2 3-5 1-4-1z"
       />
+      {!isLow(mood) && (
+        <path
+          className="avatar-pale"
+          fill={paint.white}
+          d="M20 68c9 5 19 7 30 7s21-2 30-7c-2 9.5-13 13.5-30 13.5S22 77.5 20 68z"
+        />
+      )}
       <path
-        className="avatar-pale"
-        fill={paint.white}
-        d="M20 68c9 5 19 7 30 7s21-2 30-7c-2 9.5-13 13.5-30 13.5S22 77.5 20 68z"
+        className="avatar-smile"
+        d={
+          mood === "sad"
+            ? "M28 76q22-14 44 0"
+            : mood === "dizzy"
+              ? "M26 73q8-7 16 0t16 0 16 0"
+              : "M21 66q29 17 58 0"
+        }
       />
-      <path className="avatar-smile" d="M21 66q29 17 58 0" />
       <ellipse cx="42.5" cy="55" rx="2.3" ry="2.9" className="avatar-nostril" />
       <ellipse cx="57.5" cy="55" rx="2.3" ry="2.9" className="avatar-nostril" />
       <circle cx="24" cy="58" r="6" fill={paint.blush} />

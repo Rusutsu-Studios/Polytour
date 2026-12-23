@@ -1,3 +1,4 @@
+import type { PublicState } from "../../shared/engine/index.js";
 import type {
   RandomnessStatus,
   RoomConfig,
@@ -16,7 +17,7 @@ export default function RandomnessPanel({
   value: RandomnessStatus | null;
   mode: RoomConfig["randomnessMode"];
   /** The roll the board shows, for a screen that joined after it. */
-  lastRoll: readonly [number, number] | null;
+  lastRoll: PublicState["lastRoll"];
   onHelp: () => void;
 }) {
   const proof = value?.proof;
@@ -33,12 +34,12 @@ export default function RandomnessPanel({
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   }
   if (mode === "secure") {
-    const dice = proof?.dice ?? lastRoll;
+    const dice = proof?.dice ?? lastRoll?.dice;
     return (
       <div className="proof-panel">
         {dice ? (
           <>
-            <DiceFaces dice={dice} />
+            <DiceFaces dice={dice} seat={lastRoll?.seat} />
             <p className="proof-result">
               {t(
                 `Dernier lancer : ${dice[0]} + ${dice[1]} = ${dice[0] + dice[1]}`,

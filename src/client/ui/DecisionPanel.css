@@ -43,7 +43,7 @@
   justify-content: flex-start;
   gap: 12px;
   padding: 8px 16px calc(8px + var(--depth)) 148px;
-  border-width: 4px;
+  border-width: var(--line-w-l);
   border-radius: 26px;
   font-size: 24px;
   text-align: left;

@@ -55,7 +55,9 @@ export default function EventNote({
   return (
     <motion.section
       ref={note}
-      className="event-note"
+      className="event-note pointed"
+      // The medallion it speaks about is above it at the top of the window.
+      data-point={corner.startsWith("top") ? "up" : "down"}
       data-corner={corner}
       data-tone={tone}
       data-moment={moment}
@@ -72,16 +74,16 @@ export default function EventNote({
       <div className="event-note-copy">
         {title}
         {children}
+        <button
+          type="button"
+          className="button primary event-note-skip"
+          aria-label={t("Continuer", "Continue")}
+          onClick={onDone}
+        >
+          <Icon name="arrow" size={20} />
+          <ShowClock readingMs={readingMs} />
+        </button>
       </div>
-      <button
-        type="button"
-        className="button primary event-note-skip"
-        aria-label={t("Continuer", "Continue")}
-        onClick={onDone}
-      >
-        <Icon name="arrow" size={20} />
-        <ShowClock readingMs={readingMs} />
-      </button>
     </motion.section>
   );
 }

@@ -969,7 +969,7 @@ export default function MatchView({
               <RandomnessPanel
                 value={room.randomness}
                 mode={config.randomnessMode}
-                lastRoll={game.lastRoll?.dice ?? null}
+                lastRoll={game.lastRoll}
                 onHelp={() => {
                   closeTools();
                   onHelp();

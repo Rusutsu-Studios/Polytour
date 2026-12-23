@@ -113,9 +113,29 @@
   gap: 6px;
   font-weight: 800;
 }
+/* A pawn stands beside the price and the name, never on them. */
+.flat-board button:has(> .flat-board-pawns > *) > b {
+  translate: -11px;
+}
+.flat-board button > .space-art ~ .flat-board-pawns {
+  top: 8px;
+  bottom: auto;
+}
+/* Low side spaces: the picture stands beside the name, never over it. */
 @media (max-height: 800px) {
-  .flat-board button > :is(svg, .space-art) {
-    height: 20px;
+  .flat-board button > .space-art {
+    width: 30px;
+    height: 23px;
+  }
+  .flat-board button[data-side]:has(> .space-art) {
+    grid-template-columns: auto minmax(0, max-content);
+    align-items: center;
+    justify-content: center;
+    column-gap: 4px;
+  }
+  .flat-board button[data-side] > .space-art ~ .flat-board-pawns {
+    right: auto;
+    left: 12px;
   }
 }
 @media (max-width: 850px) {

@@ -25,10 +25,6 @@ for (const size of [
       }),
     ).toBeVisible();
     await expect(page).toHaveTitle(/404/);
-    await expect(page.locator(".not-found-car")).toHaveCSS(
-      "animation-name",
-      "none",
-    );
     const home = page.getByRole("link", { name: "Back home" });
     await home.focus();
     await expect(home).toBeFocused();

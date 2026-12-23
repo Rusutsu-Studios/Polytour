@@ -50,14 +50,17 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 1.25em;
-  height: 1.25em;
-  border: 0.17em solid var(--nuit);
+  /* Whole pixels: a fraction would flatten the ring on one side. */
+  width: round(0.94em, 1px);
+  aspect-ratio: 1;
+  border: 2px solid var(--nuit);
   border-radius: 50%;
   background: var(--surface-soft);
-  font-family: var(--font-body);
-  font-size: 0.75em;
-  font-weight: 900;
+}
+.sale-tile-check svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 4;
 }
 .sale-tile-quote:hover:not(:disabled) {
   z-index: 1;
@@ -69,12 +72,12 @@
   background: var(--yellow);
   color: var(--nuit);
   box-shadow: inset 0 -0.19em 0 var(--yellow-lip);
-  transform: translate(-50%, -50%) rotate(-3deg) scale(1.12);
+  /* No larger: it would lie on the line of its neighbours. */
+  transform: translate(-50%, -50%) rotate(-3deg);
 }
 .sale-tile-quote[aria-pressed="true"] .sale-tile-check {
-  border-color: transparent;
+  border: 0;
   background: none;
-  font-size: 1.05em;
 }
 .sale-tile-quote:focus-visible {
   outline: 4px solid var(--violet-deep);

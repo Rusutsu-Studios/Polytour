@@ -17,66 +17,26 @@
   width: 100%;
   overflow: visible;
   stroke: var(--nuit);
-  stroke-width: 9;
+  stroke-width: 5;
   stroke-linejoin: round;
 }
 .not-found-sign text {
   fill: var(--yellow);
-  stroke-width: 34;
+  stroke-width: 17;
   paint-order: stroke;
   font-family: var(--font-display);
   font-size: 420px;
   text-anchor: middle;
 }
-/* The line draws the figures and the rim of the zero; the scene inside has none. */
-:is(.not-found-road, .not-found-grass, .not-found-post, .not-found-car) {
-  stroke: none;
-}
+/* A printed picture like the others: line, white paper, line, lip. */
 .not-found-lip {
   fill: var(--surface-deep);
 }
-.not-found-kerb {
-  fill: #ffffff;
+.not-found-paper {
+  fill: var(--surface);
 }
-.not-found-road {
-  fill: var(--nuit-soft);
-}
-.not-found-line {
+.not-found-rim {
   fill: none;
-  stroke: #ffffff;
-  stroke-width: 6;
-  stroke-dasharray: 26 18;
-}
-.not-found-grass {
-  fill: #8bdc62;
-}
-.not-found-post {
-  fill: var(--violet);
-}
-.not-found-car {
-  fill: var(--pink);
-  transform-origin: 480px 200px;
-}
-.not-found-wheels {
-  stroke: var(--nuit);
-  stroke-width: 13;
-  stroke-linecap: round;
-}
-.not-found-roof {
-  fill: var(--sky-soft);
-}
-.not-found-lamps {
-  stroke: var(--yellow);
-  stroke-width: 6;
-  stroke-linecap: round;
-}
-:root:not([data-reduced-motion="true"]) .not-found-car {
-  animation: car-loop 7s linear infinite;
-}
-@keyframes car-loop {
-  to {
-    transform: rotate(1turn);
-  }
 }
 .not-found h1 {
   font-size: clamp(30px, 4.2vw, 56px);

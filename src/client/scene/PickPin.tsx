@@ -1,17 +1,20 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type * as THREE from "three";
-import { LOT_TOP, tileCenter } from "./board-layout.js";
+import { buildingBandZ, LOT_TOP, tilePoint } from "./board-layout.js";
 import { SHADES } from "./toon.js";
 
 /** The pin on a clicked space, in the chooser's colour. */
 export default function PickPin({
   tile,
+  owned,
   color,
   watched,
   still,
 }: {
   tile: number;
+  /** A flag, a building or a bungalow stands on the lot. */
+  owned: boolean;
   color: string;
   /** Someone else is choosing: their pin stands out over their own roofs. */
   watched: boolean;
@@ -25,7 +28,9 @@ export default function PickPin({
     pin.current.position.y = still ? 0 : Math.sin(time * 3) * 0.06;
     pin.current.rotation.y = still ? 0 : time * 1.4;
   });
-  const [x, z] = tileCenter(tile);
+  // An empty lot takes it above its name and its price. On an owned one it stands
+  // in the middle: it would sink into what is built there.
+  const [x, z] = tilePoint(tile, 0, owned ? 0 : buildingBandZ(tile) * 0.75);
   return (
     <group position={[x, LOT_TOP, z]} scale={watched ? 1.75 : 1}>
       {watched && (
@@ -45,7 +50,8 @@ export default function PickPin({
         </mesh>
       )}
       <group ref={pin}>
-        <group position={[0, 0.82, 0]}>
+        {/* Its point touches the lot, so it never seems to mark the next one. */}
+        <group position={[0, 0.42, 0]}>
           <mesh position={[0, -0.17, 0]} rotation={[Math.PI, 0, 0]} castShadow>
             <coneGeometry args={[0.105, 0.32, 16]} />
             <meshToonMaterial gradientMap={SHADES} color={color} />

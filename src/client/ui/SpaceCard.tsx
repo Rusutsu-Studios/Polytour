@@ -19,11 +19,14 @@ import {
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
 import { money, PLAYER_COLORS, tileName } from "./board-display.js";
+import raft from "./held/escape.webp";
 import Icon from "./Icon.js";
 import "./SpaceCard.css";
 
 type Fact = {
-  readonly icon: Parameters<typeof Icon>[0]["name"];
+  readonly icon?: Parameters<typeof Icon>[0]["name"];
+  /** The picture of a card, where the fact is that card. */
+  readonly picture?: string;
   /** The figure or word to remember. */
   readonly value: string;
   /** What it stands for, in a few words. */
@@ -36,7 +39,11 @@ function Facts({ facts }: { facts: readonly Fact[] }) {
       {facts.map((fact) => (
         <li key={`${fact.value}-${fact.label}`}>
           <span className="space-fact-icon">
-            <Icon name={fact.icon} size={26} />
+            {fact.icon ? (
+              <Icon name={fact.icon} size={26} />
+            ) : (
+              <img src={fact.picture} alt="" draggable={false} />
+            )}
           </span>
           <span>
             <strong>{fact.value}</strong> <span>{fact.label}</span>
@@ -147,7 +154,7 @@ export default function SpaceCard({
         ];
         if (config.escapeCard === true)
           facts.push({
-            icon: "shield",
+            picture: raft,
             value: t("Carte d’évasion", "Escape card"),
             label: viewer?.heldCards.includes("Escape")
               ? t("dans votre main", "in your hand")

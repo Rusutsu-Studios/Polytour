@@ -1330,8 +1330,11 @@ for (const size of DESKTOP_SIZES) {
       "Prix 350 k · Argent 100 k",
     );
     await fits();
-    // The scene shows the buyer, seat 0 here, and the price on its sign.
-    await expect(notice.locator("image")).toHaveAttribute("href", /buy-0/);
+    // The scene shows the buyer in the colour of seat 0, laid over the painted
+    // clothes, and the price on its sign.
+    const layers = notice.locator("image");
+    await expect(layers.first()).toHaveAttribute("href", /buy-1/);
+    await expect(layers.last()).toHaveAttribute("href", /tint-buy/);
     await expect(notice.locator(".notice-price")).toHaveText("350 k");
     await page.screenshot({
       path: `.local/verification/notice-buy-${size.width}x${size.height}.png`,
@@ -1356,7 +1359,8 @@ for (const size of DESKTOP_SIZES) {
     );
     await fits();
     // Buyer seat 0 against owner seat 1.
-    await expect(notice.locator("image")).toHaveAttribute("href", /buyout-0-1/);
+    await expect(layers.first()).toHaveAttribute("href", /buyout-0-1/);
+    await expect(layers.last()).toHaveAttribute("href", /tint-buyer/);
     await expect(notice.locator(".notice-price")).toHaveText("720 k");
     await page.screenshot({
       path: `.local/verification/notice-buyout-${size.width}x${size.height}.png`,
@@ -1380,7 +1384,9 @@ for (const size of DESKTOP_SIZES) {
     await expect(title).toHaveText(
       /^Atlas n’a pas assez d’argent pour racheter \S/,
     );
-    await expect(note.locator("image")).toHaveAttribute("href", /buyout-1-0/);
+    const small = note.locator("image");
+    await expect(small.first()).toHaveAttribute("href", /buyout-1-0/);
+    await expect(small.last()).toHaveAttribute("href", /tint-owner/);
     await expect(note.locator(".notice-price")).toHaveText("880 k");
     await page.clock.runFor(1000);
     await expectBesideMedallion(page, note, 1);

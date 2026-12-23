@@ -16,8 +16,13 @@
 .start-order-result .show-title[data-size="large"] {
   font-size: min(6em, 74em / var(--word));
 }
+/* The wheel is round: the edges of the band clear it. */
+.start-order-dialog .show-band {
+  --half: 18.8em;
+}
 .start-order-stage {
   position: relative;
+  isolation: isolate;
   width: 31em;
   margin-left: -4em;
 }
@@ -27,7 +32,17 @@
   border: calc(var(--line-w) * 1.4) solid var(--nuit);
   border-radius: 50%;
   background: var(--yellow);
-  box-shadow: 0 0.9em 0 calc(var(--line-w) * -0.6) var(--nuit);
+}
+/* Its thickness: the same disc, lower and darker. */
+.start-order-wheel::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--line-w) * -1.4);
+  border: inherit;
+  border-radius: 50%;
+  background: var(--yellow-lip);
+  translate: 0 0.9em;
 }
 /* A yellow rim studded with bulbs, then one sector per corner of the board. */
 .start-order-wheel::before {

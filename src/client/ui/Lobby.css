@@ -49,8 +49,9 @@
   grid-template-columns: minmax(216px, 1fr) var(--stub);
   border: var(--outline);
   border-radius: 20px;
-  background: var(--surface);
-  box-shadow: inset 0 -7px 0 var(--surface-deep);
+  /* Each half paints its own ground: a dark one here, so no pale hairline shows
+     between a half and the outline. */
+  background: var(--violet-deep);
   transform: rotate(-1deg);
   transition: transform var(--medium) var(--ease-spring);
   mask:
@@ -92,6 +93,9 @@
 }
 .room-code-block > div {
   padding: 9px 20px 14px;
+  border-radius: 17px 0 0 17px;
+  background: var(--surface);
+  box-shadow: inset 0 -7px 0 var(--surface-deep);
 }
 .room-code-block > div > span {
   display: block;
@@ -117,7 +121,7 @@
   padding: 8px 10px 14px;
   border: 0;
   border-left: 3px dashed var(--nuit);
-  border-radius: 0 16px 16px 0;
+  border-radius: 0 17px 17px 0;
   background: var(--violet);
   box-shadow: inset 0 -7px 0 var(--violet-deep);
   color: #ffffff;
@@ -150,6 +154,9 @@
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   align-items: stretch;
   gap: 14px;
+  /* The tab on the rules stands clear of the cards above; eight of them leave a
+     720 px window nothing more. */
+  margin-top: clamp(4px, 2 * var(--uvh) - 11px, 8px);
 }
 .lobby-launch .welcome-play {
   min-height: clamp(76px, 11.5 * var(--uvh) - 7px, 116px);
@@ -177,7 +184,7 @@
 }
 .settings-trigger-hint {
   position: absolute;
-  top: -19px;
+  top: -16px;
   right: 14px;
   background: var(--yellow);
   transform: rotate(2.5deg);

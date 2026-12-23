@@ -44,7 +44,9 @@ export default function Help({
     >
       <header className="toy-plate">
         <div>
-          <h2 id="help-heading">{t("Comment jouer", "How to play")}</h2>
+          <h2 id="help-heading" className="stroked">
+            {t("Comment jouer", "How to play")}
+          </h2>
           <p>
             {t(
               "Une partie de 2 à 8 joueurs, avec des amis ou des bots.",

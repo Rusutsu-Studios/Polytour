@@ -118,7 +118,7 @@
 ):is(:hover, :active)::after {
   content: "";
   position: absolute;
-  inset: calc(-1 * var(--moves, 4px) - var(--line-w)) var(--sways, 0px);
+  inset: calc(-1 * var(--moves, 4px) - var(--line-w)) 0;
   border-radius: inherit;
 }
 
@@ -320,6 +320,52 @@ input::placeholder {
   cursor: not-allowed;
 }
 
+/* A title with a line round its letters, 0.09em wide, and a drop of 0.075em
+   under it. Copies in a ring, every fifteen degrees: a text stroke cannot round
+   its corners, so a 4 or a k would grow spikes, and fewer copies leave steps. */
+.stroked {
+  --edge: 1px var(--nuit);
+  color: #ffffff;
+  text-shadow:
+    0.09em 0 var(--edge),
+    0.087em 0.023em var(--edge),
+    0.078em 0.045em var(--edge),
+    0.064em 0.064em var(--edge),
+    0.045em 0.078em var(--edge),
+    0.023em 0.087em var(--edge),
+    0 0.09em var(--edge),
+    -0.023em 0.087em var(--edge),
+    -0.045em 0.078em var(--edge),
+    -0.064em 0.064em var(--edge),
+    -0.078em 0.045em var(--edge),
+    -0.087em 0.023em var(--edge),
+    -0.09em 0 var(--edge),
+    -0.087em -0.023em var(--edge),
+    -0.078em -0.045em var(--edge),
+    -0.064em -0.064em var(--edge),
+    -0.045em -0.078em var(--edge),
+    -0.023em -0.087em var(--edge),
+    0 -0.09em var(--edge),
+    0.023em -0.087em var(--edge),
+    0.045em -0.078em var(--edge),
+    0.064em -0.064em var(--edge),
+    0.078em -0.045em var(--edge),
+    0.087em -0.023em var(--edge),
+    0.09em 0.075em var(--edge),
+    0.087em 0.098em var(--edge),
+    0.078em 0.12em var(--edge),
+    0.064em 0.139em var(--edge),
+    0.045em 0.153em var(--edge),
+    0.023em 0.162em var(--edge),
+    0 0.165em var(--edge),
+    -0.023em 0.162em var(--edge),
+    -0.045em 0.153em var(--edge),
+    -0.064em 0.139em var(--edge),
+    -0.078em 0.12em var(--edge),
+    -0.087em 0.098em var(--edge),
+    -0.09em 0.075em var(--edge);
+}
+
 /* The violet plate at the head of a large sheet, with its title and close. */
 .toy-plate {
   display: flex;
@@ -336,9 +382,6 @@ input::placeholder {
 .toy-plate h2 {
   font-size: 40px;
   line-height: 1.05;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 7px var(--nuit);
-  text-shadow: 0 3px 0 var(--nuit);
 }
 .toy-plate p {
   margin-top: 5px;
@@ -373,6 +416,97 @@ input::placeholder {
   font-size: var(--text-s);
   line-height: 1.2;
   white-space: nowrap;
+}
+
+/* The part of a card that holds its picture. The card sets --card-radius; the
+   line between the two parts is the bay's own border, which reaches the outline
+   at both ends and stays smooth. */
+.bay {
+  --bay-radius: calc(var(--card-radius) - var(--line-w));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0 solid var(--nuit);
+  background: var(--tint, var(--sky-soft));
+}
+.bay[data-side="left"] {
+  border-right-width: var(--line-w);
+  border-radius: var(--bay-radius) 0 0 var(--bay-radius);
+}
+.bay[data-side="top"] {
+  border-bottom-width: var(--line-w);
+  border-radius: var(--bay-radius) var(--bay-radius) 0 0;
+}
+
+/* A printed picture to hold: white paper with a lip, and a line round the
+   print. Sized in em by what carries it. */
+.print {
+  padding: 1.1em 1.1em 1.7em;
+  border: var(--outline);
+  border-radius: 2.4em;
+  background: var(--surface);
+  box-shadow: inset 0 -0.7em 0 var(--surface-deep);
+}
+.print > :is(svg, img) {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: var(--outline);
+  border-radius: 1.5em;
+}
+
+/* The point of a bubble, on its top edge or its foot: one shape for the line
+   and one for the fill, which opens the outline cleanly where the two meet. The
+   bubble sets --point, its place along the edge, --point-fill and --half, the
+   half width. */
+.pointed {
+  --half: 17px;
+}
+.pointed::before,
+.pointed::after {
+  --cut: calc(var(--line-w) * 1.414);
+  content: "";
+  position: absolute;
+  left: calc(var(--point) - var(--half));
+  width: calc(var(--half) * 2);
+  height: var(--half);
+  background: var(--nuit);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.pointed::after {
+  height: calc(var(--half) + 1px);
+  background: var(--point-fill);
+  clip-path: polygon(
+    var(--cut) 0,
+    calc(100% - var(--cut)) 0,
+    calc(100% - var(--cut)) 1px,
+    50% calc(100% - var(--cut)),
+    var(--cut) 1px
+  );
+}
+.pointed[data-point="down"]::before {
+  top: 100%;
+}
+.pointed[data-point="down"]::after {
+  top: calc(100% - 1px);
+}
+.pointed[data-point="up"]::before {
+  bottom: 100%;
+  scale: 1 -1;
+}
+.pointed[data-point="up"]::after {
+  bottom: calc(100% - 1px);
+  scale: 1 -1;
+}
+/* Forced colours empty both shapes: the fill would only cut the outline. */
+@media (forced-colors: active) {
+  .pointed::after {
+    display: none;
+  }
+  .pointed::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
 }
 
 dialog::backdrop {

@@ -25,6 +25,14 @@
   rotate: -3deg;
   pointer-events: none;
 }
+/* Two short lines leave the cards in the player's hand in sight. */
+@media (max-width: 1400px) {
+  .roll-again {
+    max-width: 172px;
+    padding: 4px 12px 7px;
+    font-size: 19px;
+  }
+}
 @media (max-width: 1180px) {
   /* No room beside it: the tag sits on top of the button. */
   .roll-again {
@@ -44,7 +52,7 @@
   /* MATCH_FRAME in board-framing.ts keeps the board clear of this height. */
   min-height: clamp(66px, 9.4 * var(--uvh), 102px);
   padding: 0 34px var(--depth) 20px;
-  border-width: 4px;
+  border-width: var(--line-w-l);
   border-radius: 28px;
   font-size: clamp(34px, 5 * var(--uvh), 48px);
   /* Arrives with a bounce, then stays still: only its dice keep moving. */
@@ -116,9 +124,6 @@
   stroke: var(--nuit);
   stroke-width: 7.5;
   stroke-linecap: round;
-}
-.roll-die + .roll-die path {
-  stroke: var(--pink-deep);
 }
 .roll-button:is(:hover, :focus-visible) .roll-die {
   transform: rotate(-38deg) translateY(-5px);

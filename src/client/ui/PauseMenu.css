@@ -36,9 +36,6 @@
   line-height: 1.05;
   text-align: center;
   text-wrap: balance;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 7px var(--nuit);
-  text-shadow: 0 3px 0 var(--nuit);
   rotate: -2deg;
 }
 .pause-dialog[data-page="settings"] .pause-dialog-header {
@@ -52,7 +49,6 @@
 }
 .pause-dialog[data-page="settings"] .pause-dialog-header h2 {
   font-size: 32px;
-  -webkit-text-stroke-width: 6px;
   rotate: none;
 }
 .pause-dialog-header h2:focus {

@@ -80,7 +80,7 @@
 }
 /* The chosen one is picked up from the row. */
 .board-center-picker .center-tile:has(input:checked) {
-  transform: translateY(-4px) rotate(-1.5deg);
+  transform: translateY(-5px);
 }
 
 /* In the settings, the name stands on the left as on every row. */

@@ -51,7 +51,7 @@
   align-items: center;
   width: 100%;
   padding: 10px 6px 11px;
-  border: var(--line-w) solid transparent;
+  border: var(--outline-s);
   border-radius: 20px;
   background: color-mix(in srgb, var(--player-color) 16%, #ffffff);
   color: var(--nuit);
@@ -77,7 +77,8 @@
   transform: translateY(-3px);
 }
 .pawn-choice[aria-pressed="true"] {
-  border-color: var(--nuit);
+  /* Outlined like a piece, without moving its figurine. */
+  box-shadow: 0 0 0 1px var(--nuit);
   /* Lit behind the figurine, which may be yellow too. */
   background: radial-gradient(
     circle at 50% 42%,

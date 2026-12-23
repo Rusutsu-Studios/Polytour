@@ -107,7 +107,12 @@ export default function Changelog() {
           >
             <header className="toy-plate">
               <div>
-                <h2 ref={heading} tabIndex={-1} id={`${id}-title`}>
+                <h2
+                  ref={heading}
+                  tabIndex={-1}
+                  id={`${id}-title`}
+                  className="stroked"
+                >
                   {t("Nouveautés", "What's new")}
                 </h2>
                 <p id={`${id}-note`}>

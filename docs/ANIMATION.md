@@ -142,9 +142,10 @@ flowchart LR
   the choice. These temporary materials restore the ordinary board as soon as the
   sale ends.
   Clicking a lot or its quote adds it to the selection and a second click removes
-  it; each chosen lot carries a pin. The compact lower-center panel shows the debt,
-  the proceeds of the whole selection and the balance after settlement; a long list
-  of names stays on one line, so the panel never grows over the quotes.
+  it; each chosen lot takes a yellow frame and its quote a check mark. The compact
+  lower-center panel shows the debt, the proceeds of the whole selection and the
+  balance after settlement; a long list of names stays on one line, so the panel
+  never grows over the quotes.
   No property is selected automatically, and one separate confirmation sells the
   selection, whose properties then leave the board one after the other.
   Matches whose sale closes with the debt keep one choice at a time.

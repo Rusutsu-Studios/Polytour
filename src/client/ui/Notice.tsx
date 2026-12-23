@@ -106,7 +106,12 @@ function Face({
 }
 
 /** What a refusal says and shows, on the stage as on a note. */
-function readPurchase(event: Unaffordable, state: PublicState, own: boolean) {
+function readPurchase(
+  event: Unaffordable,
+  state: PublicState,
+  own: boolean,
+  close = false,
+) {
   const name = nameOf(state, event.seat) ?? translate("Joueur", "Player");
   const city = tileName(event.tile, state.config);
   const buyout = event.purchase === "buyout";
@@ -130,6 +135,7 @@ function readPurchase(event: Unaffordable, state: PublicState, own: boolean) {
         buyer={event.seat}
         owner={buyout ? owner : null}
         price={money(event.price)}
+        close={close}
       />
     ),
   };
@@ -169,7 +175,7 @@ export function PurchaseNote({
   ...note
 }: NoteProps & { event: Unaffordable; state: PublicState }) {
   useLocale();
-  const { title, art } = readPurchase(event, state, false);
+  const { title, art } = readPurchase(event, state, false, true);
   return (
     <EventNote
       {...note}
@@ -259,11 +265,11 @@ export function DoublesNotice({
       title={
         own
           ? t(
-              "Trois doubles de suite : direction l’Île paisible",
+              "Trois doubles de suite\u00a0: direction l’Île paisible",
               "Three doubles in a row: off to the Island",
             )
           : t(
-              `Trois doubles de suite : ${name} part sur l’Île paisible`,
+              `Trois doubles de suite\u00a0: ${name} part sur l’Île paisible`,
               `Three doubles in a row: ${name} goes to the Island`,
             )
       }
@@ -300,12 +306,12 @@ export function DoublesNote({
       title={
         <h2 id="notice-title">
           {t(
-            `Trois doubles de suite : ${name} part sur l’Île paisible`,
+            `Trois doubles de suite\u00a0: ${name} part sur l’Île paisible`,
             `Three doubles in a row: ${name} goes to the Island`,
           )}
         </h2>
       }
-      art={<SoloPicture scene="doubles" seat={event.seat} />}
+      art={<SoloPicture scene="doubles" seat={event.seat} close />}
     />
   );
 }

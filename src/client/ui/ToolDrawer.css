@@ -12,7 +12,7 @@
   max-height: min(640px, 100 * var(--uvh) - 190px);
   padding: 0 22px;
   overflow-y: auto;
-  border: 4px solid var(--nuit);
+  border: var(--outline-l);
   border-radius: 28px;
   background: var(--surface);
 }

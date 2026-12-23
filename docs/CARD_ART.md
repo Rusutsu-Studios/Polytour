@@ -4,7 +4,8 @@ Every Chance card has its own painted subject in `src/client/ui/cards/<card>.web
 (480x480, transparent), and so do Taxes. They share the cartoon style of the notices:
 one subject, bold outlines, readable as a 44-pixel thumbnail. `CardArt.tsx` draws the
 background under it, so a card shows its colour before the picture arrives: gold
-gives, coral costs, lilac hits a city, mint protects and aqua travels. Detour and
+gives, coral costs, lilac hits a city, mint protects and aqua travels; the three kept
+cards wear the colour they have in a hand and on the table. Detour and
 Tailwind leave their lower right corner free for the die that was rolled. The match
 fetches all of them a few seconds after it opens.
 
@@ -23,7 +24,9 @@ House rules for a new picture:
   is for the frames, buttons and cards of the interface.
 - No text, except what the game writes over it. The die of Detour and Tailwind is drawn
   by `CardArt.tsx` in the cream and brown of the painted dice.
-- `windfall.webp` and `patron.webp` have see-through holes: keep them on gold.
+- No see-through hole inside a subject: a gold part cut out with a gold background is
+  filled again, so the picture stands on any colour. Only real gaps, like the handles of
+  the cup, stay open.
 - Check it at 44 px, 116 px and full size beside its neighbours.
 
 `DrawnCard.tsx` frames the picture in white with a yellow deck behind it and a
@@ -119,9 +122,10 @@ prompts, seeds and edit chain are in `tools/art/notice-recipe.json`.
   SciPy). `find-sign.py image.png` measures the blank sign; its
   stage centre and width go in `SIGNS` in `src/client/ui/NoticePicture.tsx`.
 
-Seats 0, 1 and 3 (red, blue and green) have painted scenes. For the others the game lays
-the player's colour over one of those; the violet scenes of seat 2 are only the source of
-the recipe since its colour became yellow. The layers `tint-buy.webp`, `tint-buyer.webp` and
+Seats 1 and 3 (blue and green) have painted scenes. For the others the game lays the
+player's colour over one of the painted ones: the coral scenes were made for an older red
+and stand only under a layer, and the violet scenes of seat 2 are only the source of the
+recipe since its colour became yellow. The layers `tint-buy.webp`, `tint-buyer.webp` and
 `tint-owner.webp` hold just the clothes, in grey, and an SVG `feColorMatrix`
 colours them (`castScene` and `tintMatrix` in `NoticePicture.tsx` and `tint.ts`).
 `node tools/art/clothes-layer.mjs out.webp source.webp other.webp...` makes such a
@@ -133,7 +137,10 @@ The bankruptcy and triple-double notices have one picture each, `bankrupt.webp` 
 `doubles.webp`, painted with the royal blue blazer of seat 1. `tint-bankrupt.webp` and
 `tint-doubles.webp`, made with `--blue`, colour it for every other player (`SoloPicture` in
 `NoticePicture.tsx`). The maintainer generated both from the prompts in the recipe file, with
-`buy-1.webp` as the reference. Each has its sky and edges extended to fill the 800 x 470 stage.
+`buy-1.webp` as the reference. Each has its sky and edges extended to fill the 800 x 470
+stage. Those edges are only a reserve: `VIEWS` names the part of the stage that a frame
+shows, the whole scene in a moment and the player alone in a note, and the frame (`.print`)
+cuts the picture on all four sides.
 
 The end of a match shows `victory.webp` (640x867) beside the standings: the same woman on
 a golden podium, her blazer in the winner's colour through `tint-victory.webp`
