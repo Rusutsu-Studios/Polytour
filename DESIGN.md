@@ -251,7 +251,7 @@ the cards below already show it, and an amount already on the button is not repe
   any other reason (`ActionButton`, `waiting`).
 - An opponent's turn leaves the bottom of the screen empty.
 
-**The Ink Rule.** The toys on the board belong to the same hand as the Chance cards and the player portraits (issue #36): flat colors in three shades, never a plastic gradient or a shine, and a thin dark line in the ink of the printed signs. The line marks what matters in play: the pawn in turn, every building on a lot and the corner landmarks. The town in the center, the dice and the money keep the flat shades without a line, so they stay behind the lots at a glance. Waiting pawns keep their thin ivory rim instead. The line is never colored, never thicker than a printed letter's stroke, and never drawn around windows, poles or other small parts.
+**The No Outline Rule.** The toys on the board have flat colors in three shades, never a plastic gradient or a shine, and never a line drawn around them: dark lines made the small buildings heavy and the board noisy. This holds for hotels, houses, pawns, corner landmarks and every picture of them in the interface. Pieces stand apart by color, shade and shadow. Waiting pawns alone keep their thin ivory rim, because the board shows through them.
 
 Roofs, palms, flags and pawns retain simple low-poly geometry, drawn in flat shades. Building levels must remain distinguishable; a festival city hangs a garland of vivid pennants between two masts along its plot, which reads well from the board's angle; a championship host adds two searchlights. No multiplier floats over the board: the inspector shows it. Ownership flags carry the player's color.
 

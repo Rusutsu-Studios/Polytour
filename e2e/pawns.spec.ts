@@ -59,19 +59,15 @@ const solidPawns = async (page: Page) => {
 const expectSolid = (page: Page, seat: Seat) =>
   expect.poll(() => solidPawns(page), { timeout: 20_000 }).toEqual([seat]);
 
-/** Flat shades everywhere, and ink around what matters in play alone. */
-const expectDrawn = async (page: Page, playing: Seat, quality: string) => {
+/** Flat shades everywhere, and no dark line around anything. */
+const expectDrawn = async (page: Page, quality: string) => {
   const potato = quality === "potato";
-  const drawn = { ink: !potato, shaded: true };
+  const drawn = { ink: false, shaded: true };
   const expected: Record<string, typeof drawn | null> = {
     "lot-house": drawn,
     "city-hotels": drawn,
   };
-  for (const seat of SEATS)
-    expected[`pawn-${seat}`] = {
-      ink: seat === playing && !potato,
-      shaded: true,
-    };
+  for (const seat of SEATS) expected[`pawn-${seat}`] = drawn;
   // Potato PC leaves these out altogether.
   for (const name of ["parasols", "island", "stadium", "airport"])
     expected[name] = potato ? null : drawn;
@@ -118,7 +114,7 @@ test("only the player in turn is solid, at every size and graphics level", async
       expect(pawn.bottom).toBeLessThan(size.height);
     }
   }
-  await expectDrawn(page, 2, "high");
+  await expectDrawn(page, "high");
 
   await page.setViewportSize(DESKTOP_SIZES[0]);
   await page.getByRole("button", { name: "Menu pause", exact: true }).click();
@@ -130,7 +126,7 @@ test("only the player in turn is solid, at every size and graphics level", async
   for (const [name, quality] of [
     ["Faible", "low"],
     ["Potato PC", "potato"],
-    // Back again: lines left out until then have to appear.
+    // Back again: what was left out until then has to appear.
     ["Élevé", "high"],
   ]) {
     await page
@@ -142,7 +138,7 @@ test("only the player in turn is solid, at every size and graphics level", async
       quality,
     );
     await expectSolid(page, 2);
-    await expectDrawn(page, 2, quality);
+    await expectDrawn(page, quality);
   }
 });
 

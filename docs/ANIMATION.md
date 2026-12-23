@@ -16,7 +16,7 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
 ## Art direction
 
 - **Style:** stylized low-poly, drawn like an illustration: flat colors in three
-  shades, with a thin ink line around the pieces that matter, and rounded bevels.
+  shades, without any line around the pieces, and rounded bevels.
   Think "collectible toy", not realism. Each country gets a distinct color and a
   signature landmark model.
 - **Camera:** fixed isometric framing with an orthographic camera for the PC
@@ -198,17 +198,14 @@ only while that kind stands on the board.
   lawn and the board's edge stay `meshStandardMaterial`, because they are flat prints.
   The ambient light reaches every side alike: a hemisphere light would put a gradient
   back into each step. It is set so that printed tiles look as bright as they did before.
-- **Ink line:** what matters in play has a thin line in the ink of the printed signs:
-  the pawn in turn, all that stands on a lot, and the models of the three landmark
-  corners. The town, its rides and trees, the dice and the money have none, so they
-  stay quiet behind the lots. `client/scene/ink.ts` makes the line from the model
-  itself: a copy a little larger, of which only the far faces show. Parts too slight
-  for a line, such as window panes, poles and the piers of Milan's front, are left
-  out, and the line lies a little behind its toy, so it follows the large shapes and
-  not every detail. It costs one draw call per kind of model and casts no shadow.
-  Potato PC leaves it out, and builds it only once the player chooses better graphics.
+- **No outline:** nothing on the board has a line drawn around it, and neither have
+  the pictures of buildings and corners in the interface. On a full board, dark lines
+  turned small buildings into noise. Shapes stand apart by their colours, their three
+  shades and their shadows; the pale rim of a waiting pawn is the one exception.
 - **Levels:** a waving flag on a round stone for bare land, one to three gabled
-  houses, then the city's own Hotel. Saved rooms on the first board, which has
+  houses, then the city's own Hotel. A house is ivory on a pale step, under one thick
+  roof in its owner's colour. That roof is low enough for the camera to see both of its
+  slopes: a steeper one shows the far slope from below, as a plank in the air. Saved rooms on the first board, which has
   other cities, keep one grand hotel with two wings, an awning and a golden finial.
   Rooms with the prototype economy keep their stepped landmark under a golden
   spire. A bought beach gets a bungalow on stilts over a small lagoon, under a
@@ -220,16 +217,15 @@ only while that kind stands on the board.
   least one large part in that colour. `cities.ts` ties cities to tiles without
   three.js, so the interface can read it. `HotelBatch.tsx` holds them all in one
   batched mesh: one draw call for every Hotel on the board and one for their shadows.
-  A second batched mesh holds their ink lines, in one more. In each, a spare triangle
-  without any area compiles the mesh's shaders with the board's first two frames, so
+  In it, a spare triangle without any area compiles the mesh's shaders with the board's first two frames, so
   the first Hotel of a match does not wait for them as it grows. It takes two because
   three.js compiles the shader of the shadows again once it knows the lights.
 - **Pictures:** the city card and the purchase window show the same models: houses,
   Hotels, the grand hotel and landmark of older rooms, and the bungalow.
   `hotels/HotelImage.tsx` draws a model once per owner's colour with the small
-  rasteriser of `hotels/picture.ts`, with the lights and shades of `toon.ts` and the
-  line of `ink.ts`, into an image inside `ui/CityIllustration.tsx`. A change to those
-  two files reaches the board and the cards together; the colours match WebGL exactly.
+  rasteriser of `hotels/picture.ts`, with the lights and shades of `toon.ts`,
+  into an image inside `ui/CityIllustration.tsx`. A change to that file reaches the
+  board and the cards together; the colours match WebGL exactly.
   It loads lazily, because it brings three.js along: a few seconds into a match, or
   with the first card opened before that. A plain drawn building stays in its place
   meanwhile, and for good if loading fails. Never import it, or `hotels/index.ts`,
@@ -241,11 +237,12 @@ only while that kind stands on the board.
   the same four hats as inline SVG for the HUD, the lobby, the moments and the
   podium, with a mood (calm, joy, sad, shock, asleep, dizzy): change a hat in both
   places.
-- **Waiting pawns:** `Pawn.tsx` draws the player in turn as one solid mesh inside one
-  ink line. That mesh marks its pixels in the stencil and the line keeps out of them,
-  so no line crosses a face; the base has none, or ink would spill on the tile. The
+- **Waiting pawns:** `Pawn.tsx` draws the player in turn as one solid mesh. The
   others keep a solid base; their figure is drawn in three passes: its depth
-  alone, a pale rim around the whole figure, then its colours at half strength.
+  alone, a pale rim around the whole figure at just over half strength, then its
+  colours. `fadeFigure` gives these their strength: over half at the feet,
+  over the pavement, and about a seventh from the waist up, so every price behind a
+  figure stays readable.
   The first pass keeps the parts inside the figure out of sight, and a stencil
   keeps the rim outside it. All that is solid about the pawns (the figure in turn,
   the bases, the gold disc) is drawn after those first passes, so a waiting figure

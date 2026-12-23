@@ -1,5 +1,4 @@
 import type { Vec3 } from "../board-layout.js";
-import { toyLine } from "../ink.js";
 import { lotModels } from "../models.js";
 import type { HotelCity } from "./cities.js";
 import { HOTELS } from "./index.js";
@@ -42,7 +41,6 @@ function draw(of: HotelImageProps["of"], color: string, scale: number) {
     model,
     color,
     hotelView(CARD_DIRECTION, scale * DENSITY),
-    toyLine(model.body, model.trim),
   );
   const canvas = document.createElement("canvas");
   canvas.width = picture.width;

@@ -12,7 +12,6 @@ import { PLAYER_COLORS, tileName } from "../ui/board-display.js";
 import { bake, type Part } from "./bake.js";
 import { LOT_TOP, tileCenter, tilePoint, type Vec3 } from "./board-layout.js";
 import { canvasTexture, labelTexture, mix } from "./board-textures.js";
-import { Line } from "./Line.js";
 import { palmParts, parasolGeometry } from "./models.js";
 import { SHADES } from "./toon.js";
 import { useDisposable } from "./use-disposable.js";
@@ -54,7 +53,6 @@ function Island() {
   const geometry = useDisposable(islandGeometry);
   return (
     <group name="island">
-      <Line around={geometry} />
       <mesh geometry={geometry} castShadow receiveShadow>
         <meshToonMaterial
           gradientMap={SHADES}
@@ -536,7 +534,7 @@ function stadiumLights() {
     {
       geometry: bake([
         {
-          // Right on the lip: hanging below it, the strip would cut its ink line.
+          // Right on the lip, so that it never hangs below the roof.
           geometry: new THREE.CylinderGeometry(
             roof.inner - 0.002,
             roof.inner - 0.002,
@@ -712,7 +710,6 @@ function Stadium({
       position={STADIUM_ANCHOR}
       rotation={[0, SCREEN_YAW, 0]}
     >
-      <Line around={body} />
       <mesh geometry={body} castShadow receiveShadow>
         <meshToonMaterial
           gradientMap={SHADES}
@@ -1197,7 +1194,6 @@ function Airport({
       position={AIRPORT_ANCHOR}
       rotation={[0, SCREEN_YAW, 0]}
     >
-      <Line around={body} and={glass} />
       <mesh geometry={body} castShadow receiveShadow>
         <meshToonMaterial gradientMap={SHADES} vertexColors />
       </mesh>
@@ -1234,7 +1230,6 @@ function Airport({
         </mesh>
       </group>
       <group ref={plane} position={[pose.x, pose.y, 0]}>
-        <Line around={jet} />
         <mesh geometry={jet} castShadow>
           <meshToonMaterial gradientMap={SHADES} vertexColors />
         </mesh>

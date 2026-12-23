@@ -169,7 +169,7 @@ export function drawnObject(page: Page, name: string) {
       seeThrough: object.userData.seeThrough === true,
       /** Its thinnest visible surface: 1 for a solid object. */
       opacity: Math.min(...opacities),
-      /** Whether an ink line shows around it. */
+      /** Whether a dark line shows around it: none should. */
       ink,
       /** Whether all its lit surfaces take the flat shades of scene/toon.ts. */
       shaded,

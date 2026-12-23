@@ -13,12 +13,13 @@ import {
   PILE_CAPACITY,
 } from "./cash-pile.js";
 import { BUNGALOW_LIMITS } from "./hotels/bungalow.js";
-import { lineGeometry } from "./ink.js";
 import type { Model } from "./ModelBatch.js";
 import {
   barGeometry,
   coinGeometry,
   crownGeometry,
+  FADED,
+  fadeFigure,
   HATS,
   HEAD_TOP,
   hatParts,
@@ -32,6 +33,7 @@ import {
   TOWN_LEVELS,
   townModels,
 } from "./models.js";
+import { rimGeometry } from "./rim.js";
 import { PLOT_DEPTH, PLOT_WIDTH, TOWN_MAX_HEIGHT } from "./town-layout.js";
 
 /** The camera framing reserves this height above every ordinary lot. */
@@ -158,11 +160,34 @@ describe("board models", () => {
     }
   });
 
-  it("puts a thin, unbroken line around every figure", () => {
+  it("fades a waiting figure from its feet up and keeps its colours", () => {
+    for (const id of PAWNS) {
+      const plain = pawnFigureGeometry(id, "#be3d24");
+      const faded = fadeFigure(pawnFigureGeometry(id, "#be3d24"));
+      const [before, after] = [plain, faded].map((g) =>
+        g.getAttribute("color"),
+      );
+      const height = faded.getAttribute("position");
+      expect(after.itemSize, id).toBe(4);
+      let feet = 0;
+      for (let corner = 0; corner < after.count; corner++) {
+        const strength = after.getW(corner);
+        feet = Math.max(feet, strength);
+        if (height.getY(corner) >= 0.4) expect(strength, id).toBe(FADED);
+        for (const axis of [0, 1, 2])
+          expect(after.getComponent(corner, axis)).toBe(
+            before.getComponent(corner, axis),
+          );
+      }
+      expect(feet, id).toBeGreaterThan(0.9);
+    }
+  });
+
+  it("puts a thin, unbroken rim around every figure", () => {
     const margin = 0.014;
     for (const id of PAWNS) {
       const figure = pawnFigureGeometry(id, "#be3d24");
-      const hull = lineGeometry([figure], margin);
+      const hull = rimGeometry(figure, margin);
       const index = hull.getIndex();
       if (!index) throw new Error("Shared corners expected");
       expect(index.count / 3, id).toBe(triangles(figure));

@@ -7,13 +7,13 @@ import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS } from "../ui/board-display.js";
 import { LOT_TOP, pawnScale, pawnSpot, type Vec3 } from "./board-layout.js";
 import { pawnSignTexture } from "./board-textures.js";
-import { lineGeometry } from "./ink.js";
-import { LineMaterial } from "./Line.js";
 import {
+  fadeFigure,
   pawnBaseGeometry,
   pawnFigureGeometry,
   pawnGeometry,
 } from "./models.js";
+import { rimGeometry } from "./rim.js";
 import { SHADES } from "./toon.js";
 
 // The pawn base sits this far below the pawn group's origin, before scaling.
@@ -27,21 +27,22 @@ const SIGN_HEIGHT = 0.7;
 const SIGN_LIFT = 0.46;
 /** Radius of the gold disc under the pawn in turn, before scaling. */
 const DISC = 0.28;
-/** Width of the line around a pawn, before scaling: ink or, waiting, ivory. */
+/** Width of the pale rim around a waiting pawn, before scaling. */
 const RIM = 0.014;
-const SEE_THROUGH = 0.5;
+/** Strength of its rim and of its feet: every price reads through the rest. */
+const RIM_STRENGTH = 0.6;
+const SEE_THROUGH = 0.6;
 /** Without its rim, a waiting pawn needs a little more substance. */
-const RIMLESS_SEE_THROUGH = 0.6;
+const RIMLESS_SEE_THROUGH = 0.7;
 /**
  * Drawing order of the pawns. First the shape of every waiting figure, without
  * colour; then all that is solid, cut out where a waiting figure stands before
- * it, with the ink around it; then the see-through colours. So only the board
- * shows through a pawn, and the colours of two players never mix. What is solid
- * is marked transparent, at full opacity, only to be drawn after those shapes.
+ * it; then the see-through colours. So only the board shows through a pawn, and
+ * the colours of two players never mix. What is solid is marked transparent, at
+ * full opacity, only to be drawn after those shapes.
  */
 const SHAPE_ORDER = 2;
 const SOLID_ORDER = 2.5;
-const INK_ORDER = 2.6;
 const SEE_THROUGH_ORDER = 3;
 
 /** World position of a seat's pawn standing on a space. */
@@ -87,19 +88,19 @@ function PawnSign({
 
 /**
  * Every shape of one pawn, for its turn and for the wait. Built once per pawn: its
- * line takes several milliseconds, too long for the moment the turn passes.
+ * rim takes several milliseconds, too long for the moment the turn passes.
  */
-function usePawnShapes(pawn: PawnId, color: string, lined: boolean) {
+function usePawnShapes(pawn: PawnId, color: string, rimmed: boolean) {
   const shapes = useMemo(() => {
-    const figure = pawnFigureGeometry(pawn, color);
+    const figure = fadeFigure(pawnFigureGeometry(pawn, color));
     return {
       whole: pawnGeometry(pawn, color),
       base: pawnBaseGeometry(color),
       figure,
-      /** Around the figure alone: ink on its turn, ivory while it waits. */
-      line: lined ? lineGeometry([figure], RIM) : null,
+      /** Around the figure alone, while it waits. */
+      rim: rimmed ? rimGeometry(figure, RIM) : null,
     };
-  }, [pawn, color, lined]);
+  }, [pawn, color, rimmed]);
   useEffect(
     () => () => {
       for (const shape of Object.values(shapes)) shape?.dispose();
@@ -110,48 +111,26 @@ function usePawnShapes(pawn: PawnId, color: string, lined: boolean) {
 }
 type PawnShapes = ReturnType<typeof usePawnShapes>;
 
-/**
- * The figurine of a player in turn: one mesh in its own colours, inside one ink
- * line. The mesh signs its pixels in the stencil and the line keeps out of them,
- * so no line ever crosses a face or runs around the base.
- */
-function SolidFigurine({ seat, shapes }: { seat: Seat; shapes: PawnShapes }) {
+/** The figurine of a player in turn: one mesh in its own colours. */
+function SolidFigurine({ shapes }: { shapes: PawnShapes }) {
   return (
-    <>
-      <mesh geometry={shapes.whole} castShadow renderOrder={SOLID_ORDER}>
-        <meshToonMaterial
-          gradientMap={SHADES}
-          vertexColors
-          transparent
-          stencilWrite
-          stencilRef={seat + 1}
-          stencilZPass={THREE.ReplaceStencilOp}
-        />
-      </mesh>
-      {shapes.line && (
-        <mesh geometry={shapes.line} renderOrder={INK_ORDER}>
-          <LineMaterial
-            transparent
-            stencilWrite
-            stencilRef={seat + 1}
-            stencilFunc={THREE.NotEqualStencilFunc}
-          />
-        </mesh>
-      )}
-    </>
+    <mesh geometry={shapes.whole} castShadow renderOrder={SOLID_ORDER}>
+      <meshToonMaterial gradientMap={SHADES} vertexColors transparent />
+    </mesh>
   );
 }
 
 /**
- * The figurine of a waiting player. The board shows through the figure, while
- * its base and its rim keep it easy to find and to tell apart.
+ * The figurine of a waiting player. The board shows through the figure, most of
+ * all where a price may stand behind it, while its base, its feet and its rim
+ * keep it easy to find and to tell apart.
  *
  * A figure is made of overlapping parts, so its nearest surface is found first,
  * in a pass that draws no colour: without it, the head would show inside the
  * hat. That pass is transparent too: drawn with the opaque meshes, it would
  * hide the space behind the figure. It comes before every colour of the pawns,
  * so of two overlapping figures only the nearer one shows. It also signs its
- * pixels in the stencil: the rim keeps out of its own figure and draws one line
+ * pixels in the stencil: the rim keeps out of its own figure and draws one edge
  * around it, never around each of its parts.
  */
 function WaitingFigurine({ seat, shapes }: { seat: Seat; shapes: PawnShapes }) {
@@ -172,13 +151,13 @@ function WaitingFigurine({ seat, shapes }: { seat: Seat; shapes: PawnShapes }) {
           stencilZPass={THREE.ReplaceStencilOp}
         />
       </mesh>
-      {shapes.line && (
-        <mesh geometry={shapes.line} renderOrder={SEE_THROUGH_ORDER}>
+      {shapes.rim && (
+        <mesh geometry={shapes.rim} renderOrder={SEE_THROUGH_ORDER}>
           <meshBasicMaterial
             color="#fffaf0"
             side={THREE.BackSide}
             transparent
-            opacity={0.95}
+            opacity={RIM_STRENGTH}
             depthWrite={false}
             toneMapped={false}
             stencilWrite
@@ -192,7 +171,7 @@ function WaitingFigurine({ seat, shapes }: { seat: Seat; shapes: PawnShapes }) {
           gradientMap={SHADES}
           vertexColors
           transparent
-          opacity={shapes.line ? SEE_THROUGH : RIMLESS_SEE_THROUGH}
+          opacity={shapes.rim ? SEE_THROUGH : RIMLESS_SEE_THROUGH}
           depthWrite={false}
         />
       </mesh>
@@ -220,7 +199,7 @@ export function Pawn({
   /** Its sign moves up, over the arrow of the player in turn on its space. */
   lifted: boolean;
   crowded: boolean;
-  /** The lightest graphics draw pawns without the line around them. */
+  /** The lightest graphics draw waiting pawns without their rim. */
   potato: boolean;
   groupRef: (group: THREE.Group | null) => void;
 }) {
@@ -264,7 +243,7 @@ export function Pawn({
       {/* The figurine faces the camera. */}
       <group rotation={[0, Math.PI / 4, 0]} scale={scale}>
         {solid ? (
-          <SolidFigurine seat={seat} shapes={shapes} />
+          <SolidFigurine shapes={shapes} />
         ) : (
           <WaitingFigurine seat={seat} shapes={shapes} />
         )}
