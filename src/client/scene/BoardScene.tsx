@@ -705,6 +705,7 @@ function PickHighlights({
   picked,
   color,
   watched = false,
+  tagged = false,
   lowGraphics = false,
 }: {
   targets: readonly number[];
@@ -712,6 +713,8 @@ function PickHighlights({
   color: string;
   /** Someone else is choosing: their pin stands out over their own roofs. */
   watched?: boolean;
+  /** A shop tag on each lot already says which ones are chosen. */
+  tagged?: boolean;
   lowGraphics?: boolean;
 }) {
   const { reducedMotion } = useDirector();
@@ -791,15 +794,16 @@ function PickHighlights({
       >
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
-      {picked.map((tile) => (
-        <PickPin
-          key={tile}
-          tile={tile}
-          color={color}
-          watched={watched}
-          still={staticHighlights}
-        />
-      ))}
+      {!tagged &&
+        picked.map((tile) => (
+          <PickPin
+            key={tile}
+            tile={tile}
+            color={color}
+            watched={watched}
+            still={staticHighlights}
+          />
+        ))}
     </>
   );
 }
@@ -2326,6 +2330,7 @@ function SceneContent(props: BoardProps) {
             targets={props.targets}
             picked={chosen.filter((tile) => props.targets?.includes(tile))}
             color={PLAYER_COLORS[props.pickSeat ?? state?.pending?.seat ?? 0]}
+            tagged={saleTargets(state, props.saleSeat).length > 0}
             lowGraphics={lowGraphics}
           />
         )}
