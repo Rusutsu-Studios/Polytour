@@ -15,11 +15,10 @@ import {
 } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import { money, PLAYER_COLORS } from "./board-display.js";
-import CardArt from "./CardArt.js";
+import CardArt, { preloadCardArt } from "./CardArt.js";
 import { type CardDraw, describeCard } from "./chance-display.js";
 import Icon from "./Icon.js";
 import PurchaseNotice, { BankruptcyNotice, DoublesNotice } from "./Notice.js";
-import taxPicture from "./space/tax.webp";
 import "./CardMoment.css";
 
 type TaxPayment = Extract<GameEvent, { type: "MoneyTransferred" }>;
@@ -76,6 +75,11 @@ export default function CardMoment({
   const restoreFocus = useRef<HTMLElement | null>(null);
   const needsFocus = useRef(false);
   const { reducedMotion, busy } = useDirector();
+  // Once the board has had the network for itself.
+  useEffect(() => {
+    const timer = setTimeout(preloadCardArt, 3000);
+    return () => clearTimeout(timer);
+  }, []);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let resolve: (() => void) | undefined;
@@ -236,17 +240,12 @@ export default function CardMoment({
         </header>
         <div className="chance-copy">
           <h2 id="chance-title">{card.title}</h2>
-          {event.type === "CardDrawn" ? (
-            <CardArt
-              className="chance-art"
-              card={event.card}
-              roll={event.roll}
-            />
-          ) : (
-            <div className="chance-art tax-illustration" aria-hidden="true">
-              <img src={taxPicture} alt="" />
-            </div>
-          )}
+          <CardArt
+            className="chance-art"
+            {...(event.type === "CardDrawn"
+              ? { card: event.card, roll: event.roll }
+              : { card: "Taxes" })}
+          />
           <p id="chance-description" className="chance-impact">
             {card.short}
           </p>

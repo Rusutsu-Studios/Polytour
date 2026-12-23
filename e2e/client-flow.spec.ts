@@ -1809,7 +1809,8 @@ test("illustrated cards play in order and cancel safely on recovery and reconnec
   await page.clock.install();
   await page.goto("/");
   await page.getByLabel("Votre nom de joueur").fill("Camille");
-  await openLobby(page);
+  // One bot: on a slow renderer three of them can play for over a minute first.
+  await openLobby(page, 1);
   await page.locator(".settings-trigger").click();
   await page
     .getByRole("group", { name: "Temps de décision" })
@@ -1961,7 +1962,7 @@ test("illustrated cards play in order and cancel safely on recovery and reconnec
   await expect(page.locator(".chance-reading")).not.toBeVisible();
   await page.clock.resume();
   await page.reload();
-  await expect(page.locator(".player-card")).toHaveCount(4);
+  await expect(page.locator(".player-card")).toHaveCount(2);
   await expect(page.locator(".chance-dialog")).toHaveCount(0);
   // A healthy connection is silent; only its state attribute shows it.
   await expect(page.locator(".match-connection")).toHaveAttribute(
@@ -2534,6 +2535,20 @@ for (const locale of ["fr", "en"] as const) {
       }),
     ).toBeVisible();
     await expect(catalogue.locator(".luck-card-button")).toHaveCount(25);
+    // Every card has a picture of its own, and the file really exists.
+    const pictures = await catalogue
+      .locator(".luck-card-thumb image")
+      .evaluateAll((images) =>
+        Promise.all(
+          images.map(async (image) => {
+            const picture = new Image();
+            picture.src = image.getAttribute("href") ?? "";
+            await picture.decode();
+            return picture.src;
+          }),
+        ),
+      );
+    expect(new Set(pictures).size).toBe(25);
     const detail = page.locator(".luck-card-dialog");
     const closeCard = detail.locator(".luck-card-close");
     const backToCards = detail.locator(".luck-card-back");

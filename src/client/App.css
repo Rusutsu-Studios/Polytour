@@ -313,6 +313,11 @@
   line-height: 1.2;
   white-space: nowrap;
 }
+/* Beside the cash of a top card: the logo and the championship are level with
+   its name, and a wide system font would reach them. */
+.player-card[data-edge="top"] .player-turn {
+  top: 78%;
+}
 .player-turn::before {
   content: "";
   position: absolute;
@@ -1307,36 +1312,52 @@
   box-shadow: none;
 }
 
+/* The champion fills one side, whatever the length of the standings. */
 .game-shell .match-end-panel {
-  width: min(440px, calc(100vw - 40px));
-  padding: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 330px) minmax(0, 1fr);
+  width: min(770px, calc(100vw - 40px));
+  padding: 0;
   max-height: calc(100svh - 110px);
+  overflow: hidden;
   text-align: center;
 }
-.winner-portrait {
+.victory-scene {
   position: relative;
-  width: 78px;
-  margin: 0 auto 10px;
+  min-height: 0;
 }
-.winner-portrait .player-avatar {
-  width: 78px;
-  height: 78px;
-  border-radius: 16px;
-}
-.winner-portrait .winner-trophy {
+.victory-art {
   position: absolute;
-  right: -21px;
-  bottom: -2px;
-  width: 39px;
-  height: 39px;
-  display: grid;
-  place-items: center;
-  color: #866017;
-  background: #ffdc76;
-  border-radius: 50%;
-  box-shadow: 0 3px 0 #b98a28;
-  margin: 0;
-  rotate: 9deg;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.victory-scene .player-avatar {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  width: 72px;
+  height: 72px;
+  translate: -50% 0;
+  border: 4px solid #fffaf0;
+  border-radius: 18px;
+  box-shadow: 0 4px 0 #a8741d;
+}
+.match-end-copy {
+  min-height: 0;
+  max-height: inherit;
+  overflow: auto;
+  padding: 24px;
+}
+/* A narrow window keeps its width for the standings. */
+@media (max-width: 700px) {
+  .game-shell .match-end-panel {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(440px, calc(100vw - 40px));
+  }
+  .victory-scene {
+    display: none;
+  }
 }
 .victory-call {
   font-size: 13px;
@@ -1433,7 +1454,7 @@
 .game-shell .match-end-panel .button {
   font-size: 14px;
 }
-.game-shell .match-end-panel > .text-button {
+.game-shell .match-end-copy > .text-button {
   font-size: 12px;
 }
 .topbar {
@@ -2276,11 +2297,6 @@ input::placeholder {
   border-radius: 16px;
   background: var(--paper);
 }
-.winner-trophy {
-  color: #b68520;
-  display: block;
-  margin: 0 0 15px;
-}
 .end-panel h2 {
   font-family: "Trebuchet MS", sans-serif;
   font-size: 27px;
@@ -2579,21 +2595,8 @@ input::placeholder {
   .game-shell .construction-cost {
     font-size: 18px;
   }
-  .game-shell .match-end-panel {
+  .match-end-copy {
     padding: 19px 22px;
-  }
-  .winner-portrait {
-    width: 60px;
-    margin-bottom: 7px;
-  }
-  .winner-portrait .player-avatar {
-    width: 60px;
-    height: 60px;
-  }
-  .winner-portrait .winner-trophy {
-    width: 34px;
-    height: 34px;
-    right: -20px;
   }
   .game-shell .match-end-panel h2 {
     font-size: 27px;
@@ -2610,6 +2613,14 @@ input::placeholder {
   }
   .game-shell .match-end-panel .standings li {
     min-height: 33px;
+  }
+  /* From six players on, so that the buttons stay on the screen. */
+  .game-shell .match-end-panel .standings:has(li:nth-child(6)) {
+    gap: 1px;
+  }
+  .game-shell .match-end-panel .standings:has(li:nth-child(6)) li {
+    min-height: 30px;
+    padding-block: 3px;
   }
   .game-shell .match-end-panel .button {
     min-height: 41px;

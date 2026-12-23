@@ -9,6 +9,7 @@ import {
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
 import { money, PLAYER_COLORS, tileName } from "./board-display.js";
+import { tintMatrix } from "./tint.js";
 import "./Notice.css";
 
 type Unaffordable = Extract<GameEvent, { type: "PurchaseUnaffordable" }>;
@@ -64,14 +65,6 @@ function SoloArt({
       tints={seat === BLUE_SEAT ? [] : [{ layer: `tint-${scene}`, seat }]}
     />
   );
-}
-/** Turns a grey clothing layer, where plain cloth is 200, into one colour. */
-function tintMatrix(color: string) {
-  const row = (start: number) =>
-    ((Number.parseInt(color.slice(start, start + 2), 16) / 200) * 1.1).toFixed(
-      3,
-    );
-  return `${row(1)} 0 0 0 0 ${row(3)} 0 0 0 0 ${row(5)} 0 0 0 0 0 0 0 1 0`;
 }
 /**
  * Where each kind of scene holds its blank price sign: centre and width in the
