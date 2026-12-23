@@ -9,3 +9,5 @@
 
 - Let the camera recentering check follow the move to its end on slow renderers
   instead of giving up after five seconds.
+- Split the browser checks over six runners instead of four: tables of eight had brought
+  one part to its time limit.

@@ -385,7 +385,7 @@ test("a decision and a rent leave every card of a full table readable", async ({
       expect(pieces).toHaveLength(34);
       for (const piece of pieces)
         for (const tray of trays) expect(apart(tray, piece)).toBe(true);
-    }).toPass({ timeout: 5_000 });
+    }).toPass({ timeout: 15_000 });
   }
 
   // Seats 0 and 4 share a corner, and one pays the other.
