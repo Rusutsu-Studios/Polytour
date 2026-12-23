@@ -1,0 +1,24 @@
+/* Painted on the paving, so it has no plate, border or shadow of its own. The
+   inline transform lays it flat from its upper edge, which `clockPrint` puts
+   just in front of the dice. */
+.match-clock.plaza-clock {
+  position: absolute;
+  transform-origin: top;
+  color: #235062;
+  font-family:
+    "Segoe UI Black", "Arial Black", "Segoe UI", system-ui, sans-serif;
+  font-weight: 900;
+  /* The box ends at the digits: this leaves no line space above or below. */
+  line-height: 0.6;
+  white-space: nowrap;
+  /* Dragging and picking go through it to the board. */
+  pointer-events: none;
+  transition: opacity 140ms ease-out;
+}
+.match-clock.plaza-clock[data-paused] {
+  color: #8d8a78;
+}
+/* Page text is drawn over the scene, so it lets the thrown dice land first. */
+.canvas-layer[data-dice-thrown] .plaza-clock {
+  opacity: 0;
+}

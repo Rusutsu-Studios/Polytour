@@ -48,10 +48,7 @@ import {
   tileName,
   tilePrice,
 } from "../ui/board-display.js";
-import {
-  type MatchClockState,
-  useRemainingSeconds,
-} from "../ui/match-clock.js";
+import type { MatchClockState } from "../ui/match-clock.js";
 import "./BoardScene.css";
 import { useAmbientMotion } from "./ambient.js";
 import {
@@ -65,7 +62,9 @@ import {
 } from "./board-framing.js";
 import {
   BOARD_BOTTOM,
+  BOARD_EDGE,
   BOARD_HALF,
+  BOARD_SEAM,
   BOARD_TOP,
   buildingBandZ,
   CAMERA_OFFSET,
@@ -114,8 +113,7 @@ import ChampionshipMarker, {
   championshipPole,
   championshipSpot,
 } from "./ChampionshipMarker.js";
-import ClockSign from "./ClockSign.js";
-import ClockTower from "./ClockTower.js";
+import BoardNames from "./BoardNames.js";
 import { Downtown, type DowntownHandle } from "./Downtown.js";
 import { hotelCity } from "./hotels/cities.js";
 import { HotelBatch, type HotelBatchHandle } from "./hotels/HotelBatch.js";
@@ -127,16 +125,16 @@ import { LOT_MODELS, lotModels, parasolGeometry } from "./models.js";
 import { outlineGeometry } from "./outline.js";
 import { Pawn, pawnPosition } from "./Pawn.js";
 import PickPin from "./PickPin.js";
+import PlazaClock from "./PlazaClock.js";
 import { isSolid } from "./pawn-look.js";
+import { totalSpot } from "./plaza-labels.js";
 import { AMBIENT, SHADES, SUN } from "./toon.js";
 import {
-  signHalf,
-  signLetter,
-  TEN_HOURS,
-  type TowerLabels,
-  towerLabels,
-} from "./tower-labels.js";
-import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./town-layout.js";
+  DICE_REST,
+  DIE_WIDTH,
+  ROLL_SPOT,
+  TOTAL_SIZE,
+} from "./town-layout.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -168,8 +166,8 @@ type BoardProps = {
   rotation?: THREE.Quaternion;
   /** The part of the rotation around the board's own axis. */
   yaw?: number;
-  /** Where the match timer and the dice total stand over the clock tower. */
-  towerLabels?: TowerLabels;
+  /** Where the dice total stands over the dice. */
+  totalSpot?: THREE.Vector3;
   onBoardHitTest?: (test: BoardHitTest) => void;
   onWebGlAvailableChange?: (available: boolean) => void;
   pan?: BoardPan;
@@ -184,7 +182,7 @@ type BoardProps = {
   pawns?: PawnChoice;
   /** The player this screen belongs to: their pawn carries a "You" sign. */
   ownSeat?: Seat | null;
-  /** The match clock shown on the tower; absent in previews. */
+  /** The match clock painted on the plaza; absent in previews. */
   clock?: MatchClockState;
 };
 
@@ -220,9 +218,6 @@ const DIE_REST = DICE_REST.map(([x, z]): [number, number, number] => [
   DIE_REST_Y,
   z,
 ]);
-// The roll button lies on the plaza in front of the resting dice. Both keep
-// their place on screen while the board turns under them.
-const ROLL_SPOT: readonly [number, number, number] = [1.05, LAWN_TOP, 1.05];
 const DICE_DEFAULT_COLOR = "#d9473a";
 // The dice take the roller's color, brighter than the pawn so pips stay crisp.
 const DICE_COLORS = [
@@ -257,9 +252,8 @@ function BoardBase({
   const lawn = useMemo(() => lawnTexture(boardRule), [boardRule]);
   useEffect(() => () => lawn.dispose(), [lawn]);
   // A two-tone edge: a darker base under a lighter rim that frames the lots.
-  const lower = BOARD_HALF * 2 + 0.16;
+  const lower = BOARD_EDGE * 2;
   const upper = BOARD_HALF * 2 + 0.08;
-  const seam = 0.1;
   return (
     <group>
       <mesh position={[0, BOARD_BOTTOM - 0.002, 0]} receiveShadow>
@@ -267,20 +261,20 @@ function BoardBase({
         <shadowMaterial opacity={0.13} />
       </mesh>
       <mesh
-        position={[0, (BOARD_BOTTOM + seam) / 2, 0]}
+        position={[0, (BOARD_BOTTOM + BOARD_SEAM) / 2, 0]}
         receiveShadow
         castShadow
       >
-        <boxGeometry args={[lower, seam - BOARD_BOTTOM, lower]} />
+        <boxGeometry args={[lower, BOARD_SEAM - BOARD_BOTTOM, lower]} />
         <meshStandardMaterial color="#a597ad" roughness={1} />
       </mesh>
       <mesh
-        position={[0, (seam + BOARD_TOP) / 2, 0]}
+        position={[0, (BOARD_SEAM + BOARD_TOP) / 2, 0]}
         receiveShadow
         castShadow
         onAfterRender={onRendered}
       >
-        <boxGeometry args={[upper, BOARD_TOP - seam, upper]} />
+        <boxGeometry args={[upper, BOARD_TOP - BOARD_SEAM, upper]} />
         <meshStandardMaterial color="#e9e3ed" roughness={1} />
       </mesh>
       <mesh
@@ -291,6 +285,7 @@ function BoardBase({
         <planeGeometry args={[LAWN_HALF * 2, LAWN_HALF * 2]} />
         <meshStandardMaterial map={lawn} roughness={1} />
       </mesh>
+      <BoardNames />
     </group>
   );
 }
@@ -1309,7 +1304,7 @@ function SceneContent(props: BoardProps) {
         rotation,
       );
     if (onRollAnchor) {
-      const spot = new THREE.Vector3(...facingPlayer(ROLL_SPOT, yaw))
+      const spot = new THREE.Vector3(...facingPlayer([ROLL_SPOT, LAWN_TOP, ROLL_SPOT], yaw))
         .applyQuaternion(rotation)
         .project(camera);
       onRollAnchor({
@@ -1371,6 +1366,12 @@ function SceneContent(props: BoardProps) {
       sprite.scale.set(TOTAL_SIZE, TOTAL_SIZE, 1);
       sprite.visible = true;
     }
+    /** Page text is drawn over the scene, so the time gives way to a throw. */
+    function hideTime(thrown: boolean) {
+      gl.domElement
+        .closest(".canvas-layer")
+        ?.toggleAttribute("data-dice-thrown", thrown);
+    }
     function paintDice(seat: Seat | null) {
       const color = seat == null ? DICE_DEFAULT_COLOR : DICE_COLORS[seat];
       for (const material of diceMaterials.current) material?.color.set(color);
@@ -1425,6 +1426,7 @@ function SceneContent(props: BoardProps) {
       invalidate();
     }
     function cancel() {
+      hideTime(false);
       propertyEffectGeneration += 1;
       cashEffectGeneration += 1;
       for (const [timeline, done] of timelines.current) {
@@ -1783,7 +1785,7 @@ function SceneContent(props: BoardProps) {
           );
           // The roller shakes the dice on their side of the board, throws
           // them high across the lawn, lets them settle, then shows the total
-          // over the clock tower between them.
+          // over the gap between them.
           // The dice live in a group that faces the player, not the board.
           const [boardX, boardZ] = seatFrame(event.seat).inward;
           const [inwardX, , inwardZ] = facingPlayer(
@@ -1797,6 +1799,7 @@ function SceneContent(props: BoardProps) {
           paintDice(event.seat);
           const sprite = score.current;
           if (sprite) sprite.visible = false;
+          hideTime(true);
           await play((timeline) => {
             for (let index = 0; index < 2; index++) {
               const die = dice.current[index];
@@ -1864,6 +1867,7 @@ function SceneContent(props: BoardProps) {
                 start,
               );
             }
+            timeline.call(() => hideTime(false), [], reveal);
             if (arrival?.type === "PlayerMoved")
               timeline.call(
                 () => markDestination(arrival.position, event.seat),
@@ -2383,7 +2387,6 @@ function SceneContent(props: BoardProps) {
           lowGraphics={lowGraphics}
           potato={potato}
         />
-        <ClockTower clock={props.clock ?? null} />
         {seated.map((seat) => (
           <Pawn
             key={seat}
@@ -2423,7 +2426,7 @@ function SceneContent(props: BoardProps) {
           name="dice-total"
           ref={score}
           visible={false}
-          position={props.towerLabels?.total}
+          position={props.totalSpot}
           scale={[TOTAL_SIZE, TOTAL_SIZE, 1]}
           renderOrder={5}
         >
@@ -2619,20 +2622,14 @@ export default function BoardScene(props: BoardProps) {
     onOrientation: setOrientation,
     canStartGesture,
   });
-  const letter = signLetter(size.width, framing.unitsPerPixel);
-  // In such a large step, the seconds that pass never render the scene again.
-  const half = signHalf(useRemainingSeconds(props.clock ?? null, TEN_HOURS));
-  const labels = useMemo(
-    () => towerLabels(orientation, letter, half),
-    [orientation, letter, half],
-  );
+  const total = useMemo(() => totalSpot(orientation), [orientation]);
   const resolvedProps = {
     ...props,
     zoom,
     pan,
     rotation,
     yaw: orientation.yaw,
-    towerLabels: labels,
+    totalSpot: total,
     onBoardHitTest: setHitTest,
     targets: choiceTargets(props),
   };
@@ -2692,14 +2689,12 @@ export default function BoardScene(props: BoardProps) {
         <SceneContent {...resolvedProps} />
       </Canvas>
       {!props.preview && props.clock && (
-        <ClockSign
+        <PlazaClock
           clock={props.clock}
           {...size}
           zoom={zoom}
           pan={pan}
-          rotation={rotation}
-          spot={labels.sign}
-          letter={letter}
+          orientation={orientation}
           ui={interfaceZoom()}
         />
       )}

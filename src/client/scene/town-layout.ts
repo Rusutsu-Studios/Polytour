@@ -175,38 +175,33 @@ export const FOUNTAINS: readonly TownFeature[] = [0, 1, 2, 3].map((corner) => ({
   height: 0.2,
 }));
 
-/** Where the dice rest on the plaza, square to the board, and their width. */
+/**
+ * Where the dice rest on the plaza, square to the board, and their width. They
+ * stand a little behind its middle, which leaves room for the time in front.
+ */
 export const DICE_REST: readonly Vec2[] = [
-  [-0.56, 0.56],
-  [0.56, -0.56],
+  [-0.68, 0.44],
+  [0.44, -0.68],
 ];
 export const DIE_WIDTH = 0.75;
 
 /**
- * The clock tower carries the match timer. It stands at the very center of the
- * plaza, between the resting dice, and is the one town object taller than a
- * die. On screen the dice leave 0.262 free on each side of the center, so its
- * shaft is narrower than that up to the head, which starts above their tops.
- * Heights are measured from the lawn.
+ * The match timer, painted on the paving between the resting dice and the roll
+ * button. `clockPrint` turns it toward the player, like the dice.
  */
-export const CLOCK_TOWER = {
-  shaft: { radius: 0.22, height: 1 },
-  head: { radius: 0.3, top: 1.55 },
-  roof: { radius: 0.36 },
-  height: 1.98,
-  /**
-   * Lower edge of the sign with the digits, just over the dice in the default
-   * view. `towerLabels` lifts it at the angles where a die would reach it.
-   */
-  sign: 1.07,
+export const CLOCK_PRINT = {
+  /** x and z of the middle of its upper edge in the default view. */
+  spot: 0.25,
+  /** Font size in board units: 24 px on the smallest desktop screen. */
+  letter: 0.4,
+  /** Letters are painted this much taller than they are wide. */
+  stretch: 1.39,
+  /** A board seen from the side never flattens them below this height. */
+  flattest: 0.6,
 } as const;
+/** x and z of the middle of the roll button, in front of the time. */
+export const ROLL_SPOT = 1.12;
 
-/**
- * Room for the sign of ClockSign.css, in letters: its height with the border,
- * half the width of a time such as 2:00:00, and what one more digit adds to that
- * half. A match can last a day, so its sign can start at 24:00:00.
- */
-export const SIGN_ROOM = { height: 1.6, half: 2.35, digit: 0.31 } as const;
 /** Side of the scoreboard with the dice total, in board units. */
 export const TOTAL_SIZE = 0.7;
 
