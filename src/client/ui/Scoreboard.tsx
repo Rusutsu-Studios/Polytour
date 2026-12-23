@@ -5,6 +5,9 @@ import MatchClock from "./MatchClock.js";
 import type { MatchClockState } from "./match-clock.js";
 import "./Scoreboard.css";
 
+/** The space left of the back corner: its cup would stand behind a left tag. */
+const LEFT_OF_BACK_CORNER = 15;
+
 /**
  * The clock at the top of the board, with the tools on both sides of it. A
  * match that has ended has no time left to show: the tools close up.
@@ -29,6 +32,10 @@ export default function Scoreboard({
   /** The tool buttons. */
   children: ReactNode;
 }) {
+  const hostsOnTheLeft = game.championshipHost?.tile === LEFT_OF_BACK_CORNER;
+  const [championshipEnd, otherEnd] = hostsOnTheLeft
+    ? (["right", "left"] as const)
+    : (["left", "right"] as const);
   return (
     <div className="scoreboard" data-ended={ended}>
       <header className="match-topbar">
@@ -36,10 +43,10 @@ export default function Scoreboard({
       </header>
       {/* Tags hang from both ends of the bar: the board's back corner, with the
           stadium, stands right under the clock. */}
-      <div className="match-notes" data-end="left">
+      <div className="match-notes" data-end={championshipEnd}>
         {championship}
       </div>
-      <div className="match-notes" data-end="right">
+      <div className="match-notes" data-end={otherEnd}>
         {!ended &&
           game.config.timeLimitMinutes !== null &&
           game.config.roundLimit < 10_000 && (
