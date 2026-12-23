@@ -1,26 +1,30 @@
+/* `--crew-height` is what shows of a figurine at rest. Its bust goes on
+   below the edge, which alone cuts it: a hat may rise as far as it likes. */
 .player-crew {
   position: absolute;
   left: 22px;
   right: 22px;
   bottom: 100%;
   display: flex;
+  align-items: flex-end;
   justify-content: center;
   gap: 2%;
   height: var(--crew-height, 74px);
-  overflow: hidden;
+  clip-path: inset(-100vh -100vw 0);
   pointer-events: none;
 }
 .player-crew > span {
-  flex: 0 1 96px;
-  height: 118%;
-  transform: translateY(0);
+  --sink: 12%;
+  flex: 0 1 var(--crew-height, 74px);
+  transform: translateY(var(--sink));
 }
 .player-crew > span:nth-child(even) {
-  height: 106%;
+  --sink: 18%;
 }
 .player-crew .avatar-pawn {
   width: 100%;
   height: auto;
+  overflow: visible;
 }
 /* They take turns ducking behind the edge and popping back up. */
 :root:not([data-reduced-motion="true"])
@@ -32,13 +36,13 @@
   0%,
   78%,
   100% {
-    transform: translateY(0);
+    transform: translateY(var(--sink));
   }
   84% {
-    transform: translateY(38%);
+    transform: translateY(calc(var(--sink) + 36%));
   }
   92% {
-    transform: translateY(-7%);
+    transform: translateY(calc(var(--sink) - 7%));
   }
 }
 /* Asleep, they only breathe. */
@@ -48,8 +52,12 @@
   animation: crew-breathe 3.6s ease-in-out calc(var(--place) * -0.9s) infinite;
 }
 @keyframes crew-breathe {
+  0%,
+  100% {
+    transform: translateY(var(--sink));
+  }
   50% {
-    transform: translateY(6%);
+    transform: translateY(calc(var(--sink) + 6%));
   }
 }
 /* Pointing at the main button makes them all hop. */
@@ -62,9 +70,9 @@
 @keyframes crew-hop {
   0%,
   100% {
-    transform: translateY(0);
+    transform: translateY(var(--sink));
   }
   45% {
-    transform: translateY(-16%);
+    transform: translateY(calc(var(--sink) - 16%));
   }
 }

@@ -169,10 +169,14 @@ export default function PawnPortrait({
       data-hat={seat}
       data-mood={mood}
     >
-      <path className="avatar-tone" d="M12 114c0-20 15-31 38-31s38 11 38 31z" />
+      {/* The bust goes on below the frame, for the crew that hops over an edge. */}
+      <path
+        className="avatar-tone"
+        d="M12 114c0-20 15-31 38-31s38 11 38 31v30H12z"
+      />
       <path
         className="avatar-shade"
-        d="M66 85c14 4 22 14 22 29H74c1-12-2-22-8-29z"
+        d="M66 85c14 4 22 14 22 29v30H74v-30c1-12-2-22-8-29z"
       />
       <path
         className="avatar-seam"
