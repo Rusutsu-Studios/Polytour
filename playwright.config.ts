@@ -10,6 +10,8 @@ const productionURL = `http://127.0.0.1:${previewPort}`;
 export default defineConfig({
   testDir: "./e2e",
   timeout: 120_000,
+  // Software rendering on a busy machine can take over 5 s to open the 3D board.
+  expect: { timeout: 15_000 },
   fullyParallel: false,
   workers: 1,
   forbidOnly: isCI,

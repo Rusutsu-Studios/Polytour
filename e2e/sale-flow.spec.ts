@@ -1,11 +1,15 @@
 import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
 import { LOT_TOP, tilePoint } from "../src/client/scene/board-layout.js";
 import {
+  type Action,
+  type ApplyActionResult,
   applyAction,
+  changeControl,
   createGame,
   DEFAULT_GAME_CONFIG,
   type GameState,
   propertyRefund,
+  type Seat,
   toPublic,
 } from "../src/shared/engine/index.js";
 import {
@@ -159,6 +163,24 @@ async function enterSaleRoom(
   await expect(page.locator(".sale-tile-quote")).toHaveCount(
     state.players[0].properties.length,
   );
+  /** Any seat's accepted action reaches this screen as the room sends it. */
+  const broadcast = (result: ApplyActionResult) => {
+    if (!result.ok) throw new Error(result.error.message);
+    state = result.state;
+    const fromSeq = seq + 1;
+    seq += result.events.length;
+    const ws = sockets.at(-1);
+    if (!ws) throw new Error("Expected the mock room socket");
+    ws.send(
+      JSON.stringify({
+        type: "events",
+        fromSeq,
+        toSeq: seq,
+        events: result.events,
+      }),
+    );
+    return result;
+  };
   return {
     intents,
     sockets,
@@ -171,26 +193,12 @@ async function enterSaleRoom(
     commit: (index: number) => {
       const intent = intents[index];
       expect(intent.atSeq).toBe(seq);
-      const result = applyAction(state, 0, intent.action, {
-        now: Date.now(),
-      });
-      if (!result.ok) throw new Error(result.error.message);
-      state = result.state;
-      const fromSeq = seq + 1;
-      seq += result.events.length;
-      const ws = sockets.at(-1);
-      if (!ws) throw new Error("Expected the mock room socket");
-      ws.send(JSON.stringify({ type: "ack", id: intent.id }));
-      ws.send(
-        JSON.stringify({
-          type: "events",
-          fromSeq,
-          toSeq: seq,
-          events: result.events,
-        }),
+      sockets.at(-1)?.send(JSON.stringify({ type: "ack", id: intent.id }));
+      return broadcast(
+        applyAction(state, 0, intent.action, { now: Date.now() }),
       );
-      return result;
     },
+    broadcast,
   };
 }
 
@@ -569,6 +577,50 @@ test.describe("standard animation playback", () => {
     expect(room.state().players[0].cash).toBe(470_000);
     expect(room.errors).toEqual([]);
   });
+
+  for (const granted of [false, true]) {
+    test(`a pause the others ${granted ? "grant and end" : "refuse"} keeps the chosen properties`, async ({
+      page,
+    }) => {
+      const room = await enterSaleRoom(page);
+      const confirm = page.locator(".sale-confirm");
+      const menu = page.locator(".pause-dialog");
+      for (const tile of [1, 11, 25]) await quote(page, tile).click();
+      await expect(chosenQuotes(page)).toHaveCount(3);
+      const move = (seat: Seat, action: Action, now = Date.now()) =>
+        room.broadcast(applyAction(room.state(), seat, action, { now }));
+
+      move(1, { type: "RequestPause" });
+      await expect(menu).toBeVisible();
+      await expect(chosenQuotes(page)).toHaveCount(3);
+      if (granted) {
+        for (const seat of [0, 2, 3] as const)
+          move(seat, { type: "VotePause", accept: true });
+        await expect(page.locator(".match-time .text-button")).toBeVisible();
+        const { pending } = room.state();
+        move(1, { type: "ResumeGame" }, Date.now() + 5_000);
+        // The same decision carries on, with the time the pause took.
+        expect(room.state().pending?.deadline).toBeGreaterThan(
+          pending?.deadline ?? Number.POSITIVE_INFINITY,
+        );
+        await expect(page.locator(".match-time .text-button")).toHaveCount(0);
+      } else {
+        move(2, { type: "VotePause", accept: false });
+        room.broadcast(changeControl(room.state(), 3, "bot", Date.now()));
+      }
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await expect(chosenQuotes(page)).toHaveCount(3);
+      await expect(confirm).toContainText(/Vendre les 3 · 1[.,]57 M/);
+      await confirm.click();
+      await expect.poll(() => room.intents.length).toBe(1);
+      expect(room.intents[0].action).toEqual({
+        type: "SellMany",
+        tiles: [1, 11, 25],
+      });
+      expect(room.errors).toEqual([]);
+    });
+  }
 });
 
 test("a room whose sale closes with the debt keeps one choice at a time", async ({

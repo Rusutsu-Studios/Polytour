@@ -836,6 +836,21 @@ describe("a player who opens the room again", () => {
     expect([bo, inbox].some(isClosed)).toBe(false);
   });
 
+  it("gives way with one connection only, never one about to ask", async () => {
+    const { code, credentials, inboxes } = await match(["Bo"]);
+    await drop(inboxes[1]);
+    const cut = await upgrade(credentials[1]);
+    await silence(code, 60_000);
+    // A page can open two connections almost at once and use the later one.
+    const later = await upgrade(credentials[1]);
+    const back = await connect(credentials[1]);
+    expect(back.welcome.you.seat).toBe(1);
+    expect((await cut.closed).code).toBe(OPENED_ELSEWHERE_CODE);
+    expect([later, back.inbox].some(isClosed)).toBe(false);
+    expect((await lobbyOf(code)).seats[1].online).toBe(true);
+    expect((await read(code)).timers["grace:1"]).toBeUndefined();
+  });
+
   it("also comes back while waiting for a place", async () => {
     const { code } = await match(["Bo"]);
     const cam = await wait(code, "Cam");

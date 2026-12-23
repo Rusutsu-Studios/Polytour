@@ -136,7 +136,8 @@ flowchart LR
   No property is selected automatically, and one separate confirmation sells the
   selection, whose properties then leave the board one after the other.
   Matches whose sale closes with the debt keep one choice at a time.
-  A new decision, reconnect snapshot or lost connection clears the selection.
+  A new decision, reconnect snapshot or lost connection clears the selection;
+  a pause, its vote or another player's change of control does not.
 
 ## Signature moments
 
@@ -273,10 +274,14 @@ streets have no trees in front of them, so what is built there stays visible.
   between the resting dice, and carries the match timer. The digits are page text
   that `client/scene/ClockSign.tsx` projects onto its head, as forced sales do with their
   prices: they stay sharp and at least 18 px tall at every zoom and graphics level, the
-  board does not render every second, and screen readers find a timer. The sign's
-  lower edge keeps its height on the tower, so it never drops over the dice. The
+  board does not render every second, and screen readers find a timer. The
   hands of the four dials turn once a minute. Lobby previews show the tower without
-  digits, and the top bar shows the timer while there is no 3D board.
+  digits, and the top bar shows the timer while there is no 3D board. The dice and the
+  roll button keep their place on screen while the board turns under them
+  (`facingPlayer`), so the tower never hides a die.
+  `client/scene/tower-labels.ts` places the sign and the dice total for each tilt of
+  the board: the overhead view flattens the tower, so the sign climbs over any die it
+  would reach and the total stays above the sign.
 - **Readability:** the plaza keeps the dice clear. An object may be no taller
   than its distance to the lawn edge behind it (`visibilityCap`), and the
   tallest building (0.68, drawn 0.748) stays under a die's top face. Only the clock tower (1.98)

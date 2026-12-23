@@ -848,13 +848,17 @@ for (const locale of ["fr", "en"] as const) {
     await expect(unlimited).toBeChecked();
     await expect(exactDecision).toHaveValue("36");
     await page.keyboard.press("Escape");
-    await command("start", () =>
-      page
-        .getByRole("button", {
-          name: locale === "fr" ? "Démarrer la partie" : "Start game",
-          exact: true,
-        })
-        .click(),
+    await command(
+      "start",
+      () =>
+        page
+          .getByRole("button", {
+            name: locale === "fr" ? "Démarrer la partie" : "Start game",
+            exact: true,
+          })
+          .click(),
+      // The page reads the answer only once it has drawn its first board.
+      20_000,
     );
     const clock = page.getByRole("img", { name: unlimitedName, exact: true });
     await expect(clock).toHaveText("∞");

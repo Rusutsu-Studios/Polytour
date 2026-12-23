@@ -67,6 +67,7 @@ import {
   buildingBandZ,
   CAMERA_OFFSET,
   faceRotation,
+  facingPlayer,
   isCorner,
   isCrowded,
   LAWN_HALF,
@@ -121,7 +122,8 @@ import { outlineGeometry } from "./outline.js";
 import { Pawn, pawnPosition } from "./Pawn.js";
 import PickPin from "./PickPin.js";
 import { isSolid } from "./pawn-look.js";
-import { CLOCK_TOWER } from "./town-layout.js";
+import { signLetter, type TowerLabels, towerLabels } from "./tower-labels.js";
+import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./town-layout.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -151,6 +153,10 @@ type BoardProps = {
   interactiveZoom?: boolean;
   viewLocked?: boolean;
   rotation?: THREE.Quaternion;
+  /** The part of the rotation around the board's own axis. */
+  yaw?: number;
+  /** Where the match timer and the dice total stand over the clock tower. */
+  towerLabels?: TowerLabels;
   onBoardHitTest?: (test: BoardHitTest) => void;
   onWebGlAvailableChange?: (available: boolean) => void;
   pan?: BoardPan;
@@ -194,13 +200,15 @@ function choiceTargets(props: BoardProps): readonly number[] | null {
 // FORM: large corners (a printed Start, three landmarks), seven deep lots per side, a town.
 
 const DIE_SIZE = 0.6;
-const DIE_SCALE = 1.25;
-const DIE_REST_Y = LAWN_TOP + (DIE_SIZE * DIE_SCALE) / 2;
-const DIE_REST: readonly [number, number, number][] = [
-  [-0.56, DIE_REST_Y, 0.56],
-  [0.56, DIE_REST_Y, -0.56],
-];
-// The roll button lies on the lawn between the resting dice and Start.
+const DIE_SCALE = DIE_WIDTH / DIE_SIZE;
+const DIE_REST_Y = LAWN_TOP + DIE_WIDTH / 2;
+const DIE_REST = DICE_REST.map(([x, z]): [number, number, number] => [
+  x,
+  DIE_REST_Y,
+  z,
+]);
+// The roll button lies on the plaza in front of the resting dice. Both keep
+// their place on screen while the board turns under them.
 const ROLL_SPOT: readonly [number, number, number] = [1.05, LAWN_TOP, 1.05];
 const DICE_DEFAULT_COLOR = "#d9473a";
 // The dice take the roller's color, brighter than the pawn so pips stay crisp.
@@ -1183,6 +1191,9 @@ function SceneContent(props: BoardProps) {
   const potato = props.graphics === "potato";
   const lowGraphics = (props.graphics ?? "high") !== "high";
   const rotation = props.rotation ?? DEFAULT_BOARD_ROTATION;
+  const yaw = props.yaw ?? 0;
+  const yawRef = useRef(yaw);
+  yawRef.current = yaw;
   const boardConfig = state?.config ?? props.config;
   const rule = boardConfig ? boardRule(boardConfig) : "country";
   const chosen =
@@ -1266,7 +1277,7 @@ function SceneContent(props: BoardProps) {
         rotation,
       );
     if (onRollAnchor) {
-      const spot = new THREE.Vector3(...ROLL_SPOT)
+      const spot = new THREE.Vector3(...facingPlayer(ROLL_SPOT, yaw))
         .applyQuaternion(rotation)
         .project(camera);
       onRollAnchor({
@@ -1283,6 +1294,7 @@ function SceneContent(props: BoardProps) {
     zoom,
     pan,
     rotation,
+    yaw,
     preview,
     invalidate,
     onRollAnchor,
@@ -1324,7 +1336,7 @@ function SceneContent(props: BoardProps) {
       }
       sprite.material.map = texture;
       sprite.material.needsUpdate = true;
-      sprite.scale.set(0.7, 0.7, 1);
+      sprite.scale.set(TOTAL_SIZE, TOTAL_SIZE, 1);
       sprite.visible = true;
     }
     function paintDice(seat: Seat | null) {
@@ -1740,7 +1752,12 @@ function SceneContent(props: BoardProps) {
           // The roller shakes the dice on their side of the board, throws
           // them high across the lawn, lets them settle, then shows the total
           // over the clock tower between them.
-          const { inward } = seatFrame(event.seat);
+          // The dice live in a group that faces the player, not the board.
+          const [boardX, boardZ] = seatFrame(event.seat).inward;
+          const [inwardX, , inwardZ] = facingPlayer(
+            [boardX, 0, boardZ],
+            -yawRef.current,
+          );
           const budget = DECISION_TIMING.diceAnimation / 1000;
           const shake = 0.22;
           const throwTime = budget * 0.62;
@@ -1755,8 +1772,8 @@ function SceneContent(props: BoardProps) {
               const rest = DIE_REST[index];
               const target = diceRotation(event.dice[index]);
               const start = shake + index * 0.07;
-              const fromX = rest[0] - inward[0] * 2.6;
-              const fromZ = rest[2] - inward[1] * 2.6;
+              const fromX = rest[0] - inwardX * 2.6;
+              const fromZ = rest[2] - inwardZ * 2.6;
               timeline.set(
                 die.position,
                 { x: fromX, y: DIE_REST_Y + 0.55, z: fromZ },
@@ -1831,8 +1848,8 @@ function SceneContent(props: BoardProps) {
                 sprite.scale,
                 { x: 0.2, y: 0.2 },
                 {
-                  x: 0.7,
-                  y: 0.7,
+                  x: TOTAL_SIZE,
+                  y: TOTAL_SIZE,
                   duration: 0.3,
                   ease: "back.out(2.6)",
                   immediateRender: false,
@@ -2361,24 +2378,27 @@ function SceneContent(props: BoardProps) {
             }}
           />
         ))}
-        {DIE_REST.map((position, index) => (
-          <Die
-            key={position.join(",")}
-            position={position}
-            geometry={dieGeometry}
-            groupRef={(group) => {
-              dice.current[index] = group;
-            }}
-            materialRef={(material) => {
-              diceMaterials.current[index] = material;
-            }}
-          />
-        ))}
+        <group name="dice" rotation={[0, -yaw, 0]}>
+          {DIE_REST.map((position, index) => (
+            <Die
+              key={position.join(",")}
+              position={position}
+              geometry={dieGeometry}
+              groupRef={(group) => {
+                dice.current[index] = group;
+              }}
+              materialRef={(material) => {
+                diceMaterials.current[index] = material;
+              }}
+            />
+          ))}
+        </group>
         <sprite
+          name="dice-total"
           ref={score}
           visible={false}
-          position={[0, LAWN_TOP + CLOCK_TOWER.height + 0.35, 0]}
-          scale={[0.7, 0.7, 1]}
+          position={props.towerLabels?.total}
+          scale={[TOTAL_SIZE, TOTAL_SIZE, 1]}
           renderOrder={5}
         >
           <spriteMaterial depthTest={false} transparent toneMapped={false} />
@@ -2574,11 +2594,18 @@ export default function BoardScene(props: BoardProps) {
     onOrientation: setOrientation,
     canStartGesture,
   });
+  const letter = signLetter(size.width, framing.unitsPerPixel);
+  const labels = useMemo(
+    () => towerLabels(orientation, letter),
+    [orientation, letter],
+  );
   const resolvedProps = {
     ...props,
     zoom,
     pan,
     rotation,
+    yaw: orientation.yaw,
+    towerLabels: labels,
     onBoardHitTest: setHitTest,
     targets: choiceTargets(props),
   };
@@ -2644,6 +2671,8 @@ export default function BoardScene(props: BoardProps) {
           zoom={zoom}
           pan={pan}
           rotation={rotation}
+          spot={labels.sign}
+          letter={letter}
           ui={interfaceZoom()}
         />
       )}

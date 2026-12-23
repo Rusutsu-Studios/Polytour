@@ -1553,17 +1553,24 @@ function MatchView({
     if (pickTargets) choosePick(tile);
     else inspectTile(tile);
   }
-  useEffect(() => {
-    setSaleSelection((previous) =>
-      previous &&
-      (previous.gameId !== authoritative.gameId ||
-        previous.pending !== salePending ||
-        room.connection !== "online" ||
-        busy)
-        ? null
-        : previous,
+  // A pause that ends reopens the same sale, only with a later deadline.
+  const saleResumed =
+    salePending !== null &&
+    history.some(
+      (event) => event.type === "GameResumed" && event.pending === salePending,
     );
-  }, [authoritative.gameId, salePending, room.connection, busy]);
+  // Other events, such as a pause vote, leave the seller's choice alone.
+  useEffect(() => {
+    setSaleSelection((previous) => {
+      if (
+        previous?.gameId !== authoritative.gameId ||
+        room.connection !== "online"
+      )
+        return null;
+      if (previous.pending === salePending) return previous;
+      return saleResumed ? { ...previous, pending: salePending } : null;
+    });
+  }, [authoritative.gameId, salePending, saleResumed, room.connection]);
   useEffect(() => {
     setPick((previous) =>
       previous &&
@@ -2983,24 +2990,29 @@ function App() {
             <ActionButton
               type="button"
               className="text-button"
-              onClick={room.reconnect}
+              onClick={room.dismissed ? () => void leave() : room.reconnect}
               disabled={room.leaving}
               disabledReason={t(
                 "Vous quittez la salle. Veuillez patienter.",
                 "You are leaving the room. Please wait.",
               )}
             >
-              {t("Reconnecter", "Reconnect")}
+              {room.dismissed
+                ? t("Retour à l’accueil", "Back to the home screen")
+                : t("Reconnecter", "Reconnect")}
             </ActionButton>
           )}
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t("Fermer le message", "Dismiss message")}
-            onClick={room.clearError}
-          >
-            <Icon name="close" size={18} />
-          </button>
+          {/* Without this message, the room behind it looks alive. */}
+          {!room.dismissed && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={t("Fermer le message", "Dismiss message")}
+              onClick={room.clearError}
+            >
+              <Icon name="close" size={18} />
+            </button>
+          )}
         </div>
       )}
       {room.replacedBy !== null && (
@@ -3066,7 +3078,7 @@ function App() {
           <span className="lobby-credit">
             <span>{t("Un jeu Rusutsu Studios", "A Rusutsu Studios game")}</span>
             <span aria-hidden="true">-</span>
-            <span>{t("Crée par Poli & GJJS", "Made by Poli & GJJS")}</span>
+            <span>{t("Créé par Poli & GJJS", "Made by Poli & GJJS")}</span>
             {badges && (
               <>
                 <span aria-hidden="true">-</span>

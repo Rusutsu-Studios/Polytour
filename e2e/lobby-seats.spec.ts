@@ -187,9 +187,31 @@ test("the leader takes a friend out of the lobby after a question", async ({
       alice.locator(".room-lock").getByRole("checkbox"),
     ).toBeChecked();
     expect(await places(alice)).toEqual(before);
-    await expect(bo.locator("body")).toContainText(
+
+    // Bo learns why. Coming back to that place can never work, so the notice
+    // stays and only leads home; a reload leads to the invitation.
+    const notice = bo.locator(".network-error");
+    const home = notice.getByRole("button");
+    await expect(notice).toContainText(
       "Le chef de salle vous a retiré de la salle.",
     );
+    await expect(home).toHaveText(["Retour à l’accueil"]);
+    await bo.reload();
+    await bo.getByRole("button", { name: "Rejoindre" }).click();
+    await expect(bo.locator(".waiting-notice")).toContainText(
+      "Alice doit accepter votre entrée.",
+    );
+    // The leader answers no: that is just as final.
+    await alice.getByRole("button", { name: "Refuser Bo" }).click();
+    await expect(notice).toContainText(
+      "Le chef de salle n’a pas accepté votre entrée.",
+    );
+    await expect(home).toHaveText(["Retour à l’accueil"]);
+    await home.click();
+    await expect(notice).toHaveCount(0);
+    await expect(
+      bo.getByRole("button", { name: "Jouer", exact: true }),
+    ).toBeVisible();
   } finally {
     await context.close();
   }

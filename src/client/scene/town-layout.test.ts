@@ -18,6 +18,8 @@ import {
   CAROUSEL,
   CLOCK_TOWER,
   cornerDirection,
+  DICE_REST,
+  DIE_WIDTH,
   FERRIS_WHEEL,
   FOUNTAINS,
   HELIPAD,
@@ -40,15 +42,9 @@ import {
   townPlots,
 } from "./town-layout.js";
 
-// Where the dice rest on the plaza. A die at rest sits square to the world
-// axes, 0.75 wide; a small margin covers its rounded edges and shadow.
-const DICE: readonly Vec2[] = [
-  [-0.56, 0.56],
-  [0.56, -0.56],
-];
+// A die at rest sits square to the world axes; a small margin covers its
+// rounded edges and shadow.
 const DIE_HALF = 0.4;
-/** The dice themselves, without that margin. */
-const DIE_SIZE = 0.75;
 /** Room for the widest sign, 2:00:00, in board units on screen. */
 const SIGN_HALF = 0.7;
 const SIGN_HEIGHT = 0.5;
@@ -278,7 +274,7 @@ function protectedPoints(): Spot[] {
         points.push({ at: [x, LOT_TOP, z], name: `lot ${tile.index}` });
       }
   }
-  for (const [index, [dx, dz]] of DICE.entries())
+  for (const [index, [dx, dz]] of DICE_REST.entries())
     for (let i = -4; i <= 4; i++)
       for (let j = -4; j <= 4; j++)
         points.push({
@@ -390,7 +386,7 @@ describe.each(["country", "legacy"] as const)("%s town layout", (rule) => {
 
   it("fits the drawn town on the lawn, under the top of the dice", () => {
     expect(TOWN_HALF * TOWN_SCALE).toBeLessThan(LAWN_HALF);
-    expect(TOWN_MAX_HEIGHT * TOWN_SCALE).toBeLessThan(DIE_SIZE);
+    expect(TOWN_MAX_HEIGHT * TOWN_SCALE).toBeLessThan(DIE_WIDTH);
   });
 
   it("never hides a pawn, a lot or the dice", () => {
@@ -432,23 +428,23 @@ describe("clock tower", () => {
     // A die is square to the world axes, so on screen its nearest upright edge
     // is a corner: that corner's distance from the middle of the board.
     const gap = Math.min(
-      ...DICE.map(([x]) => (Math.abs(x) - DIE_SIZE / 2) * Math.SQRT2),
+      ...DICE_REST.map(([x]) => (Math.abs(x) - DIE_WIDTH / 2) * Math.SQRT2),
     );
     expect(CLOCK_TOWER.shaft.radius).toBeLessThan(gap);
-    expect(CLOCK_TOWER.shaft.height).toBeGreaterThan(DIE_SIZE);
+    expect(CLOCK_TOWER.shaft.height).toBeGreaterThan(DIE_WIDTH);
     // The sign is wider than the gap, so it hangs over the dice instead: at
     // its corners, the top of a die is lower on screen.
     const [, sign] = screenPoint(0, LAWN_TOP + CLOCK_TOWER.sign, 0);
-    for (const [x, z] of DICE) {
+    for (const [x, z] of DICE_REST) {
       const back = screenPoint(
-        x - DIE_SIZE / 2,
-        LAWN_TOP + DIE_SIZE,
-        z - DIE_SIZE / 2,
+        x - DIE_WIDTH / 2,
+        LAWN_TOP + DIE_WIDTH,
+        z - DIE_WIDTH / 2,
       );
       const inner = screenPoint(
-        x - (Math.sign(x) * DIE_SIZE) / 2,
-        LAWN_TOP + DIE_SIZE,
-        z - (Math.sign(z) * DIE_SIZE) / 2,
+        x - (Math.sign(x) * DIE_WIDTH) / 2,
+        LAWN_TOP + DIE_WIDTH,
+        z - (Math.sign(z) * DIE_WIDTH) / 2,
       );
       const along =
         (SIGN_HALF - Math.abs(inner[0])) / Math.abs(back[0] - inner[0]);

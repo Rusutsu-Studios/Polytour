@@ -1,5 +1,6 @@
-/* Hangs over the tower's head: its lower edge stays at one height on the
-   tower, so a small board never pushes the digits down over the dice. */
+/* Hangs over the tower's head by its lower edge, so a small board never pushes
+   the digits down over the dice. `SIGN_ROOM` in town-layout.ts holds the size
+   this padding, border and font give. */
 .match-clock.board-clock {
   position: absolute;
   transform: translate(-50%, -100%);
