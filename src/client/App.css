@@ -83,6 +83,12 @@
   font-weight: 850;
   color: #163e4d;
   font-variant-numeric: tabular-nums;
+  /* The sky's color: it only shows where a tilted board comes up behind. */
+  text-shadow:
+    0 0 3px #a9e4f4,
+    0 0 3px #a9e4f4,
+    0 0 4px #a9e4f4,
+    0 0 5px #a9e4f4;
 }
 .match-connection {
   display: inline-flex;
