@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import {
   ECONOMY,
   getBoard,
@@ -14,30 +15,51 @@ import {
 import { getLocale, translate } from "../i18n.js";
 
 /**
- * One colour per place. All eight read as text on ivory (at least 4.5:1) and
- * stay apart for people who confuse red with green; the two players who share
- * a corner of the screen never have neighbouring hues.
+ * One colour per place: red, blue, yellow and green for the first four, then
+ * mint, black, orange and pink. They differ in lightness as well as in hue, also
+ * for people who confuse red with green, so half of them carry dark text.
  */
 export const PLAYER_COLORS = [
-  "#be3d24",
-  "#236cce",
-  "#8151b5",
-  "#26764c",
-  "#007d92",
-  "#3b4a54",
-  "#7a4a12",
-  "#c4287c",
+  "#d4141c",
+  "#2a5de8",
+  "#ffd91a",
+  "#137c46",
+  "#70e6cf",
+  "#21252d",
+  "#f7861f",
+  "#f67ac8",
 ] as const;
-export const PLAYER_LABELS = [
-  "Corail",
-  "Océan",
-  "Lavande",
-  "Forêt",
-  "Lagon",
-  "Ardoise",
-  "Caramel",
-  "Fuchsia",
+const LIGHT_INK = "#fffaf0";
+const DARK_INK = "#173b45";
+/** Text and marks printed on a player's colour. */
+export const PLAYER_INKS = [
+  LIGHT_INK,
+  LIGHT_INK,
+  DARK_INK,
+  LIGHT_INK,
+  DARK_INK,
+  LIGHT_INK,
+  DARK_INK,
+  DARK_INK,
 ] as const;
+/** The same colours as text on ivory: the light ones are too pale to read. */
+export const PLAYER_TEXTS = [
+  "#c4121a",
+  "#2454d6",
+  "#7d5f00",
+  "#117040",
+  "#0a7265",
+  "#21252d",
+  "#ab4700",
+  "#b3267c",
+] as const;
+/** A player's colours for the styles of an element and everything inside it. */
+export const playerStyle = (seat: Seat) =>
+  ({
+    "--player-color": PLAYER_COLORS[seat],
+    "--player-ink": PLAYER_INKS[seat],
+    "--player-text": PLAYER_TEXTS[seat],
+  }) as CSSProperties;
 const PAWN_NAMES: Readonly<Record<PawnId, readonly [string, string]>> = {
   cap: ["Casquette", "Cap"],
   beanie: ["Bonnet", "Beanie"],

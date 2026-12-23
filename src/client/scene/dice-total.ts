@@ -1,15 +1,13 @@
 import * as THREE from "three";
 import { boardViewRotation, initializeBoardCamera } from "./board-framing.js";
 import { LAWN_TOP, type Vec2 } from "./board-layout.js";
-import { DICE_REST, DIE_WIDTH } from "./town-layout.js";
+import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./town-layout.js";
 
 // The total stands over the resting dice, facing the camera and drawn over the
 // scene. Tilting the board toward an overhead view flattens whatever is fixed
 // above them, so a fixed point would slide down onto the dice. Its height is
 // therefore set on screen, for each tilt.
 
-/** Side of the scoreboard with the dice total, in board units. */
-export const TOTAL_SIZE = 0.7;
 /** Height of its middle above the lawn, in the views that leave it room. */
 const TOTAL_HEIGHT = 1.45;
 /** Free space kept between the total and the dice below it, on screen. */
@@ -44,7 +42,10 @@ function diceTop(tilt: THREE.Quaternion) {
       return [corner.dot(SCREEN_RIGHT), corner.dot(SCREEN_UP)];
     });
     for (const [index, corner] of face.entries())
-      top = Math.max(top, edgeTop(corner, face[(index + 1) % 4], TOTAL_SIZE / 2));
+      top = Math.max(
+        top,
+        edgeTop(corner, face[(index + 1) % 4], TOTAL_SIZE / 2),
+      );
   }
   return top;
 }

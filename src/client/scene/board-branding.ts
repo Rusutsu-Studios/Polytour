@@ -6,16 +6,13 @@ import {
   BOARD_SEAM,
   sideFrame,
 } from "./board-layout.js";
-import { canvasTexture, mix, PIXELS_PER_UNIT } from "./board-textures.js";
+import { canvasTexture, PIXELS_PER_UNIT } from "./board-textures.js";
 
 // The two names printed on the board's thick outer side, like on the side of a
 // boxed game: the game's logo and, smaller, the studio's credit. They alternate
 // around the board, so every quarter turn shows the player one of each, left and
 // right of the front corner. Both are proper nouns, so neither changes with the
 // language.
-
-/** The colour of the side they are printed on. */
-export const SIDE_COLOR = "#a597ad";
 
 const NAMES = [paintLogo, paintStudio] as const;
 /** The part of a side that carries its name, in board units. */
@@ -29,6 +26,8 @@ const BRAND_FONT = "'Trebuchet MS', sans-serif";
 const BRAND_PAPER = "#fffaf0";
 const BRAND_CORAL = "#ff8d6c";
 const BRAND_GOLD = "#ffcb55";
+/** The credit is fainter than the logo, as well as smaller. */
+const STUDIO_INK = `${BRAND_PAPER}d0`;
 /** Letter heights, in board units. */
 const LOGO_SIZE = 0.27;
 const STUDIO_SIZE = 0.2;
@@ -70,7 +69,13 @@ function paintLogo(context: Context) {
   context.fillText("polytour", text, size * 0.24);
   context.fillStyle = BRAND_CORAL;
   context.beginPath();
-  context.arc(text + letters + dot / 2, size * 0.17, size * 0.1, 0, Math.PI * 2);
+  context.arc(
+    text + letters + dot / 2,
+    size * 0.17,
+    size * 0.1,
+    0,
+    Math.PI * 2,
+  );
   context.fill();
 }
 
@@ -79,17 +84,15 @@ function paintStudio(context: Context) {
   context.font = `700 ${size}px ${BRAND_FONT}`;
   context.letterSpacing = `${size * 0.04}px`;
   const name = "Rusutsu Studios";
-  context.fillStyle = mix(BRAND_PAPER, SIDE_COLOR, 0.08);
+  context.fillStyle = STUDIO_INK;
   context.fillText(name, -context.measureText(name).width / 2, size * 0.3);
 }
 
-/** Both names one above the other, on the colour of the side itself. */
+/** Both names one above the other, in ink alone: the side shows through. */
 export function sideNamesTexture() {
   const width = NAME_LENGTH * PIXELS_PER_UNIT;
   const height = Math.round(NAME_HEIGHT * PIXELS_PER_UNIT);
   return canvasTexture(width, height * NAMES.length, (context) => {
-    context.fillStyle = SIDE_COLOR;
-    context.fillRect(0, 0, width, height * NAMES.length);
     context.textAlign = "left";
     context.textBaseline = "alphabetic";
     for (const [row, paint] of NAMES.entries()) {

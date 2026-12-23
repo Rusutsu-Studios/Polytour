@@ -181,6 +181,8 @@ export const DICE_REST: readonly Vec2[] = [
   [0.56, -0.56],
 ];
 export const DIE_WIDTH = 0.75;
+/** Side of the scoreboard with the dice total, in board units. */
+export const TOTAL_SIZE = 0.7;
 
 /** A tree, sized to stay under the visibility cap where it grows. */
 export type TownTree = { readonly position: Vec2; readonly height: number };
@@ -250,12 +252,12 @@ export const FLOWER_BEDS: readonly FlowerBed[] = (
   [
     [0, 0.92, 0.36, 0.27, [PINK, WHITE]],
     [0, -0.36, 0.34, 0.34, [YELLOW, WHITE]],
-    [1, 0.7, 0.2, 0.2, [YELLOW, WHITE]],
-    [1, -0.7, 0.2, 0.2, [PINK, WHITE]],
-    [2, 0.7, 0.2, 0.2, [LILAC, WHITE]],
-    [2, -0.7, 0.2, 0.2, [YELLOW, WHITE]],
+    [1, 0.7, 0.19, 0.2, [YELLOW, WHITE]],
+    [1, -0.7, 0.19, 0.2, [PINK, WHITE]],
+    [2, 0.7, 0.19, 0.2, [LILAC, WHITE]],
+    [2, -0.7, 0.19, 0.2, [YELLOW, WHITE]],
     [3, -0.12, 0.34, 0.34, [LILAC, WHITE]],
-    [3, 0.98, 0.36, 0.25, [PINK, YELLOW]],
+    [3, 1, 0.36, 0.25, [PINK, YELLOW]],
   ] as const
 ).map(([side, along, inset, half, colors]) => ({
   position: lawnPoint(side, along, inset),

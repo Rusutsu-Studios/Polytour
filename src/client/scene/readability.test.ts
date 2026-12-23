@@ -6,7 +6,11 @@ import {
   DEFAULT_GAME_CONFIG,
   toPublic,
 } from "../../shared/engine/index.js";
-import { PLAYER_COLORS } from "../ui/board-display.js";
+import {
+  PLAYER_COLORS,
+  PLAYER_INKS,
+  PLAYER_TEXTS,
+} from "../ui/board-display.js";
 import {
   boardViewRotation,
   frameBoard,
@@ -18,7 +22,7 @@ import {
   saleQuotePoint,
   tilePoint,
 } from "./board-layout.js";
-import { PIXELS_PER_UNIT, RENT_INK, RENT_SIZE } from "./board-textures.js";
+import { PIXELS_PER_UNIT, RENT_SIZE } from "./board-textures.js";
 import {
   championshipPole,
   championshipSpot,
@@ -52,14 +56,34 @@ function projector(width: number, height: number, ui = 1, yaw = 0) {
   };
 }
 
-function luminance(color: string) {
-  const [r, g, b] = [1, 3, 5].map((start) => {
+const linear = (color: string) =>
+  [1, 3, 5].map((start) => {
     const channel = Number.parseInt(color.slice(start, start + 2), 16) / 255;
     return channel <= 0.04045
       ? channel / 12.92
       : ((channel + 0.055) / 1.055) ** 2.4;
   });
+function luminance(color: string) {
+  const [r, g, b] = linear(color);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(one: string, other: string) {
+  const [dark, light] = [luminance(one), luminance(other)].sort(
+    (a, b) => a - b,
+  );
+  return (light + 0.05) / (dark + 0.05);
+}
+/** Coordinates whose distances follow what an eye sees (OKLab). */
+function seen(color: string) {
+  const [r, g, b] = linear(color);
+  const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0514 * b);
+  const m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b);
+  const s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
+  return [
+    0.2105 * l + 0.7936 * m - 0.0041 * s,
+    1.978 * l - 2.4286 * m + 0.4506 * s,
+    0.0259 * l + 0.7828 * m - 0.8087 * s,
+  ];
 }
 
 /**
@@ -191,11 +215,25 @@ describe("reading the board at a glance", () => {
     },
   );
 
-  it("keeps rents readable on the colour of all eight players", () => {
-    for (const seat of SEATS)
+  it("keeps text readable on and in the colour of all eight players", () => {
+    for (const seat of SEATS) {
       expect(
-        (luminance(RENT_INK) + 0.05) / (luminance(PLAYER_COLORS[seat]) + 0.05),
+        contrast(PLAYER_INKS[seat], PLAYER_COLORS[seat]),
       ).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(PLAYER_TEXTS[seat], "#fffaf0")).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    }
+  });
+
+  it("tells any two of the eight players' colours apart", () => {
+    const colors = PLAYER_COLORS.map(seen);
+    for (const seat of SEATS)
+      for (const other of SEATS.slice(0, seat))
+        expect(
+          Math.hypot(...colors[seat].map((v, i) => v - colors[other][i])),
+          `${PLAYER_COLORS[seat]} and ${PLAYER_COLORS[other]}`,
+        ).toBeGreaterThan(0.15);
   });
 
   it.each([false, true])(
