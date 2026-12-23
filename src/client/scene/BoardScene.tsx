@@ -2488,6 +2488,8 @@ function SceneContent(props: BoardProps) {
 }
 
 function FrameMonitor() {
+  const { t } = useLocale();
+  const calls = t("appels", "calls");
   const counters = useRef({ frames: 0, started: 0 });
   useFrame(({ clock, gl }) => {
     counters.current.frames += 1;
@@ -2495,7 +2497,7 @@ function FrameMonitor() {
     if (elapsed < 0.5) return;
     const target = document.getElementById("frame-monitor");
     if (target)
-      target.textContent = `${Math.round(counters.current.frames / elapsed)} FPS · ${gl.info.render.calls} appels`;
+      target.textContent = `${Math.round(counters.current.frames / elapsed)} FPS · ${gl.info.render.calls} ${calls}`;
     counters.current.frames = 0;
     counters.current.started = clock.elapsedTime;
   });
