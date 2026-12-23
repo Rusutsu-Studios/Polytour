@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ruleEconomy } from "../../shared/board/index.js";
+import { getBoard, ruleEconomy } from "../../shared/board/index.js";
 import {
   economyRule,
   type GameEvent,
@@ -134,6 +134,7 @@ function readPurchase(
       <PurchasePicture
         buyer={event.seat}
         owner={buyout ? owner : null}
+        beach={getBoard(state.config)[event.tile].kind === "resort"}
         price={money(event.price)}
         close={close}
       />

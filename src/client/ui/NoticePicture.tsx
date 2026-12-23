@@ -8,8 +8,8 @@ type Tint = { readonly layer: string; readonly seat: Seat };
 
 /**
  * Generated scenes (docs/CARD_ART.md): `buy-<seat>` and
- * `buyout-<buyer seat>-<owner seat>` for a purchase, `bankrupt` and `doubles`
- * for everyone.
+ * `buyout-<buyer seat>-<owner seat>` for a purchase, `buy-beach`, `bankrupt` and
+ * `doubles` for everyone.
  */
 const SCENES = import.meta.glob<string>("./notice/*.webp", {
   eager: true,
@@ -20,9 +20,17 @@ const SCENES = import.meta.glob<string>("./notice/*.webp", {
  * The coral scenes were painted for an older red, so red is tinted too.
  */
 const PAINTED_SEATS: readonly Seat[] = [1, 3];
+/** The one seat whose colour the royal blue scenes already wear. */
+const BLUE_SEAT: Seat = 1;
 /** The picture for these players, and the clothes to tint over it. */
-function castScene(buyer: Seat, owner: Seat | null) {
+function castScene(buyer: Seat, owner: Seat | null, beach: boolean) {
   const own = PAINTED_SEATS.includes(buyer);
+  // The same woman at the same place, painted in blue only.
+  if (owner === null && beach)
+    return {
+      scene: "buy-beach",
+      tints: buyer === BLUE_SEAT ? [] : [{ layer: "tint-buy", seat: buyer }],
+    };
   if (owner === null)
     return own
       ? { scene: `buy-${buyer}`, tints: [] }
@@ -130,16 +138,19 @@ function Picture({
 export function PurchasePicture({
   buyer,
   owner,
+  beach,
   price,
   close = false,
 }: {
   buyer: Seat;
   /** Whose city it is, in a buyout. */
   owner: Seat | null;
+  /** A free beach stands by the sea, not in a village. */
+  beach: boolean;
   price: string;
   close?: boolean;
 }) {
-  const { scene, tints } = castScene(buyer, owner);
+  const { scene, tints } = castScene(buyer, owner, beach);
   const sign = SIGNS[scene.startsWith("buyout") ? "buyout" : "buy"];
   return (
     <Picture scene={scene} view="purchase" close={close} tints={tints}>
@@ -158,8 +169,6 @@ export function PurchasePicture({
   );
 }
 
-/** The one seat whose colour the royal blue scenes already wear. */
-const BLUE_SEAT: Seat = 1;
 /** A scene painted once, in royal blue, and tinted for every other player. */
 export function SoloPicture({
   scene,

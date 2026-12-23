@@ -358,7 +358,7 @@ to every player of that screen. A spectator only ever sees notes.
   The last two concern everybody, so everybody gets the band; the bankruptcy that ends
   the match is told by the podium instead.
 - **The podium** keeps three steps at a big table, with everyone in the standings, and
-  the painted champion wears the winner's colour (`VictoryArt.tsx`).
+  the painted cup beside it wears a ribbon in the winner's colour (`VictoryArt.tsx`).
 - The reading time runs out along the lip of the Continue button. Cards hold for
   8 seconds, taxes for 6 and a purchase out of reach for 4; Continue and Escape end a
   hold. The Director shows a moment before the choice that follows it.
@@ -435,7 +435,7 @@ that line. They come from two places:
 
 - **Painted scenes and subjects** (`cards`, `notice`, `held` and `victory`), generated
   once and shipped as WebP: Chance cards, taxes, the rules, purchases out of reach,
-  doubles, bankruptcy and the champion. `docs/CARD_ART.md` holds their recipe.
+  doubles, bankruptcy and the cup of the winner. `docs/CARD_ART.md` holds their recipe.
 - **The board's own models**: a lot (`CityIllustration`) is rendered in the browser from
   the 3D scene, on its own printed ground; the special spaces (`SpaceArt`) are renders of
   the same models, saved as WebP.
