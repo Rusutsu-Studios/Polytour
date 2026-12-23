@@ -682,6 +682,32 @@ function sameAction(a: Action, b: Action): boolean {
     (!("card" in a) || ("card" in b && a.card === b.card))
   );
 }
+/**
+ * Whether a seat may take this action now. `legalActions` lists every single
+ * choice; a grouped sale is checked against its single sales instead, because
+ * its combinations are too many to list. It needs a room that lets a sale go
+ * beyond the debt: elsewhere the phase must close the moment cash reaches zero.
+ */
+export function isLegalAction(
+  state: PublicState,
+  seat: Seat,
+  action: Action,
+): boolean {
+  const actions = legalActions(state, seat);
+  if (action.type !== "SellMany")
+    return actions.some((candidate) => sameAction(candidate, action));
+  const { tiles } = action;
+  return (
+    state.config.sellBeyondDebt === true &&
+    tiles.length >= 2 &&
+    new Set(tiles).size === tiles.length &&
+    tiles.every((tile) =>
+      actions.some(
+        (candidate) => candidate.type === "Sell" && candidate.tile === tile,
+      ),
+    )
+  );
+}
 function rankStandings(state: PublicState, winner?: Seat): Standing[] {
   const rank = (seat: Seat) => state.startingTurnOrder.indexOf(seat);
   const living = state.players
@@ -1634,10 +1660,15 @@ function resolver(
         }
         break;
       case "Sell":
+      case "SellMany":
         if (pending.kind === "sell") {
-          const amount = propertyRefund(state, action.tile);
-          clearHost([action.tile]);
-          emit({ type: "PropertySold", seat, tile: action.tile, amount });
+          const tiles = action.type === "Sell" ? [action.tile] : action.tiles;
+          for (const tile of tiles) {
+            const amount = propertyRefund(state, tile);
+            clearHost([tile]);
+            emit({ type: "PropertySold", seat, tile, amount });
+          }
+          // Once for the whole group, so it opens a single next decision.
           insolvency(seat, pending.creditor);
           // A settled seller keeps the phase until they decline it.
           if (state.pending === null) {
@@ -2021,11 +2052,7 @@ function applyActionWithContext(
         message: "Dice must be two integers from 1 to 6",
       },
     };
-  if (
-    !legalActions(state, seat).some((candidate) =>
-      sameAction(candidate, action),
-    )
-  )
+  if (!isLegalAction(state, seat, action))
     return {
       ok: false,
       error: {

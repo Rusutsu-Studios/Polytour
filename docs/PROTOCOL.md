@@ -242,8 +242,17 @@ debug socket has been removed; `/api/health` remains.
   The strict room-setting schema never accepts internal rule markers; clients
   derive legal construction, travel and sale choices from the shared engine.
 - Game actions use PascalCase: `Roll`, `PayIsland`, `UseEscapeCard`, `Travel`, `Decline`, `Buy`,
-  `Build`, `Buyout`, `Sell`, `ChooseHost`, `ChooseTarget`, `UseRentCard`. The engine's
+  `Build`, `Buyout`, `Sell`, `SellMany`, `ChooseHost`, `ChooseTarget`, `UseRentCard`. The engine's
   `legalActions` supplies the choices; tile indices are 0..31; reference rooms use levels 0..4 and legacy prototype rooms retain 0..5.
+- `SellMany {tiles}` sells two or more properties of a forced sale with one
+  confirmation, in the given order; a single property keeps `Sell`. It is all or
+  nothing: one unknown, repeated or foreign tile refuses the whole intent, and the
+  accepted group is one persisted batch with one `PropertySold` per property and one
+  next decision. Everything named is sold, even past the debt, so a room that closes
+  a sale at zero cash (`sellBeyondDebt` false or missing) answers `illegal-action`.
+  Its combinations stay out of `legalActions`; `isLegalAction` checks them, for the
+  room and the client alike. Bots and timeouts keep selling one property at a time.
+  It only adds an accepted intent, so it needs no new protocol version.
 - Each intent has an id and `atSeq`; duplicates, stale state, wrong seats, malformed
   actions, and actions during pending entropy are rejected. Pause actions keep
   these checks and device/local-seat authorization, but may be sent off turn.

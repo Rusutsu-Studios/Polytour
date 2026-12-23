@@ -310,7 +310,11 @@ it to the bank.
    rules version 14 the phase does not close the moment the debt clears: a
    solvent seller may keep selling as many properties as they like and ends the
    phase themselves by declining, which resumes the interrupted resolution.
-   Rooms through version 13 close the phase as soon as cash reaches zero.
+   In those rooms they may also select several properties and sell them together
+   with one confirmation. All of them are sold, even if the first already covers
+   the debt, with the same result as selling them one by one in that order.
+   Rooms through version 13 close the phase as soon as cash reaches zero, so they
+   keep selling one property at a time.
 4. If selling every property they own could not bring cash back to zero, the engine
    skips the forced-sell decision and the player is bankrupt immediately; otherwise
    they are bankrupt if cash is still negative once no properties remain. A bankrupt

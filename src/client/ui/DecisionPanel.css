@@ -515,6 +515,12 @@
   font-size: 12px;
   line-height: 1.25;
 }
+/* A long list stays on one line, so the dock never grows over the board. */
+.sale-selection .sale-names {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .sale-selection > b {
   color: #26764c;
   font-size: 19px;

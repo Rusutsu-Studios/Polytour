@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  BOARD_SIZE,
   type BoardRule,
   type ChanceRule,
   ECONOMY,
@@ -93,6 +94,13 @@ export const ActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("Buyout") }).strict(),
   z.object({ type: z.literal("Travel"), tile }).strict(),
   z.object({ type: z.literal("Sell"), tile }).strict(),
+  // Two or more: a single property keeps `Sell`. The engine checks the rest.
+  z
+    .object({
+      type: z.literal("SellMany"),
+      tiles: z.array(tile).min(2).max(BOARD_SIZE),
+    })
+    .strict(),
   z.object({ type: z.literal("ChooseHost"), tile }).strict(),
   z.object({ type: z.literal("ChooseTarget"), tile }).strict(),
   z.object({ type: z.literal("Buy"), level }).strict(),

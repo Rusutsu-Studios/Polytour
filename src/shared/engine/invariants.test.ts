@@ -122,6 +122,32 @@ describe("rules invariants for generated matches", () => {
       { numRuns: 15, seed: 20261223 },
     );
   });
+  it("keeps every guarantee when sellers group their sales", () => {
+    let grouped = 0;
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 0x7fff_ffff }),
+        fc.array(fc.nat(1000), { minLength: 1, maxLength: 100 }),
+        (seed, selections) => {
+          const config = { ...SIM_CONFIG, roundLimit: 12 };
+          simulateGame(seed, config, (_state, actions, index) => {
+            const selection = selections[index % selections.length];
+            const tiles = actions.flatMap((action) =>
+              action.type === "Sell" ? [action.tile] : [],
+            );
+            if (tiles.length < 2) return actions[selection % actions.length];
+            grouped++;
+            return {
+              type: "SellMany",
+              tiles: tiles.slice(0, 2 + (selection % (tiles.length - 1))),
+            };
+          });
+        },
+      ),
+      { numRuns: 60, seed: 20261224 },
+    );
+    expect(grouped).toBeGreaterThan(0);
+  });
   it("finishes a full table of eight bots", () => {
     for (let seed = 0; seed < 6; seed++) {
       const result = simulateGame(seed, SIM_CONFIG, undefined, SIM_SEATS);

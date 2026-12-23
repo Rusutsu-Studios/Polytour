@@ -25,6 +25,7 @@ import {
   changeControl,
   createGame,
   expirePauseVote,
+  isLegalAction,
   legalActions,
   toPublic,
 } from "../shared/engine/index.js";
@@ -1308,17 +1309,15 @@ export class GameRoom extends DurableObject<Env> {
       if (!pauseAction)
         return this.reject(socket, message.id, "decision-expired");
     }
-    if (!pauseAction) {
-      const legal = legalActions(toPublic(saved.state), seat).some(
-        (action) => JSON.stringify(action) === JSON.stringify(message.action),
+    if (
+      !pauseAction &&
+      !isLegalAction(toPublic(saved.state), seat, message.action)
+    )
+      return this.reject(
+        socket,
+        message.id,
+        saved.state.activeSeat !== seat ? "not-your-turn" : "illegal-action",
       );
-      if (!legal)
-        return this.reject(
-          socket,
-          message.id,
-          saved.state.activeSeat !== seat ? "not-your-turn" : "illegal-action",
-        );
-    }
     if (message.action.type === "Roll") {
       await this.beginDice(seat, message.action, message.id, saved.seq);
       this.send(socket, { type: "ack", id: message.id });

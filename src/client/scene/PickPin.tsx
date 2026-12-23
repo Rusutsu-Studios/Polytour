@@ -1,0 +1,64 @@
+import { useFrame } from "@react-three/fiber";
+import { useRef } from "react";
+import type * as THREE from "three";
+import { LOT_TOP, tileCenter } from "./board-layout.js";
+
+/** The pin on a clicked space, in the chooser's colour. */
+export default function PickPin({
+  tile,
+  color,
+  watched,
+  still,
+}: {
+  tile: number;
+  color: string;
+  /** Someone else is choosing: their pin stands out over their own roofs. */
+  watched: boolean;
+  still: boolean;
+}) {
+  const pin = useRef<THREE.Group>(null);
+  // `PickHighlights` keeps the frames coming while a choice is open.
+  useFrame(({ clock }) => {
+    if (!pin.current) return;
+    const time = clock.elapsedTime;
+    pin.current.position.y = still ? 0 : Math.sin(time * 3) * 0.06;
+    pin.current.rotation.y = still ? 0 : time * 1.4;
+  });
+  const [x, z] = tileCenter(tile);
+  return (
+    <group position={[x, LOT_TOP, z]} scale={watched ? 1.75 : 1}>
+      {watched && (
+        <mesh
+          position={[0, 0.0032, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          renderOrder={1}
+        >
+          <circleGeometry args={[0.36, 36]} />
+          <meshBasicMaterial
+            color={color}
+            transparent
+            opacity={0.5}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </mesh>
+      )}
+      <group ref={pin}>
+        <group position={[0, 0.82, 0]}>
+          <mesh position={[0, -0.17, 0]} rotation={[Math.PI, 0, 0]} castShadow>
+            <coneGeometry args={[0.105, 0.32, 16]} />
+            <meshStandardMaterial color={color} roughness={0.55} />
+          </mesh>
+          <mesh castShadow>
+            <sphereGeometry args={[0.15, 18, 14]} />
+            <meshStandardMaterial color={color} roughness={0.55} />
+          </mesh>
+          <mesh>
+            <torusGeometry args={[0.152, 0.026, 8, 24]} />
+            <meshStandardMaterial color="#fffaf0" roughness={0.6} />
+          </mesh>
+        </group>
+      </group>
+    </group>
+  );
+}

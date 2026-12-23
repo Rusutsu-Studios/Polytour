@@ -14,6 +14,7 @@ import {
   type ExtraRollReason,
   economyRule,
   getProperty,
+  isLegalAction,
   legalActions,
   maxBuildLevel,
   nextChampionship,
@@ -49,6 +50,7 @@ import CityIllustration from "./CityIllustration.js";
 import { cardName } from "./chance-display.js";
 import { buildShortfall } from "./decision-shortfall.js";
 import Icon from "./Icon.js";
+import { saleAction, saleRefund, sellsTogether } from "./sale-selection.js";
 import "./DecisionPanel.css";
 
 export type DecisionPanelProps = {
@@ -61,6 +63,8 @@ export type DecisionPanelProps = {
   blocked: boolean;
   randomness: RandomnessStatus | null;
   selected: number | null;
+  /** The properties chosen so far in a forced sale, in the order of the clicks. */
+  saleTiles: readonly number[];
   onSelect: (tile: number) => void;
   obscured?: boolean;
   picked: number | null;
@@ -277,6 +281,8 @@ function actionLabel(action: Action, state: PublicState): string {
       return t("Choisir cette ville", "Choose this city");
     case "Sell":
       return t("Vendre cette propriété", "Sell this property");
+    case "SellMany":
+      return t("Vendre ces propriétés", "Sell these properties");
     case "UseRentCard":
       return cardName(action.card);
     case "Decline":
@@ -384,6 +390,14 @@ function confirmLabel(action: Action, state: PublicState): string {
         `Vendre · ${money(propertyRefund(state, action.tile))}`,
         `Sell · ${money(propertyRefund(state, action.tile))}`,
       );
+    case "SellMany": {
+      const count = action.tiles.length;
+      const amount = money(saleRefund(state, action.tiles));
+      return t(
+        `Vendre les ${count} · ${amount}`,
+        `Sell ${count === 2 ? "both" : `all ${count}`} · ${amount}`,
+      );
+    }
     case "Travel":
       return t(
         `Voyager ici · ${money(actionCost(state, action))}`,
@@ -406,6 +420,7 @@ export default function DecisionPanel({
   blocked,
   randomness,
   selected,
+  saleTiles,
   onSelect,
   obscured = false,
   picked,
@@ -418,7 +433,7 @@ export default function DecisionPanel({
     decision: string;
     action: string;
     pending: PublicState["pending"];
-    tile: number | null;
+    sale: string;
   } | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -461,8 +476,7 @@ export default function DecisionPanel({
   const pickActions = boardPick ? boardPickActions(state, seat) : [];
   const pickedAction = pickActions.find((action) => action.tile === picked);
   const destinationChoice =
-    destinations.find((action) => action.tile === selected) ??
-    (pending?.kind === "sell" ? undefined : destinations[0]);
+    destinations.find((action) => action.tile === selected) ?? destinations[0];
   const choices = constructions.length
     ? constructions
     : destinations.length
@@ -481,9 +495,9 @@ export default function DecisionPanel({
     pending?.kind === "sell"
       ? selection?.pending === pending &&
         selection.action === "Decline:" &&
-        selection.tile === selected
-        ? actions.find((action) => action.type === "Decline")
-        : destinationChoice
+        selection.sale === saleTiles.join()
+        ? decline
+        : saleAction(saleTiles)
       : selection?.decision === decisionKey
         ? (actions.find((action) => actionKey(action) === selection.action) ??
           fallbackChoice)
@@ -532,8 +546,8 @@ export default function DecisionPanel({
       : actionCost(state, selectedAction)
     : 0;
   const refund =
-    selectedAction?.type === "Sell"
-      ? propertyRefund(state, selectedAction.tile)
+    selectedAction?.type === "Sell" || selectedAction?.type === "SellMany"
+      ? saleRefund(state, saleTiles)
       : null;
   // A flight past Start collects the salary on the way.
   const salary =
@@ -550,6 +564,7 @@ export default function DecisionPanel({
       "PayIsland",
       "Travel",
       "Sell",
+      "SellMany",
       "ChooseHost",
     ].includes(selectedAction.type) ||
       pending?.kind === "rent-card")
@@ -731,7 +746,7 @@ export default function DecisionPanel({
       decision: decisionKey,
       action: actionKey(action),
       pending,
-      tile: selected,
+      sale: saleTiles.join(),
     });
     if ("tile" in action) onSelect(action.tile);
   }
@@ -742,7 +757,8 @@ export default function DecisionPanel({
     if (
       selectedAction &&
       !blocked &&
-      actions.some((action) => actionKey(action) === actionKey(selectedAction))
+      ownTurn &&
+      isLegalAction(state, seat, selectedAction)
     )
       act(selectedAction);
   }
@@ -872,17 +888,34 @@ export default function DecisionPanel({
             >
               <div>
                 <strong>
-                  {decisionTile !== undefined
-                    ? tileName(decisionTile, state.config)
-                    : t("Choisissez une ville", "Choose a city")}
+                  {saleTiles.length > 1
+                    ? t(
+                        `${saleTiles.length} propriétés`,
+                        `${saleTiles.length} properties`,
+                      )
+                    : decisionTile !== undefined
+                      ? tileName(decisionTile, state.config)
+                      : t("Choisissez une ville", "Choose a city")}
                 </strong>
-                <span>
-                  {property
-                    ? levelName(property.level)
-                    : t(
-                        "Cliquez une ville en surbrillance",
-                        "Click a highlighted city",
-                      )}
+                <span
+                  className={saleTiles.length > 1 ? "sale-names" : undefined}
+                >
+                  {saleTiles.length > 1
+                    ? saleTiles
+                        .map((tile) => tileName(tile, state.config))
+                        .join(", ")
+                    : property
+                      ? levelName(property.level)
+                      : // A settled sale has less room, and says so above.
+                        sellsTogether(state) && !saleSettled
+                        ? t(
+                            "Cliquez une ou plusieurs villes en surbrillance",
+                            "Click one or more highlighted cities",
+                          )
+                        : t(
+                            "Cliquez une ville en surbrillance",
+                            "Click a highlighted city",
+                          )}
                 </span>
               </div>
               {refund !== null && <b>+{money(refund)}</b>}

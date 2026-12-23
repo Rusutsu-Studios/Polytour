@@ -522,6 +522,11 @@ export type Action =
   | { readonly type: "Build"; readonly level: BuildLevel }
   | { readonly type: "Buyout" }
   | { readonly type: "Sell"; readonly tile: number }
+  /**
+   * Several of the seller's properties in one confirmation, sold in this order:
+   * all of them, or none. Only where a sale may go beyond the debt.
+   */
+  | { readonly type: "SellMany"; readonly tiles: readonly number[] }
   | { readonly type: "ChooseHost"; readonly tile: number }
   | { readonly type: "ChooseTarget"; readonly tile: number }
   | { readonly type: "UseRentCard"; readonly card: RentCard };
