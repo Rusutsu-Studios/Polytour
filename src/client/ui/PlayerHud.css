@@ -484,10 +484,7 @@
   }
 }
 
-/* A band or the preview of a held card never slices the bubble, and a note
-   beside a medallion replaces it. */
-body:has(.show-dialog[open]) .player-turn,
-.player-card:has(.held-mini:is(:hover, :focus-visible)) .player-turn,
+/* A note beside a medallion replaces the bubble. */
 .game-shell:has(.event-note[data-corner="top-left"])
   [data-corner="top-left"]
   .player-turn,
@@ -499,6 +496,16 @@ body:has(.show-dialog[open]) .player-turn,
   .player-turn,
 .game-shell:has(.event-note[data-corner="bottom-right"])
   [data-corner="bottom-right"]
+  .player-turn {
+  visibility: hidden;
+}
+/* A band or the preview of a held card never slices it. */
+.player-roster
+  .player-card[data-corner]:has(.held-mini:is(:hover, :focus-visible))
+  .player-turn,
+body:has(.show-dialog[open])
+  .player-roster
+  .player-card[data-corner]
   .player-turn {
   visibility: hidden;
 }
