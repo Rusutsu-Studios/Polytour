@@ -53,30 +53,38 @@
   background: var(--nuit);
   transform-origin: 50% 100%;
 }
+/* A medallion like the one each player has around the board. */
 .start-order-face {
-  --face: 7.8em;
+  --face: 8em;
+  --reach: 8.7em;
   position: absolute;
-  top: calc(50% + var(--y) * 8.4em - var(--face) * 0.56);
-  left: calc(50% + var(--x) * 8.4em - var(--face) / 2);
+  top: calc(50% + var(--y) * var(--reach) - var(--face) / 2);
+  left: calc(50% + var(--x) * var(--reach) - var(--face) / 2);
+  display: grid;
+  place-items: end center;
   width: var(--face);
-  height: calc(var(--face) * 1.12);
+  height: var(--face);
+  border: var(--outline-s);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--player-color) 20%, #ffffff);
+  overflow: hidden;
   transition:
     opacity var(--medium) var(--ease-out),
     transform var(--slow) var(--ease-spring);
 }
 .start-order-stage[data-crowded="true"] .start-order-face {
   --face: 6em;
-  top: calc(50% + var(--y) * 9.2em - var(--face) * 0.56);
-  left: calc(50% + var(--x) * 9.2em - var(--face) / 2);
+  --reach: 9em;
 }
 .start-order-face .avatar-pawn {
-  overflow: visible;
+  width: 88%;
+  height: 92%;
 }
 .start-order-face[data-out="true"] {
-  opacity: 0.35;
+  opacity: 0.4;
 }
 .start-order-face[data-out="false"] {
-  transform: scale(1.12);
+  transform: scale(1.14);
 }
 .start-order-dialog[data-revealed="false"] .start-order-face {
   transform: none;
@@ -89,9 +97,10 @@
 .start-order-pointer svg {
   position: absolute;
   bottom: 50%;
-  left: calc(50% - 1.75em);
-  width: 3.5em;
-  height: 7.4em;
+  left: calc(50% - 1.5em);
+  width: 3em;
+  /* It points at a face without covering it. */
+  height: 6.2em;
   overflow: visible;
 }
 .start-order-pointer path {
@@ -116,7 +125,7 @@
   display: flex;
   align-items: center;
   max-width: 17em;
-  padding: 0.35em 1em 0.55em 0.4em;
+  padding: 0.35em 1em 0.55em;
   border: var(--outline);
   border-radius: 0.8em;
   background: var(--player-color);
@@ -160,11 +169,14 @@
 }
 /* A long name is set smaller rather than cut. */
 .start-order-player strong {
-  margin-left: 0.4em;
   font-size: clamp(1em, 21em / var(--letters), 1.55em);
 }
+/* The place in the order lands on the outer end of the ribbon, which keeps its
+   width. */
 .start-order-number {
-  flex: none;
+  position: absolute;
+  top: 50%;
+  left: -1.22em;
   display: grid;
   place-items: center;
   width: 1.5em;
@@ -176,9 +188,14 @@
   font-family: var(--font-display);
   font-size: 1.5em;
   line-height: 1;
+  translate: 0 -50%;
+}
+.start-order-player[data-side="right"] .start-order-number {
+  right: -1.22em;
+  left: auto;
 }
 .start-order-number:empty {
-  background: color-mix(in srgb, #ffffff 35%, var(--player-color));
+  display: none;
 }
 
 .start-order-sequence {
@@ -198,10 +215,11 @@
   justify-items: center;
   align-content: start;
   /* With fewer players each name has more room. */
-  flex: 0 1 8.6em;
+  flex: 0 1 auto;
+  width: 8.6em;
 }
 .start-order-sequence:not(:has(> :nth-child(4))) li {
-  flex-basis: 11em;
+  width: 11em;
 }
 .start-order-sequence li + li::before {
   content: "";
@@ -234,11 +252,14 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
-/* Two rows of four faces for a big table. */
+/* Two rows of faces for a big table. */
 .start-order-sequence[data-crowded="true"] {
   display: grid;
   grid-template-columns: repeat(4, 8.4em);
   gap: 1em 1.9em;
+}
+.start-order-sequence[data-crowded="true"] li {
+  width: auto;
 }
 .start-order-sequence[data-crowded="true"] .player-avatar {
   width: 4.4em;
@@ -247,7 +268,16 @@
 .start-order-sequence[data-crowded="true"] li + li::before {
   top: 1.8em;
 }
-.start-order-sequence[data-crowded="true"] li:nth-child(5)::before {
+.start-order-sequence[data-crowded="true"]:has(> :nth-child(7))
+  li:nth-child(5)::before {
+  content: none;
+}
+/* Five or six players make two rows of three. */
+.start-order-sequence[data-crowded="true"]:not(:has(> :nth-child(7))) {
+  grid-template-columns: repeat(3, 11.2em);
+}
+.start-order-sequence[data-crowded="true"]:not(:has(> :nth-child(7)))
+  li:nth-child(4)::before {
   content: none;
 }
 .start-order-player[data-first="true"] .start-order-number {
