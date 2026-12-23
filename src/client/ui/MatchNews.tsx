@@ -11,7 +11,7 @@ import {
 import { director, useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import { money, tileName } from "./board-display.js";
-import Icon from "./Icon.js";
+import { cardSubject } from "./CardArt.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import "./MatchNews.css";
 
@@ -138,7 +138,11 @@ export default function MatchNews({
             ) : (
               <>
                 <span className="match-news-cup">
-                  <Icon name="trophy" size={48} />
+                  <img
+                    src={cardSubject("Stadium Call")}
+                    alt=""
+                    draggable={false}
+                  />
                 </span>
                 {news.type === "championship" ? (
                   <>

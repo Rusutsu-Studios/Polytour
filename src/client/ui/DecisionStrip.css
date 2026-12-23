@@ -56,17 +56,16 @@
   border-radius: 20px;
   rotate: -4deg;
 }
+/* Nothing is chosen yet: the gavel and its house, taller than the piece. */
 .strip-art[data-empty="true"] {
-  --icon-tone: var(--pink);
-  display: grid;
-  place-items: center;
-  height: 78px;
+  left: -6px;
+  bottom: -12px;
+  width: 138px;
 }
-.strip-piece:has([data-empty="true"]) {
-  padding-left: 122px;
-}
-.strip-art[data-empty="true"] {
-  width: 126px;
+.strip-art[data-empty="true"] img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
 }
 .strip-name {
   flex: 1;

@@ -14,9 +14,9 @@
 }
 .held-mini {
   position: relative;
-  width: 23px;
-  height: 30px;
-  margin-right: -3px;
+  width: 26px;
+  height: 34px;
+  margin-right: -5px;
   padding: 0;
   border: var(--outline-s);
   border-radius: 6px;
@@ -25,14 +25,11 @@
   cursor: help;
   transition: transform var(--medium) var(--ease-spring);
 }
-.held-mini svg {
+.held-mini img {
   display: block;
   width: 100%;
-  fill: #ffffff;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  height: 100%;
+  object-fit: contain;
 }
 .held-mini:nth-child(odd) {
   transform: rotate(-6deg);
