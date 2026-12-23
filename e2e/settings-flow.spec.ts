@@ -127,6 +127,53 @@ test("the home page keeps the town by default and remembers another board center
   await expect(picker).toHaveCount(0);
 });
 
+test("the home page has its final layout before the board arrives", async ({
+  page,
+}) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/*BoardScene*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/");
+  await expect(page.locator(".scene-loading")).toBeVisible();
+  const place = page.locator(".welcome-board-preview");
+  const picker = page.locator(".board-center-picker");
+  // Its six pictures are there first too.
+  await expect
+    .poll(() =>
+      picker
+        .locator("img")
+        .evaluateAll((images: HTMLImageElement[]) =>
+          images.map((image) => image.naturalWidth),
+        ),
+    )
+    .toEqual(Array(6).fill(320));
+  const before = [await place.boundingBox(), await picker.boundingBox()];
+  release();
+  await expect(place.locator(".canvas-layer")).toHaveAttribute(
+    "data-scene-ready",
+    "true",
+  );
+  expect([await place.boundingBox(), await picker.boundingBox()]).toEqual(
+    before,
+  );
+});
+
+test("the home page offers no middle for a board drawn without WebGL", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.goto("/");
+  await expect(page.locator(".flat-board")).toBeVisible();
+  await expect(page.locator(".board-center-picker")).toHaveCount(0);
+});
+
 test("legacy preferences migrate intact and shared settings update another open tab", async ({
   page,
   context,

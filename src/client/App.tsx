@@ -133,7 +133,9 @@ function App() {
   );
   const [copied, setCopied] = useState(false);
   const [viewResetKey, setViewResetKey] = useState(0);
-  const [previewZoomAvailable, setPreviewZoomAvailable] = useState(false);
+  // Only a board that cannot be drawn says no: the home page then takes its final
+  // layout before the board arrives, with the pictures under it on their way.
+  const [previewZoomAvailable, setPreviewZoomAvailable] = useState(true);
   function resetBoardView() {
     updateSettings({ boardZoom: BOARD_ZOOM.default });
     setViewResetKey((key) => key + 1);
