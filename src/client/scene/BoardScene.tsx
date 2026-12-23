@@ -51,6 +51,7 @@ import {
 } from "../ui/board-display.js";
 import "./BoardScene.css";
 import { useAmbientMotion } from "./ambient.js";
+import { sideNamesGeometry, sideNamesTexture } from "./board-branding.js";
 import {
   type BoardOrientation,
   type BoardPan,
@@ -61,8 +62,9 @@ import {
   initializeBoardCamera,
 } from "./board-framing.js";
 import {
+  BASE_HALF,
   BOARD_BOTTOM,
-  BOARD_HALF,
+  BOARD_SEAM,
   BOARD_TOP,
   buildingBandZ,
   CAMERA_OFFSET,
@@ -76,6 +78,7 @@ import {
   LOT_GAP,
   LOT_TOP,
   LOT_WIDTH,
+  RIM_HALF,
   reserveAnchor,
   reserveSpot,
   saleQuotePoint,
@@ -89,7 +92,6 @@ import {
   touchesSideCorner,
   visibleFaces,
 } from "./board-layout.js";
-import { SIDE_COLOR, sideTexture } from "./board-branding.js";
 import {
   boardAmount,
   cornerTexture,
@@ -224,23 +226,13 @@ const BANK_POSITION: readonly [number, number, number] = [
 const crowdedMatch = (state: PublicState | null | undefined) =>
   isCrowded(state?.players.length ?? 0);
 
-// The board's edge has two tones: a darker base, which carries the two names,
-// under a lighter rim that frames the lots.
-const LOWER_SIDE = BOARD_HALF * 2 + 0.16;
-const UPPER_SIDE = BOARD_HALF * 2 + 0.08;
-const SEAM = 0.17;
-
 function BoardBase({ onRendered }: { onRendered: () => void }) {
   const lawn = useDisposable(lawnTexture);
-  const logo = useDisposable(() =>
-    sideTexture("logo", LOWER_SIDE, SEAM - BOARD_BOTTOM),
-  );
-  const studio = useDisposable(() =>
-    sideTexture("studio", LOWER_SIDE, SEAM - BOARD_BOTTOM),
-  );
-  // The faces of a box, in the order of its materials: right and left of the
-  // studio's axis, top and bottom, then the two faces of the logo.
-  const faces = [studio, studio, null, null, logo, logo];
+  const names = useDisposable(sideNamesTexture);
+  const nameFaces = useDisposable(sideNamesGeometry);
+  // A two-tone edge: a darker base under a lighter rim that frames the lots.
+  const lower = BASE_HALF * 2;
+  const upper = RIM_HALF * 2;
   return (
     <group>
       <mesh position={[0, BOARD_BOTTOM - 0.002, 0]} receiveShadow>
@@ -248,29 +240,24 @@ function BoardBase({ onRendered }: { onRendered: () => void }) {
         <shadowMaterial opacity={0.13} />
       </mesh>
       <mesh
-        position={[0, (BOARD_BOTTOM + SEAM) / 2, 0]}
+        position={[0, (BOARD_BOTTOM + BOARD_SEAM) / 2, 0]}
         receiveShadow
         castShadow
       >
-        <boxGeometry args={[LOWER_SIDE, SEAM - BOARD_BOTTOM, LOWER_SIDE]} />
-        {faces.map((map, face) => (
-          <meshStandardMaterial
-            // biome-ignore lint/suspicious/noArrayIndexKey: a box has six fixed faces.
-            key={face}
-            attach={`material-${face}`}
-            map={map}
-            color={map ? "#ffffff" : SIDE_COLOR}
-            roughness={1}
-          />
-        ))}
+        <boxGeometry args={[lower, BOARD_SEAM - BOARD_BOTTOM, lower]} />
+        <meshStandardMaterial color="#a597ad" roughness={1} />
+      </mesh>
+      {/* Unlit: the names read the same on the side in the shade. */}
+      <mesh name="side-names" geometry={nameFaces}>
+        <meshBasicMaterial map={names} transparent toneMapped={false} />
       </mesh>
       <mesh
-        position={[0, (SEAM + BOARD_TOP) / 2, 0]}
+        position={[0, (BOARD_SEAM + BOARD_TOP) / 2, 0]}
         receiveShadow
         castShadow
         onAfterRender={onRendered}
       >
-        <boxGeometry args={[UPPER_SIDE, BOARD_TOP - SEAM, UPPER_SIDE]} />
+        <boxGeometry args={[upper, BOARD_TOP - BOARD_SEAM, upper]} />
         <meshStandardMaterial color="#e9e3ed" roughness={1} />
       </mesh>
       <mesh
