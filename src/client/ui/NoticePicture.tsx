@@ -15,8 +15,11 @@ const SCENES = import.meta.glob<string>("./notice/*.webp", {
   eager: true,
   import: "default",
 });
-/** The seats whose own colour is painted; the clothes of the others are tinted. */
-const PAINTED_SEATS: readonly Seat[] = [0, 1, 3];
+/**
+ * The seats whose own colour is painted; the clothes of the others are tinted.
+ * The coral scenes were painted for an older red, so red is tinted too.
+ */
+const PAINTED_SEATS: readonly Seat[] = [1, 3];
 /** The picture for these players, and the clothes to tint over it. */
 function castScene(buyer: Seat, owner: Seat | null) {
   const own = PAINTED_SEATS.includes(buyer);
@@ -46,20 +49,43 @@ const SIGNS = {
   buyout: { x: 530, y: 265, width: 231 },
 } as const;
 
-/** A painted scene, framed like a photo handed around the table. */
+/**
+ * The part of the 800 x 470 stage to show. The edges of the solo scenes are
+ * stretched sky and hedges; a note only has room for the player.
+ */
+const VIEWS = {
+  purchase: { full: "0 0 800 470", close: "100 74 312 312" },
+  bankrupt: { full: "57 58 686 403", close: "202 96 312 312" },
+  doubles: { full: "60 76 671 394", close: "92 76 394 394" },
+} as const;
+
+/** A painted scene, printed like the cards. */
 function Picture({
   scene,
+  view,
+  close,
   tints,
   children,
 }: {
   scene: string;
+  view: keyof typeof VIEWS;
+  /** Cropped to the player, for a note. */
+  close: boolean;
   tints: readonly Tint[];
   children?: ReactNode;
 }) {
   const id = useId();
   return (
-    <div className="notice-picture" aria-hidden="true">
-      <svg viewBox="0 0 800 470" aria-hidden="true" focusable="false">
+    <div
+      className="notice-picture print"
+      data-close={close || undefined}
+      aria-hidden="true"
+    >
+      <svg
+        viewBox={VIEWS[view][close ? "close" : "full"]}
+        aria-hidden="true"
+        focusable="false"
+      >
         <defs>
           {tints.map(({ layer, seat }) => (
             <filter
@@ -102,16 +128,18 @@ export function PurchasePicture({
   buyer,
   owner,
   price,
+  close = false,
 }: {
   buyer: Seat;
   /** Whose city it is, in a buyout. */
   owner: Seat | null;
   price: string;
+  close?: boolean;
 }) {
   const { scene, tints } = castScene(buyer, owner);
   const sign = SIGNS[scene.startsWith("buyout") ? "buyout" : "buy"];
   return (
-    <Picture scene={scene} tints={tints}>
+    <Picture scene={scene} view="purchase" close={close} tints={tints}>
       <text
         className="notice-price"
         x={sign.x}
@@ -133,13 +161,17 @@ const BLUE_SEAT: Seat = 1;
 export function SoloPicture({
   scene,
   seat,
+  close = false,
 }: {
   scene: "bankrupt" | "doubles";
   seat: Seat;
+  close?: boolean;
 }) {
   return (
     <Picture
       scene={scene}
+      view={scene}
+      close={close}
       tints={seat === BLUE_SEAT ? [] : [{ layer: `tint-${scene}`, seat }]}
     />
   );

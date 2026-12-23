@@ -1,16 +1,7 @@
-/* Sized in em, like everything on the stage of a moment. */
+/* Sized in em, like everything on the stage of a moment; .print frames it. */
 .notice-picture {
   width: 46em;
-  padding: 0.9em;
-  border: var(--outline);
-  border-radius: 2.2em;
-  background: #ffffff;
   rotate: -2.5deg;
-}
-.notice-picture svg {
-  display: block;
-  width: 100%;
-  border-radius: 1.4em;
 }
 .notice-price {
   fill: var(--nuit);
@@ -24,14 +15,10 @@
   grid-template-columns: 46em 32em;
   gap: 3em;
 }
-.event-note-art > .notice-picture {
-  width: 116px;
-  padding: 3px;
-  border-radius: 12px;
-}
-.event-note-art > .notice-picture svg {
-  height: 92px;
-  border-radius: 7px;
+/* As large as the drawn card that takes its place in other notes. */
+.notice-picture[data-close] {
+  width: 28em;
+  rotate: -5deg;
 }
 @media (max-width: 760px) {
   .show:has(.notice-picture) .show-stage {

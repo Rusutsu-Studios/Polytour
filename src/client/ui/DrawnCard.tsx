@@ -11,7 +11,7 @@ export default function DrawnCard({
 }) {
   return (
     <div className="drawn-card" aria-hidden="true">
-      <div className="drawn-card-face">
+      <div className="drawn-card-face print">
         <CardArt className="chance-art" card={card} roll={roll} />
         {card !== "Taxes" && <i className="drawn-card-seal">?</i>}
       </div>
