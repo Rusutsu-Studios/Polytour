@@ -6,7 +6,7 @@ import { type BoardRule, getBoard } from "../../shared/board/index.js";
 import type { GameConfig, PublicState } from "../../shared/engine/index.js";
 import {
   boardRule,
-  economyRule,
+  cityTopLevel,
   getProperty,
 } from "../../shared/engine/index.js";
 import { PLAYER_COLORS, tileColor } from "../ui/board-display.js";
@@ -127,8 +127,7 @@ function TownBuildings({
 }) {
   const boardConfig = state?.config ?? config;
   const rule = boardConfig ? boardRule(boardConfig) : "country";
-  const maxLevel =
-    boardConfig && economyRule(boardConfig) === "prototype" ? 5 : 4;
+  const maxLevel = boardConfig ? cityTopLevel(boardConfig) : 4;
   const plots = townPlots(rule);
   const board = getBoard(rule);
   const batch = useRef<ModelBatchHandle<TownModel> | null>(null);

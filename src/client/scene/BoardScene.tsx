@@ -30,7 +30,7 @@ import type {
 } from "../../shared/engine/index.js";
 import {
   boardRule,
-  economyRule,
+  cityTopLevel,
   getProperty,
   legalActions,
   powerCutActive,
@@ -112,6 +112,8 @@ import ChampionshipMarker, {
   championshipSpot,
 } from "./ChampionshipMarker.js";
 import { Downtown, type DowntownHandle } from "./Downtown.js";
+import { hotelCity } from "./hotels/cities.js";
+import { HotelBatch, type HotelBatchHandle } from "./hotels/HotelBatch.js";
 import { Landmarks } from "./Landmarks.js";
 import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
 import {
@@ -568,15 +570,17 @@ function Towns({
   const boardConfig = state?.config ?? config;
   const rule = boardConfig ? boardRule(boardConfig) : "country";
   const board = getBoard(rule);
-  const maxLevel =
-    boardConfig && economyRule(boardConfig) === "prototype" ? 5 : 4;
+  const maxLevel = boardConfig ? cityTopLevel(boardConfig) : 4;
   const batch = useRef<ModelBatchHandle<LotModel> | null>(null);
+  const cityHotels = useRef<HotelBatchHandle | null>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const draw = useCallback(
     (view: PublicState | null, growth: Growth | null) => {
       const models = batch.current;
-      if (!models) return;
+      const hotels = cityHotels.current;
+      if (!models || !hotels) return;
       models.begin();
+      hotels.begin();
       for (const tile of board) {
         const resort = tile.kind === "resort";
         if (tile.kind !== "city" && !resort) continue;
@@ -621,7 +625,10 @@ function Towns({
           dummy.position.set(x, LOT_TOP, z);
           dummy.scale.set(width, height, width);
           dummy.updateMatrix();
-          models.place(kind, dummy.matrix, trim);
+          // Older saved rooms have other cities: they keep the grand hotel.
+          const city = kind === "hotel" ? hotelCity(tile.index, rule) : null;
+          if (city) hotels.place(city, dummy.matrix, trim);
+          else models.place(kind, dummy.matrix, trim);
         };
         // A beach never builds: its bungalow says it has been bought.
         if (resort) place("hut", 0.2);
@@ -634,6 +641,7 @@ function Towns({
           });
       }
       models.commit();
+      hotels.commit();
     },
     [preview, dummy, board, rule, maxLevel],
   );
@@ -644,7 +652,12 @@ function Towns({
     };
   }, [handle, draw]);
   useEffect(() => draw(state, null), [state, draw]);
-  return <ModelBatch make={lotModels} capacity={LOT_MODELS} handle={batch} />;
+  return (
+    <>
+      <ModelBatch make={lotModels} capacity={LOT_MODELS} handle={batch} />
+      <HotelBatch handle={cityHotels} />
+    </>
+  );
 }
 
 // The parasol keeps its coral canvas on every beach: it says "beach", and the

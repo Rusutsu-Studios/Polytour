@@ -617,6 +617,10 @@ for (const size of DESKTOP_SIZES.slice(0, 3)) {
     await expect(
       dialog.locator('.construction-choice[data-locked="true"]'),
     ).toHaveCount(3);
+    // The Hotel is this city's own building, drawn from its 3D model.
+    await expect(
+      dialog.locator(".construction-choice").last().locator("svg image"),
+    ).toHaveAttribute("href", /^data:image\/png/);
     await dialog.locator(".construction-choice").first().focus();
     await page.keyboard.press("Enter");
     const hint = page.getByRole("tooltip");

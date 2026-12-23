@@ -7,6 +7,7 @@ import {
   type Action,
   actionCost,
   arrivalSalary,
+  boardRule,
   buyoutPriceAt,
   cashRankedOpponent,
   championshipCost,
@@ -29,6 +30,7 @@ import {
 import type { RandomnessStatus } from "../../shared/protocol/index.js";
 import { useDirector } from "../director/director.js";
 import { translate as t, useLocale } from "../i18n.js";
+import { hotelCity } from "../scene/hotels/cities.js";
 import ActionButton from "./ActionButton.js";
 import {
   levelName,
@@ -499,6 +501,10 @@ export default function DecisionPanel({
   const resort =
     decisionTile !== undefined &&
     getBoard(state.config)[decisionTile].kind === "resort";
+  const city =
+    decisionTile !== undefined
+      ? hotelCity(decisionTile, boardRule(state.config))
+      : null;
   const owner =
     property?.owner != null
       ? state.players.find((player) => player.seat === property.owner)
@@ -1336,6 +1342,7 @@ export default function DecisionPanel({
                 color={
                   PLAYER_COLORS[construction ? seat : (owner?.seat ?? seat)]
                 }
+                city={city}
                 resort={resort}
                 flag
               />
@@ -1527,6 +1534,7 @@ export default function DecisionPanel({
                       <CityIllustration
                         level={action.level}
                         color={PLAYER_COLORS[seat]}
+                        city={city}
                       />
                       <span className="construction-name">
                         {levelName(action.level)}

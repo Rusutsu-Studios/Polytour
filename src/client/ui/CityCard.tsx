@@ -28,6 +28,7 @@ import {
 } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
 import { translate as t, useLocale } from "../i18n.js";
+import { hotelCity } from "../scene/hotels/cities.js";
 import {
   levelName,
   money,
@@ -154,6 +155,7 @@ export default function CityCard({
               <CityIllustration
                 level={property.level}
                 color={ownerColor}
+                city={hotelCity(index, boardRule(state.config))}
                 resort={tile.kind === "resort"}
                 flag={Boolean(owner)}
               />
