@@ -148,7 +148,7 @@ export default function MatchResults({
       </div>
       {/* The champion, in the winner's colour. */}
       <motion.div
-        className="end-champion"
+        className="end-champion print"
         initial={still ? false : { opacity: 0, scale: 0.8, rotate: -12 }}
         animate={{ opacity: 1, scale: 1, rotate: -4 }}
         transition={{
@@ -165,6 +165,7 @@ export default function MatchResults({
         <motion.h2
           ref={heading}
           id="winner-heading"
+          className="stroked"
           tabIndex={-1}
           style={{ "--letters": winner?.name.length ?? 1 } as CSSProperties}
           initial={still ? false : { opacity: 0, scale: 1.7 }}

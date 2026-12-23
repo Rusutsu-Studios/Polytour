@@ -181,7 +181,7 @@ export function ShowTitle({
   return (
     <Title
       id={id}
-      className={`show-title ${className}`}
+      className={`show-title stroked ${className}`}
       data-size={size}
       style={{ "--word": word } as CSSProperties}
       initial={reducedMotion ? false : { opacity: 0, scale: 1.25 }}

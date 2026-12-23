@@ -290,7 +290,12 @@ export default function PauseMenu({
               <Icon name="arrow" size={21} />
             </button>
           )}
-          <h2 ref={headingRef} id={`${id}-title`} tabIndex={-1}>
+          <h2
+            ref={headingRef}
+            id={`${id}-title`}
+            className="stroked"
+            tabIndex={-1}
+          >
             {title}
           </h2>
           <button

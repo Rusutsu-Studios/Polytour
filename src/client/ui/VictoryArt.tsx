@@ -8,7 +8,6 @@ import { tintMatrix } from "./tint.js";
 export default function VictoryArt({ seat }: { seat: Seat }) {
   return (
     <svg
-      className="victory-art"
       viewBox="0 0 640 867"
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
