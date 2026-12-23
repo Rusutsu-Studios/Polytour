@@ -1,0 +1,150 @@
+.welcome-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: calc(var(--panel-edge) - var(--pad) * var(--ui-zoom)) minmax(
+      0,
+      1fr
+    );
+  padding-left: calc(var(--pad) * var(--ui-zoom));
+}
+/* The gutter inside the scrolling column keeps focus rings whole. */
+.welcome-copy {
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 24px;
+  min-height: 0;
+  margin-left: -6px;
+  padding: 76px var(--pad) 60px 6px;
+  overflow-y: auto;
+  zoom: var(--ui-zoom);
+}
+.welcome-heading h1 {
+  font-size: 32px;
+  font-weight: 750;
+  line-height: 1.15;
+}
+.welcome-heading p {
+  margin-top: 6px;
+  color: var(--ink-2);
+  font-size: 16px;
+}
+.welcome-form {
+  display: grid;
+  gap: 20px;
+}
+.welcome-play {
+  width: 100%;
+  min-height: 52px;
+  font-size: 17px;
+}
+.join-form {
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.join-form > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.code-input {
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.code-input::placeholder {
+  font-weight: 400;
+}
+
+/* The board runs past the window: the world is larger than the page. It
+   starts below the header so its highest building never meets a link. */
+.welcome-world {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.welcome-board-preview {
+  position: absolute;
+  inset: calc(56px * var(--ui-zoom)) -24% 0 0;
+}
+.welcome-board-preview > * {
+  height: 100%;
+}
+.invitation-entry .welcome-copy {
+  gap: 28px;
+}
+
+.welcome-quick-settings .room-settings-main {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+.welcome-quick-settings .room-setting-heading {
+  display: grid;
+  gap: 3px;
+}
+.welcome-quick-settings .room-setting-heading label {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+.welcome-quick-settings .room-setting-heading output {
+  font-size: 20px;
+}
+.welcome-quick-settings .room-setting-bots {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.welcome-quick-settings .room-setting-bots legend {
+  float: left;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+@media (max-height: 780px) and (min-width: 901px) {
+  .welcome-copy {
+    gap: 18px;
+  }
+  .welcome-heading h1 {
+    font-size: 28px;
+  }
+  .welcome-heading p {
+    margin-top: 4px;
+    font-size: 15px;
+  }
+  .welcome-form {
+    gap: 16px;
+  }
+  .join-form {
+    padding-top: 16px;
+  }
+}
+@media (max-width: 900px) {
+  .welcome-grid {
+    position: static;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    padding: 0;
+  }
+  .welcome-copy {
+    margin: 0;
+    padding: 12px var(--pad) 28px;
+    overflow: visible;
+  }
+  .welcome-world {
+    height: 340px;
+  }
+  .welcome-board-preview {
+    inset: 0;
+  }
+}
+@media (max-width: 420px) {
+  .welcome-quick-settings .room-setting-bots {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}

@@ -1,241 +1,117 @@
+/* The menu sheet: pause, leave, and the settings page it grows into. */
 .pause-dialog {
   position: fixed;
   inset: 0;
-  width: min(480px, calc(100vw / var(--ui-zoom) - 48px));
+  width: min(440px, calc(100vw / var(--ui-zoom) - 32px));
   max-width: none;
   max-height: calc(100svh / var(--ui-zoom) - 48px);
   margin: auto;
   padding: 0;
-  border: 0;
-  border-radius: 16px;
-  overflow: visible;
-  color: #173b45;
-  background: #fffaf0;
-  box-shadow:
-    0 5px 0 #8b9879,
-    0 20px 58px #173b454d;
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+  overflow: hidden;
+  zoom: var(--ui-zoom);
 }
-
 .pause-dialog::backdrop {
-  background: #173b456b;
+  background: var(--scrim);
 }
-
-.pause-dialog-frame {
-  border-radius: inherit;
-}
-
 .pause-dialog-header {
-  position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
   min-height: 64px;
-  margin: -8px -8px 0;
-  padding: 12px 64px;
-  border-radius: 6px;
-  color: #fffaf0;
-  background: #236cce;
-  box-shadow: 0 4px 0 #e5b344;
+  padding: 12px 14px 12px 24px;
+  border-bottom: 1px solid var(--line);
 }
-
 .pause-dialog-header h2 {
-  margin: 0;
-  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
-  font-size: 25px;
-  line-height: 1.15;
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  text-align: center;
-  text-wrap: balance;
+  flex: 1;
+  font-size: var(--title);
 }
-
 .pause-dialog-header h2:focus {
   outline: none;
 }
-
-.pause-close,
 .pause-back {
-  position: absolute;
-  top: 10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  color: #fffaf0;
-  background: #1856a7;
+  margin-left: -12px;
 }
-
-.pause-close {
-  right: 10px;
-}
-
-.pause-back {
-  left: 10px;
-}
-
 .pause-back svg {
   rotate: 180deg;
 }
-
-.pause-close:hover,
-.pause-back:hover {
-  background: #114886;
-}
-
 .pause-dialog-body {
-  max-height: calc(100svh / var(--ui-zoom) - 120px);
-  padding: 26px 28px 28px;
+  max-height: calc(100svh / var(--ui-zoom) - 114px);
+  padding: 20px 24px 24px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-
 .pause-note {
-  margin: 0 0 24px;
-  color: #47666c;
-  font-size: 14px;
-  line-height: 1.45;
-  text-align: center;
-  text-wrap: balance;
+  margin-bottom: 16px;
+  color: var(--ink-2);
 }
-
+.pause-action {
+  min-height: 46px;
+}
 .pause-menu-actions,
 .pause-leave-confirmation {
   display: grid;
-  gap: 14px;
+  gap: 8px;
 }
-
+.pause-leave-confirmation > p {
+  margin-bottom: 8px;
+  font-size: 16px;
+  text-wrap: pretty;
+}
 .pause-vote,
 .pause-request {
-  margin-bottom: 24px;
-  font-size: 14px;
-  line-height: 1.45;
+  margin-bottom: 20px;
 }
-
 .pause-vote p,
 .pause-request p {
-  margin: 8px 0 12px;
-  text-align: center;
+  margin: 4px 0 10px;
   overflow-wrap: anywhere;
 }
-
 .pause-vote ul {
   display: grid;
-  gap: 12px;
+  gap: 10px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
-
 .pause-vote li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 12px;
   align-items: center;
+  gap: 8px 12px;
 }
-
 .pause-vote :where(li > span) {
   overflow-wrap: anywhere;
 }
-
 .pause-vote-actions {
   display: flex;
-  gap: 12px;
   grid-column: 1 / -1;
+  gap: 8px;
 }
-
-.pause-vote-actions :where(.pause-action) {
+.pause-vote-actions .pause-action {
   flex: 1;
-  padding-inline: 12px;
 }
-
-.pause-action:disabled {
-  opacity: 0.55;
-  cursor: default;
+.pause-leave:not([aria-disabled="true"]):not(:disabled) {
+  color: var(--loss);
 }
-
+.pause-leave:not([aria-disabled="true"]):not(:disabled):hover {
+  color: var(--loss);
+  background: var(--loss-tint);
+}
 .pause-error {
-  color: #98291a;
-  font-size: 14px;
-  line-height: 1.45;
+  color: var(--loss);
   overflow-wrap: anywhere;
 }
-
-.pause-action {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 48px;
-  padding: 12px 20px;
-  border: 0;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: 750;
-}
-
-.pause-primary {
-  color: #fffaf0;
-  background: #236cce;
-  box-shadow: 0 4px 0 #1856a7;
-}
-
-.pause-primary:hover {
-  background: #185dbb;
-}
-
-.pause-secondary {
-  color: #173b45;
-  background: #e4f2e8;
-  box-shadow: 0 3px 0 #a9cabc;
-}
-
-.pause-secondary:hover {
-  background: #d6eade;
-}
-
-.pause-leave {
-  color: #98291a;
-  background: transparent;
-}
-
-.pause-leave:hover {
-  background: #fae9e0;
-}
-
-.pause-action:active {
-  translate: 0 1px;
-}
-
-.pause-leave-confirmation > p {
-  margin: 0 0 8px;
-  font-size: 16px;
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-
-.pause-dialog :is(button, select, input, .pause-vote):focus-visible {
-  outline: 3px solid #173b45;
-  outline-offset: 3px;
-}
-
-.pause-dialog .pause-dialog-header button:focus-visible {
-  outline-color: #fffaf0;
-}
-
 @media (max-width: 480px) {
-  .pause-dialog {
-    width: calc(100vw - 32px);
-  }
-
+  .pause-dialog-header,
   .pause-dialog-body {
-    padding-inline: 18px;
+    padding-left: 18px;
   }
-
-  .pause-dialog-header h2 {
-    font-size: 23px;
+  .pause-dialog-body {
+    padding-right: 18px;
   }
 }

@@ -1,0 +1,65 @@
+/* The board as plain buttons, for browsers without WebGL. */
+.flat-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: center;
+  gap: 6px;
+  height: 100%;
+  padding: 76px 20px 20px;
+  overflow: auto;
+}
+.flat-board button {
+  padding: 8px 6px;
+  border: 1px solid var(--line);
+  border-top: 5px solid var(--tile-color);
+  border-radius: var(--r-small);
+  color: var(--ink);
+  background: var(--surface);
+  font-size: var(--text-xs);
+}
+.flat-board button:hover {
+  background: var(--surface-2);
+}
+.flat-board button :is(span, b) {
+  display: block;
+}
+.flat-board-note {
+  grid-column: 1 / -1;
+  font-size: var(--text-sm);
+}
+.game-shell .flat-board {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+  width: min(1000px, calc(100vw - 200px));
+  height: min(70svh, 700px);
+  padding: 0;
+  translate: -50% -50%;
+}
+.flat-board button[data-pick="true"] {
+  outline: 3px solid var(--select);
+  outline-offset: -3px;
+}
+.flat-board button[data-sale="true"] {
+  outline: 3px solid var(--gain);
+  outline-offset: -3px;
+}
+.flat-board button[aria-pressed="true"] {
+  outline-color: var(--ink);
+  background: var(--gain-tint);
+}
+.flat-board[data-sale-active="true"] button:not([data-sale="true"]) {
+  color: #69747d;
+  background: var(--surface-3);
+  filter: grayscale(1);
+}
+@media (max-width: 900px) {
+  .game-shell .flat-board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: calc(100vw - 24px);
+    height: auto;
+    max-height: calc(100svh - 320px);
+  }
+}

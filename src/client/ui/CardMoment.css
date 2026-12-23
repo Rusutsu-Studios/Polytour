@@ -1,96 +1,78 @@
 .chance-dialog {
-  width: min(420px, calc(100vw - 48px));
-  max-height: calc(100vh - 40px);
+  width: min(420px, calc(100vw / var(--ui-zoom) - 32px));
+  max-height: calc(100svh / var(--ui-zoom) - 32px);
   padding: 0;
   border: 0;
-  border-radius: 22px;
-  overflow: visible;
+  border-radius: var(--r-panel);
+  color: var(--ink);
   background: transparent;
-  color: #203c42;
+  overflow: visible;
+  zoom: var(--ui-zoom);
 }
 .chance-dialog::backdrop {
-  background: rgb(18 48 64 / 55%);
+  background: var(--scrim);
 }
-/* Good cards sit in a gold frame, bad ones (and taxes) in a wooden one. */
 .chance-card {
+  position: relative;
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
   overflow: hidden;
-  border-radius: 22px;
-  background: #fff6d8;
-  box-shadow:
-    0 12px 0 rgb(58 83 85 / 22%),
-    0 28px 70px rgb(12 45 53 / 36%);
-  border: 8px solid #f2b632;
-}
-.chance-card[data-bad="true"] {
-  background: #efe3d3;
-  border-color: #8a5a3b;
 }
 .chance-card header {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 66px;
-  padding: 10px 22px;
-  background: var(--chance-player);
+  min-height: 60px;
+  padding: 10px 20px;
   color: #fff;
-  font-size: 15px;
+  background: var(--chance-player);
+  font-size: var(--text-sm);
 }
 .chance-card header strong {
   display: block;
-  font-size: 19px;
+  font-size: var(--text-lg);
+  font-weight: 650;
 }
 .chance-seal {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 2px solid rgb(255 255 255 / 70%);
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  font-size: 28px;
-  font-weight: 900;
+  background: rgb(255 255 255 / 18%);
+  font-size: 20px;
+  font-weight: 700;
 }
 .chance-art {
   display: block;
   width: clamp(140px, 24vh, 210px);
   height: clamp(140px, 24vh, 210px);
   margin: 0 auto;
-  border-radius: 16px;
+  border-radius: var(--r-control);
   overflow: hidden;
-  box-shadow: 0 4px 0 rgb(58 83 85 / 18%);
 }
 .chance-copy {
-  padding: 16px 24px 20px;
+  padding: 18px 24px 24px;
   text-align: center;
 }
 .chance-copy h2 {
-  font-size: clamp(24px, 2.6vw, 30px);
-  line-height: 1.15;
-  margin: 0 0 14px;
+  margin-bottom: 14px;
+  font-size: 26px;
 }
 .chance-copy .chance-impact {
-  max-width: 320px;
+  max-width: 34ch;
   margin: 14px auto 18px;
-  font-size: 19px;
-  font-weight: 700;
+  font-size: 18px;
+  font-weight: 600;
   line-height: 1.35;
 }
 .chance-continue {
   min-width: 220px;
-  justify-content: center;
-  border-radius: 14px;
-  color: #fffaf0;
-  background: #236cce;
-  box-shadow: 0 4px 0 #194d99;
-}
-.chance-continue:hover:not(:disabled) {
-  background: #195dab;
-}
-.chance-continue span {
-  margin-left: 14px;
 }
 .chance-reading {
-  height: 5px;
-  background: #efe5cc;
+  height: 4px;
+  background: var(--surface-3);
 }
 .chance-reading i {
   display: block;
@@ -101,22 +83,17 @@
 .tax-illustration {
   display: grid;
   place-items: center;
-  background: #dfe9e4;
-  color: #47666c;
+  color: var(--ink-2);
+  background: var(--surface-2);
 }
 @media (max-height: 760px) {
-  .chance-card header {
-    min-height: 54px;
-  }
   .chance-copy {
-    padding: 10px 20px 16px;
+    padding: 14px 20px 18px;
   }
   .chance-copy .chance-impact {
     margin: 10px auto 14px;
   }
 }
-:root[data-reduced-motion="true"] {
-  .chance-reading {
-    display: none;
-  }
+:root[data-reduced-motion="true"] .chance-reading {
+  display: none;
 }

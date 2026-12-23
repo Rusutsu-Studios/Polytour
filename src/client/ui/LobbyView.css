@@ -1,0 +1,271 @@
+.room-lobby {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: calc(
+      var(--panel-edge) -
+      2 *
+      var(--pad) *
+      var(--ui-zoom)
+    ) minmax(0, 1fr);
+  column-gap: calc(var(--pad) * var(--ui-zoom));
+  padding-left: calc(var(--pad) * var(--ui-zoom));
+}
+.room-lobby-main {
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 76px 0 52px;
+  zoom: var(--ui-zoom);
+}
+.room-preview {
+  min-width: 0;
+  min-height: 0;
+}
+.room-preview > * {
+  height: 100%;
+}
+
+.room-code-block {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 24px;
+  flex: none;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.room-code-block > div > span {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.room-code-block strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 34px;
+  font-weight: 750;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.room-code-block strong[data-hidden] {
+  font-size: 24px;
+  line-height: 38px;
+}
+.room-code-block p {
+  max-width: 32ch;
+  text-wrap: balance;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.room-code-block .button[data-copied] {
+  color: var(--gain);
+  border-color: var(--gain);
+}
+
+.lobby-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 40px;
+  flex: 1;
+  min-height: 0;
+  margin-inline: -12px;
+  padding-inline: 12px;
+  overflow-y: auto;
+  /* A faint shade along the edge that still has something to scroll to. */
+  background:
+    linear-gradient(var(--surface) 40%, transparent) top / 100% 28px no-repeat
+    local,
+    linear-gradient(transparent, var(--surface) 60%) bottom / 100% 28px
+    no-repeat local,
+    linear-gradient(rgb(21 25 30 / 9%), transparent) top / 100% 10px no-repeat
+    scroll,
+    linear-gradient(transparent, rgb(21 25 30 / 9%)) bottom / 100% 10px
+    no-repeat scroll;
+}
+.lobby-people,
+.lobby-rules {
+  padding-block: 20px;
+}
+.lobby-people h1 {
+  font-size: var(--title);
+  line-height: 32px;
+}
+
+/* The whole heading is the way into the rules. */
+.settings-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: calc(100% + 16px);
+  min-height: 32px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+  transition: background-color var(--fast);
+}
+.settings-trigger:hover {
+  background: var(--surface-2);
+}
+.settings-trigger:active {
+  background: var(--surface-3);
+}
+.settings-trigger-title {
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.settings-trigger-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: -4px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.settings-trigger:hover .settings-trigger-hint {
+  color: var(--ink);
+}
+.lobby-rules dl {
+  margin: 8px 0 0;
+}
+.lobby-rules dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.lobby-rules dt {
+  color: var(--ink-2);
+}
+.lobby-rules dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lobby-rules h3 {
+  margin-top: 16px;
+  color: var(--ink-2);
+  font-size: var(--text);
+  font-weight: 400;
+}
+.lobby-rules ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lobby-rules li {
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+/* The start, or why it waits, never scrolls away. */
+.lobby-start {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 24px;
+  min-height: 85px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.lobby-start .welcome-play {
+  width: auto;
+  min-width: 260px;
+  flex: none;
+}
+.lobby-count {
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.waiting-host,
+.waiting-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.waiting-host {
+  font-size: 16px;
+}
+
+@media (min-height: 1000px) and (min-width: 901px) {
+  .lobby-rules dl > div {
+    padding: 13px 0;
+  }
+}
+@media (max-height: 780px) and (min-width: 901px) {
+  .room-lobby-main {
+    padding-top: 68px;
+  }
+  .room-code-block {
+    padding-bottom: 14px;
+  }
+  .room-code-block strong {
+    font-size: 30px;
+  }
+  .lobby-columns {
+    grid-template-columns: minmax(0, 1.34fr) minmax(0, 1fr);
+    gap: 32px;
+  }
+  .lobby-people,
+  .lobby-rules {
+    padding-block: 14px;
+  }
+  .lobby-rules dl > div {
+    padding: 7px 0;
+  }
+  .lobby-start {
+    min-height: 77px;
+    padding: 12px 0;
+  }
+  .lobby-start .welcome-play {
+    min-width: 230px;
+  }
+}
+@media (max-width: 900px) {
+  .room-lobby {
+    position: static;
+    display: block;
+    flex: 1;
+    padding: 0 var(--pad);
+  }
+  .room-lobby-main {
+    padding-block: 8px 0;
+  }
+  .room-code-block {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  .room-code-block p {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    max-width: none;
+  }
+  .lobby-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    overflow: visible;
+  }
+  .lobby-start {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .lobby-start .welcome-play {
+    width: 100%;
+  }
+  .room-preview {
+    display: none;
+  }
+}

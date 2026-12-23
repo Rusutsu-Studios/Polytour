@@ -1,0 +1,81 @@
+.game-tools {
+  position: absolute;
+  top: 50%;
+  left: var(--gutter);
+  z-index: var(--z-rail);
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  translate: 0 -50%;
+  zoom: var(--ui-zoom);
+}
+.game-tools > div {
+  display: grid;
+  gap: 2px;
+  padding: 4px 0;
+}
+.game-tools > div + div {
+  border-top: 1px solid var(--line);
+}
+.game-tool-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  color: var(--ink);
+  background: transparent;
+  transition:
+    background-color var(--fast),
+    color var(--fast);
+}
+.game-tool-button:not([aria-disabled="true"]) {
+  &:hover {
+    background: var(--surface-2);
+  }
+  &:active {
+    background: var(--surface-3);
+  }
+}
+.game-tool-button:is([aria-expanded="true"], [aria-pressed="true"]) {
+  color: var(--accent);
+  background: var(--accent-tint);
+}
+.game-tool-button[aria-disabled="true"] {
+  color: #97a1a8;
+}
+.game-tool-button.proof-verified {
+  color: var(--gain);
+}
+.tool-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* A narrow window lays the rail along the bottom edge. */
+@media (max-width: 900px) {
+  .game-tools {
+    top: auto;
+    bottom: 12px;
+    left: 50%;
+    display: flex;
+    padding: 0 2px;
+    translate: -50% 0;
+  }
+  .game-tools > div {
+    display: flex;
+    gap: 0;
+    padding: 2px;
+  }
+  .game-tools > div + div {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+}

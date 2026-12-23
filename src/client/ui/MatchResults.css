@@ -1,0 +1,148 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: Independent component scopes do not share descendant elements. */
+.match-end-panel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 7;
+  width: min(460px, calc(100vw / var(--ui-zoom) - 32px));
+  max-height: calc(100svh / var(--ui-zoom) - 110px);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+  overflow: auto;
+  text-align: center;
+  translate: -50% -50%;
+  zoom: var(--ui-zoom);
+}
+.winner-portrait {
+  position: relative;
+  width: 84px;
+  margin: 0 auto 8px;
+}
+.winner-portrait .player-avatar {
+  --avatar: 84px;
+}
+.winner-trophy {
+  position: absolute;
+  right: -10px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  color: var(--warn);
+  background: var(--warn-tint);
+}
+.victory-call {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.match-end-panel h2 {
+  margin: 2px 0 6px;
+  font-size: 30px;
+  overflow-wrap: anywhere;
+}
+.match-end-panel h2 > span {
+  display: block;
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+.victory-reason {
+  color: var(--ink-2);
+}
+.winner-wealth {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 12px;
+  margin: 14px 0 18px;
+}
+.winner-wealth > span {
+  color: var(--ink-2);
+}
+.winner-wealth > strong {
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.standings-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+.standings-label > span:first-child {
+  color: var(--ink);
+  font-weight: 600;
+}
+.standings {
+  display: grid;
+  margin: 4px 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.standings li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  border-top: 1px solid var(--line);
+}
+.standing-rank {
+  width: 16px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.standing-color {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--player-color);
+}
+.standings b {
+  overflow: hidden;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.standings strong {
+  flex: none;
+  margin-left: auto;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.match-end-panel .button {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+@media (max-height: 780px) {
+  .match-end-panel {
+    padding: 18px 22px 12px;
+  }
+  .winner-portrait {
+    width: 64px;
+  }
+  .winner-portrait .player-avatar {
+    --avatar: 64px;
+  }
+  .match-end-panel h2 {
+    font-size: 26px;
+  }
+  .winner-wealth {
+    margin: 8px 0 12px;
+  }
+  .standings {
+    margin-bottom: 12px;
+  }
+  .standings li {
+    min-height: 36px;
+  }
+}

@@ -18,7 +18,7 @@ export default function NotFound() {
     document.title = `404 · ${heading} · Polytour`;
   }, [heading]);
   return (
-    <main className="not-found">
+    <main className="not-found water">
       <nav aria-label={t("Langue", "Language")}>
         <LanguagePicker />
       </nav>
@@ -81,7 +81,7 @@ export default function NotFound() {
           "This page doesn't exist. The board is waiting for you at home.",
         )}
       </p>
-      <a className="not-found-home" href="/">
+      <a className="button primary not-found-home" href="/">
         {t("Retour à l’accueil", "Back home")} <span aria-hidden="true">→</span>
       </a>
     </main>

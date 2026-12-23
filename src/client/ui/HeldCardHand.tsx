@@ -8,18 +8,15 @@ import CardArt from "./CardArt.js";
 import { cardName, describeChanceCard } from "./chance-display.js";
 import "./HeldCardHand.css";
 
-const PREVIEW_WIDTH = 210;
+const PREVIEW_WIDTH = 280;
 
-/** Kept cards beside a player's name; hovering or focusing one shows it large. */
+/** Kept cards beside the balance; hovering or focusing one shows it large. */
 export default function HeldCardHand({
   cards,
   config,
-  below,
 }: {
   cards: readonly KeepCard[];
   config: GameConfig;
-  /** Top HUDs open the preview downwards, bottom HUDs upwards. */
-  below: boolean;
 }) {
   const { reducedMotion } = useDirector();
   const { t } = useLocale();
@@ -27,8 +24,8 @@ export default function HeldCardHand({
   const [open, setOpen] = useState<{
     card: KeepCard;
     x: number;
-    top: number;
     bottom: number;
+    zoom: number;
   } | null>(null);
   // Centred on the mini card, outside the HUD so the cash stays readable.
   const show = (card: KeepCard) => (event: { currentTarget: HTMLElement }) => {
@@ -39,8 +36,8 @@ export default function HeldCardHand({
     setOpen({
       card,
       x: chip.left + chip.width / 2,
-      top: hud.top,
       bottom: hud.bottom,
+      zoom: event.currentTarget.currentCSSZoom ?? 1,
     });
   };
   const hide = () => setOpen(null);
@@ -57,27 +54,23 @@ export default function HeldCardHand({
           data-card={open.card}
           style={{
             width: PREVIEW_WIDTH,
-            left: Math.min(
-              Math.max(8, open.x - PREVIEW_WIDTH / 2),
-              window.innerWidth - PREVIEW_WIDTH - 8,
-            ),
-            ...(below
-              ? { top: open.bottom + 10 }
-              : { bottom: window.innerHeight - open.top + 10 }),
-            transformOrigin: below ? "50% 0" : "50% 100%",
+            // The preview grows like the line on large screens, while the
+            // measured boxes are already in screen pixels.
+            left:
+              Math.min(
+                Math.max(8, open.x - (PREVIEW_WIDTH * open.zoom) / 2),
+                window.innerWidth - PREVIEW_WIDTH * open.zoom - 8,
+              ) / open.zoom,
+            top: open.bottom / open.zoom + 12,
+            transformOrigin: "50% 0",
           }}
-          initial={
-            reducedMotion
-              ? false
-              : { opacity: 0, scale: 0.4, y: below ? -18 : 18, rotate: -6 }
-          }
-          animate={{ opacity: 1, scale: 1, y: 0, rotate: 0 }}
-          exit={
-            reducedMotion
-              ? { opacity: 0, transition: { duration: 0 } }
-              : { opacity: 0, scale: 0.6, y: below ? -10 : 10 }
-          }
-          transition={{ type: "spring", stiffness: 420, damping: 28 }}
+          initial={reducedMotion ? false : { opacity: 0, scale: 0.92, y: -8 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{
+            opacity: 0,
+            transition: { duration: reducedMotion ? 0 : 0.1 },
+          }}
+          transition={{ duration: 0.2, ease: [0.2, 0.75, 0.2, 1] }}
         >
           <CardArt card={open.card} />
           <strong>{face.title}</strong>

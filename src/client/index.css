@@ -1,19 +1,16 @@
+/* Atlas: the shared foundations. Every surface keeps its own stylesheet next
+   to its component; only what several of them share lives in styles/. */
+@import "./styles/fonts.css";
+@import "./styles/tokens.css";
+@import "./styles/base.css";
+@import "./styles/controls.css";
+@import "./styles/surfaces.css";
+
+/* Interface zoom on large screens: steps keep the 1920x1080 proportions on
+   1440p and 4K screens at 100 %. Only DOM layers zoom, never the canvas. */
 :root {
-  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-  color: #173b45;
-  background: #75d4ed;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  font-size: 16px;
-  --ink: #173b45;
-  --muted: #47666c;
-  --paper: #fffaf0;
-  --coral: #c74024;
-  --coral-dark: #98291a;
-  /* Interface zoom on large screens; see the match layer in App.css. */
   --ui-zoom: 1;
 }
-/* Steps keep the 1920×1080 proportions on 1440p and 4K screens at 100 %. */
 @media (min-width: 2400px) and (min-height: 1350px) {
   :root {
     --ui-zoom: 1.25;
@@ -33,59 +30,4 @@
   :root {
     --ui-zoom: 2;
   }
-}
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-  min-width: 320px;
-}
-button,
-input,
-select {
-  font: inherit;
-}
-button,
-select,
-summary {
-  -webkit-tap-highlight-color: transparent;
-}
-button {
-  cursor: pointer;
-}
-button:is(:disabled, [aria-disabled="true"]) {
-  cursor: not-allowed;
-}
-input,
-select {
-  min-width: 0;
-}
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-summary:focus-visible,
-a:focus-visible {
-  outline: 3px solid #173b45;
-  outline-offset: 4px;
-}
-h1,
-h2,
-h3,
-p {
-  margin: 0;
-}
-a {
-  color: #235866;
-}
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
 }

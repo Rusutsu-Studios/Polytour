@@ -1,39 +1,35 @@
+/* One tooltip for the whole game: why an action waits, what a tool does. */
 .disabled-action-hint {
   position: fixed;
   inset: auto;
-  margin: 0;
+  z-index: var(--z-tip);
   width: max-content;
   max-width: min(300px, calc(100vw - 24px));
   max-height: calc(100svh - 24px);
+  margin: 0;
+  padding: 10px 14px;
   overflow: auto;
-  overflow-wrap: anywhere;
-  padding: 14px 18px;
   border: 0;
-  border-radius: 12px;
-  background: #fffaf0;
-  color: #173b45;
-  box-shadow:
-    0 5px 0 #b8c5a5,
-    0 12px 28px rgb(18 48 64 / 25%);
-  pointer-events: none;
-  font-size: 14px;
+  border-radius: var(--r-control);
+  color: #fff;
+  background: #22282f;
+  box-shadow: var(--shadow-lift);
+  font-size: var(--text-sm);
   line-height: 1.45;
-  z-index: 100;
+  overflow-wrap: anywhere;
+  pointer-events: none;
 }
 .disabled-action-hint[data-hint-kind="help"] {
   pointer-events: auto;
 }
 .disabled-action-hint strong {
   display: block;
-  margin: -14px -18px 10px;
-  padding: 9px 18px;
-  border-radius: 12px 12px 0 0;
-  background: #f8db9b;
-  font-size: 14px;
+  font-weight: 600;
 }
 .disabled-action-hint p {
-  margin: 0;
+  margin: 2px 0 0;
+  color: #cdd5db;
 }
-button[aria-disabled="true"] {
-  cursor: not-allowed;
+.disabled-action-hint p:empty {
+  display: none;
 }

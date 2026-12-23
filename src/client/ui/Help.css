@@ -1,0 +1,76 @@
+.help-dialog {
+  width: min(600px, calc(100vw / var(--ui-zoom) - 32px));
+  max-height: calc(100svh / var(--ui-zoom) - 48px);
+  padding: 24px 28px 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+  overflow-y: auto;
+  zoom: var(--ui-zoom);
+}
+.help-dialog::backdrop {
+  background: var(--scrim);
+}
+.help-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.help-top h2 {
+  font-size: 26px;
+}
+.help-dialog > p,
+.help-dice > p {
+  max-width: 62ch;
+  margin-top: 8px;
+  color: var(--ink-2);
+}
+.rules-list {
+  display: grid;
+  gap: 16px;
+  margin: 20px 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: rules;
+}
+.rules-list li {
+  position: relative;
+  padding-left: 36px;
+  counter-increment: rules;
+}
+.rules-list li::before {
+  content: counter(rules);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  color: var(--ink-2);
+  font-size: var(--text-lg);
+  font-weight: 650;
+  line-height: 1.4;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.rules-list b {
+  display: block;
+  font-size: 16px;
+  font-weight: 650;
+}
+.rules-list span {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-2);
+}
+.help-dice {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.help-dice h3 {
+  font-size: 16px;
+}
+.help-dialog > .button {
+  margin-top: 20px;
+}

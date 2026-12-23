@@ -364,7 +364,7 @@ for (const viewport of DESKTOP_SIZES.slice(0, 3)) {
     await expect(badge).toHaveAccessibleName("Débogage réseau");
     await expect(badge).toHaveText(/^FRA · \d+ ms$/);
     await expect(page.locator(".lobby-credit")).toContainText(
-      "Crée par Poli & GJJS",
+      "Créé par Poli & GJJS",
     );
     await freezeClock(page);
     const beforeOpening = probes;
@@ -1737,8 +1737,9 @@ test("laptop trackpad pinch zooms the board without magnifying the page", async 
     const center = await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 });
     const bounds = await board.boundingBox();
     if (!bounds) throw new Error("Expected the mounted board");
+    // Beside the board, past the tools that line the left edge.
     const background = {
-      x: bounds.x + 20,
+      x: bounds.x + 100,
       y: bounds.y + bounds.height / 2,
     };
     const pageSize = () =>

@@ -201,7 +201,7 @@ export default function StartOrderMoment() {
         </ol>
         <button
           type="button"
-          className="button blue start-order-continue"
+          className="button primary start-order-continue"
           onClick={() => finish.current()}
         >
           {t("Commencer", "Start playing")}

@@ -134,7 +134,7 @@ export default function VideoSettings({
         {t("Verrouiller la vue du plateau", "Lock board view")}
         <input
           type="checkbox"
-          className="settings-switch"
+          className="switch settings-switch"
           checked={boardViewLocked}
           onChange={(event) =>
             updateSettings({ boardViewLocked: event.target.checked })
@@ -144,7 +144,7 @@ export default function VideoSettings({
       <div className="settings-actions">
         <ActionButton
           type="button"
-          className="pause-action pause-secondary"
+          className="button secondary pause-action pause-secondary"
           disabled={!zoomAvailable}
           disabledReason={t(
             "Le recentrage est disponible sur le plateau 3D.",
@@ -157,7 +157,7 @@ export default function VideoSettings({
         </ActionButton>
         <ActionButton
           type="button"
-          className="pause-action pause-secondary"
+          className="button secondary pause-action pause-secondary"
           aria-pressed={fullscreen.active}
           disabled={!fullscreen.supported}
           disabledReason={t(

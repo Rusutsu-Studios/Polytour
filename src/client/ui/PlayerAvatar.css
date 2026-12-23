@@ -1,31 +1,36 @@
+/* A round portrait in a ring of the player's colour. `--avatar` sizes it. */
 .player-avatar {
+  --avatar-ground: color-mix(in srgb, var(--player-color) 13%, #fff);
   position: relative;
-  width: 58px;
-  height: 70px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  flex-shrink: 0;
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--player-color) 10%, #fffaf0);
+  flex: none;
+  width: var(--avatar, 44px);
+  height: var(--avatar, 44px);
+  border: 2px solid var(--player-color);
+  border-radius: 50%;
+  background: var(--avatar-ground);
+  box-shadow: inset 0 0 0 2px var(--surface);
   overflow: hidden;
 }
 .avatar-pawn {
   display: block;
-  width: 100%;
-  height: 100%;
+  width: 88%;
+  height: 92%;
+  margin-bottom: -7%;
 }
 .avatar-tone {
   fill: var(--player-color);
 }
 .avatar-shade {
-  fill: color-mix(in srgb, var(--player-color) 76%, #173b45);
+  fill: color-mix(in srgb, var(--player-color) 76%, #15191e);
 }
 .avatar-light {
-  fill: color-mix(in srgb, var(--player-color) 78%, #ffffff);
+  fill: color-mix(in srgb, var(--player-color) 78%, #fff);
 }
 .avatar-ivory {
-  fill: #fffaf0;
+  fill: #fdfdfd;
 }
 .avatar-skin {
   fill: #f7c88b;
@@ -38,10 +43,10 @@
   fill: #f0a07c;
 }
 .avatar-eye {
-  fill: #173b45;
+  fill: #15191e;
 }
 .avatar-glint {
-  fill: #ffffff;
+  fill: #fff;
 }
 .avatar-smile,
 .avatar-seam,
@@ -54,11 +59,11 @@
   stroke: #944f35;
 }
 .avatar-seam {
-  stroke: color-mix(in srgb, var(--player-color) 76%, #173b45);
+  stroke: color-mix(in srgb, var(--player-color) 76%, #15191e);
   stroke-width: 1.8;
 }
 .avatar-fold {
-  stroke: #d8cbb4;
+  stroke: #ccd4d8;
   stroke-width: 2;
 }
 .avatar-portrait {

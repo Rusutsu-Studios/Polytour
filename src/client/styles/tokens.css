@@ -1,0 +1,71 @@
+/* Design tokens. `--seat` is set on <html> by useSeatAccent() while this
+   browser holds a seat: the accent is the player, never the brand. */
+:root {
+  --font: "Figtree Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  /* Surfaces and ink */
+  --surface: #ffffff;
+  --surface-2: #f4f6f7;
+  --surface-3: #e9edf0;
+  --line: #e2e7ea;
+  --line-strong: #7f8b93;
+  --ink: #15191e;
+  --ink-2: #56616b;
+  --water: #d6e8ee;
+  --scrim: rgb(21 25 30 / 28%);
+
+  /* Accent: the player's colour. Before a seat exists, buttons and focus are
+     ink and selections are green. White text passes AA on all of them. */
+  --accent: var(--seat, var(--ink));
+  /* A player colour darkens under the pointer; ink can only lighten. */
+  --accent-hover: color-mix(in srgb, var(--seat, #39424c) 88%, #000);
+  --accent-press: color-mix(in srgb, var(--seat, #5d6975) 76%, #000);
+  --accent-tint: color-mix(in srgb, var(--accent) 9%, #fff);
+  --on-accent: #ffffff;
+  --select: var(--seat, #1d6b4a);
+  --select-tint: color-mix(in srgb, var(--select) 9%, #fff);
+  --focus: var(--seat, #15191e);
+
+  /* Meaning */
+  --gain: #1d6b4a;
+  --gain-tint: #e7f2ec;
+  --loss: #b3261e;
+  --loss-tint: #fbebe9;
+  --warn: #8a5a00;
+  --warn-tint: #faf1dd;
+
+  /* Type: 13 is the floor, 15 the text, hierarchy by size, weight and ink */
+  --text-xs: 13px;
+  --text-sm: 14px;
+  --text: 15px;
+  --text-lg: 17px;
+  --title-sm: 18px;
+  --title: 22px;
+  --title-lg: 28px;
+
+  /* Shape */
+  --r-panel: 14px;
+  --r-control: 10px;
+  --r-small: 7px;
+  --r-full: 999px;
+  --shadow: 0 1px 2px rgb(21 25 30 / 7%), 0 8px 24px rgb(21 25 30 / 9%);
+  --shadow-lift: 0 2px 4px rgb(21 25 30 / 8%), 0 18px 48px rgb(21 25 30 / 16%);
+
+  /* Motion */
+  --fast: 140ms;
+  --base: 220ms;
+  --slow: 320ms;
+  --ease: cubic-bezier(0.2, 0.75, 0.2, 1);
+
+  /* Layers of the match, from the board up */
+  --z-board: 0;
+  --z-hud: 4;
+  --z-action: 5;
+  --z-rail: 6;
+  --z-sheet: 9;
+  --z-alert: 20;
+  --z-tip: 100;
+
+  /* Edge gutter of the floating match interface */
+  --gutter: 16px;
+}

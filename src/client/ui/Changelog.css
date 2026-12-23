@@ -2,135 +2,107 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 7px;
-  margin: -4px -7px;
+  padding: 4px 0;
   border: 0;
   border-radius: 4px;
-  background: transparent;
   color: inherit;
+  background: transparent;
   font: inherit;
-  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.version-trigger:hover {
+  color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.version-trigger:hover {
-  color: #98291a;
-  background: #fffaf0;
-}
 .changelog-dialog {
-  width: min(760px, calc(100vw - 32px));
-  max-height: calc(100dvh - 48px);
+  width: min(720px, calc(100vw / var(--ui-zoom) - 32px));
+  max-height: calc(100svh / var(--ui-zoom) - 48px);
   padding: 0;
-  border: 0;
-  border-radius: 16px;
-  background: #fffaf0;
-  color: #173b45;
-  box-shadow: 0 20px 70px #173b4566;
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
   overflow: hidden;
+  zoom: var(--ui-zoom);
 }
 .changelog-dialog[open] {
   display: flex;
   flex-direction: column;
 }
 .changelog-dialog::backdrop {
-  background: #173b4580;
+  background: var(--scrim);
 }
 .changelog-header {
   display: flex;
-  justify-content: space-between;
   align-items: flex-start;
+  justify-content: space-between;
   gap: 20px;
-  padding: 24px 32px 20px;
-  border-bottom: 1px solid #d7d9cc;
+  padding: 22px 20px 16px 28px;
+  border-bottom: 1px solid var(--line);
 }
 .changelog-header h2 {
-  margin: 0;
-  font:
-    900 30px / 1.2 "Trebuchet MS",
-    "Segoe UI",
-    sans-serif;
+  font-size: 26px;
 }
 .changelog-header h2:focus {
   outline: none;
 }
 .changelog-header p {
-  margin: 8px 0 0;
-  color: #47666c;
-  font-size: 14px;
-}
-.changelog-close {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  border: 0;
-  border-radius: 8px;
-  background: #c74024;
-  color: #fffaf0;
-  cursor: pointer;
-}
-.changelog-close:hover {
-  background: #98291a;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }
 .changelog-scroll {
+  min-height: 0;
+  padding: 20px 28px 28px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
-  padding: 24px 32px 32px;
-  min-height: 0;
+}
+.changelog-scroll:focus-visible {
+  outline-offset: -3px;
 }
 .changelog-language {
-  margin: 0 0 28px;
-  font-size: 13px;
-  color: #47666c;
+  margin-bottom: 20px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }
 .changelog-release + .changelog-release {
-  margin-top: 36px;
-  padding-top: 28px;
-  border-top: 1px solid #d7d9cc;
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
 }
 .changelog-release-heading {
   display: flex;
-  align-items: baseline;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  align-items: baseline;
+  gap: 2px 12px;
 }
 .changelog-release h3 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 800;
+  font-size: var(--title);
 }
 .changelog-release time {
   width: 100%;
-  color: #47666c;
-  font-size: 13px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
 }
 .changelog-current {
-  font-size: 12px;
-  font-weight: 700;
-  color: #26764c;
+  color: var(--gain);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 .changelog-release h4 {
-  margin: 24px 0 10px;
-  font-size: 15px;
-  color: #98291a;
+  margin: 18px 0 6px;
+  font-size: var(--text);
+  font-weight: 650;
 }
 .changelog-release ul {
-  padding-left: 20px;
   margin: 0;
-}
-.changelog-release li {
-  padding-left: 4px;
-  line-height: 1.65;
-  font-size: 15px;
+  padding-left: 20px;
 }
 .changelog-release li + li {
-  margin-top: 10px;
-}
-.changelog-release p {
-  font-size: 15px;
-  line-height: 1.65;
+  margin-top: 8px;
 }
 .changelog-release code {
   font-size: 0.9em;
@@ -140,37 +112,22 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 32px;
-  border-top: 1px solid #d7d9cc;
-  color: #47666c;
-  font-size: 12px;
+  padding: 14px 28px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
 }
 .changelog-footer a {
-  color: #236cce;
+  color: var(--ink);
   text-underline-offset: 3px;
 }
-:is(
-  .version-trigger,
-  .changelog-dialog button,
-  .changelog-dialog a,
-  .changelog-scroll
-):focus-visible {
-  outline: 3px solid #236cce;
-  outline-offset: 3px;
-}
-.changelog-scroll:focus-visible {
-  outline-offset: -4px;
-}
 @media (max-width: 600px) {
-  .changelog-dialog {
-    max-height: calc(100dvh - 24px);
-  }
   .changelog-header,
-  .changelog-scroll {
-    padding: 20px;
+  .changelog-scroll,
+  .changelog-footer {
+    padding-inline: 18px;
   }
   .changelog-footer {
-    padding: 16px 20px;
     flex-wrap: wrap;
   }
 }

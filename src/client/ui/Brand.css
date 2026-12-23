@@ -1,0 +1,17 @@
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 23px;
+  font-weight: 750;
+  line-height: 1;
+}
+.brand-mark {
+  flex: none;
+  width: 22px;
+  height: 25px;
+  fill: var(--ink);
+}
+.brand-board {
+  fill: var(--surface);
+}

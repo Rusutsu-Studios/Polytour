@@ -1,0 +1,423 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: Each control is its own scope; states and variants override on purpose. */
+
+/* Buttons. One primary per screen; the rest is secondary, quiet or a link. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  color: var(--ink);
+  background: var(--surface-2);
+  font-size: var(--text);
+  font-weight: 600;
+  line-height: 1.25;
+  transition:
+    background-color var(--fast),
+    border-color var(--fast),
+    color var(--fast);
+}
+.button > svg {
+  flex: none;
+}
+.button.primary {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.button.secondary {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+.button.quiet {
+  color: var(--ink-2);
+  background: transparent;
+}
+.button.danger {
+  color: #fff;
+  background: var(--loss);
+}
+.button:not(:is(:disabled, [aria-disabled="true"])) {
+  &:hover {
+    background: var(--surface-3);
+  }
+  &.primary:hover {
+    background: var(--accent-hover);
+  }
+  &.secondary:hover {
+    background: var(--surface-2);
+    border-color: var(--ink);
+  }
+  &.quiet:hover {
+    color: var(--ink);
+  }
+  &.danger:hover {
+    background: color-mix(in srgb, var(--loss) 88%, #000);
+  }
+  &:active {
+    background: color-mix(in srgb, var(--surface-3) 92%, #000);
+  }
+  &.primary:active {
+    background: var(--accent-press);
+  }
+  &.danger:active {
+    background: color-mix(in srgb, var(--loss) 76%, #000);
+  }
+}
+/* A choice among buttons of a dialog keeps its answer visible. */
+.button.secondary[aria-pressed="true"] {
+  border-color: var(--select);
+  background: var(--select-tint);
+  box-shadow: inset 0 0 0 1px var(--select);
+}
+.button:is(:disabled, [aria-disabled="true"]) {
+  color: #69747d;
+  border-color: transparent;
+  background: var(--surface-3);
+}
+/* Busy: the same button, waiting. It keeps its colour so it stays in place. */
+.button.primary:is(:disabled, [aria-disabled="true"]):has(.spinner) {
+  color: var(--on-accent);
+  background: var(--accent);
+  cursor: progress;
+}
+.button.small {
+  min-height: 34px;
+  padding: 6px 12px;
+  gap: 6px;
+  border-radius: 8px;
+  font-size: var(--text-sm);
+}
+
+/* Icon only: close, dismiss, step back. */
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  color: var(--ink-2);
+  background: transparent;
+  transition:
+    background-color var(--fast),
+    color var(--fast);
+}
+.icon-button:not(:is(:disabled, [aria-disabled="true"])) {
+  &:hover {
+    color: var(--ink);
+    background: var(--surface-2);
+  }
+  &:active {
+    background: var(--surface-3);
+  }
+}
+.icon-button:is(:disabled, [aria-disabled="true"]) {
+  color: #97a1a8;
+}
+
+/* A quiet action written as words. */
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  background: none;
+  font-size: var(--text);
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+.text-button:not(:is(:disabled, [aria-disabled="true"])):hover {
+  text-decoration: underline;
+}
+.text-button:is(:disabled, [aria-disabled="true"]) {
+  color: #69747d;
+}
+
+/* Fields */
+.field {
+  display: grid;
+  gap: 6px;
+}
+.field > label,
+.field-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 16px;
+  transition: border-color var(--fast);
+}
+.input::placeholder {
+  color: #6d7881;
+  opacity: 1;
+}
+.input:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+.input:focus-visible {
+  border-color: var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+.input[aria-invalid="true"] {
+  --focus: var(--loss);
+  border-color: var(--loss);
+}
+.input:disabled {
+  color: var(--ink-2);
+  border-color: var(--line);
+  background: var(--surface-2);
+}
+.field-note {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.error-message {
+  padding: 10px 14px;
+  border-radius: var(--r-control);
+  color: #8f1d17;
+  background: var(--loss-tint);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+/* Under its own field the words are enough. */
+.field .error-message {
+  padding: 0;
+  background: none;
+}
+
+/* Segmented: two to five short answers, one selected. Children are labels
+   holding a radio and a span, or any wrapper around such a label. */
+.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-control);
+  background: var(--surface-3);
+}
+.segmented label {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  cursor: pointer;
+}
+.segmented input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.segmented label > span {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  transition:
+    background-color var(--fast),
+    color var(--fast);
+}
+.segmented label:hover > span {
+  color: var(--ink);
+}
+.segmented input:checked + span {
+  color: var(--select);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(21 25 30 / 16%);
+}
+.segmented input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.segmented label:has(input:disabled) {
+  cursor: default;
+}
+.segmented label:has(input:disabled):hover > span {
+  color: var(--ink-2);
+}
+.segmented input:disabled:checked + span {
+  color: var(--ink);
+}
+
+/* Switch: a checkbox drawn as a track and a knob. */
+.switch {
+  flex: none;
+  width: 42px;
+  height: 24px;
+  margin: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  appearance: none;
+  background:
+    radial-gradient(circle 9px, #fff 94%, #ffffff00) 3px 50% / 18px 18px
+    no-repeat,
+    var(--line-strong);
+  cursor: pointer;
+  transition:
+    background-position var(--fast) var(--ease),
+    background-color var(--fast);
+}
+.switch:checked {
+  background-position:
+    21px 50%,
+    0 0;
+  background-color: var(--select);
+}
+.switch:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Range: `--setting-progress` is the filled share. */
+.range {
+  display: block;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border-radius: 6px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    var(--select) var(--setting-progress, 0%),
+    #cbd3d8 var(--setting-progress, 0%)
+  );
+}
+.range::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: #cbd3d8;
+}
+.range::-moz-range-progress {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--select);
+}
+.range::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 2px solid var(--select);
+  border-radius: 50%;
+  appearance: none;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(21 25 30 / 22%);
+  transition: scale var(--fast) var(--ease);
+}
+.range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--select);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(21 25 30 / 22%);
+}
+.range:hover:not(:disabled)::-webkit-slider-thumb {
+  scale: 1.15;
+}
+.range:active:not(:disabled)::-webkit-slider-thumb {
+  background: var(--select);
+}
+.range:disabled {
+  --select: var(--line-strong);
+  cursor: default;
+}
+
+.spinner {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+:root[data-reduced-motion="true"] .spinner {
+  animation: none;
+}
+
+/* A count of things waiting for the player. */
+.badge {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-full);
+  color: #fff;
+  background: var(--loss);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.connection-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b57a12;
+}
+.connection-dot[data-state="online"] {
+  background: var(--gain);
+}
+.connection-dot[data-state="offline"] {
+  background: var(--loss);
+}
+
+@media (forced-colors: active) {
+  .switch,
+  .range {
+    appearance: auto;
+  }
+  .segmented input:checked + span {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}

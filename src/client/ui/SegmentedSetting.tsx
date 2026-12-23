@@ -18,7 +18,7 @@ export default function SegmentedSetting<Value extends string>({
   return (
     <fieldset className={`settings-row settings-choice ${className}`}>
       <legend>{label}</legend>
-      <div className="settings-segments">
+      <div className="segmented settings-segments">
         {options.map((option) => (
           <label key={option.value} data-selected={value === option.value}>
             <input

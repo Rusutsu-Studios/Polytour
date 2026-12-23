@@ -24,7 +24,7 @@ export default function StreamerToggle({
       data-help-pin="false"
       onClick={() => onChange(!enabled)}
     >
-      <Icon name="shield" size={18} />
+      <Icon name="hidden" size={20} />
       <span>{label}</span>
     </button>
   );

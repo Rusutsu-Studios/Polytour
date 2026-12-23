@@ -1,94 +1,84 @@
-/* The same gold angel and teal coupon that lie beside the cash on the table. */
+/* Kept cards, in the colours they have on the table. */
 .held-hand {
   display: flex;
-  flex-shrink: 0;
-  gap: 4px;
-  margin-right: auto;
+  flex: none;
 }
 .held-mini {
-  --card-frame: #e0a21c;
-  --card-art: #ffd965;
+  --card: #d9981a;
   position: relative;
-  width: 15px;
-  height: 21px;
+  width: 17px;
+  height: 23px;
   padding: 0;
-  border: 2px solid #fffaf0;
-  border-radius: 3px;
-  background: linear-gradient(var(--card-art) 0 55%, #fffaf0 55%);
+  border: 2px solid var(--surface);
+  border-radius: 5px;
+  background: var(--card);
   box-shadow:
-    inset 0 0 0 1.5px var(--card-frame),
-    0 2px 0 #173b4540;
+    inset 0 0 0 1.5px var(--card),
+    inset 0 -9px 0 0 color-mix(in srgb, var(--card) 28%, #fff);
   cursor: help;
-  transition:
-    transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 180ms;
+  transition: translate var(--fast) var(--ease);
 }
-.held-mini[data-card="Coupon"] {
-  --card-frame: #1f8f84;
-  --card-art: #7fd6c8;
+.held-mini + .held-mini {
+  margin-left: -5px;
 }
-.held-mini[data-card="Escape"] {
-  --card-frame: #2b6f9e;
-  --card-art: #b7edfa;
+.held-mini[data-card="Coupon"],
+.held-preview[data-card="Coupon"] {
+  --card: #1f8f84;
 }
-.held-mini:nth-child(2) {
-  transform: rotate(6deg);
+.held-mini[data-card="Escape"],
+.held-preview[data-card="Escape"] {
+  --card: #2b6f9e;
 }
 .held-mini:is(:hover, :focus-visible) {
-  transform: translateY(-3px) rotate(-6deg) scale(1.2);
-  box-shadow:
-    inset 0 0 0 1.5px var(--card-frame),
-    0 5px 6px #173b4555;
+  z-index: 1;
+  translate: 0 -2px;
 }
-.held-mini:focus-visible {
-  outline: 2px solid #fffaf0;
-  outline-offset: 2px;
+/* The cards show how many there are; the count is there for assistive tech. */
+.player-held-cards {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .held-preview {
+  --card: #d9981a;
   position: fixed;
-  z-index: 60;
-  overflow: hidden;
-  padding: 0 0 12px;
-  border: 5px solid var(--card-frame);
-  border-radius: 14px;
-  background: #fff8e9;
-  box-shadow:
-    0 8px 0 #3a535538,
-    0 20px 44px #0c2d354d;
-  color: #1d3a46;
-  text-align: center;
+  z-index: var(--z-tip);
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  column-gap: 14px;
+  padding: 14px 16px 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
   pointer-events: none;
-  --card-frame: #e0a21c;
-}
-.held-preview[data-card="Coupon"] {
-  --card-frame: #1f8f84;
-}
-.held-preview[data-card="Escape"] {
-  --card-frame: #2b6f9e;
+  zoom: var(--ui-zoom);
 }
 .held-preview svg {
+  grid-row: 1 / 3;
   display: block;
-  width: 100%;
-  height: 112px;
-  object-fit: cover;
-  background: color-mix(in srgb, var(--card-frame) 20%, #fff8e9);
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
 }
 .held-preview strong {
-  display: block;
-  margin: 8px 10px 2px;
-  font-size: 17px;
-  font-weight: 900;
+  align-self: end;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1.25;
 }
 .held-preview span {
-  color: #8151b5;
-  font-size: 12px;
-  font-weight: 800;
+  color: color-mix(in srgb, var(--card) 72%, #000);
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
 .held-preview p {
-  margin: 6px 12px 0;
-  font-size: 12px;
-  line-height: 1.35;
-}
-[data-reduced-motion="true"] .held-mini {
-  transition: none;
+  grid-column: 1 / -1;
+  margin-top: 10px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }

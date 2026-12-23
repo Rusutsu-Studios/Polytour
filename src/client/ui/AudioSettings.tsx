@@ -54,7 +54,7 @@ export default function AudioSettings() {
         {t("Couper le son", "Mute sound")}
         <input
           type="checkbox"
-          className="settings-switch"
+          className="switch settings-switch"
           checked={muted}
           onChange={(event) => updateSettings({ muted: event.target.checked })}
         />

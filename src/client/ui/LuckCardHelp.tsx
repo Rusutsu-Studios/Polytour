@@ -152,7 +152,7 @@ export default function LuckCardHelp({ config }: { config: GameConfig }) {
                 </ul>
                 <button
                   type="button"
-                  className="button blue luck-card-back"
+                  className="button primary luck-card-back"
                   onClick={() => setSelected(null)}
                 >
                   {t("Retour aux cartes", "Back to cards")}

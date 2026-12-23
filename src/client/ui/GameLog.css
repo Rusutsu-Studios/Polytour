@@ -1,0 +1,53 @@
+/* What happened, newest first: one line each, the player in their colour. */
+.journal ol {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.journal li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 9px 0;
+  line-height: 1.4;
+}
+.journal li + li {
+  border-top: 1px solid var(--line);
+}
+.journal li > svg {
+  margin-top: 1px;
+  color: var(--ink-2);
+}
+.journal-event-text {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.journal-player {
+  font-weight: 600;
+}
+.journal > p,
+.held-cards-note {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.held-cards-note {
+  padding-bottom: 8px;
+}
+/* Read while the game goes on: at most half the board, then it scrolls. */
+.tool-drawer.tool-drawer--journal {
+  max-height: calc(46svh / var(--ui-zoom));
+}
+.tool-drawer--journal .sheet-body {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+.tool-drawer--journal .journal {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 20px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

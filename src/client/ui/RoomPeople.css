@@ -1,130 +1,145 @@
-/* Who is in the room: seat choices, the waiting room and the leader's tools.
-   Seat cards themselves keep their base look in App.css. */
-.seat-choices {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 6px;
+/* biome-ignore-all lint/style/noDescendingSpecificity: Independent component scopes do not share descendant elements. */
+/* Who is in the room: places, the waiting room and the leader's tools. */
+.lobby-seats {
+  display: grid;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
 }
-.seat-choice {
+.lobby-seat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.lobby-seat > .player-avatar {
+  --avatar: 46px;
+}
+.seat-person {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.seat-person strong,
+.waiting-name strong,
+.room-leader-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat-person strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.seat-status,
+.seat-note {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+.lobby-seat.empty .seat-person strong {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+/* The colour that waits for its player. */
+.seat-vacant {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border: 2px dashed color-mix(in srgb, var(--player-color) 60%, #fff);
+  border-radius: 50%;
+}
+.host-label {
   display: inline-flex;
   align-items: center;
+  flex: none;
   gap: 5px;
-  min-height: 30px;
-  padding: 5px 10px;
-  border: 0;
-  border-radius: 999px;
-  color: var(--ink);
-  background: var(--paper);
-  box-shadow: 0 2px 0 color-mix(in srgb, var(--player-color) 45%, #6fb2c2);
-  font-size: 12px;
-  font-weight: 750;
-  cursor: pointer;
-  transition:
-    background 150ms,
-    transform 150ms;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
-.seat-choice:hover:not(:is(:disabled, [aria-disabled="true"])) {
-  background: #fff;
-  transform: translateY(-1px);
-}
-.seat-choice:is(:disabled, [aria-disabled="true"]) {
-  opacity: 0.55;
-  cursor: default;
-}
-
 .seat-bot-difficulty {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 32px;
-  padding: 5px 9px;
-  border: 1px solid #7999a2;
-  border-radius: 7px;
-  background: #e4f2e8;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.seat-bot-difficulty:hover:not([aria-disabled="true"]) {
-  background: #d5e698;
-  border-color: #557122;
-}
-
-.seat-bot-difficulty[aria-disabled="true"] {
-  background: #e2e9df;
-  cursor: default;
-}
-
-.seat-bot-difficulty:focus-visible {
-  outline: 3px solid #236cce;
-  outline-offset: 3px;
-}
-.seat-local-form {
-  height: 100%;
-  min-height: 138px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 7px;
-  padding: 12px;
-  background: #d4f1f4;
-  border: 2px solid color-mix(in srgb, var(--player-color) 55%, #6fb2c2);
-  border-radius: 14px;
-}
-.seat-local-form label {
-  font-size: 12px;
-  font-weight: 750;
-}
-.seat-local-form input {
-  width: 100%;
-  min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid #5eaca4;
+  justify-content: space-between;
+  flex: none;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 8px 4px 12px;
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
   color: var(--ink);
-  background: var(--paper);
-  font-size: 13px;
+  background: var(--surface);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition:
+    background-color var(--fast),
+    border-color var(--fast);
+}
+.seat-bot-difficulty:not([aria-disabled="true"]) {
+  &:hover {
+    border-color: var(--ink);
+    background: var(--surface-2);
+  }
+  &:active {
+    background: var(--surface-3);
+  }
+}
+/* For everyone but the leader the level is a fact, not a control. */
+.seat-bot-difficulty[aria-disabled="true"] {
+  padding-inline: 0;
+  border-color: transparent;
+  color: var(--ink-2);
+  background: none;
+}
+.seat-choices {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.seat-promote {
+  margin-right: -12px;
+}
+.seat-remove {
+  width: 32px;
+  height: 32px;
+  margin: 0 -6px 0 -8px;
+}
+.seat-remove:not([aria-disabled="true"]):hover {
+  color: var(--loss);
+  background: var(--loss-tint);
+}
+.seat-local-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+  width: 100%;
+}
+.seat-local-form label {
+  grid-column: 1 / -1;
+}
+.seat-local-form .input {
+  min-height: 40px;
+  padding-block: 7px;
 }
 .seat-local-form > div {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
 }
 .seat-local-form .button {
-  min-height: 34px;
-  padding: 7px 14px;
-  font-size: 12px;
+  min-height: 40px;
 }
-/* A player sharing this screen: the same card, its edge dashed like a hand-off. */
-.lobby-seat.filled[data-local] {
-  border-top-style: dashed;
-}
-.seat-promote {
-  display: inline-flex;
+
+/* The whole row flips the switch at its end. */
+.room-lock {
+  display: flex;
   align-items: center;
-  gap: 4px;
-  margin-top: 3px;
-  padding: 3px 8px;
-  border: 0;
-  border-radius: 999px;
-  color: #6b4700;
-  background: #f6e7b8;
-  font-size: 11px;
-  font-weight: 750;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
   cursor: pointer;
-}
-.seat-promote:hover:not(:is(:disabled, [aria-disabled="true"])) {
-  background: #f1d888;
-}
-.seat-promote:is(:disabled, [aria-disabled="true"]) {
-  opacity: 0.55;
-  cursor: default;
-}
-.checkbox-label.room-lock {
-  margin: 4px 0 16px;
 }
 .room-lock > span {
   display: grid;
@@ -133,27 +148,26 @@
 .room-lock strong {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 13px;
+  gap: 8px;
+  font-weight: 600;
 }
 .room-lock small {
-  color: var(--muted);
-  font-size: 12px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
 }
+
+/* Someone at the door comes before the people already seated. */
 .waiting-room {
-  margin: 0 0 18px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--paper);
-  box-shadow: 0 3px 0 #56a7bf;
+  margin: 8px 0 4px;
+  padding: 10px 14px 4px;
+  border-radius: var(--r-control);
+  background: var(--surface-2);
 }
 .waiting-room h2 {
-  margin: 0 0 8px;
-  font-size: 14px;
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 .waiting-room ul {
-  display: grid;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -163,25 +177,24 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px 12px;
+  min-height: 52px;
+  padding: 6px 0;
+}
+.waiting-room li + li {
+  border-top: 1px solid var(--line);
 }
 .waiting-name {
   display: grid;
-  min-width: 0;
+  flex: 1;
+  min-width: 90px;
 }
 .waiting-name strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
+  font-weight: 600;
 }
 .waiting-name small {
-  color: var(--muted);
-  font-size: 11px;
-}
-.waiting-room li[data-approved="false"] .waiting-name small {
-  color: #8a3a12;
-  font-weight: 750;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
 }
 .waiting-actions {
   display: flex;
@@ -189,153 +202,111 @@
   align-items: center;
   gap: 6px;
 }
-.waiting-actions .button {
-  min-height: 32px;
-  padding: 6px 11px;
-  gap: 5px;
-  font-size: 12px;
+
+.leader-tools,
+.room-leader-picker {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
 }
-.waiting-notice {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin: 18px 0;
-  font-size: 14px;
-  line-height: 1.45;
+.leader-tools h3,
+.room-leader-picker h3 {
+  font-size: var(--text);
+}
+.leader-tools .button {
+  width: 100%;
 }
 .return-confirm {
   display: grid;
   gap: 8px;
-  padding: 12px;
-  border-radius: 10px;
-  background: #fbe9dc;
 }
 .return-confirm p {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.45;
-}
-.leader-tools {
-  display: grid;
-  gap: 12px;
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid #d3d8c8;
-}
-.leader-tools h3 {
-  margin: 0;
-  font-size: 13px;
-}
-.leader-tools .checkbox-label.room-lock {
-  margin: 0;
-}
-.room-leader-picker {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid #d3d8c8;
-}
-.room-leader-picker h3 {
-  margin: 0 0 10px;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .room-leader-picker ul {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
+  margin: 8px -8px 0;
   padding: 0;
   list-style: none;
 }
 .room-leader-choice {
-  position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px;
+  gap: 12px;
   width: 100%;
-  min-height: 122px;
-  padding: 8px 4px;
-  border: 2px solid transparent;
-  border-radius: 10px;
-  color: var(--ink);
-  background: #edf0df;
+  min-height: 52px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: none;
+  text-align: left;
+  transition: background-color var(--fast);
 }
-.room-leader-choice:not(:is(:disabled, [aria-disabled="true"])) {
-  cursor: pointer;
+.room-leader-choice:not([aria-disabled="true"]):hover {
+  background: var(--surface-2);
 }
-.room-leader-choice:hover:not(:is(:disabled, [aria-disabled="true"])) {
-  background: #dcebdd;
-  border-color: #6a9381;
-}
-.room-leader-choice:focus-visible {
-  outline: 3px solid #236cce;
-  outline-offset: 2px;
-}
-.room-leader-choice[data-leader="true"] {
-  border-color: #d5a62e;
-  background: #f8edc8;
+.room-leader-choice[aria-disabled="true"] {
+  cursor: default;
 }
 .room-leader-choice .player-avatar {
-  width: 48px;
-  height: 56px;
-  border-radius: 8px;
+  --avatar: 38px;
 }
 .room-leader-name {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
+  font-weight: 600;
 }
 .room-leader-status {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 3px;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.2;
-  text-align: center;
+  gap: 5px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
 }
 .leader-note {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 12px 0 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-.tool-badge {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 18px;
-  height: 18px;
-  display: grid;
-  place-items: center;
-  padding: 0 5px;
-  border-radius: 999px;
-  color: #fffaf0;
-  background: var(--coral);
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1;
-}
-.spectator-note {
-  max-width: 440px;
-  margin: 0 auto;
-  padding: 10px 16px;
-  border-radius: 12px;
-  background: var(--paper);
-  box-shadow: 0 4px 0 #78b5a6;
-  font-size: 13px;
-  line-height: 1.45;
-  text-align: center;
+  gap: 8px;
+  margin-top: 16px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }
 .results-leader-note {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 12px;
-  text-align: center;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+/* A tall window gives each person more room rather than leaving it below. */
+@media (min-height: 1000px) and (min-width: 901px) {
+  .lobby-seat {
+    min-height: 84px;
+  }
+  .lobby-seat > .player-avatar {
+    --avatar: 56px;
+  }
+  .seat-vacant {
+    width: 56px;
+    height: 56px;
+  }
+}
+@media (max-height: 780px) and (min-width: 901px) {
+  .lobby-seat {
+    min-height: 60px;
+    padding: 8px 0;
+  }
+  .lobby-seat > .player-avatar {
+    --avatar: 42px;
+  }
+  .seat-vacant {
+    width: 42px;
+    height: 42px;
+  }
+}
+@media (max-width: 480px) {
+  .lobby-seat {
+    flex-wrap: wrap;
+  }
+  .seat-choices {
+    width: 100%;
+    padding-left: 58px;
+  }
 }

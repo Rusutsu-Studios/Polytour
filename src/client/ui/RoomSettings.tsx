@@ -93,7 +93,7 @@ function NumberSetting({
         </output>
       </div>
       <input
-        className="room-setting-range"
+        className="range room-setting-range"
         id={`${id}-range`}
         type="range"
         min={0}
@@ -223,11 +223,11 @@ function BotDifficultySetting({
       <legend>
         <span className="room-setting-label">
           <span id={`${id}-label`}>
-            {t("Niveau par défaut", "Default bot difficulty")}
+            {t("Niveau des bots", "Default bot difficulty")}
           </span>
         </span>
       </legend>
-      <div className="room-setting-pills">
+      <div className="segmented room-setting-pills">
         {(["easy", "medium", "hard"] as const).map((option: BotDifficulty) => (
           <div className="room-setting-bot-option" key={option}>
             <label
@@ -364,7 +364,7 @@ function TimeSetting({
       </legend>
       <div className="room-setting-time-row">
         <input
-          className="room-setting-range"
+          className="range room-setting-range"
           type="range"
           min={min}
           max={sliderMax}
@@ -422,7 +422,7 @@ function TimeSetting({
           <span>{suffix}</span>
         </div>
       </div>
-      <div className="room-setting-pills">
+      <div className="segmented room-setting-pills">
         {choices.map((option) => (
           <label className="room-setting-pill" key={option ?? "unlimited"}>
             <input
@@ -541,6 +541,7 @@ export function RoomSettings({
               <label className="room-setting-toggle">
                 <input
                   type="checkbox"
+                  className="switch"
                   disabled={disabled}
                   checked={config[key]}
                   onChange={(event) =>

@@ -94,7 +94,7 @@ for (const locale of ["fr", "en"] as const) {
     const words =
       locale === "fr"
         ? {
-            group: "Niveau par défaut",
+            group: "Niveau des bots",
             easy: "Facile",
             medium: "Moyen",
             hard: "Difficile",

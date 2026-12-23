@@ -1,0 +1,125 @@
+.topbar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  height: 72px;
+  padding: 0 20px 0 var(--pad);
+  pointer-events: none;
+  zoom: var(--ui-zoom);
+}
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: auto;
+}
+.topbar .text-button {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--r-control);
+  transition: background-color var(--fast);
+}
+.topbar .text-button:not([aria-disabled="true"]) {
+  &:hover {
+    background: rgb(255 255 255 / 65%);
+    text-decoration: none;
+  }
+  &:active {
+    background: rgb(255 255 255 / 90%);
+  }
+}
+.topbar :is(.streamer-toggle, .sound-toggle)[aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.lobby-footer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: var(--panel);
+  height: 52px;
+  padding: 0 var(--pad);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  zoom: var(--ui-zoom);
+}
+.lobby-shell[data-view="home"] .lobby-footer {
+  justify-content: space-between;
+  gap: 12px;
+}
+@media (max-width: 1400px) {
+  .lobby-shell[data-view="home"] .lobby-footer .version-trigger .icon {
+    display: none;
+  }
+}
+.lobby-footer a {
+  text-decoration: none;
+}
+.lobby-footer a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.lobby-credit {
+  display: contents;
+}
+/* In a room its state opens the line and the credits close it. */
+.lobby-shell[data-view="lobby"] .lobby-footer {
+  justify-content: flex-end;
+}
+.lobby-connection {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 0 0 var(--pad);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  zoom: var(--ui-zoom);
+}
+
+@media (max-width: 900px) {
+  .topbar {
+    position: relative;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    height: auto;
+    min-height: 64px;
+    padding: 8px 12px 8px var(--pad);
+  }
+  .topbar .text-button {
+    padding: 0 10px;
+  }
+  .topbar :is(.text-button) > span {
+    display: none;
+  }
+  .topbar .text-button:not([aria-disabled="true"]):hover {
+    background: var(--surface-2);
+  }
+  .lobby-footer,
+  .lobby-shell[data-view="lobby"] .lobby-footer {
+    position: static;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px 20px;
+    width: auto;
+    height: auto;
+    padding-block: 16px;
+  }
+  .lobby-connection {
+    position: static;
+  }
+}

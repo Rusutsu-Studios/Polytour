@@ -121,7 +121,7 @@ export default function Changelog() {
               </div>
               <button
                 type="button"
-                className="changelog-close"
+                className="icon-button changelog-close"
                 aria-label={t("Fermer les nouveautés", "Close changelog")}
                 onClick={() => setOpen(false)}
               >

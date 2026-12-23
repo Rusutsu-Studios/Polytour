@@ -160,7 +160,11 @@ export default function PurchaseNotice({
             </div>
           </div>
         </motion.div>
-        <button type="button" className="notice-continue" onClick={onDone}>
+        <button
+          type="button"
+          className="button secondary notice-continue"
+          onClick={onDone}
+        >
           {t("Continuer", "Continue")} <span aria-hidden="true">↗</span>
         </button>
       </motion.div>

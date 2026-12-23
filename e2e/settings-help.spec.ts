@@ -42,7 +42,7 @@ for (const locale of ["fr", "en"] as const) {
       locale === "fr"
         ? {
             cash: "Capital de départ",
-            defaults: "Niveau par défaut",
+            defaults: "Niveau des bots",
             easy: "Facile",
             medium: "Moyen",
             hard: "Difficile",
@@ -216,7 +216,7 @@ test("help stays under the pointer after its page scrolled, and leaves with its 
   await page.locator(".settings-trigger").click();
   const panel = page.locator(".settings-panel:not([hidden])");
   const hard = panel
-    .getByRole("group", { name: "Niveau par défaut", exact: true })
+    .getByRole("group", { name: "Niveau des bots", exact: true })
     .getByRole("radio", { name: "Difficile", exact: true })
     .locator("..");
   const popup = page.locator("#disabled-action-hint");

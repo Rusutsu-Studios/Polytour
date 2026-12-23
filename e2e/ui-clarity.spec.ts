@@ -698,7 +698,7 @@ for (const size of [
   { width: 1440, height: 900 },
   { width: 1920, height: 1080 },
 ]) {
-  test(`optional game log stays above the lower-left player at ${size.width}×${size.height}`, async ({
+  test(`optional game log stays below the players and beside the tools at ${size.width}×${size.height}`, async ({
     page,
   }) => {
     await page.setViewportSize(size);
@@ -743,16 +743,19 @@ for (const size of [
     await expect(rows.first()).toHaveText("La banque verse 45 k à Camille");
     await expect(rows.last()).toHaveText("La banque verse 6 k à Camille");
     const box = await journal.boundingBox();
-    const player = await page
-      .locator('.player-card[data-seat="0"]')
-      .boundingBox();
+    const tools = await page.locator(".game-tools").boundingBox();
+    const cards = await page
+      .locator(".player-card")
+      .evaluateAll((elements) =>
+        elements.map((element) => element.getBoundingClientRect().bottom),
+      );
     expect(box).not.toBeNull();
-    expect(player).not.toBeNull();
-    expect(box?.x).toBeGreaterThanOrEqual(0);
-    expect(box?.y).toBeGreaterThanOrEqual(0);
-    expect(Math.abs((box?.x ?? 0) - (player?.x ?? 0))).toBeLessThan(3);
+    expect(tools).not.toBeNull();
+    expect(cards).toHaveLength(2);
+    expect(box?.x).toBeGreaterThan((tools?.x ?? 0) + (tools?.width ?? 0));
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThan(size.width / 2);
-    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(player?.y ?? 0);
+    expect(box?.y).toBeGreaterThan(Math.max(...cards));
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(size.height);
     expect(box?.height).toBeLessThan(size.height / 2);
     await rows.last().scrollIntoViewIfNeeded();
     await expect(rows.last()).toBeInViewport();

@@ -63,11 +63,7 @@ export default function DisabledHints() {
         target instanceof Element
           ? target.closest<HTMLElement>("[data-help-title][data-help-message]")
           : null;
-      if (
-        help &&
-        !help.matches("[aria-disabled='true'], :disabled") &&
-        help.dataset.helpMessage
-      ) {
+      if (help && !help.matches("[aria-disabled='true'], :disabled")) {
         // Wrapper hints describe the actual input when it is hovered or focused.
         const input =
           target instanceof Element
@@ -77,7 +73,7 @@ export default function DisabledHints() {
           control: input && help.contains(input) ? input : help,
           kind: "help",
           title: help.dataset.helpTitle ?? "",
-          message: help.dataset.helpMessage,
+          message: help.dataset.helpMessage ?? "",
         };
       }
       const control =
@@ -108,10 +104,12 @@ export default function DisabledHints() {
         hide();
         anchor = hint.control;
         previousDescription = anchor.getAttribute("aria-describedby");
-        anchor.setAttribute(
-          "aria-describedby",
-          `${previousDescription ?? ""} disabled-action-hint`.trim(),
-        );
+        // A hint that only repeats the button's name has nothing to describe.
+        if (hint.message)
+          anchor.setAttribute(
+            "aria-describedby",
+            `${previousDescription ?? ""} disabled-action-hint`.trim(),
+          );
       }
       element.dataset.hintKind = hint.kind;
       if (hint.kind === "help" && pinnable(anchor))
@@ -134,8 +132,23 @@ export default function DisabledHints() {
       // Dialogs grow on large screens and scale the lengths set inside them,
       // while the measured boxes are already in screen pixels.
       const zoom = element.currentCSSZoom ?? 1;
-      element.style.left = `${Math.max(12, Math.min(window.innerWidth - bounds.width - 12, rect.left + (rect.width - bounds.width) / 2)) / zoom}px`;
-      element.style.top = `${Math.max(12, rect.top >= bounds.height + 20 ? rect.top - bounds.height - 10 : Math.min(window.innerHeight - bounds.height - 12, rect.bottom + 10)) / zoom}px`;
+      // The tool rail explains itself towards the board, everything else
+      // above or below the control.
+      const beside =
+        anchor.closest<HTMLElement>("[data-help-side]")?.dataset.helpSide ===
+        "right";
+      const left = beside
+        ? rect.right + 12
+        : rect.left + (rect.width - bounds.width) / 2;
+      const top = beside
+        ? rect.top + (rect.height - bounds.height) / 2
+        : rect.top >= bounds.height + 20
+          ? rect.top - bounds.height - 8
+          : rect.bottom + 8;
+      const clamp = (value: number, room: number) =>
+        Math.max(12, Math.min(room - 12, value)) / zoom;
+      element.style.left = `${clamp(left, window.innerWidth - bounds.width)}px`;
+      element.style.top = `${clamp(top, window.innerHeight - bounds.height)}px`;
     };
     const pointer = (event: PointerEvent) => {
       // Closing a popup can reveal another setting without pointer movement.
@@ -173,7 +186,9 @@ export default function DisabledHints() {
         return;
       dismissedHelp = null;
       const hint = hintFor(event.target);
-      if (hint) show(hint);
+      // Focus returned by a closing panel must not pop a mere name.
+      if (hint && (hint.message || hint.control.matches(":focus-visible")))
+        show(hint);
       else hide();
     };
     const leave = (event: FocusEvent | PointerEvent) => {
@@ -242,8 +257,11 @@ export default function DisabledHints() {
     };
     const dismissHint = (event: KeyboardEvent) => {
       if (event.key === "Escape" && element.matches(":popover-open")) {
-        event.preventDefault();
-        event.stopPropagation();
+        // A name is no obstacle: Escape still reaches what it was meant for.
+        if (element.querySelector("p")?.textContent) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
         dismissedHelp =
           anchor?.closest<HTMLElement>(
             "[data-help-title][data-help-message]",

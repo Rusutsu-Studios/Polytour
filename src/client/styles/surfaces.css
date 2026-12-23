@@ -1,0 +1,52 @@
+/* What floats over the board, and the water under it. */
+
+/* A sounding chart: shoals and depth contours ring the board. */
+.water {
+  background: var(--water) url("./water.svg") center / cover no-repeat;
+}
+
+.surface {
+  border: 1px solid var(--line);
+  border-radius: var(--r-panel);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+/* The side sheet: a fixed header, one scrolling body, an optional footer. */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 12px;
+  min-height: 60px;
+  padding: 12px 12px 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-header h2 {
+  font-size: var(--title-sm);
+}
+.sheet-header h2:focus {
+  outline: none;
+}
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 20px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sheet-footer {
+  display: flex;
+  gap: 8px;
+  flex: none;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+}

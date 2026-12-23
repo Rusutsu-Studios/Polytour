@@ -1129,11 +1129,16 @@ export default function DecisionPanel({
             `${shownName ?? t("Votre adversaire", "Your opponent")} joue`,
             `${shownName ?? t("Votre adversaire", "Your opponent")} is playing`,
           );
-  // Someone else's turn, or an animation in progress: the board and the active
-  // HUD already show it, so the bottom of the screen stays empty.
+  // Someone else's turn is named where your own button will be. Your own
+  // animations need no words: the board shows them.
   if (!modalOpen && !rngBusy && !(ownTurn && !busy))
     return (
-      <p className="sr-only" role="status">
+      <p
+        className={
+          viewer !== null && shownSeat === viewer ? "sr-only" : "turn-note"
+        }
+        role="status"
+      >
         {statusTitle}
       </p>
     );
@@ -1210,9 +1215,7 @@ export default function DecisionPanel({
                   onClick={() => act(action)}
                 >
                   <Icon name="dice" size={24} />
-                  {action.type === "Roll"
-                    ? t("Lancer", "Roll")
-                    : actionLabel(action, state)}
+                  {actionLabel(action, state)}
                 </ActionButton>
               ))
             )}

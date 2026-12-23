@@ -1,0 +1,294 @@
+/* The player line: one bar, one row, every balance. The cell of whoever
+   decides opens up, says so in words and drains its time along the base. */
+.player-roster {
+  --cell: 60px;
+  position: absolute;
+  top: 12px;
+  right: 0;
+  left: 0;
+  z-index: var(--z-hud);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: fit-content;
+  max-width: calc(100vw / var(--ui-zoom) - 2 * 106px);
+  margin-inline: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-full);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  zoom: var(--ui-zoom);
+}
+.player-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* Shrinks down to its balance and cards, never into the next cell. */
+  flex: 0 1 auto;
+  height: var(--cell);
+  padding: 0 18px 0 7px;
+  border-radius: var(--r-full);
+  transition: background-color var(--base);
+}
+.player-card.active {
+  background: color-mix(in srgb, var(--player-color) 10%, #fff);
+}
+.player-card .player-avatar {
+  --avatar: 46px;
+}
+/* Short of room the name gives way; the words of the turn never do. */
+.player-card-body {
+  display: grid;
+  gap: 1px;
+}
+.player-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  line-height: 1.3;
+}
+.player-name-row strong {
+  /* One clamped line instead of nowrap: its minimum width stays small. */
+  display: -webkit-box;
+  overflow: hidden;
+  min-width: 2.5em;
+  max-width: 11em;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  word-break: break-all;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+.player-name-row > span {
+  flex: none;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.player-figures {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.player-cash {
+  flex: none;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The last change opens beside the balance, then folds away. */
+.cash-change {
+  display: grid;
+  grid-template-columns: 0fr;
+  margin-left: -8px;
+  opacity: 0;
+  color: var(--loss);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition:
+    grid-template-columns var(--slow) var(--ease),
+    margin var(--slow) var(--ease),
+    opacity var(--base);
+}
+.cash-change[data-gain="true"] {
+  color: var(--gain);
+}
+.cash-change > span {
+  min-width: 0;
+  overflow: hidden;
+}
+.cash-change[data-shown="true"] {
+  grid-template-columns: 1fr;
+  margin-left: 0;
+  opacity: 1;
+}
+
+.player-status {
+  display: grid;
+  grid-template-columns: 0fr;
+  flex: none;
+  margin-left: -10px;
+  opacity: 0;
+  color: color-mix(in srgb, var(--player-color) 88%, #000);
+  font-size: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    grid-template-columns var(--slow) var(--ease),
+    margin var(--slow) var(--ease),
+    opacity var(--base);
+}
+.player-status > span {
+  min-width: 0;
+  overflow: hidden;
+}
+.player-card.active .player-status {
+  grid-template-columns: 1fr;
+  margin-left: 6px;
+  opacity: 1;
+  animation: keep-words 0s var(--slow) forwards;
+}
+/* Once open, the words hold their width whatever the length of the names. */
+@keyframes keep-words {
+  to {
+    min-width: max-content;
+  }
+}
+
+/* Time left, along the base of the cell. */
+.player-timer {
+  position: absolute;
+  right: 26px;
+  bottom: 4px;
+  left: 63px;
+  height: 3px;
+  border-radius: 3px;
+  overflow: hidden;
+  opacity: 0;
+  background: color-mix(in srgb, var(--player-color) 22%, #fff);
+  transition: opacity var(--base);
+}
+.player-card.active .player-timer {
+  opacity: 1;
+}
+.player-timer-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--player-color);
+  transform-origin: left center;
+  animation: timer-drain var(--timer-window) linear var(--timer-delay) both;
+}
+@keyframes timer-drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+/* An essential deadline keeps real time when decorative motion is reduced. */
+:root[data-reduced-motion="true"] .player-timer-fill {
+  animation: timer-drain var(--timer-window) linear var(--timer-delay) both;
+}
+
+.player-card.bankrupt {
+  .player-avatar {
+    filter: grayscale(1);
+    opacity: 0.55;
+  }
+  .player-name-row strong,
+  .player-cash {
+    color: #69747d;
+  }
+  .player-name-row strong {
+    text-decoration: line-through;
+  }
+}
+
+/* A line with more people keeps every balance and drops the small talk. */
+.player-roster:is(
+  [data-players="5"],
+  [data-players="6"],
+  [data-players="7"],
+  [data-players="8"]
+) {
+  .player-name-row > span,
+  .player-card:not(.active) .player-status,
+  .player-held-cards {
+    display: none;
+  }
+  .player-avatar {
+    --avatar: 36px;
+  }
+  .player-cash {
+    font-size: 18px;
+  }
+}
+
+@media (min-width: 1700px) {
+  .player-roster {
+    --cell: 66px;
+    top: 16px;
+  }
+  .player-card {
+    gap: 12px;
+    padding-right: 22px;
+  }
+  .player-card .player-avatar {
+    --avatar: 50px;
+  }
+  .player-name-row strong {
+    font-size: 15px;
+  }
+  .player-cash {
+    font-size: 24px;
+  }
+  .player-timer {
+    left: 69px;
+  }
+}
+@media (max-height: 780px) and (min-width: 901px) {
+  .player-roster {
+    --cell: 54px;
+    top: 10px;
+  }
+  .player-card {
+    padding-right: 14px;
+  }
+  .player-card .player-avatar {
+    --avatar: 42px;
+  }
+  .player-timer {
+    left: 59px;
+    bottom: 2px;
+  }
+}
+@media (max-width: 1400px) and (min-width: 901px) {
+  .player-card {
+    gap: 8px;
+    padding: 0 11px 0 6px;
+  }
+  .player-timer {
+    left: 56px;
+  }
+}
+/* Below a desktop width the line folds into two rows of plain cells. */
+@media (max-width: 1100px) {
+  .player-roster {
+    max-width: calc(100vw - 2 * 100px);
+  }
+  .player-card.active .player-status {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .player-roster {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    top: 44px;
+    width: calc(100vw - 24px);
+    max-width: none;
+    border-radius: 24px;
+  }
+  .player-card {
+    --cell: 48px;
+    padding-right: 10px;
+    border-radius: 20px;
+  }
+  .player-card .player-avatar {
+    --avatar: 34px;
+  }
+  .player-cash {
+    font-size: 17px;
+  }
+  .player-timer {
+    left: 50px;
+    bottom: 1px;
+  }
+}
