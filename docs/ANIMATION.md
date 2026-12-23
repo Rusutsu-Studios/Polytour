@@ -250,7 +250,7 @@ only while that kind stands on the board.
   podium, with a mood (calm, joy, sad, shock, asleep, dizzy): change a hat in both
   places.
 - **Waiting pawns:** `Pawn.tsx` draws the player in turn solid. The others are the
-  same figure at half strength, evenly from the hat to the base and with no line around
+  same figure at 40% strength, evenly from the hat to the base and with no line around
   it: a solid base under a faint body looked like two objects. Every price behind a pawn
   stays readable. A waiting pawn takes two passes, its depth alone and then its colours,
   which keeps the parts inside the figure out of sight. All that is solid about the

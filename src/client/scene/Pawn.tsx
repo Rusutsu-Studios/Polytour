@@ -29,7 +29,7 @@ const NAME_GAP = 0.3;
 /** Radius of the gold disc under the pawn in turn, before scaling. */
 const DISC = 0.28;
 /** Strength of a waiting pawn: enough to know it, and the price reads through. */
-const SEE_THROUGH = 0.5;
+const SEE_THROUGH = 0.4;
 /**
  * Drawing order of the pawns. First the shape of every waiting figure, without
  * colour; then all that is solid, cut out where a waiting figure stands before
