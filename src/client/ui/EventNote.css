@@ -83,16 +83,6 @@
 .event-note[data-moment="tax"] .event-note-art {
   font-size: 3.3px;
 }
-.event-note-art > .city-art {
-  width: 104px;
-  height: auto;
-}
-.event-note-art > .price-tag {
-  position: absolute;
-  bottom: -2px;
-  left: 14px;
-  font-size: 17px;
-}
 .event-note-copy {
   position: relative;
   display: grid;

@@ -263,8 +263,7 @@
 /* The price hangs across the line between the picture and the words. */
 .choice-card .price-tag {
   --tag: var(--yellow);
-  --hole-fill: var(--surface);
-  --hole: 8px;
+  --coin: 11px;
   grid-row: 2;
   align-self: center;
   margin-top: -12px;
@@ -277,7 +276,6 @@
 }
 .choice-card[aria-pressed="true"] .price-tag {
   --tag: var(--surface);
-  --hole-fill: var(--yellow);
 }
 .construction-name,
 .choice-label {
@@ -339,8 +337,8 @@
   height: auto;
 }
 .decision-popup[data-layout="wide"] .choice-art > svg {
-  width: 122px;
-  margin: -14px 0 -2px;
+  width: 114px;
+  margin: -12px 0 0;
 }
 .decision-popup[data-layout="wide"] .choice-card .price-tag {
   grid-row: 2;

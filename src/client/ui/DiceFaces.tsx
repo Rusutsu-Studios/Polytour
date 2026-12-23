@@ -25,8 +25,16 @@ export default function DiceFaces({
           aria-hidden="true"
           focusable="false"
         >
-          <rect x="4" y="4" width="92" height="92" rx="24" />
-          <path d={PIPS[value]} />
+          <rect
+            className="die-side"
+            x="4"
+            y="9"
+            width="92"
+            height="92"
+            rx="24"
+          />
+          <rect x="4" y="0" width="92" height="92" rx="24" />
+          <path transform="translate(0 -4)" d={PIPS[value]} />
         </svg>
       ))}
     </span>

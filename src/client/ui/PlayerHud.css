@@ -269,7 +269,6 @@
    ones, where the sky is empty. */
 .money-tag {
   --tag: var(--red-text);
-  --hole-fill: var(--red-text-lip);
   position: absolute;
   z-index: 3;
   left: 118px;
@@ -279,7 +278,6 @@
 }
 .money-tag[data-gain="true"] {
   --tag: var(--mint-text);
-  --hole-fill: var(--mint-text-lip);
 }
 .player-card[data-corner$="right"] .money-tag {
   right: 118px;

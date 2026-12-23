@@ -16,7 +16,10 @@
 }
 .dice-faces rect {
   fill: #ffffff;
-  stroke-width: 5;
+  stroke: none;
+}
+.dice-faces .die-side {
+  fill: #c9b8f5;
 }
 .dice-faces path {
   fill: none;
