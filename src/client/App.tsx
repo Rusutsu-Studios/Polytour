@@ -1553,17 +1553,24 @@ function MatchView({
     if (pickTargets) choosePick(tile);
     else inspectTile(tile);
   }
-  useEffect(() => {
-    setSaleSelection((previous) =>
-      previous &&
-      (previous.gameId !== authoritative.gameId ||
-        previous.pending !== salePending ||
-        room.connection !== "online" ||
-        busy)
-        ? null
-        : previous,
+  // A pause that ends reopens the same sale, only with a later deadline.
+  const saleResumed =
+    salePending !== null &&
+    history.some(
+      (event) => event.type === "GameResumed" && event.pending === salePending,
     );
-  }, [authoritative.gameId, salePending, room.connection, busy]);
+  // Other events, such as a pause vote, leave the seller's choice alone.
+  useEffect(() => {
+    setSaleSelection((previous) => {
+      if (
+        previous?.gameId !== authoritative.gameId ||
+        room.connection !== "online"
+      )
+        return null;
+      if (previous.pending === salePending) return previous;
+      return saleResumed ? { ...previous, pending: salePending } : null;
+    });
+  }, [authoritative.gameId, salePending, saleResumed, room.connection]);
   useEffect(() => {
     setPick((previous) =>
       previous &&

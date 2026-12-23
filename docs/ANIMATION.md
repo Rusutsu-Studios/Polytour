@@ -135,7 +135,8 @@ flowchart LR
   No property is selected automatically, and one separate confirmation sells the
   selection, whose properties then leave the board one after the other.
   Matches whose sale closes with the debt keep one choice at a time.
-  A new decision, reconnect snapshot or lost connection clears the selection.
+  A new decision, reconnect snapshot or lost connection clears the selection;
+  a pause, its vote or another player's change of control does not.
 
 ## Signature moments
 
