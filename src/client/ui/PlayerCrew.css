@@ -1,16 +1,20 @@
-/* `--crew-height` is what shows of a figurine at rest. Its bust goes on
-   below the edge, which alone cuts it: a hat may rise as far as it likes. */
+/* `--crew-height` is what shows of a figurine at rest. Its bust goes on behind
+   the edge, whose outline stays whole in front of it. Only `overflow` cuts on
+   whole pixels, like the outline itself: the cut never moves while they do. The
+   room above is for the hats. */
 .player-crew {
   position: absolute;
   left: 22px;
   right: 22px;
-  bottom: 100%;
+  bottom: calc(100% + var(--line-w));
+  box-sizing: content-box;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   gap: 2%;
   height: var(--crew-height, 74px);
-  clip-path: inset(-100vh -100vw 0);
+  padding-top: var(--crew-height, 74px);
+  overflow-y: clip;
   pointer-events: none;
 }
 .player-crew > span {

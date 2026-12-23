@@ -129,10 +129,14 @@ flowchart LR
   behind the server plays at 2.5×; beyond 40 queued events, or when the tab was
   hidden, it snaps straight to `serverState`.
 - **Tab hidden:** `document.visibilitychange` → snap on return, don't queue minutes of animation.
-- **Confirmed pause:** the Director cancels unfinished choreography and snaps to
-  the authoritative state immediately. Decorative town motion and the decision
-  bars stop; settings remain interactive. On resume, clocks use the engine's
-  shifted deadlines. The multiplayer vote itself leaves normal playback running.
+- **Confirmed pause:** the Director stops what is playing, stands on the state it
+  started from and keeps it at the head of the queue with all that follows. On
+  resume it plays again from its beginning at the normal rate, so nobody comes back
+  to a roll that was already over behind the menu; switching tabs meanwhile loses
+  nothing either. With nothing playing, the paused state shows at once. Decorative
+  town motion and the decision bars stop; settings remain interactive. On resume,
+  clocks use the engine's shifted deadlines. The multiplayer vote itself leaves
+  normal playback running.
 - **Decision UI** appears only when the Director has drained the events that led to
   the decision - so the purchase panel never appears before the pawn lands.
   Identify the actual `pending.seat`, including off-turn forced payments, and
@@ -252,14 +256,15 @@ only while that kind stands on the board.
 - **Waiting pawns:** `Pawn.tsx` draws the player in turn solid. The others are the
   same figure, evenly see-through from the hat to the base and with no line around it:
   a solid base under a faint body looked like two objects. A waiting pawn is mostly
-  there (65%) where it hides nothing, and fainter (45%) before a printed name or amount,
-  which `hidesPrint` tells for its place and for the way the board is turned.
+  there (65%) where it hides nothing, and fainter (32%) before a printed name or amount or
+  the name of a corner, which `pawn-cover.ts` tells for its place and for the way the
+  board is turned and tilted.
   It takes two passes, its depth alone and then its colours, which keeps the parts
   inside the figure out of sight. All that is solid about the pawns (the figure in turn,
   the gold disc) is drawn between them, so a waiting pawn cuts out what stands behind
   it: only the board shows through, and the colours of two players never mix. The
   look follows `viewState`, so it changes when the Director passes the turn, never
-  before. Once the match is over everyone is solid but the pawns that hide a print.
+  before. Once the match is over the winner is the solid one.
 - **Places on a space:** `pawnSpot` gives each seat one fixed place on the pavement
   of every lot, so an arriving pawn never pushes another aside. On screen a figure
   rises toward the upper left of its lot by about its own height, so the places lie
@@ -267,7 +272,8 @@ only while that kind stands on the board.
   its own space, or the pawn would seem to stand on the next one. At a table of up
   to four, three seats share the front row, before the price; the fourth stands
   behind them, over the middle of it. Four pawns on one lot all stay in view; eight
-  leave some with little more than a hat. `board-layout.test.ts` holds these rules.
+  leave some with little more than a hat. `board-layout.test.ts` and
+  `pawn-cover.test.ts` hold these rules.
 - **Limits:** `models.test.ts` keeps each model on its plot and under the height that
   the framing and the town's visibility tests assume, and bounds triangle counts.
   Small details use few segments: software rendering pays for every triangle.

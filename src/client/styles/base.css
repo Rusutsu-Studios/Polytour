@@ -282,7 +282,7 @@ a {
   :is(
     .choice-card[aria-pressed="true"],
     .sale-tile-quote[aria-pressed="true"],
-    .flat-board button[aria-pressed="true"],
+    .flat-board button:is([aria-pressed="true"], [data-won="true"]),
     .text-button[aria-pressed="true"],
     .game-tool-button:is([aria-expanded="true"], [aria-pressed="true"])
   ) {

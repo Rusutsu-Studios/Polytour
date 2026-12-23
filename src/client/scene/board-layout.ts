@@ -188,6 +188,22 @@ export function priceBandZ(index: number) {
   return -screenTop(index) * (LOT_DEPTH / 2 - PAWN_BAND - PRICE_BAND / 2);
 }
 
+/** Tile-local z of the middle of a city's printed name. */
+export function nameLineZ(index: number) {
+  return screenTop(index) * 0.203;
+}
+
+/**
+ * The upright names of the three corners with a landmark: their size, how far
+ * over the corner they are fixed, and how far below its middle they then stand
+ * on screen, however the board is turned: clear of the rents beside them.
+ */
+export const CORNER_NAME = {
+  size: [1.55, 0.36],
+  lift: 0.12,
+  drop: { 8: 0.34, 16: 0.44, 24: 0.34 } as Readonly<Record<number, number>>,
+} as const;
+
 /** Tile-local z of the center of the pavement where the pawns stand. */
 export function pawnBandZ(index: number) {
   return -screenTop(index) * (LOT_DEPTH / 2 - PAWN_BAND / 2);
@@ -362,60 +378,6 @@ export function namedAbove(
     // Towards the camera, and close enough to its middle to be covered.
     return ox + oz - (x + z) > 0.2 && Math.abs(ox - oz - (x - z)) < 0.6;
   });
-}
-
-/** Room on a lot taken by its amount, or by the name of a Surprise space. */
-const AMOUNT: Vec2 = [0.42, 0.15];
-/** Room taken by the name of a city, and its middle, up from the lot's own. */
-const NAME: Vec2 = [0.4, 0.05];
-const NAME_Z = 0.253;
-/** Heights and half width of the body of a figurine, before scaling. */
-const BODY = { from: 0.1, to: 0.8, half: 0.13, steps: 8 } as const;
-/** The edge of a hat over one digit does not count: this share of the body does. */
-const HIDING = 0.2;
-
-/**
- * Whether a pawn stands before a printed name or amount, as the camera sees it once
- * the board is turned by `yaw`. The camera looks down the diagonal, so a point
- * of the pawn covers the ground as far behind it as it stands high.
- */
-export function hidesPrint(
-  seat: Seat,
-  index: number,
-  crowded = false,
-  yaw = 0,
-): boolean {
-  const [x, z] = pawnSpot(seat, index, crowded);
-  const scale = pawnScale(crowded);
-  const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
-  const onBoard = (right: number, down: number): Vec2 => [
-    x + right * cos - down * sin,
-    z + right * sin + down * cos,
-  ];
-  const lots = [index - 1, index, index + 1]
-    .map((near) => (near + 32) % 32)
-    .filter((near) => !isCorner(near));
-  let hidden = 0;
-  for (let step = 0; step <= BODY.steps; step++) {
-    const high = BODY.from + ((BODY.to - BODY.from) * step) / BODY.steps;
-    for (const across of [-1, 0, 1]) {
-      const aside = (across * BODY.half) / Math.SQRT2;
-      const point = onBoard((aside - high) * scale, (-aside - high) * scale);
-      hidden += Number(lots.some((lot) => isPrinted(lot, point)));
-    }
-  }
-  return hidden / (3 * (BODY.steps + 1)) > HIDING;
-}
-
-/** Whether a point of the board lies on the name or the amount of a lot. */
-function isPrinted(lot: number, [x, z]: Vec2) {
-  const [middleX, middleZ] = tileCenter(lot);
-  const { along, inward } = SIDES[tileSide(lot)];
-  const across = Math.abs((x - middleX) * along[0] + (z - middleZ) * along[1]);
-  const deep = (x - middleX) * inward[0] + (z - middleZ) * inward[1];
-  const on = ([width, height]: Vec2, middle: number) =>
-    across < width && Math.abs(deep - middle) < height;
-  return on(AMOUNT, priceBandZ(lot)) || on(NAME, screenTop(lot) * NAME_Z);
 }
 
 /**

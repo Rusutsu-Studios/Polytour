@@ -28,11 +28,8 @@ const playing = (state: Partial<PublicState>): PublicState => ({
   pending: { kind: "roll", seat: 2, deadline: 1_000 },
   ...state,
 });
-const solid = (
-  state: PublicState | null,
-  preview?: boolean,
-  hiding?: boolean,
-): Seat[] => SEATS.filter((seat) => isSolid(state, seat, preview, hiding));
+const solid = (state: PublicState | null, preview?: boolean): Seat[] =>
+  SEATS.filter((seat) => isSolid(state, seat, preview));
 
 describe("the look of a pawn", () => {
   it("draws only the player in turn solid", () => {
@@ -47,15 +44,15 @@ describe("the look of a pawn", () => {
     ).toEqual([2, 6]);
   });
 
-  it("draws everyone solid in previews, without a match and at its end", () => {
+  it("draws everyone solid in previews and without a match", () => {
     expect(solid(null)).toEqual(SEATS);
     expect(solid(playing({}), true)).toEqual(SEATS);
-    expect(solid(playing({ status: "finished" }))).toEqual(SEATS);
   });
 
-  it("lets the prices of a finished board be read, never at the cost of the turn", () => {
-    expect(solid(playing({ status: "finished" }), false, true)).toEqual([]);
-    expect(solid(playing({}), false, true)).toEqual([2]);
-    expect(solid(playing({}), true, true)).toEqual(SEATS);
+  it("draws only the winner solid on a finished board", () => {
+    const result = { winner: 5, kind: "last-standing", standings: [] } as const;
+    expect(
+      solid(playing({ status: "finished", pending: null, result })),
+    ).toEqual([5]);
   });
 });

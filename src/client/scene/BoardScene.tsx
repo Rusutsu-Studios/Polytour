@@ -78,7 +78,6 @@ import {
   CAMERA_OFFSET,
   faceRotation,
   facingPlayer,
-  hidesPrint,
   isCorner,
   isCrowded,
   LAWN_TOP,
@@ -133,6 +132,7 @@ import { LOT_MODELS, lotModels, parasolGeometry } from "./models.js";
 import { outlineGeometry } from "./outline.js";
 import { type NamePlace, Pawn, pawnPosition } from "./Pawn.js";
 import PickPin from "./PickPin.js";
+import { hidesPrint } from "./pawn-cover.js";
 import { isSolid } from "./pawn-look.js";
 import {
   onSurprisePictures,
@@ -754,7 +754,6 @@ function PickHighlights({
   color,
   watched = false,
   tagged = false,
-  wide = false,
   lowGraphics = false,
 }: {
   state: PublicState | null;
@@ -765,8 +764,6 @@ function PickHighlights({
   watched?: boolean;
   /** No pins: a shop tag on each lot tells which ones are chosen, or all are. */
   tagged?: boolean;
-  /** Thicker frames, for spaces shown without anything to choose. */
-  wide?: boolean;
   lowGraphics?: boolean;
 }) {
   const { reducedMotion } = useDirector();
@@ -775,7 +772,7 @@ function PickHighlights({
   const frames = useRef<THREE.InstancedMesh>(null);
   const fills = useRef<THREE.InstancedMesh>(null);
   const transform = useMemo(() => new THREE.Object3D(), []);
-  const frame = useMemo(() => unitFrameGeometry(wide ? 0.455 : 0.47), [wide]);
+  const frame = useMemo(() => unitFrameGeometry(0.47), []);
   const fillMaterial = useMemo(
     () =>
       new THREE.MeshBasicMaterial({
@@ -2432,7 +2429,6 @@ function SceneContent(props: BoardProps) {
               targets={props.won}
               picked={props.won}
               tagged
-              wide
               color={PLAYER_COLORS[state?.result?.winner ?? 0]}
               lowGraphics={lowGraphics}
             />
@@ -2470,30 +2466,27 @@ function SceneContent(props: BoardProps) {
           lowGraphics={lowGraphics}
           potato={potato}
         />
-        {seated.map((seat) => {
-          const hiding = hidesPrint(seat, positionOf(seat), crowded, yaw);
-          return (
-            <Pawn
-              key={seat}
-              seat={seat}
-              pawn={props.pawns?.[seat] ?? DEFAULT_PAWNS[seat]}
-              own={
-                !preview &&
-                props.seatsHere?.length === 1 &&
-                props.seatsHere[0] === seat
-              }
-              signed={seat !== marked && !(selling && seat === props.saleSeat)}
-              namePlace={namePlaceOf(seat)}
-              crowded={crowded}
-              solid={starterHidden || isSolid(state, seat, preview, hiding)}
-              hiding={hiding}
-              active={seat === playing?.seat}
-              groupRef={(group) => {
-                pawns.current[seat] = group;
-              }}
-            />
-          );
-        })}
+        {seated.map((seat) => (
+          <Pawn
+            key={seat}
+            seat={seat}
+            pawn={props.pawns?.[seat] ?? DEFAULT_PAWNS[seat]}
+            own={
+              !preview &&
+              props.seatsHere?.length === 1 &&
+              props.seatsHere[0] === seat
+            }
+            signed={seat !== marked && !(selling && seat === props.saleSeat)}
+            namePlace={namePlaceOf(seat)}
+            crowded={crowded}
+            solid={starterHidden || isSolid(state, seat, preview)}
+            hiding={hidesPrint(seat, positionOf(seat), crowded, yaw, pitch)}
+            active={seat === playing?.seat}
+            groupRef={(group) => {
+              pawns.current[seat] = group;
+            }}
+          />
+        ))}
         <group name="dice" rotation={[0, -yaw, 0]}>
           {DIE_REST.map((position, index) => (
             <Die

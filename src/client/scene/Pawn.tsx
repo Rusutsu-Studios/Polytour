@@ -30,7 +30,7 @@ const NAME_GAP = 0.3;
 const DISC = 0.28;
 /** Strength of a waiting pawn, and of one that stands before a name or a price. */
 const SEE_THROUGH = 0.65;
-const READ_THROUGH = 0.45;
+const READ_THROUGH = 0.32;
 /**
  * Drawing order of the pawns. First the shape of every waiting figure, without
  * colour; then all that is solid, cut out where a waiting figure stands before

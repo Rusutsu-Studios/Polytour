@@ -21,10 +21,10 @@ import {
 import {
   GROUND_Y,
   LOT_TOP,
+  nameLineZ,
   priceBandZ,
   reserveSpot,
   saleQuotePoint,
-  screenTop,
   tilePoint,
 } from "./board-layout.js";
 import { PIXELS_PER_UNIT, RENT_SIZE } from "./board-textures.js";
@@ -35,9 +35,6 @@ import {
 } from "./ChampionshipMarker.js";
 import { PILE } from "./cash-pile.js";
 import { barGeometry, coinGeometry, notesGeometry } from "./models.js";
-
-/** Where `lotTexture` prints the middle of a name, from the middle of a lot. */
-const NAME_LINE = 0.203;
 
 /** Screen pixels of world points at the default zoom, for a settled board. */
 function projector(width: number, height: number, ui = 1, yaw = 0) {
@@ -233,7 +230,7 @@ describe("reading the board at a glance", () => {
               const [x, z] = tilePoint(tile, along, across);
               return { what: `${what} ${tile}`, ...screen.at(x, LOT_TOP, z) };
             };
-            const name = screenTop(tile) * NAME_LINE;
+            const name = nameLineZ(tile);
             const rent = priceBandZ(tile);
             return [
               ...[-0.05, 0, 0.05].map((dz) => mark("name", name + dz)),

@@ -315,7 +315,7 @@ whole above its price.
   any other reason (`ActionButton`, `waiting`).
 - An opponent's turn leaves the bottom of the screen empty.
 
-**The No Outline Rule.** The toys on the board have flat colors in three shades, never a plastic gradient or a shine, and never a line drawn around them: dark lines made the small buildings heavy and the board noisy. This holds for hotels, houses, pawns, corner landmarks and every picture of them in the interface. Pieces stand apart by color, shade and shadow. Waiting pawns alone keep their thin ivory rim, because the board shows through them.
+**The No Outline Rule.** The toys on the board have flat colors in three shades, never a plastic gradient or a shine, and never a line drawn around them: dark lines made the small buildings heavy and the board noisy. This holds for hotels, houses, pawns, corner landmarks and every picture of them in the interface. Pieces stand apart by color, shade and shadow. Waiting pawns have none either: the board shows through them, and more of it where they stand before something to read.
 
 Roofs, palms, flags and pawns retain simple low-poly geometry, drawn in flat shades. Building levels must remain distinguishable; a festival city hangs a garland of vivid pennants between two masts along its plot, which reads well from the board's angle; a championship host adds two searchlights. No multiplier floats over the board: the inspector shows it. Ownership flags carry the player's color.
 

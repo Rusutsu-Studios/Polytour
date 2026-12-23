@@ -10,7 +10,13 @@ import {
 import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS, tileName } from "../ui/board-display.js";
 import { bake, type Part } from "./bake.js";
-import { LOT_TOP, tileCenter, tilePoint, type Vec3 } from "./board-layout.js";
+import {
+  CORNER_NAME,
+  LOT_TOP,
+  tileCenter,
+  tilePoint,
+  type Vec3,
+} from "./board-layout.js";
 import { canvasTexture, labelTexture, mix } from "./board-textures.js";
 import { palmParts, parasolGeometry } from "./models.js";
 import { SHADES } from "./toon.js";
@@ -1282,11 +1288,6 @@ export const LANDMARK_PEAKS: readonly Vec3[] = [
   ),
 ];
 
-// How far below its corner's middle each name stands on screen, however the board
-// is turned: clear of the rents beside the corner.
-const LABEL_DROP: Record<number, number> = { 8: 0.34, 16: 0.44, 24: 0.34 };
-const LABEL_SIZE = [1.55, 0.36] as const;
-
 function CornerLabel({
   corner,
   boardRule,
@@ -1302,12 +1303,12 @@ function CornerLabel({
   );
   useEffect(() => () => texture.dispose(), [texture]);
   const [x, z] = tileCenter(corner);
-  const drop = LABEL_DROP[corner] ?? 0;
+  const { size, lift, drop } = CORNER_NAME;
   return (
     <sprite
-      position={[x, LOT_TOP + 0.12, z]}
-      scale={[...LABEL_SIZE, 1]}
-      center={[0.5, 0.5 + drop / LABEL_SIZE[1]]}
+      position={[x, LOT_TOP + lift, z]}
+      scale={[...size, 1]}
+      center={[0.5, 0.5 + (drop[corner] ?? 0) / size[1]]}
       // Over the board and under the pawns: a name never crosses a face.
       renderOrder={2.2}
     >
