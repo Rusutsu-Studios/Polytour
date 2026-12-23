@@ -1713,6 +1713,30 @@ export function coinGeometry() {
   ]);
 }
 
+/** A cast bar stamped with the coins' star, white so it takes its metal. */
+export function barGeometry() {
+  const star = new THREE.Shape(
+    STAR.map(([x, y]) => new THREE.Vector2(x * 0.045, y * 0.045)),
+  );
+  return bake([
+    {
+      geometry: hipRoof(0.2, 0.1, 0.44, 0.78),
+      color: "#ffffff",
+      fade: "#c8c8c8",
+    },
+    {
+      geometry: new THREE.PlaneGeometry(0.11, 0.28).rotateX(-Math.PI / 2),
+      color: "#d6d6d6",
+      position: [0, 0.102, 0],
+    },
+    {
+      geometry: new THREE.ShapeGeometry(star).rotateX(-Math.PI / 2),
+      color: "#ffffff",
+      position: [0, 0.104, 0],
+    },
+  ]);
+}
+
 // ── Town life ─────────────────────────────────────────────────────────────
 
 /** A little car along +x: the trim takes its paint, the body stays as is. */

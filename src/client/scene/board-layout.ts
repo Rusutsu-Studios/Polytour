@@ -342,6 +342,22 @@ export function reserveAnchor(
   };
 }
 
+/** World position of a reserve-local point: x along the edge, z inward. */
+export function reserveSpot(
+  seat: Seat,
+  seats: readonly Seat[],
+  localX: number,
+  localZ: number,
+  y: number,
+): Vec3 {
+  const { position, rotation } = reserveAnchor(seat, seats);
+  return [
+    position[0] + localX * Math.cos(rotation) + localZ * Math.sin(rotation),
+    y,
+    position[1] - localX * Math.sin(rotation) + localZ * Math.cos(rotation),
+  ];
+}
+
 /** Orthographic screen coordinates (x right, y up) of a world point. */
 export function screenPoint(x: number, y: number, z: number): Vec2 {
   const [cx, cy, cz] = CAMERA_OFFSET;

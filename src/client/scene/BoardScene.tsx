@@ -1,7 +1,6 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
 import {
-  type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -81,6 +80,7 @@ import {
   pawnSpot,
   ROAD_TOP,
   reserveAnchor,
+  reserveSpot,
   screenTop,
   seatFrame,
   startBankPoint,
@@ -99,12 +99,16 @@ import {
   heldCardTexture,
   lawnTexture,
   lotTexture,
-  noteTexture,
   pawnSignTexture,
   roadTexture,
   scoreTexture,
   shieldTexture,
 } from "./board-textures.js";
+import {
+  CashBundles,
+  CashReserves,
+  type CashReservesHandle,
+} from "./CashReserves.js";
 import ChampionshipMarker, {
   BUNTING_HALF,
   ChampionshipCup,
@@ -117,13 +121,10 @@ import { HotelBatch, type HotelBatchHandle } from "./hotels/HotelBatch.js";
 import { Landmarks } from "./Landmarks.js";
 import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
 import {
-  coinGeometry,
   LOT_MODELS,
   lotModels,
-  notesGeometry,
   parasolGeometry,
   pawnGeometry,
-  strapGeometry,
 } from "./models.js";
 import { outlineGeometry } from "./outline.js";
 import { useBoardView } from "./use-board-view.js";
@@ -1223,160 +1224,8 @@ function Pawn({
   );
 }
 
-const CASH_BUNDLES_PER_SEAT = 6;
-const COINS_PER_SEAT = 6;
 const KEEP_CARDS: readonly KeepCard[] = ["Guardian Angel", "Coupon", "Escape"];
 const CASH_TRANSFER_BUNDLES = 3;
-
-function reserveSpot(
-  seat: Seat,
-  seats: readonly Seat[],
-  localX: number,
-  localZ: number,
-  y: number,
-): [number, number, number] {
-  const { position, rotation } = reserveAnchor(seat, seats);
-  return [
-    position[0] + localX * Math.cos(rotation) + localZ * Math.sin(rotation),
-    y,
-    position[1] - localX * Math.sin(rotation) + localZ * Math.cos(rotation),
-  ];
-}
-
-function cashBundleCount(cash: number) {
-  // Visual denomination only; the authoritative amount is shown by the HUD.
-  return Math.min(
-    CASH_BUNDLES_PER_SEAT,
-    Math.ceil(Math.max(0, cash) / 400_000),
-  );
-}
-
-/** Bundles of notes and their straps, instanced in step with each other. */
-function CashBundles({
-  notes,
-  straps,
-  capacity,
-  frustumCulled = true,
-}: {
-  notes: RefObject<THREE.InstancedMesh | null>;
-  straps: RefObject<THREE.InstancedMesh | null>;
-  capacity: number;
-  frustumCulled?: boolean;
-}) {
-  const texture = useDisposable(noteTexture);
-  const bundle = useDisposable(notesGeometry);
-  const strap = useDisposable(strapGeometry);
-  return (
-    <>
-      <instancedMesh
-        ref={notes}
-        args={[bundle, undefined, capacity]}
-        frustumCulled={frustumCulled}
-        castShadow
-        receiveShadow
-      >
-        <meshStandardMaterial map={texture} roughness={0.9} />
-      </instancedMesh>
-      <instancedMesh
-        ref={straps}
-        args={[strap, undefined, capacity]}
-        frustumCulled={frustumCulled}
-      >
-        <meshStandardMaterial vertexColors roughness={0.7} />
-      </instancedMesh>
-    </>
-  );
-}
-
-function CashReserves({ state }: { state: PublicState }) {
-  const notes = useRef<THREE.InstancedMesh>(null);
-  const straps = useRef<THREE.InstancedMesh>(null);
-  const coins = useRef<THREE.InstancedMesh>(null);
-  const transform = useMemo(() => new THREE.Object3D(), []);
-  const color = useMemo(() => new THREE.Color(), []);
-  const coin = useDisposable(coinGeometry);
-  const { invalidate } = useThree();
-  useEffect(() => {
-    const body = notes.current;
-    const strap = straps.current;
-    const gold = coins.current;
-    if (!body || !strap || !gold) return;
-    let count = 0;
-    let coinCount = 0;
-    const seats = state.players.map((player) => player.seat);
-    for (const player of state.players) {
-      if (player.bankrupt || player.cash <= 0) continue;
-      const { rotation } = reserveAnchor(player.seat);
-      // This is a capped physical illustration, never an alternate cash counter.
-      const bundles = cashBundleCount(player.cash);
-      color.set(PLAYER_COLORS[player.seat]);
-      transform.scale.set(1, 1, 1);
-      for (let index = 0; index < bundles; index++) {
-        const column = index % 2;
-        const layer = Math.floor(index / 2);
-        transform.position.set(
-          ...reserveSpot(
-            player.seat,
-            seats,
-            0,
-            (column - 0.5) * 0.56,
-            BOARD_BOTTOM + 0.065 + layer * 0.135,
-          ),
-        );
-        transform.rotation.set(0, rotation + (layer % 2 ? 0.05 : -0.02), 0);
-        transform.updateMatrix();
-        body.setMatrixAt(count, transform.matrix);
-        strap.setMatrixAt(count, transform.matrix);
-        strap.setColorAt(count++, color);
-      }
-      const goldCount = Math.min(
-        COINS_PER_SEAT,
-        Math.ceil(player.cash / 600_000),
-      );
-      for (let index = 0; index < goldCount; index++) {
-        // Coins in a stack never line up exactly.
-        const slip = ((index * 5) % 3) - 1;
-        transform.position.set(
-          ...reserveSpot(
-            player.seat,
-            seats,
-            0.64 + slip * 0.012,
-            -0.15 + Math.floor(index / 3) * 0.27 - slip * 0.01,
-            BOARD_BOTTOM + 0.03 + (index % 3) * 0.045,
-          ),
-        );
-        // The stamped star stands upright for the default camera.
-        transform.rotation.set(0, Math.PI / 4 + slip * 0.25, 0);
-        transform.updateMatrix();
-        gold.setMatrixAt(coinCount++, transform.matrix);
-      }
-    }
-    body.count = strap.count = count;
-    gold.count = coinCount;
-    for (const mesh of [body, strap, gold]) {
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.computeBoundingSphere();
-    }
-    invalidate();
-  }, [state, transform, color, invalidate]);
-  return (
-    <group>
-      <CashBundles
-        notes={notes}
-        straps={straps}
-        capacity={CASH_BUNDLES_PER_SEAT * SEATS.length}
-      />
-      <instancedMesh
-        ref={coins}
-        args={[coin, undefined, COINS_PER_SEAT * SEATS.length]}
-        castShadow
-      >
-        <meshStandardMaterial vertexColors metalness={0.2} roughness={0.45} />
-      </instancedMesh>
-    </group>
-  );
-}
 
 /** Kept Chance cards lie face up beside their holder's cash, one per card. */
 function HeldCards({ state, card }: { state: PublicState; card: KeepCard }) {
@@ -1526,6 +1375,7 @@ function SceneContent(props: BoardProps) {
   const scoreTextures = useRef(new Map<string, THREE.Texture>());
   const timelines = useRef(new Map<gsap.core.Timeline, () => void>());
   const towns = useRef<TownsHandle | null>(null);
+  const reserves = useRef<CashReservesHandle | null>(null);
   const downtown = useRef<DowntownHandle | null>(null);
   const growth = useMemo(() => ({ tile: 0, progress: 0 }), []);
   const pulse = useRef<THREE.Mesh>(null);
@@ -1697,6 +1547,7 @@ function SceneContent(props: BoardProps) {
       }
       passDice(next);
       towns.current?.draw(next, null);
+      reserves.current?.draw(next, null);
       downtown.current?.draw(next, null);
       invalidate();
     }
@@ -2006,6 +1857,11 @@ function SceneContent(props: BoardProps) {
         }
         notes.instanceMatrix.needsUpdate = true;
         straps.instanceMatrix.needsUpdate = true;
+        if (context.previous)
+          reserves.current?.draw(context.previous, {
+            next: context.next,
+            progress: cashProgress.value,
+          });
       };
       cashProgress.value = 0;
       updateCash();
@@ -2595,7 +2451,7 @@ function SceneContent(props: BoardProps) {
         />
         {/* Eight piles of notes would only repeat what the cards say. */}
         {!potato && !preview && state && !crowdedMatch(state) && (
-          <CashReserves state={state} />
+          <CashReserves state={state} handle={reserves} />
         )}
         {!preview &&
           state &&
