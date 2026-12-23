@@ -179,16 +179,23 @@ shadow pass included:
 
 | | Before | After |
 | --- | ---: | ---: |
-| High, four players, every building level | 170 calls, 94,230 triangles | 180 calls, 105,878 triangles |
-| High, eight players, a Hotel in every city | 159 calls, 126,314 triangles | 167 calls, 144,103 triangles |
-| Low, four players, every building level | 120 calls, 58,758 triangles | 130 calls, 70,406 triangles |
+| High, four players, every building level | 170 calls, 94,230 triangles | 180 calls, 104,838 triangles |
+| High, eight players, a Hotel in every city | 159 calls, 126,314 triangles | 167 calls, 143,163 triangles |
+| Low, four players, every building level | 120 calls, 58,758 triangles | 130 calls, 69,366 triangles |
 | Potato PC, four players, every building level | 69 calls, 23,702 triangles | 69 calls, 23,702 triangles |
 
 Potato PC leaves the lines out. On High, three runs of each version in turn, each on a
 fresh page with 40 frames read back, gave a median SwiftShader frame of 83.6-97.1 ms
 before and 79.9-90.0 ms after with four players, and 80.7-97.4 ms before and
 83.9-92.7 ms after with eight. One version varies by more than the two differ, so this
-shows no large cost and ranks neither. No physical GPU was measured.
+shows no large cost and ranks neither.
+
+A pawn's line takes 1 to 10 ms to build on the test PC, so each pawn keeps the shapes
+of both its looks. With eight players on High, a production build and the processor
+slowed four times, the longest frame while the turn passes had a median of 71-76 ms
+in three runs of 12 turns, against 115-131 ms when every turn built the two pawns
+again. This ran on the physical GPU of one PC. In SwiftShader, drawing takes most of
+the frame and the two overlap: 99-122 ms against 110-117 ms.
 
 ## Further work worth considering
 

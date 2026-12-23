@@ -86,37 +86,39 @@ function PawnSign({
 }
 
 /**
+ * Every shape of one pawn, for its turn and for the wait. Built once per pawn: its
+ * line takes several milliseconds, too long for the moment the turn passes.
+ */
+function usePawnShapes(pawn: PawnId, color: string, lined: boolean) {
+  const shapes = useMemo(() => {
+    const figure = pawnFigureGeometry(pawn, color);
+    return {
+      whole: pawnGeometry(pawn, color),
+      base: pawnBaseGeometry(color),
+      figure,
+      /** Around the figure alone: ink on its turn, ivory while it waits. */
+      line: lined ? lineGeometry([figure], RIM) : null,
+    };
+  }, [pawn, color, lined]);
+  useEffect(
+    () => () => {
+      for (const shape of Object.values(shapes)) shape?.dispose();
+    },
+    [shapes],
+  );
+  return shapes;
+}
+type PawnShapes = ReturnType<typeof usePawnShapes>;
+
+/**
  * The figurine of a player in turn: one mesh in its own colours, inside one ink
  * line. The mesh signs its pixels in the stencil and the line keeps out of them,
  * so no line ever crosses a face or runs around the base.
  */
-function SolidFigurine({
-  seat,
-  pawn,
-  color,
-  line,
-}: {
-  seat: Seat;
-  pawn: PawnId;
-  color: string;
-  line: boolean;
-}) {
-  const parts = useMemo(() => {
-    const figure = pawnFigureGeometry(pawn, color);
-    const shape = line ? lineGeometry([figure], RIM) : null;
-    figure.dispose();
-    return { whole: pawnGeometry(pawn, color), line: shape };
-  }, [pawn, color, line]);
-  useEffect(
-    () => () => {
-      parts.whole.dispose();
-      parts.line?.dispose();
-    },
-    [parts],
-  );
+function SolidFigurine({ seat, shapes }: { seat: Seat; shapes: PawnShapes }) {
   return (
     <>
-      <mesh geometry={parts.whole} castShadow renderOrder={SOLID_ORDER}>
+      <mesh geometry={shapes.whole} castShadow renderOrder={SOLID_ORDER}>
         <meshToonMaterial
           gradientMap={SHADES}
           vertexColors
@@ -126,8 +128,8 @@ function SolidFigurine({
           stencilZPass={THREE.ReplaceStencilOp}
         />
       </mesh>
-      {parts.line && (
-        <mesh geometry={parts.line} renderOrder={INK_ORDER}>
+      {shapes.line && (
+        <mesh geometry={shapes.line} renderOrder={INK_ORDER}>
           <LineMaterial
             transparent
             stencilWrite
@@ -152,39 +154,13 @@ function SolidFigurine({
  * pixels in the stencil: the rim keeps out of its own figure and draws one line
  * around it, never around each of its parts.
  */
-function WaitingFigurine({
-  seat,
-  pawn,
-  color,
-  rim,
-}: {
-  seat: Seat;
-  pawn: PawnId;
-  color: string;
-  rim: boolean;
-}) {
-  const parts = useMemo(() => {
-    const figure = pawnFigureGeometry(pawn, color);
-    return {
-      base: pawnBaseGeometry(color),
-      figure,
-      hull: rim ? lineGeometry([figure], RIM) : null,
-    };
-  }, [pawn, color, rim]);
-  useEffect(
-    () => () => {
-      parts.base.dispose();
-      parts.figure.dispose();
-      parts.hull?.dispose();
-    },
-    [parts],
-  );
+function WaitingFigurine({ seat, shapes }: { seat: Seat; shapes: PawnShapes }) {
   return (
     <>
-      <mesh geometry={parts.base} castShadow renderOrder={SOLID_ORDER}>
+      <mesh geometry={shapes.base} castShadow renderOrder={SOLID_ORDER}>
         <meshToonMaterial gradientMap={SHADES} vertexColors transparent />
       </mesh>
-      <mesh geometry={parts.figure} renderOrder={SHAPE_ORDER}>
+      <mesh geometry={shapes.figure} renderOrder={SHAPE_ORDER}>
         <meshBasicMaterial
           transparent
           colorWrite={false}
@@ -196,8 +172,8 @@ function WaitingFigurine({
           stencilZPass={THREE.ReplaceStencilOp}
         />
       </mesh>
-      {parts.hull && (
-        <mesh geometry={parts.hull} renderOrder={SEE_THROUGH_ORDER}>
+      {shapes.line && (
+        <mesh geometry={shapes.line} renderOrder={SEE_THROUGH_ORDER}>
           <meshBasicMaterial
             color="#fffaf0"
             side={THREE.BackSide}
@@ -211,12 +187,12 @@ function WaitingFigurine({
           />
         </mesh>
       )}
-      <mesh geometry={parts.figure} renderOrder={SEE_THROUGH_ORDER}>
+      <mesh geometry={shapes.figure} renderOrder={SEE_THROUGH_ORDER}>
         <meshToonMaterial
           gradientMap={SHADES}
           vertexColors
           transparent
-          opacity={rim ? SEE_THROUGH : RIMLESS_SEE_THROUGH}
+          opacity={shapes.line ? SEE_THROUGH : RIMLESS_SEE_THROUGH}
           depthWrite={false}
         />
       </mesh>
@@ -251,6 +227,7 @@ export function Pawn({
   const { t } = useLocale();
   const { invalidate } = useThree();
   const color = PLAYER_COLORS[seat];
+  const shapes = usePawnShapes(pawn, color, !potato);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another look needs a new frame.
   useEffect(() => {
     invalidate();
@@ -287,14 +264,9 @@ export function Pawn({
       {/* The figurine faces the camera. */}
       <group rotation={[0, Math.PI / 4, 0]} scale={scale}>
         {solid ? (
-          <SolidFigurine seat={seat} pawn={pawn} color={color} line={!potato} />
+          <SolidFigurine seat={seat} shapes={shapes} />
         ) : (
-          <WaitingFigurine
-            seat={seat}
-            pawn={pawn}
-            color={color}
-            rim={!potato}
-          />
+          <WaitingFigurine seat={seat} shapes={shapes} />
         )}
       </group>
     </group>

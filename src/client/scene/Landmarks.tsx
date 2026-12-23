@@ -53,7 +53,7 @@ function islandGeometry() {
 function Island() {
   const geometry = useDisposable(islandGeometry);
   return (
-    <>
+    <group name="island">
       <Line around={geometry} />
       <mesh geometry={geometry} castShadow receiveShadow>
         <meshToonMaterial
@@ -62,7 +62,7 @@ function Island() {
           side={THREE.DoubleSide}
         />
       </mesh>
-    </>
+    </group>
   );
 }
 
@@ -536,18 +536,19 @@ function stadiumLights() {
     {
       geometry: bake([
         {
+          // Right on the lip: hanging below it, the strip would cut its ink line.
           geometry: new THREE.CylinderGeometry(
-            roof.inner + 0.002,
-            roof.inner + 0.002,
-            0.03,
+            roof.inner - 0.002,
+            roof.inner - 0.002,
+            roof.depth,
             32,
             1,
             true,
             Math.PI / 2 - to,
             to - from,
-          ),
+          ).translate(0, -roof.depth / 2, 0),
           color: "#ffffff",
-          position: [0, roof.y - 0.002, 0],
+          position: [0, roof.y + roof.depth, 0],
           rotation: [roof.tilt, 0, 0],
         },
       ]).scale(1, 1, STADIUM.squash),
@@ -706,7 +707,11 @@ function Stadium({
   });
 
   return (
-    <group position={STADIUM_ANCHOR} rotation={[0, SCREEN_YAW, 0]}>
+    <group
+      name="stadium"
+      position={STADIUM_ANCHOR}
+      rotation={[0, SCREEN_YAW, 0]}
+    >
       <Line around={body} />
       <mesh geometry={body} castShadow receiveShadow>
         <meshToonMaterial
@@ -1187,7 +1192,11 @@ function Airport({
   });
 
   return (
-    <group position={AIRPORT_ANCHOR} rotation={[0, SCREEN_YAW, 0]}>
+    <group
+      name="airport"
+      position={AIRPORT_ANCHOR}
+      rotation={[0, SCREEN_YAW, 0]}
+    >
       <Line around={body} and={glass} />
       <mesh geometry={body} castShadow receiveShadow>
         <meshToonMaterial gradientMap={SHADES} vertexColors />

@@ -1,6 +1,6 @@
 import type { Vec3 } from "../board-layout.js";
 import { toyLine } from "../ink.js";
-import { bungalow } from "./bungalow.js";
+import { lotModels } from "../models.js";
 import type { HotelCity } from "./cities.js";
 import { HOTELS } from "./index.js";
 import { drawModel, FRAME, hotelView, type Picture } from "./picture.js";
@@ -9,8 +9,12 @@ import { drawModel, FRAME, hotelView, type Picture } from "./picture.js";
 // and the purchase window. This file brings three.js along: the interface may
 // only load it lazily.
 
+/** What any lot may carry, built once: a purchase window shows several levels. */
+const LOTS = lotModels();
+
 export type HotelImageProps = {
-  of: HotelCity | "bungalow";
+  /** A city's own Hotel, or what any lot may carry. */
+  of: HotelCity | keyof typeof LOTS;
   /** The owner's colour. */
   color: string;
   /** Where the middle of the lot sits in the drawing around the picture. */
@@ -25,13 +29,15 @@ export const CARD_DIRECTION: Vec3 = [1, Math.sqrt(2 / 3), 1];
 /** Pixels per unit of the drawing: sharp on a dense screen too. */
 const DENSITY = 2;
 
+const isCity = (of: HotelImageProps["of"]): of is HotelCity => of in HOTELS;
+
 const drawn = new Map<string, { href: string; picture: Picture }>();
 
 function draw(of: HotelImageProps["of"], color: string, scale: number) {
   const key = `${of} ${color} ${scale}`;
   const known = drawn.get(key);
   if (known) return known;
-  const model = of === "bungalow" ? bungalow() : HOTELS[of]();
+  const model = isCity(of) ? HOTELS[of]() : LOTS[of];
   const picture = drawModel(
     model,
     color,

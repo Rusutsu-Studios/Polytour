@@ -1,4 +1,5 @@
-import { useCallback, useRef } from "react";
+import { useThree } from "@react-three/fiber";
+import { useCallback, useEffect, useRef } from "react";
 import * as THREE from "three";
 import { toyLine } from "../ink.js";
 import { LineMaterial } from "../Line.js";
@@ -27,25 +28,39 @@ export type HotelBatchHandle = {
   /** Each city has one lot, so placing its Hotel again moves it. */
   place: (city: HotelCity, matrix: THREE.Matrix4, owner: string) => void;
   commit: () => void;
+  /** Draws the Hotels with their lines, or without. */
+  outline: (lined: boolean) => void;
 };
+
+/**
+ * Frames in which a batch has its shaders compiled. The shadows come first in a
+ * frame, before three.js has counted the lights: it compiles the shader of the
+ * shadows again in the second one, and keeps that.
+ */
+const WARM_UP = 2;
 
 /**
  * Shows a batched mesh while something stands in it. No other mesh shares its
  * shaders, and compiling them takes several frames: a spare triangle without any
- * area has it done, unseen, with the board's first frame rather than in the
+ * area has it done, unseen, with the board's first frames rather than in the
  * middle of the first construction.
  */
-function warmed(mesh: THREE.BatchedMesh, spare: number) {
+function warmed(mesh: THREE.BatchedMesh, spare: number, nextFrame: () => void) {
   let standing = false;
-  let warm = false;
+  let frames = 0;
   mesh.onAfterRender = () => {
-    warm = true;
+    if (frames === WARM_UP) return;
+    frames++;
+    if (frames < WARM_UP) {
+      nextFrame();
+      return;
+    }
     mesh.setVisibleAt(spare, false);
     mesh.visible = standing;
   };
   return (now: boolean) => {
     standing = now;
-    mesh.visible = standing || !warm;
+    mesh.visible = standing || frames < WARM_UP;
   };
 }
 
@@ -60,20 +75,25 @@ function nothing(...names: readonly string[]) {
 /**
  * Fills one batched mesh with the Hotels in use, and a second one with their
  * lines. A city's model is built the first time its Hotel stands on the board;
- * from then on, only its matrix, colour and visibility change.
+ * from then on, only its matrix, colour and visibility change. Its line takes
+ * longer to build than the model, so it waits until the lines are drawn.
  */
 export function hotelBatch(
   mesh: THREE.BatchedMesh,
   lines: THREE.BatchedMesh,
+  /** Asks for another frame, although nothing on the board moves. */
+  nextFrame: () => void,
 ): HotelBatchHandle {
   type Instances = {
     readonly body: number;
     readonly trim: number;
-    readonly line: number;
+    line: number | null;
   };
   const built = new Map<HotelCity, Instances>();
   const color = new THREE.Color();
+  const matrix = new THREE.Matrix4();
   let standing = false;
+  let lined = false;
   const addLine = (geometry: THREE.BufferGeometry) => {
     const instance = lines.addInstance(lines.addGeometry(geometry));
     geometry.dispose();
@@ -90,14 +110,14 @@ export function hotelBatch(
   };
   const build = (city: HotelCity): Instances => {
     const { body, trim } = HOTELS[city]();
-    const line = addLine(toyLine(body, trim));
+    const line = lined ? addLine(toyLine(body, trim)) : null;
     const instances = { body: add(body), trim: add(trim), line };
     built.set(city, instances);
     return instances;
   };
   const show = [
-    warmed(mesh, add(nothing("position", "normal", "color"))),
-    warmed(lines, addLine(nothing("position").setIndex([0, 1, 2]))),
+    warmed(mesh, add(nothing("position", "normal", "color")), nextFrame),
+    warmed(lines, addLine(nothing("position").setIndex([0, 1, 2])), nextFrame),
   ];
   return {
     begin: () => {
@@ -105,22 +125,39 @@ export function hotelBatch(
       for (const { body, trim, line } of built.values()) {
         mesh.setVisibleAt(body, false);
         mesh.setVisibleAt(trim, false);
-        lines.setVisibleAt(line, false);
+        if (line !== null) lines.setVisibleAt(line, false);
       }
     },
-    place: (city, matrix, owner) => {
+    place: (city, spot, owner) => {
       const { body, trim, line } = built.get(city) ?? build(city);
-      mesh.setMatrixAt(body, matrix);
-      mesh.setMatrixAt(trim, matrix);
-      lines.setMatrixAt(line, matrix);
+      mesh.setMatrixAt(body, spot);
+      mesh.setMatrixAt(trim, spot);
       mesh.setVisibleAt(body, true);
       mesh.setVisibleAt(trim, true);
-      lines.setVisibleAt(line, true);
+      if (line !== null) {
+        lines.setMatrixAt(line, spot);
+        lines.setVisibleAt(line, true);
+      }
       mesh.setColorAt(trim, color.set(owner));
       standing = true;
     },
     commit: () => {
       for (const apply of show) apply(standing);
+    },
+    outline: (wanted) => {
+      lined = wanted;
+      if (!lined) return;
+      // What was built without a line gets it now, where it stands.
+      for (const [city, instances] of built) {
+        if (instances.line !== null) continue;
+        const { body, trim } = HOTELS[city]();
+        const line = addLine(toyLine(body, trim));
+        body.dispose();
+        trim.dispose();
+        lines.setMatrixAt(line, mesh.getMatrixAt(instances.body, matrix));
+        lines.setVisibleAt(line, mesh.getVisibleAt(instances.body));
+        instances.line = line;
+      }
     },
   };
 }
@@ -138,6 +175,7 @@ export function HotelBatch({
   /** Whether the drawn lines show. */
   lines: boolean;
 }) {
+  const invalidate = useThree((state) => state.invalidate);
   const outlines = useRef<THREE.BatchedMesh>(null);
   // What a mesh already holds belongs to that mesh: React may detach and attach
   // the same one again, while a new mount brings an empty one.
@@ -149,13 +187,18 @@ export function HotelBatch({
     (mesh: THREE.BatchedMesh | null) => {
       // Mounted before this one, the batch of lines is there already.
       if (mesh && outlines.current && batch.current?.mesh !== mesh)
-        batch.current = { mesh, handle: hotelBatch(mesh, outlines.current) };
+        batch.current = {
+          mesh,
+          handle: hotelBatch(mesh, outlines.current, () => invalidate()),
+        };
       handle.current = mesh && batch.current ? batch.current.handle : null;
     },
-    [handle],
+    [handle, invalidate],
   );
+  // Before the board places its first Hotels, in an effect of a parent.
+  useEffect(() => handle.current?.outline(lines), [handle, lines]);
   return (
-    <>
+    <group name="city-hotels">
       <batchedMesh
         ref={outlines}
         args={HOTEL_LINES_SIZE}
@@ -175,6 +218,6 @@ export function HotelBatch({
       >
         <meshToonMaterial gradientMap={SHADES} vertexColors />
       </batchedMesh>
-    </>
+    </group>
   );
 }

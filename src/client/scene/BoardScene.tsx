@@ -638,6 +638,7 @@ function Towns({
         make={lotModels}
         capacity={LOT_MODELS}
         handle={batch}
+        name="lot"
         lines={lines}
       />
       <HotelBatch handle={cityHotels} lines={lines} />
@@ -678,7 +679,7 @@ function ResortProps({ boardRule }: { boardRule: BoardRule }) {
     }
   }, [beaches]);
   return (
-    <>
+    <group name="parasols">
       <instancedMesh
         ref={parasols}
         args={[geometry, undefined, beaches.length]}
@@ -689,7 +690,7 @@ function ResortProps({ boardRule }: { boardRule: BoardRule }) {
       <instancedMesh ref={lines} args={[line, undefined, beaches.length]}>
         <LineMaterial />
       </instancedMesh>
-    </>
+    </group>
   );
 }
 

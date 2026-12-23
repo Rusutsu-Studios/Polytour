@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { toyLine } from "./ink.js";
 import { LineMaterial } from "./Line.js";
@@ -28,13 +28,16 @@ export function ModelBatch<Kind extends string>({
   make,
   capacity,
   handle,
+  name,
   lines,
 }: {
   /** Builds the geometries; must be a stable module-level function. */
   make: () => Record<Kind, Model>;
   capacity: Record<Kind, number>;
   handle: { current: ModelBatchHandle<Kind> | null };
-  /** Whether the models' lines show. Left out, these models never have any. */
+  /** Names each kind in the scene: "lot" gives "lot-house". */
+  name?: string;
+  /** Whether the models' lines show. */
   lines?: boolean;
 }) {
   const models = useMemo(make, [make]);
@@ -42,8 +45,9 @@ export function ModelBatch<Kind extends string>({
   const bodies = useRef(new Map<Kind, THREE.InstancedMesh>());
   const trims = useRef(new Map<Kind, THREE.InstancedMesh>());
   const outlines = useRef(new Map<Kind, THREE.InstancedMesh>());
-  // Hidden lines stay in place, ready for the moment the graphics change.
-  const lined = lines !== undefined;
+  // Built when they first show, and kept from then on.
+  const [lined, setLined] = useState(lines === true);
+  if (lines && !lined) setLined(true);
   const shapes = useMemo(
     () =>
       new Map(
@@ -97,12 +101,22 @@ export function ModelBatch<Kind extends string>({
     },
     [models, kinds],
   );
-  useEffect(
-    () => () => {
+  // Lines that come later stand where the models already are.
+  useLayoutEffect(() => {
+    for (const kind of shapes.keys()) {
+      const body = bodies.current.get(kind);
+      const line = outlines.current.get(kind);
+      if (!body || !line) continue;
+      line.instanceMatrix.copy(body.instanceMatrix);
+      line.instanceMatrix.needsUpdate = true;
+      line.count = body.count;
+      line.visible = body.visible;
+      line.computeBoundingSphere();
+    }
+    return () => {
       for (const shape of shapes.values()) shape.dispose();
-    },
-    [shapes],
-  );
+    };
+  }, [shapes]);
   const register =
     (meshes: Map<Kind, THREE.InstancedMesh>, kind: Kind) =>
     (mesh: THREE.InstancedMesh | null) => {
@@ -112,7 +126,7 @@ export function ModelBatch<Kind extends string>({
   return (
     <>
       {kinds.map((kind) => (
-        <group key={kind}>
+        <group key={kind} name={name && `${name}-${kind}`}>
           <instancedMesh
             ref={register(bodies.current, kind)}
             args={[models[kind].body, undefined, capacity[kind]]}

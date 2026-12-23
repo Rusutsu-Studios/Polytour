@@ -23,6 +23,9 @@ function placed<T extends { readonly seat: Seat }>(players: readonly T[]) {
   }));
 }
 
+/** A house on Lyon and a Hotel in Marseille. */
+const LEVELS: Readonly<Record<number, 1 | 4>> = { 1: 1, 2: 4 };
+
 function turnOf(seat: Seat): GameEvent[] {
   return [
     { type: "DecisionClosed" },
@@ -55,13 +58,49 @@ const solidPawns = async (page: Page) => {
 const expectSolid = (page: Page, seat: Seat) =>
   expect.poll(() => solidPawns(page), { timeout: 20_000 }).toEqual([seat]);
 
+/** Flat shades everywhere, and ink around what matters in play alone. */
+const expectDrawn = async (page: Page, playing: Seat, quality: string) => {
+  const potato = quality === "potato";
+  const drawn = { ink: !potato, shaded: true };
+  const expected: Record<string, typeof drawn | null> = {
+    "lot-house": drawn,
+    "city-hotels": drawn,
+  };
+  for (const seat of SEATS)
+    expected[`pawn-${seat}`] = {
+      ink: seat === playing && !potato,
+      shaded: true,
+    };
+  // Potato PC leaves these out altogether.
+  for (const name of ["parasols", "island", "stadium", "airport"])
+    expected[name] = potato ? null : drawn;
+  // The scene follows a new graphics level a moment after the page does.
+  await expect
+    .poll(
+      async () => {
+        const looks: typeof expected = {};
+        for (const name of Object.keys(expected)) {
+          const object = await drawnObject(page, name);
+          looks[name] = object && { ink: object.ink, shaded: object.shaded };
+        }
+        return looks;
+      },
+      { message: `the drawn look on ${quality}`, timeout: 20_000 },
+    )
+    .toEqual(expected);
+};
+
 test("only the player in turn is solid, at every size and graphics level", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(150_000);
   const table = await tableOfEight(page, (state) => ({
     ...state,
     players: placed(state.players),
+    properties: state.properties.map((property) => {
+      const level = LEVELS[property.tile];
+      return level ? { ...property, owner: 0, level } : property;
+    }),
   }));
   for (const [turn, size] of DESKTOP_SIZES.slice(0, 3).entries()) {
     await page.setViewportSize(size);
@@ -78,6 +117,7 @@ test("only the player in turn is solid, at every size and graphics level", async
       expect(pawn.bottom).toBeLessThan(size.height);
     }
   }
+  await expectDrawn(page, 2, "high");
 
   await page.setViewportSize(DESKTOP_SIZES[0]);
   await page.getByRole("button", { name: "Menu pause", exact: true }).click();
@@ -89,6 +129,8 @@ test("only the player in turn is solid, at every size and graphics level", async
   for (const [name, quality] of [
     ["Faible", "low"],
     ["Potato PC", "potato"],
+    // Back again: lines left out until then have to appear.
+    ["Élevé", "high"],
   ]) {
     await page
       .locator(".graphics-quality")
@@ -99,6 +141,7 @@ test("only the player in turn is solid, at every size and graphics level", async
       quality,
     );
     await expectSolid(page, 2);
+    await expectDrawn(page, 2, quality);
   }
 });
 

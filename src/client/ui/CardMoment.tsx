@@ -16,6 +16,7 @@ import {
 import { useLocale } from "../i18n.js";
 import { money, PLAYER_COLORS } from "./board-display.js";
 import CardArt, { preloadCardArt } from "./CardArt.js";
+import { preloadBuildings } from "./CityIllustration.js";
 import { type CardDraw, describeCard } from "./chance-display.js";
 import Icon from "./Icon.js";
 import PurchaseNotice, { BankruptcyNotice, DoublesNotice } from "./Notice.js";
@@ -77,7 +78,10 @@ export default function CardMoment({
   const { reducedMotion, busy } = useDirector();
   // Once the board has had the network for itself.
   useEffect(() => {
-    const timer = setTimeout(preloadCardArt, 3000);
+    const timer = setTimeout(() => {
+      preloadCardArt();
+      preloadBuildings();
+    }, 3000);
     return () => clearTimeout(timer);
   }, []);
   useEffect(() => {

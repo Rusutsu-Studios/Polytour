@@ -6,7 +6,7 @@ import { bake } from "../bake.js";
 import { CAMERA_OFFSET, screenPoint } from "../board-layout.js";
 import { toyLine } from "../ink.js";
 import type { Model } from "../model.js";
-import { block, box, INK, tube } from "../models.js";
+import { block, box, INK, lotModels, tube } from "../models.js";
 import { BUNGALOW_LIMITS, bungalow } from "./bungalow.js";
 import { HOTEL_CITIES, type HotelCity, hotelCity } from "./cities.js";
 import {
@@ -165,13 +165,18 @@ describe("Hotel pictures", () => {
   };
 
   it("show every building whole in the city card, on level ground", () => {
-    for (const make of [...CITIES.map((city) => HOTELS[city]), bungalow]) {
+    const models = {
+      ...lotModels(),
+      ...Object.fromEntries(CITIES.map((city) => [city, HOTELS[city]()])),
+    };
+    for (const [name, model] of Object.entries(models)) {
       const picture = drawModel(
-        make(),
+        model,
         "#236cce",
         hotelView(CARD_DIRECTION, 100),
+        toyLine(model.body, model.trim),
       );
-      expect(isFramed(picture), make.name).toBe(true);
+      expect(isFramed(picture), name).toBe(true);
     }
     // The card's drawn ground rises by half its width.
     const [x, y, z] = CARD_DIRECTION;
@@ -239,8 +244,9 @@ describe("Hotel pictures", () => {
 });
 
 describe("the line around a Hotel", () => {
-  it("shows on its picture, and only outside the shapes that stand out", () => {
-    const model = HOTELS.paris();
+  /** Pixels of ink around a Hotel, and its share of the building itself. */
+  const inkOf = (city: HotelCity) => {
+    const model = HOTELS[city]();
     const view = hotelView(CARD_DIRECTION, 200);
     const plain = drawModel(model, "#236cce", view);
     const drawn = drawModel(
@@ -267,12 +273,23 @@ describe("the line around a Hotel", () => {
       if (plain.pixels[pixel + 3]) across++;
       else around++;
     }
+    return { plain, drawn, around, across: across / plain.covered };
+  };
+
+  it("shows on its picture, and only outside the shapes that stand out", () => {
+    const { plain, drawn, around, across } = inkOf("paris");
     // About two pixels wide here, all the way around the base and the tower.
     expect(around).toBeGreaterThan(400);
-    expect(across / plain.covered).toBeLessThan(0.15);
+    expect(across).toBeLessThan(0.15);
     // What the rules measure is the building, never its line.
     expect(drawn.covered).toBe(plain.covered);
     expect(drawn.owner).toBe(plain.owner);
+  });
+
+  it("leaves Milan its white front: no line around each of its piers", () => {
+    const { around, across } = inkOf("milan");
+    expect(around).toBeGreaterThan(400);
+    expect(across).toBeLessThan(0.06);
   });
 });
 
@@ -280,20 +297,27 @@ describe("Hotel batch", () => {
   const batched = () => {
     const mesh = new THREE.BatchedMesh(...HOTEL_BATCH_SIZE);
     const lines = new THREE.BatchedMesh(...HOTEL_LINES_SIZE);
-    return { mesh, lines, hotels: hotelBatch(mesh, lines) };
+    const nextFrame = vi.fn();
+    const hotels = hotelBatch(mesh, lines, nextFrame);
+    hotels.outline(true);
+    return { mesh, lines, nextFrame, hotels };
   };
   const at = (x: number) => new THREE.Matrix4().makeTranslation(x, 0, 0);
   // What three.js calls once it has drawn a mesh.
   const drawn = (mesh: THREE.BatchedMesh) =>
     (mesh.onAfterRender as () => void)();
+  const warmUp = (...meshes: readonly THREE.BatchedMesh[]) => {
+    for (const mesh of [...meshes, ...meshes]) drawn(mesh);
+  };
   /** The spare triangle comes first, then two instances per city. */
   const SPARE = 0;
 
-  it("compiles its shaders with the board's first frame, before any Hotel", () => {
+  it("compiles its shaders with the board's first frames, before any Hotel", () => {
     const mesh = new THREE.BatchedMesh(...HOTEL_BATCH_SIZE);
     const paint = vi.spyOn(mesh, "setColorAt");
     const lines = new THREE.BatchedMesh(...HOTEL_LINES_SIZE);
-    const hotels = hotelBatch(mesh, lines);
+    const nextFrame = vi.fn();
+    const hotels = hotelBatch(mesh, lines, nextFrame);
     hotels.begin();
     hotels.commit();
     // Something to draw, without any surface. A batch with colours has another
@@ -309,12 +333,20 @@ describe("Hotel batch", () => {
       expect(position.every((value) => value === 0)).toBe(true);
     }
 
+    // The shadows get their final shader in the second frame only, so there has
+    // to be one, although nothing moves on the board.
+    drawn(mesh);
+    drawn(lines);
+    expect(nextFrame).toHaveBeenCalledTimes(2);
+    expect([mesh.visible, lines.visible]).toEqual([true, true]);
+    expect(mesh.getVisibleAt(SPARE)).toBe(true);
     drawn(mesh);
     drawn(lines);
     expect([mesh.visible, lines.visible]).toEqual([false, false]);
     hotels.begin();
     hotels.commit();
     expect([mesh.visible, lines.visible]).toEqual([false, false]);
+    expect(nextFrame).toHaveBeenCalledTimes(2);
   });
 
   it("keeps a Hotel that already stands in the first frame", () => {
@@ -322,7 +354,7 @@ describe("Hotel batch", () => {
     hotels.begin();
     hotels.place("paris", at(0), "#236cce");
     hotels.commit();
-    drawn(mesh);
+    warmUp(mesh);
     expect(mesh.visible).toBe(true);
     expect([0, 1, 2].map((id) => mesh.getVisibleAt(id))).toEqual([
       false,
@@ -349,8 +381,7 @@ describe("Hotel batch", () => {
 
   it("moves, recolours and hides a Hotel without building it again", () => {
     const { mesh, lines, hotels } = batched();
-    drawn(mesh);
-    drawn(lines);
+    warmUp(mesh, lines);
     const [body, trim] = [1, 2];
     const color = (instance: number) => {
       const read = new THREE.Color();
@@ -388,5 +419,29 @@ describe("Hotel batch", () => {
     hotels.begin();
     hotels.commit();
     expect([mesh.visible, lines.visible]).toEqual([false, false]);
+  });
+
+  it("builds no line before the graphics draw them, then one where a Hotel stands", () => {
+    const { mesh, lines, hotels } = batched();
+    hotels.outline(false);
+    hotels.begin();
+    hotels.place("paris", at(1), "#236cce");
+    hotels.place("rome", at(2), "#236cce");
+    hotels.commit();
+    hotels.begin();
+    hotels.place("rome", at(3), "#236cce");
+    hotels.commit();
+    // Nothing but the spare triangle.
+    expect(lines.instanceCount).toBe(1);
+
+    hotels.outline(true);
+    expect(lines.instanceCount).toBe(3);
+    expect(lines.getMatrixAt(2, new THREE.Matrix4())).toEqual(at(3));
+    expect([1, 2].map((id) => lines.getVisibleAt(id))).toEqual([false, true]);
+    // The Hotels themselves stay as they were, and the lines are kept.
+    expect(mesh.instanceCount).toBe(5);
+    hotels.outline(false);
+    hotels.outline(true);
+    expect(lines.instanceCount).toBe(3);
   });
 });

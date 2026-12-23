@@ -1,11 +1,29 @@
-import { Component, lazy, type ReactNode, Suspense } from "react";
+import {
+  Component,
+  type ComponentType,
+  lazy,
+  type ReactNode,
+  Suspense,
+} from "react";
 import type { BuildLevel } from "../../shared/board/types.js";
 import type { HotelCity } from "../scene/hotels/cities.js";
 import type { HotelImageProps } from "../scene/hotels/HotelImage.js";
 
 // Lazy: these pictures are drawn from the 3D models, and three.js must stay out
 // of the lobby.
-const HotelImage = lazy(() => import("../scene/hotels/HotelImage.js"));
+let loaded: ComponentType<HotelImageProps> | null = null;
+const load = async () => {
+  const file = await import("../scene/hotels/HotelImage.js");
+  loaded = file.default;
+  return file;
+};
+const LazyImage = lazy(load);
+
+/** Fetches what draws the buildings, so that the first card shows them at once. */
+export function preloadBuildings() {
+  // Without the file, every card keeps its own drawing.
+  load().catch(() => {});
+}
 
 class PictureBoundary extends Component<
   { children: ReactNode; fallback: ReactNode },
@@ -29,6 +47,7 @@ function BoardBuilding({
   children,
   ...image
 }: HotelImageProps & { children: ReactNode }) {
+  const HotelImage = loaded ?? LazyImage;
   return (
     <PictureBoundary fallback={children}>
       <Suspense fallback={children}>
@@ -121,6 +140,20 @@ function IsoBuilding({
   );
 }
 
+/** Where one, two and three houses stand on the drawn lot, and how large. */
+const HOUSES = [
+  [{ x: 126, y: 58, scale: 1 }],
+  [
+    { x: 97, y: 68, scale: 0.76 },
+    { x: 172, y: 92, scale: 0.76 },
+  ],
+  [
+    { x: 160, y: 46, scale: 0.64 },
+    { x: 90, y: 82, scale: 0.64 },
+    { x: 164, y: 113, scale: 0.64 },
+  ],
+] as const;
+
 // Original vector toy geometry, matching the game’s isometric board materials.
 // Shared by the buy/build popup and the board inspection card.
 export default function CityIllustration({
@@ -132,22 +165,12 @@ export default function CityIllustration({
 }: {
   level: BuildLevel;
   color: string;
-  /** The city whose own Hotel to show, from `hotelCity`; null for the tower. */
+  /** The city whose own Hotel to show, from `hotelCity`; null for the grand one. */
   city?: HotelCity | null;
   resort?: boolean;
   /** An owned or chosen lot flies a flag in the player's color. */
   flag?: boolean;
 }) {
-  const tower = (
-    <IsoBuilding
-      x={128}
-      y={29}
-      scale={0.98}
-      color={color}
-      tower
-      landmark={level === 5}
-    />
-  );
   return (
     <svg
       className="city-art"
@@ -184,13 +207,7 @@ export default function CityIllustration({
       />
       {resort ? (
         <>
-          <BoardBuilding
-            of="bungalow"
-            color={color}
-            x={150}
-            y={150}
-            scale={250}
-          >
+          <BoardBuilding of="hut" color={color} x={150} y={150} scale={250}>
             <ellipse cx="190" cy="168" rx="45" ry="18" fill="#63bdcf" />
             <ellipse cx="188" cy="166" rx="35" ry="12" fill="#9fe2e2" />
             <IsoBuilding x={86} y={83} scale={0.7} color={color} />
@@ -211,25 +228,32 @@ export default function CityIllustration({
             strokeDasharray="6 5"
           />
         </>
-      ) : level === 1 ? (
-        <IsoBuilding x={126} y={58} color={color} />
-      ) : level === 2 ? (
-        <>
-          <IsoBuilding x={95} y={66} scale={0.83} color={color} />
-          <IsoBuilding x={171} y={90} scale={0.73} color={color} />
-        </>
-      ) : level === 3 ? (
-        <>
-          <IsoBuilding x={157} y={44} scale={0.7} color={color} />
-          <IsoBuilding x={82} y={78} scale={0.7} color={color} />
-          <IsoBuilding x={162} y={109} scale={0.7} color={color} />
-        </>
-      ) : level === 4 && city ? (
-        <BoardBuilding of={city} color={color} x={170} y={148} scale={170}>
-          {tower}
-        </BoardBuilding>
+      ) : level <= 3 ? (
+        // Every house is one picture, drawn once and made smaller here.
+        HOUSES[level - 1].map(({ x, y, scale }) => (
+          <g key={x} transform={`translate(${x} ${y}) scale(${scale})`}>
+            <BoardBuilding of="house" color={color} x={42} y={82} scale={242}>
+              <IsoBuilding x={0} y={0} color={color} />
+            </BoardBuilding>
+          </g>
+        ))
       ) : (
-        tower
+        <BoardBuilding
+          of={level === 5 ? "landmark" : (city ?? "hotel")}
+          color={color}
+          x={170}
+          y={148}
+          scale={170}
+        >
+          <IsoBuilding
+            x={128}
+            y={29}
+            scale={0.98}
+            color={color}
+            tower
+            landmark={level === 5}
+          />
+        </BoardBuilding>
       )}
       <path d="M69 159v-32" stroke="#526c46" strokeWidth="5" />
       <path d="m68 106 17 26-17 9-17-9Z" fill="#64974e" />

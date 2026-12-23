@@ -8,9 +8,12 @@ import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 export const LINE = 0.01;
 /**
  * Smallest thickness times width of a part that gets a line. Around window panes,
- * poles, cables and lamps, a line would be larger than the part itself.
+ * poles, cables and lamps, a line would be larger than the part itself. The row of
+ * piers on Milan's front sets the limit for buildings: lined one by one, they
+ * would turn it into dark bars. A landmark is larger and stands alone, and its jet
+ * needs a line around the thin tail too.
  */
-const SLIGHT = 0.0009;
+const SLIGHT = { building: 0.0012, landmark: 0.0009 } as const;
 /**
  * How far behind its toy a line is drawn. A part standing out less than this from
  * the wall behind it gets no line, which leaves the outline and the large shapes.
@@ -148,11 +151,11 @@ export function lineGeometry(
 
 /** The line around all the parts of a building. */
 export const toyLine = (...shapes: readonly THREE.BufferGeometry[]) =>
-  lineGeometry(shapes, LINE, SLIGHT);
+  lineGeometry(shapes, LINE, SLIGHT.building);
 
 /** The line around all the parts of a landmark, down to its feet. */
 export function landmarkLine(...shapes: readonly THREE.BufferGeometry[]) {
-  const line = toyLine(...shapes);
+  const line = lineGeometry(shapes, LINE, SLIGHT.landmark);
   const position = line.getAttribute("position");
   const feet = shapes.reduce((lowest, shape) => {
     const { array } = shape.getAttribute("position");

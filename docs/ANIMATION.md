@@ -193,13 +193,14 @@ only while that kind stands on the board.
   The ambient light reaches every side alike: a hemisphere light would put a gradient
   back into each step. It is set so that printed tiles look as bright as they did before.
 - **Ink line:** what matters in play has a thin line in the ink of the printed signs:
-  the pawn in turn, all that stands on a lot, and the four corner models. The town,
-  its rides and trees, the dice and the money have none, so they stay quiet behind the
-  lots. `client/scene/ink.ts` makes the line from the model itself: a copy a little
-  larger, of which only the far faces show. Parts too slight for a line, such as
-  window panes and poles, are left out, and the line lies a little behind its toy, so
-  it follows the large shapes and not every detail. It costs one draw call per kind
-  of model, casts no shadow, and Potato PC leaves it out.
+  the pawn in turn, all that stands on a lot, and the models of the three landmark
+  corners. The town, its rides and trees, the dice and the money have none, so they
+  stay quiet behind the lots. `client/scene/ink.ts` makes the line from the model
+  itself: a copy a little larger, of which only the far faces show. Parts too slight
+  for a line, such as window panes, poles and the piers of Milan's front, are left
+  out, and the line lies a little behind its toy, so it follows the large shapes and
+  not every detail. It costs one draw call per kind of model and casts no shadow.
+  Potato PC leaves it out, and builds it only once the player chooses better graphics.
 - **Levels:** a waving flag on a round stone for bare land, one to three gabled
   houses, then the city's own Hotel. Saved rooms on the first board, which has
   other cities, keep one grand hotel with two wings, an awning and a golden finial.
@@ -214,15 +215,19 @@ only while that kind stands on the board.
   three.js, so the interface can read it. `HotelBatch.tsx` holds them all in one
   batched mesh: one draw call for every Hotel on the board and one for their shadows.
   A second batched mesh holds their ink lines, in one more. In each, a spare triangle
-  without any area compiles the mesh's shaders with the board's first frame, so the
-  first Hotel of a match does not wait for them as it grows.
-- **Pictures:** the city card and the purchase window show the same models.
+  without any area compiles the mesh's shaders with the board's first two frames, so
+  the first Hotel of a match does not wait for them as it grows. It takes two because
+  three.js compiles the shader of the shadows again once it knows the lights.
+- **Pictures:** the city card and the purchase window show the same models: houses,
+  Hotels, the grand hotel and landmark of older rooms, and the bungalow.
   `hotels/HotelImage.tsx` draws a model once per owner's colour with the small
   rasteriser of `hotels/picture.ts`, with the lights and shades of `toon.ts` and the
   line of `ink.ts`, into an image inside `ui/CityIllustration.tsx`. A change to those
-  two files reaches the board and the cards together; the colours match WebGL exactly. It loads lazily, because it brings three.js along; the
-  plain drawn building stays in its place meanwhile, and for good if loading fails.
-  Never import it, or `hotels/index.ts`, statically from `ui/`.
+  two files reaches the board and the cards together; the colours match WebGL exactly.
+  It loads lazily, because it brings three.js along: a few seconds into a match, or
+  with the first card opened before that. A plain drawn building stays in its place
+  meanwhile, and for good if loading fails. Never import it, or `hotels/index.ts`,
+  statically from `ui/`.
 - **All sides:** every building has windows on four sides because the player can turn
   the board. The front door faces the default camera.
 - **Pawns:** one figurine per seat with its own hat. The hat always covers the
@@ -240,7 +245,8 @@ only while that kind stands on the board.
   cuts out what stands behind it: only the board shows through, and the colours of
   two players never mix. Potato PC leaves the rim out and draws the colours a
   little stronger. The look follows `viewState`, so it changes when the Director
-  passes the turn, never before.
+  passes the turn, never before. Each pawn builds the shapes of both looks once, so
+  passing the turn only swaps them.
 - **Places on a space:** `pawnSpot` gives each seat one fixed place on the pavement
   of every lot, so an arriving pawn never pushes another aside. On screen a figure
   rises toward the upper left of its lot by about its own height, so the places lie

@@ -97,7 +97,8 @@ export async function clickBoardSpace(page: Page, tile: number) {
 
 /**
  * What the mounted board draws under a named object: whether it is a see-through
- * pawn, and the rectangle its meshes cover on screen. Null when it is missing.
+ * pawn, whether it looks drawn, and the rectangle its meshes cover on screen. Null
+ * when it is missing.
  */
 export function drawnObject(page: Page, name: string) {
   return page.evaluate(async (name) => {
@@ -122,13 +123,24 @@ export function drawnObject(page: Page, name: string) {
       bottom: Number.NEGATIVE_INFINITY,
     };
     const opacities: number[] = [];
+    let ink = false;
+    let shaded = true;
     object.updateWorldMatrix(true, true);
     const point = state.camera.position.clone();
     object.traverse((child) => {
       const mesh = child as import("three").Mesh;
       if (!mesh.isMesh) return;
-      const material = mesh.material as import("three").Material;
+      const material = mesh.material as import("three").MeshToonMaterial;
       if (material.colorWrite) opacities.push(material.opacity);
+      // Only lit materials can glow.
+      if (material.emissive)
+        shaded &&= !!material.isMeshToonMaterial && !!material.gradientMap;
+      ink ||=
+        mesh.visible &&
+        material.visible &&
+        // THREE.BackSide, in INK of scene/models.ts.
+        material.side === 1 &&
+        material.color.getHexString() === "173b45";
       const position = mesh.geometry.getAttribute("position");
       for (let vertex = 0; vertex < position.count; vertex++) {
         point
@@ -152,6 +164,10 @@ export function drawnObject(page: Page, name: string) {
       seeThrough: object.userData.seeThrough === true,
       /** Its thinnest visible surface: 1 for a solid object. */
       opacity: Math.min(...opacities),
+      /** Whether an ink line shows around it. */
+      ink,
+      /** Whether all its lit surfaces take the flat shades of scene/toon.ts. */
+      shaded,
     };
   }, name);
 }
