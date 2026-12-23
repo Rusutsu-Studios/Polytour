@@ -24,7 +24,7 @@ const ACCENTS: Record<SpaceArtKind, string> = {
   start: "#2fae5c",
   island: "#2f97cf",
   championship: "#ff4f8b",
-  "world-tour": "#6b4de6",
+  "world-tour": "#ff9a3c",
   chance: "#ff4f8b",
   tax: "#e8352e",
   roll: "#ffffff",
@@ -64,6 +64,7 @@ export default function SpaceArt({
         {FAN.map((card) => (
           <CardArt key={card} card={card} />
         ))}
+        <i>?</i>
       </span>
     );
   return (

@@ -113,9 +113,17 @@
   gap: 6px;
   font-weight: 800;
 }
+/* Low side spaces: the picture stands beside the name, never over it. */
 @media (max-height: 800px) {
-  .flat-board button > :is(svg, .space-art) {
-    height: 20px;
+  .flat-board button:has(> .space-art) {
+    grid-template-columns: auto minmax(0, max-content);
+    align-items: center;
+    justify-content: center;
+    column-gap: 4px;
+  }
+  .flat-board button > .space-art {
+    width: 30px;
+    height: 26px;
   }
 }
 @media (max-width: 850px) {

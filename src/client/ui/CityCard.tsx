@@ -114,52 +114,52 @@ export default function CityCard({
           ease: [0.2, 0.9, 0.3, 1.1],
         }}
       >
-        <div className="city-portrait">
-          <div className="portrait-window">
-            {tile.kind === "city" || tile.kind === "resort" ? (
-              <CityIllustration
-                tile={index}
-                boardRule={boardRule(state.config)}
-                level={property?.level ?? 0}
-                color={PLAYER_COLORS[owner?.seat ?? seat ?? state.activeSeat]}
-                free={!owner}
-              />
-            ) : (
-              <SpaceArt kind={tile.kind} />
-            )}
-          </div>
-          <div className="portrait-name tray-ribbon">
-            <h2 id="city-card-title">{tileName(index, state.config)}</h2>
-          </div>
-          <div className="portrait-body">
-            {headline && (
-              <dl className="portrait-figure" data-tone={headline.tone}>
-                <dt>{headline.label}</dt>
-                <dd>{headline.figure}</dd>
-              </dl>
-            )}
-            {property && (
-              <div className="portrait-owner">
-                {owner ? (
-                  <>
-                    <PlayerAvatar seat={owner.seat} />
+        <div className="city-portrait" data-plain={property ? undefined : ""}>
+          <div className="portrait-frame">
+            <div className="portrait-window bay" data-side="top">
+              {tile.kind === "city" || tile.kind === "resort" ? (
+                <CityIllustration
+                  tile={index}
+                  boardRule={boardRule(state.config)}
+                  level={property?.level ?? 0}
+                  color={PLAYER_COLORS[owner?.seat ?? seat ?? state.activeSeat]}
+                  free={!owner}
+                />
+              ) : (
+                <SpaceArt kind={tile.kind} />
+              )}
+            </div>
+            <div className="portrait-name tray-ribbon">
+              <h2 id="city-card-title">{tileName(index, state.config)}</h2>
+            </div>
+            {property && headline && (
+              <div className="portrait-body">
+                <dl className="portrait-figure" data-tone={headline.tone}>
+                  <dt>{headline.label}</dt>
+                  <dd>{headline.figure}</dd>
+                </dl>
+                <div className="portrait-owner">
+                  {owner ? (
+                    <>
+                      <PlayerAvatar seat={owner.seat} />
+                      <span>
+                        <strong>
+                          {owner.seat === seat
+                            ? t(`${owner.name} (vous)`, `${owner.name} (you)`)
+                            : owner.name}
+                        </strong>
+                        {tile.kind === "resort"
+                          ? resortTotal(resortCount(state, owner.seat))
+                          : levelName(property.level)}
+                      </span>
+                    </>
+                  ) : (
                     <span>
-                      <strong>
-                        {owner.seat === seat
-                          ? t(`${owner.name} (vous)`, `${owner.name} (you)`)
-                          : owner.name}
-                      </strong>
-                      {tile.kind === "resort"
-                        ? resortTotal(resortCount(state, owner.seat))
-                        : levelName(property.level)}
+                      <strong>{t("Sans propriétaire", "No owner yet")}</strong>
+                      {t("Disponible à l’achat", "Available to buy")}
                     </span>
-                  </>
-                ) : (
-                  <span>
-                    <strong>{t("Sans propriétaire", "No owner yet")}</strong>
-                    {t("Disponible à l’achat", "Available to buy")}
-                  </span>
-                )}
+                  )}
+                </div>
               </div>
             )}
           </div>
