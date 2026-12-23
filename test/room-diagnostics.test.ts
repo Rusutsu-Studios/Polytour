@@ -175,6 +175,24 @@ describe("Private room diagnostics", () => {
     ).toBe(false);
   });
 
+  it("shows where players connect only to the people at the table", async () => {
+    const host = await create();
+    const own = await connect(host, "FRA");
+    await sync(own);
+    own.send({
+      type: "lobby",
+      id: "lock",
+      op: { type: "lock", locked: true },
+    });
+    await own.next("ack");
+    const guest = await connect(await join(host.roomCode), "IAD");
+    expect((await sync(guest)).you.seat).toBeNull();
+    guest.send({ type: "debug-info" });
+    const { value } = await guest.next("room-diagnostics");
+    expect(value.worker.cloudflare?.colo).toBe("IAD");
+    expect(value.peers).toEqual([]);
+  });
+
   it("rejects unauthenticated upgrades and ignores debug requests before sync", async () => {
     const host = await create();
     const denied = await exports.default.fetch(

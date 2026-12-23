@@ -44,21 +44,37 @@ export function useSignOfLife(doubted: boolean, here: () => void) {
   }, [doubted]);
 }
 
-/** A connected player the room believes gone can say otherwise. */
-export function StillHere({ onHere }: { onHere: () => void }) {
+/**
+ * A connected player let a decision run out: the room asks from the first one,
+ * well before it believes them gone.
+ */
+export function StillHere({
+  absent,
+  onHere,
+}: {
+  absent: boolean;
+  onHere: () => void;
+}) {
   const { t } = useLocale();
   return (
     <div className="still-here" role="alert">
       <Icon name="people" size={26} />
       <p>
         <strong>
-          {t("On vous croit absent.", "Everyone thinks you are away.")}
+          {absent
+            ? t("On vous croit absent.", "Everyone thinks you are away.")
+            : t("Êtes-vous toujours là ?", "Are you still there?")}
         </strong>
         <span>
-          {t(
-            "Votre place peut être donnée à quelqu’un d’autre.",
-            "Your seat can be given to someone else.",
-          )}
+          {absent
+            ? t(
+                "Votre place peut être donnée à quelqu’un d’autre.",
+                "Your seat can be given to someone else.",
+              )
+            : t(
+                "Sans réponse, votre place pourra être donnée à quelqu’un d’autre.",
+                "If you don’t answer, your seat can be given to someone else.",
+              )}
         </span>
       </p>
       <button type="button" className="button primary" onClick={onHere}>
@@ -116,7 +132,7 @@ export function LeaderNews({
 }
 
 /** A question the whole screen waits for. */
-function Question({
+export function Question({
   title,
   color,
   onCancel,

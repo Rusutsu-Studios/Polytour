@@ -113,11 +113,11 @@ async function connect(credentials: RoomCredentials) {
   inbox.send({ type: "sync", lastSeq: null });
   return { inbox, welcome: await inbox.next("welcome") };
 }
-async function lobbyOf(code: string): Promise<LobbyState> {
-  const response = await exports.default.fetch(
-    new Request(`${origin}/api/rooms/${code}`),
+/** The room's own view: over HTTP it only tells its phase and its lock. */
+function lobbyOf(code: string): Promise<LobbyState> {
+  return runInDurableObject(env.GAME_ROOM.getByName(code), (instance) =>
+    (instance as unknown as { lobby(): LobbyState }).lobby(),
   );
-  return (await response.json<{ lobby: LobbyState }>()).lobby;
 }
 const absentSeats = async (code: string) =>
   (await lobbyOf(code)).seats
@@ -172,8 +172,32 @@ const turnOf = (code: string, seat: Seat, deadline: number) =>
     activeSeat: seat,
     pending: { kind: "roll", seat, deadline },
   }));
-/** Lets this person's decision run out, as its alarm would. */
-async function expire(code: string, seat: Seat): Promise<void> {
+/** Moves everything the room timed about its devices this far into the past. */
+function pass(code: string, milliseconds: number) {
+  return runInDurableObject(roomOf(code), (_instance, durable) => {
+    for (const socket of durable.getWebSockets()) {
+      const attachment = socket.deserializeAttachment() as {
+        connectedAt: number;
+      };
+      attachment.connectedAt -= milliseconds;
+      socket.serializeAttachment(attachment);
+    }
+    const sql = durable.storage.sql;
+    for (const { k, v } of sql
+      .exec<{ k: string; v: string }>(
+        "SELECT k,v FROM meta WHERE k LIKE 'missed:%'",
+      )
+      .toArray()) {
+      const missed = JSON.parse(v) as { since: number; last: number };
+      missed.since -= milliseconds;
+      missed.last -= milliseconds;
+      sql.exec("UPDATE meta SET v=? WHERE k=?", JSON.stringify(missed), k);
+    }
+  });
+}
+/** Lets this person's whole decision run out, as its alarm would. */
+async function expire(code: string, seat: Seat, seconds = 30): Promise<void> {
+  await pass(code, seconds * 1_000);
   await turnOf(code, seat, Date.now() - 1);
   await runInDurableObject(roomOf(code), (_instance, durable) => {
     durable.storage.sql.exec("DELETE FROM timers WHERE kind='bot'");
@@ -366,6 +390,82 @@ describe("A friend takes the place of a player who is gone", () => {
     expect((await read(code)).timers["grace:1"]).toBeUndefined();
   });
 
+  it("waits a whole minute when decisions are short, however many run out", async () => {
+    const { code, inboxes } = await match(["Bo"]);
+    const [alex, bo] = inboxes;
+    const cam = await wait(code, "Cam");
+    await edit(code, (state) => ({
+      ...state,
+      config: { ...state.config, decisionSeconds: 10 },
+    }));
+    const give = () =>
+      alex.op({ type: "replace-bot", member: cam.member, seat: 1 });
+    for (let count = 1; count <= 5; count++) {
+      await expire(code, 1, 10);
+      // Bo's own screen can ask from the first one.
+      expect((await lobbyOf(code)).seats[1].missed).toBe(count);
+      expect(await give()).toBe("player-present");
+    }
+    await expire(code, 1, 10);
+    expect(await absentSeats(code)).toEqual([1]);
+    // Any click starts the minute over.
+    bo.send({ type: "here" });
+    await vi.waitFor(async () => expect(await absentSeats(code)).toEqual([]));
+    await expire(code, 1, 10);
+    await expire(code, 1, 10);
+    expect(await give()).toBe("player-present");
+    // Two decisions can also be far apart.
+    await pass(code, 40_000);
+    await expire(code, 1, 10);
+    expect(await give()).toBe("ack");
+  });
+
+  it("does not hold a turn that ran out in an empty room against whoever returns", async () => {
+    const { code, credentials, inboxes } = await match(["Bo"]);
+    for (const inbox of inboxes) await drop(inbox);
+    await turnOf(code, 1, Date.now() - 1);
+    const { inbox } = await connect(credentials[1]);
+    await runInDurableObject(roomOf(code), (_instance, durable) =>
+      durable.storage.sql.exec(
+        "INSERT OR REPLACE INTO timers(kind,fire_at) VALUES('decision',?)",
+        Date.now() - 1,
+      ),
+    );
+    await runDurableObjectAlarm(roomOf(code));
+    expect((await read(code)).state.pending).not.toMatchObject({
+      kind: "roll",
+      seat: 1,
+    });
+    expect((await lobbyOf(code)).seats[1].missed).toBeUndefined();
+    expect(inbox.socket.readyState).toBe(WebSocket.OPEN);
+  });
+
+  it("goes on counting from what an earlier version stored", async () => {
+    const { code } = await match(["Bo"]);
+    await runInDurableObject(roomOf(code), (_instance, durable) =>
+      durable.storage.sql.exec("INSERT INTO meta(k,v) VALUES('missed:1','1')"),
+    );
+    expect((await lobbyOf(code)).seats[1].missed).toBe(1);
+    expect(await absentSeats(code)).toEqual([]);
+    await turnOf(code, 1, Date.now() - 1);
+    await runInDurableObject(roomOf(code), (_instance, durable) =>
+      durable.storage.sql.exec(
+        "INSERT OR REPLACE INTO timers(kind,fire_at) VALUES('decision',?)",
+        Date.now() - 1,
+      ),
+    );
+    // The turn began long before this test's connection did.
+    await runInDurableObject(roomOf(code), (_instance, durable) => {
+      for (const socket of durable.getWebSockets()) {
+        const { connectedAt: _unknown, ...attachment } =
+          socket.deserializeAttachment() as Record<string, unknown>;
+        socket.serializeAttachment(attachment);
+      }
+    });
+    await runDurableObjectAlarm(roomOf(code));
+    expect(await absentSeats(code)).toEqual([1]);
+  });
+
   it("keeps the place of a player who comes back just before the swap", async () => {
     const { code, credentials, inboxes } = await match(["Bo", "Cam"]);
     const [alex, bo] = inboxes;
@@ -428,7 +528,7 @@ describe("A friend takes the place of a player who is gone", () => {
   });
 
   it("passes the lead from a connected leader who stopped answering, and from finished results", async () => {
-    const { code, inboxes } = await match(["Bo"]);
+    const { code, credentials, inboxes } = await match(["Bo"]);
     const [alex, bo] = inboxes;
     await expire(code, 0);
     await expire(code, 0);
@@ -449,6 +549,12 @@ describe("A friend takes the place of a player who is gone", () => {
     await drop(bo);
     await endGrace(code);
     expect(await lobbyOf(code)).toMatchObject({ hostSeat: 0 });
+    // The results wait for a leader who is there, however short the absence.
+    const back = (await connect(credentials[1])).inbox;
+    await drop(back);
+    expect(await alex.op({ type: "transfer-host", seat: 1 })).toBe(
+      "not-transferable",
+    );
     expect(await absentSeats(code)).toEqual([]);
     expect(await alex.op({ type: "return-to-lobby" })).toBe("ack");
     expect(

@@ -56,7 +56,8 @@ timer changes still require durable writes.
 | `ROOM_CREATION_RATE_LIMIT`, fixed key `room-creation` | 120 requests per 60 seconds per Cloudflare location, before body reads or durable storage |
 | Existing Matchmaker named `room-admission` | Burst 60, refill 1 admission/second, at most 1,000 admissions per UTC day; one transactional `room-creation-budget` record |
 
-The durable gate runs after Origin and request validation. Only successful
+The Origin check comes first, so only the game's own pages and tools without an Origin
+header are counted. The durable gate runs after request validation. Only successful
 admissions update its record; rejected requests add no per-caller records. An
 admitted creation attempt consumes budget even if initialization fails. Up to five
 room-code collision retries share that admission. Production and Preview use
@@ -64,10 +65,24 @@ separate edge namespaces and Durable Object storage.
 
 Neither gate keys on IP, cookies or request headers, so many hosts behind one LAN
 address can create rooms and inventing new identities grants no extra budget.
-The gates apply only to creation attempts; joining, reconnecting and game moves
-keep their existing path. Denials return JSON 429 with `Retry-After` and
+The gates apply only to creation attempts. Denials return JSON 429 with `Retry-After` and
 `Cache-Control: no-store` (60 seconds at the edge; refill/day-reset wait at the
 durable gate). Gate failures return JSON 503 instead of allocating without admission.
+
+`POST /api/rooms/:code/join` and `GET /api/rooms/:code` pass two other edge limits
+before the body is read or the room is reached:
+
+| Gate | Scope and budget |
+| --- | --- |
+| `ROOM_ENTRY_RATE_LIMIT`, keyed by the validated room code | 120 requests per 60 seconds for one room at one Cloudflare location |
+| `ROOM_SEARCH_RATE_LIMIT`, fixed key `room-search` | 6,000 requests per 60 seconds for all rooms at one Cloudflare location |
+
+They are two bindings because a binding has one limit for all its keys. Neither uses
+an IP, cookie or header. Denials return JSON 429 with `Retry-After: 60` and `no-store`.
+When the limiter itself fails, the request goes on and the Worker logs
+`Room entry limiter failed`: friends can still join. WebSocket connections and
+departures are never counted here, so a busy location does not cut anyone's match.
+Raise the location limit in `wrangler.jsonc` if real traffic comes near it.
 
 All health routes answer in the Worker without a Durable Object lookup. Unknown
 room lookups may wake a GameRoom, but its constructor only checks for existing

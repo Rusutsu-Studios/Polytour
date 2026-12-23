@@ -184,8 +184,10 @@ verification commands exist; local browser/proof evidence stays gitignored.
   Cloudflare location), then the existing Matchmaker named `room-admission`:
   burst 60, refill 1/second, at most 1,000 admissions per UTC day in one persisted
   record. Never derive allocation keys from IPs, cookies or request headers.
-  These gates cover creation attempts only; joins, reconnects and moves keep their
-  existing path. Rejections return 429 with `Retry-After` and `no-store`; gate
+  These gates cover creation attempts only. Joining and looking up a room use
+  `ROOM_ENTRY_RATE_LIMIT` (per valid room code) and `ROOM_SEARCH_RATE_LIMIT` (one
+  fixed key per location); reconnects, departures and moves have no edge limit.
+  Rejections return 429 with `Retry-After` and `no-store`; creation gate
   failures return 503. Health routes answer in the Worker without a DO lookup.
   Shared budgets constrain allocation but can be exhausted by abusive callers;
   they do not guarantee DDoS resistance or fair admission among players.

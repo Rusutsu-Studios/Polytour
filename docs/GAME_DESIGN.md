@@ -131,7 +131,7 @@ stay unchanged. Saved legacy boards retain their original destination names.
 | Salary for crossing Start | 400,000 (configurable) |
 | Salary for landing exactly on Start | 150% of the salary; 600,000 by default |
 | Players | 2–4; empty seats stay empty or take a bot |
-| Time limit | Whole minutes, minimum 15, or ∞; exact entry also accepts durations above 120 (e.g. 200); shortcuts 20/60/120; default 120 (then highest net worth wins) |
+| Time limit | Whole minutes, from 15 to 1,440 (one day), or ∞; exact entry also accepts durations above 120 (e.g. 200); shortcuts 20/60/120; default 120 (then highest net worth wins) |
 | Round limit | 10,000 safety cap for timed games; none for ∞; custom tests/simulations use shorter caps |
 | Initial festivals | 3 (configurable); cities only with ×2 rent (saved reference rooms: cities or resorts) |
 | Sell-back to bank | 100% of invested value (prototype: 50%) |
@@ -514,7 +514,9 @@ bot seat at the match's frozen room default (Medium for unmarked saves) when its
 grace period ends, until the player reconnects.
 
 A player counts as absent once that grace has ended, or when they are connected but
-let two of their decisions in a row expire without a click or a key. The leader may
+let two or more of their decisions in a row expire, over at least a minute, without a
+click or a key. Their own screen asks whether they are still there from the first one.
+The leader may
 then give the place to a friend. A present player never loses their place: any sign
 of life clears the mark, up to the moment of the change. When the leader is absent,
 the next person clockwise with their own device leads the room.

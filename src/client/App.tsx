@@ -40,7 +40,11 @@ import type {
   RoomConfig,
   RoomCredentials,
 } from "../shared/protocol/index.js";
-import { RoomCodeSchema, RoomConfigSchema } from "../shared/protocol/index.js";
+import {
+  nameToSend,
+  RoomCodeSchema,
+  RoomConfigSchema,
+} from "../shared/protocol/index.js";
 import { useGameAudio } from "./audio/useGameAudio.js";
 import { BOARD_ZOOM } from "./board-view.js";
 import { director, useDirector } from "./director/director.js";
@@ -1720,9 +1724,10 @@ function MatchView({
       </header>
 
       <div className="match-alerts">
-        {doubted?.absent && room.connection === "online" && (
-          <StillHere onHere={room.here} />
-        )}
+        {(doubted?.missed || doubted?.absent) &&
+          room.connection === "online" && (
+            <StillHere absent={doubted.absent === true} onHere={room.here} />
+          )}
         {!pauseOpen && tool !== "room" && seatRequests}
         <LeaderNews lobby={room.lobby} own={own} pawns={pawns} />
         <MatchNews own={own} pawns={pawns} />
@@ -2442,7 +2447,7 @@ function App() {
   // Play opens an empty lobby; a code joins a friend's room instead.
   async function enter(join = false, target = invitationCode ?? joinCode) {
     if (entering.current) return;
-    const cleanName = name.trim();
+    const cleanName = nameToSend(name);
     const code = target.trim().toUpperCase();
     if (!cleanName) {
       setFormError(
@@ -2518,7 +2523,7 @@ function App() {
   async function rejoin() {
     if (!credentials) return;
     const code = credentials.roomCode;
-    if (name.trim()) return enter(true, code);
+    if (nameToSend(name)) return enter(true, code);
     if (await leave()) setInvitationCode(code);
   }
   async function copyRoom() {
@@ -2820,6 +2825,7 @@ function App() {
               onBotDifficulty={room.botDifficulty}
               onAddLocal={room.addLocal}
               onRemoveLocal={room.removeLocal}
+              onRemovePlayer={room.removePlayer}
               onTransferHost={room.transferHost}
               onPawn={room.choosePawn}
             />

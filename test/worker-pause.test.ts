@@ -10,6 +10,7 @@ import type {
   RoomCredentials,
   ServerMessage,
 } from "../src/shared/protocol/index.js";
+import { CHANGE_LIMITS } from "../src/worker/change-allowance.js";
 
 const origin = "https://example.test";
 const sockets: WebSocket[] = [];
@@ -281,6 +282,39 @@ describe("Authoritative game pause", () => {
       "match-end",
     ]);
   });
+
+  it("gives someone alone twenty pauses in a row, then a few seconds between them, and always resumes", async () => {
+    const game = await start();
+    const [alex] = game.inboxes;
+    const { burst, every } = CHANGE_LIMITS.soloPause;
+    const pause = (id: string, rejection?: string) =>
+      intent(
+        game.code,
+        alex,
+        id,
+        { type: "RequestPause" },
+        undefined,
+        rejection,
+      );
+    for (let count = 0; count < burst; count++) {
+      await pause(`pause-${count}`);
+      await intent(game.code, alex, `resume-${count}`, { type: "ResumeGame" });
+    }
+    const before = await readRoom(game.code);
+    await pause("one-more", "rate-limited");
+    expect(await readRoom(game.code)).toEqual(before);
+    await runInDurableObject(
+      env.GAME_ROOM.getByName(game.code),
+      (_instance, durableState) =>
+        durableState.storage.sql.exec(
+          "UPDATE meta SET v=json_set(v,'$.solo-pause',json_extract(v,'$.solo-pause')-?) WHERE k='allowances'",
+          every,
+        ),
+    );
+    expect((await pause("later")).state.pause?.kind).toBe("paused");
+    await intent(game.code, alex, "resume-last", { type: "ResumeGame" });
+    await pause("too-soon", "rate-limited");
+  }, 20_000);
 
   it("keeps multiplayer moving during voting, requires every human, and rejects stale or duplicate commands", async () => {
     const game = await start(3);

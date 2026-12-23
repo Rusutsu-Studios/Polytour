@@ -12,13 +12,16 @@ that browser session. Accounts, Turnstile, signed cookies, D1 results and R2 rep
 archives below remain the planned launch architecture rather than implemented auth.
 
 `POST /api/rooms` first uses the `ROOM_CREATION_RATE_LIMIT` binding with the fixed
-server key `room-creation`: 120 requests per minute per Cloudflare location. After
-Origin/body validation, the existing Matchmaker named `room-admission` atomically
+server key `room-creation`: 120 requests per minute per Cloudflare location. A
+request from another Origin is refused before it is counted; one without an Origin
+header is allowed. After body validation, the existing Matchmaker named `room-admission` atomically
 enforces a burst of 60, refill of one admission per second, and at most 1,000
 admissions per UTC day. It persists one `room-creation-budget` record, independent
 of caller IPs, cookies and headers. An admission is spent on the creation attempt,
 even if room initialization later fails; collision retries share that admission.
-These gates do not apply to joins, reconnects or gameplay. Denials return JSON 429
+These gates do not apply to joins, reconnects or gameplay. Joining and looking up a
+room have two edge limits of their own, `ROOM_ENTRY_RATE_LIMIT` per room code and
+`ROOM_SEARCH_RATE_LIMIT` per location; connecting and leaving have none. Denials return JSON 429
 with `Retry-After` and `Cache-Control: no-store`; gate failures return JSON 503.
 Health endpoints answer in the Worker without looking up any Durable Object.
 The edge limit is location-local and eventually consistent; the durable budget
@@ -33,8 +36,12 @@ capability hash) and a
 token of their own). `meta` holds the leader seat (`host`, default 0 for older
 rooms) and the `locked` flag, plus three kinds of keys about people who are gone:
 `takeover:<seat>` once a grace ran out, `missed:<seat>` for the decisions a connected
-device let run out in a row, and `replaced:<token hash>` with the name of whoever
-has that person's place now. The last kind stays until the room is deleted. Both tables are created with the room; a room
+device let run out in a row (how many, since when and until when), and
+`replaced:<token hash>` with the name of whoever has that person's place now. The last
+kind stays until the room is deleted. `arriving:<member>` marks someone who joined the
+waiting list and has not connected yet, and `allowances` holds what each device and the
+room may still change (`change-allowance.ts`): it is written with the change it pays
+for, so it survives a reconnection and a sleep of the room. Both tables are created with the room; a room
 saved before them gains them with `IF NOT EXISTS` when it next wakes (unknown
 rooms still allocate nothing), so saved rooms need no state migration. Sockets are matched to seats and
 members through their attachments rather than tags, so a waiting member's socket
@@ -405,10 +412,11 @@ info is added later, redact per socket using the seat in the attachment.
 | --- | --- | --- |
 | `pause-vote` | `state.pause.deadline` during voting | Clear an expired vote; gameplay continues. Deferred during a pending dice commitment. |
 | `match-end` | `state.matchDeadline` | Finish an active unpaused match, including an unattended match. |
-| `decision` | `state.pending.deadline` (computed by the engine) | `applyTimeout` applies the rule-defined default for a human seat (auto-roll, decline purchase, auto-sell cheapest to cover debt). A connected device that lets two in a row run out without a sign of life counts as absent. |
+| `decision` | `state.pending.deadline` (computed by the engine) | `applyTimeout` applies the rule-defined default for a human seat (auto-roll, decline purchase, auto-sell cheapest to cover debt). A connected device that lets two or more in a row run out, over at least 60 s, without a sign of life counts as absent. |
 | `grace:<seat>` | 60 s after socket close | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
 | `bot` | `botDecisionAt`: once the events that opened the decision have played at 1×, plus 0.7 s (roll) or 1.4 s (choice); 0.9 s after a wake-up | Bot picks an action via `botAction`; bot seats never hit the `decision` timeout. |
 | `cleanup` | 10 min after `Finished` | `deleteAll()` storage. |
+| `abandoned` | 7 days after the last player left a match without a time limit, or with more than 7 days to go | `deleteAll()` storage. The timer goes as soon as a player connects. |
 
 During an accepted pause, only disconnect grace and existing cleanup work remain
 scheduled. Starting a pause after an already expired decision applies that decision's
@@ -543,9 +551,9 @@ cached for 60 s with Workers Cache.
 
 - Validate every inbound message with Zod; drop sockets that send malformed frames repeatedly.
 - Check `Origin` on every WebSocket upgrade; reject upgrades to uninitialized rooms.
-- Cap message size (e.g. 4 KB) and rate (e.g. 20 msgs/s per socket) in the DO.
+- Cap message size (e.g. 4 KB) and rate (e.g. 20 msgs/s per socket) in the DO. Room operations that write have a stored allowance per device and per room; see [PROTOCOL.md](PROTOCOL.md).
 - Chat: length limit, rate limit, profanity filter, per-player mute. Emotes preferred over free text for quick-match.
-- Room codes: 6 chars from an unambiguous alphabet (no 0/O/1/I), ~1B combinations; rate-limit join attempts.
+- Room codes: 6 chars from an unambiguous alphabet (no 0/O/1/I), ~1B combinations; joining and looking up are rate-limited per code and per location.
 - Never expose the PRNG seed, other players' session tokens, or internal user ids beyond what the UI needs.
 
 ## Environments and deploys
