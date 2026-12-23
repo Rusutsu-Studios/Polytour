@@ -7,11 +7,14 @@ import { SHADES } from "./toon.js";
 /** The pin on a clicked space, in the chooser's colour. */
 export default function PickPin({
   tile,
+  owned,
   color,
   watched,
   still,
 }: {
   tile: number;
+  /** A flag, a building or a bungalow stands on the lot. */
+  owned: boolean;
   color: string;
   /** Someone else is choosing: their pin stands out over their own roofs. */
   watched: boolean;
@@ -25,8 +28,9 @@ export default function PickPin({
     pin.current.position.y = still ? 0 : Math.sin(time * 3) * 0.06;
     pin.current.rotation.y = still ? 0 : time * 1.4;
   });
-  // Planted in the lot itself, above its name and its price.
-  const [x, z] = tilePoint(tile, 0, buildingBandZ(tile) * 0.75);
+  // An empty lot takes it above its name and its price. On an owned one it stands
+  // in the middle: it would sink into what is built there.
+  const [x, z] = tilePoint(tile, 0, owned ? 0 : buildingBandZ(tile) * 0.75);
   return (
     <group position={[x, LOT_TOP, z]} scale={watched ? 1.75 : 1}>
       {watched && (

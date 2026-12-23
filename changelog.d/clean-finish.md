@@ -9,9 +9,8 @@
 - The dice panel shows the last roll in the colour of the player who rolled.
 - Dogs, cars, rockets and every other pawn look sad, dizzy or happy like the hatted
   ones, for example on the podium or when they go bankrupt.
-- When you choose a space, its pin stands inside that space, clear of its name and price,
-  and its frame turns yellow. Your own marker leaves the board while a decision already
-  names your space.
+- When you choose a space, its pin stands inside that space and its frame turns yellow.
+  Your own marker leaves the board while a decision already names your space.
 - A pawn on a corner of the board now stands in front of the corner's name.
 
 ### Fixed

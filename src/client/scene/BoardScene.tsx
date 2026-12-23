@@ -701,6 +701,7 @@ const PICKED = new THREE.Color("#ffc928");
  * yellow frame.
  */
 function PickHighlights({
+  state,
   targets,
   picked,
   color,
@@ -708,6 +709,7 @@ function PickHighlights({
   tagged = false,
   lowGraphics = false,
 }: {
+  state: PublicState | null;
   targets: readonly number[];
   picked: readonly number[];
   color: string;
@@ -799,6 +801,7 @@ function PickHighlights({
           <PickPin
             key={tile}
             tile={tile}
+            owned={(state && getProperty(state, tile)?.owner) != null}
             color={color}
             watched={watched}
             still={staticHighlights}
@@ -2327,6 +2330,7 @@ function SceneContent(props: BoardProps) {
         {!preview && props.targets && (
           <PickHighlights
             key={props.pickKey}
+            state={state}
             targets={props.targets}
             picked={chosen.filter((tile) => props.targets?.includes(tile))}
             color={PLAYER_COLORS[props.pickSeat ?? state?.pending?.seat ?? 0]}
@@ -2336,6 +2340,7 @@ function SceneContent(props: BoardProps) {
         )}
         {!preview && !props.targets && props.watch && (
           <PickHighlights
+            state={state}
             targets={props.watch.targets}
             picked={props.watch.tile === null ? [] : [props.watch.tile]}
             watched
