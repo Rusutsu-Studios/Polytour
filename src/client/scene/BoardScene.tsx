@@ -49,6 +49,7 @@ import {
   tileName,
   tilePrice,
 } from "../ui/board-display.js";
+import type { MatchClockState } from "../ui/match-clock.js";
 import "./BoardScene.css";
 import { useAmbientMotion } from "./ambient.js";
 import {
@@ -111,6 +112,8 @@ import ChampionshipMarker, {
   championshipPole,
   championshipSpot,
 } from "./ChampionshipMarker.js";
+import ClockSign from "./ClockSign.js";
+import ClockTower from "./ClockTower.js";
 import { Downtown, type DowntownHandle } from "./Downtown.js";
 import { Landmarks } from "./Landmarks.js";
 import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
@@ -124,6 +127,7 @@ import {
   strapGeometry,
 } from "./models.js";
 import { outlineGeometry } from "./outline.js";
+import { CLOCK_TOWER } from "./town-layout.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -165,6 +169,8 @@ type BoardProps = {
   pawns?: PawnChoice;
   /** The player this screen belongs to: their pawn carries a "You" sign. */
   ownSeat?: Seat | null;
+  /** The match clock shown on the tower; absent in previews. */
+  clock?: MatchClockState;
 };
 
 export type PawnChoice = Readonly<Partial<Record<Seat, PawnId>>>;
@@ -2040,7 +2046,8 @@ function SceneContent(props: BoardProps) {
               upcoming.type === "PlayerMoved" && upcoming.seat === event.seat,
           );
           // The roller shakes the dice on their side of the board, throws
-          // them high across the lawn, lets them settle, then shows the total.
+          // them high across the lawn, lets them settle, then shows the total
+          // over the clock tower between them.
           const { inward } = seatFrame(event.seat);
           const budget = DECISION_TIMING.diceAnimation / 1000;
           const shake = 0.22;
@@ -2645,6 +2652,7 @@ function SceneContent(props: BoardProps) {
           lowGraphics={lowGraphics}
           potato={potato}
         />
+        <ClockTower clock={props.clock ?? null} />
         {seated.map((seat) => (
           <Pawn
             key={seat}
@@ -2679,7 +2687,7 @@ function SceneContent(props: BoardProps) {
         <sprite
           ref={score}
           visible={false}
-          position={[0, DIE_REST_Y + 1.15, 0]}
+          position={[0, LAWN_TOP + CLOCK_TOWER.height + 0.35, 0]}
           scale={[0.7, 0.7, 1]}
           renderOrder={5}
         >
@@ -2937,6 +2945,16 @@ export default function BoardScene(props: BoardProps) {
       >
         <SceneContent {...resolvedProps} />
       </Canvas>
+      {!props.preview && props.clock && (
+        <ClockSign
+          clock={props.clock}
+          {...size}
+          zoom={zoom}
+          pan={pan}
+          rotation={rotation}
+          ui={interfaceZoom()}
+        />
+      )}
       {!props.preview && <SaleLabels {...resolvedProps} {...size} />}
     </section>
   );
