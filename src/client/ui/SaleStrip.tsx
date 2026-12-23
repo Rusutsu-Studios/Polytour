@@ -1,8 +1,10 @@
-import type { CSSProperties } from "react";
+import { motion } from "motion/react";
+import { type CSSProperties, useRef } from "react";
 import { getBoard } from "../../shared/board/index.js";
 import {
   type Action,
   getProperty,
+  legalActions,
   type PublicState,
   propertyRefund,
   type Seat,
@@ -21,6 +23,10 @@ import DecisionTimer from "./DecisionTimer.js";
 import { confirmLabel } from "./decision-copy.js";
 import Icon from "./Icon.js";
 import PriceLabel from "./PriceLabel.js";
+import { TRAY_MOTION } from "./tray-motion.js";
+import { useBoardFocus } from "./useBoardFocus.js";
+import { useLasting } from "./useLasting.js";
+import { useLeaving } from "./useLeaving.js";
 import "./Tray.css";
 import "./DecisionStrip.css";
 
@@ -38,6 +44,7 @@ export default function SaleStrip({
   selected,
   blocked,
   unavailableReason,
+  reducedMotion,
   onConfirm,
   act,
 }: {
@@ -50,10 +57,21 @@ export default function SaleStrip({
   selected: Action | undefined;
   blocked: boolean;
   unavailableReason: string;
+  reducedMotion: boolean;
   onConfirm: () => void;
   act: (action: Action) => void;
 }) {
   const { t } = useLocale();
+  const strip = useRef<HTMLElement>(null);
+  const leaving = useLeaving(strip);
+  const waited = useLasting(blocked);
+  useBoardFocus(
+    strip,
+    legalActions(state, seat).flatMap((action) =>
+      action.type === "Sell" ? [action.tile] : [],
+    ),
+    !leaving,
+  );
   const cash = state.players.find((player) => player.seat === seat)?.cash ?? 0;
   const tile = selected?.type === "Sell" ? selected.tile : null;
   const property = tile === null ? undefined : getProperty(state, tile);
@@ -62,8 +80,9 @@ export default function SaleStrip({
   const covered =
     cash >= 0 ? 100 : Math.min(100, Math.round(((refund ?? 0) / -cash) * 100));
   return (
-    <section
-      className="decision-panel decision-sale tray"
+    <motion.section
+      ref={strip}
+      className="decision-panel decision-strip decision-sale tray"
       data-kind="sell"
       data-own="true"
       data-busy={blocked}
@@ -71,6 +90,8 @@ export default function SaleStrip({
       aria-labelledby="decision-heading"
       aria-describedby="sale-instruction"
       aria-busy={blocked}
+      {...TRAY_MOTION}
+      initial={reducedMotion ? false : TRAY_MOTION.initial}
     >
       <div
         className="tray-ribbon strip-ribbon"
@@ -160,8 +181,8 @@ export default function SaleStrip({
           <ActionButton
             type="button"
             className="button quiet"
-            disabled={blocked}
-            disabledReason={unavailableReason}
+            waiting={blocked}
+            waitingReason={unavailableReason}
             onClick={() => act(decline)}
           >
             {t("Terminer les ventes", "Finish selling")}
@@ -171,11 +192,13 @@ export default function SaleStrip({
       <ActionButton
         type="button"
         className="button primary strip-confirm sale-confirm"
-        disabled={blocked || !selected}
-        disabledReason={blocked ? undefined : unavailableReason}
+        disabled={!selected}
+        disabledReason={unavailableReason}
+        waiting={blocked}
+        waitingReason={unavailableReason}
         onClick={onConfirm}
       >
-        {blocked ? (
+        {waited ? (
           t("Veuillez patienter…", "Please wait…")
         ) : selected ? (
           <PriceLabel text={confirmLabel(selected, state)} />
@@ -183,6 +206,6 @@ export default function SaleStrip({
           t("Vendre", "Sell")
         )}
       </ActionButton>
-    </section>
+    </motion.section>
   );
 }

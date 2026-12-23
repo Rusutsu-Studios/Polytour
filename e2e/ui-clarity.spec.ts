@@ -1,4 +1,11 @@
-import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  test,
+  type WebSocketRoute,
+} from "@playwright/test";
+import { LOT_TOP, tilePoint } from "../src/client/scene/board-layout.js";
 import { ruleEconomy } from "../src/shared/board/index.js";
 import {
   createGame,
@@ -14,7 +21,7 @@ import {
   RoomConfigSchema,
   type ServerMessage,
 } from "../src/shared/protocol/index.js";
-import { clickBoardSpace } from "./board-interactions.js";
+import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 
 test.use({ reducedMotion: "reduce" });
@@ -996,6 +1003,198 @@ test("the lobby settings gear groups personal controls and restores keyboard foc
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
 
+for (const size of [
+  { width: 1280, height: 720, share: 0.45 },
+  { width: 1440, height: 900, share: 0.46 },
+  { width: 1920, height: 1080, share: 0.46 },
+]) {
+  test(`a decision leaves its space in sight at ${size.width}x${size.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    // One city on each side of the board, the front ones included.
+    for (const tile of [1, 7, 14, 19, 31]) {
+      await decisionRoom(page, 2_000_000, (state) => ({
+        ...state,
+        players: state.players.map((player) =>
+          player.seat === 0 ? { ...player, position: tile, laps: 1 } : player,
+        ),
+        pending: {
+          kind: "buy",
+          seat: 0,
+          tile,
+          maxLevel: 3,
+          deadline: Date.now() + 60_000,
+        },
+      }));
+      const tray = page.locator(".decision-popup[open]");
+      const ribbon = await tray.locator(".decision-popup-ribbon").boundingBox();
+      if (!ribbon) throw new Error("Expected the tray's ribbon");
+      expect((size.height - ribbon.y) / size.height).toBeLessThanOrEqual(
+        size.share,
+      );
+      // The marker names the space, over the space, above the tray.
+      const marker = tray.locator(".lot-marker b");
+      await expect(marker).toBeVisible();
+      await expect(marker).toHaveText(
+        (await tray.locator("#decision-heading").innerText()).trim(),
+      );
+      const [x, z] = tilePoint(tile, 0, 0);
+      const lot = await boardScreenPoint(page, { x, y: LOT_TOP, z });
+      expect(lot.y).toBeLessThan(ribbon.y);
+      const label = await marker.boundingBox();
+      if (!label) throw new Error("Expected the marker's bounds");
+      expect(label.y).toBeGreaterThanOrEqual(0);
+      expect(label.y + label.height).toBeLessThan(lot.y);
+      expect(lot.x).toBeGreaterThan(label.x);
+      expect(lot.x).toBeLessThan(label.x + label.width);
+      await page.evaluate(() => sessionStorage.clear());
+    }
+  });
+}
+
+test("a rent shows on both players before the next decision opens", async ({
+  page,
+}) => {
+  const clockTime = Date.now();
+  await page.clock.install({ time: clockTime - 60 * 60_000 });
+  await page.clock.pauseAt(clockTime);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const room = await decisionRoom(page);
+  await page.keyboard.press("Escape");
+  await page.clock.runFor(500);
+  const cash = (seat: number) =>
+    page.locator(`.player-card[data-seat="${seat}"] .player-cash`);
+  const tag = (seat: number) =>
+    page.locator(`.player-card[data-seat="${seat}"] .money-tag`);
+  const start = Number((await cash(1).innerText()).replace(/\D/g, ""));
+  room.send([
+    { type: "DecisionClosed" },
+    { type: "PropertyBought", seat: 1, tile: 9, level: 2, amount: 0 },
+    { type: "RentPaid", seat: 0, owner: 1, tile: 9, amount: 128_000 },
+    {
+      type: "DecisionOpened",
+      pending: {
+        kind: "buyout",
+        seat: 0,
+        tile: 9,
+        price: 480_000,
+        deadline: clockTime + 60_000,
+      },
+    },
+  ]);
+  await expect(async () => {
+    await page.clock.runFor(50);
+    await expect(tag(0)).toBeVisible({ timeout: 50 });
+  }).toPass();
+  await expect(tag(0)).toHaveText("- 128 k");
+  await expect(tag(1)).toHaveText("+ 128 k");
+  await expect(tag(0)).toHaveAttribute("aria-hidden", "true");
+  // Both displays reach their amount while the bills still fly.
+  await page.clock.runFor(480);
+  await expect(cash(0)).toContainText(/1\D?872\D?000/);
+  expect(Number((await cash(1).innerText()).replace(/\D/g, ""))).toBe(
+    start + 128_000,
+  );
+  await expect(page.locator(".decision-popup[open]")).toHaveCount(0);
+  await page.clock.runFor(700);
+  await expect(page.locator(".decision-popup[open]")).toBeVisible();
+  await page.clock.runFor(1600);
+  await expect(page.locator(".money-tag")).toHaveCount(0);
+
+  // A recovered view keeps the right amounts and drops what was news.
+  room.send([
+    { type: "DecisionClosed" },
+    { type: "RentPaid", seat: 0, owner: 1, tile: 9, amount: 50_000 },
+  ]);
+  await expect(async () => {
+    await page.clock.runFor(50);
+    await expect(tag(0)).toBeVisible({ timeout: 50 });
+  }).toPass();
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect(page.locator(".money-tag")).toHaveCount(0);
+  await page.clock.runFor(500);
+  await expect(cash(0)).toContainText(/1\D?822\D?000/);
+  await expect(page.locator(".money-tag")).toHaveCount(0);
+});
+
+test("the starting order never opens under a player who has moved on", async ({
+  page,
+}) => {
+  const clockTime = Date.now();
+  await page.clock.install({ time: clockTime - 60 * 60_000 });
+  await page.clock.pauseAt(clockTime);
+  let created: PublicState | undefined;
+  const room = await decisionRoom(page, 2_000_000, (state) => {
+    created = {
+      ...state,
+      pending: { kind: "roll", seat: 0, deadline: clockTime + 60_000 },
+    };
+    return state;
+  });
+  const start = () => {
+    if (!created) throw new Error("Expected the fixture state");
+    room.send([{ type: "GameCreated", state: created }]);
+  };
+  const wheel = page.locator(".start-order-dialog");
+  const roll = page.getByRole("button", { name: "Lancer les dés" });
+  await page.keyboard.press("Escape");
+  await page.clock.runFor(500);
+
+  // The paused clock draws nothing, so the wheel still waits for its board.
+  start();
+  await expect(page.locator(".decision-resume")).toHaveCount(0);
+  await expect(wheel).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.clock.runFor(3000);
+  await expect(wheel).toHaveCount(0);
+  await expect(roll).toBeEnabled();
+
+  // It gives way to a menu opened while it waited.
+  start();
+  await expect(roll).toHaveCount(0);
+  await page.getByRole("button", { name: "Menu pause", exact: true }).click();
+  await expect(page.locator(".pause-dialog")).toBeVisible();
+  await page.clock.runFor(3000);
+  await expect(wheel).toHaveCount(0);
+  await expect(page.locator(".pause-dialog")).toBeVisible();
+
+  // Left alone, it opens as soon as the board is drawn.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".pause-dialog")).toHaveCount(0);
+  start();
+  await page.clock.runFor(200);
+  await expect(wheel).toBeVisible();
+  await expect(wheel).toContainText("Camille");
+});
+
+/** Small, inside the window, next to its player, and never over the board. */
+async function expectBesideMedallion(page: Page, note: Locator, seat: number) {
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  const box = await note.boundingBox();
+  const card = await page
+    .locator(`.player-card[data-seat="${seat}"]`)
+    .boundingBox();
+  const size = page.viewportSize();
+  if (!box || !card || !size) throw new Error("Expected the note's bounds");
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+  expect(box.width * box.height).toBeLessThan(size.width * size.height * 0.07);
+  const gap = Math.max(
+    box.y - (card.y + card.height),
+    card.y - (box.y + box.height),
+  );
+  expect(gap).toBeLessThan(size.height * 0.05);
+  // The middle of the window, where the board stands, stays free.
+  expect(
+    box.x + box.width < size.width * 0.35 || box.x > size.width * 0.65,
+  ).toBe(true);
+}
+
 for (const size of DESKTOP_SIZES) {
   test(`everyone sees a fitted notice when a player cannot afford a city at ${size.width}x${size.height}`, async ({
     page,
@@ -1053,6 +1252,37 @@ for (const size of DESKTOP_SIZES) {
     await page.getByRole("button", { name: "Continuer", exact: true }).click();
     await expect(page.locator(".notice-dialog")).toHaveCount(0);
     room.send([
+      { type: "PropertyBought", seat: 1, tile: 11, level: 2, amount: 0 },
+      {
+        type: "PurchaseUnaffordable",
+        seat: 0,
+        tile: 11,
+        purchase: "buyout",
+        price: 720_000,
+      },
+    ]);
+    await expect(title).toHaveText(
+      /^Vous n’avez pas assez d’argent pour racheter \S/,
+    );
+    await expect(page.locator("#notice-description")).toHaveText(
+      "Rachat 720 k · Argent 100 k",
+    );
+    await fits();
+    // Buyer seat 0 against owner seat 1.
+    await expect(
+      notice.locator('.notice-buyer[data-seat="0"] .avatar-pawn'),
+    ).toBeVisible();
+    await expect(
+      notice.locator('.notice-owner[data-seat="1"] .avatar-pawn'),
+    ).toBeVisible();
+    await page.screenshot({
+      path: `.local/verification/notice-buyout-${size.width}x${size.height}.png`,
+    });
+    await page.clock.runFor(4100);
+    await expect(page.locator(".notice-dialog")).toHaveCount(0);
+
+    // The same refusal for somebody else is told beside their medallion.
+    room.send([
       { type: "PropertyBought", seat: 0, tile: 9, level: 2, amount: 0 },
       {
         type: "PurchaseUnaffordable",
@@ -1062,25 +1292,19 @@ for (const size of DESKTOP_SIZES) {
         price: 880_000,
       },
     ]);
+    const note = page.locator('.event-note[data-moment="notice"]');
+    await expect(note).toBeVisible();
     await expect(title).toHaveText(
       /^Atlas n’a pas assez d’argent pour racheter \S/,
     );
-    await expect(page.locator("#notice-description")).toHaveText(
-      "Rachat 880 k · Argent 640 k",
-    );
-    await fits();
-    // Buyer seat 1 against owner seat 0.
-    await expect(
-      notice.locator('.notice-buyer[data-seat="1"] .avatar-pawn'),
-    ).toBeVisible();
-    await expect(
-      notice.locator('.notice-owner[data-seat="0"] .avatar-pawn'),
-    ).toBeVisible();
+    await expect(note.locator(".price-tag")).toHaveText("880 k");
+    await page.clock.runFor(1000);
+    await expectBesideMedallion(page, note, 1);
     await page.screenshot({
-      path: `.local/verification/notice-buyout-${size.width}x${size.height}.png`,
+      path: `.local/verification/notice-note-${size.width}x${size.height}.png`,
     });
-    await page.clock.runFor(4100);
-    await expect(page.locator(".notice-dialog")).toHaveCount(0);
+    await page.clock.runFor(3100);
+    await expect(note).toHaveCount(0);
   });
 }
 
@@ -1094,15 +1318,29 @@ test("own and opponent cards and taxes keep readable holds and cancel on recover
   const room = await decisionRoom(page);
   await page.keyboard.press("Escape");
   for (const seat of [0, 1] as const) {
+    // Your own event takes the stage; Atlas's is a note beside Atlas.
+    const own = seat === 0;
+    const moment = (kind: string) =>
+      page.locator(
+        `${own ? ".chance-dialog[open]" : ".event-note"}[data-moment="${kind}"]`,
+      );
     room.send([{ type: "CardDrawn", seat, card: "Windfall", kept: false }]);
-    await expect(page.locator(".chance-dialog[open]")).toBeVisible();
+    await expect(moment("card")).toBeVisible();
     await page.clock.runFor(4000);
+    await expect(moment("card")).toBeVisible();
     await expect(page.locator("#chance-title")).toHaveText("Bonne fortune");
-    await expect(page.locator(".chance-card header")).toContainText(
-      seat === 0 ? "Camille" : "Atlas",
-    );
+    if (own)
+      await expect(page.locator(".chance-card header")).toContainText(
+        "Camille",
+      );
+    else {
+      await expect(page.locator("#chance-description")).toHaveText(
+        "Atlas reçoit 150 k de la banque.",
+      );
+      await expectBesideMedallion(page, moment("card"), seat);
+    }
     await page.getByRole("button", { name: "Continuer", exact: true }).click();
-    await expect(page.locator(".chance-dialog")).toHaveCount(0);
+    await expect(moment("card")).toHaveCount(0);
     room.send([
       {
         type: "MoneyTransferred",
@@ -1112,26 +1350,30 @@ test("own and opponent cards and taxes keep readable holds and cancel on recover
         reason: "Tax",
       },
     ]);
-    await expect(
-      page.locator('.chance-dialog[data-moment="tax"][open]'),
-    ).toBeVisible();
+    await expect(moment("tax")).toBeVisible();
     await page.clock.runFor(4000);
+    await expect(moment("tax")).toBeVisible();
     await expect(page.locator("#chance-title")).toHaveText(
       "Paiement des impôts",
     );
     await expect(page.locator(".chance-impact")).toContainText("50 k");
     await page.screenshot({ path: `.local/verification/tax-seat-${seat}.png` });
     await page.clock.runFor(2100);
-    await expect(page.locator(".chance-dialog")).toHaveCount(0);
+    await expect(moment("tax")).toHaveCount(0);
   }
-  room.send([
-    { type: "CardDrawn", seat: 1, card: "Guardian Angel", kept: true },
-  ]);
-  await expect(page.locator(".chance-dialog[open]")).toBeVisible();
-  await page.evaluate(() =>
-    document.dispatchEvent(new Event("visibilitychange")),
-  );
-  await expect(page.locator(".chance-dialog")).toHaveCount(0);
+  for (const seat of [0, 1] as const) {
+    room.send([
+      { type: "CardDrawn", seat, card: "Guardian Angel", kept: true },
+    ]);
+    const moment = page.locator(
+      seat === 0 ? ".chance-dialog[open]" : ".event-note",
+    );
+    await expect(moment).toBeVisible();
+    await page.evaluate(() =>
+      document.dispatchEvent(new Event("visibilitychange")),
+    );
+    await expect(moment).toHaveCount(0);
+  }
   await page.getByRole("button", { name: "Menu pause", exact: true }).click();
   await page.getByRole("button", { name: "Réglages", exact: true }).click();
   await page
@@ -1152,5 +1394,5 @@ test("own and opponent cards and taxes keep readable holds and cancel on recover
   await expect(page.locator("#chance-title")).toHaveText("Tax payment");
   await expect(page.locator(".chance-impact")).toContainText("100 k");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.locator(".chance-dialog")).toHaveCount(0);
+  await expect(page.locator(".chance-dialog, .event-note")).toHaveCount(0);
 });

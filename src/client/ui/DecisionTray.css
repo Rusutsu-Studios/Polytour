@@ -1,5 +1,7 @@
-/* A native dialog owns focus and hit testing; it stays at the foot of the
-   board, between the two bottom players, so the board remains in sight. */
+/* A native dialog owns focus and hit testing. It stays at the foot of the board
+   between the two bottom players and never takes half the window, so the board
+   and the space being decided remain in sight. From top to bottom: the title
+   piece with its accounts, the cards to pick, then the same bar of answers. */
 .decision-popup {
   position: fixed;
   inset: auto 0 12px;
@@ -17,31 +19,30 @@
   overflow: visible;
 }
 .decision-popup::backdrop {
-  background: var(--scrim-light);
+  background: none;
 }
 
 /* The title piece: the city stands out of it, over its top edge. */
 .decision-sheet {
-  --art: 238px;
+  --art: 194px;
   z-index: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: 18px;
-  min-height: 132px;
-  margin: 0 18px -14px;
-  padding: 26px 20px 20px calc(var(--art) + 8px);
+  gap: 14px 18px;
+  min-height: 90px;
+  margin: 0 -18px -14px;
+  padding: 17px 16px 12px calc(var(--art) + 6px);
 }
 .decision-popup-ribbon {
   position: absolute;
   z-index: 2;
-  top: -23px;
-  left: calc(var(--art) - 4px);
+  top: -31px;
+  left: calc(var(--art) - 8px);
 }
 .decision-corner {
   position: absolute;
   z-index: 2;
-  top: -23px;
+  top: -31px;
   right: 14px;
   display: flex;
   align-items: center;
@@ -49,8 +50,8 @@
 }
 .decision-art {
   position: absolute;
-  left: -10px;
-  bottom: 18px;
+  left: -8px;
+  bottom: 12px;
   width: var(--art);
   animation: art-pop 380ms var(--ease-spring) backwards;
 }
@@ -60,13 +61,17 @@
   }
 }
 .decision-names {
-  display: grid;
-  gap: 5px;
-  justify-items: start;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
   min-width: 0;
 }
 .decision-names h2 {
-  font-size: var(--title-l);
+  flex: 1 1 100%;
+  font-size: 32px;
+  line-height: 1;
   text-wrap: balance;
 }
 .decision-names h2:focus {
@@ -74,55 +79,82 @@
 }
 .decision-preview-name {
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 19px;
   line-height: 1.15;
   color: var(--violet-deep);
 }
 .decision-owner {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   font-weight: 800;
 }
 .decision-names .rent-effects {
-  margin-top: 3px;
+  flex-wrap: nowrap;
+}
+/* The bonuses keep their figure: the icon says which one, the total counts. */
+.decision-names .rent-effect-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.decision-names .rent-effects .toy-tag {
+  position: relative;
+  gap: 3px;
+  padding: 1px 6px 2px 5px;
 }
 #decision-description {
   font-size: 16px;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.3;
+  text-wrap: pretty;
 }
-/* The stub of a ticket: torn along the dashes, one line per account. */
+/* The answer repeats the price: the bonuses of the rent take its place here. */
+.decision-names:has(.rent-effects) ~ .decision-ledger > .ledger-cost {
+  display: none;
+}
+/* The stubs of a ticket, torn along the dashes: one account on each. */
 .decision-sheet .decision-ledger {
-  display: grid;
-  align-content: center;
+  display: flex;
+  flex-shrink: 0;
   align-self: stretch;
-  gap: 3px;
-  padding-left: 16px;
-  border-left: 3px dashed var(--line);
 }
 .decision-sheet .decision-ledger > div {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 14px;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  padding-inline: 12px;
+  border-left: 3px dashed var(--line);
+}
+.decision-sheet .decision-ledger > div:last-child {
+  padding-right: 0;
+}
+.decision-sheet .decision-ledger dt {
+  max-width: 98px;
+  font-size: var(--text-s);
+  line-height: 1.12;
 }
 .decision-sheet .decision-ledger dd {
-  font-size: 22px;
+  font-size: 23px;
+}
+.decision-transfer {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+}
+.decision-transfer .player-avatar {
+  width: 56px;
+  height: 56px;
 }
 
 .decision-hand {
   display: grid;
-  gap: 14px;
-  padding: 30px 10px 20px;
-}
-/* Three cards or fewer leave room beside them for the answer. */
-.decision-popup[data-layout="side"] {
-  --card: 0 1 172px;
-}
-.decision-popup[data-layout="side"] .decision-hand:has(.decision-actions) {
-  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
-  gap: 16px;
+  gap: 11px;
+  padding: 20px 10px 17px;
 }
 .decision-actions {
   min-width: 0;
@@ -142,18 +174,17 @@
 .choice-card {
   --tilt: 0deg;
   --drop: 0px;
-  --art-floor: 76px;
+  --art-floor: 64px;
   --tint: var(--sky-soft);
   --face: var(--surface);
   position: relative;
-  display: flex;
-  flex: var(--card, 1 1 0);
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
+  display: grid;
+  flex: 1 1 0;
+  align-content: start;
+  justify-items: center;
   min-width: 0;
-  margin-top: 22px;
-  padding: 0 6px 15px;
+  margin-top: 14px;
+  padding: 0 6px 12px;
   border: var(--outline);
   border-radius: 20px;
   background: linear-gradient(
@@ -162,7 +193,7 @@
     var(--face) calc(var(--art-floor) + 2px)
   );
   color: var(--nuit);
-  box-shadow: inset 0 -6px 0 var(--card-lip, var(--surface-deep));
+  box-shadow: inset 0 -5px 0 var(--card-lip, var(--surface-deep));
   transform: translateY(var(--drop)) rotate(var(--tilt));
   transition: transform var(--medium) var(--ease-spring);
   animation: card-deal 340ms var(--ease-spring) backwards;
@@ -178,22 +209,22 @@
   }
 }
 .choice-card:first-child {
-  --tilt: -1.6deg;
-  --drop: 4px;
+  --tilt: -1.4deg;
+  --drop: 2px;
 }
 .choice-card:last-child {
-  --tilt: 1.6deg;
-  --drop: 4px;
+  --tilt: 1.4deg;
+  --drop: 2px;
 }
 .choice-card:hover {
-  --drop: -7px;
+  --drop: -5px;
 }
 .choice-card:active {
   --drop: 3px;
 }
 .choice-card[aria-pressed="true"] {
-  --tilt: -2.4deg;
-  --drop: -14px;
+  --tilt: -2deg;
+  --drop: -10px;
   --tint: var(--yellow);
   --face: var(--yellow-soft);
   --card-lip: var(--yellow-high);
@@ -202,7 +233,7 @@
   --tint: var(--off);
   --face: var(--surface-soft);
   --tag: var(--off);
-  --drop: 4px;
+  --drop: 2px;
   color: var(--off-text);
 }
 .choice-card:focus-visible {
@@ -214,39 +245,30 @@
   justify-content: center;
   width: 100%;
   height: var(--art-floor);
-  margin-bottom: 4px;
 }
 .choice-art > svg {
   flex-shrink: 0;
-  width: min(100%, 132px);
+  width: min(100%, 106px);
   height: auto;
-  margin-bottom: 1px;
+  margin-bottom: 7px;
+}
+/* A hotel is tall: its roof must clear the title piece above. */
+.construction-choice[data-level="4"] .choice-art > svg {
+  width: min(100%, 92px);
 }
 .choice-card[data-locked="true"] .choice-art > svg {
   filter: grayscale(0.85);
   opacity: 0.62;
 }
-.construction-name,
-.choice-label {
-  font-family: var(--font-display);
-  font-size: 20px;
-  line-height: 1.1;
-}
-.choice-label {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 62px;
-  text-align: center;
-}
+/* The price hangs across the line between the picture and the words. */
 .choice-card .price-tag {
   --tag: var(--yellow);
   --hole-fill: var(--surface);
   --hole: 8px;
+  grid-row: 2;
+  margin-top: -12px;
   border-width: var(--line-w-s);
-  font-size: 22px;
+  font-size: 21px;
 }
 .choice-card[data-locked="true"] .price-tag {
   --tag: var(--off);
@@ -256,8 +278,17 @@
   --tag: var(--surface);
   --hole-fill: var(--yellow);
 }
+.construction-name,
+.choice-label {
+  font-family: var(--font-display);
+  font-size: 19px;
+  line-height: 1.1;
+}
+.construction-name {
+  margin-top: 4px;
+}
 .construction-rent {
-  margin-top: 1px;
+  margin-top: 2px;
   font-size: 15px;
   font-weight: 700;
   line-height: 1.2;
@@ -283,102 +314,228 @@
 .choice-card[aria-pressed="true"] .choice-mark {
   background: var(--mint);
 }
+
+/* Three cards or fewer lie down: the picture on the left, the words beside it,
+   which leaves the board one more row. */
+.decision-popup[data-layout="wide"] .choice-card {
+  --art-side: 112px;
+  grid-template-columns: var(--art-side) minmax(0, 1fr);
+  align-content: center;
+  column-gap: 8px;
+  max-width: 330px;
+  min-height: 100px;
+  padding: 5px 8px 11px 0;
+  background: linear-gradient(
+    to right,
+    var(--tint) 0 var(--art-side),
+    var(--nuit) var(--art-side) calc(var(--art-side) + 2px),
+    var(--face) calc(var(--art-side) + 2px)
+  );
+}
+.decision-popup[data-layout="wide"] .choice-art {
+  grid-row: 1 / 4;
+  align-self: center;
+  height: auto;
+}
+.decision-popup[data-layout="wide"] .choice-art > svg {
+  width: 122px;
+  margin: -14px 0 -2px;
+}
+.decision-popup[data-layout="wide"] .choice-card .price-tag {
+  grid-row: 2;
+  grid-column: 2;
+  margin: 3px 0;
+}
+.decision-popup[data-layout="wide"] .construction-name {
+  margin: 0;
+}
+.decision-popup[data-layout="wide"] .construction-rent {
+  grid-column: 2;
+  margin: 0;
+}
+.choice-label {
+  display: flex;
+  grid-row: 1 / 4;
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  gap: 5px;
+  text-align: center;
+  text-wrap: balance;
+}
+.decision-popup[data-layout="wide"] .choice-card:only-child {
+  max-width: 420px;
+}
 /* A held card shows its own drawing, framed like the card in the corner. */
-.choice-art > .choice-luck {
-  width: 96px;
+.decision-popup .choice-art > .choice-luck {
+  width: 82px;
+  margin-block: -8px 0;
   border: var(--outline);
-  border-radius: 18px;
+  border-radius: 16px;
+  rotate: -5deg;
 }
 
 .decision-confirmation {
   display: flex;
-  align-items: stretch;
   gap: 10px;
   min-width: 0;
 }
-.decision-popup[data-layout="side"]
-  .decision-hand:has(.decision-actions)
-  .decision-confirmation {
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 22px;
+.decision-confirmation > .button {
+  --depth: 7px;
+  min-height: 60px;
+  padding-block: 4px calc(4px + var(--depth));
+  border-width: 4px;
+  border-radius: 22px;
+  font-size: 28px;
 }
 .decision-confirmation .decision-confirm {
-  --depth: 8px;
   flex: 1;
   gap: 16px;
-  min-height: 72px;
-  padding-block: 8px calc(8px + var(--depth));
-  border-width: 4px;
-  border-radius: 24px;
-  font-size: 30px;
+}
+.decision-confirmation .decision-confirm[data-refusal] {
+  --fill: var(--surface);
+  --hover: var(--surface-soft);
+  --lip: var(--surface-deep);
 }
 .decision-confirmation .decision-decline {
-  min-width: 132px;
-  min-height: 52px;
-  border-radius: 20px;
-  font-size: 21px;
-}
-.decision-popup[data-layout="side"]
-  .decision-hand:has(.decision-actions)
-  .decision-confirm {
-  flex-wrap: wrap;
-  align-content: center;
-  gap: 8px 16px;
-}
-.decision-transfer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #ffffff;
-}
-.decision-transfer .player-avatar {
-  width: 68px;
-  height: 68px;
+  min-width: 164px;
+  font-size: 23px;
 }
 
-/* The smallest desktop: the title piece reaches past the tray, which has to
-   fit between the two bottom players. */
-@media (max-width: 1380px) {
+/* The low desktop, 1280x720 first: the cards already draw the city, so the
+   title piece keeps the names and the accounts that only it has. */
+@media (max-height: 800px) {
+  .decision-popup {
+    bottom: 5px;
+  }
   .decision-sheet {
-    --art: 196px;
-    gap: 14px;
-    margin-inline: -20px;
-    padding-right: 16px;
+    --art: 158px;
+    min-height: 70px;
+    padding-block: 12px 9px;
   }
-  .decision-sheet .decision-ledger {
-    padding-left: 13px;
+  .decision-sheet:has(+ .decision-hand .decision-construction-steps) {
+    --art: 18px;
+    padding-left: 20px;
   }
-  .decision-sheet .decision-ledger > div {
-    gap: 11px;
+  .decision-sheet:has(+ .decision-hand .decision-construction-steps)
+    .decision-art,
+  .decision-sheet .decision-ledger > .ledger-cost {
+    display: none;
   }
-  .decision-sheet .decision-ledger dt {
-    font-size: var(--text-s);
+  .decision-popup-ribbon {
+    top: -26px;
+    padding: 4px 15px 8px;
+    font-size: 19px;
   }
-  .decision-sheet .decision-ledger dd {
-    font-size: 20px;
+  .decision-corner {
+    top: -26px;
   }
-  #decision-description {
-    font-size: 15px;
+  .decision-corner .tray-timer {
+    padding-block: 4px 7px;
+    font-size: 19px;
   }
-  .decision-popup[data-layout="side"] {
-    --card: 0 1 142px;
+  .decision-corner .icon-button {
+    width: 40px;
+    height: 40px;
   }
-  .decision-popup[data-layout="side"] .decision-hand:has(.decision-actions) {
-    gap: 12px;
-  }
-  .decision-confirmation .decision-confirm {
-    padding-inline: 14px;
+  .decision-names h2 {
     font-size: 26px;
   }
+  .decision-preview-name {
+    font-size: 17px;
+  }
+  .decision-owner {
+    font-size: 15px;
+  }
+  #decision-description {
+    font-size: 14.5px;
+    line-height: 1.25;
+  }
+  .decision-sheet .decision-ledger dt {
+    font-size: var(--text-xs);
+  }
+  .decision-sheet .decision-ledger dd {
+    font-size: 21px;
+  }
+  .decision-hand {
+    gap: 7px;
+    padding: 14px 8px 10px;
+  }
+  .choice-card {
+    --art-floor: 46px;
+    margin-top: 11px;
+    padding-bottom: 7px;
+    border-radius: 17px;
+  }
+  .choice-art > svg {
+    width: min(100%, 78px);
+    margin-bottom: 5px;
+  }
+  .construction-choice[data-level="4"] .choice-art > svg {
+    width: min(100%, 64px);
+  }
+  .choice-card[aria-pressed="true"] {
+    --drop: -6px;
+  }
+  .choice-card .price-tag {
+    margin-top: -11px;
+    font-size: 19px;
+  }
+  .construction-name,
+  .choice-label {
+    font-size: 17px;
+  }
+  .construction-name {
+    margin-top: 2px;
+  }
+  .construction-rent {
+    margin-top: 0;
+    font-size: var(--text-s);
+  }
+  .choice-mark {
+    width: 32px;
+    height: 32px;
+  }
+  .decision-popup[data-layout="wide"] .choice-card {
+    --art-side: 92px;
+    min-height: 80px;
+    padding: 3px 6px 7px 0;
+  }
+  .decision-popup[data-layout="wide"] .choice-art > svg {
+    width: 100px;
+    margin-top: -10px;
+  }
+  .decision-popup .choice-art > .choice-luck {
+    width: 66px;
+  }
+  .decision-confirmation > .button {
+    --depth: 6px;
+    min-height: 51px;
+    padding-block: 2px calc(3px + var(--depth));
+    border-width: var(--line-w);
+    border-radius: 19px;
+    font-size: 24px;
+  }
+  .decision-confirmation .decision-decline {
+    min-width: 148px;
+    font-size: 20px;
+  }
+  .decision-transfer .player-avatar {
+    width: 48px;
+    height: 48px;
+  }
+  /* A plain tray has no row of cards: the names may take the room. */
+  .decision-preview-name {
+    white-space: nowrap;
+  }
 }
+
 @media (max-width: 760px) {
   .decision-sheet {
     --art: 132px;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    flex-wrap: wrap;
     margin-inline: 0;
-    padding-top: 30px;
+    padding: 30px 14px 14px calc(var(--art) + 6px);
   }
   .decision-popup-ribbon {
     left: 10px;
@@ -392,37 +549,33 @@
   .decision-names h2 {
     font-size: var(--title-m);
   }
+  .decision-names .rent-effects {
+    flex-wrap: wrap;
+  }
   .decision-sheet .decision-ledger {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 8px 0;
     margin-left: calc(var(--art) * -1 + 8px);
-    padding: 8px 0 0;
-    border: 0;
+    padding-top: 8px;
     border-top: 3px dashed var(--line);
   }
   .decision-art {
     top: 22px;
     bottom: auto;
   }
-  .decision-hand {
-    padding-top: 22px;
-  }
-  .decision-construction-steps {
+  :is(.decision-construction-steps, .decision-other-choices) {
     flex-wrap: wrap;
   }
   .choice-card {
-    margin-top: 14px;
     padding-inline: 3px;
   }
   .construction-choice {
     flex: 0 1 calc(33% - 7px);
   }
-  :is(.construction-name, .choice-label) {
-    font-size: 17px;
-  }
-  .choice-card .price-tag {
-    font-size: 19px;
-  }
-  .construction-rent {
-    font-size: var(--text-s);
+  .decision-popup[data-layout="wide"] .choice-card {
+    flex: 1 1 100%;
+    max-width: none;
   }
   .decision-transfer {
     display: none;
@@ -437,14 +590,6 @@
     gap: 4px 10px;
     min-width: 0;
     font-size: 24px;
-  }
-  .decision-popup[data-layout="side"] .decision-hand:has(.decision-actions) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .decision-popup[data-layout="side"]
-    .decision-hand:has(.decision-actions)
-    .decision-confirmation {
-    margin-top: 0;
   }
 }
 /* A low window: the whole decision scrolls, its overhangs included. */

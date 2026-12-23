@@ -136,8 +136,6 @@ type BoardProps = {
   onWebGlAvailableChange?: (available: boolean) => void;
   pan?: BoardPan;
   graphics?: ClientSettings["graphics"];
-  /** Where the roll button sits on screen, in canvas pixels. */
-  onRollAnchor?: (point: { x: number; y: number }) => void;
   saleSeat?: Seat;
   saleBlocked?: boolean;
 };
@@ -174,8 +172,6 @@ const DIE_REST: readonly [number, number, number][] = [
   [-0.56, DIE_REST_Y, 0.56],
   [0.56, DIE_REST_Y, -0.56],
 ];
-// The roll button lies on the lawn between the resting dice and Start.
-const ROLL_SPOT: readonly [number, number, number] = [1.05, LAWN_TOP, 1.05];
 const DICE_DEFAULT_COLOR = "#d9473a";
 // The dice take the roller's color, brighter than the pawn so pips stay crisp.
 const DICE_COLORS = ["#e0533b", "#3a87e2", "#9564d3", "#2f9b5f"] as const;
@@ -1358,7 +1354,7 @@ function interfaceZoom() {
 }
 
 function SceneContent(props: BoardProps) {
-  const { state, preview, zoom = 1, pan, onRollAnchor, onBoardHitTest } = props;
+  const { state, preview, zoom = 1, pan, onBoardHitTest } = props;
   const potato = props.graphics === "potato";
   const lowGraphics = (props.graphics ?? "high") !== "high";
   const rotation = props.rotation ?? DEFAULT_BOARD_ROTATION;
@@ -1437,15 +1433,6 @@ function SceneContent(props: BoardProps) {
         interfaceZoom(),
         rotation,
       );
-    if (onRollAnchor) {
-      const spot = new THREE.Vector3(...ROLL_SPOT)
-        .applyQuaternion(rotation)
-        .project(camera);
-      onRollAnchor({
-        x: ((spot.x + 1) / 2) * size.width,
-        y: ((1 - spot.y) / 2) * size.height,
-      });
-    }
     invalidate();
   }, [
     camera,
@@ -1457,7 +1444,6 @@ function SceneContent(props: BoardProps) {
     rotation,
     preview,
     invalidate,
-    onRollAnchor,
   ]);
 
   useEffect(() => {

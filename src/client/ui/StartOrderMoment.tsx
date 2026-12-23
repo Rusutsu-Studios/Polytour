@@ -1,44 +1,55 @@
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { DECISION_TIMING } from "../../shared/board/index.js";
 import type { PublicState } from "../../shared/engine/index.js";
 import { director, useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS } from "./board-display.js";
+import { whenBoardReady } from "./board-ready.js";
 import PawnPortrait from "./PawnPortrait.js";
 import PlayerAvatar from "./PlayerAvatar.js";
-import Show, { Confetti, ShowTitle } from "./Show.js";
+import Show, { Confetti, ShowDialog, ShowTitle } from "./Show.js";
+import { onSkipKey, somethingOpen } from "./skip-key.js";
+import { LEAVE_MS } from "./useLeaving.js";
 import "./StartOrderMoment.css";
 
 const CORNERS = [3, 0, 1, 2] as const;
 // CSS rotation starts at twelve o'clock; each arrow lands in a HUD quadrant.
 const POINTER_ANGLES = [225, 315, 45, 135] as const;
 
+/** The longest the opening waits for the board to load. */
+const BOARD_WAIT_MS = 2500;
+/** The band opens first, then the pointer starts. */
+const OPENING_MS = 240;
+/** What stays, at least, to read who starts. */
+const RESULT_MS = 1800;
+/** A shorter spin would only be a flicker: the answer is simply there. */
+const SHORTEST_SPIN_MS = 900;
+
 type StartMoment = {
   state: PublicState;
   reducedMotion: boolean;
-  spinDuration: number;
+  /** 0 shows the answer at once. */
+  spinMs: number;
 };
 
 /** The server's selected starter, presented once in the ordered event queue. */
 export default function StartOrderMoment() {
-  const { t } = useLocale();
   const { busy } = useDirector();
   const [moment, setMoment] = useState<StartMoment | null>(null);
-  const [settled, setSettled] = useState(false);
   const finish = useRef<() => void>(() => {});
-  const dialog = useRef<HTMLDialogElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const needsFocus = useRef(false);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let resolve: (() => void) | undefined;
+    let stopWaiting: (() => void) | undefined;
     const complete = () => {
       clearTimeout(timer);
       timer = undefined;
+      stopWaiting?.();
       if (resolve) needsFocus.current = true;
       setMoment(null);
       const done = resolve;
@@ -59,31 +70,49 @@ export default function StartOrderMoment() {
             ? document.activeElement
             : null;
         needsFocus.current = false;
-        setSettled(context.reducedMotion);
+        const { reducedMotion, playbackRate } = context;
+        const totalMs = DECISION_TIMING.startAnimation / playbackRate;
+        const startedAt = performance.now();
         return new Promise<void>((done) => {
           resolve = done;
-          const duration =
-            DECISION_TIMING.startAnimation / context.playbackRate;
-          setMoment({
-            state: event.state,
-            reducedMotion: context.reducedMotion,
-            spinDuration:
-              DECISION_TIMING.startSpinAnimation / context.playbackRate,
-          });
-          timer = setTimeout(complete, duration);
+          // The reserved time runs from here, whatever the board needs of it.
+          const leaveMs = reducedMotion ? 0 : LEAVE_MS;
+          timer = setTimeout(() => {
+            stopWaiting?.();
+            setMoment(null);
+            timer = setTimeout(complete, leaveMs);
+          }, totalMs - leaveMs);
+          const stopLooking = whenBoardReady(
+            BOARD_WAIT_MS / playbackRate,
+            () => {
+              stopWaiting?.();
+              // It never opens over what the player opened meanwhile: the bubble
+              // on a medallion already tells who starts.
+              if (somethingOpen()) return complete();
+              const leftMs = totalMs - (performance.now() - startedAt);
+              const spinMs = Math.min(
+                DECISION_TIMING.startSpinAnimation / playbackRate,
+                leftMs - OPENING_MS - RESULT_MS,
+              );
+              setMoment({
+                state: event.state,
+                reducedMotion,
+                spinMs: reducedMotion || spinMs < SHORTEST_SPIN_MS ? 0 : spinMs,
+              });
+            },
+          );
+          // Skipped before it opened, it does not open under the next key.
+          const stopListening = onSkipKey(complete);
+          stopWaiting = () => {
+            stopLooking();
+            stopListening();
+          };
         });
       },
       cancel: complete,
       snap: complete,
     });
   }, []);
-
-  useEffect(() => {
-    if (!moment || !dialog.current) return;
-    const element = dialog.current;
-    element.showModal();
-    return () => element.close();
-  }, [moment]);
 
   useEffect(() => {
     if (moment || busy || !needsFocus.current) return;
@@ -101,8 +130,28 @@ export default function StartOrderMoment() {
         ?.focus();
   }, [moment, busy]);
 
-  if (!moment) return null;
-  const { state, reducedMotion, spinDuration } = moment;
+  return (
+    <AnimatePresence>
+      {moment && (
+        <StartOrder
+          key="start-order"
+          moment={moment}
+          onDone={() => finish.current()}
+        />
+      )}
+    </AnimatePresence>
+  );
+}
+
+function StartOrder({
+  moment: { state, reducedMotion, spinMs },
+  onDone,
+}: {
+  moment: StartMoment;
+  onDone: () => void;
+}) {
+  const { t } = useLocale();
+  const [settled, setSettled] = useState(spinMs === 0);
   const starter = state.players.find(
     (player) => player.seat === state.activeSeat,
   );
@@ -116,21 +165,14 @@ export default function StartOrderMoment() {
       `${state.players.some((player) => player.seat === seat) ? PLAYER_COLORS[seat] : "#b9b0d6"} ${index * 90}deg ${(index + 1) * 90}deg`,
   );
 
-  return createPortal(
-    <dialog
-      ref={dialog}
-      className="show-dialog start-order-dialog"
+  return (
+    <ShowDialog
+      className="start-order-dialog"
+      onDone={onDone}
       data-starter={state.activeSeat}
       data-revealed={settled}
       data-reduced-motion={reducedMotion}
       aria-labelledby="start-order-title"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") event.stopPropagation();
-      }}
-      onCancel={(event) => {
-        event.preventDefault();
-        finish.current();
-      }}
     >
       <Show
         tone="plain"
@@ -166,10 +208,11 @@ export default function StartOrderMoment() {
               ))}
               <motion.div
                 className="start-order-pointer"
-                initial={{ rotate: reducedMotion ? angle : 135 }}
-                animate={{ rotate: reducedMotion ? angle : 1440 + angle }}
+                initial={{ rotate: settled ? angle : 135 }}
+                animate={{ rotate: spinMs ? 1440 + angle : angle }}
                 transition={{
-                  duration: reducedMotion ? 0 : spinDuration / 1000,
+                  delay: spinMs ? OPENING_MS / 1000 : 0,
+                  duration: spinMs / 1000,
                   ease: [0.16, 1, 0.3, 1],
                 }}
                 onAnimationComplete={() => setSettled(true)}
@@ -248,12 +291,11 @@ export default function StartOrderMoment() {
         <button
           type="button"
           className="button primary show-continue"
-          onClick={() => finish.current()}
+          onClick={onDone}
         >
           {t("Commencer", "Start playing")}
         </button>
       </Show>
-    </dialog>,
-    document.body,
+    </ShowDialog>
   );
 }

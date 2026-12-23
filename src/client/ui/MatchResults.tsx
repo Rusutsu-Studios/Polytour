@@ -25,7 +25,7 @@ function victoryReason(kind: WinKind) {
     ),
     "triple-monopoly": t(
       "Trois monopoles réunis.",
-      "Three complete country groups.",
+      "Three complete countries.",
     ),
     "line-monopoly": t(
       "Une ligne entière du plateau conquise.",
@@ -44,15 +44,15 @@ function victoryReason(kind: WinKind) {
   return reasons[kind];
 }
 
-/** The winner first, then the richest: equal fortunes share a step. */
+/**
+ * The place of each standing. The engine already separates equal fortunes
+ * (cash, beaches, playing order, then who lasted longest), so its order is the
+ * ranking and no step is ever shared.
+ */
 export function podiumRanks(
   standings: NonNullable<PublicState["result"]>["standings"],
 ) {
-  return standings.reduce<number[]>((ranks, { netWorth }, index) => {
-    const tied = index > 1 && standings[index - 1].netWorth === netWorth;
-    ranks.push(tied ? ranks[index - 1] : index + 1);
-    return ranks;
-  }, []);
+  return standings.map((_standing, index) => index + 1);
 }
 
 /** Silver on the left of gold, bronze on its right, anyone else before them. */
@@ -67,6 +67,7 @@ export default function MatchResults({
   leader,
   leaderName,
   disabled,
+  pending,
   onLobby,
   onLeave,
   onJournal,
@@ -79,6 +80,8 @@ export default function MatchResults({
   leader: boolean;
   leaderName: string | undefined;
   disabled: boolean;
+  /** A room command awaits its answer. */
+  pending: boolean;
   onLobby: () => void;
   onLeave: () => void;
   onJournal: (button: HTMLButtonElement) => void;
@@ -235,6 +238,7 @@ export default function MatchResults({
             <ReturnToLobby
               finished
               disabled={disabled || leaving}
+              pending={pending}
               onConfirm={onLobby}
             />
           ) : (

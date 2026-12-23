@@ -32,7 +32,7 @@ label {
 button {
   cursor: pointer;
 }
-button:is(:disabled, [aria-disabled="true"]) {
+button:is(:disabled, [aria-disabled="true"]:where(:not([data-brief]))) {
   cursor: not-allowed;
 }
 input,
@@ -156,6 +156,7 @@ a {
   .player-card,
   .contextual-action,
   .decision-popup,
+  .event-note,
   .tool-drawer,
   .city-card-dialog
 ) {
@@ -205,6 +206,22 @@ a {
     transform: none;
   }
 }
+
+/* What AnimatePresence has let go is only a picture of itself, for the 160 ms
+   of its `leave-` animation. See useLeaving. */
+[data-leaving] {
+  pointer-events: none;
+}
+@keyframes leave-fade {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
 .connection-dot {
   flex-shrink: 0;
   width: 14px;
@@ -218,4 +235,14 @@ a {
 }
 .connection-dot[data-state="offline"] {
   background: var(--red);
+}
+/* Forced colours paint a stroke like its letters: outlined titles would close
+   up into solid shapes, so they lose the outline. */
+@media (forced-colors: active) {
+  /* Named from the page down, so it outranks each component's own rule. */
+  html:root[lang]
+  :is(.show-title, .end-title h2, .pause-dialog-header h2, .toy-plate h2) {
+    -webkit-text-stroke-width: 0;
+    text-shadow: none;
+  }
 }

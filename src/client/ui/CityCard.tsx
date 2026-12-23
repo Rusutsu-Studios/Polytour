@@ -16,6 +16,7 @@ import {
   economyRule,
   getProperty,
   type PublicState,
+  powerCutActive,
   previewPropertyRent,
   propertyRent,
   propertyRentAt,
@@ -146,7 +147,7 @@ export default function CityCard({
               <dd>{figure}</dd>
             </dl>
             {property && (
-              <p className="portrait-owner">
+              <div className="portrait-owner">
                 {owner ? (
                   <>
                     <PlayerAvatar seat={owner.seat} />
@@ -167,7 +168,7 @@ export default function CityCard({
                     {t("Disponible à l’achat", "Available to buy")}
                   </span>
                 )}
-              </p>
+              </div>
             )}
           </div>
         </div>
@@ -298,9 +299,10 @@ function CityDeed({
   );
   // Without a bonus both rents are the same: one column says it.
   const boosted = rows.some((row) => row.rent !== row.base);
+  const cut = property !== undefined && powerCutActive(state, property);
   return (
     <>
-      <RentEffects effects={rentEffects(state, index, buyer, 0)} />
+      <RentEffects effects={rentEffects(state, index, buyer)} />
       <table className="city-card-table" data-boosted={boosted}>
         <caption>
           {t("Loyer selon les constructions", "Rent by building level")}
@@ -318,7 +320,9 @@ function CityDeed({
               {boosted
                 ? owner === null
                   ? t("Après achat", "After buying")
-                  : t("Avec bonus", "With bonus")
+                  : cut
+                    ? t("Loyer actuel", "Current rent")
+                    : t("Avec bonus", "With bonus")
                 : t("Loyer", "Rent")}
             </th>
           </tr>
@@ -367,11 +371,11 @@ function CityDeed({
           {rules.rentModifiers === "additive"
             ? t(
                 `Rachat : deux fois l’investissement, sauf les hôtels protégés. Festival, monopole et championnat additionnent leurs bonus, jusqu’à ×${rules.maxRentMultiplier}.`,
-                `Buyout: twice the investment, except protected Hotels. Festival, full-country and Championship bonuses add together, up to ×${rules.maxRentMultiplier}.`,
+                `Buyout: twice the investment, except protected Hotels. Festival, complete-country and Championship bonuses add together, up to ×${rules.maxRentMultiplier}.`,
               )
             : t(
                 "Rachat : deux fois l’investissement. Seul le plus grand bonus de festival, de monopole ou de championnat s’applique. Les monuments sont protégés et ne reçoivent aucun bonus.",
-                "Buyout: twice the investment. Only the largest Festival, full-country or Championship bonus applies. Landmarks are protected and receive no bonus.",
+                "Buyout: twice the investment. Only the largest Festival, complete-country or Championship bonus applies. Landmarks are protected and receive no bonus.",
               )}
         </p>
       </div>

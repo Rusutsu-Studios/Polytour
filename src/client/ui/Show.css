@@ -15,6 +15,13 @@
   color: var(--nuit);
 }
 .show-dialog::backdrop {
+  background: none;
+}
+/* Its own shade: the backdrop is gone the moment the dialog closes. */
+.show-dialog::before {
+  content: "";
+  position: absolute;
+  inset: 0;
   background: var(--scrim-light);
 }
 .show {
@@ -32,6 +39,8 @@
   display: grid;
   place-items: center;
   overflow: clip;
+  /* The band stays over the shade of the dialog. */
+  isolation: isolate;
   font-size: var(--stage);
 }
 .show[data-tone="good"] {
@@ -45,9 +54,14 @@
   --band-lip: var(--red-text-lip);
   --tilt: 3deg;
 }
+/* It lies under the words, centred on the window: 18.5em left of their middle.
+   A long title pushes its edges out, so they never slice a line. */
 .show-band {
   position: absolute;
-  inset: calc(50% - 17.5em) -6%;
+  z-index: -1;
+  inset-block: min(50% - 17.5em, -1.8em);
+  left: calc(50% - 18.5em - 56vw);
+  width: 112vw;
   overflow: clip;
   border-block: calc(var(--line-w) * 1.4) solid var(--nuit);
   background: var(--band);
@@ -95,6 +109,7 @@
   place-items: center;
 }
 .show-copy {
+  position: relative;
   display: grid;
   justify-items: start;
   gap: 1.4em;
@@ -156,14 +171,13 @@
   color: var(--nuit);
 }
 
-/* What it does, on a plain white label: the only text to read. */
+/* What it does, on a flat paper label. Only what can be pressed has a lip. */
 .show-fact {
   max-width: 20em;
-  padding: 0.6em 1em 0.8em;
-  border: var(--outline);
-  border-radius: 0.9em;
+  padding: 0.6em 1em 0.65em;
+  border: var(--outline-s);
+  border-radius: 0.35em;
   background: var(--surface);
-  box-shadow: inset 0 -0.3em 0 var(--surface-deep);
   color: var(--nuit);
   font-weight: 800;
   font-size: 2em;
@@ -171,10 +185,6 @@
   text-wrap: balance;
 }
 
-/* The effect lands once the title has been stamped. */
-:root:not([data-reduced-motion="true"]) .show-fact {
-  animation: fact-land 260ms var(--ease-spring) 340ms both;
-}
 @keyframes fact-land {
   from {
     opacity: 0;
@@ -211,6 +221,44 @@
 }
 :root[data-reduced-motion="true"] .show-clock {
   display: none;
+}
+
+/* Nothing stands on the band before it is open, and the effect lands once the
+   title has been stamped. The button answers from the first frame. */
+:root:not([data-reduced-motion="true"]) {
+  .show-player,
+  .show-continue {
+    animation: fact-land 240ms var(--ease-spring) 200ms backwards;
+  }
+  .show-fact {
+    animation: fact-land 260ms var(--ease-spring) 340ms backwards;
+  }
+}
+
+/* The band closes like an eye, with everything that stood on it. */
+:root:not([data-reduced-motion="true"]) {
+  .show-dialog::before {
+    animation: scrim-in var(--medium) var(--ease-out);
+  }
+  .show-dialog[data-leaving] {
+    display: block;
+    z-index: var(--z-toast);
+    &::before {
+      animation: leave-fade 160ms linear both;
+    }
+    .show {
+      animation: leave-band 160ms cubic-bezier(0.5, 0, 0.9, 0.5) both;
+    }
+  }
+}
+@keyframes leave-band {
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--tilt)) scaleY(0.04) rotate(calc(var(--tilt) * -1));
+  }
 }
 
 .show-confetti {
@@ -262,8 +310,13 @@
   .show {
     --stage: clamp(8px, min(1.36svh, 2.55vw), 13px);
   }
+  .show-stage,
+  .show-copy {
+    position: static;
+  }
   .show-band {
-    inset-block: 7%;
+    inset: 7% -6%;
+    width: auto;
   }
   .show-rays {
     top: 30%;

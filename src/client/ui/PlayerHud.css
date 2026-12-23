@@ -169,6 +169,22 @@
 .player-turn i:nth-child(3) {
   animation-delay: 0.28s;
 }
+/* A band never slices the bubble, and a note beside a medallion replaces it. */
+body:has(.show-dialog[open]) .player-turn,
+.game-shell:has(.event-note[data-corner="top-left"])
+  [data-corner="top-left"]
+  .player-turn,
+.game-shell:has(.event-note[data-corner="top-right"])
+  [data-corner="top-right"]
+  .player-turn,
+.game-shell:has(.event-note[data-corner="bottom-left"])
+  [data-corner="bottom-left"]
+  .player-turn,
+.game-shell:has(.event-note[data-corner="bottom-right"])
+  [data-corner="bottom-right"]
+  .player-turn {
+  visibility: hidden;
+}
 @keyframes turn-in {
   from {
     opacity: 0;
@@ -223,6 +239,10 @@
   white-space: nowrap;
   transform: rotate(-1.6deg);
 }
+/* Beside the tray, which stands between the two bottom players. */
+.player-card[data-corner^="bottom"] .player-name-row strong {
+  max-width: clamp(172px, 50 * var(--uvw) - 540px, 260px);
+}
 .player-card[data-corner$="right"] .player-name-row strong {
   margin: 0 22px -5px 4px;
   transform: rotate(1.6deg);
@@ -240,7 +260,9 @@
   background: var(--surface);
   box-shadow: inset 0 -5px 0 var(--surface-deep);
   font-family: var(--font-display);
-  font-size: 27px;
+  /* A fortune in tens of millions, or a debt, keeps the width of a usual one:
+     the tray beside it would hide its last digits. */
+  font-size: calc(27px * min(1, 9 / var(--glyphs, 9)));
   line-height: 1;
   white-space: nowrap;
 }
@@ -273,6 +295,38 @@
 }
 .player-money:is([data-change="loss"], [data-debt]) {
   color: var(--red-text);
+}
+
+/* What the event being played takes or gives, large enough to be the news. It
+   stands over the name in the bottom corners and under the capsule in the top
+   ones, where the sky is empty. */
+.money-tag {
+  --tag: var(--red-text);
+  --hole-fill: var(--red-text-lip);
+  position: absolute;
+  z-index: 3;
+  left: 118px;
+  color: #ffffff;
+  font-size: 34px;
+  pointer-events: none;
+}
+.money-tag[data-gain="true"] {
+  --tag: var(--mint-text);
+  --hole-fill: var(--mint-text-lip);
+}
+.player-card[data-corner$="right"] .money-tag {
+  right: 118px;
+  left: auto;
+  rotate: 2.5deg;
+}
+.player-card[data-corner^="top"] .money-tag {
+  top: calc(100% + 6px);
+}
+.player-card[data-corner^="bottom"] .money-tag {
+  bottom: calc(100% + 2px);
+}
+:root:not([data-reduced-motion="true"]) .money-tag[data-leaving] {
+  animation: leave-fade 150ms linear both;
 }
 
 /* Tags hanging from the capsule. */
@@ -380,7 +434,7 @@
     --medallion: 72px;
     --edge: 8px;
   }
-  .player-name-row strong {
+  .player-card[data-corner] .player-name-row strong {
     max-width: 150px;
     font-size: 16px;
   }
@@ -399,7 +453,7 @@
   .player-card[data-corner^="top"] {
     top: 112px;
   }
-  .player-name-row strong {
+  .player-card[data-corner] .player-name-row strong {
     max-width: 112px;
     margin-inline: 14px 0;
     padding-inline: 7px;

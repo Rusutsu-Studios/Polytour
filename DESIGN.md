@@ -71,8 +71,9 @@ Two layers, two voices:
 
 - **Around the board**, pieces are compact, stay at the edges and never cover a
   price that matters for the current choice.
-- **In front of the board**, a moment (who starts, a card, a tax, the podium) is
-  large, tilted and short.
+- **In front of the board**, a moment (who starts, your card, your tax, the podium)
+  is large, tilted and short. The same event for somebody else is a small note beside
+  them, and the board stays in view.
 
 ## Interface
 
@@ -190,6 +191,13 @@ between the two bottom players, and the board stays in sight above it under a li
 scrim. A white title piece carries the drawing, which stands out over its top edge,
 the name, what multiplies the rent, and the accounts on the stub of a ticket.
 
+**The space being decided is always in view.** The tray takes at most 45 % of a
+1280x720 window and 46 % of a larger one, ribbon included. A space it would cover
+makes the whole board slide up, just enough (`useBoardFocus`); the camera never moves,
+so the player's own framing is kept. The scrim is lifted around the space, and a
+yellow marker names it. Under 800 px of height the title piece loses its drawing when
+the cards below already show it, and an amount already on the button is not repeated.
+
 - Building levels, ways off the island and rent cards are physical cards to pick, at
   least 150 px wide at 1440x900 for the levels. The chosen one is lifted and yellow
   with a mint check. A level out of reach stays visible, grey with a padlock, and its
@@ -201,6 +209,9 @@ the name, what multiplies the rent, and the accounts on the stub of a ticket.
   outside a turn.
 - Escape or the minus button puts a decision aside without sending an action. It
   becomes one button with its drawing, its title and its clock.
+- While the room has not answered yet, every action that would be lost is unavailable
+  at once, but nothing changes to the eye for 200 ms. A longer wait is explained like
+  any other reason (`ActionButton`, `waiting`).
 - An opponent's turn leaves the bottom of the screen empty.
 
 **Choosing on the board.** Travel, championship, card targets and forced sales leave
@@ -217,9 +228,10 @@ the same portrait beside their rule.
 
 ## Moments
 
-A moment is a show (`Show.tsx`), never a small dialog. A tilted band of rays opens
-across the window, a large drawing breaks out of it on the left, and the title is
-stamped at an angle on the right, with one white label under it and Continue.
+What happens to you is a show (`Show.tsx`), never a small dialog. A tilted band of
+rays opens across the window, a large drawing breaks out of it on the left, and the
+title is stamped at an angle on the right, with one white label under it and Continue.
+The band is as tall as its words need.
 
 | Tone | Colours | Drawing | Used for |
 | --- | --- | --- | --- |
@@ -227,8 +239,17 @@ stamped at an angle on the right, with one white label under it and Continue.
 | Bad | Red band leaning the other way, white title | Drops from above, heavier | Bad cards, tax, bankruptcy |
 | Plain | Violet band, white title | Pops in | Who starts, a purchase out of reach |
 
+**Somebody else's card, tax or refusal is a note** (`EventNote.tsx`) pointing at their
+medallion: the band in small, in the same colours, with the same drawing and one
+sentence about that player. It takes no focus, covers no space and lasts as long as the
+band would. A card that lands on you, such as a birthday you pay for or an earthquake
+that can only strike your city, is your event: it takes the stage, in the colour it has
+for you, and says what it does to you (`card-news.ts`). On a shared screen, both apply
+to every player of that screen. A spectator only ever sees notes.
+
 - **Who starts** is a toy wheel with one face per seat, names on ribbons in the
-  corners where the players sit, then the order of play in medallions.
+  corners where the players sit, then the order of play in medallions. It opens once
+  the board is drawn, and gives the time that took back from its spin.
 - **A card** is the same drawn card everywhere (`DrawnCard.tsx`): on the stage, in the
   help and in a hand. Its 25 drawings are in `CardArt.tsx`; see
   [docs/CARD_ART.md](docs/CARD_ART.md).
@@ -239,6 +260,9 @@ stamped at an angle on the right, with one white label under it and Continue.
 - The reading time runs out along the lip of the Continue button. Cards hold for
   8 seconds, taxes for 6 and a purchase out of reach for 4; Continue and Escape end a
   hold. The Director shows a moment before the choice that follows it.
+- **Money** hangs on the medallion it leaves or reaches: a large leaning tag, red for a
+  payment and green for a gain, while the bills fly. The capsule counts at the same
+  time and stops before the next decision or moment opens.
 - Figurines act: `PawnPortrait` takes a `mood` (calm, joy, sad, shock, asleep, dizzy).
 
 ## End of the match
@@ -246,8 +270,9 @@ stamped at an angle on the right, with one white label under it and Continue.
 The podium replaces the board with a yellow sunburst. The winner's name is the
 largest title of the game, with the reason in one line. Each player stands on a step
 in their colour, with their fortune on it; the winner is larger and holds the cup.
-Equal fortunes share a step, and a bankrupt player is dizzy on the last one. The
-winner leads even when another player is richer.
+Steps and list follow the server's order, which has no ties: equal fortunes are
+separated by the rules, and bankrupt players stand in the order they went out, dizzy.
+The winner leads even when another player is richer.
 
 The white sheet on the right gives the detail (cash, properties, total) and the two
 actions. The game log and "Show the board" are small links under them; the board
@@ -319,8 +344,14 @@ Controls answer in 120 to 320 ms. A moment lands in under 900 ms: the band opens
 drawing arrives, the title is stamped, its label follows. `--ease-out` is for travel
 and `--ease-spring` for arrivals.
 
+**What arrives also leaves.** Trays drop, bands fold and notes shrink back in 120 to
+160 ms, with the `leave-` animations of their stylesheet (`useLeaving`). A leaving
+piece is only a picture: its dialog is closed, its focus and its clicks already belong
+to what comes next, and it leaves inside the time its event reserved. If the same
+decision comes back meanwhile, the piece is taken back as it was.
+
 `data-reduced-motion` on the root zeroes the shared durations and stops loops,
-confetti, rays and the reading clock; turn clocks keep real time. It follows the
+confetti, rays, exits and the reading clock; turn clocks keep real time. It follows the
 System, On or Off answer in Accessibility, so a stylesheet never asks the media query
 itself.
 
@@ -331,6 +362,9 @@ never repeats its title or its figures in a sentence. A complete country is a
 **monopole** in French and a complete country in English. Explain the server's fresh
 random draws honestly, and never suggest a public proof for them; saved drand rooms
 keep their own explanation and export.
+
+An event says "you" only to the one player it happens to. For everybody else, and on a
+shared screen, the sentence names the player.
 
 ## Do's and Don'ts
 

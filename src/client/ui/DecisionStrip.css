@@ -1,11 +1,13 @@
 /* A low tray under the board: the board is the control, the strip confirms.
-   Its ribbon and its clock ride the top edge so the board keeps its corner. */
-.contextual-action:has(.decision-pick, .decision-sale) {
-  bottom: 10px;
-  width: min(820px, 100 * var(--uvw) - 610px);
-}
-:is(.decision-pick, .decision-sale) {
+   Its ribbon and its clock ride the top edge so the board keeps its corner. It
+   places itself, so what comes next never moves it while it leaves. */
+.decision-strip {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
   display: grid;
+  width: min(820px, 100 * var(--uvw) - 610px);
+  translate: -50% 0;
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 9px;
   padding: 19px 9px 15px;
@@ -24,7 +26,7 @@
   text-overflow: ellipsis;
   text-wrap: nowrap;
 }
-:is(.decision-pick, .decision-sale) > .tray-timer {
+.decision-strip > .tray-timer {
   position: absolute;
   z-index: 2;
   top: -20px;
@@ -101,14 +103,21 @@
   align-items: baseline;
   gap: 8px;
 }
+.strip-ledger dt {
+  white-space: nowrap;
+}
 .strip-ledger dd {
   font-size: 20px;
 }
+/* The salary earned on the way, already counted in what is left. */
 .strip-ledger .strip-salary {
-  color: var(--mint-text);
+  position: absolute;
+  right: 14px;
+  bottom: -17px;
+  background: var(--mint-soft);
   font-family: var(--font-body);
   font-size: var(--text-s);
-  font-weight: 800;
+  rotate: -2deg;
 }
 .strip-side {
   display: grid;
@@ -140,7 +149,7 @@
 .decision-pick[data-picked="false"] .strip-side select {
   width: 206px;
 }
-:is(.decision-pick, .decision-sale) .strip-confirm {
+.decision-strip .strip-confirm {
   --depth: 7px;
   flex-wrap: wrap;
   gap: 4px 14px;
@@ -184,7 +193,7 @@
 }
 
 @media (min-width: 1700px) {
-  .contextual-action:has(.decision-pick, .decision-sale) {
+  .decision-strip {
     width: min(960px, 87 * var(--uvw) - 610px);
   }
 }
@@ -235,13 +244,13 @@
   .strip-side select {
     width: 136px;
   }
-  :is(.decision-pick, .decision-sale) .strip-confirm {
+  .decision-strip .strip-confirm {
     width: 172px;
     font-size: 19px;
   }
 }
 @media (max-width: 1000px) {
-  .contextual-action:has(.decision-pick, .decision-sale) {
+  .decision-strip {
     width: calc(100 * var(--uvw) - 20px);
   }
 }
@@ -260,7 +269,7 @@
     width: 100%;
     min-height: 60px;
   }
-  :is(.decision-pick, .decision-sale) {
+  .decision-strip {
     grid-template-columns: minmax(0, 1fr) auto;
   }
   .strip-piece {

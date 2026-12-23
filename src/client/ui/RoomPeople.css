@@ -119,7 +119,7 @@
   transition: transform var(--fast) var(--ease-out);
 }
 /* Not for this player to give away: no lip, nothing to press. */
-.room-leader-choice[aria-disabled="true"] {
+.room-leader-choice[aria-disabled="true"]:where(:not([data-brief])) {
   border-color: transparent;
   background: var(--surface-soft);
   box-shadow: none;

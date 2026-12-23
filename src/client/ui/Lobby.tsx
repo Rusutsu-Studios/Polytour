@@ -53,8 +53,9 @@ export default function Lobby({
   const { lobby } = room;
   const you = room.you?.seat ?? null;
   const leader = you !== null && you === lobby?.hostSeat;
-  // Room controls stay steady while a quick change awaits its answer: the
-  // room hook already drops a second command until the first is answered.
+  // One command at a time: while one awaits its answer the room hook refuses
+  // the next, so every room action is unavailable until then. The controls
+  // keep their look for a normal short wait.
   const offline = room.leaving || room.connection !== "online";
   const starting = room.pendingOp === "start";
   const leaderName = lobby?.seats.find(
@@ -134,6 +135,7 @@ export default function Lobby({
                 settingsDirty ||
                 seated < ECONOMY.minimumPlayers
               }
+              waiting={room.pending && !starting}
               onClick={() => room.start(false)}
             >
               {starting ? (
@@ -206,6 +208,7 @@ export default function Lobby({
           lobby={lobby}
           leader={leader}
           disabled={offline}
+          pending={room.pending}
           onAdmit={room.admit}
           onDeny={room.deny}
           onReplaceBot={room.replaceBot}

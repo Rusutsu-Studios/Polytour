@@ -93,7 +93,7 @@
 }
 :is(.button, .text-button, .icon-button, .toy-button):is(
   :disabled,
-  [aria-disabled="true"]
+  [aria-disabled="true"]:where(:not([data-brief]))
 ) {
   --fill: var(--off);
   --hover: var(--off);
@@ -184,7 +184,7 @@ input::placeholder {
 .toy-switch:checked::before {
   transform: translateX(26px);
 }
-.toy-switch:is(:disabled, [aria-disabled="true"]) {
+.toy-switch:is(:disabled, [aria-disabled="true"]:where(:not([data-brief]))) {
   cursor: not-allowed;
   opacity: 0.65;
 }

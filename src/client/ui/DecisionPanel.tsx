@@ -1,5 +1,5 @@
+import { AnimatePresence } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { getBoard, ruleEconomy } from "../../shared/board/index.js";
 import {
   type Action,
@@ -30,6 +30,7 @@ import PickStrip from "./PickStrip.js";
 import RollDice from "./RollDice.js";
 import SaleStrip from "./SaleStrip.js";
 import SpaceArt from "./SpaceArt.js";
+import { useLasting } from "./useLasting.js";
 import "./DecisionPanel.css";
 import "./RollButton.css";
 
@@ -74,10 +75,7 @@ export default function DecisionPanel({
     action: string;
   } | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const resumeRef = useRef<HTMLButtonElement>(null);
-  const previousFocus = useRef<HTMLElement | null>(null);
   const obscuredRef = useRef(obscured);
   obscuredRef.current = obscured;
   const pending = state.pending;
@@ -93,6 +91,8 @@ export default function DecisionPanel({
   const named = (text: string) =>
     playerName ? `${playerName} · ${text}` : text;
   const rngBusy = randomness !== null && randomness.status !== "resolved";
+  // The dice answer in a tenth of a second: only a real wait is announced.
+  const rngLong = useLasting(rngBusy, 500);
   const decisionKey = `${pending?.kind ?? "roll"}:${decisionSeat}:${pending?.deadline ?? 0}:${pending && "tile" in pending ? pending.tile : ""}`;
   const actions = ownTurn ? legalActions(state, seat) : [];
   const decline = actions.find((action) => action.type === "Decline");
@@ -201,22 +201,6 @@ export default function DecisionPanel({
     return () => clearInterval(timer);
   }, [state.pause?.kind]);
   useEffect(() => {
-    if (!trayOpen) return;
-    const dialog = dialogRef.current;
-    if (!dialog || dialog.dataset.decision !== decisionKey) return;
-    previousFocus.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    dialog.showModal();
-    headingRef.current?.focus();
-    return () => {
-      dialog.close();
-      if (!obscuredRef.current && previousFocus.current?.isConnected)
-        previousFocus.current.focus();
-    };
-  }, [trayOpen, decisionKey]);
-  useEffect(() => {
     if (dismissed === decisionKey && !trayOpen && !obscuredRef.current)
       resumeRef.current?.focus();
   }, [dismissed, decisionKey, trayOpen]);
@@ -229,85 +213,23 @@ export default function DecisionPanel({
       act(action);
   }
 
-  if (ownTurn && pending?.kind === "sell" && !busy && !rngBusy) {
-    // Clicking a property on the board puts it up for sale.
-    const sale = actions.find(
-      (action) => action.type === "Sell" && action.tile === selected,
-    );
-    return (
-      <SaleStrip
-        state={state}
-        seat={seat}
-        named={named}
-        settled={settledSale(state)}
-        countdown={countdown}
-        decline={decline}
-        selected={sale}
-        blocked={blocked}
-        unavailableReason={unavailableReason}
-        onConfirm={() => confirm(sale)}
-        act={act}
-      />
-    );
-  }
-
-  if (
+  // Clicking a property on the board puts it up for sale.
+  const selling = ownTurn && pending?.kind === "sell" && !busy && !rngBusy;
+  const sale = selling
+    ? actions.find(
+        (action) => action.type === "Sell" && action.tile === selected,
+      )
+    : undefined;
+  const pickPending =
     ownTurn &&
+    !busy &&
+    !rngBusy &&
     (pending?.kind === "travel" ||
       pending?.kind === "host" ||
-      pending?.kind === "card-target") &&
-    !busy &&
-    !rngBusy
-  ) {
-    const choices = boardPickActions(state, seat);
-    return (
-      <PickStrip
-        state={state}
-        pending={pending}
-        seat={seat}
-        title={named(title)}
-        instruction={description}
-        countdown={countdown}
-        actions={actions}
-        choices={choices}
-        picked={choices.find((action) => action.tile === picked)}
-        blocked={blocked}
-        unavailableReason={unavailableReason}
-        reducedMotion={reducedMotion}
-        onPick={onPick}
-        act={act}
-      />
-    );
-  }
-
-  if (trayPending && trayOpen)
-    return createPortal(
-      <DecisionTray
-        state={state}
-        pending={trayPending}
-        seat={seat}
-        title={named(title)}
-        description={description}
-        countdown={countdown}
-        actions={actions}
-        selectedAction={selectedAction}
-        blocked={blocked}
-        unavailableReason={unavailableReason}
-        reducedMotion={reducedMotion}
-        decisionKey={decisionKey}
-        dialogRef={dialogRef}
-        headingRef={headingRef}
-        onChoose={(action) => {
-          setSelection({ decision: decisionKey, action: actionKey(action) });
-          if ("tile" in action) onSelect(action.tile);
-        }}
-        onConfirm={() => confirm(selectedAction)}
-        onDecline={act}
-        onDismiss={() => setDismissed(decisionKey)}
-      />,
-      document.body,
-    );
-
+      pending?.kind === "card-target")
+      ? pending
+      : null;
+  const choices = pickPending ? boardPickActions(state, seat) : [];
   // While animations play, name the player the board is showing, not the
   // server's next one: a purchase still animates after the turn has passed.
   const shownSeat =
@@ -326,46 +248,44 @@ export default function DecisionPanel({
       : viewer !== null && shownSeat === viewer
         ? t("Votre tour", "Your turn")
         : t(`${shownName} joue`, `${shownName} is playing`);
-  if (rngBusy)
-    return (
-      <section
-        className="decision-panel decision-compact decision-wait tray-piece"
-        data-kind={pending?.kind ?? "roll"}
-        data-own={ownTurn}
-        data-busy="true"
-        aria-labelledby="decision-heading"
-      >
-        <h2 id="decision-heading">{statusTitle}</h2>
-        {randomness?.commitment?.mode === "drand" && (
-          <p>
-            {t(
-              "Le serveur attend le signal drand annoncé et vérifie sa signature.",
-              "Waiting for the announced drand beacon and verifying its signature.",
-            )}
-          </p>
-        )}
-        <div className="rng-wait" role="status">
-          <span className="spinner" />
-          {randomness?.commitment?.round
-            ? t(
-                `Signal drand #${randomness.commitment.round}`,
-                `Drand beacon #${randomness.commitment.round}`,
-              )
-            : t("Tirage serveur…", "Rolling dice…")}
-        </div>
-      </section>
-    );
+  const waitingForDice = (
+    <section
+      className="decision-panel decision-compact decision-wait tray-piece"
+      data-kind={pending?.kind ?? "roll"}
+      data-own={ownTurn}
+      data-busy="true"
+      aria-labelledby="decision-heading"
+    >
+      <h2 id="decision-heading">{statusTitle}</h2>
+      {randomness?.commitment?.mode === "drand" && (
+        <p>
+          {t(
+            "Le serveur attend le signal drand annoncé et vérifie sa signature.",
+            "Waiting for the announced drand beacon and verifying its signature.",
+          )}
+        </p>
+      )}
+      <div className="rng-wait" role="status">
+        <span className="spinner" />
+        {randomness?.commitment?.round
+          ? t(
+              `Signal drand #${randomness.commitment.round}`,
+              `Drand beacon #${randomness.commitment.round}`,
+            )
+          : t("Tirage serveur…", "Rolling dice…")}
+      </div>
+    </section>
+  );
   // Someone else's turn, or an animation in progress: the board and the active
   // HUD already show it, so the bottom of the screen stays empty.
-  if (!ownTurn || busy)
-    return (
-      <p className="sr-only" role="status">
-        {statusTitle}
-      </p>
-    );
+  const watching = (
+    <p className="sr-only" role="status">
+      {statusTitle}
+    </p>
+  );
   // The rolling player's clock is the ring around their medallion.
   const rolling = !pending || pending.kind === "roll";
-  return (
+  const answering = (
     <section
       className="decision-panel decision-compact"
       data-kind={pending?.kind ?? "roll"}
@@ -396,8 +316,9 @@ export default function DecisionPanel({
               key={actionKey(action)}
               className="button primary roll-button"
               aria-label={actionLabel(action, state)}
-              disabled={blocked}
-              disabledReason={unavailableReason}
+              // Sinks and waits: the dice usually fly before anyone notices.
+              waiting={blocked}
+              waitingReason={unavailableReason}
               onClick={() => act(action)}
             >
               <RollDice />
@@ -442,5 +363,82 @@ export default function DecisionPanel({
         )}
       </div>
     </section>
+  );
+  return (
+    <>
+      <AnimatePresence>
+        {trayPending && trayOpen && (
+          <DecisionTray
+            key={decisionKey}
+            state={state}
+            pending={trayPending}
+            seat={seat}
+            title={named(title)}
+            description={description}
+            countdown={countdown}
+            actions={actions}
+            selectedAction={selectedAction}
+            blocked={blocked}
+            unavailableReason={unavailableReason}
+            reducedMotion={reducedMotion}
+            decisionKey={decisionKey}
+            obscured={obscuredRef}
+            onChoose={(action) => {
+              setSelection({
+                decision: decisionKey,
+                action: actionKey(action),
+              });
+              if ("tile" in action) onSelect(action.tile);
+            }}
+            onConfirm={() => confirm(selectedAction)}
+            onDecline={act}
+            onDismiss={() => setDismissed(decisionKey)}
+          />
+        )}
+        {selling && (
+          <SaleStrip
+            key="sale"
+            state={state}
+            seat={seat}
+            named={named}
+            settled={settledSale(state)}
+            countdown={countdown}
+            decline={decline}
+            selected={sale}
+            blocked={blocked}
+            unavailableReason={unavailableReason}
+            reducedMotion={reducedMotion}
+            onConfirm={() => confirm(sale)}
+            act={act}
+          />
+        )}
+        {pickPending && (
+          <PickStrip
+            key={decisionKey}
+            state={state}
+            pending={pickPending}
+            seat={seat}
+            title={named(title)}
+            instruction={description}
+            countdown={countdown}
+            actions={actions}
+            choices={choices}
+            picked={choices.find((action) => action.tile === picked)}
+            blocked={blocked}
+            unavailableReason={unavailableReason}
+            reducedMotion={reducedMotion}
+            onPick={onPick}
+            act={act}
+          />
+        )}
+      </AnimatePresence>
+      {trayOpen || selling || pickPending
+        ? null
+        : rngBusy && (rngLong || !rolling)
+          ? waitingForDice
+          : ownTurn && !busy
+            ? answering
+            : watching}
+    </>
   );
 }

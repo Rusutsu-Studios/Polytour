@@ -15,6 +15,92 @@
   box-shadow: inset 0 -6px 0 var(--surface-deep);
 }
 
+/* Its own shade instead of the dialog's backdrop, which cannot fade out with a
+   dialog that has closed. The space being decided stays in the light. */
+.tray-scrim {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(
+    circle at var(--spot-x, 50%) var(--spot-y, -40%),
+    transparent 46px,
+    var(--scrim-light) 120px
+  );
+}
+:root:not([data-reduced-motion="true"]) .tray-scrim {
+  animation: scrim-in var(--medium) var(--ease-out);
+}
+/* A tray or a strip drops out of sight while the game already goes on. */
+:root:not([data-reduced-motion="true"]) {
+  .decision-popup[data-leaving] {
+    display: block;
+    z-index: var(--z-toast);
+  }
+  :is(
+      .decision-popup[data-leaving] .decision-popup-inner,
+      .decision-strip[data-leaving]
+    ) {
+    animation: leave-drop 160ms cubic-bezier(0.5, 0, 0.9, 0.5) both;
+  }
+  [data-leaving] :is(.tray-scrim, .lot-marker) {
+    animation: leave-fade 160ms linear both;
+  }
+}
+@keyframes leave-drop {
+  to {
+    opacity: 0;
+    transform: translateY(90px);
+  }
+}
+
+/* The name of the space, planted on its lot while the tray is open. */
+.lot-marker {
+  position: fixed;
+  z-index: -1;
+  width: 0;
+  pointer-events: none;
+}
+.lot-marker b {
+  position: absolute;
+  bottom: 9px;
+  left: 0;
+  padding: 3px 13px 7px;
+  border: var(--outline);
+  border-radius: 13px;
+  background: var(--yellow);
+  box-shadow: inset 0 -4px 0 var(--yellow-lip);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 1.1;
+  white-space: nowrap;
+  translate: -50% 0;
+  rotate: -2deg;
+}
+.lot-marker b::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: calc(50% - 8px);
+  bottom: -9px;
+  width: 16px;
+  height: 16px;
+  border: var(--outline);
+  border-width: 0 var(--line-w) var(--line-w) 0;
+  background: var(--yellow-lip);
+  transform: rotate(45deg);
+}
+/* It drops onto the lot once the board has come to rest. */
+:root:not([data-reduced-motion="true"]) .lot-marker b {
+  animation: marker-plant 260ms var(--ease-spring) 240ms backwards;
+}
+@keyframes marker-plant {
+  from {
+    opacity: 0;
+    transform: translateY(-34px) scale(0.6);
+  }
+}
+
 /* The title rides the top edge of its piece. */
 .tray-ribbon {
   display: flex;

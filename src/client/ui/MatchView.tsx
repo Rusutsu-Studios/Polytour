@@ -36,6 +36,8 @@ import {
 import RuinBanner from "./RuinBanner.js";
 import Scoreboard from "./Scoreboard.js";
 import SoundToggle from "./SoundToggle.js";
+import { loadBoardSpots } from "./useBoardFocus.js";
+import { useMoneyMoves } from "./useMoneyMoves.js";
 import "./MatchView.css";
 import "./ToolDrawer.css";
 
@@ -102,6 +104,7 @@ export default function MatchView({
     pending: PublicState["pending"];
     tile: number;
   } | null>(null);
+  const moves = useMoneyMoves();
   const overlayTrigger = useRef<HTMLButtonElement | null>(null);
   const toolRef = useRef<HTMLElement | null>(null);
   const decidingSeat = game.pending?.seat ?? game.activeSeat;
@@ -345,6 +348,9 @@ export default function MatchView({
     }
   }, [salePending, picking]);
   useEffect(() => {
+    void loadBoardSpots();
+  }, []);
+  useEffect(() => {
     if (!tool) return;
     const frame = requestAnimationFrame(() => {
       toolRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
@@ -367,6 +373,8 @@ export default function MatchView({
   return (
     <>
       <div className="board-stage">
+        {/* Under the board until it is drawn, not only until it is fetched. */}
+        <SceneLoading />
         <SceneBoundary
           onError={() => setBoardZoomAvailable(false)}
           fallback={
@@ -381,7 +389,7 @@ export default function MatchView({
             />
           }
         >
-          <Suspense fallback={<SceneLoading />}>
+          <Suspense fallback={null}>
             <BoardScene
               state={game}
               selected={decisionSelected}
@@ -405,7 +413,7 @@ export default function MatchView({
       </div>
 
       <RuinBanner />
-      <CardMoment obscured={pauseOpen} ownSeat={sharedScreen ? null : own} />
+      <CardMoment obscured={pauseOpen} seats={mySeats} />
 
       <Scoreboard
         game={game}
@@ -532,6 +540,7 @@ export default function MatchView({
                 ?.online ?? false
             }
             pausedAt={pausedAt}
+            moves={moves}
           />
         ))}
       </section>
@@ -553,6 +562,7 @@ export default function MatchView({
               leader={leader}
               leaderName={leaderName}
               disabled={room.connection !== "online"}
+              pending={room.pending}
               onLobby={room.returnToLobby}
               onLeave={onLeave}
               onJournal={(button) => showTool("journal", button)}
@@ -705,6 +715,7 @@ export default function MatchView({
                       <ReturnToLobby
                         finished={game.status === "finished"}
                         disabled={room.connection !== "online"}
+                        pending={room.pending}
                         onConfirm={() => {
                           closeTools();
                           room.returnToLobby();
@@ -736,6 +747,7 @@ export default function MatchView({
                     }
                     leader={leader}
                     disabled={room.connection !== "online"}
+                    pending={room.pending}
                     onAdmit={room.admit}
                     onDeny={room.deny}
                     onReplaceBot={room.replaceBot}
@@ -744,11 +756,8 @@ export default function MatchView({
                     <RoomLeaderPicker
                       lobby={room.lobby}
                       leader={leader}
-                      disabled={
-                        room.pending ||
-                        room.leaving ||
-                        room.connection !== "online"
-                      }
+                      disabled={room.leaving || room.connection !== "online"}
+                      pending={room.pending}
                       onTransferHost={room.transferHost}
                     />
                   )}

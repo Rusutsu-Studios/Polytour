@@ -1,0 +1,110 @@
+import { type RefObject, useLayoutEffect, useState } from "react";
+
+type Spots = typeof import("./board-spots.js");
+let spots: Spots | undefined;
+let loading: Promise<void> | undefined;
+
+/** The projection shares the 3D board's own code, so it arrives with it. */
+export function loadBoardSpots(): Promise<void> {
+  loading ??= import("./board-spots.js")
+    .then((loaded) => {
+      spots = loaded;
+    })
+    .catch(() => {
+      // Without it the board simply stays where it is.
+    });
+  return loading;
+}
+
+/** Where a space stands inside the still board stage, whatever draws it. */
+function findLot(stage: HTMLElement, tile: number) {
+  const flat = stage.querySelector<HTMLElement>(".flat-board");
+  if (flat) {
+    const button = flat.querySelectorAll<HTMLElement>("button")[tile];
+    if (!button) return null;
+    const top = flat.offsetTop + button.offsetTop - flat.scrollTop;
+    return {
+      x: flat.offsetLeft + button.offsetLeft + button.offsetWidth / 2,
+      bottom: top + button.offsetHeight,
+      tip: top + 4,
+    };
+  }
+  const layer = stage.querySelector<HTMLElement>(".canvas-layer");
+  if (!layer || !spots) return null;
+  const read = (name: string) => Number(layer.dataset[name] ?? 0) || 0;
+  const ui = Number.parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom"),
+  );
+  return spots.lotSpot(tile, {
+    width: layer.clientWidth,
+    height: layer.clientHeight,
+    zoom: read("boardZoom") || 1,
+    yaw: read("boardYaw"),
+    pitch: read("boardPitch"),
+    pan: { x: read("boardPanX"), y: read("boardPanY") },
+    ui: ui > 0 ? ui : 1,
+  });
+}
+
+/** Air between a space and what covers the foot of the window. */
+const CLEARANCE = 34;
+
+/**
+ * Keeps the spaces of a decision in sight: while `piece` covers the foot of the
+ * window, the whole board slides up just enough for the lowest of them to stand
+ * clear of it, and slides back when the decision is over. The picture moves,
+ * never the camera, so the player's own framing is left alone.
+ *
+ * Returns where to pin a marker over the first space, in the pixels of `piece`;
+ * a leaving piece keeps its last one.
+ */
+export function useBoardFocus(
+  piece: RefObject<HTMLElement | null>,
+  tiles: readonly number[],
+  active: boolean,
+): { x: number; y: number } | null {
+  const [spot, setSpot] = useState<{ x: number; y: number } | null>(null);
+  const wanted = tiles.join();
+  useLayoutEffect(() => {
+    const stage = document.querySelector<HTMLElement>(".board-stage");
+    const element = piece.current;
+    if (!active || !wanted || !stage || !element) return;
+    let current = true;
+    // A page that opens on a decision still waits for its board.
+    const arrivals = new MutationObserver(() => place());
+    arrivals.observe(stage, { childList: true, subtree: true });
+    const place = () => {
+      if (!current) return;
+      const lots = wanted
+        .split(",")
+        .map((tile) => findLot(stage, Number(tile)))
+        .filter((lot) => lot !== null);
+      if (lots.length === 0) return;
+      arrivals.disconnect();
+      const zoom = element.currentCSSZoom ?? 1;
+      // Measured where the piece will rest, not where its arrival has it now.
+      const arrival = new DOMMatrix(getComputedStyle(element).transform).f;
+      const edge =
+        element.getBoundingClientRect().top - (arrival + CLEARANCE) * zoom;
+      const lift = Math.max(
+        0,
+        Math.round(Math.max(...lots.map((lot) => lot.bottom)) - edge),
+      );
+      stage.style.translate = lift ? `0 ${-lift}px` : "";
+      setSpot({ x: lots[0].x / zoom, y: (lots[0].tip - lift) / zoom });
+    };
+    if (spots) place();
+    else void loadBoardSpots().then(place);
+    // Follows the window, and a piece that grows once its text is laid out.
+    const watcher = new ResizeObserver(place);
+    watcher.observe(stage);
+    watcher.observe(element);
+    return () => {
+      current = false;
+      watcher.disconnect();
+      arrivals.disconnect();
+      stage.style.translate = "";
+    };
+  }, [piece, wanted, active]);
+  return spot;
+}

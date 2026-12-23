@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { useRef } from "react";
 import { getBoard } from "../../shared/board/index.js";
 import {
   type Action,
@@ -28,6 +29,10 @@ import Icon from "./Icon.js";
 import PriceLabel from "./PriceLabel.js";
 import RentEffects from "./RentEffects.js";
 import SpaceArt from "./SpaceArt.js";
+import { TRAY_MOTION } from "./tray-motion.js";
+import { useBoardFocus } from "./useBoardFocus.js";
+import { useLasting } from "./useLasting.js";
+import { useLeaving } from "./useLeaving.js";
 import "./Tray.css";
 import "./DecisionStrip.css";
 
@@ -70,6 +75,14 @@ export default function PickStrip({
   act: (action: Action) => void;
 }) {
   const { t } = useLocale();
+  const strip = useRef<HTMLElement>(null);
+  const leaving = useLeaving(strip);
+  const waited = useLasting(blocked);
+  useBoardFocus(
+    strip,
+    choices.map((action) => action.tile),
+    !leaving,
+  );
   const roll = actions.find((action) => action.type === "Roll");
   const decline = actions.find((action) => action.type === "Decline");
   const travel = pending.kind === "travel";
@@ -84,7 +97,8 @@ export default function PickStrip({
         : instruction;
   return (
     <motion.section
-      className="decision-panel decision-compact decision-pick tray"
+      ref={strip}
+      className="decision-panel decision-compact decision-strip decision-pick tray"
       data-kind={pending.kind}
       data-own="true"
       data-busy={blocked}
@@ -92,12 +106,8 @@ export default function PickStrip({
       aria-labelledby="decision-heading"
       aria-describedby="decision-description"
       aria-busy={blocked}
-      initial={reducedMotion ? false : { opacity: 0, y: 60 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: reducedMotion ? 0 : 0.32,
-        ease: [0.2, 0.9, 0.3, 1.1],
-      }}
+      {...TRAY_MOTION}
+      initial={reducedMotion ? false : TRAY_MOTION.initial}
     >
       <div className="tray-ribbon strip-ribbon">
         <h2 id="decision-heading">{title}</h2>
@@ -187,8 +197,8 @@ export default function PickStrip({
             type="button"
             // The only way on when no trip is possible.
             className={`button ${choices.length === 0 ? "primary strip-confirm" : "quiet"}`}
-            disabled={blocked}
-            disabledReason={unavailableReason}
+            waiting={blocked}
+            waitingReason={unavailableReason}
             onClick={() => act(roll)}
           >
             <Icon name="dice" size={choices.length === 0 ? 30 : 22} />
@@ -199,8 +209,8 @@ export default function PickStrip({
           <ActionButton
             type="button"
             className="button quiet"
-            disabled={blocked}
-            disabledReason={unavailableReason}
+            waiting={blocked}
+            waitingReason={unavailableReason}
             onClick={() => act(decline)}
           >
             {actionLabel(decline, state)}
@@ -211,10 +221,11 @@ export default function PickStrip({
         <ActionButton
           type="button"
           className="button primary strip-confirm decision-confirm"
-          disabled={blocked}
+          waiting={blocked}
+          waitingReason={unavailableReason}
           onClick={() => act(picked)}
         >
-          {blocked ? (
+          {waited ? (
             t("Veuillez patienter…", "Please wait…")
           ) : (
             <PriceLabel text={pickConfirmLabel(picked, state)} />
@@ -270,7 +281,7 @@ function PickLedger({
           <dt>{t("Il vous restera", "You keep")}</dt>
           <dd>{money(cash + salary - actionCost(state, picked))}</dd>
           {salary > 0 && (
-            <dd className="strip-salary">
+            <dd className="toy-tag strip-salary">
               {t(`+${money(salary)} au départ`, `+${money(salary)} at Start`)}
             </dd>
           )}

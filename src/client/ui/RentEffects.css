@@ -21,3 +21,12 @@
 .rent-effects .toy-tag[data-source="championship"] {
   background: var(--yellow-soft);
 }
+/* The total is a figure, not one more bonus. */
+.rent-effects .toy-tag[data-source="combined"] {
+  background: var(--nuit);
+  color: #ffffff;
+}
+.rent-effects .toy-tag[data-source="power-cut"] {
+  --icon-tone: var(--off-lip);
+  background: var(--off);
+}

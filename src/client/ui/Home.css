@@ -73,7 +73,7 @@
 .welcome-play:active {
   transform: translateY(5px);
 }
-.welcome-form .welcome-play[aria-disabled="true"] {
+.welcome-form .welcome-play[aria-disabled="true"]:where(:not([data-brief])) {
   font-size: 24px;
 }
 .welcome-play:not([aria-disabled="true"]):hover .icon {

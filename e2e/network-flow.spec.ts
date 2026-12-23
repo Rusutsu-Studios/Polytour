@@ -487,3 +487,66 @@ test("requires refresh for a previous protocol and never enables stale game acti
   await page.clock.runFor(60_000);
   expect(attempts).toBe(1);
 });
+
+test("a seat command in flight holds the others back without a flicker", async ({
+  page,
+}) => {
+  await pauseTimers(page);
+  const sockets: WebSocketRoute[] = [];
+  const commands: { id: string; op: { type: string } }[] = [];
+  await page.routeWebSocket("**/ws/room/**", (ws) => {
+    sockets.push(ws);
+    ws.onMessage((raw) => {
+      const message = JSON.parse(String(raw));
+      if (message.type === "sync") ws.send(welcome());
+      else commands.push(message);
+    });
+  });
+  await enterMockRoom(page);
+  const level = page.locator(".seat-bot-difficulty");
+  const remove = page.locator(".seat-remove");
+  const add = page.locator(".seat-choice").first();
+  await expect(add).toBeVisible();
+  const look = () =>
+    Promise.all(
+      [level, remove, add].map((button) =>
+        button.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return [style.opacity, style.filter, style.color, style.background];
+        }),
+      ),
+    );
+  // The pointer leaves the button it pressed, so only the state can differ.
+  const press = async (button: typeof level) => {
+    await button.dispatchEvent("click");
+  };
+  const idle = await look();
+  await press(level);
+  await expect.poll(() => commands.length).toBe(1);
+
+  // Unavailable at once, so the room never drops a click in silence.
+  for (const button of [level, remove, add]) {
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await expect(button).not.toHaveAttribute("data-disabled-reason", /./);
+  }
+  await press(remove);
+  await press(add);
+  expect(commands).toHaveLength(1);
+  // A normal answer comes back before anything on screen has changed.
+  await page.clock.runFor(150);
+  expect(await look()).toEqual(idle);
+
+  // A long wait is explained on each of them.
+  await page.clock.runFor(100);
+  for (const button of [level, remove, add])
+    await expect(button).toHaveAttribute(
+      "data-disabled-reason",
+      "En attente de la réponse de la salle.",
+    );
+  sockets[0].send(JSON.stringify({ type: "ack", id: commands[0].id }));
+  for (const button of [level, remove, add])
+    await expect(button).not.toHaveAttribute("aria-disabled", "true");
+  await press(add);
+  await expect.poll(() => commands.length).toBe(2);
+  expect(commands[1].op.type).toBe("add-bot");
+});

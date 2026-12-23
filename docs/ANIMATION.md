@@ -46,8 +46,9 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   orientation and pan back to the default view over 0.55 seconds. Reduced
   motion resets immediately, and a new gesture interrupts the reset.
   The Director never writes this preference or the user's board transform.
-  Framing, sale quotes and the floating Roll anchor share the same local transform
-  and projection. View changes never cancel an event animation, advance the
+  Framing and sale quotes share the same local transform and projection, and so
+  does the marker over the space of a decision. A tray that would cover that space
+  slides the whole board stage up in CSS; the camera is left alone. View changes never cancel an event animation, advance the
   event queue, change a shared rule or send a server intent.
 - **Lighting:** one warm key light with soft shadows (or baked + `ContactShadows`),
   cool fill, environment map for subtle reflections on coins and landmarks.
@@ -130,7 +131,7 @@ flowchart LR
 | `SentToIsland` | Pawn launched in an arc onto the Island corner; waves ripple; pawn gets a small life-ring. | 1.0 s |
 | `MonopolyThreat` | Missing tiles pulse with a warning glow + a tense sting. | 1.0 s |
 | `PlayerBankrupt` | Player's buildings crumble into particles, tiles fade to neutral, a red banner crosses the sky with the player's dizzy figurine, and the corner HUD marks bankruptcy while preserving player identity. | 1.8 s, banner 2.8 s |
-| `GameOver` | A podium takes the window: each player on a step in their colour, the winner larger with the cup, and the final standings beside it. One button shows the finished board again. | 4–6 s |
+| `GameOver` | A podium takes the window: each player on a step in their colour, the winner larger with the cup, and the final standings beside it. One button shows the finished board again. | 4-6 s |
 
 Rule of thumb: an ordinary turn (roll → move 7 tiles → pay rent) should read in
 **≈ 4–5 s** at 1× (1.2 s dice + 7 × 0.28 s hops + 1.0–1.6 s rent ≈ 4.2–4.8 s).
@@ -244,11 +245,13 @@ close it and select another space on the board to inspect that space.
 Escape, the close button or a backdrop click closes it.
 
 The Director has a separate DOM presenter alongside its scene animator.
-`ui/Show.tsx` stages every moment that stops play: a band of rays opens across the
+`ui/Show.tsx` stages every moment that stops play for the people of this screen: a band of rays opens across the
 window (240 ms), the drawing arrives on a spring, the title is stamped at 300 ms and
 its label follows. A bad one drops from above on a red band; a good one is pink
 with a single burst of 24 flat confetti. The reading time runs out along the lip of
 the Continue button.
+The same event for another player is a note beside their medallion
+(`ui/EventNote.tsx`), held for the same time, that leaves the board in view.
 A drawn card shows only its title, its drawing and one short line; How to
 play holds the detailed rules. Card effects land on the board: Earthquake
 (`PropertyDowngraded`, 2 s) shakes the hit city, sinks it into dust under a red
@@ -261,12 +264,17 @@ effects play. Continue and Escape resolve that moment; state recovery, snapshot
 replacement and reconnect cancel it. This reading hold uses the existing
 decision clock; the engine reserves its full budget before the next decision or
 bot action. A `MoneyTransferred` event with reason `Tax` opens a matching
-six-second payment popup for every observer, naming the payer and exact amount.
+six-second payment moment for every observer, naming the payer and exact amount.
 Its hold runs alongside the money animation and ends before the next event.
-A `PurchaseUnaffordable` event opens a four-second notice for every observer: the
-city in its owner's colour with its price on a tag, the buyer's sad figurine, the
-owner's laughing one for a buyout, and a title naming the player ("you" on their own
-screen) and the city above its price and their cash.
+A `PurchaseUnaffordable` event opens a four-second notice for every observer: on the
+buyer's own screen the city in its owner's colour with its price on a tag, the buyer's
+sad figurine, the owner's laughing one for a buyout, and a title above the price and
+their cash; elsewhere a note with the city, its price and one sentence.
+Every piece leaves inside its event's reserved time, in 160 ms, so the queue and the
+decision clock never wait for an exit.
+The starting order opens once the board is drawn, after 2.5 seconds at the latest, and
+always ends within the seven seconds the engine reserves for it: a late board shortens
+the spin, never the time to read the answer.
 `PlayerBankrupt` slides a red banner across the sky for 2.8 seconds
 (`ui/RuinBanner.tsx`). It never holds the queue and lets clicks through; the
 bankruptcy that ends the match is told by the podium instead.
@@ -278,7 +286,10 @@ of printed notes, their straps in the owner's colour and star-stamped coins are 
 instanced meshes; the HUD's coin icon carries the same star. Salary, rent, transfers,
 purchases, building, buyouts and sales animate a pooled bundle along the actual
 payer/recipient path, using the existing 200 ms money or 450 ms property budget.
-Cancelled timelines cannot hide a later effect. Static reserves follow view
+Cancelled timelines cannot hide a later effect. At the same time each payer and
+receiver gets the amount on a tag at their medallion, and their cash counts to its new
+value within 450 ms (`ui/useMoneyMoves.ts`); a salary counts when the pawn crosses
+Start. A recovered view shows no tag. Static reserves follow view
 state; the DOM HUD remains the exact cash display. Salaries, taxes, fees and card
 payments fly to and from a small bank printed on Start's right-hand side, clear
 of the pawns' inner quarter, so system money has a visible home. Purchase,

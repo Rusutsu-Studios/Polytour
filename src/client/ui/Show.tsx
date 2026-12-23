@@ -1,10 +1,17 @@
 import { motion } from "motion/react";
-import type { CSSProperties, ReactNode } from "react";
+import {
+  type ComponentPropsWithoutRef,
+  type CSSProperties,
+  type ReactNode,
+  useRef,
+} from "react";
+import { createPortal } from "react-dom";
 import type { Seat } from "../../shared/engine/index.js";
 import { PLAYER_COLORS } from "./board-display.js";
 import Icon from "./Icon.js";
 import type { Mood } from "./PawnPortrait.js";
 import PlayerAvatar from "./PlayerAvatar.js";
+import { useModal } from "./useLeaving.js";
 import "./Show.css";
 
 /** Good news, bad news, or a plain announcement. */
@@ -42,6 +49,42 @@ export function Confetti() {
 }
 
 /**
+ * The modal a moment plays in. Escape or its button hands the game back at
+ * once, and the band closes over a page that already answers.
+ */
+export function ShowDialog({
+  className,
+  obscured = false,
+  onDone,
+  children,
+  ...attributes
+}: Omit<ComponentPropsWithoutRef<"dialog">, "onKeyDown" | "onCancel"> & {
+  /** Another modal took over: this one waits closed. */
+  obscured?: boolean;
+  onDone: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useModal(dialog, !obscured);
+  return createPortal(
+    <dialog
+      {...attributes}
+      ref={dialog}
+      className={`show-dialog ${className ?? ""}`}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") event.stopPropagation();
+      }}
+      onCancel={(event) => {
+        event.preventDefault();
+        onDone();
+      }}
+    >
+      {children}
+    </dialog>,
+    document.body,
+  );
+}
+
+/**
  * An event takes the stage: a tilted band of rays runs across the window, a
  * large drawing breaks out of it on the left and the words stand on the right.
  */
@@ -61,15 +104,6 @@ export default function Show({
   const bad = tone === "bad";
   return (
     <article className={`show ${className}`} data-tone={tone}>
-      <motion.div
-        className="show-band"
-        aria-hidden="true"
-        initial={reducedMotion ? false : { scaleY: 0 }}
-        animate={{ scaleY: 1 }}
-        transition={{ duration: 0.24, ease: [0.2, 0.8, 0.3, 1] }}
-      >
-        <i className="show-rays" />
-      </motion.div>
       <div className="show-stage">
         <motion.div
           className="show-art"
@@ -97,13 +131,28 @@ export default function Show({
           {tone === "good" && !reducedMotion && <Confetti />}
           {art}
         </motion.div>
-        <div className="show-copy">{children}</div>
+        <div className="show-copy">
+          {/* Under everything, and as high as the words need. */}
+          <motion.div
+            className="show-band"
+            aria-hidden="true"
+            initial={reducedMotion ? false : { scaleY: 0 }}
+            animate={{ scaleY: 1 }}
+            transition={{ duration: 0.24, ease: [0.2, 0.8, 0.3, 1] }}
+          >
+            <i className="show-rays" />
+          </motion.div>
+          {children}
+        </div>
       </div>
     </article>
   );
 }
 
-/** The title lands like a rubber stamp once the drawing is in place. */
+/**
+ * The title lands like a rubber stamp once the drawing is in place, from a
+ * size that still fits the window.
+ */
 export function ShowTitle({
   id,
   children,
@@ -124,7 +173,7 @@ export function ShowTitle({
       className="show-title"
       data-size={size}
       style={{ "--word": word } as CSSProperties}
-      initial={reducedMotion ? false : { opacity: 0, scale: 1.7 }}
+      initial={reducedMotion ? false : { opacity: 0, scale: 1.25 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ delay: 0.3, duration: 0.2, ease: [0.5, 0, 0.9, 0.6] }}
     >
@@ -177,13 +226,20 @@ export function ShowContinue({
     >
       {children}
       <Icon name="arrow" size={22} />
-      <span className="show-clock chance-reading" aria-hidden="true">
-        <motion.i
-          initial={{ scaleX: 1 }}
-          animate={{ scaleX: 0 }}
-          transition={{ duration: readingMs / 1000, ease: "linear" }}
-        />
-      </span>
+      <ShowClock readingMs={readingMs} />
     </button>
+  );
+}
+
+/** The reading time running out along the foot of its button. */
+export function ShowClock({ readingMs }: { readingMs: number }) {
+  return (
+    <span className="show-clock chance-reading" aria-hidden="true">
+      <motion.i
+        initial={{ scaleX: 1 }}
+        animate={{ scaleX: 0 }}
+        transition={{ duration: readingMs / 1000, ease: "linear" }}
+      />
+    </span>
   );
 }

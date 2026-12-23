@@ -8,7 +8,9 @@
   pointer-events: none;
 }
 .ruin-banner .show-band {
-  inset-block: 3em 2em;
+  z-index: 0;
+  inset: 3em -6% 2em;
+  width: auto;
 }
 .ruin-banner-copy {
   position: relative;

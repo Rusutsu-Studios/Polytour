@@ -98,8 +98,21 @@ for (const size of SIZES) {
         })
         .click();
       const dialog = page.locator(".start-order-dialog[open]");
-      await expect(dialog).toBeVisible();
       await expect.poll(() => observed.created()).not.toBeNull();
+      const now = () => page.evaluate(() => Date.now());
+      const startedAt = await now();
+      // The wheel opens over the drawn board, never over the loading screen.
+      // The board loads in real time, but draws with the paused clock.
+      await expect(async () => {
+        await page.clock.runFor(16);
+        await expect(dialog).toBeVisible({ timeout: 100 });
+      }).toPass({ timeout: 20_000, intervals: [0] });
+      expect((await now()) - startedAt).toBeLessThanOrEqual(2600);
+      await expect(
+        page.locator(
+          '.board-stage :is(.canvas-layer[data-scene-ready="true"], .flat-board)',
+        ),
+      ).toHaveCount(1);
       const state = observed.created();
       if (!state) throw new Error("Expected authoritative GameCreated");
       const seats = state.players.map((player) => player.seat);
@@ -169,8 +182,9 @@ for (const size of SIZES) {
         path: `.local/verification/start-order-${size.width}-${english ? "en-reduced" : "fr"}.png`,
       });
       if (size.players === 4 && !reducedMotion) {
-        // Hold the revealed result past the old timeout, then finish at seven seconds.
-        await page.clock.runFor(3000);
+        // Hold the revealed result, then finish within the seven seconds the
+        // server reserved: waiting for the board never adds to them.
+        await page.clock.runFor(6800 - ((await now()) - startedAt));
         await expect(dialog).toBeVisible();
         await expect(dialog).toHaveAttribute("data-revealed", "true");
         await expect(dialog.locator(".start-order-sequence")).toBeVisible();
@@ -178,7 +192,7 @@ for (const size of SIZES) {
           NAMES[state.activeSeat],
         );
         await expect(page.locator(".roll-button")).not.toBeVisible();
-        await page.clock.runFor(200);
+        await page.clock.runFor(7050 - ((await now()) - startedAt));
       } else {
         // Native keyboard dismissal finishes the Director moment and returns focus.
         await page.keyboard.press("Escape");

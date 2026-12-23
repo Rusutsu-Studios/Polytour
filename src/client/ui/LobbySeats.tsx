@@ -54,7 +54,7 @@ export default function LobbySeats({
   function addLocal(event: FormEvent, seat: Seat) {
     event.preventDefault();
     const name = localName.trim();
-    if (!name || disabled || seat !== firstOpen) return;
+    if (!name || disabled || pending || seat !== firstOpen) return;
     onAddLocal(seat, name);
     setNaming(null);
     setLocalName("");
@@ -99,6 +99,7 @@ export default function LobbySeats({
                     type="submit"
                     className="button primary"
                     disabled={disabled || !localName.trim()}
+                    waiting={pending}
                     disabledReason={
                       disabled
                         ? t(
@@ -143,6 +144,7 @@ export default function LobbySeats({
                         type="button"
                         className="seat-choice text-button"
                         disabled={disabled || seat !== firstOpen}
+                        waiting={pending}
                         disabledReason={
                           seat !== firstOpen ? orderReason : undefined
                         }
@@ -160,6 +162,7 @@ export default function LobbySeats({
                       type="button"
                       className="seat-choice text-button"
                       disabled={disabled || seat !== firstOpen}
+                      waiting={pending}
                       disabledReason={
                         seat !== firstOpen ? orderReason : undefined
                       }
@@ -212,22 +215,18 @@ export default function LobbySeats({
                   `${player.name} : Bot · ${currentLevel}. Passer à ${nextLevel}`,
                   `${player.name}: Bot · ${currentLevel}. Switch to ${nextLevel}`,
                 )}
-                disabled={disabled || pending || !leader}
+                disabled={disabled || !leader}
+                waiting={pending}
                 disabledReason={
                   !leader
                     ? t(
                         "Seul le chef de salle peut changer le niveau de ce bot.",
                         "Only the room leader can change this bot's level.",
                       )
-                    : pending
-                      ? t(
-                          "En attente de confirmation.",
-                          "Waiting for confirmation.",
-                        )
-                      : t(
-                          "Reconnectez-vous pour changer le niveau de ce bot.",
-                          "Reconnect to change this bot's level.",
-                        )
+                    : t(
+                        "Reconnectez-vous pour changer le niveau de ce bot.",
+                        "Reconnect to change this bot's level.",
+                      )
                 }
                 onClick={() => onBotDifficulty(seat, nextDifficulty)}
               >
@@ -260,6 +259,7 @@ export default function LobbySeats({
                 type="button"
                 className="seat-remove icon-button"
                 disabled={disabled}
+                waiting={pending}
                 aria-label={
                   player.control === "bot"
                     ? t(
@@ -282,6 +282,7 @@ export default function LobbySeats({
                 type="button"
                 className="seat-promote text-button"
                 disabled={disabled}
+                waiting={pending}
                 aria-label={t(
                   `Nommer ${player.name} chef de salle`,
                   `Make ${player.name} the room leader`,

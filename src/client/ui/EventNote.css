@@ -1,0 +1,173 @@
+/* The band of a moment, folded to the size of a note. It hangs from the
+   medallion it speaks about, over the open sky beside the board. */
+.event-note {
+  --band: var(--violet);
+  --ray: #785cec;
+  --tail: 34px;
+  position: absolute;
+  z-index: var(--z-action);
+  display: flex;
+  align-items: center;
+  width: 316px;
+  min-height: 118px;
+  padding: 9px 9px 9px 0;
+  border: var(--outline);
+  border-radius: 24px;
+  background: repeating-conic-gradient(
+      from 4deg at 54px 50%,
+      var(--ray) 0deg 9deg,
+      transparent 9.1deg 18deg
+    )
+    var(--band);
+  transform-origin: var(--tail) 0;
+}
+.event-note[data-tone="good"] {
+  --band: var(--pink);
+  --ray: #ff6c9e;
+}
+.event-note[data-tone="bad"] {
+  --band: var(--red-text);
+  --ray: #d63029;
+}
+.event-note[data-corner^="top"] {
+  top: 130px;
+}
+.event-note[data-corner^="bottom"] {
+  bottom: 142px;
+  transform-origin: var(--tail) 100%;
+}
+.event-note[data-corner$="left"] {
+  left: 16px;
+}
+.event-note[data-corner$="right"] {
+  --tail: calc(100% - 34px);
+  right: 16px;
+}
+/* The tail is the outer half of a leaning square: its own fill hides the line
+   of the note where the two meet. */
+.event-note::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: calc(var(--tail) - 12px);
+  width: 24px;
+  height: 24px;
+  border: var(--outline);
+  background: var(--band);
+  rotate: 45deg;
+}
+.event-note[data-corner^="top"]::before {
+  top: -12px;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.event-note[data-corner^="bottom"]::before {
+  bottom: -12px;
+  clip-path: polygon(100% 100%, 100% 0, 0 100%);
+}
+
+.event-note-art {
+  /* The drawings of the big stage, in em, on a small one. */
+  --line-w: 2.5px;
+  --line-w-s: 1.5px;
+  --outline: var(--line-w) solid var(--nuit);
+  --outline-s: var(--line-w-s) solid var(--nuit);
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 108px;
+  margin: -18px 0 -12px;
+  font-size: 3.1px;
+}
+.event-note[data-moment="tax"] .event-note-art {
+  font-size: 3.3px;
+}
+.event-note-art > .city-art {
+  width: 104px;
+  height: auto;
+}
+.event-note-art > .price-tag {
+  position: absolute;
+  bottom: -2px;
+  left: 14px;
+  font-size: 17px;
+}
+.event-note[data-moment="tax"] .price-tag {
+  font-size: 6.4em;
+}
+.event-note-copy {
+  position: relative;
+  display: grid;
+  flex: 1;
+  align-content: center;
+  align-self: stretch;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 12px 15px 11px;
+  border: var(--outline-s);
+  border-radius: 13px;
+  background: var(--surface);
+}
+.event-note h2 {
+  font-size: 19px;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.event-note p {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+/* A refusal is one sentence: no title above it. */
+.event-note[data-moment="notice"] {
+  min-height: 0;
+}
+.event-note[data-moment="notice"] h2 {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+.event-note-skip {
+  --depth: 4px;
+  position: absolute;
+  z-index: 2;
+  right: 14px;
+  bottom: -15px;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 13px calc(4px + var(--depth));
+  border-radius: 12px;
+}
+.event-note[data-corner$="right"] .event-note-skip {
+  right: auto;
+  left: 122px;
+}
+
+/* The network reading lifts the bottom players by a line. */
+.game-shell:has(.match-network) .event-note[data-corner^="bottom"] {
+  bottom: 156px;
+}
+
+:root:not([data-reduced-motion="true"]) .event-note[data-leaving] {
+  animation: leave-note 150ms cubic-bezier(0.5, 0, 0.9, 0.5) both;
+}
+@keyframes leave-note {
+  to {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+@media (max-width: 760px) {
+  .event-note {
+    width: min(300px, 100vw - 24px);
+  }
+  .event-note[data-corner^="top"] {
+    top: 190px;
+  }
+}

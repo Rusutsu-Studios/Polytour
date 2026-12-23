@@ -1,5 +1,12 @@
 import { motion } from "motion/react";
-import type { CSSProperties, ReactNode, RefObject } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+} from "react";
+import { createPortal } from "react-dom";
 import { getBoard, ruleEconomy } from "../../shared/board/index.js";
 import type { BuildLevel } from "../../shared/board/types.js";
 import {
@@ -34,6 +41,10 @@ import PriceLabel from "./PriceLabel.js";
 import RentEffects from "./RentEffects.js";
 import { rentEffects } from "./rent-effects.js";
 import SpaceArt, { type SpaceArtKind } from "./SpaceArt.js";
+import { TRAY_MOTION } from "./tray-motion.js";
+import { useBoardFocus } from "./useBoardFocus.js";
+import { useLasting } from "./useLasting.js";
+import { useModal } from "./useLeaving.js";
 import "./Tray.css";
 import "./DecisionTray.css";
 
@@ -107,8 +118,7 @@ export default function DecisionTray({
   unavailableReason,
   reducedMotion,
   decisionKey,
-  dialogRef,
-  headingRef,
+  obscured,
   onChoose,
   onConfirm,
   onDecline,
@@ -126,18 +136,45 @@ export default function DecisionTray({
   unavailableReason: string;
   reducedMotion: boolean;
   decisionKey: string;
-  dialogRef: RefObject<HTMLDialogElement | null>;
-  headingRef: RefObject<HTMLHeadingElement | null>;
+  /** A menu took over: it keeps the focus when this tray closes. */
+  obscured: RefObject<boolean>;
   onChoose: (action: Action) => void;
   onConfirm: () => void;
   onDecline: (action: Action) => void;
   onDismiss: () => void;
 }) {
   const { t } = useLocale();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousFocus = useRef<Element | null>(null);
+  // Before the dialog opens: it moves the focus itself.
+  useLayoutEffect(() => {
+    previousFocus.current = document.activeElement;
+  }, []);
+  const leaving = useModal(dialog);
+  useLayoutEffect(() => {
+    if (!leaving) {
+      heading.current?.focus();
+      return;
+    }
+    const previous = previousFocus.current;
+    if (
+      !obscured.current &&
+      previous instanceof HTMLElement &&
+      previous.isConnected
+    )
+      previous.focus();
+  }, [leaving, obscured]);
+  const waited = useLasting(blocked);
   const player = state.players.find((each) => each.seat === seat);
   const decline = actions.find((action) => action.type === "Decline");
   const shortfall = buildShortfall(state);
   const tile = "tile" in pending ? pending.tile : null;
+  const marker = useBoardFocus(
+    dialog,
+    [tile ?? player?.position ?? 0],
+    !leaving,
+  );
   const property = tile === null ? undefined : getProperty(state, tile);
   const owner =
     property?.owner != null
@@ -202,24 +239,22 @@ export default function DecisionTray({
               )
             : t("Pas encore disponible", "Not available yet");
   const islandReason = (action: Action) =>
-    blocked
-      ? unavailableReason
-      : action.type !== "UseEscapeCard"
-        ? t("Pas assez d’argent", "Not enough cash")
-        : player?.heldCards.includes("Escape")
+    action.type !== "UseEscapeCard"
+      ? t("Pas assez d’argent", "Not enough cash")
+      : player?.heldCards.includes("Escape")
+        ? t(
+            "Cette carte ne peut pas être utilisée maintenant.",
+            "This card cannot be used right now.",
+          )
+        : state.config.escapeCard === true
           ? t(
-              "Cette carte ne peut pas être utilisée maintenant.",
-              "This card cannot be used right now.",
+              "Vous n’avez pas de carte d’évasion. Obtenez-la sur une case Surprise.",
+              "You do not have an escape card. Draw one on a Chance space.",
             )
-          : state.config.escapeCard === true
-            ? t(
-                "Vous n’avez pas de carte d’évasion. Obtenez-la sur une case Surprise.",
-                "You do not have an escape card. Draw one on a Chance space.",
-              )
-            : t(
-                "Les cartes d’évasion ne font pas partie des règles de cette salle.",
-                "Escape cards are not part of this room’s rules.",
-              );
+          : t(
+              "Les cartes d’évasion ne font pas partie des règles de cette salle.",
+              "Escape cards are not part of this room’s rules.",
+            );
 
   // One line of accounts: what it is, how much, and which kind of line.
   const ledger: [
@@ -253,6 +288,7 @@ export default function DecisionTray({
             ? t("Coût des travaux", "Building cost")
             : t("À payer", "Amount due"),
         money(cost),
+        "ledger-cost",
       ]);
     else
       ledger.push([t("Votre argent", "Your cash"), money(player?.cash ?? 0)]);
@@ -292,8 +328,10 @@ export default function DecisionTray({
         style={{ "--index": index } as CSSProperties}
         data-locked={!legal}
         aria-pressed={legal ? chosen : undefined}
-        disabled={blocked || !legal}
-        disabledReason={legal ? unavailableReason : islandReason(action)}
+        disabled={!legal}
+        disabledReason={islandReason(action)}
+        waiting={blocked}
+        waitingReason={unavailableReason}
         onClick={() => onChoose(action)}
       >
         <span className="choice-art">{art}</span>
@@ -305,20 +343,22 @@ export default function DecisionTray({
     );
   }
 
-  const heading = (text: string) => (
-    <h2 ref={headingRef} tabIndex={-1} id="decision-heading">
+  const headline = (text: string) => (
+    <h2 ref={heading} tabIndex={-1} id="decision-heading">
       {text}
     </h2>
   );
-  return (
+  // On the page itself: a leaving tray is no longer in the top layer, and must
+  // not be measured from the piece that opened it.
+  return createPortal(
     <dialog
-      ref={dialogRef}
+      ref={dialog}
       className="decision-panel decision-popup"
       data-kind={pending.kind}
       data-decision={decisionKey}
       data-own="true"
       data-busy={blocked}
-      data-layout={count > 3 ? "row" : "side"}
+      data-layout={count === 0 ? "plain" : count > 3 ? "hand" : "wide"}
       aria-labelledby="decision-heading"
       aria-describedby={description ? "decision-description" : undefined}
       aria-busy={blocked}
@@ -331,21 +371,38 @@ export default function DecisionTray({
         onDismiss();
       }}
     >
+      <i
+        className="tray-scrim"
+        aria-hidden="true"
+        style={
+          marker
+            ? ({
+                "--spot-x": `${marker.x}px`,
+                "--spot-y": `${marker.y}px`,
+              } as CSSProperties)
+            : undefined
+        }
+      />
+      {marker && tile !== null && (
+        <span
+          className="lot-marker"
+          style={{ left: marker.x, top: marker.y }}
+          aria-hidden="true"
+        >
+          <b>{tileName(tile, state.config)}</b>
+        </span>
+      )}
       <motion.div
         className="decision-popup-inner"
-        initial={reducedMotion ? false : { opacity: 0, y: 70 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{
-          duration: reducedMotion ? 0 : 0.32,
-          ease: [0.2, 0.9, 0.3, 1.1],
-        }}
+        {...TRAY_MOTION}
+        initial={reducedMotion ? false : TRAY_MOTION.initial}
       >
         <div className="tray-piece decision-sheet">
           <div
             className="tray-ribbon decision-popup-ribbon"
             data-tone={shortfall ? "loss" : undefined}
           >
-            {pending.kind === "island" ? heading(title) : <span>{title}</span>}
+            {pending.kind === "island" ? headline(title) : <span>{title}</span>}
           </div>
           <div className="decision-corner">
             <DecisionTimer seconds={countdown} />
@@ -374,7 +431,7 @@ export default function DecisionTray({
             )}
           </div>
           <div className="decision-names">
-            {tile !== null && heading(tileName(tile, state.config))}
+            {tile !== null && headline(tileName(tile, state.config))}
             {tile !== null && (
               <span className="decision-preview-name">
                 {shortfall
@@ -387,7 +444,7 @@ export default function DecisionTray({
                     : levelName(level)}
               </span>
             )}
-            {owner && !construction && (
+            {owner && !construction && pending.kind !== "buyout" && (
               <span className="decision-owner">
                 <span
                   className="player-dot"
@@ -401,12 +458,24 @@ export default function DecisionTray({
             {description && (
               <p
                 id="decision-description"
-                className={shortfall ? "decision-shortfall" : undefined}
+                // The accounts beside it already show these figures.
+                className={shortfall ? "decision-shortfall sr-only" : undefined}
               >
                 {description}
               </p>
             )}
           </div>
+          {/* Whose city it is, and whose it becomes. */}
+          {pending.kind === "buyout" && owner && (
+            <span className="decision-transfer">
+              <PlayerAvatar seat={owner.seat} />
+              <Icon name="arrow" size={24} />
+              <PlayerAvatar seat={seat} />
+              <span className="sr-only">
+                {t(`À ${owner.name}`, `Owned by ${owner.name}`)}
+              </span>
+            </span>
+          )}
           <dl className="decision-ledger">
             {ledger.map(([label, amount, name, loss]) => (
               <div key={label} className={name} data-negative={loss}>
@@ -445,6 +514,7 @@ export default function DecisionTray({
                         className="choice-card construction-choice"
                         key={actionKey(action)}
                         style={{ "--index": index } as CSSProperties}
+                        data-level={action.level}
                         data-locked={!legal}
                         aria-pressed={legal ? chosen : undefined}
                         aria-label={
@@ -455,10 +525,10 @@ export default function DecisionTray({
                               )
                             : `${levelName(action.level)} · ${lockedReason(action.level)}`
                         }
-                        disabledReason={
-                          legal ? unavailableReason : lockedReason(action.level)
-                        }
-                        disabled={blocked || !legal}
+                        disabled={!legal}
+                        disabledReason={lockedReason(action.level)}
+                        waiting={blocked}
+                        waitingReason={unavailableReason}
                         onClick={() => onChoose(action)}
                       >
                         <span className="choice-art">
@@ -516,20 +586,15 @@ export default function DecisionTray({
               )}
             </div>
           )}
+          {/* The same bar in every tray: the refusal on the left, the answer
+              filling the rest, so neither ever changes place. */}
           <div className="decision-confirmation">
-            {pending.kind === "buyout" && owner && (
-              <span className="decision-transfer" aria-hidden="true">
-                <PlayerAvatar seat={owner.seat} />
-                <Icon name="arrow" size={26} />
-                <PlayerAvatar seat={seat} />
-              </span>
-            )}
             {decline && !shortfall && (
               <ActionButton
                 type="button"
                 className="button quiet decision-decline"
-                disabled={blocked}
-                disabledReason={unavailableReason}
+                waiting={blocked}
+                waitingReason={unavailableReason}
                 onClick={() => onDecline(decline)}
               >
                 <PriceLabel text={actionLabel(decline, state)} />
@@ -538,11 +603,15 @@ export default function DecisionTray({
             <ActionButton
               type="button"
               className="button primary decision-confirm"
-              disabled={blocked || !selectedAction}
-              disabledReason={blocked ? undefined : unavailableReason}
+              // Passing is the only answer left: the main one, but no prize.
+              data-refusal={selectedAction?.type === "Decline" || undefined}
+              disabled={!selectedAction}
+              disabledReason={unavailableReason}
+              waiting={blocked}
+              waitingReason={unavailableReason}
               onClick={onConfirm}
             >
-              {blocked ? (
+              {waited ? (
                 <>
                   <span className="spinner" />
                   {t("Veuillez patienter…", "Please wait…")}
@@ -556,7 +625,8 @@ export default function DecisionTray({
           </div>
         </div>
       </motion.div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 

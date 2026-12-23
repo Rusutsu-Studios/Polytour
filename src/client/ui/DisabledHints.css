@@ -45,6 +45,3 @@
     opacity: 0;
   }
 }
-button[aria-disabled="true"] {
-  cursor: not-allowed;
-}

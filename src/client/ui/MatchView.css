@@ -1,7 +1,14 @@
+/* A decision slides the whole picture up until its space stands clear of the
+   tray: see useBoardFocus. The sky behind it stays still. */
 .board-stage {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  transition: translate var(--slow) var(--ease-out);
+}
+.board-stage:has(.canvas-layer[data-scene-ready="true"], .flat-board)
+  > .scene-loading {
+  display: none;
 }
 
 /* The current action stands at the bottom centre, below the board's corner. */

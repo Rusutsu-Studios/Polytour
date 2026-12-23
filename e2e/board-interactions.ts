@@ -63,7 +63,12 @@ function projectBoardPoint(
         // R3F first gives the camera a plain pixel frustum; then the board
         // frames itself.
         "right" in camera &&
-        camera.right !== size.width / 2,
+        camera.right !== size.width / 2 &&
+        // The whole board slides back when a decision closes.
+        !canvas
+          .closest(".board-stage")
+          ?.getAnimations()
+          .some((animation) => animation.playState === "running"),
       x: rect.x + ((spot.x + 1) * rect.width) / 2,
       y: rect.y + ((1 - spot.y) * rect.height) / 2,
     };

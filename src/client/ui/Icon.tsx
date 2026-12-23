@@ -119,6 +119,9 @@ const ICONS = {
       <path d="M12 8h4.2M12 12h4.2M9 2.8v18.4M2.8 7.6h3.4M2.8 12h3.4M2.8 16.4h3.4" />
     </>
   ),
+  bolt: (
+    <path className="tone" d="M13.6 2.8 4.4 13.6h6.2l-1 7.6 9.4-11h-6.4z" />
+  ),
   shield: (
     <>
       <path

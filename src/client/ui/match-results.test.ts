@@ -12,12 +12,13 @@ test("the podium counts the places after the winner", () => {
   expect(ranks(5, 0)).toEqual([1, 2]);
 });
 
-test("equal fortunes share a step and the next place skips one", () => {
-  expect(ranks(5, 3, 3, 1)).toEqual([1, 2, 2, 4]);
-  expect(ranks(5, 3, 0, 0)).toEqual([1, 2, 3, 3]);
+test("equal fortunes keep the engine's order and never share a step", () => {
+  expect(ranks(5, 3, 3, 1)).toEqual([1, 2, 3, 4]);
+  // Three bankrupt players: the last one standing among them comes second.
+  expect(ranks(5, 0, 0, 0)).toEqual([1, 2, 3, 4]);
 });
 
-test("the winner stands alone, even beside a richer or equal rival", () => {
+test("the winner stands first, even beside a richer or equal rival", () => {
   expect(ranks(5, 5, 2)).toEqual([1, 2, 3]);
-  expect(ranks(2, 9, 9)).toEqual([1, 2, 2]);
+  expect(ranks(2, 9, 9)).toEqual([1, 2, 3]);
 });

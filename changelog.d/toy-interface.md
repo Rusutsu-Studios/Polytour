@@ -14,7 +14,8 @@
   button stands at the bottom, clear of the board.
 - Decisions rise from the bottom of the board like a hand of cards: the city stands
   out of its title, each building level is a card to pick with its price and rent, and
-  the confirm button always shows what you will pay.
+  the confirm button shows the price when there is one. The space you are deciding on
+  stays in view above it, with its name on a marker.
 - World Tour, the championship, targeted cards and forced sales keep the whole board
   in view: prices hang on your cities as shop tags, and a gauge shows how much of the
   debt a sale covers.
@@ -24,9 +25,14 @@
   fits on one page.
 - The board takes more room in the lobby, and connection messages no longer cover it
   during a match.
-- Who starts, Chance cards, taxes and purchases out of reach take the whole screen for
-  a moment, with a large drawing and a stamped title. All twenty-five Chance cards are
-  redrawn.
+- Who starts, your Chance cards, your taxes and your purchases out of reach take the
+  whole screen for a moment, with a large drawing and a stamped title. All twenty-five
+  Chance cards are redrawn.
+- Another player's card, tax or purchase out of reach is now told in a small note beside
+  their portrait, so you keep the board in view. A card that hits you still takes the
+  whole screen.
+- Rent, purchases and gains show as a large amount on the portraits of the players who
+  pay and receive.
 - A red banner announces a bankruptcy while the match goes on.
 - Matches end on a podium: every player stands on a step in their color, the winner
   holds the cup, and the final standings show cash and properties. A button brings the
