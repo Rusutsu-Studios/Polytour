@@ -2175,13 +2175,11 @@ test("travel, rent protections and exchanges show the complete legal choice", as
       },
     });
   }, original);
-  const payment = page.getByText("À payer", { exact: true }).locator("..");
-  await expect(payment).toContainText("0");
   await expect(page.locator(".ledger-balance")).toContainText("1 k");
   await page
     .getByRole("button", { name: "Bon de réduction", exact: true })
     .click();
-  await expect(payment).toContainText("51");
+  await expect(page.locator(".decision-confirm")).toContainText("51");
   await expect(page.locator(".ledger-balance")).toContainText("949");
   await expect(
     page.getByRole("button", { name: /Payer le loyer · 101/ }),

@@ -25,6 +25,9 @@
   player of its corner: it is narrower where the room beside the board is short.
 - "Are you still there?" no longer covers the board: it asks at the bottom of the window,
   or from a tag under the clock during your own turn.
+- The buying sheet shows the same figures for every city, and each building level shows
+  its whole picture above its price.
+- While you choose a World Tour destination, nothing hides the cities near the top.
 - The match clock stays where it was when the match ends, instead of falling to 0:00.
 - An amount and its unit always stay on the same line.
 - What a player wins or loses no longer covers their money at a large table.

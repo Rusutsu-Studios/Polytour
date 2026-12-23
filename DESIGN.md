@@ -288,7 +288,9 @@ the name, what multiplies the rent, and the accounts on the stub of a ticket.
 makes the whole board slide up, just enough (`useBoardFocus`); the camera never moves,
 so the player's own framing is kept. The scrim is lifted around the space, and a
 yellow marker names it. Under 800 px of height the title piece loses its drawing when
-the cards below already show it, and an amount already on the button is not repeated.
+the cards below already show it. An amount already on the button is never repeated, so
+the accounts are the same from one city to the next. On a level card the lot stands
+whole above its price.
 
 - Building levels, ways off the island and rent cards are physical cards to pick, at
   least 150 px wide at 1440x900 for the levels. They stand straight, with their picture
