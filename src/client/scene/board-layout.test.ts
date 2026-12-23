@@ -243,7 +243,7 @@ describe("board layout", () => {
         const [nx, nz] = pawnSpot(seat, next, crowded);
         const hop = Math.hypot(nx - x, nz - z);
         expect(hop, `${seat} from ${tile.index}`).toBeGreaterThan(0.5);
-        expect(hop, `${seat} from ${tile.index}`).toBeLessThan(2.2);
+        expect(hop, `${seat} from ${tile.index}`).toBeLessThan(2.4);
       }
   });
 

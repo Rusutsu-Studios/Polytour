@@ -20,6 +20,8 @@ const PAWN_BASE = 0.03;
 const PAWN_HEAD = 0.86;
 /** The pawn whose turn it is grows a little at a crowded table. */
 const PLAYING_SCALE = 1.1;
+/** A sign keeps this height over a small pawn, off the price behind it. */
+const SIGN_HEIGHT = 0.7;
 const SIGN_LIFT = 0.46;
 /** Width of the pale rim around a waiting pawn, before scaling. */
 const RIM = 0.014;
@@ -216,7 +218,9 @@ export function Pawn({
           text={own ? t("Vous", "You") : null}
           color={color}
           playing={active}
-          y={PAWN_HEAD * scale + (lifted ? SIGN_LIFT : 0)}
+          y={
+            Math.max(PAWN_HEAD * scale, SIGN_HEIGHT) + (lifted ? SIGN_LIFT : 0)
+          }
         />
       )}
       {/* The figurine faces the camera. */}

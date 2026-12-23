@@ -22,7 +22,8 @@ reconnect, the Director, central illustrated decisions and hidden detail tools.
 The user explicitly pinned the familiar property-board composition and then asked
 for a clearer, less raised board: thin physical edge, shallow long rectangular
 tiles, simple small buildings in their outer band, readable printed city names and
-amounts, and pawns along an inner lane with an exact tile marker. Four compact
+amounts, and pawns on a pale pavement at the front of each space, solid only for
+the player in turn, with an exact tile marker. Four compact
 corner HUDs frame the board. The current action sits at bottom center. Temporary
 illustrated decisions and slider settings dim the board only while open.
 

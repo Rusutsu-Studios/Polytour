@@ -68,7 +68,8 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
 - **Whose turn:** the card in turn grows inside a gold frame, with a short label
   beside it saying what its player is doing. The label hides when a lower-center
   panel already says it. The pawn in turn stands on a gold disc under an arrow
-  in its color, and the resting dice take that color too. Your own card is
+  in its color, and the resting dice take that color too. It is also the only
+  solid pawn, with anyone who must decide during that turn (`pawn-look.ts`). Your own card is
   tinted and your own pawn carries a "You" sign, above the arrow when both stand
   on one space.
 - **Busy tables:** above four players the board drops what does not answer a
@@ -209,6 +210,18 @@ only while that kind stands on the board.
   top of the head and leaves the face open to the camera. `ui/PawnPortrait.tsx` draws
   the same four hats as inline SVG for the HUD, the lobby and the end screen: change
   a hat in both places.
+- **Waiting pawns:** `Pawn.tsx` draws the player in turn as one solid mesh. The
+  others keep a solid base; their figure is drawn in three passes: its depth
+  alone, a pale rim around the whole figure, then its colours at half strength.
+  The first pass keeps the parts inside the figure out of sight, and a stencil
+  keeps the rim outside it. Potato PC leaves the rim out and draws the colours a
+  little stronger. The look follows `viewState`, so it changes when the Director
+  passes the turn, never before.
+- **Places on a space:** `pawnSpot` gives each seat one fixed place on the pavement
+  of every lot, so an arriving pawn never pushes another aside. A figure rises over
+  the price of its own lot and the one beside it: the places were chosen by
+  measuring how much of each figure of the price the pawns hide. Move them only
+  with that in mind.
 - **Limits:** `models.test.ts` keeps each model on its plot and under the height that
   the framing and the town's visibility tests assume, and bounds triangle counts.
   Small details use few segments: software rendering pays for every triangle.
@@ -228,14 +241,18 @@ ground, the houses, the owner's color and the rent stay as they are, and nothing
 outlines it, because an outline means a selected space. A host without a festival
 flies a gold garland. The pole is taller over a shield. On the two front lots
 before the left and right corners, the cup moves to the garland's far mast, and
-beside the corner it also stands lower, since another side's rents are right
-behind it (`clearSide`). `readability.test.ts` checks that the cup and its tag
-hide no rent, whichever lot hosts. Reduced motion and Low graphics keep it still.
+beside the corner it also stands lower, since another side's rents are right behind it (`clearSide`). The
+last two lots at either end of the two back sides use the far mast too: turning
+the board can bring their corner to the top, right under the match toolbar.
+`readability.test.ts` checks that the cup and its tag hide no rent, and that the
+whole cup stays below the toolbar at five window sizes and all four sides,
+whichever lot hosts. Reduced motion and Low graphics keep it still.
 
 ## Current town in the center
 
 `client/scene/town-layout.ts` holds the town's geometry and
-`client/scene/Downtown.tsx` draws it. Each city and resort has one plot in the
+`client/scene/Downtown.tsx` draws it, 1.1 times larger than its own units
+(`TOWN_SCALE`); the clock tower and the dice are drawn at board scale. Each city and resort has one plot in the
 street facing its side, in play order. The plot mirrors `viewState`: an empty
 outline while unsold, then the lot's level under the owner's color (a pool and parasol
 for a resort). Above four players the town's roofs turn neutral. Buildings stand on a pale slab, so the printed country outline is
@@ -262,10 +279,10 @@ streets have no trees in front of them, so what is built there stays visible.
   digits, and the top bar shows the timer while there is no 3D board.
 - **Readability:** the plaza keeps the dice clear. An object may be no taller
   than its distance to the lawn edge behind it (`visibilityCap`), and the
-  tallest building (0.68) stays under a die's top face. Only the clock tower (1.98)
+  tallest building (0.68, drawn 0.748) stays under a die's top face. Only the clock tower (1.98)
   rises above the dice, narrower than the gap between them. `town-layout.test.ts`
   projects every envelope through the camera against pawn spots, lot prints,
-  the board road and the dice, and checks plots, trees and roads never overlap.
+  and the dice, and checks plots, trees and roads never overlap.
 - **Names:** `client/scene/board-branding.ts` prints the logo and the studio credit
   into the lawn texture, on the two grass strips nearest the camera. They cost no
   draw call, show at every graphics level and keep their wording in every language.
@@ -284,8 +301,9 @@ server's values on the central plaza. A small scoreboard then pops up over the c
 tower's roof with their total (gold for a double) and holds long enough to read
 before the pawn sets off. The shake, throw and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s,
 stretching in the air and squashing on landing within that hop, and
-bounce on the last; a corner they only pass counts as a hop but is turned on the
-road, never climbed. World Tour and card moves walk the same clockwise road, past
+bounce on the last; they land on every space they pass, corners included, each
+seat always on its own place (`pawnSpot`). World Tour and card moves walk the same
+clockwise way, past
 Start when their route crosses it; a move longer than twelve tiles hops faster and
 lower so no walk takes more than 3.6 s, the longest dice walk. Reduced motion and
 state recovery snap straight to the result.

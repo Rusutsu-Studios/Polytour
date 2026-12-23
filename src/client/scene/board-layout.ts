@@ -13,7 +13,7 @@ export type Vec2 = readonly [number, number];
 export type Vec3 = readonly [number, number, number];
 
 export const LOT_WIDTH = 1;
-export const LOT_DEPTH = 1.74;
+export const LOT_DEPTH = 1.82;
 export const LOTS_PER_SIDE = 7;
 /** Half the side of the whole board square. */
 export const BOARD_HALF = LOT_DEPTH + (LOTS_PER_SIDE / 2) * LOT_WIDTH;
@@ -31,7 +31,7 @@ export const NAME_BAND = 0.3;
 /** The strip with the price or the rent. */
 export const PRICE_BAND = 0.42;
 /** The pavement at the screen-bottom end of each lot, for the pawns. */
-export const PAWN_BAND = 0.46;
+export const PAWN_BAND = 0.54;
 export const LOT_GAP = 0.045;
 
 export const BOARD_BOTTOM = -0.14;
@@ -214,10 +214,10 @@ type PawnLayout = {
 const ROOMY: PawnLayout = {
   scale: 0.78,
   lot: [
-    [-0.08, 0.16],
-    [-0.36, 0.16],
-    [0.22, 0.16],
-    [-0.22, 0.39],
+    [-0.02, 0.14],
+    [-0.3, 0.14],
+    [0.26, 0.14],
+    [-0.36, 0.41],
   ],
   corner: [
     [-0.19, -0.19],
@@ -230,28 +230,31 @@ const ROOMY: PawnLayout = {
 const CROWDED: PawnLayout = {
   scale: 0.64,
   lot: [
-    [-0.05, 0.13],
-    [-0.33, 0.13],
-    [0.19, 0.13],
-    [0.42, 0.13],
-    [-0.42, 0.335],
-    [-0.185, 0.305],
-    [0.1, 0.335],
-    [0.325, 0.335],
+    [0.03, 0.12],
+    [-0.195, 0.12],
+    [0.255, 0.12],
+    [-0.42, 0.12],
+    [-0.37, 0.34],
+    [-0.125, 0.33],
+    [0.415, 0.275],
+    [0.16, 0.32],
   ],
   // Eight of nine places: the one beside the landmark stays empty. Their order
   // gives every seat a clear step on and off a corner.
   corner: [
     [0, -0.25],
-    [0.25, -0.25],
     [-0.25, 0],
+    [0.25, -0.25],
     [-0.25, 0.25],
     [0, 0.25],
-    [0, 0],
     [-0.25, -0.25],
     [0.25, 0],
+    [0, 0],
   ],
 };
+
+/** Middle of a corner's pawns, in from its two inner edges. */
+const CORNER_INSET = 0.4;
 
 /** More players than the standard table need smaller pawns, closer together. */
 export function isCrowded(players: number) {
@@ -272,7 +275,7 @@ export function pawnSpot(seat: Seat, index: number, crowded = false): Vec2 {
   const layout = crowded ? CROWDED : ROOMY;
   if (isCorner(index)) {
     const [along, across] = layout.corner[seat];
-    const reach = INNER_HALF + LOT_DEPTH / 4;
+    const reach = INNER_HALF + CORNER_INSET;
     return fromSide(side, -reach - along, reach + across);
   }
   const { front } = SIDES[side];

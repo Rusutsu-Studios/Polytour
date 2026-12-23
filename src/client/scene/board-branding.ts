@@ -6,9 +6,9 @@ import type { Vec2 } from "./board-layout.js";
 // proper nouns, so neither changes with the language.
 
 export type BrandPrint = {
-  /** Middle of the print, in world x/z. */
+  /** Middle of the print: x/z in the town's units, like everything around it. */
   readonly position: Vec2;
-  /** Longest it may be along its text, in board units. */
+  /** Longest it may be along its text, in the same units. */
   readonly length: number;
   readonly height: number;
   /** Canvas turn that makes the text read upright on that side of the board. */
@@ -132,7 +132,7 @@ function paintStudio(
   context.fillText(name, 0, size * 0.26);
 }
 
-/** Prints both names on the lawn texture, whose units are the board's. */
+/** Prints both names on the lawn; `unit` is the pixels per unit of the town. */
 export function paintBoardBranding(
   context: CanvasRenderingContext2D,
   unit: number,

@@ -1268,8 +1268,9 @@ export const LANDMARK_PEAKS: readonly Vec3[] = [
   ),
 ];
 
-// Screen-down offset (toward the camera) of each corner's printed name.
-const LABEL_DROP: Record<number, number> = { 8: 0.42, 16: 0.28, 24: 0.42 };
+// Screen-down offset (toward the camera) of each corner's printed name. The
+// festival's one sits against the stadium, over the heads of the pawns there.
+const LABEL_DROP: Record<number, number> = { 8: 0.42, 16: 0.16, 24: 0.42 };
 
 function CornerLabel({
   corner,

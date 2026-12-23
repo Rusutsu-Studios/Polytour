@@ -5,7 +5,7 @@ import {
   LOGO_PRINT,
   STUDIO_PRINT,
 } from "./board-branding.js";
-import { LAWN_HALF, type Vec2 } from "./board-layout.js";
+import type { Vec2 } from "./board-layout.js";
 import {
   AVENUE_HALF_WIDTH,
   avenuePoint,
@@ -18,6 +18,7 @@ import {
   POND,
   RING_HALF_WIDTH,
   RING_RADIUS,
+  TOWN_HALF,
   TOWN_TREES,
   TREE_RADIUS,
   TURNING_CIRCLE,
@@ -86,8 +87,8 @@ describe.each(["country", "legacy"] as const)("%s board prints", (rule) => {
 
   it.each(PRINTS)("keeps the %s on free grass", (name, print) => {
     const area = printArea(name, print);
-    expect(Math.abs(area.center[0]) + area.halfX).toBeLessThan(LAWN_HALF);
-    expect(Math.abs(area.center[1]) + area.halfZ).toBeLessThan(LAWN_HALF);
+    expect(Math.abs(area.center[0]) + area.halfX).toBeLessThan(TOWN_HALF);
+    expect(Math.abs(area.center[1]) + area.halfZ).toBeLessThan(TOWN_HALF);
     for (const other of occupied)
       expect(overlap(area, other), other.name).toBe(false);
     for (let corner = 0; corner < 4; corner++) {

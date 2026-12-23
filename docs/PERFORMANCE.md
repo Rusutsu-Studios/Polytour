@@ -159,6 +159,16 @@ measured one after the other varied by more than this difference, so they cannot
 settle it. With the D3D11 GPU of the same desktop PC both versions took about 2-3 ms,
 too short to rank them. No older or integrated GPU was measured.
 
+## See-through pawns - 23 December 2026
+
+A waiting pawn takes four draws instead of one: its solid base, the depth of its
+figure, its pale rim and its colours. Potato PC leaves the rim out. Only the base
+casts a shadow, so on High each waiting pawn adds three draw calls to the two of a
+solid one: nine with four players, 21 with eight. The rim's shape is a copy of the
+figure with shared corners, made once per pawn. The inner road and its 1024 x 1024
+texture are gone. These are counts, not measured frame times: no comparison was
+timed for this change.
+
 ## Further work worth considering
 
 Test High and Low on a physical older integrated-GPU PC with an ordinary roll

@@ -142,7 +142,7 @@ export default function ChampionshipMarker({
         <cylinderGeometry args={[0.017, 0.02, pole, 8]} />
         <meshStandardMaterial color="#d99a1e" roughness={0.5} />
       </mesh>
-      <group position={[x, LOT_TOP + pole, z]}>
+      <group name="championship-cup" position={[x, LOT_TOP + pole, z]}>
         <ChampionshipCup multiplier={host.multiplier} animated={animated} />
       </group>
     </group>
