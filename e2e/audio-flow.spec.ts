@@ -80,7 +80,7 @@ test("waits for a first click, changes music with the match and remembers the mu
     })
     .toBe(true);
 
-  await page.keyboard.press("Escape");
+  await expect(page.locator(".start-order-dialog[open]")).toHaveCount(0);
   const mute = page.locator(".game-tools .sound-toggle");
   await expect(mute).toHaveAttribute("aria-pressed", "false");
   await mute.dispatchEvent("click");

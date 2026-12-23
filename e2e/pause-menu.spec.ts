@@ -2627,6 +2627,21 @@ test("a released board settles on its diagonal and a new grab takes over", async
   await dragBoard(page, center, -QUARTER_DRAG, 0);
   await expect(board).toHaveAttribute("data-board-yaw", "0");
 
+  // A turn that springs back also returns to the same place on a close view.
+  for (let step = 12; step <= 20; step++)
+    await zoomBoard(page, -100, step / 10);
+  await dragBoard(page, center, 500, 0, true);
+  const pan = async () => Number(await board.getAttribute("data-board-pan-x"));
+  await expect.poll(pan).toBeGreaterThan(2);
+  const chosen = await pan();
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down();
+  await page.mouse.move(center.x + 300, center.y, { steps: 8 });
+  await expect.poll(pan).toBeLessThan(chosen - 0.5);
+  await page.mouse.up();
+  await expect(board).toHaveAttribute("data-board-yaw", "0");
+  await expect.poll(pan).toBeCloseTo(chosen, 6);
+
   expect(
     match.messages
       .filter((raw) => raw.startsWith("{"))

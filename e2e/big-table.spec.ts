@@ -81,6 +81,22 @@ test("friends take over bots in a running match of eight, and keep their seat", 
   expect(new Set(held).size).toBe(8);
   const code = await leader.locator(".room-code-block strong").innerText();
   await leader.getByRole("button", { name: "Démarrer la partie" }).click();
+  // The wheel names all eight, fits the window and closes by itself.
+  // Read in one go: a slow machine has little time before it closes.
+  const wheel = await leader.waitForFunction(() => {
+    const dialog = document.querySelector(".start-order-dialog[open]");
+    if (!dialog) return null;
+    const { top, bottom } = dialog.getBoundingClientRect();
+    return {
+      names: dialog.querySelectorAll(".start-order-sequence li").length,
+      buttons: dialog.querySelectorAll("button").length,
+      fits: top >= 0 && bottom <= window.innerHeight,
+    };
+  });
+  expect(await wheel.jsonValue()).toEqual({ names: 8, buttons: 0, fits: true });
+  await expect(leader.locator(".start-order-dialog[open]")).toHaveCount(0, {
+    timeout: 15_000,
+  });
   await expectClearTable(leader, 8);
 
   const arrive = async (name: string) => {

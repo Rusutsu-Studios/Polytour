@@ -247,6 +247,20 @@ test("friends see the same starter, then keep the board order after a real roll 
         sessionStorage.setItem("polytour-room-v1", JSON.stringify(credentials));
         localStorage.setItem("polytour.locale", "fr");
         localStorage.setItem("polytour.lowGraphics", "true");
+        // Two boards starting at once can outlast the wheel on a slow machine:
+        // the page itself notes whom its wheel named.
+        new MutationObserver(() => {
+          const wheel = document.querySelector(".start-order-dialog[open]");
+          if (wheel)
+            document.documentElement.setAttribute(
+              "data-wheel-named",
+              wheel.getAttribute("data-starter") ?? "",
+            );
+        }).observe(document, {
+          attributeFilter: ["open"],
+          childList: true,
+          subtree: true,
+        });
       }, session);
       await participant.goto("/");
       await expect(participant.locator(".lobby-seat.filled.human")).toHaveCount(
@@ -256,14 +270,15 @@ test("friends see the same starter, then keep the board order after a real roll 
     await page
       .getByRole("button", { name: "Démarrer la partie", exact: true })
       .click();
-    await expect(page.locator(".start-order-dialog[open]")).toBeVisible();
-    await expect(guest.locator(".start-order-dialog[open]")).toBeVisible();
+    await expect.poll(() => hostState.created()).toBeTruthy();
     const first = hostState.created();
     if (!first) throw new Error("Expected live starting state");
-    await expect(guest.locator(".start-order-dialog[open]")).toHaveAttribute(
-      "data-starter",
-      String(first.activeSeat),
-    );
+    for (const participant of [page, guest])
+      await expect(participant.locator("html")).toHaveAttribute(
+        "data-wheel-named",
+        String(first.activeSeat),
+        { timeout: 15_000 },
+      );
     expect(guestState.created()?.startingTurnOrder).toEqual(
       first.startingTurnOrder,
     );
@@ -292,6 +307,7 @@ test("friends see the same starter, then keep the board order after a real roll 
     await guest.reload();
     await expect(guest.locator(".player-card")).toHaveCount(2);
     await expect(guest.locator(".start-order-dialog[open]")).toHaveCount(0);
+    await expect(guest.locator("html")).not.toHaveAttribute("data-wheel-named");
     expect(guestState.current()?.startingTurnOrder).toEqual(
       first.startingTurnOrder,
     );

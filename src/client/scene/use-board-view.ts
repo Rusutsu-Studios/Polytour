@@ -189,12 +189,16 @@ export function useBoardView({
       settleYaw();
     }
   }, [reducedMotion, resetView, stopSettle, settleYaw]);
+  // A board held off its diagonal has narrower limits. Keep the chosen pan until
+  // it rests again, so a turn that springs back returns to the same view.
+  const resting = orientation.yaw === nearestDiagonalYaw(orientation.yaw);
   useEffect(() => {
+    if (!resting) return;
     setPan((value) => {
       const next = clampBoardPan(value, limits);
       return next.x === value.x && next.y === value.y ? value : next;
     });
-  }, [limits]);
+  }, [limits, resting]);
 
   useEffect(() => {
     const element = layer.current;
@@ -306,12 +310,14 @@ export function useBoardView({
         const dy = point.y - last.y;
         if (panGesture) {
           const { unitsPerPixel: units, limits: bounds } = latest.current;
-          setPan((value) =>
-            clampBoardPan(
-              { x: value.x + dx * units, y: value.y - dy * units },
+          setPan((value) => {
+            // Move from what is on screen: the kept pan may lie past the edge.
+            const shown = clampBoardPan(value, bounds);
+            return clampBoardPan(
+              { x: shown.x + dx * units, y: shown.y - dy * units },
               bounds,
-            ),
-          );
+            );
+          });
         } else {
           const next = rotateBoardOrientation(
             latest.current.orientation,
