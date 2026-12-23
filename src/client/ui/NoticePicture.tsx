@@ -50,12 +50,13 @@ const SIGNS = {
 } as const;
 
 /**
- * The part of the 800 x 470 stage to show. The edges of `doubles` are stretched
- * sky and hedges; a note only has room for the player.
+ * The part of the 800 x 470 stage to show; `bankrupt` is a little taller, with
+ * sky above its cloud. The edges of `doubles` are stretched sky and hedges; a
+ * note only has room for the player.
  */
 const VIEWS = {
   purchase: { full: "0 0 800 470", close: "100 74 312 312" },
-  bankrupt: { full: "0 0 800 470", close: "168 45 366 366" },
+  bankrupt: { full: "0 0 800 488", close: "168 63 366 366" },
   doubles: { full: "60 76 671 394", close: "92 76 394 394" },
 } as const;
 /**
@@ -65,7 +66,7 @@ const VIEWS = {
  */
 const PLACES = {
   purchase: { x: -11.25, width: 822.5, height: 470 },
-  bankrupt: { x: 0, width: 800, height: 470 },
+  bankrupt: { x: 0, width: 800, height: 488 },
   doubles: { x: 0, width: 800, height: 470 },
 } as const;
 

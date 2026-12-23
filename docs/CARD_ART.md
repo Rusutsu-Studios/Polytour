@@ -30,7 +30,8 @@ House rules for a new picture:
 - Check it at 44 px, 116 px and full size beside its neighbours.
 
 `DrawnCard.tsx` frames the picture in white with a yellow deck behind it and a
-question mark seal. The same card appears on the stage of a moment, in How to play
+question mark seal, on its lower right corner like on the board and on the fan of a
+Surprise space. The same card appears on the stage of a moment, in How to play
 and, cropped, over a card held in a hand. In a match, a drawn card shows only its
 title, its picture and one short line; How to play keeps the full description and
 rule notes. Good cards stand on a pink band, bad ones on a red band.
@@ -54,7 +55,7 @@ A Surprise space shows the same three cards everywhere (`SURPRISE_CARDS` in
 `SpaceArt.tsx` fans square cards; the board prints taller ones, because a lot is tall and
 a card is about 40 pixels wide there (`surpriseHand` in `board-textures.ts`), without any
 outline. The coloured cards are printed at once and their subjects when they arrive
-(`surprise-pictures.ts`). After a change to that print, take the pictures of the board
+(`surprise-pictures.ts`, which asks again a few times after a failure). After a change to that print, take the pictures of the board
 centres (`docs/ANIMATION.md`) and the link preview (`docs/SEO.md`) again.
 
 ## Pictures of the board
@@ -147,7 +148,8 @@ The bankruptcy and triple-double notices have one picture each, `bankrupt.webp` 
 `NoticePicture.tsx`). The maintainer generated both from the prompts in the recipe file, with
 `buy-1.webp` as the reference. `VIEWS` names the part of the 800 x 470 stage that a frame
 shows, the whole scene in a moment and the player alone in a note. `bankrupt.webp` and its
-layer (1144x672) are cut to the painting, right above the rain cloud. `doubles.webp` has its
+layer (1144x698) are cut to the painting, with 28 rows of plain sky added above the rain
+cloud, which touched the top; its stage is 800 x 488 for them. `doubles.webp` has its
 sky and edges stretched to fill the stage: they are only a reserve, and its view leaves
 them out.
 

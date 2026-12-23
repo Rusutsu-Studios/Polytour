@@ -29,20 +29,20 @@
   translate: 40% 8%;
   rotate: 14deg;
 }
-/* The seal of the drawn card. */
+/* The seal of the drawn card, in the same corner as on the board. */
 .space-fan i {
   position: absolute;
-  top: 9%;
-  left: 18%;
+  right: 16%;
+  bottom: 9%;
   display: grid;
   place-items: center;
-  width: 17%;
+  width: 22%;
   aspect-ratio: 1;
   border: var(--outline-s);
   border-radius: 50%;
   background: var(--yellow);
   color: var(--nuit);
-  font: 400 11cqw / 1 var(--font-display);
+  font: 400 14cqw / 1 var(--font-display);
 }
 /* No wider than a finger, a fan is a knot of lines: the top card stands alone. */
 @container (max-width: 64px) {
