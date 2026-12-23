@@ -34,6 +34,10 @@ export default function DisabledHints() {
     let previousDescription: string | null = null;
     let pinned = false;
     let dismissedHelp: HTMLElement | null = null;
+    // An action that became unavailable under a still pointer, for example once
+    // it has been used: nobody asked about it before the pointer comes back.
+    let unasked: HTMLElement | null = null;
+    let last = { x: Number.NaN, y: Number.NaN };
     let leaveTimer: number | undefined;
     const cancelLeave = () => {
       window.clearTimeout(leaveTimer);
@@ -137,7 +141,7 @@ export default function DisabledHints() {
       element.style.left = `${Math.max(12, Math.min(window.innerWidth - bounds.width - 12, rect.left + (rect.width - bounds.width) / 2)) / zoom}px`;
       element.style.top = `${Math.max(12, rect.top >= bounds.height + 20 ? rect.top - bounds.height - 10 : Math.min(window.innerHeight - bounds.height - 12, rect.bottom + 10)) / zoom}px`;
     };
-    const pointer = (event: PointerEvent) => {
+    const pointer = (event: PointerEvent, moved = true) => {
       // Closing a popup can reveal another setting without pointer movement.
       // Escape stays dismissed until the user moves away or changes focus.
       if (dismissedHelp) return;
@@ -150,6 +154,15 @@ export default function DisabledHints() {
       }
       if (pinned) return;
       const hint = hintFor(event.target);
+      if (
+        hint?.kind === "disabled" &&
+        hint.control !== anchor &&
+        (!moved || hint.control === unasked)
+      ) {
+        unasked = hint.control;
+        return;
+      }
+      unasked = null;
       if (hint) show(hint);
       else if (element.dataset.hintKind === "help") {
         if (!anchor?.contains(document.activeElement)) {
@@ -158,7 +171,13 @@ export default function DisabledHints() {
         }
       } else hide();
     };
+    const over = (event: PointerEvent) => {
+      const moved = event.clientX !== last.x || event.clientY !== last.y;
+      last = { x: event.clientX, y: event.clientY };
+      pointer(event, moved);
+    };
     const move = (event: PointerEvent) => {
+      last = { x: event.clientX, y: event.clientY };
       if (
         dismissedHelp &&
         event.target instanceof Node &&
@@ -195,8 +214,14 @@ export default function DisabledHints() {
       hide();
     };
     const outside = (event: PointerEvent) => {
+      const hint = hintFor(event.target);
+      if (hint && hint.control === unasked) {
+        unasked = null;
+        show(hint);
+        return;
+      }
       if (
-        hintFor(event.target)?.kind === "help" ||
+        hint?.kind === "help" ||
         (element.dataset.hintKind === "help" &&
           element.contains(event.target as Node))
       )
@@ -276,7 +301,7 @@ export default function DisabledHints() {
         "data-help-message",
       ],
     });
-    document.addEventListener("pointerover", pointer);
+    document.addEventListener("pointerover", over);
     document.addEventListener("pointermove", move);
     document.addEventListener("pointerout", leave);
     document.addEventListener("focusin", focus);
@@ -290,7 +315,7 @@ export default function DisabledHints() {
     return () => {
       hide();
       observer.disconnect();
-      document.removeEventListener("pointerover", pointer);
+      document.removeEventListener("pointerover", over);
       document.removeEventListener("pointermove", move);
       document.removeEventListener("pointerout", leave);
       document.removeEventListener("focusin", focus);

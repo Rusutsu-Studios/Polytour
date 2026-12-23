@@ -482,6 +482,17 @@ test.describe("standard animation playback", () => {
     await expect(confirm).toBeDisabled();
     await expect(page.locator(".sale-ledger")).toContainText("190 k");
     expect(room.state().players[0].cash).toBe(-190_000);
+    // The button went out of use under a still pointer: nobody asked why, and an
+    // explanation would hide the clock. It answers as soon as it is pressed.
+    const reason = page.locator("#disabled-action-hint");
+    await expect(reason).not.toBeVisible();
+    await page.mouse.down();
+    await expect(reason).toBeVisible();
+    await page.mouse.up();
+    await page.mouse.move(5, 5);
+    await expect(reason).not.toBeVisible();
+    await confirm.hover();
+    await expect(reason).toBeVisible();
 
     await quote(page, 11).click();
     await expect(confirm).toBeEnabled();
