@@ -181,6 +181,17 @@ const BANK_POSITION: readonly [number, number, number] = [
   BANK_Z,
 ];
 
+/** Holds a tumbling die on its lowest corner, so none sinks into the sheet. */
+function keepDieOnSheet(die: THREE.Object3D) {
+  die.updateMatrix();
+  const matrix = die.matrix.elements;
+  const reach =
+    ((Math.abs(matrix[1]) + Math.abs(matrix[5]) + Math.abs(matrix[9])) *
+      DIE_SIZE) /
+    2;
+  die.position.y = Math.max(die.position.y, SHEET_TOP + reach);
+}
+
 function pawnPosition(seat: Seat, tile: number): [number, number, number] {
   const [x, z] = pawnSpot(seat, tile);
   return [x, (isCorner(tile) ? LOT_TOP : SHEET_TOP) + PAWN_LIFT, z];
@@ -1846,6 +1857,9 @@ function SceneContent(props: BoardProps) {
                   z: target[2] + Math.PI * 4,
                   duration: throwTime,
                   ease: "power3.out",
+                  // Runs after the bounce above has set the height.
+                  onUpdate: keepDieOnSheet,
+                  onUpdateParams: [die],
                 },
                 start,
               );

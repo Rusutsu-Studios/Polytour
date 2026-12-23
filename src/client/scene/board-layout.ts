@@ -47,9 +47,10 @@ export const DICE_REST: readonly Vec2[] = [
 ];
 /**
  * The two halves of the printed name start this far from the middle, along the
- * line of the dice, so the resting dice sit inside the word and never on it.
+ * line of the dice, so the resting dice and their shadows sit inside the word
+ * and never on it.
  */
-export const NAME_GAP = 1.6;
+export const NAME_GAP = 1.66;
 
 /** Direction from the board center to the orthographic camera. */
 export const CAMERA_OFFSET: Vec3 = [16, 16, 16];

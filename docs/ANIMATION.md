@@ -194,9 +194,10 @@ the only objects standing there.
 
 The dice take the roller's color, shake briefly on the roller's side of the
 board, then fly high across the board, tumbling, and bounce to the server's values
-in the middle of the board. A small scoreboard then pops up with their total (gold for a
-double) and holds long enough to read before the pawn sets off. The shake, throw
-and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s,
+in the middle of the board, without sinking a corner into it. A small scoreboard
+then pops up with their total (gold for a double) and holds long enough to read
+before the pawn sets off. The shake, throw and reveal fit the shared 1.7 s dice
+budget. Pawns hop one tile per 0.3 s,
 stretching in the air and squashing on landing within that hop, and
 bounce on the last; a corner they only pass counts as a hop but is turned on the
 path, never climbed. World Tour and card moves walk the same clockwise path, past

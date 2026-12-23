@@ -16,7 +16,6 @@ import {
   STAR,
   START_BANK_PRINT,
   screenTop,
-  TRACK_WIDTH,
 } from "./board-layout.js";
 
 // Printed board art, painted once per change into canvas textures. Every
@@ -978,7 +977,7 @@ export function sheetTexture() {
         const x = (seam - LOTS_PER_SIDE / 2) * LOT_WIDTH * unit;
         context.beginPath();
         context.moveTo(x, (MIDDLE_HALF + 0.07) * unit);
-        context.lineTo(x, (MIDDLE_HALF + TRACK_WIDTH - 0.07) * unit);
+        context.lineTo(x, (INNER_HALF - 0.07) * unit);
         context.stroke();
       }
       context.rotate(Math.PI / 2);
@@ -995,8 +994,11 @@ export function sheetTexture() {
     // the print is stretched to look undistorted from there.
     context.rotate(-Math.PI / 4);
     context.scale(1, Math.hypot(...CAMERA_OFFSET) / CAMERA_OFFSET[1]);
-    const letters = 0.64 * unit;
-    const baseline = 0.2 * unit;
+    // Small enough to stay clear of the pawns standing near the left corner,
+    // even on computers that replace the logo font with a wider one.
+    const letters = 0.56 * unit;
+    // Half of a small letter, so the word is centered between the two corners.
+    const baseline = 0.27 * letters;
     context.font = `900 ${letters}px "Trebuchet MS", sans-serif`;
     context.letterSpacing = `${-0.04 * letters}px`;
     context.textBaseline = "alphabetic";
@@ -1008,12 +1010,7 @@ export function sheetTexture() {
     const end = NAME_GAP * unit + context.measureText("tour").width;
     context.fillStyle = BRAND_CORAL;
     context.fillText(".", end, baseline);
-    brandMark(
-      context,
-      start - letters * 0.48,
-      baseline - letters * 0.27,
-      letters * 0.24,
-    );
+    brandMark(context, start - letters * 0.48, 0, letters * 0.24);
   });
 }
 

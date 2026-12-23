@@ -17,6 +17,7 @@ export function BoardCenter() {
         <planeGeometry args={[INNER_HALF * 2, INNER_HALF * 2]} />
         <meshBasicMaterial map={sheet} toneMapped={false} />
       </mesh>
+      {/* An unlit sheet shows no shadow; this clear layer above it does. */}
       <mesh
         position={[0, SHEET_TOP + 0.002, 0]}
         rotation={[-Math.PI / 2, 0, 0]}

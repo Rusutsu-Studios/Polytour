@@ -8,3 +8,7 @@
 - The grey road is now a light printed path, with one step in front of each lot.
 - Only the lots show what is built, so houses, hotels, names and prices stand out
   at a glance.
+
+### Fixed
+
+- Tumbling dice no longer sink a corner into the board when they bounce.
