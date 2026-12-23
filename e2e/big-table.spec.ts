@@ -330,6 +330,15 @@ test("everyone follows a sale, then sees who goes bankrupt", async ({
   await expect(watch).toContainText("Regarde le plateau…");
   table.message({ type: "considering", seat: 6, tile: 1 });
   await expect(watch).toContainText(/Regarde (?!le plateau).+\+\d/);
+  // A refused pause and a new face at the table leave the seller's city in view.
+  table.events([{ type: "PauseChanged", pause: null, pauseCooldownUntil: 0 }]);
+  table.events([
+    { type: "PlayerControlChanged", seat: 3, control: "human", name: "Zoé" },
+  ]);
+  await expect(page.locator('.player-card[data-seat="3"]')).toContainText(
+    "Zoé",
+  );
+  await expect(watch).toContainText(/Regarde (?!le plateau).+\+\d/);
   // Another seat's hint never replaces the seller's.
   table.message({ type: "considering", seat: 4, tile: 6 });
   await expect(watch).toContainText("Regarde le plateau…");

@@ -26,6 +26,7 @@ import {
 import { DEBUG_PING_RESPONSE } from "../../shared/protocol/room-diagnostics.js";
 import { director } from "../director/director.js";
 import { translate } from "../i18n.js";
+import { sellerKeepsLooking } from "./considering.js";
 import { RoomDebugController } from "./room-debug.js";
 import { parseRoomResponse, RoomCredentialsSchema } from "./room-response.js";
 import { parseServerMessage } from "./server-message.js";
@@ -266,7 +267,13 @@ export function useRoom(credentials: RoomCredentials | null) {
             }
             sequence.current = message.toSeq;
             // Something happened, so what they were looking at is settled.
-            setConsidering(null);
+            if (
+              !sellerKeepsLooking(
+                message.events,
+                director.getSnapshot().serverState,
+              )
+            )
+              setConsidering(null);
             director.receive(message.events);
             if (message.proofs?.length)
               setRandomness({
