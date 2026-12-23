@@ -211,8 +211,8 @@ export default function PlayerHud({
     `${player.properties.length} propriété${player.properties.length > 1 ? "s" : ""}`,
     `${player.properties.length} ${player.properties.length === 1 ? "property" : "properties"}`,
   );
-  // Two medallions share a corner at a big table: the label closes the last row
-  // of its own card, so it can only belong to that player.
+  // Two medallions share a corner at a big table: the label follows the name of
+  // its player, so it can only belong to them and nothing under it moves.
   const turn = active && (
     <span
       className="player-turn"
@@ -254,9 +254,18 @@ export default function PlayerHud({
         {!crowded && turn}
       </div>
       <div className="player-card-body">
-        <strong className="player-name" title={player.name}>
-          {player.name}
-        </strong>
+        <div className="player-head">
+          <strong className="player-name" title={player.name}>
+            {player.name}
+          </strong>
+          {crowded &&
+            (turn ||
+              (gone && (
+                <span className="player-turn player-away">
+                  {t("Absent", "Away")}
+                </span>
+              )))}
+        </div>
         <div
           className="player-cash"
           style={{ "--glyphs": fullMoney(cash).length } as CSSProperties}
@@ -295,7 +304,8 @@ export default function PlayerHud({
               {status}
             </button>
           ) : (
-            status && (
+            status &&
+            !(crowded && gone && !own) && (
               <span
                 data-status={
                   own
@@ -336,7 +346,7 @@ export default function PlayerHud({
               below={corner.startsWith("top")}
             />
           )}
-          {held > 0 && (
+          {held > (crowded ? 1 : 0) && (
             <span
               className="player-held-cards"
               role="img"
@@ -349,7 +359,6 @@ export default function PlayerHud({
               ×{held}
             </span>
           )}
-          {crowded && turn}
         </div>
       </div>
       <AnimatePresence>

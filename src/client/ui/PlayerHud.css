@@ -101,7 +101,7 @@
 /* The bust stands in the ring and its hat passes over it. */
 .player-medallion .player-avatar {
   position: absolute;
-  inset: -4% 13.5% 16.5%;
+  inset: -7% 10.5% 16%;
   width: auto;
   height: auto;
   border: 0;
@@ -180,9 +180,16 @@
   align-items: flex-end;
   margin: 0 -20px 0 0;
 }
-.player-name {
+.player-head {
   position: relative;
   z-index: 1;
+  display: flex;
+  max-width: 100%;
+}
+.player-card[data-corner$="right"] .player-head {
+  flex-direction: row-reverse;
+}
+.player-name {
   /* Stops short of the scoreboard in the narrowest desktop window. */
   max-width: clamp(150px, 50 * var(--uvw) - 410px, 260px);
   margin: 0 4px -5px 22px;
@@ -355,67 +362,6 @@
   filter: saturate(0.45);
 }
 
-/* Two players share a corner: smaller sets, one above the other. */
-.player-roster[data-crowded="true"] {
-  .player-card {
-    --medallion: 74px;
-    --hang: 98px;
-  }
-  .player-card[data-own] {
-    --medallion: 80px;
-  }
-  .player-card.active .player-medallion {
-    transform: scale(1.2);
-  }
-  .player-name {
-    max-width: clamp(130px, 50 * var(--uvw) - 420px, 200px);
-    font-size: 16px;
-  }
-  .player-cash {
-    min-width: 160px;
-    height: 44px;
-    font-size: calc(23px * min(1, 9 / var(--glyphs, 9)));
-  }
-  /* The label closes its player's own row, where "You" would say it twice. */
-  .player-turn {
-    position: static;
-    min-width: 0;
-    min-height: 0;
-    padding: 2px 9px 4px;
-    border-width: 2px;
-    background: var(--yellow);
-    font-family: var(--font-display);
-    font-size: 15px;
-    font-weight: 400;
-    line-height: 1.1;
-    transform: rotate(-1.5deg);
-    animation-name: turn-tag;
-  }
-  .player-turn::before,
-  .player-card.active .player-tags > span[data-status="own"] {
-    display: none;
-  }
-}
-
-/* A band or the preview of a held card never slices the bubble, and a note
-   beside a medallion replaces it. */
-body:has(.show-dialog[open]) .player-turn,
-.player-card:has(.held-mini:is(:hover, :focus-visible)) .player-turn,
-.game-shell:has(.event-note[data-corner="top-left"])
-  [data-corner="top-left"]
-  .player-turn,
-.game-shell:has(.event-note[data-corner="top-right"])
-  [data-corner="top-right"]
-  .player-turn,
-.game-shell:has(.event-note[data-corner="bottom-left"])
-  [data-corner="bottom-left"]
-  .player-turn,
-.game-shell:has(.event-note[data-corner="bottom-right"])
-  [data-corner="bottom-right"]
-  .player-turn {
-  visibility: hidden;
-}
-
 /* Out of the game: the colour is gone and the medallion lies dark. */
 .player-card.bankrupt {
   --tone: #8a83a6;
@@ -437,6 +383,124 @@ body:has(.show-dialog[open]) .player-turn,
 }
 .player-card.bankrupt .player-name {
   background: #6d6690;
+}
+
+/* Two players share a corner: smaller sets, one above the other. */
+.player-roster[data-crowded="true"] {
+  .player-card {
+    --medallion: 74px;
+    --hang: 98px;
+  }
+  .player-card[data-own] {
+    --medallion: 80px;
+  }
+  .player-card.active .player-medallion {
+    transform: scale(1.18);
+  }
+  .player-name {
+    max-width: clamp(130px, 50 * var(--uvw) - 420px, 200px);
+    font-size: 16px;
+  }
+  .player-cash {
+    min-width: 160px;
+    height: 44px;
+    font-size: calc(23px * min(1, 9 / var(--glyphs, 9)));
+  }
+  /* What the player does is said right after their name, like a bubble. */
+  .player-turn {
+    position: relative;
+    inset: auto;
+    flex: none;
+    align-self: center;
+    min-width: 0;
+    min-height: 0;
+    margin: -8px 0 0 4px;
+    padding: 3px 10px 5px;
+    border-width: 2px;
+    border-radius: 11px;
+    font-size: 15px;
+    line-height: 1.1;
+    transform: none;
+    transform-origin: 0 50%;
+    animation-name: turn-tag;
+  }
+  .player-card[data-corner$="right"] .player-turn {
+    margin: -8px 4px 0 0;
+    transform-origin: 100% 50%;
+  }
+  .player-turn::before {
+    top: calc(50% - 5px);
+    bottom: auto;
+    left: -6px;
+    width: 9px;
+    height: 9px;
+    border-width: 0 0 2px 2px;
+  }
+  .player-card[data-corner$="right"] .player-turn::before {
+    right: -6px;
+    left: auto;
+    border-width: 2px 2px 0 0;
+  }
+  .player-away {
+    background: var(--red-text);
+    color: #ffffff;
+  }
+  .player-card:is(.active, [data-absent]) .player-name {
+    max-width: clamp(118px, 50 * var(--uvw) - 520px, 200px);
+  }
+  .player-card .player-head > .player-name:not(:last-child) {
+    margin-inline: 22px 4px;
+  }
+  .player-card[data-corner$="right"]
+    .player-head
+    > .player-name:not(:last-child) {
+    margin-inline: 4px 22px;
+  }
+}
+/* A larger window gives the eight of them more of the sky. */
+@media (min-width: 1400px) and (min-height: 860px) {
+  .player-roster[data-crowded="true"] {
+    .player-card {
+      --medallion: 84px;
+      --hang: 110px;
+    }
+    .player-card[data-own] {
+      --medallion: 92px;
+    }
+    .player-card.active .player-medallion {
+      transform: scale(1.14);
+    }
+    .player-name {
+      font-size: 18px;
+    }
+    .player-cash {
+      min-width: 176px;
+      height: 48px;
+      font-size: calc(25px * min(1, 9 / var(--glyphs, 9)));
+    }
+    .player-turn {
+      font-size: 16px;
+    }
+  }
+}
+
+/* A band or the preview of a held card never slices the bubble, and a note
+   beside a medallion replaces it. */
+body:has(.show-dialog[open]) .player-turn,
+.player-card:has(.held-mini:is(:hover, :focus-visible)) .player-turn,
+.game-shell:has(.event-note[data-corner="top-left"])
+  [data-corner="top-left"]
+  .player-turn,
+.game-shell:has(.event-note[data-corner="top-right"])
+  [data-corner="top-right"]
+  .player-turn,
+.game-shell:has(.event-note[data-corner="bottom-left"])
+  [data-corner="bottom-left"]
+  .player-turn,
+.game-shell:has(.event-note[data-corner="bottom-right"])
+  [data-corner="bottom-right"]
+  .player-turn {
+  visibility: hidden;
 }
 
 /* The network reading keeps the last line of the screen for itself. */
