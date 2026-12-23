@@ -1,7 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type * as THREE from "three";
-import { LOT_TOP, tileCenter } from "./board-layout.js";
+import { buildingBandZ, LOT_TOP, tilePoint } from "./board-layout.js";
 import { SHADES } from "./toon.js";
 
 /** The pin on a clicked space, in the chooser's colour. */
@@ -25,7 +25,8 @@ export default function PickPin({
     pin.current.position.y = still ? 0 : Math.sin(time * 3) * 0.06;
     pin.current.rotation.y = still ? 0 : time * 1.4;
   });
-  const [x, z] = tileCenter(tile);
+  // Planted in the lot itself, above its name and its price.
+  const [x, z] = tilePoint(tile, 0, buildingBandZ(tile) * 0.75);
   return (
     <group position={[x, LOT_TOP, z]} scale={watched ? 1.75 : 1}>
       {watched && (
