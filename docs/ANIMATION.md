@@ -25,6 +25,11 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   between the top tools and the bottom choice; any future action shot must
   return to that frame and preserve access to the current decision. Geometry
   lives in `client/scene/board-layout.ts` and its orientation is unit-tested.
+  In a match the board takes all the height between the clock and the roll button:
+  `MATCH_FRAME` in `client/scene/board-framing.ts` holds the sizes of both, so change
+  them there and in their stylesheets together. The tags under the top bar hang from
+  its two ends, on either side of the stadium at the back corner. `e2e/board-room.spec.ts`
+  checks at every desktop size that no piece of the interface stands on the board.
 - **Player view:** Video sets local board zoom from 80% to 200% in 10% steps,
   saved for this browser. In a match, wheel, +/- keys, touch pinch and laptop
   trackpad pinch zoom the view. Trackpad Ctrl+wheel events without a physical
@@ -297,8 +302,9 @@ whichever lot hosts. Reduced motion and Low graphics keep it still.
 
 `client/board-center.ts` lists what can fill the middle of the board: the 3D
 `town` (default) or a flat print (`classic`, `map`, `mat`, `sky`). It is the
-`boardCenter` browser preference, picked on the home page, and never reaches the
-server: each player sees their own.
+`boardCenter` browser preference, picked under the board of the home page or in the
+Video settings, also during a match. It never reaches the server: each player sees
+their own.
 
 - `client/scene/BoardCenter.tsx` draws the ground inside the lots. A flat print is
   one 2048 px texture from `client/scene/center-prints.ts`, unlit like the lots,
@@ -310,7 +316,9 @@ server: each player sees their own.
 - A developed four-player board takes 111 draw calls on a flat print, against 159
   with the town, on High.
 
-To add one, extend `BOARD_CENTERS`, `PRINTS` and the picker's thumbnail and label.
+To add one, extend `BOARD_CENTERS`, `PRINTS` and the picker's labels, and add its
+picture to `client/ui/center/`: 320x200, cut from the home board around the dice, wide
+enough to show the whole middle and the lots around it.
 
 ## Current town in the center
 
@@ -343,10 +351,11 @@ streets have no trees in front of them, so what is built there stays visible.
   tallest building (0.68, drawn 0.748) stays under a die's top face. `town-layout.test.ts`
   projects every envelope through the camera against pawn spots, lot prints,
   and the dice, and checks plots, trees and roads never overlap.
-- **Names:** `client/scene/board-branding.ts` prints the logo and, smaller, the
-  studio credit on the board's thick outer side. They alternate around the board, so
-  every quarter turn shows one of each beside the front corner. They show at every
-  graphics level and keep their wording in every language.
+- **Names:** `client/scene/board-branding.ts` prints the logo and the studio's name on
+  the board's thick outer side, in the same letter, size and wide spacing. The studio's
+  name runs over most of its side and ends with a ringed R. They alternate around the
+  board, so every quarter turn shows one of each beside the front corner, in a single
+  draw call. They show at every graphics level and keep their wording in every language.
 - **Cost:** a developed four-player board takes 180 draw calls on High including the
   shadow pass, against 294 before its models were baked (see
   [PERFORMANCE.md](PERFORMANCE.md#drawn-look---23-december-2026)). Ambient

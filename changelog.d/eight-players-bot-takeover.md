@@ -23,7 +23,7 @@
 - A big picture tells everyone when a player goes bankrupt. It also says that the player
   they owed is paid in full, and how much of that comes from the bank.
 - A big picture explains why three doubles in a row send a player to the Island.
-- In new rooms, stopping exactly on Start also lets you roll again. A short line under
+- In new rooms, stopping exactly on Start also lets you roll again. A short tag beside
   the dice button says why you play again, after a double or a card too.
 - A new room rule plays without Hotels: cities stop at three houses.
 
