@@ -458,12 +458,8 @@ test("the match network button opens Debug directly without requesting a multipl
   const previousTime = await page.locator(".match-clock").innerText();
   await page.clock.runFor(1000);
   await expect(page.locator(".match-clock")).not.toHaveText(previousTime);
-  await page.keyboard.press("Escape");
-  const gear = modal.getByRole("button", { name: "Réglages", exact: true });
-  await expect(gear).toBeFocused();
-  await expect(gear).toHaveText("Réglages");
-  await expect(gear.locator("svg + span")).toBeVisible();
-  await expect(gear.locator("svg")).toBeVisible();
+  // Opened from its badge, it never leads to a menu nobody asked for.
+  await expect(modal.locator(".pause-back")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(modal).toHaveCount(0);
   await expect(badge).toBeFocused();
@@ -1562,17 +1558,26 @@ test("the rules icon is read only, invitations stay separate, and leaving needs 
   for (const control of await controls.all())
     await expect(control).toBeDisabled();
   await expect(page.locator(".pause-dialog")).toHaveCount(1);
-  await page.keyboard.press("Escape");
-  await expect(
-    page
-      .locator(".pause-dialog")
-      .getByRole("button", { name: "Réglages", exact: true }),
-  ).toBeFocused();
+  // Opened from their own tool, they never lead to a menu nobody asked for.
+  await expect(page.locator(".pause-back")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.locator(".pause-dialog")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Règles de la partie", exact: true }),
   ).toBeFocused();
+  // Opened from the pause menu, the settings go back to it first.
+  const pause = page.getByRole("button", { name: "Menu pause", exact: true });
+  const settings = page
+    .locator(".pause-dialog")
+    .getByRole("button", { name: "Réglages", exact: true });
+  await pause.click();
+  await settings.click();
+  await expect(page.locator(".pause-back")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".pause-dialog")).toHaveCount(0);
+  await expect(pause).toBeFocused();
   await page
     .getByRole("button", { name: "Inviter des joueurs", exact: true })
     .click();

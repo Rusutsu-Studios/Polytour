@@ -15,5 +15,7 @@
   instead of leaving Start game greyed out.
 - The notice about a purchase you cannot afford now follows the "Reduce motion"
   setting chosen in the game.
+- Escape closes the room rules or the network details opened during a match, instead of
+  leading to the pause menu.
 - Help shown when pointing at a setting no longer disappears right after the
   page scrolled.
