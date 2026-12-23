@@ -209,6 +209,12 @@
   );
 }
 
+/* A second line of names would push the board, and its tags, under the bar. */
+@media (max-height: 800px) {
+  .strip-name .sale-names {
+    -webkit-line-clamp: 1;
+  }
+}
 @media (min-width: 1700px) {
   .decision-strip {
     width: min(960px, 100 * var(--uvw) - 610px);

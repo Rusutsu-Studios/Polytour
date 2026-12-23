@@ -19,6 +19,8 @@
 
 ### Fixed
 
+- During a forced sale, each price tag hangs below its city, so the name, the rent and
+  the price can be read together, however you turn the board.
 - At a table of five to eight, a small note no longer covers the other player of its
   corner: that player moves aside while it shows.
 - The match clock stays where it was when the match ends, instead of falling to 0:00.

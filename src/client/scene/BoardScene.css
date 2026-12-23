@@ -30,8 +30,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3em;
-  min-height: 1.9em;
-  padding: 0.12em 0.56em 0.31em 0.38em;
+  min-height: 1.72em;
+  padding: 0.04em 0.56em 0.24em 0.38em;
   border: 0.19em solid var(--nuit);
   border-radius: 0.94em 0.56em 0.56em 0.94em;
   background: var(--surface);

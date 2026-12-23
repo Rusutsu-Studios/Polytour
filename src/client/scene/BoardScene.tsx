@@ -1231,6 +1231,8 @@ function SceneContent(props: BoardProps) {
     pending.tile === playing?.position
       ? pending.seat
       : null;
+  // The price tags of a sale take the place of the seller's own word.
+  const selling = saleTargets(state, props.saleSeat).length > 0;
   const potato = props.graphics === "potato";
   const center = props.center ?? "town";
   const lowGraphics = (props.graphics ?? "high") !== "high";
@@ -2347,7 +2349,7 @@ function SceneContent(props: BoardProps) {
             targets={props.targets}
             picked={chosen.filter((tile) => props.targets?.includes(tile))}
             color={PLAYER_COLORS[props.pickSeat ?? state?.pending?.seat ?? 0]}
-            tagged={saleTargets(state, props.saleSeat).length > 0}
+            tagged={selling}
             lowGraphics={lowGraphics}
           />
         )}
@@ -2403,7 +2405,7 @@ function SceneContent(props: BoardProps) {
               props.seatsHere?.length === 1 &&
               props.seatsHere[0] === seat
             }
-            signed={seat !== marked}
+            signed={seat !== marked && !(selling && seat === props.saleSeat)}
             namePlace={namePlaceOf(seat)}
             crowded={crowded}
             potato={potato}
@@ -2515,6 +2517,7 @@ function SaleLabels({
   zoom = 1,
   pan,
   rotation = DEFAULT_BOARD_ROTATION,
+  yaw,
   width,
   height,
 }: BoardProps & { width: number; height: number }) {
@@ -2544,7 +2547,7 @@ function SaleLabels({
       )}
     >
       {targets.map((tile) => {
-        const point = new THREE.Vector3(...saleQuotePoint(tile))
+        const point = new THREE.Vector3(...saleQuotePoint(tile, yaw))
           .applyQuaternion(rotation)
           .project(camera);
         const amount = money(propertyRefund(state, tile));
