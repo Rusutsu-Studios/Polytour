@@ -17,3 +17,6 @@
 - The bubble over a portrait no longer runs off the edge of a small window.
 - On the podium, the steps no longer cover the picture of the champion, and yellow
   pawns stand out against the yellow sky.
+- While you decide on a city, the panel no longer hides the held cards, the name or the
+  cash of the players beside it.
+- The simple board view shows all eight pawns when they share a space.
