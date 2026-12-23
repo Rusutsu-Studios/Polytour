@@ -386,7 +386,9 @@ that line. They come from two places:
   the same models, saved as WebP.
 
 The players' figurines (`PawnPortrait`) are inline SVG with the same soft shade, because
-they change colour, hat and mood. One picture is large and alone at each moment. The coloured ground of a card or a block
+they change colour, hat and mood.
+
+One picture is large and alone at each moment. The coloured ground of a card or a block
 shows before its picture arrives. Dice, coins and price tags are small enough to be
 drawn; a paler or darker side gives them their thickness, not a contour.
 
