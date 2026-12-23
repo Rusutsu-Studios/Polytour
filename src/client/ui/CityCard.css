@@ -1,143 +1,4 @@
-/* Inspecting a space: what it is, whose it is, what it earns. */
-.city-card-dialog {
-  position: fixed;
-  inset: 0;
-  width: min(840px, calc(100vw / var(--ui-zoom) - 48px));
-  max-width: none;
-  max-height: none;
-  margin: auto;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--r-panel);
-  color: var(--ink);
-  background: var(--surface);
-  box-shadow: var(--shadow-lift);
-  overflow: hidden;
-  zoom: var(--ui-zoom);
-}
-.city-card-dialog::backdrop {
-  background: var(--scrim);
-}
-.city-card-ribbon {
-  padding: 22px 72px 0 28px;
-}
-.city-card-ribbon h2 {
-  font-size: 26px;
-}
-.city-card {
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100svh / var(--ui-zoom) - 110px);
-  padding: 2px 28px 24px;
-  overflow-y: auto;
-}
-.city-card-place {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.city-card-space {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.city-card-kind-name {
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-}
-.city-card-kind {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--r-small);
-  color: var(--ink);
-  font-size: var(--text-sm);
-}
-.city-card .city-card-close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-}
-.city-card-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
-  align-items: start;
-  gap: 32px;
-  margin-top: 16px;
-}
-.city-card .city-art {
-  display: block;
-  width: 100%;
-  height: auto;
-  margin: -6px 0 -4px;
-}
-.city-card-owner {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.city-card-pawn {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  color: #fff;
-  background: var(--line-strong);
-}
-.city-card-owner strong {
-  display: block;
-  font-size: 16px;
-  font-weight: 650;
-}
-.city-card-owner small {
-  display: block;
-  color: var(--ink-2);
-  font-size: var(--text-xs);
-}
-.city-card-boost {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  margin-top: 12px;
-  padding: 6px 12px;
-  border-radius: var(--r-small);
-  color: var(--warn);
-  background: var(--warn-tint);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-.city-card-boost[data-source="country"] {
-  color: var(--gain);
-  background: var(--gain-tint);
-}
-.city-card-ledger {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 28px;
-  margin: 0;
-}
-.city-card-ledger dt {
-  color: var(--ink-2);
-  font-size: var(--text-xs);
-}
-.city-card-ledger dd {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-.city-card-ledger .ledger-main dd {
-  font-size: 30px;
-  line-height: 1.1;
-}
+/* The same place sheet, for a space that is only being read. */
 .city-card-table {
   width: 100%;
   margin-top: 16px;
@@ -145,92 +6,81 @@
   font-variant-numeric: tabular-nums;
 }
 .city-card-table caption {
-  padding-bottom: 4px;
-  font-size: var(--text-sm);
-  font-weight: 600;
+  padding-bottom: 6px;
+  font-weight: 650;
   text-align: left;
-  caption-side: top;
 }
 .city-card-table :is(th, td) {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
+  padding: 0;
   text-align: right;
   white-space: nowrap;
 }
-.city-card-table thead th {
-  color: var(--ink-2);
-  font-size: var(--text-xs);
-  font-weight: 500;
-}
-.city-card-table th[scope="row"],
-.city-card-table thead th:first-child {
+.city-card-table :is(th, td):first-child {
   text-align: left;
 }
-.city-card-table :is(th[scope="row"], td) {
-  font-weight: 600;
-}
-.city-card-table td[data-muted="true"] {
-  color: #69747d;
-  font-weight: 500;
-  text-decoration: line-through;
-}
-.city-card-table .city-card-boosted {
-  color: var(--warn);
-}
-.city-card-table tr[data-current="true"] :is(th, td) {
-  background: var(--select-tint);
-}
-.city-card-now {
-  margin-left: 8px;
-  color: var(--select);
+.city-card-table thead th {
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
   font-size: var(--text-xs);
-  font-weight: 600;
+  font-weight: 500;
+}
+.city-card-table tbody :is(th, td) {
+  height: 34px;
+  font-weight: 500;
+}
+.city-card-table tbody td {
+  color: var(--ink-2);
+}
+.city-card-table tbody td:last-child {
+  color: var(--ink);
+  font-weight: 650;
+}
+.city-card-table tr[aria-current="true"] {
+  :is(th, td) {
+    background: var(--surface-3);
+  }
+  th {
+    font-weight: 650;
+  }
+  td {
+    color: var(--ink);
+  }
+  :first-child {
+    border-radius: 8px 0 0 8px;
+    box-shadow: -10px 0 0 var(--surface-3);
+  }
+  :last-child {
+    border-radius: 0 8px 8px 0;
+    box-shadow: 10px 0 0 var(--surface-3);
+  }
 }
 .city-card-note {
-  margin-top: 10px;
+  margin-top: 12px;
   color: var(--ink-2);
   font-size: var(--text-xs);
 }
-.city-card-rule {
+.tile-rule {
+  font-size: 16px;
+}
+.place-figures + .tile-rule {
+  margin-top: 14px;
+}
+.city-card-host {
   display: flex;
-  align-items: flex-start;
-  gap: 20px;
-  max-width: 640px;
-  padding: 20px 0 8px;
-}
-.city-card-rule-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 64px;
-  height: 64px;
-  border-radius: var(--r-panel);
-  color: var(--ink);
-  font-size: 34px;
-}
-.city-card-rule .tile-rule {
-  font-size: var(--text-lg);
-}
-.city-card-rule .city-card-boost {
-  margin-top: 0;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
 }
 
-@media (max-width: 760px) {
-  .city-card-dialog {
-    width: calc(100vw - 24px);
+@media (max-height: 780px) and (min-width: 901px) {
+  .city-card-table {
+    margin-top: 12px;
   }
-  .city-card-ribbon {
-    padding-left: 18px;
-  }
-  .city-card {
-    padding-inline: 18px;
-  }
-  .city-card-columns {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-  .city-card .city-art {
-    max-width: 240px;
-    margin: auto;
+  .city-card-table tbody :is(th, td) {
+    height: 30px;
   }
 }

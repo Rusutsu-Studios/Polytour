@@ -1,65 +1,88 @@
-.proof-panel summary {
+/* The last roll as the player saw it, then where the numbers come from. */
+.proof-panel {
+  display: grid;
+  gap: 16px;
+}
+.proof-roll {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 16px;
+}
+.proof-roll p {
   font-weight: 600;
 }
-.proof-panel summary > span:last-child {
-  margin-left: auto;
+.proof-result {
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
 }
-.proof-indicator {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--line-strong);
+.proof-roll small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 400;
 }
-.proof-indicator.verified {
-  background: var(--gain);
+.proof-roll small[data-verified="true"] {
+  color: var(--gain);
+  font-weight: 500;
 }
-.proof-body {
-  margin-top: 12px;
+.proof-dice {
+  flex: none;
+  width: 112px;
+  color: var(--ink);
+}
+.proof-dice rect {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+}
+.proof-dice rect[data-blank="true"] {
+  fill: var(--surface-2);
+  stroke: var(--line);
+}
+.proof-note {
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
-.proof-body > p {
-  margin-bottom: 10px;
-}
-.proof-body label {
-  display: block;
-  margin-top: 10px;
-}
-.proof-body input {
-  display: block;
-  width: 100%;
-  margin-top: 4px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--ink);
-  background: var(--surface-2);
-  font-size: var(--text-xs);
-}
-.proof-body dl {
+.proof-facts {
+  display: grid;
+  gap: 8px;
   margin: 0;
 }
-.proof-body dt {
-  font-size: var(--text-xs);
+.proof-facts > div {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
 }
-.proof-body dd {
-  margin: 0 0 8px;
-  color: var(--ink);
+.proof-facts dt {
+  color: var(--ink-2);
+}
+.proof-facts dd {
+  margin: 0;
   font-weight: 600;
-}
-.proof-value {
   overflow-wrap: anywhere;
 }
-.proof-result {
-  color: var(--ink);
-  font-weight: 600;
-}
-.proof-body .text-button {
+.proof-value {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-2);
   font-size: var(--text-sm);
 }
-.proof-download {
-  display: flex;
+.proof-value .input {
+  min-height: 38px;
+  padding-block: 6px;
+  color: var(--ink);
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+}
+.proof-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.proof-actions .button {
+  padding-inline: 10px;
 }

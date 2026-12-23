@@ -1,39 +1,6 @@
 import type { ReactNode } from "react";
 import type { ChanceCard } from "../../shared/engine/index.js";
-
-const PIPS: Record<number, readonly (readonly [number, number])[]> = {
-  1: [[1, 1]],
-  2: [
-    [0, 0],
-    [2, 2],
-  ],
-  3: [
-    [0, 0],
-    [1, 1],
-    [2, 2],
-  ],
-  4: [
-    [0, 0],
-    [2, 0],
-    [0, 2],
-    [2, 2],
-  ],
-  5: [
-    [0, 0],
-    [2, 0],
-    [1, 1],
-    [0, 2],
-    [2, 2],
-  ],
-  6: [
-    [0, 0],
-    [2, 0],
-    [0, 1],
-    [2, 1],
-    [0, 2],
-    [2, 2],
-  ],
-};
+import DiePips from "./DiePips.js";
 
 /** A die face; the catalogue, which has no roll yet, shows a question mark. */
 function Die({ value }: { value?: number }) {
@@ -52,15 +19,7 @@ function Die({ value }: { value?: number }) {
           ?
         </text>
       ) : (
-        PIPS[value]?.map(([column, row]) => (
-          <circle
-            key={`${column}-${row}`}
-            cx={10 + column * 12}
-            cy={10 + row * 12}
-            r="4.2"
-            fill="#24435a"
-          />
-        ))
+        <DiePips value={value} fill="#24435a" />
       )}
     </g>
   );

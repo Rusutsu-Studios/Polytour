@@ -133,10 +133,11 @@ export default function DisabledHints() {
       // while the measured boxes are already in screen pixels.
       const zoom = element.currentCSSZoom ?? 1;
       // The tool rail explains itself towards the board, everything else
-      // above or below the control.
+      // above or below the control. A narrow window lays the rail flat.
       const beside =
+        window.innerWidth > 900 &&
         anchor.closest<HTMLElement>("[data-help-side]")?.dataset.helpSide ===
-        "right";
+          "right";
       const left = beside
         ? rect.right + 12
         : rect.left + (rect.width - bounds.width) / 2;

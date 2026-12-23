@@ -8,7 +8,7 @@ import CardArt from "./CardArt.js";
 import { cardName, describeChanceCard } from "./chance-display.js";
 import "./HeldCardHand.css";
 
-const PREVIEW_WIDTH = 280;
+const PREVIEW_WIDTH = 332;
 
 /** Kept cards beside the balance; hovering or focusing one shows it large. */
 export default function HeldCardHand({

@@ -6,10 +6,18 @@ import type {
 } from "../../shared/engine/index.js";
 import { getProperty } from "../../shared/engine/index.js";
 import { translate as t } from "../i18n.js";
-import { levelName, money, PLAYER_COLORS, tileName } from "./board-display.js";
+import {
+  levelName,
+  PLAYER_COLORS,
+  money as spaced,
+  tileName,
+} from "./board-display.js";
 import { cardName } from "./chance-display.js";
 import Icon from "./Icon.js";
 import "./GameLog.css";
+
+/** An amount never breaks from its unit at the end of a line. */
+const money = (amount: number) => spaced(amount).replaceAll(" ", "\u00a0");
 
 function eventText(event: GameEvent, state: PublicState): ReactNode | null {
   const name = (seat: PlayerState["seat"]) => (
@@ -271,7 +279,11 @@ export default function GameLog({
   ownPlayer: PlayerState | undefined;
 }) {
   const entries = history
-    .map((event, index) => ({ content: eventText(event, state), key: index }))
+    .map((event, index) => ({
+      content: eventText(event, state),
+      roll: event.type === "DiceRolled",
+      key: index,
+    }))
     .filter((item) => item.content !== null)
     .slice(-40)
     .reverse();
@@ -290,7 +302,9 @@ export default function GameLog({
       </p>
       <ol>
         {entries.map((item) => (
-          <li key={item.key}>{item.content}</li>
+          <li key={item.key} data-roll={item.roll}>
+            {item.content}
+          </li>
         ))}
       </ol>
       {entries.length === 0 && (

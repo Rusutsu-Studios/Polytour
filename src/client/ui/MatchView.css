@@ -60,8 +60,21 @@
   translate: -50% 0;
   zoom: var(--ui-zoom);
 }
+/* An answer given on the board keeps to the corner opposite the pawn. */
+.contextual-action:has(.corner-sheet) {
+  right: var(--gutter);
+  bottom: var(--gutter);
+  left: auto;
+  width: 348px;
+  max-height: none;
+  translate: none;
+}
+.contextual-action:has(.corner-sheet[data-side="left"]) {
+  right: auto;
+  left: 74px;
+}
 /* Only what is drawn in it stops the pointer: the board is under the rest. */
-.contextual-action:not([data-sale="true"]) {
+.contextual-action {
   pointer-events: none;
 }
 .contextual-action > * {
@@ -112,12 +125,23 @@
   position: absolute;
   top: 96px;
   bottom: var(--gutter);
-  left: calc(var(--gutter) + 50px + 8px);
+  left: 74px;
   z-index: var(--z-sheet);
-  width: min(380px, calc(100vw / var(--ui-zoom) - 90px));
+  width: 392px;
   height: fit-content;
   max-height: calc(100svh / var(--ui-zoom) - 112px);
   zoom: var(--ui-zoom);
+}
+/* An answer to give on the board shares the left edge with the open tool. */
+.game-shell:has(.corner-sheet) .tool-drawer.tool-drawer {
+  max-height: max(160px, 100svh / var(--ui-zoom) - 446px);
+}
+.game-shell:has(.tool-drawer) .contextual-action:has(.corner-sheet) {
+  width: 392px;
+}
+/* A decision takes the floor; the tool is back once it is answered. */
+.tool-drawer[data-covered="true"] {
+  visibility: hidden;
 }
 .room-tool-code {
   display: flex;
@@ -133,6 +157,21 @@
 }
 .room-tool .waiting-room {
   margin-top: 16px;
+}
+/* The drawer is narrow: the places on offer go under the name, not the cross. */
+.room-tool .waiting-room li {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 10px;
+}
+.room-tool .waiting-name {
+  padding-right: 32px;
+}
+.room-tool .waiting-actions .icon-button {
+  position: absolute;
+  top: 6px;
+  right: -8px;
 }
 
 .match-network {
@@ -152,6 +191,13 @@
   font-variant-numeric: tabular-nums;
   zoom: var(--ui-zoom);
 }
+/* The readouts of the debug mode stay beside a sheet, not half under it. */
+@media (min-width: 901px) {
+  body:has(:is(.place-sheet[open], .corner-sheet)[data-side="right"])
+    :is(.match-network, .frame-monitor) {
+    right: 420px;
+  }
+}
 
 @media (max-height: 780px) and (min-width: 901px) {
   .match-topbar {
@@ -168,6 +214,12 @@
     min-height: 52px;
   }
 }
+/* The rail takes the whole edge of a very short window. */
+@media (max-height: 480px) and (min-width: 901px) {
+  .match-topbar {
+    left: 78px;
+  }
+}
 @media (max-width: 900px) {
   .match-topbar {
     top: 10px;
@@ -180,15 +232,23 @@
     align-items: center;
     gap: 10px;
   }
-  .contextual-action {
+  .contextual-action,
+  .contextual-action:has(.corner-sheet[data-side]),
+  .game-shell:has(.tool-drawer) .contextual-action:has(.corner-sheet) {
+    right: auto;
     bottom: 76px;
+    left: 50%;
     width: calc(100vw - 24px);
+    translate: -50% 0;
   }
   .tool-drawer {
     top: 160px;
     left: 12px;
     width: calc(100vw - 24px);
     max-height: calc(100svh - 230px);
+  }
+  .game-shell:has(.corner-sheet) .tool-drawer.tool-drawer {
+    max-height: max(160px, 100svh - 550px);
   }
   .match-network {
     bottom: 60px;

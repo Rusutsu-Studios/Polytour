@@ -1,4 +1,5 @@
-/* What happened, newest first: one line each, the player in their colour. */
+/* What happened, newest first: one line each, the player in their colour. A
+   roll starts a turn, so the line under it closes the group above. */
 .journal ol {
   display: grid;
   margin: 0;
@@ -10,14 +11,16 @@
   grid-template-columns: 20px minmax(0, 1fr);
   align-items: start;
   gap: 12px;
-  padding: 9px 0;
+  padding: 6px 0;
   line-height: 1.4;
 }
-.journal li + li {
-  border-top: 1px solid var(--line);
+.journal li[data-roll="true"]:not(:last-child) {
+  margin-bottom: 7px;
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--line);
 }
 .journal li > svg {
-  margin-top: 1px;
+  margin-top: 2px;
   color: var(--ink-2);
 }
 .journal-event-text {
@@ -27,8 +30,7 @@
 .journal-player {
   font-weight: 600;
 }
-.journal > p,
-.held-cards-note {
+.journal > p {
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
@@ -47,7 +49,7 @@
 .tool-drawer--journal .journal {
   flex: 1;
   min-height: 0;
-  padding: 8px 20px 12px;
+  padding: 14px 20px 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }

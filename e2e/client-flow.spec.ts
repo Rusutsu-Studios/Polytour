@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { LOT_TOP, tilePoint } from "../src/client/scene/board-layout.js";
 import type {
   GameEvent,
   PublicState,
@@ -656,10 +657,10 @@ test("win conditions follow the settings draft and saved rules in both languages
     .getByLabel("Victoire par ligne complète", { exact: true })
     .check();
   await dialog
-    .getByLabel("Victoire par trois collections", { exact: true })
+    .getByLabel("Victoire par trois monopoles", { exact: true })
     .check();
   await expect(frenchWins.getByRole("listitem")).toHaveCount(6);
-  await expect(frenchWins).toContainText("trois collections de pays complètes");
+  await expect(frenchWins).toContainText("trois monopoles");
   await page.setViewportSize({ width: 1280, height: 720 });
   await frenchWins.scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -955,7 +956,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   ).toBeChecked();
   await expect(
     page.getByRole("checkbox", {
-      name: "Victoire par trois collections",
+      name: "Victoire par trois monopoles",
       exact: true,
     }),
   ).toBeChecked();
@@ -1170,14 +1171,17 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
         y: rect.y,
         right: rect.right,
         bottom: rect.bottom,
-        center: rect.x + rect.width / 2,
       };
     });
+  // The sheet docks opposite the city it offers, which stays in view.
+  const [cityX, cityZ] = tilePoint(1, 0, 0);
+  const city = await boardScreenPoint(page, { x: cityX, y: LOT_TOP, z: cityZ });
   expect(popupBounds.x).toBeGreaterThan(0);
   expect(popupBounds.y).toBeGreaterThan(0);
   expect(popupBounds.right).toBeLessThan(1280);
   expect(popupBounds.bottom).toBeLessThan(720);
-  expect(popupBounds.center).toBeCloseTo(640, 0);
+  expect(city.x).toBeGreaterThan(0);
+  expect(city.x < popupBounds.x || city.x > popupBounds.right).toBe(true);
   await page.getByRole("button", { name: /^3 maisons/ }).click();
   await expect(page.getByRole("button", { name: /^Acheter ·/ })).toContainText(
     "210 k",

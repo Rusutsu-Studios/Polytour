@@ -3,7 +3,8 @@
 .lobby-shell {
   --panel: 480px;
   --pad: 44px;
-  --panel-edge: calc(var(--panel) * var(--ui-zoom));
+  --shell-zoom: var(--ui-zoom);
+  --panel-edge: calc(var(--panel) * var(--shell-zoom));
   position: relative;
   height: 100svh;
   overflow: hidden;
@@ -20,6 +21,12 @@
   }
   .lobby-shell[data-view="lobby"] {
     --panel: 720px;
+  }
+}
+/* On a large desk the panel grows with the window instead of leaving it empty. */
+@media (min-width: 1700px) and (min-height: 900px) {
+  .lobby-shell {
+    --shell-zoom: calc(var(--ui-zoom) * 1.2);
   }
 }
 .lobby-shell::before {

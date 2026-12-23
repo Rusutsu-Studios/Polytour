@@ -2,11 +2,12 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: calc(var(--panel-edge) - var(--pad) * var(--ui-zoom)) minmax(
-      0,
-      1fr
-    );
-  padding-left: calc(var(--pad) * var(--ui-zoom));
+  grid-template-columns: calc(
+      var(--panel-edge) -
+      var(--pad) *
+      var(--shell-zoom)
+    ) minmax(0, 1fr);
+  padding-left: calc(var(--pad) * var(--shell-zoom));
 }
 /* The gutter inside the scrolling column keeps focus rings whole. */
 .welcome-copy {
@@ -19,7 +20,7 @@
   margin-left: -6px;
   padding: 76px var(--pad) 60px 6px;
   overflow-y: auto;
-  zoom: var(--ui-zoom);
+  zoom: var(--shell-zoom);
 }
 .welcome-heading h1 {
   font-size: 32px;
@@ -67,7 +68,7 @@
 }
 .welcome-board-preview {
   position: absolute;
-  inset: calc(56px * var(--ui-zoom)) -24% 0 0;
+  inset: calc(56px * var(--shell-zoom)) -24% 0 0;
 }
 .welcome-board-preview > * {
   height: 100%;

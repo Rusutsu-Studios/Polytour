@@ -58,6 +58,10 @@ function projectBoardPoint(
     const rect = canvas.getBoundingClientRect();
     return {
       settled:
+        // The board steps aside for a sheet, and back when it closes.
+        canvas
+          .getAnimations()
+          .every((animation) => animation.playState === "finished") &&
         Math.abs(size.width - layer.width) < 1 &&
         Math.abs(size.height - layer.height) < 1 &&
         // R3F first gives the camera a plain pixel frustum; then the board

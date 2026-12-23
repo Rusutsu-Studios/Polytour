@@ -17,10 +17,7 @@ function victoryReason(kind: WinKind) {
       "Tous les autres joueurs ont fait faillite.",
       "All other players went bankrupt.",
     ),
-    "triple-monopoly": t(
-      "Trois collections complètes.",
-      "Three complete city groups.",
-    ),
+    "triple-monopoly": t("Trois monopoles.", "Three complete city groups."),
     "line-monopoly": t(
       "Une ligne entière du plateau à votre nom.",
       "You own every property on one side of the board.",

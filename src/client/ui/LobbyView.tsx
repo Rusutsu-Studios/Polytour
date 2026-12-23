@@ -29,7 +29,7 @@ function RulesSummary({
   const wins = [
     t("Dernier en jeu", "Last one standing"),
     config.lineMonopoly && t("Un côté complet", "A full side"),
-    config.tripleMonopoly && t("Trois collections", "Three sets"),
+    config.tripleMonopoly && t("Trois monopoles", "Three sets"),
     config.resortMonopoly && t("Quatre plages", "Four beaches"),
     config.timeLimitMinutes !== null &&
       t("Fortune à la fin du temps", "Net worth when time is up"),
@@ -87,6 +87,23 @@ function RulesSummary({
         ))}
       </ul>
     </section>
+  );
+}
+
+/** The shape of the page while the server has not said who is in the room. */
+function LobbyLoading() {
+  return (
+    <div className="lobby-columns lobby-loading" aria-busy="true">
+      <div className="lobby-people">
+        <h1>{t("Joueurs", "Players")}</h1>
+        <div aria-hidden="true">
+          {Array.from({ length: ECONOMY.maximumPlayers }, (_, seat) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: four identical shapes that never move.
+            <span key={seat} className="lobby-loading-seat" />
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -155,115 +172,121 @@ export default function LobbyView({
               : t("Copier l’invitation", "Copy invite")}
           </button>
         </div>
-        <div className="lobby-columns">
-          <div className="lobby-people">
-            <h1>{t("Joueurs", "Players")}</h1>
-            <WaitingRoom
-              lobby={lobby}
-              leader={leader}
-              disabled={offline}
-              onAdmit={room.admit}
-              onDeny={room.deny}
-              onReplaceBot={room.replaceBot}
-            />
-            <LobbySeats
-              lobby={lobby}
-              you={you}
-              leader={leader}
-              disabled={offline}
-              pending={room.pending}
-              onAddBot={room.addBot}
-              onRemoveBot={room.removeBot}
-              onBotDifficulty={room.botDifficulty}
-              onAddLocal={room.addLocal}
-              onRemoveLocal={room.removeLocal}
-              onTransferHost={room.transferHost}
-            />
-            {leader && (
-              <RoomLock
-                locked={lobby?.locked ?? false}
-                pending={room.pending}
+        {lobby ? (
+          <div className="lobby-columns">
+            <div className="lobby-people">
+              <h1>{t("Joueurs", "Players")}</h1>
+              <WaitingRoom
+                lobby={lobby}
+                leader={leader}
                 disabled={offline}
-                onChange={room.lock}
+                onAdmit={room.admit}
+                onDeny={room.deny}
+                onReplaceBot={room.replaceBot}
               />
+              <LobbySeats
+                lobby={lobby}
+                you={you}
+                leader={leader}
+                disabled={offline}
+                pending={room.pending}
+                onAddBot={room.addBot}
+                onRemoveBot={room.removeBot}
+                onBotDifficulty={room.botDifficulty}
+                onAddLocal={room.addLocal}
+                onRemoveLocal={room.removeLocal}
+                onTransferHost={room.transferHost}
+              />
+              {leader && (
+                <RoomLock
+                  locked={lobby?.locked ?? false}
+                  pending={room.pending}
+                  disabled={offline}
+                  onChange={room.lock}
+                />
+              )}
+            </div>
+            <RulesSummary
+              config={config}
+              leader={leader}
+              open={settingsOpen}
+              onOpen={onSettings}
+            />
+          </div>
+        ) : (
+          <LobbyLoading />
+        )}
+        {lobby && (
+          <div className="lobby-start">
+            {leader && (
+              <>
+                <p className="lobby-count" role="status">
+                  {seated < ECONOMY.minimumPlayers
+                    ? t(
+                        "Il faut au moins 2 joueurs : ajoutez un bot ou invitez un ami.",
+                        "At least 2 players are needed: add a bot or invite a friend.",
+                      )
+                    : seated < ECONOMY.maximumPlayers
+                      ? t(
+                          `Partie à ${seated} joueurs. Les places libres resteront vides.`,
+                          `${seated}-player game. Open seats will stay empty.`,
+                        )
+                      : t("Partie à 4 joueurs.", "4-player game.")}
+                </p>
+                <ActionButton
+                  type="button"
+                  className="button primary welcome-play"
+                  disabledReason={
+                    starting
+                      ? undefined
+                      : offline
+                        ? t(
+                            "Reconnectez-vous au serveur avant de démarrer.",
+                            "Reconnect to the server before starting.",
+                          )
+                        : settingsDirty
+                          ? t(
+                              "Les réglages s’enregistrent à la fermeture de leur fenêtre.",
+                              "Settings save when their window closes.",
+                            )
+                          : t(
+                              "Ajoutez un bot ou invitez un ami : il faut au moins 2 joueurs.",
+                              "Add a bot or invite a friend: at least 2 players are needed.",
+                            )
+                  }
+                  disabled={
+                    offline ||
+                    starting ||
+                    settingsDirty ||
+                    seated < ECONOMY.minimumPlayers
+                  }
+                  onClick={() => room.start(false)}
+                >
+                  {starting ? (
+                    <span className="spinner" />
+                  ) : (
+                    <Icon name="dice" size={22} />
+                  )}
+                  {starting
+                    ? t("Le plateau se prépare…", "Preparing board…")
+                    : t("Démarrer la partie", "Start game")}
+                </ActionButton>
+              </>
+            )}
+            {!leader && you !== null && (
+              <p className="waiting-host">
+                <span className="spinner" />
+                {t(
+                  `En attente du démarrage par ${leaderName ?? "le chef de salle"}.`,
+                  `Waiting for ${leaderName ?? "the room leader"} to start.`,
+                )}
+              </p>
+            )}
+            {you === null && room.you && (
+              <WaitingNotice lobby={lobby} member={room.you.member} />
             )}
           </div>
-          <RulesSummary
-            config={config}
-            leader={leader}
-            open={settingsOpen}
-            onOpen={onSettings}
-          />
-        </div>
-        <div className="lobby-start">
-          {leader && (
-            <>
-              <p className="lobby-count" role="status">
-                {seated < ECONOMY.minimumPlayers
-                  ? t(
-                      "Il faut au moins 2 joueurs : ajoutez un bot ou invitez un ami.",
-                      "At least 2 players are needed: add a bot or invite a friend.",
-                    )
-                  : seated < ECONOMY.maximumPlayers
-                    ? t(
-                        `Partie à ${seated} joueurs. Les places libres resteront vides.`,
-                        `${seated}-player game. Open seats will stay empty.`,
-                      )
-                    : t("Partie à 4 joueurs.", "4-player game.")}
-              </p>
-              <ActionButton
-                type="button"
-                className="button primary welcome-play"
-                disabledReason={
-                  starting
-                    ? undefined
-                    : offline
-                      ? t(
-                          "Reconnectez-vous au serveur avant de démarrer.",
-                          "Reconnect to the server before starting.",
-                        )
-                      : settingsDirty
-                        ? t(
-                            "Les réglages s’enregistrent à la fermeture de leur fenêtre.",
-                            "Settings save when their window closes.",
-                          )
-                        : t(
-                            "Ajoutez un bot ou invitez un ami : il faut au moins 2 joueurs.",
-                            "Add a bot or invite a friend: at least 2 players are needed.",
-                          )
-                }
-                disabled={
-                  offline ||
-                  starting ||
-                  settingsDirty ||
-                  seated < ECONOMY.minimumPlayers
-                }
-                onClick={() => room.start(false)}
-              >
-                {starting ? (
-                  <span className="spinner" />
-                ) : (
-                  <Icon name="dice" size={22} />
-                )}
-                {starting
-                  ? t("Le plateau se prépare…", "Preparing board…")
-                  : t("Démarrer la partie", "Start game")}
-              </ActionButton>
-            </>
-          )}
-          {!leader && you !== null && (
-            <p className="waiting-host">
-              <span className="spinner" />
-              {t(
-                `En attente du démarrage par ${leaderName ?? "le chef de salle"}.`,
-                `Waiting for ${leaderName ?? "the room leader"} to start.`,
-              )}
-            </p>
-          )}
-          {you === null && room.you && (
-            <WaitingNotice lobby={lobby} member={room.you.member} />
-          )}
-        </div>
+        )}
       </div>
       <div className="room-preview water">{board}</div>
     </section>

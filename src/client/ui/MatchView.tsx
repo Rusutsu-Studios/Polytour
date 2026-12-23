@@ -23,6 +23,7 @@ import MatchClock from "./MatchClock.js";
 import MatchResults from "./MatchResults.js";
 import NetworkStatus from "./NetworkStatus.js";
 import PauseMenu, { type SettingsTab } from "./PauseMenu.js";
+import { useSheetSide } from "./PlaceSheet.js";
 import PlayerLine from "./PlayerLine.js";
 import RandomnessPanel from "./RandomnessPanel.js";
 import {
@@ -33,7 +34,9 @@ import {
   WaitingNotice,
   WaitingRoom,
 } from "./RoomPeople.js";
+import type { SheetDock } from "./sheet-dock.js";
 import ToolRail, { type GameTool } from "./ToolRail.js";
+import { useBoardAside } from "./use-board-aside.js";
 import { useSeatAccent } from "./use-seat-accent.js";
 import "./MatchView.css";
 
@@ -98,6 +101,7 @@ export default function MatchView({
     pending: PublicState["pending"];
     tile: number;
   } | null>(null);
+  const [decisionDock, setDecisionDock] = useState<SheetDock | null>(null);
   const overlayTrigger = useRef<HTMLButtonElement | null>(null);
   const toolRef = useRef<HTMLElement | null>(null);
   const authoritative = serverState ?? game;
@@ -225,6 +229,23 @@ export default function MatchView({
       ? saleSelection.tile
       : null;
   const decisionSelected = salePending ? saleSelected : selected;
+  const inspected =
+    selected ??
+    game.players.find((player) => player.seat === game.activeSeat)?.position ??
+    0;
+  const inspectorSide = useSheetSide(inspected, String(inspectorOpen));
+  // The board makes room for the largest sheet: a decision about a place, the
+  // space being read, a tool beside the rail, then a sheet in the corner.
+  const decisionCovers = decisionDock !== null && !decisionDock.compact;
+  const boardAside = useBoardAside(
+    decisionCovers
+      ? decisionDock
+      : inspectorOpen
+        ? { side: inspectorSide, compact: false }
+        : tool
+          ? { side: "left", compact: false }
+          : decisionDock,
+  );
   // Travel, festival and card choices are answered by clicking the board.
   const decisionState = serverState ?? game;
   const picking =
@@ -356,7 +377,7 @@ export default function MatchView({
   }, []);
   return (
     <>
-      <div className="board-stage">
+      <div className="board-stage" style={boardAside}>
         <SceneBoundary
           onError={() => setBoardZoomAvailable(false)}
           fallback={
@@ -497,7 +518,6 @@ export default function MatchView({
           <motion.div
             key="decision"
             className="contextual-action"
-            data-sale={Boolean(salePending && !busy)}
             initial={false}
             animate={{ opacity: 1 }}
           >
@@ -530,10 +550,11 @@ export default function MatchView({
               blocked={saleBlocked}
               randomness={room.randomness}
               obscured={pauseOpen || pausedAt !== null}
-              selected={decisionSelected}
-              onSelect={salePending ? inspectTile : onSelect}
+              selected={saleSelected}
               picked={picked}
               onPick={choosePick}
+              drawerOpen={tool !== null}
+              onDock={setDecisionDock}
             />
           </motion.div>
         )}
@@ -543,7 +564,8 @@ export default function MatchView({
         <CityCard
           state={game}
           seat={controlSeat}
-          selected={selected}
+          index={inspected}
+          side={inspectorSide}
           onClose={closeTools}
         />
       )}
@@ -553,7 +575,8 @@ export default function MatchView({
             id="game-tool-panel"
             ref={toolRef}
             key={tool}
-            className={`tool-drawer sheet surface${tool === "journal" ? " tool-drawer--journal" : ""}`}
+            className={`tool-drawer sheet surface tool-drawer--${tool}`}
+            data-covered={decisionCovers}
             aria-labelledby="tool-title"
             initial={reducedMotion ? false : { opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
@@ -583,7 +606,6 @@ export default function MatchView({
                     closeTools();
                     onHelp();
                   }}
-                  expanded
                 />
               )}
               {tool === "room" && (

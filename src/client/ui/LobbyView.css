@@ -6,10 +6,10 @@
       var(--panel-edge) -
       2 *
       var(--pad) *
-      var(--ui-zoom)
+      var(--shell-zoom)
     ) minmax(0, 1fr);
-  column-gap: calc(var(--pad) * var(--ui-zoom));
-  padding-left: calc(var(--pad) * var(--ui-zoom));
+  column-gap: calc(var(--pad) * var(--shell-zoom));
+  padding-left: calc(var(--pad) * var(--shell-zoom));
 }
 .room-lobby-main {
   z-index: 2;
@@ -18,7 +18,7 @@
   min-width: 0;
   min-height: 0;
   padding: 76px 0 52px;
-  zoom: var(--ui-zoom);
+  zoom: var(--shell-zoom);
 }
 .room-preview {
   min-width: 0;
@@ -92,6 +92,35 @@
 .lobby-people h1 {
   font-size: var(--title);
   line-height: 32px;
+}
+
+/* Four quiet places while the room answers. */
+.lobby-loading-seat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 68px;
+  border-bottom: 1px solid var(--line);
+  animation: lobby-loading 1.6s ease-in-out infinite alternate;
+}
+.lobby-loading-seat::before {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  content: "";
+}
+.lobby-loading-seat::after {
+  width: 132px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--surface-3);
+  content: "";
+}
+@keyframes lobby-loading {
+  to {
+    opacity: 0.45;
+  }
 }
 
 /* The whole heading is the way into the rules. */
@@ -201,11 +230,25 @@
 }
 
 @media (min-height: 1000px) and (min-width: 901px) {
+  .lobby-loading-seat {
+    height: 84px;
+  }
+  .lobby-loading-seat::before {
+    width: 56px;
+    height: 56px;
+  }
   .lobby-rules dl > div {
     padding: 13px 0;
   }
 }
 @media (max-height: 780px) and (min-width: 901px) {
+  .lobby-loading-seat {
+    height: 60px;
+  }
+  .lobby-loading-seat::before {
+    width: 42px;
+    height: 42px;
+  }
   .room-lobby-main {
     padding-top: 68px;
   }

@@ -9,7 +9,7 @@
   height: 72px;
   padding: 0 20px 0 var(--pad);
   pointer-events: none;
-  zoom: var(--ui-zoom);
+  zoom: var(--shell-zoom);
 }
 .topbar-right {
   display: flex;
@@ -51,7 +51,7 @@
   color: var(--ink-2);
   font-size: var(--text-xs);
   white-space: nowrap;
-  zoom: var(--ui-zoom);
+  zoom: var(--shell-zoom);
 }
 .lobby-shell[data-view="home"] .lobby-footer {
   justify-content: space-between;
@@ -88,7 +88,7 @@
   padding: 0 0 0 var(--pad);
   color: var(--ink-2);
   font-size: var(--text-xs);
-  zoom: var(--ui-zoom);
+  zoom: var(--shell-zoom);
 }
 
 @media (max-width: 900px) {

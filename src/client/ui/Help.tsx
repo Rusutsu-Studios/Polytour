@@ -75,7 +75,7 @@ export default function Help({
           <b>{t("Achetez et construisez", "Buy and build")}</b>
           <span>
             {t(
-              "Choisissez un terrain ou un bâtiment. Vos visiteurs paient le loyer ; les collections de villes, les festivals et le championnat l’augmentent.",
+              "Choisissez un terrain ou un bâtiment. Vos visiteurs paient le loyer ; les monopoles, les festivals et le championnat l’augmentent.",
               "Choose land or a building. Other players pay rent when they land there; complete city groups, festivals and the championship increase the rent.",
             )}
           </span>
@@ -93,7 +93,7 @@ export default function Help({
           <b>{t("Visez la victoire", "Winning the game")}</b>
           <span>
             {t(
-              "Dernier joueur debout, trois collections complètes, une ligne complète ou les quatre plages : plusieurs routes mènent à la victoire selon les réglages. À la fin du temps, la fortune totale départage les joueurs.",
+              "Dernier joueur debout, trois monopoles, une ligne complète ou les quatre plages : plusieurs routes mènent à la victoire selon les réglages. À la fin du temps, la fortune totale départage les joueurs.",
               "Win by being the last player standing, completing three city groups, owning a whole side or all four beaches, depending on the room settings. When time runs out, highest net worth wins.",
             )}
           </span>

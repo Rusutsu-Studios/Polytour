@@ -11,56 +11,75 @@
   outline: 2px solid var(--focus);
   outline-offset: -4px;
 }
+/* The board steps aside for a sheet: the picture and its price tags move as
+   one, never their layer, whose box the renderer measures. */
+.board-stage :is(.canvas-layer canvas, .sale-labels) {
+  transform: translate(var(--aside-x, 0), var(--aside-y, 0))
+    scale(var(--aside-scale, 1));
+  transition: transform var(--slow) var(--ease);
+}
+
+/* Price tags of the lots a player may sell. */
 .sale-labels {
   position: absolute;
   inset: 0;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
-  min-width: 0;
   pointer-events: none;
 }
 .sale-tile-quote {
   position: absolute;
-  transform: translate(-50%, -50%);
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 27px;
-  padding: 3px 6px;
-  border: 2px solid var(--gain);
-  border-radius: var(--r-small);
+  gap: 0.35em;
+  min-height: 2em;
+  padding: 0.2em 0.65em;
+  border: 0;
+  border-radius: var(--r-full);
+  color: var(--ink);
   background: var(--surface);
-  color: var(--gain);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  box-shadow:
+    0 0 0 1.5px var(--ink),
+    0 3px 8px rgb(21 25 30 / 22%);
+  font-size: calc(14px * var(--ui-zoom));
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: auto;
-  cursor: pointer;
+  /* Readable at any size of the board under it. */
+  transform: translate(-50%, -50%) scale(calc(1 / var(--aside-scale, 1)));
+  transition:
+    color var(--fast),
+    background-color var(--fast);
 }
-.sale-tile-check {
-  width: 13px;
-  height: 13px;
-  border: 1px solid currentColor;
-  border-radius: 2px;
-  line-height: 11px;
-  text-align: center;
-  flex-shrink: 0;
+.sale-tile-check:empty {
+  display: none;
 }
-.sale-tile-quote:hover:not(:disabled) {
-  background: var(--gain-tint);
-}
-.sale-tile-quote[aria-pressed="true"] {
-  background: var(--gain);
-  color: #fff;
+.sale-tile-quote:not(:disabled) {
+  &:hover {
+    z-index: 1;
+    background: var(--surface-3);
+  }
+  &[aria-pressed="true"] {
+    z-index: 2;
+    color: var(--on-accent);
+    background: var(--accent);
+    box-shadow:
+      0 0 0 1.5px var(--accent),
+      0 3px 8px rgb(21 25 30 / 22%);
+  }
+  &[aria-pressed="true"]:hover {
+    background: var(--accent-hover);
+  }
 }
 .sale-tile-quote:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  z-index: 3;
+  outline-offset: 3px;
 }
 .sale-tile-quote:disabled {
-  cursor: wait;
-  opacity: 0.65;
+  color: var(--ink-2);
+  box-shadow: 0 0 0 1.5px var(--line-strong);
+  cursor: progress;
 }
