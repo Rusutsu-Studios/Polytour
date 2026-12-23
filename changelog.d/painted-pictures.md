@@ -8,4 +8,5 @@
 - The four rules of How to play, the cards kept beside a player's name and on the table, a
   forced sale and the news of the championship use the painted pictures of the Chance
   cards.
+- A forced sale shows a new hammer about to fall, beside a house with a coin on its tag.
 - Icons, dice and price tags no longer have a dark line drawn around them.
