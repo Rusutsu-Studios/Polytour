@@ -124,6 +124,29 @@
   box-shadow: inset 0 -5px 0 var(--mint-text-lip);
 }
 
+/* The line of the title: a question of the room stands beside it, and a long
+   title makes room for that. */
+.tray-head {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* The board behind its empty part still takes the clicks. */
+  pointer-events: none;
+}
+.tray-head > * {
+  pointer-events: auto;
+}
+.tray-head .tray-ribbon {
+  min-width: 0;
+}
+.tray-head .tray-ribbon > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-wrap: nowrap;
+}
+
 .tray-timer {
   flex-shrink: 0;
   min-width: 66px;

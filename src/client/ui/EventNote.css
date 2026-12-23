@@ -219,6 +219,16 @@
     height: 29px;
   }
 }
+/* Below the smallest desktop, its longest words still fit between the two. */
+@media (max-height: 719px) {
+  .event-note[data-shape="ticket"][data-crowded] .event-note-art {
+    margin-top: 5px;
+    font-size: 1.8px;
+  }
+  .event-note[data-shape="ticket"][data-crowded] .event-note-skip {
+    height: 27px;
+  }
+}
 /* In a window that is nearly square even a ticket is wider than the sky: the
    board steps aside by what is missing, as it slides up for a decision. */
 .game-shell:has(.event-note[data-shape="ticket"]:not([data-leaving])) {

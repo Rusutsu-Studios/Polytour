@@ -452,10 +452,11 @@ for (const count of [4, 8]) {
           return { left, right, top, bottom };
         }),
       );
-    // The last one is a browser window on a small laptop.
+    // The last two are browser windows on small laptops.
     for (const size of [
       ...DESKTOP_SIZES.slice(0, 3),
       { width: 1536, height: 730 },
+      { width: 1366, height: 650 },
     ]) {
       await page.setViewportSize(size);
       for (const seat of SEATS.slice(1, count)) {

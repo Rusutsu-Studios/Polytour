@@ -745,11 +745,13 @@ test("a seller reads the name, the rent and the price tag of every city", async 
         );
       });
       const frame = [
-        ...document.querySelectorAll(".strip-ribbon, .scoreboard"),
+        ...document.querySelectorAll(
+          ".strip-ribbon, .scoreboard, .match-topbar",
+        ),
       ].map((piece) => piece.getBoundingClientRect());
       return {
         prints: points.filter(({ x, y }) =>
-          boxes.some(
+          [...boxes, ...frame].some(
             (box) =>
               x > box.left && x < box.right && y > box.top && y < box.bottom,
           ),
@@ -773,6 +775,8 @@ test("a seller reads the name, the rent and the price tag of every city", async 
     { width: 1440, height: 900 },
     { width: 1536, height: 730 },
     { width: 1920, height: 1080 },
+    // A browser window on a small laptop: the board slides up to the bar.
+    { width: 1366, height: 650 },
   ]) {
     await page.setViewportSize(size);
     // Quotes follow the board a little after a resize.
@@ -786,9 +790,15 @@ test("a seller reads the name, the rent and the price tag of every city", async 
   await page.mouse.move(center.x + QUARTER_DRAG, center.y, { steps: 6 });
   await page.mouse.up();
   await expectQuarterTurn(page);
-  await expect
-    .poll(covered, { timeout: 20_000, message: "turned board" })
-    .toEqual({ prints: 0, neighbours: 0 });
+  for (const size of [
+    { width: 1366, height: 650 },
+    { width: 1920, height: 1080 },
+  ]) {
+    await page.setViewportSize(size);
+    await expect
+      .poll(covered, { timeout: 20_000, message: `turned, ${size.width} px` })
+      .toEqual({ prints: 0, neighbours: 0 });
+  }
   expect(room.intents).toHaveLength(0);
   expect(room.errors).toEqual([]);
 });

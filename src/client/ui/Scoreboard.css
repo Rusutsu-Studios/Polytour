@@ -145,8 +145,9 @@
   left: auto;
   justify-items: end;
 }
-/* The bar covers the top of the first tag. */
-.match-notes > :first-child:not(:empty) {
+/* The bar covers the top of the first tag, whatever announces that tag. */
+.match-notes > :first-child:not(:empty, [role="alert"]),
+.match-notes > [role="alert"]:first-child > * {
   padding-top: 7px;
 }
 .match-paused {

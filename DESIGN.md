@@ -253,12 +253,15 @@ change places, so it always hangs in the sky beside the board.
 "You" names one person: it stands on your set and under your pawn only when you are
 alone on this screen. Players who share a screen all read "This PC". Under the pawn, the
 word leaves the name and the price of the space readable; it goes over the head on
-Start, where no price stands behind it, when somebody waits in front.
+Start, where no price stands behind it, when somebody waits in front. It leaves while
+you choose spaces on the board: their names and their price tags need the place.
 
 **The top bar and the board share the height.** Tags about the match (the championship,
 the round, a pause, a lost connection) hang from the two ends of the bar, never from its
 middle, where the stadium stands. "Are you still there?" stands at the lower centre,
-where choices go; during a choice of your own it is a yellow tag at the end of the bar.
+where choices go. During a choice of your own it is a yellow tag beside the title of the
+tray, clear of the money and of the spaces to choose, and at the end of the bar over the
+roll button.
 Why a player rolls again hangs on the left end of the
 roll button, never above it, where the Start corner stands.
 
@@ -293,7 +296,9 @@ the name, what multiplies the rent, and the accounts on the stub of a ticket.
 1280x720 window and 46 % of a larger one, ribbon included. A space it would cover
 makes the whole board slide up, just enough (`useBoardFocus`); the camera never moves,
 so the player's own framing is kept. The scrim is lifted around the space, and a
-yellow marker names it. Under 800 px of height the title piece loses its drawing when
+yellow marker names it. During a sale the bar covers no price tag, even at
+1366x650: in such a window the gauge of the debt stands beside the name, and the strip is
+a line shorter. Under 800 px of height the title piece loses its drawing when
 the cards below already show it. An amount already on the button is never repeated, so
 the accounts are the same from one city to the next. On a level card the lot stands
 whole above its price.
@@ -350,8 +355,9 @@ The band is as tall as its words need.
 medallion: the band in small, in the same colours, with the same drawing and one
 sentence about that player. The way on is the yellow end of the label, as tall as it.
 It takes no focus, covers no space and no money, and lasts as long as the band would.
-Where the sky beside the board is short, or more than four sets share it, the same pieces
-stand one above the other: a ticket, with the way on as its foot. In a window close to
+Where the sky beside the board is short, as in every window under 1530 px wide, or more
+than four sets share it, the same pieces stand one above the other: a ticket, with the
+way on as its foot. In a window close to
 square the board steps aside by what the ticket lacks, then comes back. A card that lands on you, such as a birthday you pay for or an earthquake
 that can only strike your city, is your event: it takes the stage, in the colour it has
 for you, and says what it does to you (`card-news.ts`). On a shared screen, both apply

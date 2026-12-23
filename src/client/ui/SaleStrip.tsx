@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { type CSSProperties, useRef } from "react";
+import { type CSSProperties, type ReactNode, useRef } from "react";
 import {
   type Action,
   boardRule,
@@ -44,6 +44,7 @@ export default function SaleStrip({
   blocked,
   unavailableReason,
   reducedMotion,
+  question,
   onConfirm,
   act,
 }: {
@@ -59,6 +60,8 @@ export default function SaleStrip({
   blocked: boolean;
   unavailableReason: string;
   reducedMotion: boolean;
+  /** What the room asks you meanwhile. */
+  question: ReactNode;
   onConfirm: () => void;
   act: (action: Action) => void;
 }) {
@@ -95,17 +98,20 @@ export default function SaleStrip({
       {...TRAY_MOTION}
       initial={reducedMotion ? false : TRAY_MOTION.initial}
     >
-      <div
-        className="tray-ribbon strip-ribbon"
-        data-tone={settled ? "gain" : "loss"}
-      >
-        <h2 id="decision-heading" tabIndex={-1}>
-          {named(
-            settled
-              ? t("Vendre encore ?", "Sell more?")
-              : t("Vendre une ville", "Sell a city"),
-          )}
-        </h2>
+      <div className="tray-head strip-head">
+        <div
+          className="tray-ribbon strip-ribbon"
+          data-tone={settled ? "gain" : "loss"}
+        >
+          <h2 id="decision-heading" tabIndex={-1}>
+            {named(
+              settled
+                ? t("Vendre encore ?", "Sell more?")
+                : t("Vendre une ville", "Sell a city"),
+            )}
+          </h2>
+        </div>
+        {question}
       </div>
       <DecisionTimer seconds={countdown} />
       <div className="tray-piece strip-piece">
@@ -160,13 +166,16 @@ export default function SaleStrip({
         </div>
         <div className="sale-accounts">
           <dl className="decision-ledger strip-ledger sale-ledger">
-            <div
-              className={settled ? "ledger-balance" : undefined}
-              data-debt={!settled || undefined}
-            >
-              <dt>{settled ? t("Argent", "Cash") : t("Dette", "Debt")}</dt>
-              <dd>{money(settled ? cash : Math.max(0, -cash))}</dd>
-            </div>
+            {/* The seller's own set already shows what they have now. */}
+            {(!settled || after === null) && (
+              <div
+                className={settled ? "ledger-balance" : undefined}
+                data-debt={!settled || undefined}
+              >
+                <dt>{settled ? t("Argent", "Cash") : t("Dette", "Debt")}</dt>
+                <dd>{money(settled ? cash : Math.max(0, -cash))}</dd>
+              </div>
+            )}
             {after !== null && (
               <div className="ledger-balance" data-negative={after < 0}>
                 <dt>

@@ -11,8 +11,11 @@ import { onSkipKey } from "./skip-key.js";
 import { useLeaving } from "./useLeaving.js";
 import "./EventNote.css";
 
-/** Below this shape of window, little sky is left on each side of the board. */
-const NARROW_SKY = "(max-aspect-ratio: 19/10)";
+/**
+ * Windows with too little sky beside the board for a band: the board fills the
+ * less wide ones, and in a small one a band reaches a side corner all the same.
+ */
+const NARROW_SKY = "(max-aspect-ratio: 2/1), (max-width: 1529px)";
 
 /**
  * Somebody else's news, told beside their medallion: the big band in small. The

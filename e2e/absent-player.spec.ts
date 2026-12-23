@@ -416,7 +416,97 @@ test("the question to a player who may be gone covers nothing at a full table", 
     await expect(tag).toHaveText("Êtes-vous toujours là ?");
     await expectClearOfBoard(page, tag, players);
     await expectApart(".still-here-tag");
+    // It hangs from the bar: no sky between the two.
+    const [[bar], [hung]] = [
+      await boxes(".scoreboard"),
+      await boxes(".still-here-tag"),
+    ];
+    expect(hung.top).toBeLessThan(bar.bottom);
   }
   doubt();
   await expect(tag).toHaveCount(0);
 });
+
+for (const kind of ["sell", "travel"] as const) {
+  test(`the question to a player who may be gone hides nothing to ${kind}`, async ({
+    page,
+  }) => {
+    let state: PublicState | undefined;
+    const table = await tableOfEight(page, (base) => {
+      const selling = kind === "sell";
+      const owned = base.properties.map((property) => property.tile);
+      state = {
+        ...base,
+        properties: base.properties.map((property) => ({
+          ...property,
+          owner: selling ? 0 : null,
+        })),
+        players: base.players.map((player) =>
+          player.seat !== 0
+            ? player
+            : {
+                ...player,
+                cash: selling ? -640_000 : player.cash,
+                position: selling ? 21 : 24,
+                travelPending: !selling,
+                properties: selling ? owned : [],
+              },
+        ),
+        pending: {
+          ...(selling
+            ? { kind: "sell" as const, creditor: 1 as const }
+            : { kind: "travel" as const, fee: 50_000 }),
+          seat: 0,
+          deadline: Date.now() + 60_000,
+          targets: owned,
+        },
+      };
+      return state;
+    });
+    if (!state) throw new Error("Expected the table's state");
+    const { players, pending } = state;
+    const targets = pending && "targets" in pending ? pending.targets : [];
+    expect(targets).not.toHaveLength(0);
+    const lobby = lobbyOf(players, "playing");
+    table.message({
+      type: "lobby",
+      lobby: {
+        ...lobby,
+        seats: lobby.seats.map((entry) =>
+          entry.seat === 0 ? { ...entry, missed: 1 } : entry,
+        ),
+      },
+    });
+    const tag = page.locator(".still-here-tag");
+    for (const size of [
+      ...DESKTOP_SIZES.slice(0, 3),
+      { width: 1536, height: 730 },
+      { width: 1366, height: 650 },
+    ]) {
+      await page.setViewportSize(size);
+      await expect(tag).toHaveText("Êtes-vous toujours là ?");
+      await expect(async () => {
+        await expectClearOfBoard(page, tag, players, targets);
+        const covered = await tag.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          return [
+            ...document.querySelectorAll(
+              ".sale-tile-quote, .strip-ribbon, .strip-piece, .tray-timer, .scoreboard, .player-card",
+            ),
+          ]
+            .filter((piece) => {
+              const other = piece.getBoundingClientRect();
+              return (
+                box.left < other.right &&
+                other.left < box.right &&
+                box.top < other.bottom &&
+                other.top < box.bottom
+              );
+            })
+            .map((piece) => piece.className);
+        });
+        expect(covered).toEqual([]);
+      }).toPass({ timeout: 10_000 });
+    }
+  });
+}

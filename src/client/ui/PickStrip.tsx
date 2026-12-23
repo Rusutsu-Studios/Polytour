@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { getBoard } from "../../shared/board/index.js";
 import {
   type Action,
@@ -54,6 +54,7 @@ export default function PickStrip({
   blocked,
   unavailableReason,
   reducedMotion,
+  question,
   onPick,
   act,
 }: {
@@ -72,6 +73,8 @@ export default function PickStrip({
   blocked: boolean;
   unavailableReason: string;
   reducedMotion: boolean;
+  /** What the room asks you meanwhile. */
+  question: ReactNode;
   onPick: (tile: number) => void;
   act: (action: Action) => void;
 }) {
@@ -114,10 +117,13 @@ export default function PickStrip({
       {...TRAY_MOTION}
       initial={reducedMotion ? false : TRAY_MOTION.initial}
     >
-      <div className="tray-ribbon strip-ribbon">
-        <h2 id="decision-heading" tabIndex={-1}>
-          {title}
-        </h2>
+      <div className="tray-head strip-head">
+        <div className="tray-ribbon strip-ribbon">
+          <h2 id="decision-heading" tabIndex={-1}>
+            {title}
+          </h2>
+        </div>
+        {question}
       </div>
       <DecisionTimer seconds={countdown} />
       <div className="tray-piece strip-piece">

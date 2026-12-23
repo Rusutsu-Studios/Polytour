@@ -22,14 +22,18 @@
 ### Fixed
 
 - During a forced sale, each price tag hangs below its city, so the name, the rent and
-  the price can be read together, however you turn the board.
+  the price can be read together, however you turn the board. In a low window, the top
+  bar no longer hides the tags of the two cities at the top of the board.
 - A small note about another player no longer covers the spaces, the money or the other
   player of its corner: it is narrower where the room beside the board is short.
 - "Are you still there?" no longer covers the board: it asks at the bottom of the window,
-  or from a tag under the clock during your own turn.
+  or from a small tag while you have a choice to make. It hides nothing you can choose.
 - The buying sheet shows the same figures for every city, and each building level shows
   its whole picture above its price.
-- While you choose a World Tour destination, nothing hides the cities near the top.
+- While you choose a World Tour destination, nothing hides the cities near the top, and
+  your own marker no longer covers the name of a city.
+- Once the debt of a forced sale is paid, its accounts are no longer cut on a small
+  screen.
 - The match clock stays where it was when the match ends, instead of falling to 0:00.
 - An amount and its unit always stay on the same line.
 - What a player wins or loses no longer covers their money at a large table.

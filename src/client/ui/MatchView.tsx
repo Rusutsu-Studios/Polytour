@@ -448,6 +448,8 @@ export default function MatchView({
   const pending = authoritative.pending;
   // Your own choice already has the place where the question goes.
   const ownChoice = pending !== null && mySeats.includes(pending.seat);
+  // A tray has a title to ask beside: the bar stands over what is chosen.
+  const ownTray = ownChoice && pending.kind !== "roll";
   const stillHere = askStillHere && own !== null && (
     <StillHere
       seat={own}
@@ -720,6 +722,7 @@ export default function MatchView({
             )}
             <DecisionPanel
               place={answerRef}
+              question={ownTray && stillHere}
               state={serverState ?? game}
               seat={controlSeat}
               playerName={
@@ -757,7 +760,7 @@ export default function MatchView({
         clock={clock}
         ended={ended}
         connection={room.connection}
-        question={ownChoice && stillHere}
+        question={ownChoice && !ownTray && stillHere}
         onPauseMenu={() => openPauseMenu()}
         championship={
           !ended && (

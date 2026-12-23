@@ -47,7 +47,8 @@ export function useSignOfLife(doubted: boolean, here: () => void) {
 /**
  * A connected player let a decision run out: the room asks from the first one,
  * well before it believes them gone. It asks where their choices go, on one
- * line; while one of their own stands there, a tag under the clock asks.
+ * line; while one of their own stands there, a tag asks, beside the title of the
+ * choice or, over the roll button, from the bar.
  */
 export function StillHere({
   seat,
