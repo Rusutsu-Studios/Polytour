@@ -6,12 +6,11 @@ import { PLAYER_COLORS, tileColor, tileName } from "../ui/board-display.js";
 import { BRANDED_SIDES, paintBoardBranding } from "./board-branding.js";
 import {
   BUILDING_BAND,
-  INNER_HALF,
   LAWN_HALF,
   LOT_DEPTH,
   LOT_WIDTH,
+  PAWN_BAND,
   PRICE_BAND,
-  ROAD_WIDTH,
   STAR,
   START_BANK_PRINT,
   screenTop,
@@ -32,6 +31,8 @@ import {
   POND,
   RING_HALF_WIDTH,
   RING_RADIUS,
+  TOWN_HALF,
+  TOWN_SCALE,
   TURNING_CIRCLE,
   TURNING_CIRCLE_PAVED,
   townPlots,
@@ -85,7 +86,6 @@ export function mix(color: string, other: string, amount: number) {
 /** Road markings stay close to the asphalt so they never compete with the tiles. */
 const ASPHALT = "#86929a";
 const ROAD_PAINT = mix(ASPHALT, "#eef1ea", 0.9);
-const ROAD_CURB = mix(ASPHALT, "#dfe4dc", 0.55);
 
 /** Board prints use the compact amounts of a printed board: 350K, 1,2M. */
 export function boardAmount(value: number, locale: Locale) {
@@ -238,6 +238,8 @@ function speckle(
 
 /** Light smooth concrete: the price strips and the special squares. */
 const CONCRETE = "#eeecf0";
+/** The pavement in front of the lots, a shade darker than the price strips. */
+const PAVEMENT = "#dfdbe4";
 
 function paintConcrete(
   context: Context,
@@ -501,6 +503,30 @@ const COUNTRY_PAVEMENTS: readonly Pavement[] = [
   deck,
 ];
 
+/**
+ * The pavement in front of a lot, where the pawns stand: wide slabs in one
+ * neutral stone all around the board. It never takes the owner's colour, so
+ * every pawn stands out on it, even in front of its own city.
+ */
+function paintPavement(
+  context: Context,
+  index: number,
+  width: number,
+  height: number,
+  y: number,
+) {
+  paintConcrete(context, index + 211, width, height, y, PAVEMENT);
+  // A kerb along the lot, then one joint in the middle of it.
+  context.fillStyle = "#1d3a4640";
+  context.fillRect(0, y - 2, width, 4);
+  context.fillStyle = "#ffffffb3";
+  context.fillRect(0, y + 2, width, 4);
+  context.fillStyle = "#1d3a4617";
+  context.fillRect(width / 2 - 1.5, y + 6, 3, height - 6);
+  context.fillStyle = "#1d3a461a";
+  context.fillRect(0, y + height - 6, width, 6);
+}
+
 /** A tax form with a red stamp, lying on the concrete of the tax office. */
 function taxForm(context: Context, x: number, y: number, size: number) {
   const [width, height, fold] = [size * 0.72, size * 0.92, size * 0.17];
@@ -650,22 +676,24 @@ export type LotPrint = {
 export function lotTexture(index: number, print: LotPrint) {
   const width = LOT_WIDTH * PIXELS_PER_UNIT;
   const height = LOT_DEPTH * PIXELS_PER_UNIT;
-  const band = Math.round((BUILDING_BAND / LOT_DEPTH) * height);
-  const strip = Math.round((PRICE_BAND / LOT_DEPTH) * height);
-  const ground = height - strip;
+  const band = Math.round(BUILDING_BAND * PIXELS_PER_UNIT);
+  const strip = Math.round(PRICE_BAND * PIXELS_PER_UNIT);
+  const front = Math.round(PAWN_BAND * PIXELS_PER_UNIT);
+  const ground = height - front - strip;
   const { amount, owner, locale, forSale, boardRule = "country" } = print;
   return canvasTexture(width, height, (context) => {
     const tile = getBoard(boardRule)[index];
     const name = tileName(index, { boardRule }).toLocaleUpperCase(locale);
     if (tile.kind === "chance") {
       paintConcrete(context, index, width, height);
-      wheel(context, width / 2, height * 0.38, width * 0.36);
+      paintPavement(context, index, width, front, height - front);
+      wheel(context, width / 2, height * 0.3, width * 0.36);
       context.fillStyle = INK;
       fitText(
         context,
         name,
         width / 2,
-        height * 0.79,
+        height * 0.62,
         width - 34,
         50,
         900,
@@ -674,11 +702,15 @@ export function lotTexture(index: number, print: LotPrint) {
       return;
     }
     // A free beach is one piece of sand; every other lot has a city ground with
-    // its buildings and name, then a separate price strip. The strip of an owned
-    // lot is solid owner colour, so taken and free lots differ at a glance.
+    // its buildings and name, a separate price strip, then the pawns' pavement.
+    // The strip of an owned lot is solid owner colour, so taken and free lots
+    // differ at a glance.
     const beach = tile.kind === "resort";
     if (beach) paintBeach(context, index, width, height, band);
-    else paintGround(context, index, width, ground, band, boardRule);
+    else {
+      paintGround(context, index, width, ground, band, boardRule);
+      paintPavement(context, index, width, front, ground + strip);
+    }
     context.fillStyle = INK;
     fitText(
       context,
@@ -707,13 +739,13 @@ export function lotTexture(index: number, print: LotPrint) {
           forSale ? "#ffffff" : CONCRETE,
         );
       // A dark seam and the strip's lit edge part it from the ground; a shade
-      // along its far edge finishes the slab.
+      // along its lower edge finishes the slab.
       context.fillStyle = "#1d3a4666";
       context.fillRect(0, ground - 2, width, 4);
       context.fillStyle = solid ? "#ffffff59" : "#ffffffd9";
       context.fillRect(0, ground + 2, width, 4);
       context.fillStyle = "#1d3a461a";
-      context.fillRect(0, height - 6, width, 6);
+      context.fillRect(0, ground + strip - 6, width, 6);
     }
     // The purchase price in ink, or the rent in ivory on the owner's colour.
     const figure =
@@ -980,25 +1012,25 @@ export function cornerTexture(
   });
 }
 
-/** Mown stripes and a chalk circle where the dice land. */
 /**
- * The town ground under the middle of the board, painted in world units: a
- * mown park, a paved plaza for the dice, the roundabout and its avenues, and
- * one street of plots per side, each edged in its city's country color.
+ * The ground of the middle of the board: a mown park up to the lots and, in the
+ * town's own units, a paved plaza for the dice, the roundabout and its avenues,
+ * and one street of plots per side, each edged in its city's country color.
  */
 export function lawnTexture(boardRule: BoardRule = "country") {
   const plots = townPlots(boardRule);
   const size = 1536;
-  const unit = size / (LAWN_HALF * 2);
+  // Pixels per unit of the town, which is drawn larger than the board's units.
+  const unit = (size / (LAWN_HALF * 2)) * TOWN_SCALE;
   return canvasTexture(size, size, (context) => {
     context.fillStyle = "#9fcb59";
     context.fillRect(0, 0, size, size);
-    const stripes = 12;
+    const stripes = 14;
     for (let stripe = 0; stripe < stripes; stripe += 2) {
       context.fillStyle = "#a9d264";
       context.fillRect((stripe * size) / stripes, 0, size / stripes, size);
     }
-    // Canvas x is world x and canvas y is world z, both in board units.
+    // Canvas x is world x and canvas y is world z.
     context.setTransform(unit, 0, 0, unit, size / 2, size / 2);
     const disc = (x: number, z: number, radius: number, fill: string) => {
       context.fillStyle = fill;
@@ -1027,13 +1059,14 @@ export function lawnTexture(boardRule: BoardRule = "country") {
       context.fillRect(from, -halfWidth, to - from, halfWidth * 2);
       context.restore();
     };
-    // Footpaths from the board road to the roundabout, between the plots.
+    // Footpaths from the lots to the roundabout, between the plots.
+    const lawnEdge = LAWN_HALF / TOWN_SCALE;
     for (let side = 0; side < 4; side++) {
       if (BRANDED_SIDES.includes(side)) continue;
       // A seven-property street has a middle plot instead of a footpath gap.
       if (plots.filter((plot) => plot.side === side).length % 2 !== 0) continue;
-      const [ax, az] = lawnPoint(side, 0, 0);
-      const [bx, bz] = lawnPoint(side, 0, LAWN_HALF - RING_RADIUS);
+      const [ax, az] = lawnPoint(side, 0, TOWN_HALF - lawnEdge);
+      const [bx, bz] = lawnPoint(side, 0, TOWN_HALF - RING_RADIUS);
       context.strokeStyle = "#eee6d4";
       context.lineWidth = 0.09;
       context.beginPath();
@@ -1180,30 +1213,6 @@ export function lawnTexture(boardRule: BoardRule = "country") {
     context.strokeStyle = "#5f8f3a40";
     context.lineWidth = 14;
     context.strokeRect(7, 7, size - 14, size - 14);
-  });
-}
-
-/** Asphalt ring with curbs and a dashed center line; the lawn covers its middle. */
-export function roadTexture() {
-  const size = 1024;
-  const unit = size / (INNER_HALF * 2);
-  const road = ROAD_WIDTH * unit;
-  return canvasTexture(size, size, (context) => {
-    context.fillStyle = ASPHALT;
-    context.fillRect(0, 0, size, size);
-    context.strokeStyle = ROAD_PAINT;
-    context.lineWidth = 4;
-    context.setLineDash([22, 18]);
-    context.strokeRect(road / 2, road / 2, size - road, size - road);
-    context.setLineDash([]);
-    context.strokeStyle = ROAD_CURB;
-    context.lineWidth = 5;
-    context.strokeRect(
-      road - 3,
-      road - 3,
-      size - road * 2 + 6,
-      size - road * 2 + 6,
-    );
   });
 }
 

@@ -7,20 +7,38 @@ import {
   toPublic,
 } from "../../shared/engine/index.js";
 import { PLAYER_COLORS } from "../ui/board-display.js";
-import { frameBoard, initializeBoardCamera } from "./board-framing.js";
+import {
+  boardViewRotation,
+  frameBoard,
+  initializeBoardCamera,
+} from "./board-framing.js";
 import { LOT_TOP, priceBandZ, tilePoint } from "./board-layout.js";
 import { PIXELS_PER_UNIT, RENT_INK, RENT_SIZE } from "./board-textures.js";
-import { championshipPole, championshipSpot } from "./ChampionshipMarker.js";
+import {
+  championshipPole,
+  championshipSpot,
+  cupGeometry,
+} from "./ChampionshipMarker.js";
 
-/** Screen pixels of world points at the default view of a window. */
-function projector(width: number, height: number) {
+/** Screen pixels of world points at the default zoom, for a settled board. */
+function projector(width: number, height: number, ui = 1, yaw = 0) {
   const camera = initializeBoardCamera(new THREE.OrthographicCamera());
-  const { unitsPerPixel } = frameBoard(camera, width, height, false, 1);
+  const rotation = boardViewRotation({ yaw, pitch: 0 });
+  const { unitsPerPixel } = frameBoard(
+    camera,
+    width,
+    height,
+    false,
+    1,
+    undefined,
+    ui,
+    rotation,
+  );
   const point = new THREE.Vector3();
   return {
     unitsPerPixel,
     at(x: number, y: number, z: number) {
-      point.set(x, y, z).project(camera);
+      point.set(x, y, z).applyQuaternion(rotation).project(camera);
       return {
         x: ((point.x + 1) * width) / 2,
         y: ((1 - point.y) * height) / 2,
@@ -38,6 +56,18 @@ function luminance(color: string) {
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
+
+/**
+ * Lower edge of the match toolbar with its shadow, from App.css: 57 px from the
+ * top, 48 px on a short window, 33 px tall, then enlarged with the interface.
+ */
+const TOOLBAR = [
+  { width: 1280, height: 720, ui: 1, bottom: 48 + 33 + 2 },
+  { width: 1440, height: 900, ui: 1, bottom: 57 + 33 + 2 },
+  { width: 1920, height: 1080, ui: 1, bottom: 57 + 33 + 2 },
+  { width: 2560, height: 1440, ui: 4 / 3, bottom: (57 + 33 + 2) * (4 / 3) },
+  { width: 3840, height: 2160, ui: 2, bottom: (57 + 33 + 2) * 2 },
+] as const;
 
 const state = toPublic(
   createGame(
@@ -69,6 +99,48 @@ describe("reading the board at a glance", () => {
       );
     }
   });
+
+  it.each(TOOLBAR)(
+    "keeps the whole championship cup below the toolbar at $widthx$height",
+    ({ width, height, ui, bottom }) => {
+      // The cup turns on its pole: each of its points draws a flat circle.
+      const position = cupGeometry().getAttribute("position");
+      const shape = Array.from({ length: position.count }, (_, vertex) => ({
+        radius: Math.hypot(position.getX(vertex), position.getZ(vertex)),
+        y: position.getY(vertex),
+      }));
+      const [cos, sin] = [Math.sqrt(2 / 3), Math.sqrt(1 / 3)];
+      const reach = Math.max(
+        ...shape.map((at) => at.y * cos + at.radius * sin),
+      );
+      for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+        const screen = projector(width, height, ui, yaw);
+        for (const { tile } of state.properties)
+          for (const shielded of [false, true]) {
+            const match = {
+              ...state,
+              properties: [
+                {
+                  ...state.properties[0],
+                  tile,
+                  shielded: shielded || undefined,
+                },
+              ],
+            } as typeof state;
+            const [x, z] = championshipSpot(tile);
+            const foot = screen.at(
+              x,
+              LOT_TOP + championshipPole(match, tile),
+              z,
+            );
+            expect(
+              foot.y - reach / screen.unitsPerPixel,
+              `cup of ${tile} at ${yaw}${shielded ? " with a shield" : ""}`,
+            ).toBeGreaterThan(bottom);
+          }
+      }
+    },
+  );
 
   it("keeps rents readable on the colour of all eight players", () => {
     for (const seat of SEATS)

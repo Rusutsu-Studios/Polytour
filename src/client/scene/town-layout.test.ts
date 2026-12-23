@@ -2,16 +2,11 @@ import { describe, expect, it } from "vitest";
 import { BOARD, getBoard, SEATS } from "../../shared/board/index.js";
 import {
   CAMERA_OFFSET,
-  isCorner,
   LAWN_HALF,
   LAWN_TOP,
   LOT_TOP,
-  passingSpot,
   pawnSpot,
-  ROAD_TOP,
-  ROAD_WIDTH,
   screenPoint,
-  sideFrame,
   tilePoint,
   tileSide,
   tileSize,
@@ -32,8 +27,10 @@ import {
   POND,
   RING_HALF_WIDTH,
   RING_RADIUS,
+  TOWN_HALF,
   TOWN_MAX_HEIGHT,
   type TOWN_PLOTS,
+  TOWN_SCALE,
   TOWN_TREES,
   TREE_RADIUS,
   TURNING_CIRCLE,
@@ -49,6 +46,7 @@ const DICE: readonly Vec2[] = [
   [0.56, -0.56],
 ];
 const DIE_HALF = 0.4;
+const DIE_HEIGHT = 0.75;
 
 type Box = {
   center: Vec2;
@@ -106,6 +104,17 @@ function envelopes(plots: typeof TOWN_PLOTS): readonly Box[] {
       ),
     ),
   ];
+}
+
+/** The scene draws the town larger than its own units, around the middle. */
+function drawn(box: Box): Box {
+  return {
+    ...box,
+    center: [box.center[0] * TOWN_SCALE, box.center[1] * TOWN_SCALE],
+    halfX: box.halfX * TOWN_SCALE,
+    halfZ: box.halfZ * TOWN_SCALE,
+    height: box.height * TOWN_SCALE,
+  };
 }
 
 function corners(box: Box) {
@@ -193,18 +202,12 @@ function protectedPoints(): Spot[] {
       for (const crowded of crowds) {
         const [x, z] = pawnSpot(seat, tile.index, crowded);
         points.push({
-          at: [x, isCorner(tile.index) ? LOT_TOP : ROAD_TOP, z],
+          at: [x, LOT_TOP, z],
           name: `pawn ${seat} on ${tile.index}`,
         });
       }
-      // Walking pawns turn corners on the road's corner square.
-      const [px, pz] = passingSpot(seat, tile.index, true);
-      points.push({
-        at: [px, ROAD_TOP, pz],
-        name: `pawn ${seat} passing ${tile.index}`,
-      });
     }
-    // The whole printed lot: name, price, plot and buildings.
+    // The whole printed lot: buildings, name, price and pavement.
     const [along, depth] = tileSize(tile.index);
     for (let i = -2; i <= 2; i++)
       for (let j = -3; j <= 3; j++) {
@@ -214,22 +217,6 @@ function protectedPoints(): Spot[] {
           (j / 3) * (depth / 2 - 0.04),
         );
         points.push({ at: [x, LOT_TOP, z], name: `lot ${tile.index}` });
-      }
-  }
-  // The board road from just outside the lawn to the lots.
-  for (let side = 0; side < 4; side++) {
-    const { along, inward } = sideFrame(side);
-    for (let step = -34; step <= 34; step++)
-      for (const out of [0.06, ROAD_WIDTH / 2, ROAD_WIDTH - 0.02]) {
-        const distance = LAWN_HALF + out;
-        points.push({
-          at: [
-            along[0] * step * 0.1 - inward[0] * distance,
-            ROAD_TOP,
-            along[1] * step * 0.1 - inward[1] * distance,
-          ],
-          name: `road of side ${side}`,
-        });
       }
   }
   for (const [index, [dx, dz]] of DICE.entries())
@@ -327,7 +314,7 @@ describe.each(["country", "legacy"] as const)("%s town layout", (rule) => {
         [box.center[0] + box.halfX, box.center[1] + box.halfZ],
       ])
         expect(Math.max(Math.abs(x), Math.abs(z)), box.name).toBeLessThan(
-          LAWN_HALF,
+          TOWN_HALF,
         );
       if (box.name !== "fountain") {
         expect(onAvenue(box), box.name).toBe(false);
@@ -342,11 +329,16 @@ describe.each(["country", "legacy"] as const)("%s town layout", (rule) => {
     }
   });
 
-  it("never hides a pawn, a lot, the board road or the dice", () => {
+  it("fits the drawn town on the lawn, under the top of the dice", () => {
+    expect(TOWN_HALF * TOWN_SCALE).toBeLessThan(LAWN_HALF);
+    expect(TOWN_MAX_HEIGHT * TOWN_SCALE).toBeLessThan(DIE_HEIGHT);
+  });
+
+  it("never hides a pawn, a lot or the dice", () => {
     // About 200,000 box/point pairs: one expect per pair took over a second,
     // so collect every hidden pair and assert once.
     const hidden: string[] = [];
-    for (const box of boxes.map(silhouette))
+    for (const box of boxes.map((box) => silhouette(drawn(box))))
       for (const point of PROTECTED_POINTS)
         if (hides(box, point)) hidden.push(`${box.name} hides ${point.name}`);
     expect(hidden).toEqual([]);

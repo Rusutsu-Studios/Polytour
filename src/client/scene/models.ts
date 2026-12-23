@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { PawnId } from "../../shared/board/index.js";
 import { bake, type Part } from "./bake.js";
 import { STAR, type Vec3 } from "./board-layout.js";
@@ -1618,13 +1619,49 @@ function figureParts(pawn: PawnId, color: string, shade: string): Part[] {
   }
 }
 
+/** The figure of a pawn, facing +z, without the base it stands on. */
+function pawnFigure(pawn: PawnId, color: string) {
+  const shade = `#${new THREE.Color(color).multiplyScalar(0.74).getHexString()}`;
+  return figureParts(pawn, color, shade);
+}
+
 /**
  * A player's figurine, facing +z: one mesh in its own colours. Its base sits
  * 0.03 below the origin, where the scene's pawn positions expect it.
  */
 export function pawnGeometry(pawn: PawnId, color: string) {
-  const shade = `#${new THREE.Color(color).multiplyScalar(0.74).getHexString()}`;
-  return bake([...pawnBase(color), ...figureParts(pawn, color, shade)]);
+  return bake([...pawnBase(color), ...pawnFigure(pawn, color)]);
+}
+
+/** The base alone: it stays opaque under a see-through figure. */
+export function pawnBaseGeometry(color: string) {
+  return bake(pawnBase(color));
+}
+
+export function pawnFigureGeometry(pawn: PawnId, color: string) {
+  return bake(pawnFigure(pawn, color));
+}
+
+/**
+ * A figure puffed up by `margin`, for the pale rim around a see-through pawn.
+ * Corners shared by several faces move as one, so the rim never opens there.
+ */
+export function pawnHullGeometry(figure: THREE.BufferGeometry, margin: number) {
+  const points = new THREE.BufferGeometry();
+  points.setAttribute("position", figure.getAttribute("position").clone());
+  const hull = mergeVertices(points, 1e-4);
+  points.dispose();
+  hull.computeVertexNormals();
+  const position = hull.getAttribute("position");
+  const normal = hull.getAttribute("normal");
+  for (let vertex = 0; vertex < position.count; vertex++)
+    position.setXYZ(
+      vertex,
+      position.getX(vertex) + normal.getX(vertex) * margin,
+      position.getY(vertex) + normal.getY(vertex) * margin,
+      position.getZ(vertex) + normal.getZ(vertex) * margin,
+    );
+  return hull;
 }
 
 /** Highest point of the head, which every hat must cover. */

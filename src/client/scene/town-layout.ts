@@ -1,6 +1,5 @@
 import { type BoardRule, getBoard } from "../../shared/board/index.js";
 import {
-  LAWN_HALF,
   sideFrame,
   tileCenter,
   tileRotation,
@@ -8,7 +7,9 @@ import {
   type Vec2,
 } from "./board-layout.js";
 
-// The town that fills the middle of the board, in world units.
+// The town that fills the middle of the board. Everything here is measured in
+// the town's own units: the scene and the lawn's print draw it TOWN_SCALE times
+// larger, with a strip of plain grass around it.
 //
 // A paved plaza stays free for the dice. A roundabout circles it and four
 // avenues run from it to the corners, each ending in a turning circle. Facing
@@ -16,9 +17,17 @@ import {
 // resort of that side, in play order. A plot shows what its owner has built,
 // so the middle of the board grows with the game.
 //
-// Readability comes first: nothing in the town may hide the board road, a lot
-// or the dice. Anything standing at a point may be at most `visibilityCap`
-// tall there; the layout tests check every envelope below against the camera.
+// Readability comes first: nothing in the town may hide a lot, a pawn or the
+// dice. Anything standing at a point may be at most `visibilityCap` tall there;
+// the layout tests check every envelope below against the camera.
+
+/** Half the side of the square the town is laid out in. */
+export const TOWN_HALF = 2.88;
+/**
+ * Its size on the board. Larger, and its tallest building would rise above the
+ * top face of the dice.
+ */
+export const TOWN_SCALE = 1.1;
 
 export const PLAZA_RADIUS = 1.34;
 /** Center line of the one-way roundabout around the plaza. */
@@ -34,17 +43,17 @@ export const TURNING_CIRCLE_PAVED = 0.25;
 
 export const PLOT_WIDTH = 0.36;
 export const PLOT_DEPTH = 0.4;
-/** Distance from the lawn edge to the middle of each street of plots. */
+/** Distance from the town's edge to the middle of each street of plots. */
 export const PLOT_INSET = 0.94;
 /** The tallest building of the town: a landmark with its spire. */
 export const TOWN_MAX_HEIGHT = 0.68;
-/** Clearance kept between a shadowed strip of ground and the board road. */
-const ROAD_CLEARANCE = 0.03;
+/** Clearance kept between a shadowed strip of ground and the town's edge. */
+const EDGE_CLEARANCE = 0.03;
 
-/** Ground point `inset` in from a side's lawn edge, `along` its play axis. */
+/** Ground point `inset` in from the town's edge on a side, `along` its play axis. */
 export function lawnPoint(side: number, along: number, inset: number): Vec2 {
   const frame = sideFrame(side);
-  const out = LAWN_HALF - inset;
+  const out = TOWN_HALF - inset;
   return [
     frame.along[0] * along - frame.inward[0] * out,
     frame.along[1] * along - frame.inward[1] * out,
@@ -116,13 +125,13 @@ export function townPlot(tile: number, rule: BoardRule = "country") {
 }
 
 /**
- * How tall something may stand on a square footprint without hiding the
- * board road behind it. Seen from the camera, a height h hides √2·h of
- * ground behind it, so h may not exceed the distance to the lawn edge
- * measured along both back axes.
+ * How tall something may stand on a square footprint without hiding anything
+ * beyond the town. Seen from the camera, a height h hides √2·h of ground behind
+ * it, so h may not exceed the distance to the town's edge measured along both
+ * back axes.
  */
 export function visibilityCap(x: number, z: number, radius: number) {
-  return Math.min(x, z) - radius + LAWN_HALF - ROAD_CLEARANCE;
+  return Math.min(x, z) - radius + TOWN_HALF - EDGE_CLEARANCE;
 }
 
 export type TownFeature = {

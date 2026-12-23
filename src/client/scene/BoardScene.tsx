@@ -66,7 +66,6 @@ import {
   buildingBandZ,
   CAMERA_OFFSET,
   faceRotation,
-  INNER_HALF,
   isCorner,
   isCrowded,
   LAWN_HALF,
@@ -75,10 +74,6 @@ import {
   LOT_GAP,
   LOT_TOP,
   LOT_WIDTH,
-  passingSpot,
-  pawnScale,
-  pawnSpot,
-  ROAD_TOP,
   reserveAnchor,
   reserveSpot,
   screenTop,
@@ -99,8 +94,6 @@ import {
   heldCardTexture,
   lawnTexture,
   lotTexture,
-  pawnSignTexture,
-  roadTexture,
   scoreTexture,
   shieldTexture,
 } from "./board-textures.js";
@@ -120,14 +113,11 @@ import { hotelCity } from "./hotels/cities.js";
 import { HotelBatch, type HotelBatchHandle } from "./hotels/HotelBatch.js";
 import { Landmarks } from "./Landmarks.js";
 import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
-import {
-  LOT_MODELS,
-  lotModels,
-  parasolGeometry,
-  pawnGeometry,
-} from "./models.js";
+import { LOT_MODELS, lotModels, parasolGeometry } from "./models.js";
 import { outlineGeometry } from "./outline.js";
+import { Pawn, pawnPosition } from "./Pawn.js";
 import PickPin from "./PickPin.js";
+import { isSolid } from "./pawn-look.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -195,10 +185,8 @@ function choiceTargets(props: BoardProps): readonly number[] | null {
 // OWN-WORLD: ivory lots with colored plots, big printed prices, a mown lawn, toy buildings.
 // STORY: roll, travel left from Start, buy, build, collect; the server owns every rule.
 // FIRST VIEWPORT: a diamond board between four corner players, the choice below it.
-// FORM: large corners (a printed Start, three landmarks), seven deep lots per side, a road.
+// FORM: large corners (a printed Start, three landmarks), seven deep lots per side, a town.
 
-// The pawn base sits this far below the pawn group's origin, before scaling.
-const PAWN_BASE = 0.03;
 const DIE_SIZE = 0.6;
 const DIE_SCALE = 1.25;
 const DIE_REST_Y = LAWN_TOP + (DIE_SIZE * DIE_SCALE) / 2;
@@ -232,29 +220,6 @@ const BANK_POSITION: readonly [number, number, number] = [
 const crowdedMatch = (state: PublicState | null | undefined) =>
   isCrowded(state?.players.length ?? 0);
 
-function pawnPosition(
-  seat: Seat,
-  tile: number,
-  crowded: boolean,
-): [number, number, number] {
-  const [x, z] = pawnSpot(seat, tile, crowded);
-  return [
-    x,
-    (isCorner(tile) ? LOT_TOP : ROAD_TOP) + PAWN_BASE * pawnScale(crowded),
-    z,
-  ];
-}
-
-/** Where a walking pawn touches down on a tile it passes without stopping. */
-function passingPosition(
-  seat: Seat,
-  tile: number,
-  crowded: boolean,
-): [number, number, number] {
-  const [x, z] = passingSpot(seat, tile, crowded);
-  return [x, ROAD_TOP + PAWN_BASE * pawnScale(crowded), z];
-}
-
 function BoardBase({
   onRendered,
   boardRule,
@@ -263,9 +228,7 @@ function BoardBase({
   boardRule: BoardRule;
 }) {
   const lawn = useMemo(() => lawnTexture(boardRule), [boardRule]);
-  const road = useMemo(roadTexture, []);
   useEffect(() => () => lawn.dispose(), [lawn]);
-  useEffect(() => () => road.dispose(), [road]);
   // A two-tone edge: a darker base under a lighter rim that frames the lots.
   const lower = BOARD_HALF * 2 + 0.16;
   const upper = BOARD_HALF * 2 + 0.08;
@@ -292,14 +255,6 @@ function BoardBase({
       >
         <boxGeometry args={[upper, BOARD_TOP - seam, upper]} />
         <meshStandardMaterial color="#e9e3ed" roughness={1} />
-      </mesh>
-      <mesh
-        position={[0, ROAD_TOP, 0]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        receiveShadow
-      >
-        <planeGeometry args={[INNER_HALF * 2, INNER_HALF * 2]} />
-        <meshStandardMaterial map={road} roughness={1} />
       </mesh>
       <mesh
         position={[0, LAWN_TOP, 0]}
@@ -1084,108 +1039,6 @@ function Die({
         <circleGeometry args={[0.05, 14]} />
         <meshBasicMaterial color="#fffaf0" toneMapped={false} />
       </instancedMesh>
-    </group>
-  );
-}
-
-/** Height of a pawn's head above its base, before scaling. */
-const PAWN_HEAD = 0.86;
-/** The pawn whose turn it is grows a little at a crowded table. */
-const PLAYING_SCALE = 1.22;
-const SIGN_LIFT = 0.46;
-
-/** Over a pawn: an arrow for the player in turn, "You" for this screen's own. */
-function PawnSign({
-  text,
-  color,
-  playing,
-  y,
-}: {
-  text: string | null;
-  color: string;
-  playing: boolean;
-  y: number;
-}) {
-  const texture = useMemo(
-    () => pawnSignTexture(text, color, playing),
-    [text, color, playing],
-  );
-  useEffect(() => () => texture.dispose(), [texture]);
-  const size = text ? (playing ? 0.8 : 0.68) : 0.6;
-  return (
-    <sprite
-      position={[0, y + size * 0.3, 0]}
-      scale={[size, size * 0.625, 1]}
-      renderOrder={5}
-    >
-      <spriteMaterial
-        map={texture}
-        transparent
-        depthTest={false}
-        toneMapped={false}
-      />
-    </sprite>
-  );
-}
-
-function Pawn({
-  seat,
-  pawn,
-  active,
-  own,
-  lifted,
-  crowded,
-  groupRef,
-}: {
-  seat: Seat;
-  pawn: PawnId;
-  active: boolean;
-  own: boolean;
-  /** Its sign moves up, over the arrow of the player in turn on its space. */
-  lifted: boolean;
-  crowded: boolean;
-  groupRef: (group: THREE.Group | null) => void;
-}) {
-  const { t } = useLocale();
-  const geometry = useMemo(
-    () => pawnGeometry(pawn, PLAYER_COLORS[seat]),
-    [pawn, seat],
-  );
-  const { invalidate } = useThree();
-  useEffect(() => {
-    invalidate();
-    return () => geometry.dispose();
-  }, [geometry, invalidate]);
-  const scale = pawnScale(crowded) * (active && crowded ? PLAYING_SCALE : 1);
-  return (
-    <group ref={groupRef} position={pawnPosition(seat, 0, crowded)}>
-      {active && (
-        <mesh
-          position={[0, 0.012, 0]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          scale={scale}
-        >
-          <circleGeometry args={[0.31, 28]} />
-          <meshBasicMaterial color="#ffcf59" toneMapped={false} />
-        </mesh>
-      )}
-      {(active || own) && (
-        <PawnSign
-          text={own ? t("Vous", "You") : null}
-          color={PLAYER_COLORS[seat]}
-          playing={active}
-          y={PAWN_HEAD * scale + (lifted ? SIGN_LIFT : 0)}
-        />
-      )}
-      {/* The figurine faces the camera; it is one mesh in its own colours. */}
-      <mesh
-        geometry={geometry}
-        rotation={[0, Math.PI / 4, 0]}
-        scale={scale}
-        castShadow
-      >
-        <meshStandardMaterial vertexColors roughness={0.65} />
-      </mesh>
     </group>
   );
 }
@@ -2035,9 +1888,9 @@ function SceneContent(props: BoardProps) {
               timeline.call(paySalary, [], half * 2);
             } else {
               // A board-game walk: one hop per tile, a settle on the last.
-              // Corners passed on the way are turned on the road. World Tour
-              // and card moves follow the same road past Start, hopping
-              // faster and lower to fit the longest dice walk.
+              // On every one, the pawn touches down on the very place it would
+              // stop at. World Tour and card moves follow the same way past
+              // Start, hopping faster and lower to fit the longest dice walk.
               const count = Math.abs(steps);
               const pace =
                 Math.min(
@@ -2050,9 +1903,7 @@ function SceneContent(props: BoardProps) {
                 const tile =
                   (((from + step * Math.sign(steps)) % 32) + 32) % 32;
                 const last = step === count;
-                const [x, y, z] = last
-                  ? pawnPosition(event.seat, tile, crowded)
-                  : passingPosition(event.seat, tile, crowded);
+                const [x, y, z] = pawnPosition(event.seat, tile, crowded);
                 const at = (step - 1) * duration;
                 if (tile === 0)
                   timeline.call(paySalary, [], at + duration * 0.9);
@@ -2489,6 +2340,8 @@ function SceneContent(props: BoardProps) {
             pawn={props.pawns?.[seat] ?? DEFAULT_PAWNS[seat]}
             own={!preview && props.ownSeat === seat}
             crowded={crowded}
+            potato={potato}
+            solid={isSolid(state, seat, preview)}
             active={seat === playing?.seat}
             lifted={
               seat !== playing?.seat &&
@@ -2765,6 +2618,8 @@ export default function BoardScene(props: BoardProps) {
         gl={{
           antialias: true,
           alpha: true,
+          // The rim of a see-through pawn keeps out of its own figure.
+          stencil: true,
           toneMapping: THREE.NeutralToneMapping,
         }}
         onCreated={({ camera }) => {

@@ -18,8 +18,10 @@ import { useDisposable } from "./use-disposable.js";
 const CUP_SCALE = 1.75;
 /** The cup's foot stands this far above the lot, over the roofs of a hotel. */
 const POLE = 1;
-/** A floating shield needs a taller pole. */
+/** A shield floating in front of the pole needs a taller one. */
 const SHIELD_POLE = 1.28;
+/** Right beside a corner that can be at the top, just under the toolbar. */
+const CORNER_POLE = 0.86;
 /** Beside a side corner the cup stays below the rents behind it. */
 const LOW_POLE = 0.62;
 /** Half the width of a garland, where its masts stand. */
@@ -27,12 +29,17 @@ export const BUNTING_HALF = 0.46;
 
 export function championshipPole(state: PublicState | null, tile: number) {
   if (touchesSideCorner(tile)) return LOW_POLE;
+  // On a mast at the end of the garland, the cup stands clear of the shield.
+  if (clearSide(tile) !== 0)
+    return screenTop(tile) < 0 && (tile % 8 === 1 || tile % 8 === 7)
+      ? CORNER_POLE
+      : POLE;
   return state && getProperty(state, tile)?.shielded ? SHIELD_POLE : POLE;
 }
 
 /**
  * Where the pole stands, behind the buildings: the middle of the garland, or
- * its mast away from a side corner.
+ * its mast away from a corner.
  */
 export function championshipSpot(tile: number) {
   return tilePoint(
@@ -42,7 +49,7 @@ export function championshipSpot(tile: number) {
   );
 }
 
-function cupGeometry() {
+export function cupGeometry() {
   return bake([
     {
       geometry: new THREE.CylinderGeometry(0.1, 0.075, 0.035, 20),

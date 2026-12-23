@@ -39,6 +39,7 @@ import {
   HELIPAD,
   PLOT_DEPTH,
   POND,
+  TOWN_SCALE,
   TOWN_TREES,
   type TownPlot,
   type TownTree,
@@ -584,7 +585,8 @@ export function Downtown({
   handle: { current: DowntownHandle | null };
 }) {
   return (
-    <group>
+    // The town grows from the lawn it stands on.
+    <group position={[0, LAWN_TOP * (1 - TOWN_SCALE), 0]} scale={TOWN_SCALE}>
       <TownBuildings
         state={state}
         config={config}
