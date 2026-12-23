@@ -41,6 +41,15 @@ export function signLetter(width: number, unitsPerPixel: number) {
   return Math.max(LETTER, (width < 700 ? 13 : 18) * unitsPerPixel);
 }
 
+/** The time from which the sign shows one more digit, in seconds. */
+export const TEN_HOURS = 36_000;
+
+/** Half the width of the sign with this time left, in letters. */
+export function signHalf(seconds: number | null) {
+  const wider = seconds !== null && seconds >= TEN_HOURS;
+  return SIGN_ROOM.half + (wider ? SIGN_ROOM.digit : 0);
+}
+
 /** The highest point of an edge within `half` of the middle, on screen. */
 function edgeTop(a: Vec2, b: Vec2, half: number) {
   const [[ax, ay], [bx, by]] = a[0] <= b[0] ? [a, b] : [b, a];
@@ -81,6 +90,7 @@ function diceTop(tilt: THREE.Quaternion, half: number) {
 export function towerLabels(
   orientation: BoardOrientation,
   letter: number,
+  half: number = SIGN_ROOM.half,
 ): TowerLabels {
   const rotation = boardViewRotation(orientation);
   const tilt = boardViewRotation({ ...orientation, yaw: 0 });
@@ -90,7 +100,7 @@ export function towerLabels(
     .dot(SCREEN_UP);
   const sign = Math.max(
     CLOCK_TOWER.sign * upright,
-    diceTop(tilt, SIGN_ROOM.half * letter) + DICE_GAP,
+    diceTop(tilt, half * letter) + DICE_GAP,
   );
   const total = Math.max(
     (CLOCK_TOWER.height + TOTAL_SIZE / 2) * upright,
