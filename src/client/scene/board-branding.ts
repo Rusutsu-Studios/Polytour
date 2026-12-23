@@ -37,7 +37,7 @@ export function namePlace(side: number): { position: Vec3; rotation: number } {
 
 // The logo of the menus and of favicon.svg, in ivory for the dark base.
 const IVORY = "#f6eee6";
-const CORAL = "#ec6a55";
+const CORAL = "#ff7f66";
 const GOLD = "#ffcb55";
 const FONT = "'Trebuchet MS', sans-serif";
 

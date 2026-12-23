@@ -175,32 +175,12 @@ export const FOUNTAINS: readonly TownFeature[] = [0, 1, 2, 3].map((corner) => ({
   height: 0.2,
 }));
 
-/**
- * Where the dice rest on the plaza, square to the board, and their width. They
- * stand a little behind its middle, which leaves room for the time in front.
- */
+/** Where the dice rest on the plaza, square to the board, and their width. */
 export const DICE_REST: readonly Vec2[] = [
-  [-0.68, 0.44],
-  [0.44, -0.68],
+  [-0.56, 0.56],
+  [0.56, -0.56],
 ];
 export const DIE_WIDTH = 0.75;
-
-/**
- * The match timer, painted on the paving between the resting dice and the roll
- * button. `clockPrint` turns it toward the player, like the dice.
- */
-export const CLOCK_PRINT = {
-  /** x and z of the middle of its upper edge in the default view. */
-  spot: 0.25,
-  /** Font size in board units: 24 px on the smallest desktop screen. */
-  letter: 0.4,
-  /** Letters are painted this much taller than they are wide. */
-  stretch: 1.39,
-  /** A board seen from the side never flattens them below this height. */
-  flattest: 0.6,
-} as const;
-/** x and z of the middle of the roll button, in front of the time. */
-export const ROLL_SPOT = 1.12;
 
 /** Side of the scoreboard with the dice total, in board units. */
 export const TOTAL_SIZE = 0.7;

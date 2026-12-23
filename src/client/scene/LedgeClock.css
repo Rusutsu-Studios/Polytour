@@ -1,0 +1,17 @@
+/* Printed on the ledge at the board's front corner, in the ivory of the names
+   beside it. The inline transform lays it on the sloping face. */
+.match-clock.ledge-clock {
+  position: absolute;
+  color: #fffaf0;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  font-weight: 900;
+  /* Digits as wide in every font as in the one the ledge was measured with. */
+  font-size-adjust: ch-width 0.586;
+  line-height: 1;
+  white-space: nowrap;
+  /* Dragging and picking go through it to the board. */
+  pointer-events: none;
+}
+.match-clock.ledge-clock[data-paused] {
+  color: #cfc3d2;
+}

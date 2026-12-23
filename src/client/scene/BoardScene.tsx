@@ -52,6 +52,7 @@ import {
 import type { MatchClockState } from "../ui/match-clock.js";
 import "./BoardScene.css";
 import { useAmbientMotion } from "./ambient.js";
+import BoardNames from "./BoardNames.js";
 import {
   type BoardOrientation,
   type BoardPan,
@@ -114,28 +115,24 @@ import ChampionshipMarker, {
   championshipPole,
   championshipSpot,
 } from "./ChampionshipMarker.js";
-import BoardNames from "./BoardNames.js";
 import { Downtown, type DowntownHandle } from "./Downtown.js";
+import { totalSpot } from "./dice-total.js";
 import { hotelCity } from "./hotels/cities.js";
 import { HotelBatch, type HotelBatchHandle } from "./hotels/HotelBatch.js";
 import { toyLine } from "./ink.js";
 import { Landmarks } from "./Landmarks.js";
+import LedgeClock from "./LedgeClock.js";
 import { LineMaterial } from "./Line.js";
 import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
 import { LOT_MODELS, lotModels, parasolGeometry } from "./models.js";
 import { outlineGeometry } from "./outline.js";
 import { Pawn, pawnPosition } from "./Pawn.js";
 import PickPin from "./PickPin.js";
-import PlazaClock from "./PlazaClock.js";
 import { isSolid } from "./pawn-look.js";
-import { totalSpot } from "./plaza-labels.js";
+import TimeLedge from "./TimeLedge.js";
+import { ledgeScale } from "./time-ledge.js";
 import { AMBIENT, SHADES, SUN } from "./toon.js";
-import {
-  DICE_REST,
-  DIE_WIDTH,
-  ROLL_SPOT,
-  TOTAL_SIZE,
-} from "./town-layout.js";
+import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./town-layout.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -169,6 +166,8 @@ type BoardProps = {
   yaw?: number;
   /** Where the dice total stands over the dice. */
   totalSpot?: THREE.Vector3;
+  /** The size of the ledge that carries the time. */
+  ledge?: number;
   onBoardHitTest?: (test: BoardHitTest) => void;
   onWebGlAvailableChange?: (available: boolean) => void;
   pan?: BoardPan;
@@ -183,8 +182,9 @@ type BoardProps = {
   pawns?: PawnChoice;
   /** The player this screen belongs to: their pawn carries a "You" sign. */
   ownSeat?: Seat | null;
-  /** The match clock painted on the plaza; absent in previews. */
+  /** The match clock on the board's edge; absent in previews. */
   clock?: MatchClockState;
+  onClockShown?: (shown: boolean) => void;
 };
 
 export type PawnChoice = Readonly<Partial<Record<Seat, PawnId>>>;
@@ -219,6 +219,9 @@ const DIE_REST = DICE_REST.map(([x, z]): [number, number, number] => [
   DIE_REST_Y,
   z,
 ]);
+// The roll button lies on the plaza in front of the resting dice. Both keep
+// their place on screen while the board turns under them.
+const ROLL_SPOT: readonly [number, number, number] = [1.05, LAWN_TOP, 1.05];
 const DICE_DEFAULT_COLOR = "#d9473a";
 const [BANK_X, BANK_Z] = startBankPoint();
 // Bank money leaves and lands just above the bank printed on Start.
@@ -1298,7 +1301,7 @@ function SceneContent(props: BoardProps) {
         rotation,
       );
     if (onRollAnchor) {
-      const spot = new THREE.Vector3(...facingPlayer([ROLL_SPOT, LAWN_TOP, ROLL_SPOT], yaw))
+      const spot = new THREE.Vector3(...facingPlayer(ROLL_SPOT, yaw))
         .applyQuaternion(rotation)
         .project(camera);
       onRollAnchor({
@@ -1360,12 +1363,6 @@ function SceneContent(props: BoardProps) {
       sprite.scale.set(TOTAL_SIZE, TOTAL_SIZE, 1);
       sprite.visible = true;
     }
-    /** Page text is drawn over the scene, so the time gives way to a throw. */
-    function hideTime(thrown: boolean) {
-      gl.domElement
-        .closest(".canvas-layer")
-        ?.toggleAttribute("data-dice-thrown", thrown);
-    }
     function paintDice(seat: Seat | null) {
       const color = seat == null ? DICE_DEFAULT_COLOR : PLAYER_COLORS[seat];
       for (const material of diceMaterials.current) material?.color.set(color);
@@ -1421,7 +1418,6 @@ function SceneContent(props: BoardProps) {
       invalidate();
     }
     function cancel() {
-      hideTime(false);
       propertyEffectGeneration += 1;
       cashEffectGeneration += 1;
       for (const [timeline, done] of timelines.current) {
@@ -1794,7 +1790,6 @@ function SceneContent(props: BoardProps) {
           paintDice(event.seat);
           const sprite = score.current;
           if (sprite) sprite.visible = false;
-          hideTime(true);
           await play((timeline) => {
             for (let index = 0; index < 2; index++) {
               const die = dice.current[index];
@@ -1862,7 +1857,6 @@ function SceneContent(props: BoardProps) {
                 start,
               );
             }
-            timeline.call(() => hideTime(false), [], reveal);
             if (arrival?.type === "PlayerMoved")
               timeline.call(
                 () => markDestination(arrival.position, event.seat),
@@ -2401,6 +2395,9 @@ function SceneContent(props: BoardProps) {
             }}
           />
         ))}
+        {!preview && props.clock && (
+          <TimeLedge yaw={yaw} scale={props.ledge ?? 1} />
+        )}
         <group name="dice" rotation={[0, -yaw, 0]}>
           {DIE_REST.map((position, index) => (
             <Die
@@ -2618,6 +2615,7 @@ export default function BoardScene(props: BoardProps) {
     canStartGesture,
   });
   const total = useMemo(() => totalSpot(orientation), [orientation]);
+  const ledge = ledgeScale(size.width, framing.unitsPerPixel);
   const resolvedProps = {
     ...props,
     zoom,
@@ -2625,6 +2623,7 @@ export default function BoardScene(props: BoardProps) {
     rotation,
     yaw: orientation.yaw,
     totalSpot: total,
+    ledge,
     onBoardHitTest: setHitTest,
     targets: choiceTargets(props),
   };
@@ -2684,13 +2683,15 @@ export default function BoardScene(props: BoardProps) {
         <SceneContent {...resolvedProps} />
       </Canvas>
       {!props.preview && props.clock && (
-        <PlazaClock
+        <LedgeClock
           clock={props.clock}
           {...size}
           zoom={zoom}
           pan={pan}
           orientation={orientation}
+          scale={ledge}
           ui={interfaceZoom()}
+          onShown={props.onClockShown}
         />
       )}
       {!props.preview && <SaleLabels {...resolvedProps} {...size} />}

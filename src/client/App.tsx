@@ -1154,6 +1154,7 @@ function MatchView({
   const [menuPauses, setMenuPauses] = useState(true);
   const soloObservedPause = useRef(game.pause?.kind === "paused");
   const [tool, setTool] = useState<GameTool>(null);
+  const [clockOnBoard, setClockOnBoard] = useState(true);
   const [rollAnchor, setRollAnchor] = useState<{
     x: number;
     y: number;
@@ -1658,6 +1659,7 @@ function MatchView({
               saleSelected={saleSelected}
               saleBlocked={saleBlocked}
               clock={boardZoomAvailable ? clock : undefined}
+              onClockShown={setClockOnBoard}
             />
           </Suspense>
         </SceneBoundary>
@@ -1677,8 +1679,10 @@ function MatchView({
                 )}
               </span>
             )}
-          {/* The clock tower on the board shows it once the 3D board is up. */}
-          {!boardZoomAvailable && <MatchClock clock={clock} />}
+          {/* The board's front corner carries it, unless that is out of view. */}
+          {!(boardZoomAvailable && clockOnBoard) && (
+            <MatchClock clock={clock} />
+          )}
           {pausedAt !== null && (
             <button
               type="button"
