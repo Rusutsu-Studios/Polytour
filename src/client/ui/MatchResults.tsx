@@ -22,13 +22,10 @@ function victoryReason(kind: WinKind) {
     ),
     "triple-monopoly": t("Trois monopoles.", "Three complete countries."),
     "line-monopoly": t(
-      "Une ligne entière du plateau réunie.",
-      "Every property on one side of the board.",
+      "Un côté complet du plateau.",
+      "A full side of the board.",
     ),
-    "resort-monopoly": t(
-      "Toutes les destinations de vacances réunies.",
-      "All four beaches.",
-    ),
+    "resort-monopoly": t("Les quatre plages.", "All four beaches."),
     "round-limit": t(
       "La plus grande fortune à la fin des manches.",
       "Highest net worth at the round limit.",

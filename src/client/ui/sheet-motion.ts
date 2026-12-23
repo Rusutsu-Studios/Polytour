@@ -61,6 +61,38 @@ function enterSheet(node: HTMLElement, origin: SheetOrigin) {
 }
 
 /**
+ * A copy starts its animations again. This one takes them where the original
+ * was, and tells how long the payoff of an answer still has to play.
+ */
+function carryOn(
+  node: HTMLElement,
+  originals: readonly Element[],
+  copies: readonly Element[],
+): number {
+  let left = 0;
+  for (const animation of node.getAnimations({ subtree: true })) {
+    if (!(animation instanceof CSSAnimation)) continue;
+    const { effect, animationName, currentTime } = animation;
+    const target = effect instanceof KeyframeEffect ? effect.target : null;
+    const twin = copies[target ? originals.indexOf(target) : -1]
+      ?.getAnimations()
+      .find(
+        (other) =>
+          other instanceof CSSAnimation &&
+          other.animationName === animationName,
+      );
+    if (!twin || typeof currentTime !== "number") continue;
+    twin.currentTime = currentTime;
+    if (animationName.startsWith("payoff-"))
+      left = Math.max(
+        left,
+        Number(effect?.getComputedTiming().endTime ?? 0) - currentTime,
+      );
+  }
+  return left;
+}
+
+/**
  * Lets a surface go: React has already closed it, so focus and clicks belong
  * to what follows, and only a picture of it fades out.
  */
@@ -84,7 +116,7 @@ function leaveSheet(node: HTMLElement, origin: SheetOrigin, scrim: boolean) {
   // Drawings keep their ids: gradients and clips refer to them.
   for (const named of ghost.querySelectorAll("[id]"))
     if (!named.closest("svg")) named.removeAttribute("id");
-  const originals = node.querySelectorAll("*");
+  const originals = Array.from(node.querySelectorAll("*"));
   Object.assign(ghost.style, {
     position: "fixed",
     inset: "auto",
@@ -109,7 +141,7 @@ function leaveSheet(node: HTMLElement, origin: SheetOrigin, scrim: boolean) {
   document.body.append(...parts);
   // A copy starts at its top and with the first answer of a list; the original
   // may have been scrolled, and may show another one.
-  const copies = ghost.querySelectorAll("*");
+  const copies = Array.from(ghost.querySelectorAll("*"));
   for (const [index, element] of originals.entries()) {
     const copy = copies[index];
     if (element.scrollTop) copy.scrollTop = element.scrollTop;
@@ -119,6 +151,7 @@ function leaveSheet(node: HTMLElement, origin: SheetOrigin, scrim: boolean) {
     )
       copy.selectedIndex = element.selectedIndex;
   }
+  const delay = carryOn(node, originals, copies);
   const away =
     origin === "centre"
       ? "translateY(8px)"
@@ -135,7 +168,7 @@ function leaveSheet(node: HTMLElement, origin: SheetOrigin, scrim: boolean) {
             { opacity: 0, transform: away },
           ]
         : [{ opacity: 1 }, { opacity: 0 }],
-      { duration: EXIT_MS, easing: "ease-in", fill: "forwards" },
+      { duration: EXIT_MS, delay, easing: "ease-in", fill: "forwards" },
     );
     const remove = () => part.remove();
     animation.finished.then(remove, remove);

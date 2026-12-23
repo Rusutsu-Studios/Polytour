@@ -13,6 +13,7 @@ import { useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import type { RoomDebugState } from "../net/room-debug.js";
 import type { PingState } from "../net/use-cloudflare-ping.js";
+import { restoreFocus } from "./focus.js";
 import Icon from "./Icon.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import type { RoomSettingsProps } from "./RoomSettings.js";
@@ -160,13 +161,13 @@ export default function PauseMenu({
     return () => {
       dialog.close();
       const named = returnFocusRef.current?.current;
-      if (named?.isConnected) {
-        named.focus();
-        return;
-      }
-      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
-        previousFocus.focus();
-      }
+      restoreFocus(
+        named?.isConnected
+          ? named
+          : previousFocus instanceof HTMLElement
+            ? previousFocus
+            : null,
+      );
     };
   }, []);
 

@@ -241,7 +241,7 @@ every branch, PR head, commit message, PR body, and review or issue comment.
 ## Client & animation rules
 
 - The board owns the desktop viewport. The players share one line at the top, the
-  tools sit in a rail on the left and the roll button is alone at the bottom center.
+  tools sit in a rail on the left and the roll button is alone under the board.
   A choice about a space opens beside the board, on the side opposite that space.
   Keep history, fairness proofs and help behind secondary controls, and show city
   details on inspection. [DESIGN.md](DESIGN.md) describes the visual system.

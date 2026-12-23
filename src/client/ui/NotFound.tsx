@@ -155,9 +155,10 @@ export default function NotFound() {
         <div>
           <h1>{heading}</h1>
           <p>
+            {t("Cette page n’existe pas.", "This page doesn’t exist.")} <br />
             {t(
-              "Cette page n’existe pas. Le plateau vous attend à l’accueil.",
-              "This page doesn't exist. The board is waiting for you at home.",
+              "Le plateau vous attend à l’accueil.",
+              "The board is waiting for you at home.",
             )}
           </p>
           <a className="button primary" href="/">

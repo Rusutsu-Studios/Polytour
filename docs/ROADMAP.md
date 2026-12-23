@@ -92,7 +92,7 @@ results and the distinction between live gameplay and presentation fixtures.
 - [ ] Handlers for every event in [PROTOCOL.md](PROTOCOL.md) (placeholder-quality where needed)
 - [x] Keyframed dice
 - [x] Initial HUD, money, decision and countdown implementation (before the PC layout replacement)
-- [x] PC match composition: viewport-filling board, four compact corner HUDs,
+- [x] PC match composition: viewport-filling board, the players on one line above it,
       contextual decisions and closed-by-default journal/proof/help/inspection tools
 - [x] Verify mouse/keyboard UI, overlay dismissal, reduced-animation toggle and whole-board
       visibility at 1280×720, 1440×900 and 1920×1080

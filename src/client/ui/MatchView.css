@@ -60,17 +60,11 @@
   translate: -50% 0;
   zoom: var(--ui-zoom);
 }
-/* It stays under the board: with a sheet open, both move by the same amount. */
-@media (min-width: 901px) {
-  .contextual-action:not(:has(.corner-sheet, .spectator-note)) {
-    transition: translate var(--slow) cubic-bezier(0.165, 0.84, 0.44, 1);
-  }
-  .contextual-action[data-beside="left"] {
-    translate: calc(-50% + 233px) 0;
-  }
-  .contextual-action[data-beside="right"] {
-    translate: calc(-50% - 171px) 0;
-  }
+/* The roll button, the wait for the dice and whose turn it is stay under the
+   board: when it steps aside for a sheet, they move with it. */
+.contextual-action > :is(.decision-compact, .turn-note) {
+  transform: translateX(calc(var(--board-shift, 0px) / var(--ui-zoom)));
+  transition: transform var(--slow) cubic-bezier(0.165, 0.84, 0.44, 1);
 }
 /* An answer given on the board keeps to the corner opposite the pawn. */
 .contextual-action.contextual-action:has(.corner-sheet) {
@@ -123,6 +117,7 @@
   }
   .contextual-action:has(.spectator-note) .turn-note {
     margin-inline: 0;
+    transform: none;
   }
 }
 .roll-button {

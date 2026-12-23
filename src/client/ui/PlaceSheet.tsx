@@ -6,6 +6,7 @@ import { translate as t } from "../i18n.js";
 import { tileColor } from "./board-display.js";
 import type { rentEffects } from "./decision-copy.js";
 import Icon from "./Icon.js";
+import type { Frame } from "./iso-kit.js";
 import PlaceScene, { type Place } from "./PlaceScene.js";
 import { type SheetSide, sheetSide } from "./sheet-dock.js";
 import "./PlaceSheet.css";
@@ -32,7 +33,8 @@ export function PlacePicture({
   tile,
   level,
   color,
-  close,
+  flag = color !== undefined,
+  frame,
   className,
   children,
 }: {
@@ -41,7 +43,10 @@ export function PlacePicture({
   level?: BuildLevel;
   /** The owner's colour; without one the space is free. */
   color?: string;
-  close?: boolean;
+  /** `null` while the place is still being bought: its flag comes last. */
+  flag?: boolean | null;
+  /** For a picture with more than the place in it. */
+  frame?: Frame;
   className?: string;
   /** What stands in front of the place, in the units of its picture. */
   children?: ReactNode;
@@ -56,8 +61,8 @@ export function PlacePicture({
       place={place}
       region={tileColor(tile, state.config)}
       owner={color}
-      flag={color !== undefined}
-      close={close}
+      flag={flag}
+      frame={frame}
       className={className}
     >
       {children}
@@ -151,14 +156,5 @@ export function WaitingLabel({ offline }: { offline: boolean }) {
         ? t("Reconnexion…", "Reconnecting…")
         : t("Veuillez patienter…", "Please wait…")}
     </>
-  );
-}
-
-/** One answer among several: a radio row that reads as a line of a table. */
-export function RowMark({ locked }: { locked: boolean }): ReactNode {
-  return (
-    <span className="place-row-mark" aria-hidden="true">
-      {locked && <Icon name="lock" size={18} />}
-    </span>
   );
 }

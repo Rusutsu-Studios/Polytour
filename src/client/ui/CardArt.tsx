@@ -11,6 +11,9 @@ import {
   Cup,
   Die,
   Drum,
+  type Frame,
+  framed,
+  Ground,
   House,
   OnGround,
   OnWall,
@@ -23,6 +26,8 @@ import {
   Town,
   Tree,
   tint,
+  WALL,
+  WALL_SHADE,
   Waves,
 } from "./iso-kit.js";
 import { PawnFigure } from "./PawnPortrait.js";
@@ -48,30 +53,32 @@ type Picture = {
   tint: string;
   /** The ground, off every edge; a pale town stands on it by default. */
   ground?: string;
-  /** Places the subject; the town follows it. */
-  y?: number;
+  /** What the picture always shows, with its pawn and without. */
+  frame: Frame;
+  stamp?: Frame;
   subject: ReactNode;
   /** The player who drew the card, in the picture. */
   pawn?: Figure;
   pawnBehind?: boolean;
 };
 
-/** A paved square in the town, for what has no lot of its own. */
+/** A paved square in the town, for what has no lot of its own. In a stamp its
+    corners may leave the picture; what stands on it does not. */
 function Square({ children }: { children: ReactNode }) {
   return (
     <>
-      <Box
-        x={-2.3}
-        y={-2.3}
-        w={4.6}
-        d={4.6}
-        h={3}
-        faces={[tint(20), tint(38), tint(52)]}
-      />
-      <g transform="translate(0 -3)">
-        <Slab x={-2.1} y={-2.1} w={4.2} d={4.2} fill="#fff" />
-        {children}
+      <g data-scenery="">
+        <Box
+          x={-2.3}
+          y={-2.3}
+          w={4.6}
+          d={4.6}
+          h={3}
+          faces={[tint(20), tint(38), tint(52)]}
+        />
+        <Slab x={-2.1} y={-2.1} w={4.2} d={4.2} z={3} fill="#fff" />
       </g>
+      <g transform="translate(0 -3)">{children}</g>
     </>
   );
 }
@@ -120,7 +127,7 @@ function Ticket() {
       </OnGround>
       <g transform="matrix(1 .42 0 1 0 -38) rotate(-4)">
         <path
-          d="M-84-34H84V-9a11 11 0 0 0 0 22v25H-84V13a11 11 0 0 0 0-22Z"
+          d="M-84-34H84v72H-84V13a11 11 0 0 0 0-22Z"
           fill={tint(70)}
           transform="translate(-4 5)"
         />
@@ -155,6 +162,18 @@ function Ticket() {
   );
 }
 
+function Roadside() {
+  return (
+    <g data-scenery="">
+      <Tree x={-3.6} y={-3.2} />
+      <Tree x={3.4} y={-2.8} s={0.9} />
+      <Tree x={-0.8} y={3.4} s={0.9} />
+      <Tree x={-7.6} y={-2.9} s={0.9} />
+      <Tree x={7.2} y={3.1} />
+    </g>
+  );
+}
+
 /** A painted arrow along the road; `back` turns it around. */
 function RoadArrow({ back = false }: { back?: boolean }) {
   return (
@@ -171,7 +190,15 @@ function RoadArrow({ back = false }: { back?: boolean }) {
 function Boat({ children }: { children: ReactNode }) {
   return (
     <>
-      <ellipse cx="6" cy="19" rx="92" ry="24" fill="#fff" opacity=".45" />
+      <ellipse
+        cx="6"
+        cy="19"
+        rx="92"
+        ry="24"
+        fill="#fff"
+        opacity=".45"
+        data-scenery=""
+      />
       <path
         d="M-86-22h150c14 0 24-3 30-9-2 26-18 50-34 50H-58C-74 19-84 0-86-22Z"
         fill="#fff"
@@ -194,8 +221,8 @@ const crack = "M-150 6-96-8l16 12 34-14 22 16 30-12 20 14 40-16 30 14 54-10";
 const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   "Grand Tour": () => ({
     tint: TRAVEL,
+    frame: [2, -33, 270, 216],
     ground: LAWN,
-    y: 0,
     subject: (
       <>
         <StartPlace />
@@ -207,25 +234,27 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   Stranded: () => ({
     tint: BAD,
+    frame: [0, -19, 244, 190],
     ground: SEA,
-    y: 4,
     subject: <Island />,
     pawn: { x: 6, y: 42, arms: "shrug", mood: "sorry" },
   }),
   "Jet Set": () => ({
     tint: TRAVEL,
+    frame: [13, -45, 244, 218],
     ground: LAWN,
-    y: 2,
     subject: <Airport />,
   }),
   "Stadium Call": () => ({
     tint: TRAVEL,
+    frame: [0, -1, 292, 178],
     ground: LAWN,
-    y: 8,
     subject: <Stadium />,
   }),
   Windfall: () => ({
     tint: GOOD,
+    frame: [0, -20, 250, 178],
+    stamp: [13, -24, 164, 156],
     subject: (
       <Square>
         <Bills x={-1.75} y={-1.7} pile={4} />
@@ -241,14 +270,13 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   "Parking Fine": () => ({
     tint: BAD,
-    y: 12,
+    frame: [12, -36, 262, 170],
+    stamp: [-8, -36, 222, 166],
     ground: "#efe1dc",
     subject: (
       <>
         <Road half={1.7} />
-        <Tree x={-3.2} y={-3.3} s={0.9} />
-        <Tree x={3.2} y={-3.1} s={1.05} />
-        <Tree x={-1.2} y={3.5} s={0.9} />
+        <Roadside />
         <Car x={0.3} y={-0.2} s={1.55} color="#3f7fbf" />
         {/* The slip on the windscreen */}
         <g transform="translate(20 -26) rotate(-24)">
@@ -274,6 +302,8 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   Birthday: () => ({
     tint: GOOD,
+    frame: [5, -19, 256, 176],
+    stamp: [0, -26, 178, 158],
     subject: (
       <Square>
         <g transform="translate(0 6)">
@@ -284,10 +314,11 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
           <Drum cy={-34} r={34} h={22} top={ICING} side="#c97fae" />
           <Icing cy={-56} r={34} drops={6} />
           {[
-            [-18, -56, "#4a8fc4"],
-            [0, -49, "#e2574a"],
-            [18, -56, "#74b06a"],
-            [0, -64, "#8875cc"],
+            [-11, -65, "#8875cc"],
+            [12, -65, "#4a8fc4"],
+            [-23, -56, "#74b06a"],
+            [24, -56, "#f0a13a"],
+            [0, -50, "#e2574a"],
           ].map(([x, y, fill]) => (
             <g key={fill} transform={`translate(${x} ${y})`}>
               <path d="M0 0v-17" stroke={String(fill)} strokeWidth="4.5" />
@@ -301,13 +332,14 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   Audit: () => ({
     tint: BAD,
+    frame: [-3, -19, 268, 208],
     ground: "#efe1dc",
-    y: 13,
     subject: <TaxOffice />,
     pawn: { x: -104, y: 44, mood: "sorry" },
   }),
   "Guardian Angel": () => ({
     tint: KEPT,
+    frame: [0, -22, 232, 172],
     subject: (
       <>
         <CityLot level={0} flag={false} plain />
@@ -340,6 +372,8 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   Coupon: () => ({
     tint: KEPT,
+    frame: [0, -20, 246, 180],
+    stamp: [-8, -31, 204, 160],
     subject: (
       <Square>
         <Ticket />
@@ -348,6 +382,7 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   Earthquake: () => ({
     tint: BAD,
+    frame: [9, -9, 284, 172],
     subject: (
       <>
         <CityLot level={0} flag={false} plain />
@@ -375,8 +410,8 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   "Land Swap": () => ({
     tint: TRAVEL,
+    frame: [0, -7, 280, 176],
     ground: "#e4eef5",
-    y: 12,
     subject: (
       <>
         <g transform="translate(-62 0)">
@@ -400,21 +435,20 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   Detour: (roll) => ({
     tint: BAD,
+    frame: [-24, -12, 246, 168],
     ground: "#efe1dc",
-    y: 14,
     subject: (
       <>
         <Road half={1.9} />
         <RoadArrow back />
-        <Tree x={-3.6} y={-3.2} />
-        <Tree x={3.4} y={-2.8} s={0.9} />
-        <Tree x={-0.8} y={3.4} s={0.9} />
+        <Roadside />
         <Die x={1.9} y={0} value={roll} />
       </>
     ),
   }),
   Contractor: () => ({
     tint: GOOD,
+    frame: [0, -38, 232, 208],
     subject: (
       <>
         <CityLot level={1} flag={false} />
@@ -433,25 +467,27 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
             strokeWidth="4"
             strokeLinejoin="round"
           >
-            <path d="M-6-4v-82M6-4v-82M-6-4l12-12-12-12 12-12-12-12 12-12-12-12 12-10" />
-            <path d="M-92-86H38M-92-86 0-104 38-86" />
+            <path d="M-6-4v-94M6-4v-94M-6-4l12-12-12-12 12-12-12-12 12-12-12-12 12-12-12-10" />
+            <path d="M-98-98H38M-98-98 0-116 38-98" />
           </g>
-          <path d="M22-86h16v14H22Z" fill="#7c8890" />
-          <path d="M-74-86v30" stroke="#5b6872" strokeWidth="2.4" />
-          <path d="m-90-52 16-12 16 12v12h-32Z" fill="var(--owner)" />
+          <path d="M22-98h16v14H22Z" fill="#7c8890" />
+          <path d="M-78-98v18" stroke="#5b6872" strokeWidth="2.4" />
+          <path d="M-90-70h24v16h-24Z" fill={WALL} />
+          <path d="M-78-70h12v16h-12Z" fill={WALL_SHADE} />
+          <path d="m-95-68 17-14 17 14Z" fill="var(--owner)" />
         </g>
       </>
     ),
   }),
   "Rescue Boat": () => ({
     tint: GOOD,
+    frame: [32, -30, 314, 176],
     ground: SEA,
-    y: 26,
     subject: (
       <>
         <Waves d="M-168-52c9-5 14-5 23 0s14 5 23 0M-182 26c9-5 14-5 23 0s14 5 23 0M112 46c9-5 14-5 23 0s14 5 23 0M-40 58c9-5 14-5 23 0s14 5 23 0" />
         <g transform="translate(112 -42)">
-          <ellipse cy="6" rx="74" ry="28" fill="#a8dbe6" />
+          <ellipse cy="6" rx="74" ry="28" fill="#a8dbe6" data-scenery="" />
           <ellipse cy="4" rx="58" ry="21" fill={SAND} />
           <Palm x={0.4} y={0} s={1} />
           <Palm x={1.2} y={-0.6} s={0.75} />
@@ -487,19 +523,27 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   Escape: () => ({
     tint: KEPT,
+    frame: [-37, -26, 300, 190],
     ground: SEA,
-    y: 22,
     subject: (
       <>
         <Waves d="M-168 6c9-5 14-5 23 0s14 5 23 0M96 56c9-5 14-5 23 0s14 5 23 0M112-58c9-5 14-5 23 0s14 5 23 0M-60 66c9-5 14-5 23 0s14 5 23 0" />
         <g transform="translate(-112 -46)">
-          <ellipse cy="6" rx="78" ry="30" fill="#a8dbe6" />
+          <ellipse cy="6" rx="78" ry="30" fill="#a8dbe6" data-scenery="" />
           <ellipse cy="4" rx="62" ry="23" fill={SAND} />
           <Palm x={-0.2} y={0.2} s={1.15} />
           <Palm x={0.8} y={-0.7} s={0.85} />
         </g>
         <g transform="translate(18 16)">
-          <ellipse cx="4" cy="12" rx="86" ry="38" fill="#fff" opacity=".4" />
+          <ellipse
+            cx="4"
+            cy="12"
+            rx="86"
+            ry="38"
+            fill="#fff"
+            opacity=".4"
+            data-scenery=""
+          />
           {[-1.5, -0.9, -0.3, 0.3, 0.9].map((y) => (
             <Box
               key={y}
@@ -524,6 +568,8 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   Charity: () => ({
     tint: BAD,
+    frame: [0, -23, 246, 184],
+    stamp: [0, -30, 164, 164],
     subject: (
       <Square>
         <Shadow />
@@ -554,20 +600,18 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   Tailwind: (roll) => ({
     tint: TRAVEL,
+    frame: [-20, -19, 246, 170],
     ground: LAWN,
-    y: 14,
     subject: (
       <>
         <Road half={1.9} />
         <g transform="translate(74 37)">
           <RoadArrow />
         </g>
-        <Tree x={-3.6} y={-3.2} />
-        <Tree x={3.4} y={-2.8} s={0.9} />
-        <Tree x={-0.8} y={3.4} s={0.9} />
+        <Roadside />
         <Die x={-1.5} y={0} value={roll} />
         <path
-          d="M-150-34c22-8 38 6 60-2M-168-8c18-6 30 4 48-2M20-62c24-9 42 6 66-2"
+          d="M-126-44c20-8 34 6 54-2M-134-16c16-6 28 4 44-2M14-58c22-8 38 6 60-2"
           fill="none"
           stroke="#fff"
           strokeWidth="6"
@@ -578,6 +622,7 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   "Forced Sale": () => ({
     tint: BAD,
+    frame: [0, -9, 232, 170],
     subject: (
       <>
         <CityLot level={1} flag={false} />
@@ -599,6 +644,7 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   Shield: () => ({
     tint: KEPT,
+    frame: [0, -21, 232, 172],
     subject: (
       <>
         <CityLot level={3} flag={false} />
@@ -626,6 +672,7 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   Patron: () => ({
     tint: GOOD,
+    frame: [0, -27, 232, 184],
     subject: (
       <>
         <CityLot level={2} flag={false} />
@@ -640,6 +687,7 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   "Fan Trip": () => ({
     tint: BAD,
+    frame: [0, -28, 232, 186],
     subject: (
       <>
         <CityLot level={4} flag={false} />
@@ -669,6 +717,7 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   Gift: () => ({
     tint: BAD,
+    frame: [0, -22, 232, 174],
     subject: (
       <>
         <CityLot level={0} flag={false} plain />
@@ -722,6 +771,8 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   "Roll Again": () => ({
     tint: GOOD,
+    frame: [0, -16, 246, 172],
+    stamp: [-3, -21, 192, 154],
     subject: (
       <Square>
         <Die x={-0.85} y={0.75} value={5} />
@@ -743,6 +794,7 @@ const ART: Record<ChanceCard, (roll?: number) => Picture> = {
   }),
   "Power Cut": () => ({
     tint: BAD,
+    frame: [0, -25, 232, 190],
     subject: (
       <>
         <CityLot level={4} flag={false} />
@@ -799,7 +851,8 @@ export default function CardArt({
   const {
     tint: region,
     ground,
-    y = 22,
+    frame,
+    stamp = frame,
     subject,
     pawn,
     pawnBehind,
@@ -811,8 +864,7 @@ export default function CardArt({
   return (
     <svg
       className={className}
-      viewBox={wide ? "-196 -104 392 208" : "-112 -92 224 184"}
-      preserveAspectRatio="xMidYMid slice"
+      {...framed(wide ? frame : stamp)}
       style={
         {
           "--region": region,
@@ -823,19 +875,11 @@ export default function CardArt({
       aria-hidden="true"
       focusable="false"
     >
-      <rect
-        x="-400"
-        y="-400"
-        width="800"
-        height="800"
-        fill={ground ?? tint(wide ? 5 : 14)}
-      />
-      <g transform={`translate(0 ${y})`}>
-        {wide && !ground && <Town seed={card.length} />}
-        {pawnBehind && figure}
-        {subject}
-        {!pawnBehind && figure}
-      </g>
+      <Ground fill={ground ?? tint(wide ? 5 : 14)} />
+      {wide && !ground && <Town seed={card.length} />}
+      {pawnBehind && figure}
+      {subject}
+      {!pawnBehind && figure}
     </svg>
   );
 }

@@ -120,6 +120,8 @@ export type DockSituation = {
   covered: boolean;
   /** The next move belongs to someone on this screen. */
   playsHere: boolean;
+  /** That move is the roll: its button must stay where it first appears. */
+  rolls: boolean;
   /** The player set the decision aside to look at the board. */
   setAside: boolean;
   /** The sheet that closed was a tool or a space the player had opened. */
@@ -128,17 +130,18 @@ export type DockSituation = {
 
 /**
  * When the board may come back to the middle: at once when the player asked
- * for it or the turn has passed, never under something that moves, and
- * otherwise only after a calm moment.
+ * for it, the turn has passed or the dice are next, never under something that
+ * moves, and otherwise only after a calm moment.
  */
 export function dockRelease({
   moving,
   covered,
   playsHere,
+  rolls,
   setAside,
   openedByPlayer,
 }: DockSituation): "now" | "wait" | "after-calm" {
   if (openedByPlayer) return "now";
   if (moving || covered) return "wait";
-  return setAside || !playsHere ? "now" : "after-calm";
+  return setAside || rolls || !playsHere ? "now" : "after-calm";
 }

@@ -133,8 +133,22 @@ export function settledSale(state: PublicState): boolean {
       0
   );
 }
+/** Names one decision: a new one, even of the same kind, has another key. */
+export function decisionKey({ pending, activeSeat }: PublicState): string {
+  return `${pending?.kind ?? "roll"}:${pending?.seat ?? activeSeat}:${pending?.deadline ?? 0}:${pending && "tile" in pending ? pending.tile : ""}`;
+}
 export function actionKey(action: Action): string {
   return `${action.type}:${"level" in action ? action.level : "tile" in action ? action.tile : "card" in action ? action.card : ""}`;
+}
+/** What an answer costs now; null when it takes no money. */
+export function actionPrice(action: Action, state: PublicState): number | null {
+  const { pending } = state;
+  if (pending?.kind === "rent-card")
+    return rentCardPayment(
+      pending.amount,
+      action.type === "UseRentCard" ? action.card : null,
+    );
+  return actionCost(state, action) || null;
 }
 export function actionLabel(action: Action, state: PublicState): string {
   switch (action.type) {

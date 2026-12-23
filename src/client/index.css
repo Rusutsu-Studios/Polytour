@@ -6,28 +6,34 @@
 @import "./styles/controls.css";
 @import "./styles/surfaces.css";
 
-/* Interface zoom on large screens: steps keep the 1920x1080 proportions on
-   1440p and 4K screens at 100 %. Only DOM layers zoom, never the canvas. */
+/* Interface zoom: one size for every screen, so nothing shrinks between the
+   home page, the lobby and the match. Above 1920x1080 it grows with the window
+   and keeps those proportions. Only DOM layers zoom, never the canvas. */
 :root {
   --ui-zoom: 1;
 }
+@media (min-width: 1700px) and (min-height: 900px) {
+  :root {
+    --ui-zoom: 1.15;
+  }
+}
 @media (min-width: 2400px) and (min-height: 1350px) {
   :root {
-    --ui-zoom: 1.25;
+    --ui-zoom: 1.45;
   }
 }
 @media (min-width: 2560px) and (min-height: 1440px) {
   :root {
-    --ui-zoom: 1.333;
+    --ui-zoom: 1.533;
   }
 }
 @media (min-width: 3200px) and (min-height: 1800px) {
   :root {
-    --ui-zoom: 1.667;
+    --ui-zoom: 1.917;
   }
 }
 @media (min-width: 3840px) and (min-height: 2160px) {
   :root {
-    --ui-zoom: 2;
+    --ui-zoom: 2.3;
   }
 }

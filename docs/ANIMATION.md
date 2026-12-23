@@ -20,7 +20,7 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
 - **Camera:** fixed isometric framing with an orthographic camera for the PC
   board, aimed from the Start corner: Start sits at the front and play leaves it
   to the left, clockwise on screen. Default view keeps all corners visible
-  between the top tools and the bottom choice; any future action shot must
+  between the player line and the action under the board; any future action shot must
   return to that frame and preserve access to the current decision. Geometry
   lives in `client/scene/board-layout.ts` and its orientation is unit-tested.
 - **Player view:** Video sets local board zoom from 80% to 200% in 10% steps,
@@ -53,10 +53,10 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
 - **Post:** ACES/AgX tone mapping, *selective* bloom (coins, landmarks, UI glows only),
   light vignette, SMAA. Bloom and shadows are the first things to drop on low tiers.
 - **Player identity:** 4 colors chosen to be color-blind distinguishable, used on
-  pawns, roofs, ownership flags, rents and the player line. Color is the only player
-  marker: no per-player symbols or icons.
+  pawns, roofs, ownership flags, rents and the player line. Each pawn and portrait also
+  wears its own hat. No per-player symbols or icons.
 - **UI:** white sheets at the edges of the board, one player line with bold tabular
-  numerals and the roll button alone at the bottom center; [DESIGN.md](../DESIGN.md)
+  numerals and the roll button alone under the board; [DESIGN.md](../DESIGN.md)
   is the reference. Avoid permanent sidebars, oversized card grids and glass
   overlays that cover the board. Details open as dismissible sheets or dialogs.
   Money changes remain readable without growing the player line.
@@ -104,7 +104,8 @@ flowchart LR
   keep tile name, owner, price and rent beside the available actions.
 - **Forced sales** keep the board interactive. Eligible owned properties receive
   white faces, outlines and keyboard-accessible proceeds buttons projected onto
-  their lots. Other lot faces and edges are dimmed during the choice. These
+  their lots; on a row of neighbours the buttons take turns nearer and farther from the
+  road, so none covers another (`scene/sale-labels.ts`). Other lot faces and edges are dimmed during the choice. These
   temporary materials restore the ordinary board as soon as the sale ends.
   Clicking a lot or its quote selects it; the compact sheet in the bottom corner shows
   the debt, the chosen property's proceeds and the balance after settlement.
@@ -243,7 +244,22 @@ rent by how many resorts the owner holds. Every figure comes from the shared
 engine (`propertyRentAt`, `rentBoost`, `buyoutPrice`), never from UI arithmetic.
 The card describes only the clicked space;
 close it and select another space on the board to inspect that space.
-Escape, the close button or a click outside closes it.
+Escape, the close button or a click on the water closes it. Whatever is in sight beside
+it answers the first press: another space replaces it, a button does its work.
+
+Saying yes to a purchase, a building or a buyout plays in the picture of the sheet itself:
+the houses hop and land on their lot (360 ms, each 40 ms after the one before), a puff of
+dust spreads as they touch the ground, and the flag of the new owner is planted. CSS plays
+it (`payoff-*` in `ui/PlaceSheet.css`) from the moment of the press, while the server
+answers. It is no event of the Director: the intent has already left, no deadline and no
+later animation waits for it. When the sheet closes first, `ui/sheet-motion.ts` carries
+the animation on in the picture that fades, then lets it go. A refusal takes the flag back.
+Reduced motion shows the flag planted and nothing moves.
+
+The home page and the lobby show one board that stays mounted (`ui/ShellBoard.tsx`). When a
+room opens or is left, it slides and scales from its old place to the new one in 320 ms
+while the panel opens. Reduced motion puts it there at once. The match mounts its own
+board under the opening.
 
 The Director now has a separate DOM presenter alongside its scene animator.
 A drawn card is a moment: an isometric scene with the pawn of the player who
@@ -264,8 +280,8 @@ bot action. A `MoneyTransferred` event with reason `Tax` opens a matching
 six-second payment popup for every observer, naming the payer and exact amount.
 Its hold runs alongside the money animation and ends before the next event.
 A `PurchaseUnaffordable` event opens a four-second illustrated notice for every
-observer: the city with its buildings, the price on a sign, the buyer's pawn and, for a
-buyout, the owner's, above one sentence naming the player ("you" on their own screen),
+observer: the city with its buildings under the owner's roofs and flag, the price on a
+sign and the buyer's pawn beside it, above one sentence naming the player ("you" on their own screen),
 the city, its price and their cash. All three share one card
 (`ui/MomentCard.tsx`), on the stage or as a note: the reading time runs along the foot of the picture.
 Reduced motion keeps a static card and its instructions, without that line. The
@@ -307,7 +323,7 @@ The server decides the dice. The client must *show* those exact values.
 | Camera moves | GSAP | `power3.inOut` (or `expo.inOut` for big pushes) | 0.6–1.2 s |
 | Pawn hops | GSAP | custom hop ease; squash 0.85/1.15 on land | 0.28 s |
 | HUD money counters | Motion (`animate()`) | `easeOut`, duration scales with log(amount) | 0.4–1.0 s |
-| UI panels | Motion | spring, `stiffness 400, damping 30` | - |
+| UI sheets and panels | CSS and `ui/sheet-motion.ts` | `cubic-bezier(0.2, 0.75, 0.2, 1)`; `ease-in` to leave | 0.14-0.32 s; 0.16 s to leave |
 
 Game-event budgets are at 1× and divide by the Director's per-event `playbackRate`
 only during automatic catch-up. UI transitions keep their normal durations.

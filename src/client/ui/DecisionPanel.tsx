@@ -17,10 +17,13 @@ import { cardName } from "./chance-display.js";
 import {
   actionKey,
   actionLabel,
+  actionPrice,
   cardTargetCopy,
   decisionCopy,
+  decisionKey,
 } from "./decision-copy.js";
 import { buildShortfall } from "./decision-shortfall.js";
+import { useAnswerFocus } from "./focus.js";
 import Icon from "./Icon.js";
 import PickSheet from "./PickSheet.js";
 import PlaceDecision from "./PlaceDecision.js";
@@ -50,6 +53,11 @@ export type DecisionPanelProps = {
   startHidden?: boolean;
   /** Where a decision sheet docks, so the board can step aside for it. */
   onDock: (dock: SheetDock | null) => void;
+  /** The decision the player has put aside to look around, by its key. */
+  setAside: string | null;
+  onSetAside: (key: string | null) => void;
+  /** The board beside the sheet of a place was pressed. */
+  onPressBeside: (x: number, y: number) => void;
 };
 
 /** What the local player has to answer now, or whose turn it is. */
@@ -68,6 +76,9 @@ export default function DecisionPanel({
   dockedSide,
   startHidden = false,
   onDock,
+  setAside,
+  onSetAside,
+  onPressBeside,
 }: DecisionPanelProps) {
   const { t } = useLocale();
   const { busy, viewState } = useDirector();
@@ -76,7 +87,6 @@ export default function DecisionPanel({
     decision: string;
     action: string;
   } | null>(null);
-  const [dismissed, setDismissed] = useState<string | null>(null);
   const resumeRef = useRef<HTMLButtonElement>(null);
   const obscuredRef = useRef(obscured);
   obscuredRef.current = obscured;
@@ -93,7 +103,7 @@ export default function DecisionPanel({
   const named = (text: string) =>
     playerName ? `${playerName} · ${text}` : text;
   const rngBusy = randomness !== null && randomness.status !== "resolved";
-  const decisionKey = `${pending?.kind ?? "roll"}:${decisionSeat}:${pending?.deadline ?? 0}:${pending && "tile" in pending ? pending.tile : ""}`;
+  const key = decisionKey(state);
   const actions = ownTurn ? legalActions(state, seat) : [];
   const decline = actions.find((action) => action.type === "Decline");
   // Not even the next level fits the budget: passing is the only choice left,
@@ -103,10 +113,11 @@ export default function DecisionPanel({
     ? decline
     : actions.find((action) => action.type !== "Decline");
   const selectedAction =
-    choice?.decision === decisionKey
+    choice?.decision === key
       ? (actions.find((action) => actionKey(action) === choice.action) ??
         fallback)
       : fallback;
+  const price = selectedAction ? actionPrice(selectedAction, state) : null;
   const unavailableReason = blocked
     ? t(
         "Attendez la fin de l’action ou la reconnexion au serveur.",
@@ -120,7 +131,7 @@ export default function DecisionPanel({
   const sheetPending =
     answering &&
     !obscured &&
-    dismissed !== decisionKey &&
+    setAside !== key &&
     (pending?.kind === "buy" ||
       pending?.kind === "build" ||
       pending?.kind === "buyout" ||
@@ -141,7 +152,7 @@ export default function DecisionPanel({
   // Linked decisions keep one side: the board is then already out of the way.
   const opposite = useSheetSide(
     pending && "tile" in pending ? pending.tile : (active?.position ?? 0),
-    decisionKey,
+    key,
   );
   const dock = sheetPending ? "sheet" : boardPending ? "corner" : null;
   const side = dockedSide ?? opposite;
@@ -230,19 +241,21 @@ export default function DecisionPanel({
     return () => clearInterval(timer);
   }, [state.pause?.kind]);
   const open = sheetPending !== null;
+  // A key press is enough to roll, or to start choosing on the board.
+  useAnswerFocus(answering && !open && !startHidden && !obscured ? key : null);
   useEffect(() => {
-    if (dismissed === decisionKey && !open && !obscuredRef.current)
+    if (setAside === key && !open && !obscuredRef.current)
       resumeRef.current?.focus();
-  }, [dismissed, decisionKey, open]);
+  }, [setAside, key, open]);
 
   if (sheetPending)
     return (
       <PlaceDecision
-        key={decisionKey}
+        key={key}
         state={state}
         pending={sheetPending}
         seat={seat}
-        decisionKey={decisionKey}
+        decisionKey={key}
         context={named(title)}
         description={description}
         shortfall={shortfall}
@@ -255,13 +268,14 @@ export default function DecisionPanel({
         unavailableReason={unavailableReason}
         obscured={obscuredRef}
         onChoose={(action) =>
-          setChoice({ decision: decisionKey, action: actionKey(action) })
+          setChoice({ decision: key, action: actionKey(action) })
         }
         onConfirm={() => {
           if (selectedAction && !blocked) act(selectedAction);
         }}
         onDecline={act}
-        onDismiss={() => setDismissed(decisionKey)}
+        onDismiss={() => onSetAside(key)}
+        onPressBeside={onPressBeside}
       />
     );
   if (boardPending?.kind === "sell")
@@ -294,9 +308,7 @@ export default function DecisionPanel({
                 `Il faut ${money(boardPending.fee)} pour voyager. Lancez les dés pour continuer.`,
                 `Travel costs ${money(boardPending.fee)}. Roll the dice to continue.`,
               )
-            : boardPending.kind === "card-target"
-              ? `${description} ${t("Cliquez-la sur le plateau.", "Click it on the board.")}`
-              : description
+            : description
         }
         choices={choices}
         picked={choices.find((action) => action.tile === picked)}
@@ -401,12 +413,22 @@ export default function DecisionPanel({
             <button
               ref={resumeRef}
               type="button"
-              className="button primary decision-resume"
-              onClick={() => setDismissed(null)}
+              className="button secondary decision-resume"
+              onClick={() => onSetAside(null)}
             >
               <span>
-                {title}
-                <small>{t("Reprendre le choix", "Resume decision")}</small>
+                {t("Reprendre le choix", "Resume decision")}
+                <small>
+                  {[
+                    "tile" in pending && pending.tile !== undefined
+                      ? tileName(pending.tile, state.config)
+                      : null,
+                    // Without a price, say what the choice is about.
+                    price === null ? title : money(price),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
               </span>
               <span
                 className="decision-dock-timer"

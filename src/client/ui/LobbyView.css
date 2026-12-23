@@ -2,14 +2,9 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: calc(
-      var(--panel-edge) -
-      2 *
-      var(--pad) *
-      var(--shell-zoom)
-    ) minmax(0, 1fr);
-  column-gap: calc(var(--pad) * var(--shell-zoom));
-  padding-left: calc(var(--pad) * var(--shell-zoom));
+  grid-template-columns: 100%;
+  width: var(--panel-edge);
+  padding-inline: calc(var(--pad) * var(--ui-zoom));
 }
 .room-lobby-main {
   z-index: 2;
@@ -18,14 +13,14 @@
   min-width: 0;
   min-height: 0;
   padding: 76px 0 52px;
-  zoom: var(--shell-zoom);
+  zoom: var(--ui-zoom);
+  /* The words wait for the panel to have opened wide enough for them. */
+  animation: lobby-appear var(--base) 130ms both;
 }
-.room-preview {
-  min-width: 0;
-  min-height: 0;
-}
-.room-preview > * {
-  height: 100%;
+@keyframes lobby-appear {
+  from {
+    opacity: 0;
+  }
 }
 
 .room-code-block {
@@ -90,11 +85,14 @@
   padding-block: 20px;
 }
 .lobby-people h1 {
-  font-size: var(--title);
+  font-size: 17px;
   line-height: 32px;
 }
 
-/* Four quiet places while the room answers. */
+/* Four quiet places while the room answers. A quick room never shows them. */
+.lobby-loading {
+  animation: lobby-appear var(--base) 350ms both;
+}
 .lobby-loading-seat {
   display: flex;
   align-items: center;
@@ -307,8 +305,5 @@
   }
   .lobby-start .welcome-play {
     width: 100%;
-  }
-  .room-preview {
-    display: none;
   }
 }

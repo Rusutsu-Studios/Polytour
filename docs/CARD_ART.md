@@ -14,8 +14,12 @@ No competitor artwork is shipped or used as a source. All geometry is original.
   right faces of a box are always the same two shades, so light comes from the upper
   left everywhere.
 - **Parts:** `Box`, `Slab`, `Poly`, `House`, `Tree`, `Palm`, `Parasol`, `Flag`,
-  `Coins`, `Bills`, `Die`, `Car`, `Cup`, `Drum`, `Road` and `Town` (the pale blocks
-  behind a wide scene). `OnGround` and `OnWall` lay a flat drawing on a surface.
+  `Coins`, `Bills`, `Die`, `Car`, `Cup`, `Drum`, `Road`, `Town` (the pale blocks behind a
+  wide scene) and `Dust` (unseen until a building lands on its lot). `OnGround` and `OnWall` lay a flat drawing on a surface.
+- **Frames:** a scene names the rectangle that must always be seen whole (`Frame`), and
+  the picture fits it in any box, wide or tall. What fills the rest and may run off an
+  edge (sea, road, pale town) is marked `data-scenery`. A test looks at every space and
+  every card and fails when anything else is cut.
 - **Colours:** walls are white with cool grey shades. `--region` tints the ground,
   `--owner` paints roofs and flags. Use a player's colour only for something that
   player owns, or for the pawn itself.
@@ -28,7 +32,7 @@ No competitor artwork is shipped or used as a source. All geometry is original.
 | --- | --- |
 | `PlaceScene` | A space on its sheet: a city at each building level, a beach, the corners, tax |
 | `CardArt` | One scene per Chance card; `wide` runs edge to edge in the moment, the default is the stamp of How to play |
-| `Notice` | The city somebody cannot afford, its price on a sign, the buyer and the owner |
+| `Notice` | The city somebody cannot afford under its owner's colour, the price on a sign and the buyer |
 | `MatchResults` | The podium, one step per rank, for any number of players |
 | `NotFound` | A road that ends at the edge of the board |
 
@@ -40,7 +44,7 @@ which it is before the words do. Every card also has a title and one short line.
 1. Start from the nearest existing scene and move its parts. Add a part to the kit
    only when a second scene can use it.
 2. Draw from back to front: SVG has no depth, so order decides what covers what.
-3. Check it at three sizes: 620 pixels wide in a moment, about 170 in the catalogue and
+3. Check it at three sizes: 620 pixels wide in a moment, about 125 in the catalogue and
    on a phone. Something that reads only at full size does not belong in the stamp.
 4. Keep room at the lower left of a wide scene for the portrait that stands on its edge.
 5. Mark the picture `aria-hidden`; the words beside it carry the information.

@@ -76,7 +76,7 @@ function MoneyCounter({
   return <>{fullMoney(display)}</>;
 }
 
-/** What the last payment changed, over the kept cards for a moment. */
+/** What the last payment changed, in place of the kept cards for a moment. */
 function CashChange({
   cash,
   game,

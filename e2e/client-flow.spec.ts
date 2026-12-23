@@ -1160,7 +1160,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   await expect(page.locator(".decision-panel")).toContainText("Lyon");
   await expect(page.locator(".construction-choice")).toHaveCount(5);
   await expect(
-    page.getByRole("button", { name: /^Terrain · 60 k/ }),
+    page.getByRole("radio", { name: /^Terrain · 60 k/ }),
   ).toContainText("Loyer 24 k");
   const popupBounds = await page
     .locator(".decision-popup")
@@ -1182,13 +1182,13 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   expect(popupBounds.bottom).toBeLessThan(720);
   expect(city.x).toBeGreaterThan(0);
   expect(city.x < popupBounds.x || city.x > popupBounds.right).toBe(true);
-  await page.getByRole("button", { name: /^3 maisons/ }).click();
+  await page.getByRole("radio", { name: /^3 maisons/ }).click();
   await expect(page.getByRole("button", { name: /^Acheter ·/ })).toContainText(
     "210 k",
   );
   await expect(page.locator(".ledger-balance")).toContainText("1,79 M");
   await expect(
-    page.locator(".construction-choice[aria-pressed='true']"),
+    page.locator(".construction-choice[aria-checked='true']"),
   ).toContainText("3 maisons");
   await page.keyboard.press("Escape");
   await expect(page.locator(".decision-popup")).toHaveCount(0);
@@ -1223,7 +1223,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   await expect(page.locator(".construction-choice")).toHaveCount(5);
   const lockedHotel = page
     .locator(".decision-actions")
-    .getByRole("button", { name: /^Hôtel/ });
+    .getByRole("radio", { name: /^Hôtel/ });
   await expect(lockedHotel).toBeDisabled();
   await expect(lockedHotel).toHaveAttribute("data-locked", "true");
   await expect(lockedHotel).toHaveAttribute(
@@ -1265,13 +1265,13 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
     });
   });
   await expect(
-    page.locator(".decision-actions").getByRole("button", { name: /^Hôtel/ }),
+    page.locator(".decision-actions").getByRole("radio", { name: /^Hôtel/ }),
   ).toBeEnabled();
   await expect(
     page.locator(".construction-choice[data-locked='true']"),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: /^Hôtel · 1,5 M/ }),
+    page.getByRole("radio", { name: /^Hôtel · 1,5 M/ }),
   ).toContainText("Loyer 1,12 M");
   const constructionOverflow = await page
     .locator(".construction-choice")
@@ -2155,7 +2155,7 @@ test("travel, rent protections and exchanges show the complete legal choice", as
   await expect(payment).toContainText("0");
   await expect(page.locator(".ledger-balance")).toContainText("1 k");
   await page
-    .getByRole("button", { name: "Bon de réduction", exact: true })
+    .getByRole("radio", { name: "Bon de réduction", exact: true })
     .click();
   await expect(payment).toContainText("51");
   await expect(page.locator(".ledger-balance")).toContainText("949");

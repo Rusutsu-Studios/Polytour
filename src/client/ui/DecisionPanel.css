@@ -41,12 +41,14 @@
   }
 }
 
-/* A decision set aside waits where the roll button is, in the same shape. */
-.decision-resume {
+/* A decision set aside waits where the roll button is. It is no answer yet, so
+   it is white with a line around it: only the roll and the answers are full. */
+.decision-resume.decision-resume {
   gap: 20px;
   min-width: 264px;
   min-height: 56px;
-  padding: 8px 12px 8px 26px;
+  padding: 7px 10px 7px 26px;
+  border: 2px solid var(--accent);
   border-radius: var(--r-full);
   box-shadow: var(--shadow-lift);
   font-size: var(--text-lg);
@@ -57,7 +59,8 @@
 }
 .decision-resume small {
   display: block;
-  font-size: var(--text-xs);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 .decision-dock-timer {
@@ -68,7 +71,7 @@
   padding: 0 12px;
   border-radius: var(--r-full);
   color: var(--ink);
-  background: var(--surface);
+  background: var(--surface-3);
   font-size: var(--text);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
@@ -122,7 +125,7 @@
 .corner-picture {
   display: grid;
   place-items: center;
-  height: 56px;
+  height: 58px;
   overflow: hidden;
   border-radius: 8px;
   color: var(--ink-2);
@@ -131,7 +134,7 @@
 .corner-choice {
   display: grid;
   min-width: 0;
-  gap: 2px;
+  gap: 5px;
 }
 .corner-choice > strong {
   overflow: hidden;
@@ -168,7 +171,7 @@
 .corner-footer {
   display: grid;
   flex: none;
-  gap: 4px;
+  gap: 8px;
   padding: 12px 18px;
   border-top: 1px solid var(--line);
 }

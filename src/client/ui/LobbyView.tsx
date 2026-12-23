@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { ECONOMY } from "../../shared/board/index.js";
 import type { RoomConfig } from "../../shared/protocol/index.js";
 import { translate as t } from "../i18n.js";
@@ -118,7 +117,6 @@ export default function LobbyView({
   copied,
   onCopy,
   onSettings,
-  board,
 }: {
   room: ReturnType<typeof useRoom>;
   /** Null while the streamer mode hides it. */
@@ -130,7 +128,6 @@ export default function LobbyView({
   copied: boolean;
   onCopy: () => void;
   onSettings: () => void;
-  board: ReactNode;
 }) {
   const { lobby } = room;
   const you = room.you?.seat ?? null;
@@ -291,7 +288,6 @@ export default function LobbyView({
           </div>
         )}
       </div>
-      <div className="room-preview water">{board}</div>
     </section>
   );
 }

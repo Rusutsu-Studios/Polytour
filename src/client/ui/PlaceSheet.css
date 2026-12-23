@@ -42,6 +42,104 @@
   width: 100%;
   height: 100%;
 }
+/* Several houses land one after the other. */
+.lot-building + .lot-building {
+  --turn: 40ms;
+}
+.lot-building + .lot-building + .lot-building {
+  --turn: 80ms;
+}
+/* Said yes: the building lands on its lot, then the flag is planted. It plays
+   at once, while the server answers; a sheet that closes meanwhile lets it
+   finish (sheet-motion.ts knows these animations by their name). */
+.place-sheet[data-taken="true"] {
+  .lot-building {
+    animation: payoff-land 360ms var(--turn, 0ms) both;
+  }
+  .lot-building .lot-shadow {
+    animation: payoff-shadow 360ms var(--turn, 0ms) both;
+  }
+  /* On your own city the flag already flies. */
+  &:not([data-kind="build"]) .lot-flag {
+    animation: payoff-plant 300ms 110ms both;
+  }
+  .lot-dust {
+    animation: payoff-dust 260ms 230ms forwards;
+  }
+}
+@keyframes payoff-land {
+  from {
+    translate: 0 0;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  28% {
+    translate: 0 -26px;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  58% {
+    translate: 0 0;
+    animation-timing-function: ease-out;
+  }
+  78% {
+    translate: 0 -5px;
+    animation-timing-function: ease-in;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+/* The shadow stays on the ground under the building in the air. */
+@keyframes payoff-shadow {
+  from {
+    translate: 0 0;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1);
+  }
+  28% {
+    translate: 0 26px;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  58% {
+    translate: 0 0;
+    animation-timing-function: ease-out;
+  }
+  78% {
+    translate: 0 5px;
+    animation-timing-function: ease-in;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes payoff-plant {
+  from {
+    opacity: 0;
+    rotate: -16deg;
+    translate: -4px -44px;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+  }
+  20% {
+    opacity: 1;
+  }
+  55% {
+    rotate: 5deg;
+    translate: 0 0;
+    animation-timing-function: ease-out;
+  }
+  to {
+    rotate: 0deg;
+    translate: 0 0;
+  }
+}
+@keyframes payoff-dust {
+  from {
+    opacity: 0.95;
+    scale: 0.55;
+  }
+  to {
+    opacity: 0;
+    scale: 1.2;
+  }
+}
 .place-controls {
   position: absolute;
   top: 12px;
@@ -208,8 +306,13 @@
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   column-gap: 12px;
   margin: 14px -12px -8px;
-  padding: 0;
-  border: 0;
+}
+/* Nothing to read first: the answers follow the name of the place. */
+.decision-actions:first-child > .place-rows {
+  margin-top: 0;
+}
+.place-body:has(> .decision-actions:only-child:empty) {
+  padding: 6px 0 0;
 }
 .place-rows::before {
   grid-column: 1 / -1;
@@ -238,14 +341,14 @@
   width: 20px;
   height: 20px;
 }
-.place-row[aria-pressed] > .place-row-mark {
+.place-row[data-locked="false"] > .place-row-mark {
   border: 2px solid var(--line-strong);
   border-radius: 50%;
   transition:
     border-color var(--fast),
     box-shadow var(--fast);
 }
-.place-row[aria-pressed="true"] > .place-row-mark {
+.place-row[aria-checked="true"] > .place-row-mark {
   border-color: var(--accent);
   box-shadow:
     inset 0 0 0 3px var(--surface),
@@ -293,7 +396,7 @@
     background: var(--surface-3);
   }
 }
-.place-row[aria-pressed="true"][aria-pressed="true"]:not(:active) {
+.place-row[aria-checked="true"][aria-checked="true"]:not(:active) {
   background: var(--accent-tint);
 }
 .place-row:focus-visible {
@@ -332,7 +435,7 @@
   flex: 1;
 }
 @media (forced-colors: active) {
-  .place-row[aria-pressed="true"] > .place-row-mark {
+  .place-row[aria-checked="true"] > .place-row-mark {
     border-color: Highlight;
     background: Highlight;
     forced-color-adjust: none;
@@ -350,7 +453,7 @@
   .place-body {
     padding-block: 11px 13px;
   }
-  .place-rows {
+  .decision-actions:not(:first-child) > .place-rows {
     margin-top: 11px;
   }
   .place-row {

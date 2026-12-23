@@ -9,6 +9,8 @@ import "./Notice.css";
 
 type Unaffordable = Extract<GameEvent, { type: "PurchaseUnaffordable" }>;
 
+const signWidth = (price: string) => 30 + price.length * 13;
+
 /** The price, painted on a board on the pavement in front of the lot. */
 function PriceSign({
   price,
@@ -21,7 +23,7 @@ function PriceSign({
   y: number;
   scale?: number;
 }) {
-  const width = 30 + price.length * 13;
+  const width = signWidth(price);
   return (
     <g transform={`translate(${x} ${y}) scale(${scale})`}>
       <ellipse cx="9" rx="34" ry="7" fill="rgb(21 25 30 / 12%)" />
@@ -113,28 +115,22 @@ export default function PurchaseNotice({
           state={state}
           tile={event.tile}
           color={owner === null ? undefined : PLAYER_COLORS[owner]}
-          close={!staged}
+          // The sign and the payer stand on the pavement in front of the
+          // place: beside each other in a moment, under it in a narrow note.
+          frame={staged ? [-2, 0, 306, 206] : [0, 14, 226, 244]}
         >
-          {owner !== null && buyout && (
-            <PawnFigure
-              seat={owner}
-              x={staged ? -148 : -52}
-              y={staged ? 56 : 22}
-              scale={staged ? 0.52 : 0.36}
-            />
-          )}
           <PriceSign
             price={price}
             // In a note, a long price still starts inside the picture.
-            x={staged ? -64 : Math.max(-32, price.length * 5.3 - 60)}
-            y={staged ? 64 : 80}
-            scale={staged ? 1 : 0.82}
+            x={staged ? -88 : Math.max(-44, signWidth(price) * 0.6 - 105)}
+            y={staged ? 92 : 124}
+            scale={staged ? 1 : 1.2}
           />
           <PawnFigure
             seat={event.seat}
-            x={staged ? 56 : 44}
-            y={74}
-            scale={staged ? 0.6 : 0.46}
+            x={staged ? 96 : 68}
+            y={staged ? 92 : 122}
+            scale={staged ? 0.56 : 0.66}
             arms="shrug"
             mood="sorry"
           />

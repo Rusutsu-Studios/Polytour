@@ -29,9 +29,9 @@ import {
 const WINDOWS: BoardWindow[] = [
   { width: 1280, height: 720, ui: 1 },
   { width: 1440, height: 900, ui: 1 },
-  { width: 1920, height: 1080, ui: 1 },
-  { width: 2560, height: 1440, ui: 1.333 },
-  { width: 3840, height: 2160, ui: 2 },
+  { width: 1920, height: 1080, ui: 1.15 },
+  { width: 2560, height: 1440, ui: 1.533 },
+  { width: 3840, height: 2160, ui: 2.3 },
 ];
 const SIDES: SheetSide[] = ["left", "right"];
 
@@ -232,6 +232,7 @@ describe("the board coming back", () => {
     moving: false,
     covered: false,
     playsHere: true,
+    rolls: false,
     setAside: false,
     openedByPlayer: false,
   };
@@ -245,6 +246,9 @@ describe("the board coming back", () => {
   });
   it("is immediate once the turn has passed or the player asks for it", () => {
     expect(dockRelease({ ...calm, playsHere: false })).toBe("now");
+    // The roll button never slides away from the pointer after it appears.
+    expect(dockRelease({ ...calm, rolls: true })).toBe("now");
+    expect(dockRelease({ ...calm, rolls: true, moving: true })).toBe("wait");
     expect(dockRelease({ ...calm, setAside: true })).toBe("now");
     expect(dockRelease({ ...calm, openedByPlayer: true, moving: true })).toBe(
       "now",

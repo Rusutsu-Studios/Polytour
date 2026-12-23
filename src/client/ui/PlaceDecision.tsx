@@ -1,4 +1,10 @@
-import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { getBoard, ruleEconomy } from "../../shared/board/index.js";
 import type { BuildLevel } from "../../shared/board/types.js";
@@ -18,6 +24,7 @@ import { useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import { levelName, money, PLAYER_COLORS, tileName } from "./board-display.js";
 import CardArt from "./CardArt.js";
+import { ChoiceRow, ChoiceRows, stepChoice } from "./ChoiceRows.js";
 import { cardName } from "./chance-display.js";
 import {
   actionKey,
@@ -34,10 +41,10 @@ import {
   Figures,
   PlacePicture,
   RentEffects,
-  RowMark,
   typeset,
   WaitingLabel,
 } from "./PlaceSheet.js";
+import { usePressBeside } from "./press-beside.js";
 import type { SheetSide } from "./sheet-dock.js";
 import { useSheetMotion } from "./sheet-motion.js";
 
@@ -69,6 +76,7 @@ export default function PlaceDecision({
   onConfirm,
   onDecline,
   onDismiss,
+  onPressBeside,
 }: {
   state: PublicState;
   pending: PlacePending;
@@ -92,8 +100,17 @@ export default function PlaceDecision({
   onConfirm: () => void;
   onDecline: (action: Action) => void;
   onDismiss: () => void;
+  /** The board beside the sheet was pressed at this point of the window. */
+  onPressBeside: (x: number, y: number) => void;
 }) {
   const { t } = useLocale();
+  const beside = usePressBeside(onPressBeside);
+  // The city is yours in the picture as soon as you say so: the flag is
+  // planted while the server answers. It would take it back on a refusal.
+  const [taken, setTaken] = useState(false);
+  useEffect(() => {
+    if (!blocked) setTaken(false);
+  }, [blocked]);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   useSheetMotion(dialogRef, side);
@@ -138,6 +155,7 @@ export default function PlaceDecision({
 
   // Prices and rents stand in the rows and on the button. What is left to say
   // is what the choice changes: the purse, and what a rival would have to pay.
+  const takes = construction || pending.kind === "buyout";
   const remaining: Figure = {
     label: t("Argent restant", "Cash remaining"),
     value: money(cash - cost),
@@ -196,12 +214,16 @@ export default function PlaceDecision({
       data-decision={decisionKey}
       data-own="true"
       data-busy={blocked}
+      data-taken={taken && takes}
       aria-labelledby="decision-heading"
       aria-describedby={description ? "decision-description" : undefined}
       aria-busy={blocked}
       onKeyDown={(event) => {
         if (event.key === "Escape") event.stopPropagation();
+        // The title holds the focus when the sheet opens.
+        if (event.target === headingRef.current) stepChoice(event);
       }}
+      {...beside}
       onCancel={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -216,8 +238,13 @@ export default function PlaceDecision({
           color={
             island
               ? undefined
-              : PLAYER_COLORS[construction ? seat : (owner?.seat ?? seat)]
+              : PLAYER_COLORS[
+                  construction || (taken && takes)
+                    ? seat
+                    : (owner?.seat ?? seat)
+                ]
           }
+          flag={pending.kind === "buy" && !taken ? null : !island}
           className={island ? "decision-island-art" : "city-art"}
         />
       </div>
@@ -334,7 +361,10 @@ export default function PlaceDecision({
           disabled={blocked || !selectedAction}
           // While the server answers, its own label already says so.
           disabledReason={blocked && !offline ? undefined : unavailableReason}
-          onClick={onConfirm}
+          onClick={() => {
+            setTaken(!offline);
+            onConfirm();
+          }}
         >
           {blocked ? (
             <WaitingLabel offline={offline} />
@@ -442,9 +472,8 @@ function BuildingRows({
     return { hint: t("Pas encore disponible", "Not available yet") };
   };
   return (
-    <fieldset
-      className="place-rows"
-      aria-label={t("Choisir une construction", "Choose a building level")}
+    <ChoiceRows
+      label={t("Choisir une construction", "Choose a building level")}
     >
       {steps.map(({ action, legal }) => {
         const rent = money(
@@ -452,17 +481,15 @@ function BuildingRows({
         );
         const { hint, note } = legal ? { hint: "" } : lock(action.level);
         return (
-          <ActionButton
-            type="button"
-            className="place-row construction-choice"
+          <ChoiceRow
+            className="construction-choice"
             key={actionKey(action)}
-            data-locked={!legal}
+            locked={!legal}
             data-short={!legal && !note}
-            aria-pressed={
-              legal
-                ? selectedAction !== undefined &&
-                  actionKey(selectedAction) === actionKey(action)
-                : undefined
+            checked={
+              legal &&
+              selectedAction !== undefined &&
+              actionKey(selectedAction) === actionKey(action)
             }
             aria-label={
               legal
@@ -476,7 +503,6 @@ function BuildingRows({
             disabledReason={legal ? unavailableReason : hint}
             onClick={() => onChoose(action)}
           >
-            <RowMark locked={!legal} />
             <span className="place-row-name">{levelName(action.level)}</span>
             <span className="place-row-rent">
               {t("Loyer", "Rent")} {rent}
@@ -485,10 +511,10 @@ function BuildingRows({
               {money(actionCost(state, action))}
             </strong>
             {note && <small className="place-row-note">{note}</small>}
-          </ActionButton>
+          </ChoiceRow>
         );
       })}
-    </fieldset>
+    </ChoiceRows>
   );
 }
 
@@ -526,9 +552,9 @@ function IslandRows({
           "Escape cards are not part of this room’s rules.",
         );
   return (
-    <fieldset
-      className="place-rows decision-other-choices"
-      aria-label={t(
+    <ChoiceRows
+      className="decision-other-choices"
+      label={t(
         "Choisir comment quitter l’île",
         "Choose how to leave the Island",
       )}
@@ -537,16 +563,12 @@ function IslandRows({
         const legal = actions.find((choice) => choice.type === action.type);
         const fee = action.type === "PayIsland" && actionCost(state, action);
         return (
-          <ActionButton
-            type="button"
-            className="place-row"
+          <ChoiceRow
             key={action.type}
-            data-locked={!legal}
+            locked={!legal}
             data-short={!legal && action.type === "PayIsland"}
             aria-label={actionLabel(action, state)}
-            aria-pressed={
-              legal ? selectedAction?.type === action.type : undefined
-            }
+            checked={Boolean(legal) && selectedAction?.type === action.type}
             disabled={blocked || !legal}
             disabledReason={
               blocked
@@ -557,7 +579,6 @@ function IslandRows({
             }
             onClick={() => legal && onChoose(legal)}
           >
-            <RowMark locked={!legal} />
             <span className="place-row-name">
               {action.type === "PayIsland"
                 ? t("Payer la traversée", "Pay the fare")
@@ -566,14 +587,14 @@ function IslandRows({
             {fee !== false && (
               <strong className="place-row-price">{money(fee)}</strong>
             )}
-          </ActionButton>
+          </ChoiceRow>
         );
       })}
-    </fieldset>
+    </ChoiceRows>
   );
 }
 
-/** Protection cards side by side with what each leaves to pay. */
+/** Protection cards, each with what it takes off the rent. */
 function CardRows({
   amount,
   actions,
@@ -581,21 +602,20 @@ function CardRows({
   blocked,
   unavailableReason,
   onChoose,
-}: RowsProps & { amount: number }): ReactNode {
+}: RowsProps & { amount: number }) {
   const { t } = useLocale();
   return (
-    <fieldset
-      className="place-rows decision-other-choices"
-      aria-label={t("Choisir une action", "Choose an action")}
+    <ChoiceRows
+      className="decision-other-choices"
+      label={t("Choisir une carte", "Choose a card")}
     >
       {actions.map((action) =>
         action.type === "UseRentCard" ? (
-          <ActionButton
-            type="button"
-            className="place-row place-row--card"
+          <ChoiceRow
+            className="place-row--card"
             key={action.card}
             aria-label={cardName(action.card)}
-            aria-pressed={
+            checked={
               selectedAction !== undefined &&
               actionKey(selectedAction) === actionKey(action)
             }
@@ -603,15 +623,14 @@ function CardRows({
             disabledReason={unavailableReason}
             onClick={() => onChoose(action)}
           >
-            <RowMark locked={false} />
             <CardArt card={action.card} className="place-row-card" />
             <span className="place-row-name">{cardName(action.card)}</span>
             <strong className="place-row-price">
-              {money(rentCardPayment(amount, action.card))}
+              - {money(amount - rentCardPayment(amount, action.card))}
             </strong>
-          </ActionButton>
+          </ChoiceRow>
         ) : null,
       )}
-    </fieldset>
+    </ChoiceRows>
   );
 }

@@ -1,28 +1,13 @@
-import type { ReactNode } from "react";
 import type { RoomConfig } from "../../shared/protocol/index.js";
 import { translate as t } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
+import { type EntryError, EntryMessage } from "./EntryMessage.js";
 import Icon from "./Icon.js";
 import InvitationEntry from "./InvitationEntry.js";
 import { QuickSettings } from "./RoomSettings.js";
 import "./HomeView.css";
 
-/** Which field the message talks about; `null` when the server answered it. */
-export type EntryError = {
-  field: "name" | "code" | null;
-  message: string;
-} | null;
-
-function EntryMessage({ error, id }: { error: EntryError; id: string }) {
-  if (!error) return null;
-  return (
-    <p id={id} className="error-message" role="alert">
-      {error.message}
-    </p>
-  );
-}
-
-/** Open a room, or join one, beside the live board. */
+/** Open a room, or join one. The live board stands beside it. */
 export default function HomeView({
   name,
   onName,
@@ -36,7 +21,6 @@ export default function HomeView({
   invitation,
   onPlay,
   onJoin,
-  board,
 }: {
   name: string;
   onName: (name: string) => void;
@@ -51,10 +35,9 @@ export default function HomeView({
   invitation: { invalid: boolean } | null;
   onPlay: () => void;
   onJoin: () => void;
-  board: ReactNode;
 }) {
-  const at = (field: NonNullable<EntryError>["field"]) =>
-    error?.field === field ? error : null;
+  const at = (place: NonNullable<EntryError>["about"]) =>
+    error?.about === place ? error : null;
   return (
     <section className={`welcome-grid${invitation ? " invitation-entry" : ""}`}>
       {invitation ? (
@@ -63,7 +46,7 @@ export default function HomeView({
           onName={onName}
           onJoin={onJoin}
           loading={loading}
-          error={error?.message ?? null}
+          error={error}
           invalid={invitation.invalid}
         />
       ) : (
@@ -116,7 +99,7 @@ export default function HomeView({
                 ? t("Préparation du salon…", "Preparing the lobby…")
                 : t("Jouer", "Play")}
             </ActionButton>
-            <EntryMessage error={at(null)} id="entry-error" />
+            <EntryMessage error={at("play")} id="play-error" />
           </div>
           <div className="join-form field">
             <label htmlFor="room-code">
@@ -152,12 +135,10 @@ export default function HomeView({
               </ActionButton>
             </div>
             <EntryMessage error={at("code")} id="code-error" />
+            <EntryMessage error={at("join")} id="join-error" />
           </div>
         </div>
       )}
-      <div className="welcome-world water">
-        <div className="welcome-board-preview">{board}</div>
-      </div>
     </section>
   );
 }

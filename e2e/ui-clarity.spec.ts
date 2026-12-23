@@ -178,6 +178,15 @@ async function decisionRoom(
         }),
       );
     },
+    /** The dice are being drawn: the client waits for them. */
+    draw() {
+      socket?.send(
+        JSON.stringify({
+          type: "randomness",
+          status: "waiting",
+        } satisfies ServerMessage),
+      );
+    },
     send(events: GameEvent[]) {
       if (!socket) throw new Error("Expected fixture socket");
       const fromSeq = seq + 1;
@@ -313,7 +322,7 @@ for (const size of [
     await expect(dialog.locator("#decision-description")).toContainText(
       "3 lancers ratés supplémentaires",
     );
-    const escapeButton = dialog.getByRole("button", {
+    const escapeButton = dialog.getByRole("radio", {
       name: "Utiliser la carte d’évasion",
       exact: true,
     });
@@ -324,10 +333,14 @@ for (const size of [
     );
     await page.mouse.move(0, 0);
     await dialog.getByRole("heading").focus();
+    // One Tab for the fold button, one for the answers; arrows go through them.
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
+    await expect(
+      dialog.getByRole("radio", { name: "Lancer les dés" }),
+    ).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
     await expect(escapeButton).toBeFocused();
     await expect(page.getByRole("tooltip")).toContainText(
       "Obtenez-la sur une case Surprise",
@@ -381,9 +394,9 @@ for (const scenario of [
     const dialog = page.locator('.decision-popup[data-kind="island"][open]');
     const description = dialog.locator("#decision-description");
     const choices = dialog.locator(".decision-other-choices");
-    await expect(choices.getByRole("button")).toHaveCount(3);
+    await expect(choices.getByRole("radio")).toHaveCount(3);
     await expect(
-      choices.getByRole("button", {
+      choices.getByRole("radio", {
         name:
           scenario.locale === "en"
             ? "Use the escape card"
@@ -444,14 +457,14 @@ test("a drawn escape card explains its use and becomes available on the Island",
   const dialog = page.locator('.decision-popup[data-kind="island"][open]');
   await expect(dialog.getByRole("heading")).toHaveText("Leave the Island");
   const escapeButton = dialog
-    .getByRole("group", { name: "Choose how to leave the Island" })
-    .getByRole("button", {
+    .getByRole("radiogroup", { name: "Choose how to leave the Island" })
+    .getByRole("radio", {
       name: "Use the escape card",
       exact: true,
     });
   await expect(escapeButton).toBeEnabled();
   await escapeButton.click();
-  await expect(escapeButton).toHaveAttribute("aria-pressed", "true");
+  await expect(escapeButton).toBeChecked();
   const confirm = dialog.locator(".decision-confirm");
   await expect(confirm).toHaveText("Use the escape card");
   await confirm.click();
@@ -510,7 +523,7 @@ for (const size of [
     });
     expect(room.intents).toEqual([]);
     await dock.press("Enter");
-    await expect(twoHouses).toHaveAttribute("aria-pressed", "true");
+    await expect(twoHouses).toBeChecked();
     await expect(page.locator("#decision-heading")).toBeFocused();
     await page.keyboard.press("Escape");
     await clickBoardSpace(page, 1);
@@ -644,7 +657,7 @@ test("an affordable building level keeps the usual card", async ({ page }) => {
   await expect(dialog).toHaveAccessibleDescription("");
   // The chosen level says its own name, rent and price; the ledger only adds
   // what the choice changes, so no figure is written twice.
-  const chosen = dialog.locator('.construction-choice[aria-pressed="true"]');
+  const chosen = dialog.locator('.construction-choice[aria-checked="true"]');
   await expect(chosen).toContainText("2 maisons");
   await expect(chosen).toContainText("50 k");
   await expect(chosen).toContainText(/Loyer/i);
@@ -1086,10 +1099,23 @@ for (const size of DESKTOP_SIZES) {
       "Rachat 880 k · Argent 640 k",
     );
     await fits();
-    // Owner seat 0 stands by the price, buyer seat 1 in front.
-    await expect(pawns).toHaveCount(2);
-    await expect(pawns.first()).toHaveAttribute("data-pawn", "0");
-    await expect(pawns.last()).toHaveAttribute("data-pawn", "1");
+    // Buyer seat 1 stands by the price; the roofs and the flag say that the
+    // city belongs to seat 0.
+    await expect(pawns).toHaveCount(1);
+    await expect(pawns).toHaveAttribute("data-pawn", "1");
+    await expect(notice.locator(".lot-building")).toHaveCount(2);
+    await expect(notice.locator(".lot-flag")).toHaveCount(1);
+    const colour = (selector: string, name: string) =>
+      page
+        .locator(selector)
+        .evaluate(
+          (element, property) =>
+            getComputedStyle(element).getPropertyValue(property),
+          name,
+        );
+    expect(await colour(".notice-dialog svg.place-scene", "--owner")).toBe(
+      await colour('.player-card[data-seat="0"]', "--player-color"),
+    );
     await page.screenshot({
       path: `.local/verification/notice-buyout-${size.width}x${size.height}.png`,
     });
@@ -1512,4 +1538,230 @@ test("a recovered balance is not announced as a gain", async ({ page }) => {
   await expect(cell.locator(".player-cash")).toHaveText(/^1\s000\s000$/);
   await expect(chip).not.toBeVisible();
   await expect(chip).toHaveText("-200 k");
+});
+
+const rollNext = (seat: 0 | 1): GameEvent => ({
+  type: "DecisionOpened",
+  pending: { kind: "roll", seat, deadline: Date.now() + 60_000 },
+});
+
+for (const size of DESKTOP_SIZES.slice(0, 3))
+  test(`what waits under the board follows it beside a sheet at ${size.width}x${size.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    const room = await decisionRoom(page);
+    const action = page.locator(".decision-compact");
+    const underBoard = async (shown: string) => {
+      await expect(action.locator(shown)).toBeVisible();
+      const middle = await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 });
+      const box = await action.boundingBox();
+      if (!box) throw new Error("Expected the action under the board");
+      expect(Math.abs(box.x + box.width / 2 - middle.x)).toBeLessThan(3);
+      for (const sheet of await page.locator(".city-card").all()) {
+        const card = await sheet.boundingBox();
+        if (!card) throw new Error("Expected the card of the space");
+        expect(box.x > card.x + card.width || box.x + box.width < card.x).toBe(
+          true,
+        );
+      }
+      return middle.x;
+    };
+    room.send([{ type: "DecisionClosed" }, rollNext(0)]);
+    const alone = await underBoard(".roll-button");
+    expect(Math.abs(alone - size.width / 2)).toBeLessThan(3);
+    // The card of a space on the left stands on the right, and pushes the board.
+    await clickBoardSpace(page, 5);
+    await expect(page.locator(".city-card")).toBeVisible();
+    expect(await underBoard(".roll-button")).toBeLessThan(alone - 40);
+    room.draw();
+    expect(await underBoard(".rng-wait")).toBeLessThan(alone - 40);
+  });
+
+test("the board beside a decision answers the first press", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await decisionRoom(page);
+  const sheet = page.locator(".decision-popup[open]");
+  const resume = page.getByRole("button", { name: /Reprendre le choix/ });
+  // The sea around the board is no answer: the sheet stays.
+  await page.mouse.click(200, 660);
+  await expect(sheet).toBeVisible();
+  // One press reads the other space; the decision waits beside it.
+  await page.getByRole("radio", { name: /^1 maison ·/ }).click();
+  await clickBoardSpace(page, 14);
+  await expect(page.locator(".city-card-dialog[open]")).toContainText(
+    /case 15 sur 32/,
+  );
+  await expect(sheet).toHaveCount(0);
+  await expect(resume).toBeVisible();
+  // The next press looks at another space, then closing brings nothing back.
+  await clickBoardSpace(page, 5);
+  await expect(page.locator(".city-card-dialog[open]")).toContainText(
+    /case 6 sur 32/,
+  );
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".city-card-dialog")).toHaveCount(0);
+  await resume.click();
+  await expect(sheet).toBeVisible();
+  await expect(page.getByRole("radio", { name: /^1 maison ·/ })).toBeChecked();
+});
+
+test("a game can be played on the keys without losing the focus", async ({
+  page,
+}) => {
+  const room = await decisionRoom(page);
+  const place = () =>
+    page.evaluate(() => document.activeElement?.tagName.toLowerCase());
+  // The title of the sheet has the focus; the arrows already choose.
+  await expect(page.locator("#decision-heading")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  const house = page.getByRole("radio", { name: /^1 maison ·/ });
+  await expect(house).toBeFocused();
+  await expect(house).toBeChecked();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("radio", { name: /^Terrain ·/ })).toBeChecked();
+  // The arrows go round, and stop on a locked level to read its reason.
+  await page.keyboard.press("End");
+  await expect(page.getByRole("radio", { name: /^Hôtel/ })).toBeFocused();
+  await expect(page.getByRole("tooltip")).toContainText("tour complet");
+  await expect(page.getByRole("radio", { name: /^Terrain ·/ })).toBeChecked();
+  expect(room.intents).toEqual([]);
+  // The turn passes with nothing to answer, then comes back.
+  room.send([{ type: "DecisionClosed" }, atlasPlays, rollNext(1)]);
+  await expect(page.locator(".decision-popup")).toHaveCount(0);
+  await expect.poll(place).not.toBe("body");
+  room.send([
+    { type: "DecisionClosed" },
+    { ...atlasPlays, activeSeat: 0, roundSeatsRemaining: [0, 1] },
+    rollNext(0),
+  ]);
+  const roll = page.getByRole("button", { name: "Lancer les dés" });
+  await expect(roll).toBeFocused();
+  // A tool gives the focus back to its button, one Tab away from the dice.
+  const journal = page.getByRole("button", { name: "Carnet de voyage" });
+  await journal.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(journal).toBeFocused();
+  await roll.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => room.intents.length).toBe(1);
+  expect(JSON.parse(room.intents[0]).action).toEqual({ type: "Roll" });
+});
+
+for (const motion of ["no-preference", "reduce"] as const)
+  test(`a purchase is celebrated in the picture of the sheet with motion ${motion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    const room = await decisionRoom(page);
+    await page.getByRole("radio", { name: /^1 maison ·/ }).click();
+    await expect(page.locator('[data-taken="true"]')).toHaveCount(0);
+    await page.locator(".decision-confirm").click();
+    // The answer leaves at once: nothing waits for the picture.
+    await expect.poll(() => room.intents.length).toBe(1);
+    const sheet = page.locator(".decision-popup[open]");
+    await expect(sheet).toHaveAttribute("data-taken", "true");
+    // The flag stands on the lot in both cases.
+    await expect(sheet.locator(".lot-flag")).toHaveCount(1);
+    const playing = await sheet.evaluate((element) =>
+      ["lot-building", "lot-flag", "lot-dust"].map((part) => {
+        const style = getComputedStyle(
+          element.querySelector(`.${part}`) ?? element,
+        );
+        const seconds = (value: string) => Number.parseFloat(value);
+        return {
+          name: style.animationName,
+          end: seconds(style.animationDuration) + seconds(style.animationDelay),
+        };
+      }),
+    );
+    if (motion === "reduce") {
+      expect(playing.map(({ end }) => end)).toEqual([0, 0, 0]);
+    } else {
+      expect(playing.map(({ name }) => name)).toEqual([
+        "payoff-land",
+        "payoff-plant",
+        "payoff-dust",
+      ]);
+      for (const { end } of playing) expect(end).toBeLessThan(0.5);
+    }
+    // The next event does not wait for it either.
+    room.send([
+      { type: "DecisionClosed" },
+      { type: "PropertyBought", seat: 0, tile: 1, level: 1, amount: 90_000 },
+      atlasPlays,
+    ]);
+    await expect(sheet).toHaveCount(0);
+    await expect(page.locator("[data-leaving]")).toHaveCount(0);
+  });
+
+test("no drawing is cut by its frame", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const room = await decisionRoom(page, 2_000_000, (state) => ({
+    ...state,
+    properties: state.properties.map((property) =>
+      property.tile === 9
+        ? { ...property, owner: 1, level: 3 }
+        : property.tile === 14
+          ? { ...property, owner: 0, level: 0 }
+          : property.tile === 21
+            ? { ...property, owner: 1, level: 4 }
+            : property,
+    ),
+  }));
+  /** The drawn shapes that leave the picture: scenery and shadows may. */
+  const cut = (pictures: string) =>
+    page.locator(pictures).evaluateAll((drawings) =>
+      drawings.flatMap((drawing, index) => {
+        const frame = drawing.getBoundingClientRect();
+        if (!frame.width) return [`${index}: not shown`];
+        return [
+          ...drawing.querySelectorAll<SVGGraphicsElement>(
+            "path, ellipse, circle, rect, polygon, text",
+          ),
+        ]
+          .filter(
+            (shape) =>
+              !shape.closest("[data-scenery], defs") &&
+              !shape.getAttribute("fill")?.startsWith("rgb(21 25 30"),
+          )
+          .filter((shape) => {
+            const box = shape.getBoundingClientRect();
+            return (
+              box.left < frame.left - 1 ||
+              box.right > frame.right + 1 ||
+              box.top < frame.top - 1 ||
+              box.bottom > frame.bottom + 1
+            );
+          })
+          .map(
+            (shape) =>
+              `${index}: ${shape.tagName} ${shape.getAttribute("class") ?? shape.getAttribute("d")?.slice(0, 24) ?? ""} ${shape.getAttribute("fill")}`,
+          );
+      }),
+    );
+  await expect(page.locator(".decision-popup svg.place-scene")).toBeVisible();
+  expect(await cut(".decision-popup svg.place-scene")).toEqual([]);
+  room.send([{ type: "DecisionClosed" }, rollNext(0)]);
+  // Every corner, a Chance space, taxes, a beach and three states of a city.
+  for (const tile of [0, 8, 16, 24, 12, 30, 14, 9, 21, 2]) {
+    await clickBoardSpace(page, tile);
+    await expect(page.locator(".city-card-dialog[open]")).toContainText(
+      `case ${tile + 1} sur 32`,
+    );
+    expect(await cut(".city-card svg.place-scene"), `space ${tile}`).toEqual(
+      [],
+    );
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".city-card-dialog")).toHaveCount(0);
+  }
+  await page
+    .getByRole("button", { name: "Comment jouer", exact: true })
+    .click();
+  const cards = page.locator("svg.luck-card-thumb");
+  await expect(cards).toHaveCount(25);
+  expect(await cut("svg.luck-card-thumb")).toEqual([]);
 });

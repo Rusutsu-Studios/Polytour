@@ -119,7 +119,6 @@ export default function SaleSheet({
           <span className="corner-picture" data-empty={!sale}>
             {sale ? (
               <PlacePicture
-                close
                 state={state}
                 tile={sale.tile}
                 color={PLAYER_COLORS[seat]}

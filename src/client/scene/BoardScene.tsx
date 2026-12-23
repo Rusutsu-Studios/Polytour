@@ -116,6 +116,7 @@ import {
   pawnGeometry,
   strapGeometry,
 } from "./models.js";
+import { saleLabelDepths } from "./sale-labels.js";
 import {
   type BoardFrame,
   type BoardFrameSource,
@@ -2502,6 +2503,7 @@ function SaleLabels({
     [frame, shown],
   );
   if (!state || !shown) return null;
+  const depths = saleLabelDepths(targets);
   frameBoard(
     camera,
     width,
@@ -2522,7 +2524,7 @@ function SaleLabels({
       )}
     >
       {targets.map((tile) => {
-        const [x, z] = tilePoint(tile, 0, 0.3);
+        const [x, z] = tilePoint(tile, 0, depths.get(tile) ?? 0);
         const point = new THREE.Vector3(x, LOT_TOP + 0.08, z)
           .applyQuaternion(rotation)
           .project(camera);

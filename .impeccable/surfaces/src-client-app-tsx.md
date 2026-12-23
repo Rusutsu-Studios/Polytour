@@ -27,14 +27,15 @@ accent. The board keeps the shape the user pinned: thin physical edge, shallow l
 small buildings, readable printed names and amounts, pawns on an inner road.
 
 During a match the players share one line at the top, the tools sit in a rail on the left
-and the roll button is alone at the bottom center. A decision about a space opens as a
-sheet on the side opposite that space while the board slides aside; answers given on the
+and the roll button is alone under the board. A decision about a space opens as a
+sheet on the side opposite that space while the board makes room; answers given on the
 board itself keep to a small sheet in a bottom corner.
 
 ## Memorable moment
 
 The dice settle to server values, the pawn walks the visible route, a city opens with
-its picture, its building levels and its prices, and only confirmation changes the game.
+its picture, its building levels and its prices, and only confirmation changes the game:
+the houses then land on their lot in that same picture.
 Moments are one large picture and one sentence: a compass picks the first player, a
 card shows the pawn in its scene, and the results put every pawn on a podium.
 
@@ -42,7 +43,8 @@ card shows the pawn in its scene, and the results put every pawn on a podium.
 
 The home page is a white panel beside the live board: a name, three native sliders for
 starting cash, salary and festivals, the bot level, one play button, and the room code
-under it. The lobby widens the same panel with the seats and the rules. Full settings
+under it. The lobby widens the same panel with the seats and the rules, and the same
+board slides aside for it. Full settings
 retain precise number inputs, rule toggles and discrete duration/decision sliders. No
 promotional slogans or decorative captions. French/English switching is a local display
 preference; it updates board labels, cards, decisions and tools without reconnecting.

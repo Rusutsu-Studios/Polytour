@@ -105,3 +105,18 @@
     left: var(--gutter);
   }
 }
+
+/* Forced colours remove the shadows: everything that floats keeps an edge. */
+@media (forced-colors: active) {
+  dialog[open],
+  .match-end-panel,
+  .network-error,
+  .held-mini:not(:focus-visible) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  .lobby-shell::before,
+  .not-found-panel {
+    border-right: 1px solid CanvasText;
+  }
+}

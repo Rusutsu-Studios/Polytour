@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import type { PublicState } from "../../shared/engine/index.js";
 import { legalActions } from "../../shared/engine/index.js";
 import type {
@@ -24,6 +25,8 @@ import { boardPickActions, boardPickKey, isBoardPick } from "./board-pick.js";
 import CardMoment from "./CardMoment.js";
 import CityCard from "./CityCard.js";
 import DecisionPanel from "./DecisionPanel.js";
+import { decisionKey } from "./decision-copy.js";
+import { useKeptFocus } from "./focus.js";
 import GameLog from "./GameLog.js";
 import Icon from "./Icon.js";
 import MatchClock from "./MatchClock.js";
@@ -32,6 +35,7 @@ import NetworkStatus from "./NetworkStatus.js";
 import PauseMenu, { type SettingsTab } from "./PauseMenu.js";
 import { useSheetSide } from "./PlaceSheet.js";
 import PlayerLine from "./PlayerLine.js";
+import { pressBoard } from "./press-beside.js";
 import RandomnessPanel from "./RandomnessPanel.js";
 import {
   deviceSeats,
@@ -114,7 +118,10 @@ export default function MatchView({
     tile: number;
   } | null>(null);
   const [decisionDock, setDecisionDock] = useState<SheetDock | null>(null);
+  const [setAside, setSetAside] = useState<string | null>(null);
   const overlayTrigger = useRef<HTMLButtonElement | null>(null);
+  const spacePressed = useRef(false);
+  useKeptFocus();
   const authoritative = serverState ?? game;
   // This screen plays its own seat and any local players sharing it. Whoever
   // of them decides now is the seat it acts for; someone waiting acts for none.
@@ -290,6 +297,7 @@ export default function MatchView({
       playsHere:
         decisionState.status === "active" &&
         mySeats.includes(pending?.seat ?? decisionState.activeSeat),
+      rolls: pending?.kind === "roll",
       setAside:
         pending !== null &&
         pending.kind !== "roll" &&
@@ -364,6 +372,8 @@ export default function MatchView({
       return;
     }
     overlayTrigger.current = null;
+    // Another space is looked at beside a decision: that one waits meanwhile.
+    if (decisionCovers) setSetAside(decisionKey(decisionState));
     onSelect(tile);
     setInspectorOpen(true);
     setTool(null);
@@ -373,9 +383,18 @@ export default function MatchView({
       setPick({ key: pickKey, tile, pending: decisionState.pending });
   }
   function selectOnBoard(tile: number) {
+    spacePressed.current = true;
     // While choosing, other spaces are inert so a misclick never opens a panel.
     if (pickTargets) choosePick(tile);
     else inspectTile(tile);
+  }
+  /** Beside a card being read, all that is in sight answers the first press. */
+  function pressBesideCard(x: number, y: number) {
+    spacePressed.current = false;
+    pressBoard(x, y);
+    if (spacePressed.current) return;
+    flushSync(closeTools);
+    document.elementFromPoint(x, y)?.closest("button")?.click();
   }
   useEffect(() => {
     setSaleSelection((previous) =>
@@ -568,7 +587,6 @@ export default function MatchView({
           <motion.div
             key="decision"
             className="contextual-action"
-            data-beside={reading ? dockSide : undefined}
             initial={false}
             animate={{ opacity: 1 }}
           >
@@ -608,6 +626,9 @@ export default function MatchView({
               dockedSide={dock?.side ?? null}
               startHidden={startPhase !== null}
               onDock={setDecisionDock}
+              setAside={setAside}
+              onSetAside={setSetAside}
+              onPressBeside={pressBoard}
             />
           </motion.div>
         )}
@@ -615,11 +636,13 @@ export default function MatchView({
 
       {inspectorOpen && (
         <CityCard
+          key={inspectorSide}
           state={game}
           seat={controlSeat}
           index={inspected}
           side={inspectorSide}
           onClose={closeTools}
+          onPressBeside={pressBesideCard}
         />
       )}
       {tool && (

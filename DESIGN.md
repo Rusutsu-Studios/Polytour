@@ -22,26 +22,26 @@ colors:
   player-4: "#26764c"
 typography:
   display:
-    fontFamily: "Figtree Variable, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Figtree Variable, Figtree Fallback, system-ui, sans-serif"
     fontSize: "30px"
     fontWeight: 700
     lineHeight: 1.2
   title:
-    fontFamily: "Figtree Variable, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Figtree Variable, Figtree Fallback, system-ui, sans-serif"
     fontSize: "22px"
     fontWeight: 700
     lineHeight: 1.2
   body:
-    fontFamily: "Figtree Variable, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Figtree Variable, Figtree Fallback, system-ui, sans-serif"
     fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.45
   label:
-    fontFamily: "Figtree Variable, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Figtree Variable, Figtree Fallback, system-ui, sans-serif"
     fontSize: "14px"
     fontWeight: 600
   caption:
-    fontFamily: "Figtree Variable, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Figtree Variable, Figtree Fallback, system-ui, sans-serif"
     fontSize: "13px"
     fontWeight: 400
 rounded:
@@ -140,8 +140,9 @@ alone and never a symbol. Portraits (`PlayerAvatar`) and pawns in pictures
 ## Typography
 
 One family, Figtree, variable and self-hosted (`@fontsource-variable/figtree`,
-OFL 1.1). No capitals, no letter spacing: hierarchy comes from size, weight and
-ink.
+OFL 1.1). The page asks for it before its styles (`index.html`), and until it is there
+"Figtree Fallback", Segoe UI fitted to the same width and height, holds its place, so no
+line moves. No capitals, no letter spacing: hierarchy comes from size, weight and ink.
 
 | Use | Size and weight |
 | --- | --- |
@@ -164,36 +165,44 @@ Anywhere a sentence is about a player, the name wraps instead.
 ## Layout
 
 Desktop first: 1280x720 is the minimum, 1440x900 and 1920x1080 the main targets.
-On 1440p and 4K screens `--ui-zoom` enlarges every DOM layer in steps (1.25,
-1.333, 1.667, 2). The canvas never zooms. Inside a zoomed layer, divide viewport
-units by `--ui-zoom`.
+Every DOM layer has one size, `--ui-zoom` in `index.css`: 1 on a laptop, 1.15 at
+1920x1080, then the same proportion of the window in steps up to 2.3 at 3840x2160. The
+home page, the lobby and the match share it, so nothing shrinks from one to the next. The
+canvas never zooms. Inside a zoomed layer, divide viewport units by `--ui-zoom`.
 
-**Home and lobby** share one shell: a white panel on the left (480 px on the home
-page, 780 px in the lobby, growing on large desks) and the live board on the water
-beside it. The name of the game sits on the panel, personal tools over the water,
-credits at the foot. The 404 page and the first paint in `index.html` use the same
-two parts.
+**Home and lobby** share one shell: a white panel on the left (480 px on the home page,
+780 px in the lobby, 448 and 720 px on a small screen) and the live board on the water
+beside it. It is one and the same board (`ui/ShellBoard.tsx`): entering a room, it slides
+to its new place while the panel opens, and it is never out of sight. The name of the game
+sits on the panel, personal tools over the water, credits at the foot. The 404 page and
+the first paint in `index.html` use the same two parts.
 
 **Match.**
 
-- *Player line*: one white bar centred at the top. Each cell holds a portrait, a
-  name, a balance and the Chance cards the player keeps. Cells have one fixed width:
-  a highlight travels to the player who decides, whose cell says so in words and drains
-  its time along the base, and no name or amount ever slides. A gain or a payment
-  shows for a moment beside the balance. The line loops over the players and is not
-  limited to four.
+- *Player line*: one white bar centred at the top. Each cell holds a portrait, a name, a
+  balance and the Chance cards the player keeps, each a small card with the sign of what
+  it does (wings, percent, boat). Cells have one fixed width: a highlight travels to the
+  player who decides, whose cell says so in words and drains its time along the base, and
+  no name or amount ever slides. A gain or a payment shows for a moment beside the
+  balance. The line loops over the players and is not limited to four.
 - *Clock* top left, *tool rail* on the left edge (view, sound, journal, dice,
   rules, help, room, pause).
-- *Action*: the roll button alone at the bottom centre, 56 px high. When someone
-  else plays, one line of text takes its place.
-- *Place sheet* (392 px): any decision about a space opens beside the board, on
-  the side opposite that space, and the board makes room so nothing on it is
-  covered. `ui/sheet-dock.ts` picks the side and the free part of the window; the
-  camera frames the board inside it (`scene/board-framing.ts`), so the picture always
-  fills the window. When the player has zoomed in, the frame moves just enough to keep
-  the space in sight. Both are tested.
+- *Action*: the roll button alone at the bottom, 56 px high. When someone else plays, one
+  line of text takes its place. It stands under the middle of the board: when the board
+  makes room for a sheet, the action follows it (`--board-shift`).
+- *Place sheet* (392 px): any decision about a space opens beside the board, on the side
+  opposite that space, and the board makes room so nothing on it is covered.
+  `ui/sheet-dock.ts` picks the side and the free part of the window; the camera frames the
+  board inside it (`scene/board-framing.ts`), so the picture always fills the window. When
+  the player has zoomed in, the frame moves just enough to keep the space in sight. Both
+  are tested. The board beside it answers the first press (`ui/press-beside.ts`): another
+  space opens its own sheet and the decision waits in a tab under the board, with its
+  place, its price and the time left. A press on the water leaves the decision where it
+  is.
 - *Corner sheet* (348 px): answers given on the board itself (World Tour, host,
   card targets, forced sales) keep to a bottom corner, with a list for the keyboard.
+  In a forced sale each price is a tag on its property; neighbours take turns nearer and
+  farther from the road, so no tag covers another (`scene/sale-labels.ts`).
 - *Tools* (journal, dice, room) open as a sheet after the rail, on the left. The
   journal takes the full height and groups what happened turn by turn, newest first.
 - *One sheet at a time*: a space being read closes when a decision opens.
@@ -229,13 +238,14 @@ Panels 14 px, controls 10 px, small chips 7 px. Fully round is reserved for the
 player line, the roll button, portraits, switches and the two controls that float on
 a picture. Icons are one set of 24 px line drawings in `ui/Icon.tsx`.
 
-**Pictures** come from `ui/iso-kit.tsx`: a 2:1 isometric projection with light from
-the upper left, white walls, a shaded side and a flat shadow at 9% ink. Buildings,
-trees, palms, coins, notes, dice, a car and the cup are parts to compose, not images.
-Each scene stands on one pale ground: green for a good card, warm for a bad one, the
-country's colour for a city. `PlaceScene` draws the spaces, `CardArt` the Chance
-cards, `Notice`, `MatchResults` and `NotFound` their own scenes. See
-[docs/CARD_ART.md](docs/CARD_ART.md).
+**Pictures** come from `ui/iso-kit.tsx`: a 2:1 isometric projection with light from the
+upper left, white walls, a shaded side and a flat shadow at 9% ink. Buildings, trees,
+palms, coins, notes, dice, a car and the cup are parts to compose, not images. Each scene
+stands on one pale ground: green for a good card, warm for a bad one, the country's colour
+for a city. A picture names the frame that must always be seen whole, whatever the shape
+of its box; only scenery may run off its edges, and a test checks it. `PlaceScene` draws
+the spaces, `CardArt` the Chance cards, `Notice`, `MatchResults` and `NotFound` their own
+scenes. See [docs/CARD_ART.md](docs/CARD_ART.md).
 
 ## Components
 
@@ -256,9 +266,11 @@ beside its component.
   close on the right, one scrolling body.
 - **`.menu-row`**: a full-width row of the pause menu, icon, words and an arrow.
 - **Place sheet**: a picture edge to edge, the name, one answer per line with its price
-  and rent, what the choice changes, then one confirmation. No figure is written twice.
-  A level the player cannot take stays in the list, greyed, with its reason. Escape
-  minimises without spending.
+  and rent, what the choice changes, then one confirmation. What the rows and the button
+  already say is not written again. The answers are radio buttons drawn as the lines of a
+  table (`ui/ChoiceRows.tsx`): one Tab reaches them, the arrow keys choose. A level the
+  player cannot take stays in the list, with a lock and its reason. Escape minimises
+  without spending.
 - **Moment** (`MomentCard`): a large picture, the player's portrait standing on its edge,
   one sentence, one line of detail, Continue. The time left to read runs along the foot
   of the picture. Chance cards, tax and "cannot afford" notices share it. Nothing else is
@@ -280,18 +292,24 @@ Interface changes take 140, 220 or 320 ms with one curve
 one signature movement: the needle turns, the confetti falls once, the reading line
 runs out. Nothing loops except the spinner and the idling car of the 404 page.
 
+**The purchase.** Saying yes is the one act that is celebrated inside the sheet: the
+houses hop and land on their lot with a little dust and the flag of the player is planted,
+in less than half a second (`payoff-*` in `PlaceSheet.css`). It starts with the press,
+while the server answers, and holds nothing back: the answer has left already, and a sheet
+that closes meanwhile lets its picture finish before it fades.
+
 **Sheets.** `ui/sheet-motion.ts` is the one place that moves them. A sheet slides in
 whole from its own edge, opaque from its first frame, with the length and curve the
 board uses to make room. It leaves in 160 ms: React closes it at once, so focus and
 clicks already belong to what follows, and only an inert picture of it
 (`[data-leaving]`) fades. A moment whose time runs out fades inside its reserved time.
 
-Reduced motion follows the player's own setting through `data-reduced-motion` on
-`<html>` and the presenter's `reducedMotion`. Stylesheets never read
-`prefers-reduced-motion` themselves; a unit test enforces it. Reduced motion shows the
-final state at once and hides the reading line: no transition, no exit, and the board
-jumps to its frame. Only the turn timer still runs. An e2e test reads the computed
-durations of the whole page.
+Reduced motion follows the player's own setting through `data-reduced-motion` on `<html>`
+and the presenter's `reducedMotion`. Stylesheets never read `prefers-reduced-motion`
+themselves; a unit test enforces it. Reduced motion shows the final state at once and
+hides the reading line: no transition, no exit, no hop, and the board jumps to its frame,
+in the match as on the way to the lobby. Only the turn timer still runs. An e2e test reads
+the computed durations of the whole page.
 
 ## The board
 
@@ -328,6 +346,11 @@ chances. Only saved drand rooms may speak of a public proof.
 - Do draw a new scene from `iso-kit` before considering an image file.
 - Do check long names, `12 345 000`, both languages, and two to four players.
 - Do keep focus visible, Escape working and focus returning to where it came from.
+  Whoever plays on the keys finds the roll button focused when their turn starts. An
+  answer that held the focus before a card or a notice has it again after, and focus
+  never falls back to the page (`ui/focus.ts`).
+- Do check every surface in forced colours: an outline instead of the shadow, and a
+  selected answer the system colours still show.
 - Don't turn the match into a dashboard: no permanent sidebar, no stack of cards.
 - Don't add a colour that is not a surface, a meaning or a player.
 - Don't write small letter-spaced capitals, wrap words in pills, blur the board, or mark

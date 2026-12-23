@@ -2,9 +2,9 @@
    on the water beside it. Match: the board is the page. */
 .lobby-shell {
   --panel: 480px;
+  --panel-open: 780px;
   --pad: 44px;
-  --shell-zoom: var(--ui-zoom);
-  --panel-edge: calc(var(--panel) * var(--shell-zoom));
+  --panel-edge: calc(var(--panel) * var(--ui-zoom));
   position: relative;
   height: 100svh;
   overflow: hidden;
@@ -12,21 +12,13 @@
   background: var(--water);
 }
 .lobby-shell[data-view="lobby"] {
-  --panel: 780px;
+  --panel: var(--panel-open);
 }
 @media (max-width: 1400px) {
   .lobby-shell {
     --panel: 448px;
+    --panel-open: 720px;
     --pad: 36px;
-  }
-  .lobby-shell[data-view="lobby"] {
-    --panel: 720px;
-  }
-}
-/* On a large desk the panel grows with the window instead of leaving it empty. */
-@media (min-width: 1700px) and (min-height: 900px) {
-  .lobby-shell {
-    --shell-zoom: calc(var(--ui-zoom) * 1.2);
   }
 }
 .lobby-shell::before {
@@ -34,9 +26,43 @@
   position: absolute;
   inset: 0 auto 0 0;
   z-index: 1;
-  width: var(--panel-edge);
+  /* Always the panel of a room; the home page shows less of it. */
+  width: calc(var(--panel-open) * var(--ui-zoom));
   background: var(--surface);
   box-shadow: var(--shadow);
+  translate: calc(var(--panel-edge) - 100%) 0;
+  transition: translate var(--slow) var(--ease);
+}
+/* The water lies under the whole page, and the board on the part left of it. */
+.shell-world {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.shell-world > * {
+  position: absolute;
+  inset: 0 0 0 var(--panel-edge);
+}
+.shell-world > * > * {
+  height: 100%;
+}
+/* Beside the home panel the board runs past the window: the world is larger
+   than the page. It starts below the header so no building meets a link. */
+.shell-world > .welcome-board-preview {
+  top: calc(56px * var(--ui-zoom));
+  right: calc((100vw - var(--panel-edge)) * -0.24);
+}
+/* While the board slides to its new place, the last picture stands in the frame
+   until the next one is drawn. The board is as wide as either frame. */
+.shell-world canvas {
+  /* biome-ignore lint/complexity/noImportantStyles: the renderer writes its size inline. */
+  width: 100% !important;
+  /* biome-ignore lint/complexity/noImportantStyles: the renderer writes its size inline. */
+  height: 100% !important;
+  object-fit: contain;
+}
+.shell-world > .welcome-board-preview canvas {
+  object-fit: cover;
 }
 .game-shell {
   position: relative;
@@ -81,12 +107,17 @@
 .network-error .text-button {
   white-space: nowrap;
 }
-.game-shell .network-error {
-  top: 100px;
-  right: auto;
-  left: 50%;
-  width: max-content;
-  translate: -50% 0;
+/* In a match it keeps to a corner of open water, away from the names on the
+   board and from the button to press again: the left one beside a right sheet. */
+@media (min-width: 901px) {
+  .game-shell .network-error {
+    max-width: 340px;
+    text-wrap: pretty;
+  }
+  body:has(.place-sheet[data-side="right"][open]) .game-shell .network-error {
+    right: auto;
+    left: 24px;
+  }
 }
 
 /* Narrow windows read the panel as a page; the board follows below it. */
@@ -103,7 +134,18 @@
     overflow: visible;
     background: var(--surface);
   }
-  .lobby-shell::before {
+  .lobby-shell::before,
+  .shell-world > .room-preview {
+    display: none;
+  }
+  .shell-world {
+    position: relative;
+    height: 340px;
+  }
+  .shell-world > .welcome-board-preview {
+    inset: 0;
+  }
+  .lobby-shell[data-view="lobby"] .shell-world {
     display: none;
   }
 }

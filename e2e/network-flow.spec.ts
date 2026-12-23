@@ -94,6 +94,95 @@ test("shows an HTTP failure clearly and never stores failed room credentials", a
   ).toBeNull();
 });
 
+test("only a room that does not exist marks the code as wrong", async ({
+  page,
+}) => {
+  let answer: { status: number; json: { error: string } } = {
+    status: 404,
+    json: { error: "room-not-found" },
+  };
+  await page.route("**/api/rooms/ABCD23/join", (route) =>
+    route.fulfill(answer),
+  );
+  await page.goto("/");
+  await page.getByLabel("Votre nom de joueur").fill("Network fixture");
+  const code = page.getByLabel("Vous avez un code ?");
+  await code.fill("ABCD23");
+  const join = page.getByRole("button", { name: "Rejoindre", exact: false });
+  await join.click();
+  const message = page.getByRole("alert");
+  await expect(message).toBeVisible();
+  await expect(code).toHaveAttribute("aria-invalid", "true");
+  // The room exists but is full, then the server fails: the code is right.
+  for (const next of [
+    { status: 409, json: { error: "room-full" }, says: "complète" },
+    { status: 503, json: { error: "unavailable" }, says: "HTTP 503" },
+  ]) {
+    answer = next;
+    await join.click();
+    await expect(message).toContainText(next.says);
+    await expect(code).not.toHaveAttribute("aria-invalid", "true");
+    // The message stands under the button that failed, in the same form.
+    await expect(message).toHaveAttribute("id", "join-error");
+  }
+  await expect(page.getByLabel("Votre nom de joueur")).not.toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+});
+
+for (const motion of ["no-preference", "reduce"] as const)
+  test(`one board goes from the home page to the lobby with motion ${motion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.addInitScript(() => {
+      const slides: number[] = [];
+      Object.assign(window, { slides });
+      const { animate } = Element.prototype;
+      Element.prototype.animate = function (...args) {
+        if (this.matches(".room-preview, .welcome-board-preview"))
+          slides.push(
+            Number((args[1] as KeyframeAnimationOptions | undefined)?.duration),
+          );
+        return animate.apply(this, args);
+      };
+    });
+    await page.routeWebSocket("**/ws/room/**", (ws) => {
+      ws.onMessage((raw) => {
+        if (String(raw).includes('"sync"')) ws.send(welcome());
+      });
+    });
+    await page.route("**/api/rooms", (route) =>
+      route.fulfill({ status: 201, json: credentials }),
+    );
+    await page.goto("/");
+    const layer = page.locator(".canvas-layer");
+    await expect(layer).toHaveAttribute("data-scene-ready", "true");
+    await layer.locator("canvas").evaluate((canvas) => {
+      (canvas as HTMLElement).dataset.first = "yes";
+    });
+    const slides = () =>
+      page.evaluate(() => (window as unknown as { slides: number[] }).slides);
+    expect(await slides()).toEqual([]);
+    await page.getByLabel("Votre nom de joueur").fill("Network fixture");
+    await page.getByRole("button", { name: "Jouer", exact: true }).click();
+    await expect(page.locator(".room-lobby")).toBeVisible();
+    await expect(page.locator(".room-preview canvas")).toHaveAttribute(
+      "data-first",
+      "yes",
+    );
+    await expect(page.locator("canvas")).toHaveCount(1);
+    expect(await slides()).toEqual(motion === "reduce" ? [] : [320]);
+    // The way back is the same.
+    await page.getByRole("button", { name: "Quitter", exact: true }).click();
+    await expect(page.locator(".welcome-board-preview canvas")).toHaveAttribute(
+      "data-first",
+      "yes",
+    );
+    expect(await slides()).toEqual(motion === "reduce" ? [] : [320, 320]);
+  });
+
 test("repeated Enter creates only one pending room request and permits retry after failure", async ({
   page,
 }) => {

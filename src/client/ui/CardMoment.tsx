@@ -16,6 +16,7 @@ import { money } from "./board-display.js";
 import CardArt from "./CardArt.js";
 import { tellCard } from "./card-story.js";
 import { type CardDraw, cardName } from "./chance-display.js";
+import { restoreFocus } from "./focus.js";
 import MomentCard from "./MomentCard.js";
 import PurchaseNotice from "./Notice.js";
 import { typeset } from "./PlaceSheet.js";
@@ -43,7 +44,7 @@ export default function CardMoment({
   const [moment, setMoment] = useState<Moment | null>(null);
   const finish = useRef<() => void>(() => {});
   const dialog = useRef<HTMLDialogElement>(null);
-  const restoreFocus = useRef<HTMLElement | null>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
   const needsFocus = useRef(false);
   const { reducedMotion, busy } = useDirector();
   useEffect(() => {
@@ -75,7 +76,7 @@ export default function CardMoment({
         )
           return Promise.resolve();
         complete();
-        restoreFocus.current =
+        previousFocus.current =
           document.activeElement instanceof HTMLElement
             ? document.activeElement
             : null;
@@ -114,17 +115,7 @@ export default function CardMoment({
     // The player may have gone on to something else beside a note.
     if (document.activeElement && document.activeElement !== document.body)
       return;
-    const previous = restoreFocus.current;
-    if (
-      previous?.isConnected &&
-      previous !== document.body &&
-      !previous.matches(":disabled")
-    )
-      previous.focus();
-    else
-      document
-        .querySelector<HTMLElement>(".decision-compact .roll-button")
-        ?.focus();
+    restoreFocus(previousFocus.current);
   }, [moment, busy, obscured]);
   const onDone = useCallback(() => finish.current(), []);
 

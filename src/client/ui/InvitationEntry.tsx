@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { translate as t } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
+import { type EntryError, EntryMessage } from "./EntryMessage.js";
 
 /** Arriving through an invitation link: one name, one button. */
 export default function InvitationEntry({
@@ -15,10 +16,12 @@ export default function InvitationEntry({
   onName: (name: string) => void;
   onJoin: () => void;
   loading: boolean;
-  error: string | null;
+  error: EntryError;
   invalid: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  // The name is the only thing to correct here; the rest is about the room.
+  const unnamed = error?.about === "name";
   useEffect(() => {
     if (!loading) input.current?.focus();
   }, [loading]);
@@ -65,15 +68,11 @@ export default function InvitationEntry({
               autoComplete="nickname"
               placeholder={t("Votre pseudo", "Your nickname")}
               disabled={loading}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "invitation-error" : undefined}
+              aria-invalid={unnamed ? true : undefined}
+              aria-describedby={unnamed ? "name-error" : undefined}
               onChange={(event) => onName(event.target.value)}
             />
-            {error && (
-              <p id="invitation-error" className="error-message" role="alert">
-                {error}
-              </p>
-            )}
+            <EntryMessage error={unnamed ? error : null} id="name-error" />
           </div>
           <ActionButton
             type="submit"
@@ -85,6 +84,7 @@ export default function InvitationEntry({
               ? t("Connexion à la salle…", "Joining room…")
               : t("Rejoindre", "Join")}
           </ActionButton>
+          <EntryMessage error={unnamed ? null : error} id="join-error" />
         </form>
       )}
     </div>

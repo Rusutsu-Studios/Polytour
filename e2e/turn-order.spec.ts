@@ -143,6 +143,11 @@ for (const size of SIZES) {
         await expect(dialog).toHaveAttribute("data-revealed", "false");
         // Everyone shares this screen: the buttons must not tell the answer.
         expect(await accent(page)).toBe("");
+        // Nor must the line of players, which stays in sight behind the needle.
+        await expect(page.locator(".player-card.active")).toHaveCount(0);
+        await expect(page.locator(".player-timer-fill")).toHaveCount(0);
+        for (const status of await page.locator(".player-status").all())
+          await expect(status).toHaveCSS("opacity", "0");
         await page.screenshot({
           path: `.local/verification/start-order-${size.width}-fr-spinning.png`,
         });

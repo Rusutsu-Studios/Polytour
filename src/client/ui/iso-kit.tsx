@@ -6,6 +6,18 @@ import type { BuildLevel } from "../../shared/board/types.js";
 // subject in full colour, and around it a pale model town in one tint.
 const U = 24;
 const V = 12;
+/** What a picture must always show: its centre, then its width and height. */
+export type Frame = readonly [cx: number, cy: number, w: number, h: number];
+/**
+ * A picture is never cut: the subject fits the box whatever its shape, and the
+ * scenery, drawn far past the frame, fills the rest of it.
+ */
+export const framed = ([cx, cy, w, h]: Frame) =>
+  ({
+    viewBox: `${cx - w / 2} ${cy - h / 2} ${w} ${h}`,
+    preserveAspectRatio: "xMidYMid meet",
+  }) as const;
+
 export type Faces = readonly [top: string, left: string, right: string];
 export type Block = { x: number; y: number; w: number; d: number };
 
@@ -28,8 +40,18 @@ export const SHADE = "rgb(21 25 30 / 9%)";
 export const STONE: Faces = ["#fff", "#e6ecef", "#cbd5db"];
 export const HOUSE_WALLS: Faces = [WALL_SHADE, WALL, WALL_SHADE];
 
-export function Poly({ points, fill }: { points: string[]; fill: string }) {
-  return <polygon points={points.join(" ")} fill={fill} />;
+export function Poly({
+  points,
+  fill,
+  className,
+}: {
+  points: string[];
+  fill: string;
+  className?: string;
+}) {
+  return (
+    <polygon points={points.join(" ")} fill={fill} className={className} />
+  );
 }
 
 /** A flat rectangle on the ground, or at a height. */
@@ -120,6 +142,7 @@ export function Box({
 export function Shadow({ x, y, w, d, reach }: Block & { reach: number }) {
   return (
     <Poly
+      className="lot-shadow"
       points={[
         at(x, y + d),
         at(x + w, y + d),
@@ -145,7 +168,7 @@ export function House({ x, y, s = 1 }: Spot) {
   const mid = y + d / 2;
   const front = y + d + eave;
   return (
-    <>
+    <g className="lot-building">
       <Shadow x={x} y={y} w={w} d={d} reach={1.05 * s} />
       <Box x={x} y={y} w={w} d={d} h={h} faces={HOUSE_WALLS} />
       <Poly
@@ -192,7 +215,7 @@ export function House({ x, y, s = 1 }: Spot) {
         h={8 * s}
         fill={GLASS_SHADE}
       />
-    </>
+    </g>
   );
 }
 
@@ -225,7 +248,7 @@ export function Tower({ floors, spire }: { floors: number; spire: boolean }) {
     });
   };
   return (
-    <>
+    <g className="lot-building">
       <Shadow x={x} y={y} w={w} d={d} reach={1.5} />
       <Box x={x} y={y} w={w} d={d} h={h} faces={HOUSE_WALLS} />
       {windows("left")}
@@ -277,7 +300,7 @@ export function Tower({ floors, spire }: { floors: number; spire: boolean }) {
           faces={["#fff", "#eef2f5", "#cfd9e0"]}
         />
       )}
-    </>
+    </g>
   );
 }
 
@@ -351,9 +374,25 @@ export function Flag(spot: Spot) {
   return (
     <Standing {...spot}>
       <ellipse cx="4" rx="7" ry="2.6" fill={SHADE} />
-      <path d="M0 0v-31" stroke="#6d7881" strokeWidth="2.2" />
-      <path d="M1-31c7-3 12 3 20 0v13c-8 3-13-3-20 0Z" fill="var(--owner)" />
+      <g className="lot-flag">
+        <path d="M0 0v-31" stroke="#6d7881" strokeWidth="2.2" />
+        <path d="M1-31c7-3 12 3 20 0v13c-8 3-13-3-20 0Z" fill="var(--owner)" />
+      </g>
     </Standing>
+  );
+}
+
+/** Ground that runs past every edge, at any size. */
+export function Ground({ fill }: { fill: string }) {
+  return (
+    <rect
+      x="-900"
+      y="-900"
+      width="1800"
+      height="1800"
+      fill={fill}
+      data-scenery=""
+    />
   );
 }
 
@@ -388,7 +427,25 @@ export function Town({ seed }: { seed: number }) {
         </g>,
       );
     }
-  return <>{blocks}</>;
+  return <g data-scenery="">{blocks}</g>;
+}
+
+/** Kicked up when a building or a flag lands; only seen in PlaceSheet.css. */
+export function Dust({ x, y, s = 1 }: Spot) {
+  return (
+    <Standing x={x} y={y} s={s}>
+      <g className="lot-dust" opacity="0" fill="#fff">
+        <circle cx="-47" cy="0" r="6" />
+        <circle cx="-37" cy="8" r="9.5" />
+        <circle cx="-24" cy="15" r="6.5" />
+        <circle cx="-9" cy="20" r="9" />
+        <circle cx="4" cy="22" r="6" />
+        <circle cx="19" cy="18" r="9.5" />
+        <circle cx="33" cy="11" r="6.5" />
+        <circle cx="44" cy="3" r="8.5" />
+      </g>
+    </Standing>
+  );
 }
 
 export function CityLot({
@@ -397,7 +454,8 @@ export function CityLot({
   plain = false,
 }: {
   level: BuildLevel;
-  flag: boolean;
+  /** `null` keeps the place of a flag that is not planted yet. */
+  flag: boolean | null;
   /** Bare ground, for a scene that puts its own subject on it. */
   plain?: boolean;
 }) {
@@ -441,9 +499,20 @@ export function CityLot({
         ) : (
           <Tower floors={4} spire={level === 5} />
         )}
+        {!plain && (
+          <Dust
+            x={level === 0 ? -1.7 : 0.1}
+            y={level === 0 ? 1.72 : 0.1}
+            s={level === 0 ? 0.45 : 1}
+          />
+        )}
         <Tree x={1.65} y={-1.5} s={0.72} />
         <Tree x={1.6} y={1.55} s={0.62} />
-        {flag ? <Flag x={-1.7} y={1.72} /> : <Tree x={-1.45} y={1.6} s={0.8} />}
+        {flag ? (
+          <Flag x={-1.7} y={1.72} />
+        ) : (
+          flag === false && <Tree x={-1.45} y={1.6} s={0.8} />
+        )}
       </g>
     </>
   );
@@ -458,6 +527,7 @@ export function Waves({ d }: { d: string }) {
       strokeWidth="2.6"
       strokeLinecap="round"
       opacity=".65"
+      data-scenery=""
     />
   );
 }
@@ -465,11 +535,11 @@ export function Waves({ d }: { d: string }) {
 /** Asphalt across the picture, between two white lines. */
 export function Road({ half }: { half: number }) {
   return (
-    <>
-      <Slab x={-20} y={-half} w={40} d={2 * half} fill="#7c8890" />
-      <Slab x={-20} y={0.24 - half} w={40} d={0.11} fill="#fff" />
-      <Slab x={-20} y={half - 0.35} w={40} d={0.11} fill="#fff" />
-    </>
+    <g data-scenery="">
+      <Slab x={-40} y={-half} w={80} d={2 * half} fill="#7c8890" />
+      <Slab x={-40} y={0.24 - half} w={80} d={0.11} fill="#fff" />
+      <Slab x={-40} y={half - 0.35} w={80} d={0.11} fill="#fff" />
+    </g>
   );
 }
 

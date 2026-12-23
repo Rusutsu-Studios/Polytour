@@ -7,6 +7,7 @@ import type { PublicState, Seat } from "../../shared/engine/index.js";
 import { director, useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS } from "./board-display.js";
+import { restoreFocus } from "./focus.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import { EXIT_MS, fadeMoment, useSheetMotion } from "./sheet-motion.js";
 import "./MomentCard.css";
@@ -164,17 +165,7 @@ export default function StartOrderMoment({
   useEffect(() => {
     if (moment || busy || !needsFocus.current) return;
     needsFocus.current = false;
-    const previous = previousFocus.current;
-    if (
-      previous?.isConnected &&
-      previous !== document.body &&
-      !previous.matches(":disabled")
-    )
-      previous.focus();
-    else
-      document
-        .querySelector<HTMLElement>(".decision-compact .roll-button")
-        ?.focus();
+    restoreFocus(previousFocus.current);
   }, [moment, busy]);
 
   if (!moment) return null;

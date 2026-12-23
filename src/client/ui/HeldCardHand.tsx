@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import type { GameConfig, KeepCard } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
@@ -9,6 +9,34 @@ import { cardName, describeChanceCard } from "./chance-display.js";
 import "./HeldCardHand.css";
 
 const PREVIEW_WIDTH = 332;
+
+/** What each kept card does, in one sign: wings, a discount, a boat. */
+const SIGNS: Record<KeepCard, ReactNode> = {
+  "Guardian Angel": (
+    <>
+      <ellipse cx="7" cy="2.3" rx="2.9" ry="1.2" />
+      <path
+        d="M6.3 12.8C2.8 12.6.7 9.9.7 5.4c2.5.3 4.9 1.7 5.6 4Zm1.4 0c3.5-.2 5.6-2.9 5.6-7.4-2.5.3-4.9 1.7-5.6 4Z"
+        fill="currentColor"
+        stroke="none"
+      />
+    </>
+  ),
+  Coupon: (
+    <>
+      <path d="M11.4 2.2 2.6 11.8" />
+      <circle cx="3.6" cy="3.8" r="1.9" />
+      <circle cx="10.4" cy="10.2" r="1.9" />
+    </>
+  ),
+  Escape: (
+    <path
+      d="M7.7.6v7.7h5C12.5 5 10.8 2.2 7.7.6ZM6.4 2.9v5.4H2.2ZM.9 9.6h12.2l-2.2 3.4H3.1Z"
+      fill="currentColor"
+      stroke="none"
+    />
+  ),
+};
 
 /** Kept cards beside the balance; hovering or focusing one shows it large. */
 export default function HeldCardHand({
@@ -103,7 +131,19 @@ export default function HeldCardHand({
               hide();
             }
           }}
-        />
+        >
+          <svg
+            viewBox="0 0 14 14"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            {SIGNS[card]}
+          </svg>
+        </button>
       ))}
       {createPortal(preview, document.body)}
     </span>

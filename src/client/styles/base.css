@@ -51,6 +51,9 @@ h3 {
   line-height: 1.2;
   text-wrap: balance;
 }
+p {
+  text-wrap: pretty;
+}
 a {
   color: inherit;
   text-underline-offset: 3px;

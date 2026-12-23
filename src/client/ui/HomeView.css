@@ -2,12 +2,9 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: calc(
-      var(--panel-edge) -
-      var(--pad) *
-      var(--shell-zoom)
-    ) minmax(0, 1fr);
-  padding-left: calc(var(--pad) * var(--shell-zoom));
+  grid-template-columns: 100%;
+  width: var(--panel-edge);
+  padding-left: calc(var(--pad) * var(--ui-zoom));
 }
 /* The gutter inside the scrolling column keeps focus rings whole. */
 .welcome-copy {
@@ -20,7 +17,7 @@
   margin-left: -6px;
   padding: 76px var(--pad) 60px 6px;
   overflow-y: auto;
-  zoom: var(--shell-zoom);
+  zoom: var(--ui-zoom);
 }
 .welcome-heading h1 {
   font-size: 32px;
@@ -58,21 +55,6 @@
   font-weight: 400;
 }
 
-/* The board runs past the window: the world is larger than the page. It
-   starts below the header so its highest building never meets a link. */
-.welcome-world {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-.welcome-board-preview {
-  position: absolute;
-  inset: calc(56px * var(--shell-zoom)) -24% 0 0;
-}
-.welcome-board-preview > * {
-  height: 100%;
-}
 .invitation-entry .welcome-copy {
   gap: 28px;
 }
@@ -135,12 +117,6 @@
     margin: 0;
     padding: 12px var(--pad) 28px;
     overflow: visible;
-  }
-  .welcome-world {
-    height: 340px;
-  }
-  .welcome-board-preview {
-    inset: 0;
   }
 }
 @media (max-width: 420px) {

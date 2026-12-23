@@ -85,6 +85,11 @@ export default function PickSheet({
   const owner = picked ? getProperty(state, picked.tile)?.owner : undefined;
   // A card keeps its rule in sight; elsewhere the figures take its place.
   const card = pending.kind === "card-target" ? pending.card : null;
+  // The empty place already says where to click: only a price or a rule is
+  // worth a sentence more.
+  const said =
+    (pending.kind === "travel" && choices.length > 0) ||
+    (pending.kind === "host" && !decline);
   const label =
     pending.kind === "travel"
       ? t("Destination", "Destination")
@@ -157,7 +162,6 @@ export default function PickSheet({
             <span className="corner-picture" data-empty={!picked}>
               {picked ? (
                 <PlacePicture
-                  close
                   state={state}
                   tile={picked.tile}
                   color={owner == null ? undefined : PLAYER_COLORS[owner]}
@@ -205,7 +209,7 @@ export default function PickSheet({
         )}
         <p
           id="decision-description"
-          className={picked && !card ? "sr-only" : "corner-hint"}
+          className={said || (picked && !card) ? "sr-only" : "corner-hint"}
         >
           {typeset(hint)}
         </p>

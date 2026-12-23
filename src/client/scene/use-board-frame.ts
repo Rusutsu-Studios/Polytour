@@ -44,6 +44,15 @@ export function useBoardFrame(
       },
     };
   }, []);
+  // What stands under the board follows it: how far its middle is from the
+  // middle of the window, in screen pixels.
+  useLayoutEffect(() => {
+    const { style } = document.documentElement;
+    style.setProperty("--board-shift", `${(left - right) / 2}px`);
+    return () => {
+      style.removeProperty("--board-shift");
+    };
+  }, [left, right]);
   const framed = useRef<string | null>(null);
   useLayoutEffect(() => {
     const target = { top, right, bottom, left, x, y };

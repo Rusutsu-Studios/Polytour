@@ -4,10 +4,10 @@
 .player-roster {
   --cell: 60px;
   --cell-gap: 2px;
-  /* Both ends stay clear of the clock at the left edge. */
+  /* Both ends stay 24 px clear of the clock at the left edge. */
   --cell-width: min(
     272px,
-    (100vw / var(--ui-zoom) - 288px) /
+    (100vw / var(--ui-zoom) - 304px) /
     var(--players, 4)
   );
   position: absolute;
@@ -120,7 +120,7 @@
   white-space: nowrap;
 }
 
-/* The last change lies over the kept cards for a moment and takes no room. */
+/* The last change takes the place of the kept cards for a moment, and no room. */
 .cash-change {
   position: absolute;
   top: 50%;
@@ -139,6 +139,12 @@
   translate: 0 -50%;
   visibility: visible;
   transition-delay: 0s;
+}
+.held-hand {
+  transition: opacity var(--base);
+}
+.cash-change[data-shown="true"] ~ .held-hand:not(:hover, :focus-within) {
+  opacity: 0;
 }
 .cash-change-chip {
   display: flex;
@@ -225,29 +231,6 @@
   }
 }
 
-@media (min-width: 1700px) {
-  .player-roster {
-    --cell: 66px;
-    --cell-width: 304px;
-    top: 16px;
-  }
-  .player-card {
-    gap: 12px;
-    padding-right: 22px;
-  }
-  .player-card .player-avatar {
-    --avatar: 50px;
-  }
-  .player-name-row strong {
-    font-size: 15px;
-  }
-  .player-cash {
-    font-size: 24px;
-  }
-  .player-timer {
-    left: 69px;
-  }
-}
 @media (max-height: 780px) and (min-width: 901px) {
   .player-roster {
     --cell: 54px;
@@ -271,6 +254,22 @@
   }
   .player-timer {
     left: 56px;
+  }
+  /* The sign alone says which way: the triangle would reach the balance. */
+  .cash-change-chip {
+    padding: 2px 7px;
+  }
+  .cash-change-chip svg {
+    display: none;
+  }
+  .held-hand {
+    gap: 1px;
+  }
+  .held-mini {
+    width: 17px;
+  }
+  .held-mini svg {
+    width: 13px;
   }
 }
 /* Below a desktop width the balances come first. */

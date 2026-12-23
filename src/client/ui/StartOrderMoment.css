@@ -131,7 +131,7 @@
   min-width: 0;
 }
 .start-order-sequence li > span:last-child {
-  max-width: 150px;
+  max-width: 230px;
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;

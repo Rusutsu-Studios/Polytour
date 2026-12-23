@@ -13,17 +13,20 @@ import {
   readCredentials,
   useRoom,
 } from "./net/room.js";
+import { RoomRequestError } from "./net/room-response.js";
 import { useCloudflarePing } from "./net/use-cloudflare-ping.js";
 import { updateSettings } from "./settings/store.js";
 import ActionButton from "./ui/ActionButton.js";
 import BoardPreview from "./ui/BoardPreview.js";
+import type { EntryError } from "./ui/EntryMessage.js";
 import Help from "./ui/Help.js";
-import HomeView, { type EntryError } from "./ui/HomeView.js";
+import HomeView from "./ui/HomeView.js";
 import Icon from "./ui/Icon.js";
 import LobbyView from "./ui/LobbyView.js";
 import MatchView from "./ui/MatchView.js";
 import PauseMenu, { type SettingsTab } from "./ui/PauseMenu.js";
 import { deviceSeats } from "./ui/RoomPeople.js";
+import ShellBoard from "./ui/ShellBoard.js";
 import { SiteFooter, SiteHeader } from "./ui/SiteChrome.js";
 import StartOrderMoment, { type StartPhase } from "./ui/StartOrderMoment.js";
 import { useSeatAccent } from "./ui/use-seat-accent.js";
@@ -130,7 +133,7 @@ function App() {
     const code = (invitationCode ?? joinCode).trim().toUpperCase();
     if (!cleanName) {
       setFormError({
-        field: "name",
+        about: "name",
         message: t(
           "Choisissez un nom pour prendre place sur le plateau.",
           "Enter a player name.",
@@ -141,7 +144,7 @@ function App() {
     }
     if (join && !RoomCodeSchema.safeParse(code).success) {
       setFormError({
-        field: "code",
+        about: "code",
         message: t(
           "Le code de salle contient six lettres ou chiffres.",
           "Room codes contain six letters or digits.",
@@ -175,8 +178,13 @@ function App() {
       );
     } catch (error) {
       setFormError({
-        // A refused code is about the code; anything else is about the room.
-        field: join ? "code" : null,
+        // Only an unknown code is a code to correct. A full room or a lost
+        // connection is said beside the button that failed.
+        about: !join
+          ? "play"
+          : error instanceof RoomRequestError && error.status === 404
+            ? "code"
+            : "join",
         message:
           error instanceof Error
             ? error.message
@@ -254,14 +262,6 @@ function App() {
     rulesWaiting.current = false;
     if (leader && settingsDirty) room.settings(config);
   });
-  const board = (
-    <BoardPreview
-      config={previewConfig}
-      onSelect={setSelected}
-      viewResetKey={viewResetKey}
-      onAvailableChange={setPreviewZoomAvailable}
-    />
-  );
   return (
     <main
       className={isGame ? "game-shell water" : "lobby-shell"}
@@ -300,7 +300,6 @@ function App() {
           }
           onPlay={() => void enter()}
           onJoin={() => void enter(true)}
-          board={board}
         />
       ) : !game ? (
         <LobbyView
@@ -313,7 +312,6 @@ function App() {
           copied={copied}
           onCopy={() => void copyRoom()}
           onSettings={() => setHomeSettingsTab("rules")}
-          board={board}
         />
       ) : (
         <MatchView
@@ -335,6 +333,19 @@ function App() {
           cloudflarePing={cloudflarePing}
           startPhase={startPhase}
         />
+      )}
+      {!isGame && (
+        <ShellBoard
+          place={credentials ? "lobby" : "home"}
+          still={reducedMotion}
+        >
+          <BoardPreview
+            config={previewConfig}
+            onSelect={setSelected}
+            viewResetKey={viewResetKey}
+            onAvailableChange={setPreviewZoomAvailable}
+          />
+        </ShellBoard>
       )}
       {credentials && !game && (
         <div className="lobby-connection" role="status">

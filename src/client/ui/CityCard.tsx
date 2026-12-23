@@ -44,6 +44,7 @@ import {
   RentEffects,
   typeset,
 } from "./PlaceSheet.js";
+import { usePressBeside } from "./press-beside.js";
 import type { SheetSide } from "./sheet-dock.js";
 import { useSheetMotion } from "./sheet-motion.js";
 import "./CityCard.css";
@@ -59,6 +60,7 @@ export default function CityCard({
   index,
   side,
   onClose,
+  onPressBeside,
 }: {
   state: PublicState;
   /** Null for someone watching the match without a seat. */
@@ -67,7 +69,10 @@ export default function CityCard({
   index: number;
   side: SheetSide;
   onClose: () => void;
+  /** What is around the card was pressed at this point of the window. */
+  onPressBeside: (x: number, y: number) => void;
 }) {
+  const beside = usePressBeside(onPressBeside);
   // Subscribing here re-renders the whole card when the language changes.
   useLocale();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -102,7 +107,6 @@ export default function CityCard({
         : t("Case spéciale", "Special space");
 
   return createPortal(
-    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it through onCancel.
     <dialog
       ref={dialogRef}
       className="place-sheet surface city-card-dialog"
@@ -112,10 +116,7 @@ export default function CityCard({
         event.preventDefault();
         onClose();
       }}
-      onClick={(event) => {
-        // A click on the backdrop lands on the dialog itself.
-        if (event.target === event.currentTarget) onClose();
-      }}
+      {...beside}
     >
       <section className="city-card" data-space={index} data-kind={tile.kind}>
         <div className="place-image">

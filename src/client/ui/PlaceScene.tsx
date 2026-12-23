@@ -6,9 +6,13 @@ import {
   CityLot,
   Coins,
   Cup,
+  Dust,
   Flag,
+  type Frame,
+  framed,
   GLASS,
   GLASS_SHADE,
+  Ground,
   HOUSE_WALLS,
   House,
   Lounger,
@@ -29,29 +33,32 @@ import {
 } from "./iso-kit.js";
 
 // Aerial views of the spaces: the place in full colour, the town around it a
-// pale model in the tint of its country, off every edge.
+// pale model in the tint of its country, off every edge. Whatever may run off
+// an edge is marked `data-scenery`; a test checks that nothing else does.
 
 /** The sea on the left, the resort on its sand. */
-function BeachLot({ flag }: { flag: boolean }) {
-  const shore = (inland: number) =>
-    `M-400-300H${inland}C${inland - 80}-190 ${inland + 20}-150 ${inland - 60}-80S${inland - 100} 30 ${inland + 20} 74s60 90 40 226H-400Z`;
+function BeachLot({ flag }: { flag: boolean | null }) {
+  const shore = (out: number) =>
+    `M${-86 + out}-900C${-70 + out}-300 ${-150 + out}-120 ${-128 + out}-52S${-134 + out} 14 ${-66 + out} 40 ${6 + out} 86 ${24 + out} 150 ${-30 + out} 600 ${10 + out} 900H-900V-900Z`;
   return (
-    <g transform="translate(-44 0)">
-      <path d={shore(40)} fill="#fff" />
-      <path d={shore(33)} fill="#a8dbe6" />
-      <path d={shore(-8)} fill="#7cc6d8" />
-      <Waves d="M-168-34c9-5 14-5 23 0s14 5 23 0M-190 30c9-5 14-5 23 0s14 5 23 0M-96 62c9-5 14-5 23 0s14 5 23 0M-128-88c9-5 14-5 23 0s14 5 23 0" />
-      <Palm x={1.6} y={-4.7} s={0.95} />
-      <Palm x={3.7} y={-4.9} s={0.8} />
-      <House x={1.6} y={-2.9} s={1.35} />
-      <Palm x={4.6} y={-2.2} s={1.05} />
-      <Parasol x={0.25} y={-1.25} s={1.05} />
-      <Lounger x={0.85} y={-0.7} />
-      <Parasol x={2.3} y={0.15} s={1.15} />
-      <Lounger x={3.05} y={0.55} />
-      <Palm x={5.9} y={0.1} s={0.9} />
-      {flag && <Flag x={4.2} y={0.7} />}
-    </g>
+    <>
+      <g data-scenery="">
+        <path d={shore(9)} fill="#fff" />
+        <path d={shore(0)} fill="#a8dbe6" />
+        <path d={shore(-34)} fill="#7cc6d8" />
+        <Waves d="M-236-34c9-5 14-5 23 0s14 5 23 0M-216 40c9-5 14-5 23 0s14 5 23 0M-104 92c9-5 14-5 23 0s14 5 23 0M-206-96c9-5 14-5 23 0s14 5 23 0M-330 6c9-5 14-5 23 0s14 5 23 0M-330 96c9-5 14-5 23 0s14 5 23 0" />
+      </g>
+      <Palm x={-2.2} y={-1.2} s={1.15} />
+      <Palm x={1.1} y={-2.5} s={1} />
+      <House x={-1.35} y={-1.35} s={1.75} />
+      <Dust x={0.1} y={-0.1} s={0.95} />
+      <Palm x={2.7} y={-1.3} s={1.25} />
+      <Parasol x={-1.1} y={1.65} s={1.2} />
+      <Lounger x={-0.4} y={1.75} />
+      <Parasol x={1.75} y={1.1} s={1.3} />
+      <Lounger x={2.45} y={1.2} />
+      {flag && <Flag x={2.05} y={-0.25} s={1.25} />}
+    </>
   );
 }
 
@@ -59,8 +66,10 @@ export function Island() {
   return (
     <>
       <Waves d="M-168-52c9-5 14-5 23 0s14 5 23 0M-182 46c9-5 14-5 23 0s14 5 23 0M112 76c9-5 14-5 23 0s14 5 23 0M112-58c9-5 14-5 23 0s14 5 23 0M-40-92c9-5 14-5 23 0s14 5 23 0" />
-      <ellipse cy="22" rx="138" ry="62" fill="#a8dbe6" />
-      <ellipse cy="20" rx="116" ry="51" fill="#fff" opacity=".75" />
+      <g data-scenery="">
+        <ellipse cy="22" rx="138" ry="62" fill="#a8dbe6" />
+        <ellipse cy="20" rx="116" ry="51" fill="#fff" opacity=".75" />
+      </g>
       <ellipse cy="18" rx="110" ry="47" fill={SAND} />
       <ellipse cx="-18" cy="8" rx="62" ry="24" fill="#b4d58c" />
       <Palm x={-1.3} y={-0.1} s={1.55} />
@@ -76,6 +85,12 @@ export function StartPlace() {
   return (
     <>
       <Road half={1.9} />
+      <g data-scenery="">
+        <Tree x={-3.6} y={-2.7} />
+        <Tree x={5.3} y={-2.9} s={0.9} />
+        <Tree x={-2.6} y={3.1} s={0.9} />
+        <Tree x={3.2} y={3} s={0.8} />
+      </g>
       {[0, 1, 2, 3, 4, 5].flatMap((row) =>
         [0, 1].map((column) => (
           <Slab
@@ -128,10 +143,6 @@ export function StartPlace() {
           />
         </g>
       </g>
-      <Tree x={-5.4} y={-2.7} />
-      <Tree x={4.7} y={-2.9} s={0.9} />
-      <Tree x={-2.6} y={3.3} s={0.9} />
-      <Tree x={3.2} y={3} s={0.8} />
     </>
   );
 }
@@ -175,39 +186,41 @@ export function Stadium() {
 export function Airport() {
   return (
     <>
-      <Road half={2.3} />
-      {[-7, -5, 4.6, 6.6].map((x) => (
-        <Slab key={x} x={x} y={-0.08} w={1.2} d={0.16} fill="#fff" />
-      ))}
-      <g transform="translate(6 -40)">
-        <Shadow x={1.7} y={-4.2} w={4.2} d={1.6} reach={1} />
-        <Box x={1.7} y={-4.2} w={4.2} d={1.6} h={20} faces={HOUSE_WALLS} />
-        {[0, 1, 2, 3, 4].map((bay) => (
-          <Opening
-            key={bay}
-            wall="left"
-            plane={-2.6}
-            from={1.9 + bay * 0.8}
-            to={2.5 + bay * 0.8}
-            z={4}
-            h={11}
-            fill={GLASS}
-          />
+      <Road half={1.8} />
+      <g data-scenery="">
+        {[-9, -7, -5, 4.6, 6.6, 8.6].map((x) => (
+          <Slab key={x} x={x} y={-0.08} w={1.2} d={0.16} fill="#fff" />
         ))}
+        <Tree x={2.5} y={-2.9} s={0.9} />
+        <Tree x={3.9} y={-2.7} s={0.75} />
+        <Tree x={-1.6} y={2.9} s={0.9} />
+        <Tree x={3.4} y={3} s={0.8} />
       </g>
-      <g transform="translate(-6 -54)">
-        <Shadow x={-3} y={-3.4} w={0.8} d={0.8} reach={1.4} />
-        <Box x={-3} y={-3.4} w={0.8} d={0.8} h={44} faces={HOUSE_WALLS} />
-        <Box
-          x={-3.35}
-          y={-3.75}
-          w={1.5}
-          d={1.5}
-          z={44}
-          h={12}
-          faces={["#fff", GLASS, GLASS_SHADE]}
+      <Shadow x={-4.3} y={-3.2} w={0.8} d={0.8} reach={1.2} />
+      <Box x={-4.3} y={-3.2} w={0.8} d={0.8} h={34} faces={HOUSE_WALLS} />
+      <Box
+        x={-4.6}
+        y={-3.5}
+        w={1.4}
+        d={1.4}
+        z={34}
+        h={11}
+        faces={["#fff", GLASS, GLASS_SHADE]}
+      />
+      <Shadow x={-2.7} y={-3.7} w={4} d={1.5} reach={0.9} />
+      <Box x={-2.7} y={-3.7} w={4} d={1.5} h={20} faces={HOUSE_WALLS} />
+      {[0, 1, 2, 3, 4].map((bay) => (
+        <Opening
+          key={bay}
+          wall="left"
+          plane={-2.2}
+          from={-2.5 + bay * 0.75}
+          to={-1.95 + bay * 0.75}
+          z={4}
+          h={11}
+          fill={GLASS}
         />
-      </g>
+      ))}
       <g transform="translate(2 8)">
         <path d="M-74 38 60-28l20 16-130 62Z" fill={SHADE} />
         <path d="M-6-24-60-58h17L34-34Z" fill="#cfd9e0" />
@@ -337,9 +350,9 @@ export function TaxOffice() {
           />
         </g>
       </g>
-      <Coins x={4.3} y={0.5} pile={3} />
-      <Coins x={3.6} y={1.7} pile={4} />
-      <Coins x={4.8} y={1.7} pile={2} />
+      <Coins x={3.4} y={0.1} pile={3} />
+      <Coins x={2.9} y={1.5} pile={4} />
+      <Coins x={3.9} y={1.1} pile={2} />
     </>
   );
 }
@@ -357,18 +370,19 @@ export type Place =
         | "tax";
     };
 
-/** The ground each place stands on, off every edge of the picture. */
-const GROUND: Record<Exclude<Place["kind"], "city">, string> = {
-  resort: SAND,
-  island: "#7cc6d8",
-  start: "#d5e6c3",
-  championship: "#d5e6c3",
-  "world-tour": "#d5e6c3",
-  chance: "#f8ecd0",
-  tax: "#e1e8ec",
+/** The ground each place stands on, and what its picture always shows. */
+const LOOK: Record<Place["kind"], { ground: string; frame: Frame }> = {
+  city: { ground: "", frame: [0, -8, 232, 186] },
+  resort: { ground: SAND, frame: [16, -18, 242, 192] },
+  island: { ground: "#7cc6d8", frame: [0, -19, 244, 190] },
+  start: { ground: "#d5e6c3", frame: [17, -36, 238, 210] },
+  championship: { ground: "#d5e6c3", frame: [0, -1, 292, 178] },
+  "world-tour": { ground: "#d5e6c3", frame: [13, -45, 244, 218] },
+  chance: { ground: "#f8ecd0", frame: [0, 16, 292, 170] },
+  tax: { ground: "#e1e8ec", frame: [-2, -19, 266, 208] },
 };
 
-function scenery(place: Place, flag: boolean): ReactNode {
+function scenery(place: Place, flag: boolean | null): ReactNode {
   switch (place.kind) {
     case "city":
       return (
@@ -394,13 +408,13 @@ function scenery(place: Place, flag: boolean): ReactNode {
   }
 }
 
-/** Edge to edge at any size: the frame crops the surroundings, not the place. */
+/** Edge to edge at any size, and never cut: see `framed`. */
 export default function PlaceScene({
   place,
   region,
   owner = "#97a5ae",
   flag = false,
-  close = false,
+  frame,
   className = "",
   children,
 }: {
@@ -408,30 +422,24 @@ export default function PlaceScene({
   /** The country's colour tints the town around a city. */
   region: string;
   owner?: string;
-  /** An owned or chosen place flies a flag in the player's colour. */
-  flag?: boolean;
-  /** Framed on the place alone, for a picture the size of a stamp. */
-  close?: boolean;
+  /** An owned place flies a flag; `null` keeps room for one still to plant. */
+  flag?: boolean | null;
+  /** For a picture with more than the place in it. */
+  frame?: Frame;
   className?: string;
   /** What stands in front of the place. */
   children?: ReactNode;
 }) {
+  const look = LOOK[place.kind];
   return (
     <svg
       className={`place-scene ${className}`}
-      viewBox={close ? "-128 -104 256 190" : "-196 -104 392 208"}
-      preserveAspectRatio="xMidYMid slice"
+      {...framed(frame ?? look.frame)}
       style={{ "--region": region, "--owner": owner } as CSSProperties}
       aria-hidden="true"
       focusable="false"
     >
-      <rect
-        x="-400"
-        y="-400"
-        width="800"
-        height="800"
-        fill={place.kind === "city" ? tint(5) : GROUND[place.kind]}
-      />
+      <Ground fill={look.ground || tint(5)} />
       {scenery(place, flag)}
       {children}
     </svg>
