@@ -8,6 +8,7 @@ import { PLAYER_COLORS } from "../ui/board-display.js";
 import { LOT_TOP, pawnScale, pawnSpot, type Vec3 } from "./board-layout.js";
 import { pawnSignTexture } from "./board-textures.js";
 import {
+  fadeFigure,
   pawnBaseGeometry,
   pawnFigureGeometry,
   pawnGeometry,
@@ -28,7 +29,9 @@ const SIGN_LIFT = 0.46;
 const DISC = 0.28;
 /** Width of the pale rim around a waiting pawn, before scaling. */
 const RIM = 0.014;
-const SEE_THROUGH = 0.5;
+/** Strength of its rim and of its feet: every price reads through the rest. */
+const RIM_STRENGTH = 0.45;
+const SEE_THROUGH = 0.45;
 /** Without its rim, a waiting pawn needs a little more substance. */
 const RIMLESS_SEE_THROUGH = 0.6;
 /**
@@ -89,7 +92,7 @@ function PawnSign({
  */
 function usePawnShapes(pawn: PawnId, color: string, rimmed: boolean) {
   const shapes = useMemo(() => {
-    const figure = pawnFigureGeometry(pawn, color);
+    const figure = fadeFigure(pawnFigureGeometry(pawn, color));
     return {
       whole: pawnGeometry(pawn, color),
       base: pawnBaseGeometry(color),
@@ -118,8 +121,9 @@ function SolidFigurine({ shapes }: { shapes: PawnShapes }) {
 }
 
 /**
- * The figurine of a waiting player. The board shows through the figure, while
- * its base and its rim keep it easy to find and to tell apart.
+ * The figurine of a waiting player. The board shows through the figure, most of
+ * all where a price may stand behind it, while its base, its feet and its rim
+ * keep it easy to find and to tell apart.
  *
  * A figure is made of overlapping parts, so its nearest surface is found first,
  * in a pass that draws no colour: without it, the head would show inside the
@@ -153,7 +157,7 @@ function WaitingFigurine({ seat, shapes }: { seat: Seat; shapes: PawnShapes }) {
             color="#fffaf0"
             side={THREE.BackSide}
             transparent
-            opacity={0.95}
+            opacity={RIM_STRENGTH}
             depthWrite={false}
             toneMapped={false}
             stencilWrite

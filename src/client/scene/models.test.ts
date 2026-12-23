@@ -17,6 +17,8 @@ import type { Model } from "./ModelBatch.js";
 import {
   barGeometry,
   coinGeometry,
+  FADED,
+  fadeFigure,
   HATS,
   HEAD_TOP,
   hatParts,
@@ -132,6 +134,29 @@ describe("board models", () => {
       expect(both.max.distanceTo(box(whole).max), id).toBeLessThan(1e-6);
       // The figure stands on its base: seen through, nothing of it goes missing.
       expect(box(figure).min.y, id).toBeLessThan(box(base).max.y + 0.02);
+    }
+  });
+
+  it("fades a waiting figure from its feet up and keeps its colours", () => {
+    for (const id of PAWNS) {
+      const plain = pawnFigureGeometry(id, "#be3d24");
+      const faded = fadeFigure(pawnFigureGeometry(id, "#be3d24"));
+      const [before, after] = [plain, faded].map((g) =>
+        g.getAttribute("color"),
+      );
+      const height = faded.getAttribute("position");
+      expect(after.itemSize, id).toBe(4);
+      let feet = 0;
+      for (let corner = 0; corner < after.count; corner++) {
+        const strength = after.getW(corner);
+        feet = Math.max(feet, strength);
+        if (height.getY(corner) >= 0.4) expect(strength, id).toBe(FADED);
+        for (const axis of [0, 1, 2])
+          expect(after.getComponent(corner, axis)).toBe(
+            before.getComponent(corner, axis),
+          );
+      }
+      expect(feet, id).toBeGreaterThan(0.9);
     }
   });
 
