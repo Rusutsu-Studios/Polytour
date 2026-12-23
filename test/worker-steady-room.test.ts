@@ -30,12 +30,15 @@ class Inbox {
   readonly closed: Promise<{ code: number; reason: string }>;
   readonly socket: WebSocket;
   private waiters: (() => void)[] = [];
+  private ended: string | null = null;
   constructor(socket: WebSocket) {
     this.socket = socket;
     this.closed = new Promise((resolve) =>
-      socket.addEventListener("close", ({ code, reason }) =>
-        resolve({ code, reason }),
-      ),
+      socket.addEventListener("close", ({ code, reason }) => {
+        resolve({ code, reason });
+        this.ended = reason || String(code);
+        for (const wake of this.waiters.splice(0)) wake();
+      }),
     );
     socket.addEventListener("message", (event) => {
       this.messages.push(JSON.parse(String(event.data)) as ServerMessage);
@@ -53,6 +56,8 @@ class Inbox {
     for (;;) {
       const index = this.messages.findIndex(test);
       if (index >= 0) return this.messages.splice(index, 1)[0] as T;
+      if (this.ended !== null)
+        throw new Error(`Closed before the answer: ${this.ended}`);
       await new Promise<void>((resolve) => this.waiters.push(resolve));
     }
   }
@@ -278,8 +283,11 @@ describe("What people change in a room", () => {
     const bo = await arrive(code, "Bo");
     const cam = (await arrive(code, "Cam")).inbox;
     const { burst, every } = CHANGE_LIMITS.device;
-    for (let count = 0; count < burst; count++)
+    for (let count = 0; count < burst; count++) {
+      // One connection may not send this many messages at once.
+      if (count === burst / 2) bo.inbox = await connect(bo.credentials);
       expect(await bo.inbox.op(pawn(1, count))).toBe("ack");
+    }
     await cam.settled("lobby");
     const before = await stored(code);
     expect(await bo.inbox.op(pawn(1, burst))).toBe("rate-limited");
