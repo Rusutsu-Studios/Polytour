@@ -153,18 +153,23 @@
   font-size: 20px;
   text-transform: uppercase;
 }
-/* The board fills everything the console leaves, up to the window's edges. */
+/* What the console leaves, from the header to the footer: the middles to choose
+   from take their room at the foot, and the board fills all the rest. */
 .welcome-world {
   position: absolute;
   z-index: 1;
-  top: calc(-70px * var(--ui-zoom));
-  bottom: calc(-40px * var(--ui-zoom));
+  /* The header ends with a little air, and the board brings its own. */
+  top: calc(-14px * var(--ui-zoom));
+  bottom: 0;
   left: var(--world-left);
   right: 0;
+  display: flex;
+  flex-direction: column;
 }
 .welcome-board-preview {
   position: relative;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
 }
 
 /* Someone arriving by a link only has their name to give. */
@@ -175,6 +180,39 @@
   margin: var(--pad) var(--pad) calc(var(--pad) + var(--lip-l));
 }
 
+/* A small laptop's browser window: the console gives up its air, never a line,
+   so the page still does not scroll. */
+@media (max-height: 719px) and (min-width: 901px) {
+  .welcome-copy {
+    --crew-height: 50px;
+    --pad: 14px;
+  }
+  .welcome-head {
+    padding-block: 7px 10px;
+  }
+  .welcome-head h1 {
+    font-size: 30px;
+  }
+  .welcome-form {
+    padding-top: 9px;
+  }
+  .welcome-form input {
+    min-height: 46px;
+  }
+  .welcome-play {
+    min-height: 62px;
+    margin-top: 9px;
+  }
+  .welcome-quick-settings {
+    padding-block: 9px;
+  }
+  .join-form {
+    padding-block: 8px calc(8px + var(--lip-l));
+  }
+  .join-form .button {
+    min-height: 46px;
+  }
+}
 @media (max-width: 900px) {
   .lobby-shell:has(> .welcome-grid) {
     --rays-x: 50%;

@@ -36,3 +36,5 @@
   longer covers a price or a name there.
 - The podium keeps every name, amount and step inside its place, also with two or eight
   players.
+- On the home page of a small laptop, the buttons at the top no longer cover the stadium,
+  the choice of the middle stands clear of the board, and the page no longer scrolls.
