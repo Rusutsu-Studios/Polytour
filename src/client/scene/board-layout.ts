@@ -202,9 +202,12 @@ type PawnLayout = {
   /**
    * Places on a lot: across it from its middle, then up from the edge nearest
    * the bottom of the screen. On screen a pawn rises toward the upper left of
-   * its lot's print, over the start of the price. These places leave most of
-   * every figure of that price in view when one pawn stands there; the sides
-   * where a pawn rises toward the upper right mirror them.
+   * its lot's print, over the start of the price. One pawn overlaps up to about
+   * a third of a figure of that price with four players and half of one with
+   * eight, a little more under the widest hats. The fourth place (and the fifth
+   * at a crowded table) keeps its own price clear, but covers the end of the
+   * price beside it. The sides where a pawn rises toward the upper right mirror
+   * these places.
    */
   readonly lot: readonly Vec2[];
   /** Offsets [along play, toward the outer edge] on a corner's inner quarter. */
