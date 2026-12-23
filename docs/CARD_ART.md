@@ -14,26 +14,45 @@ with `buy-1.webp` as the style reference.
 its plain background and gives it the same size and margins as the others. They
 replaced flat inline drawings, which had replaced three shared illustrations (#61).
 
-House rules for a new drawing:
+House rules for a new picture:
 
-- A 120 by 120 square. One subject, large, that leaves the edge clear: the held-card
-  preview crops a little of the top and the bottom.
-- The outline is nuit, 3.4 units wide, with round joins, like every other toy of the
-  interface. One darker tone gives the shade; no gradient, blur or texture.
-- Colours come from the palette at the top of the file. The ground colour says
-  nothing about good or bad: the band behind the card does.
-- No text in the drawing, except a die face, a percent sign or a "P" for parking.
+- A square, one subject, large, that leaves the edge clear: the held-card preview
+  crops a little of the top and the bottom.
+- Painted like the others: rounded shapes, soft shade, a warm brown contour that
+  belongs to the painting. Never a flat drawing with a night-violet outline: that line
+  is for the frames, buttons and cards of the interface.
+- No text, except what the game writes over it. The die of Detour and Tailwind is drawn
+  by `CardArt.tsx` in the cream and brown of the painted dice.
+- `windfall.webp` and `patron.webp` have see-through holes: keep them on gold.
 - Check it at 44 px, 116 px and full size beside its neighbours.
 
-`DrawnCard.tsx` frames the drawing in white with a yellow deck behind it and a
+`DrawnCard.tsx` frames the picture in white with a yellow deck behind it and a
 question mark seal. The same card appears on the stage of a moment, in How to play
 and, cropped, over a card held in a hand. In a match, a drawn card shows only its
-title, its drawing and one short line; How to play keeps the full description and
+title, its picture and one short line; How to play keeps the full description and
 rule notes. Good cards stand on a pink band, bad ones on a red band.
 
-The notice for a purchase out of reach, the tax and the podium are compositions of
-the same kit (`CityIllustration`, `SpaceArt`, `PawnPortrait`, `Trophy`), so they
-follow the colours of the players and of the country without a file per case.
+The same pictures stand wherever the interface talks about the same thing: the four
+rules of How to play (Roll Again, Contractor, Taxes, Stadium Call), the three ways off
+the island (`SpaceArt.tsx`), a forced sale before a city is chosen (Forced Sale) and the
+news of the championship (Stadium Call).
+
+The small cards beside a player's name use `src/client/ui/held/<card>.webp` (66x90):
+the heart of the three kept cards, cut from the large pictures at x, y, width, height =
+40, 30, 400, 430 (Guardian Angel), 75, 40, 330, 420 (Coupon) and 150, 20, 310, 430
+(Escape), then reduced once with a good filter. A browser that shrinks a 480-pixel
+picture to 26 pixels makes it grainy.
+
+## Pictures of the board
+
+A property is never painted or drawn by hand: `CityIllustration` shows it as a block cut
+out of the board, made from the 3D scene by `src/client/scene/LotImage.tsx`. The top is
+the lot's own print (its country's pavement, or the beach), the sides are the country's
+colour, and on it stand the houses, the city's Hotel or the bungalow in the owner's
+colour, with their shadows. Land in someone's hands carries the owner's flag; free land
+carries a yellow sign and a free beach a parasol. A change to a model or to a pavement
+reaches these pictures by itself. They load lazily with three.js; a plain block in the
+country's colour holds their place.
 
 The cards of the special spaces use `src/client/ui/space/<kind>.webp` (720x600,
 transparent): the board's own Three.js models of the stadium, the island and the
@@ -41,7 +60,7 @@ airport, rendered alone on a cut-out block with the board's camera angle. Start 
 Taxes are the same block with the banknotes and coins of the cash piles. Render them
 again when those models, their shades or their ink lines change.
 
-No competitor artwork is shipped. Property previews and physical banknote
+No competitor artwork is shipped. Property pictures and physical banknote
 stacks are original code-native geometry.
 
 ## References used

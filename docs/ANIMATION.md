@@ -224,16 +224,20 @@ only while that kind stands on the board.
   without any area compiles the mesh's shaders with the board's first two frames, so
   the first Hotel of a match does not wait for them as it grows. It takes two because
   three.js compiles the shader of the shadows again once it knows the lights.
-- **Pictures:** the city card and the purchase window show the same models: houses,
-  Hotels, the grand hotel and landmark of older rooms, and the bungalow.
+- **Pictures:** the city card, the decision tray and the strips show the same models:
+  houses, Hotels, the grand hotel and landmark of older rooms, and the bungalow.
   `hotels/HotelImage.tsx` draws a model once per owner's colour with the small
   rasteriser of `hotels/picture.ts`, with the lights and shades of `toon.ts` and the
-  line of `ink.ts`, into an image inside `ui/CityIllustration.tsx`. A change to those
-  two files reaches the board and the cards together; the colours match WebGL exactly.
+  line of `ink.ts`. `LotImage.tsx` stands these buildings, a tree, a palm, a parasol or a
+  sign on a block with the lot's own print from `board-textures.ts` and lays their
+  shadows on it, inside `ui/CityIllustration.tsx`. A change to those files reaches the
+  board and the cards together; the colours of the models match WebGL exactly.
+  Each picture is drawn once and shared by every size, about 80 ms for the four levels
+  of a city the first time.
   It loads lazily, because it brings three.js along: a few seconds into a match, or
-  with the first card opened before that. A plain drawn building stays in its place
-  meanwhile, and for good if loading fails. Never import it, or `hotels/index.ts`,
-  statically from `ui/`.
+  with the first card opened before that. A plain block in the country's colour stays in
+  its place meanwhile, and for good if loading fails. Never import it, or
+  `hotels/index.ts`, statically from `ui/`.
 - **All sides:** every building has windows on four sides because the player can turn
   the board. The front door faces the default camera.
 - **Pawns:** one figurine per seat with its own hat. The hat always covers the
