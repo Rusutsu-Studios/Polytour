@@ -78,9 +78,10 @@ function room() {
       lobby = { ...lobby, ...change };
       for (const socket of open) tell(socket, { type: "lobby", lobby });
     },
-    /** Bo's computer, and so Zoé too, is there or not. */
-    bo(change: Partial<LobbySeat>) {
+    /** Bo's computer, and so Zoé too, is there or not, with other news at once. */
+    bo(change: Partial<LobbySeat>, news: Partial<LobbyState> = {}) {
       this.lobby({
+        ...news,
         seats: seats.map((entry) =>
           entry.seat === 1 || entry.controller === 1
             ? {
@@ -234,8 +235,8 @@ test("the leader gives the place of a player who is gone to a friend", async ({
     await expect(
       question.getByRole("button", { name: "Garder Bo" }),
     ).toBeFocused();
-    table.lobby({ waiting: [waiting] });
-    table.bo({});
+    // As from the room: their return and the end of the request are one message.
+    table.bo({}, { waiting: [waiting] });
     await expect(question.getByRole("heading")).toHaveText("Bo est de retour.");
     await question.getByRole("button", { name: "Fermer" }).click();
     await expect(question).toHaveCount(0);
