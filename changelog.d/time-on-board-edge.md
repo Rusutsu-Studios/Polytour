@@ -8,3 +8,5 @@
   lawn in the middle stays clear.
 - The dice total appears just above the dice, and stays clear of them when you tilt the
   board.
+- Houses are redrawn: ivory walls, a door in the middle, light windows and one thick
+  roof in their owner's colour, visible on both sides.

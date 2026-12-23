@@ -15,6 +15,8 @@ export const IVORY = "#fffaf4";
 export const SHADE = "#eadfce";
 export const STONE = "#efe6d6";
 export const GLASS = "#3d6584";
+/** The windows of the houses: they stay friendly in the shade. */
+const PANE = "#5f9cc0";
 export const WOOD = "#8b5a3c";
 export const PLANK = "#d9ab70";
 export const GOLD = "#f4c24f";
@@ -81,16 +83,18 @@ type Wall = {
   readonly pane: readonly [number, number];
   /** Rows left blank on the front, where a door stands. */
   readonly door?: boolean;
+  readonly color?: string;
 };
 
 /** Flat panes on all four walls of a block. */
 export function panes(wall: Wall): Part[] {
   const { x = 0, width, depth, rows, front, side, pane, door } = wall;
+  const { color = GLASS } = wall;
   const parts: Part[] = [];
   const add = (position: Vec3, turn: number) =>
     parts.push({
       geometry: new THREE.PlaneGeometry(...pane),
-      color: GLASS,
+      color,
       position,
       rotation: [0, turn, 0],
     });
@@ -133,20 +137,51 @@ type GabledHouse = {
   readonly rows: readonly number[];
 };
 
-/** A gabled house with a door, a chimney and windows on every wall. */
+/** An upturned V standing on y = 0 over `span`, one unit deep. */
+function chevron(span: number, rise: number, thickness: number) {
+  const shape = new THREE.Shape();
+  shape.moveTo(-span / 2, 0);
+  shape.lineTo(0, rise);
+  shape.lineTo(span / 2, 0);
+  shape.lineTo(span / 2, thickness);
+  shape.lineTo(0, rise + thickness);
+  shape.lineTo(-span / 2, thickness);
+  shape.closePath();
+  return new THREE.ExtrudeGeometry(shape, {
+    depth: 1,
+    bevelEnabled: false,
+    steps: 1,
+  }).translate(0, 0, -0.5);
+}
+
+/**
+ * A gabled house: ivory walls on a stone step, and one thick roof in its owner's
+ * colour. The roof is low enough for the camera to see both of its slopes: a
+ * steeper one would show the far slope from below, as a plank in the air.
+ */
 function gabledHouse({ width, depth, wall, rise, rows }: GabledHouse): Model {
-  const eave = 0.02;
-  const thickness = 0.022;
+  const eave = 0.026;
+  const thickness = 0.038;
+  const pitch = rise / (width / 2);
+  const span = width + eave * 2;
+  const roof = {
+    y: wall - eave * pitch,
+    rise: rise + eave * pitch,
+    depth: depth + eave * 2,
+  };
   const front = depth / 2;
-  const slope = Math.atan2(rise, width / 2);
-  const span = width / 2 + eave;
-  const ridge = wall + rise + Math.cos(slope) * thickness;
-  const chimneyX = width / 4;
-  const chimneyBottom = wall + rise - Math.tan(slope) * chimneyX - 0.01;
-  const chimneyTop = ridge + 0.03;
+  const pane = [0.052, 0.06] as const;
+  const chimney = { x: width * 0.24, z: -depth * 0.2 };
+  const slope = wall + rise + thickness - chimney.x * pitch;
+  const top = wall + rise + thickness + 0.03;
   const [ground, ...upper] = rows;
-  const pane = [0.05, 0.056] as const;
+  const windows = { width, depth, pane, color: PANE } as const;
   const body = bake([
+    {
+      geometry: box(width + 0.03, 0.022, depth + 0.03),
+      color: "#cfc4b4",
+      position: [0, 0.011, 0],
+    },
     block(width, wall, depth, 0),
     {
       geometry: prism(),
@@ -155,72 +190,55 @@ function gabledHouse({ width, depth, wall, rise, rows }: GabledHouse): Model {
       scale: [width, rise, depth],
     },
     ...panes({
-      width,
-      depth,
+      ...windows,
       rows: [ground],
       front: [-0.24, 0.24],
-      side: [-0.27, 0.27],
-      pane,
+      side: [-0.25, 0.25],
       door: true,
     }),
-    // One window beside the off-centre door.
-    {
-      geometry: new THREE.PlaneGeometry(...pane),
-      color: GLASS,
-      position: [-0.24 * width, ground, front + 0.003],
-    },
-    {
-      geometry: box(0.06, 0.1, 0.012),
-      color: WOOD,
-      position: [0.22 * width, 0.08, front + 0.004],
-    },
     ...panes({
-      width,
-      depth,
+      ...windows,
       rows: upper,
       front: [-0.24, 0.24],
-      side: [-0.27, 0.27],
-      pane,
+      side: [-0.25, 0.25],
     }),
-    // A stone chimney through the right slope.
+    // The door in the middle, with a step before it.
     {
-      geometry: box(0.044, chimneyTop - chimneyBottom, 0.044),
-      color: "#cdbca9",
-      position: [chimneyX, (chimneyTop + chimneyBottom) / 2, -0.05],
+      geometry: box(0.066, 0.108, 0.014),
+      color: WOOD,
+      position: [0, 0.074, front + 0.004],
     },
     {
-      geometry: box(0.056, 0.018, 0.056),
-      color: "#5e5650",
-      position: [chimneyX, chimneyTop, -0.05],
+      geometry: box(0.09, 0.02, 0.04),
+      color: STONE,
+      position: [0, 0.01, front + 0.028],
+    },
+    // Pale boards along both gables set the roof off from the walls.
+    ...[-1, 1].map(
+      (side): Part => ({
+        geometry: chevron(span, roof.rise, thickness * 0.62),
+        color: IVORY,
+        position: [0, roof.y - 0.004, (side * roof.depth) / 2],
+        scale: [1, 1, 0.012],
+      }),
+    ),
+    {
+      geometry: box(0.042, top - slope + 0.02, 0.042),
+      color: "#d9986f",
+      position: [chimney.x, (top + slope - 0.02) / 2, chimney.z],
+    },
+    {
+      geometry: box(0.054, 0.016, 0.054),
+      color: "#f3e7d6",
+      position: [chimney.x, top, chimney.z],
     },
   ]);
   const trim = bake([
     {
-      geometry: box(width + 0.03, 0.03, depth + 0.03),
-      color: "#c8c8c8",
-      position: [0, 0.015, 0],
-    },
-    // Two roof boards resting on the gable, overhanging every wall.
-    ...[-1, 1].map(
-      (side): Part => ({
-        geometry: box(span / Math.cos(slope), thickness, depth + 0.05),
-        color: "#ffffff",
-        position: [
-          side * (span / 2 + (Math.sin(slope) * thickness) / 2),
-          wall +
-            rise -
-            Math.tan(slope) * (span / 2) +
-            (Math.cos(slope) * thickness) / 2,
-          0,
-        ],
-        rotation: [0, 0, -side * slope],
-      }),
-    ),
-    // The ridge beam closes the joint between the boards.
-    {
-      geometry: box(0.04, 0.024, depth + 0.056),
-      color: "#b8b8b8",
-      position: [0, ridge - 0.006, 0],
+      geometry: chevron(span, roof.rise, thickness),
+      color: "#ffffff",
+      position: [0, roof.y, 0],
+      scale: [1, 1, roof.depth],
     },
   ]);
   return { body, trim };
@@ -228,11 +246,11 @@ function gabledHouse({ width, depth, wall, rise, rows }: GabledHouse): Model {
 
 const smallHouse = () =>
   gabledHouse({
-    width: 0.23,
-    depth: 0.26,
-    wall: 0.185,
-    rise: 0.12,
-    rows: [0.105],
+    width: 0.222,
+    depth: 0.27,
+    wall: 0.18,
+    rise: 0.074,
+    rows: [0.094],
   });
 
 /** A solid flag rippling away from its pole along +x. */
@@ -659,8 +677,8 @@ export function townModels(): Record<TownModel, Model> {
       width: 0.25,
       depth: 0.27,
       wall: 0.29,
-      rise: 0.11,
-      rows: [0.1, 0.22],
+      rise: 0.086,
+      rows: [0.094, 0.202],
     }),
     apartments: apartments(),
     hotelTower: hotelTower(),
