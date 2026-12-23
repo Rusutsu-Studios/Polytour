@@ -119,6 +119,7 @@ import SoundToggle from "./ui/SoundToggle.js";
 import StartOrderMoment from "./ui/StartOrderMoment.js";
 import StreamerToggle from "./ui/StreamerToggle.js";
 import { cardPlace, seatedPawns, seatPawns } from "./ui/table.js";
+import VictoryArt from "./ui/VictoryArt.js";
 import "./App.css";
 
 const BoardScene = lazy(() => import("./scene/BoardScene.js"));
@@ -184,12 +185,12 @@ function victoryReason(kind: WinKind) {
       "Three monopolies: every city of three countries.",
     ),
     "line-monopoly": t(
-      "Une ligne entière du plateau à votre nom.",
-      "You own every property on one side of the board.",
+      "Une ligne entière du plateau.",
+      "Every property on one side of the board.",
     ),
     "resort-monopoly": t(
       "Toutes les destinations de vacances réunies.",
-      "You own all four beaches.",
+      "All four beaches.",
     ),
     "round-limit": t(
       "La plus grande fortune à la fin des manches.",
@@ -233,85 +234,86 @@ function MatchResults({
       ?.netWorth ?? 0;
   return (
     <>
+      {/* The champion wears the winner's colour; the podium, their pawn. */}
       <div
-        className="winner-portrait"
+        className="victory-scene"
         style={
           { "--player-color": PLAYER_COLORS[result.winner] } as CSSProperties
         }
       >
+        <VictoryArt seat={result.winner} />
         <PlayerAvatar seat={result.winner} pawn={pawns[result.winner]} />
-        <span className="winner-trophy" aria-hidden="true">
-          <Icon name="trophy" size={31} />
-        </span>
       </div>
-      <p className="victory-call">{t("Victoire !", "Victory!")}</p>
-      <h2 id="winner-heading">
-        {winner?.name}
-        <span>{t("remporte la partie", "wins the game")}</span>
-      </h2>
-      <p className="victory-reason">{victoryReason(result.kind)}</p>
-      <div className="winner-wealth">
-        <span>{t("Fortune finale", "Final net worth")}</span>
-        <strong>{money(winnerWealth)}</strong>
-      </div>
-      <div className="standings-label">
-        <span>{t("Classement final", "Final standings")}</span>
-        <span>{t("Argent + propriétés", "Cash + properties")}</span>
-      </div>
-      <ol className="standings">
-        {result.standings.map((standing, index) => (
-          <li
-            key={standing.seat}
-            data-winner={standing.seat === result.winner}
-            style={
-              {
-                "--player-color": PLAYER_COLORS[standing.seat],
-              } as CSSProperties
-            }
-          >
-            <span className="standing-rank">{index + 1}</span>
-            <span className="standing-color" aria-hidden="true" />
-            <b>
-              {players.find((player) => player.seat === standing.seat)?.name}
-            </b>
-            <strong>{money(standing.netWorth)}</strong>
-          </li>
-        ))}
-      </ol>
-      {leader ? (
-        <ReturnToLobby
-          finished
-          disabled={disabled || leaving}
-          onConfirm={onLobby}
-        />
-      ) : (
-        <p className="results-leader-note">
-          {t(
-            `${leaderName ?? "Le chef de salle"} peut ramener tout le monde au salon pour une autre partie.`,
-            `${leaderName ?? "The room leader"} can bring everyone back to the lobby for another game.`,
-          )}
-        </p>
-      )}
-      <ActionButton
-        type="button"
-        className="button secondary"
-        onClick={onLeave}
-        disabled={leaving}
-        disabledReason={t(
-          "Vous quittez la salle. Veuillez patienter.",
-          "You are leaving the room. Please wait.",
+      <div className="match-end-copy">
+        <p className="victory-call">{t("Victoire !", "Victory!")}</p>
+        <h2 id="winner-heading">
+          {winner?.name}
+          <span>{t("remporte la partie", "wins the game")}</span>
+        </h2>
+        <p className="victory-reason">{victoryReason(result.kind)}</p>
+        <div className="winner-wealth">
+          <span>{t("Fortune finale", "Final net worth")}</span>
+          <strong>{money(winnerWealth)}</strong>
+        </div>
+        <div className="standings-label">
+          <span>{t("Classement final", "Final standings")}</span>
+          <span>{t("Argent + propriétés", "Cash + properties")}</span>
+        </div>
+        <ol className="standings">
+          {result.standings.map((standing, index) => (
+            <li
+              key={standing.seat}
+              data-winner={standing.seat === result.winner}
+              style={
+                {
+                  "--player-color": PLAYER_COLORS[standing.seat],
+                } as CSSProperties
+              }
+            >
+              <span className="standing-rank">{index + 1}</span>
+              <span className="standing-color" aria-hidden="true" />
+              <b>
+                {players.find((player) => player.seat === standing.seat)?.name}
+              </b>
+              <strong>{money(standing.netWorth)}</strong>
+            </li>
+          ))}
+        </ol>
+        {leader ? (
+          <ReturnToLobby
+            finished
+            disabled={disabled || leaving}
+            onConfirm={onLobby}
+          />
+        ) : (
+          <p className="results-leader-note">
+            {t(
+              `${leaderName ?? "Le chef de salle"} peut ramener tout le monde au salon pour une autre partie.`,
+              `${leaderName ?? "The room leader"} can bring everyone back to the lobby for another game.`,
+            )}
+          </p>
         )}
-      >
-        {t("Quitter la salle", "Leave the room")}
-      </ActionButton>
-      <button
-        type="button"
-        className="text-button"
-        onClick={(event) => onJournal(event.currentTarget)}
-      >
-        {t("Voir le journal de la partie", "View game log")}
-        <Icon name="journal" size={16} />
-      </button>
+        <ActionButton
+          type="button"
+          className="button secondary"
+          onClick={onLeave}
+          disabled={leaving}
+          disabledReason={t(
+            "Vous quittez la salle. Veuillez patienter.",
+            "You are leaving the room. Please wait.",
+          )}
+        >
+          {t("Quitter la salle", "Leave the room")}
+        </ActionButton>
+        <button
+          type="button"
+          className="text-button"
+          onClick={(event) => onJournal(event.currentTarget)}
+        >
+          {t("Voir le journal de la partie", "View game log")}
+          <Icon name="journal" size={16} />
+        </button>
+      </div>
     </>
   );
 }

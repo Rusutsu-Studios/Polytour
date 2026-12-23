@@ -1,10 +1,18 @@
 # Original card art
 
-Every Chance card has its own flat drawing in `src/client/ui/CardArt.tsx`:
-one subject (a flag, an island, a cracked house, a die and an arrow…) on one
-plain colour, readable as a 44-pixel thumbnail. The drawings are inline SVG, so
-they need no download and follow the card's die roll. They replaced three
-shared, detailed generated illustrations (#61).
+Every Chance card has its own painted subject in `src/client/ui/cards/<card>.webp`
+(480x480, transparent), and so do Taxes. They share the cartoon style of the notices:
+one subject, bold outlines, readable as a 44-pixel thumbnail. `CardArt.tsx` draws the
+background under it, so a card shows its colour before the picture arrives: gold
+gives, coral costs, lilac hits a city, mint protects and aqua travels. Detour and
+Tailwind leave their lower right corner free for the die that was rolled. The match
+fetches all of them a few seconds after it opens.
+
+The maintainer generated the pictures from the prompts in `tools/art/card-recipe.json`,
+with `buy-1.webp` as the style reference.
+`node tools/art/card-cut.mjs src/client/ui/cards name=source.png` cuts a subject out of
+its plain background and gives it the same size and margins as the others. They
+replaced flat inline drawings, which had replaced three shared illustrations (#61).
 
 In game, a drawn card shows only its title, its drawing and one short line, in a
 gold frame for a good card and a wooden one for a bad card. How to play keeps the
@@ -13,8 +21,8 @@ full description and rule notes for each card.
 The cards of the special spaces use `src/client/ui/space/<kind>.webp` (720x600,
 transparent): the board's own Three.js models of the stadium, the island and the
 airport, rendered alone on a cut-out block with the board's camera angle. Start and
-Taxes are the same block with the banknotes and coins of the cash piles. The tax
-event shows the same picture. Render them again when those models change.
+Taxes are the same block with the banknotes and coins of the cash piles. Render them
+again when those models change.
 
 No competitor artwork is shipped. Property previews and physical banknote
 stacks are original code-native geometry.
@@ -86,3 +94,9 @@ The bankruptcy and triple-double notices have one picture each, `bankrupt.webp` 
 `Notice.tsx`). The maintainer generated both from the prompts in the recipe file, with
 `buy-1.webp` as the reference. Each is placed so that the cloud and the banner hide
 nothing important, with its sky and edges extended to fill the 800 x 470 stage.
+
+The end of a match shows `victory.webp` (640x867) beside the standings: the same woman on
+a golden podium, her blazer in the winner's colour through `tint-victory.webp`
+(`VictoryArt.tsx`), with the winner's own pawn on the podium. Its tint layer was cut from
+an enlarged copy and reduced afterwards, because the blazer shows only in small pieces
+between the arms and the trophy.

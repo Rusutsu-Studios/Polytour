@@ -146,7 +146,7 @@ flowchart LR
 | `SentToIsland` | Pawn launched in an arc onto the Island corner; waves ripple; pawn gets a small life-ring. After three doubles in a row, an illustrated notice for everyone gives the reason first, then the pawn leaves. | 1.0 s, after 4.0 s of reading for three doubles |
 | `MonopolyThreat` | Missing tiles pulse with a warning glow + a tense sting. | 1.0 s |
 | `PlayerBankrupt` | An illustrated notice for everyone names the player, says that their creditor is paid in full with the bank covering what was missing, and how many properties are free again; the corner HUD marks bankruptcy while preserving player identity. | 5.0 s |
-| `GameOver` | Winner's pawn and board remain visible; a compact standings overlay opens after the celebration. Expanded statistics are a separate optional view. | 4–6 s |
+| `GameOver` | Winner's pawn and board remain visible; the standings open after the celebration, beside a picture of the champion in the winner's colour. Expanded statistics are a separate optional view. | 4–6 s |
 
 Rule of thumb: an ordinary turn (roll → move 7 tiles → pay rent) should read in
 **≈ 4–5 s** at 1× (1.2 s dice + 7 × 0.28 s hops + 1.0–1.6 s rent ≈ 4.2–4.8 s).
@@ -276,7 +276,7 @@ close it and select another space on the board to inspect that space.
 Escape, the close button or a backdrop click closes it.
 
 The Director now has a separate DOM presenter alongside its scene animator.
-A drawn card shows only its title, its flat drawing and one short line; How to
+A drawn card shows only its title, its picture and one short line; How to
 play holds the detailed rules. Card effects land on the board: Earthquake
 (`PropertyDowngraded`, 2 s) shakes the hit city, sinks it into dust under a red
 ring and raises what still stands; Power Cut flashes a dark ring and leaves the
