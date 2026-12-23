@@ -290,7 +290,7 @@ whichever lot hosts. Reduced motion and Low graphics keep it still.
 
 `client/scene/town-layout.ts` holds the town's geometry and
 `client/scene/Downtown.tsx` draws it, 1.1 times larger than its own units
-(`TOWN_SCALE`); the clock tower and the dice are drawn at board scale. Each city and resort has one plot in the
+(`TOWN_SCALE`); the dice are drawn at board scale. Each city and resort has one plot in the
 street facing its side, in play order. The plot mirrors `viewState`: an empty
 outline while unsold, then the lot's level under the owner's color (a pool and parasol
 for a resort). Above four players the town's roofs turn neutral. Buildings stand on a pale slab, so the printed country outline is
@@ -307,27 +307,20 @@ streets have no trees in front of them, so what is built there stays visible.
   bobbing horses, a boat sails the pond, the helicopter hops off its pad every
   18 s and the four fountains pulse. Motion reads only the frame clock and
   never game state. Low graphics, reduced motion and the lobby previews keep it still.
-- **Clock tower:** `client/scene/ClockTower.tsx` stands at the center of the plaza,
-  between the resting dice, and carries the match timer. The digits are page text
-  that `client/scene/ClockSign.tsx` projects onto its head, as forced sales do with their
-  prices: they stay sharp and at least 18 px tall at every zoom and graphics level, the
-  board does not render every second, and screen readers find a timer. The
-  hands of the four dials turn once a minute. Lobby previews show the tower without
-  digits, and the top bar shows the timer while there is no 3D board. The dice and the
-  roll button keep their place on screen while the board turns under them
-  (`facingPlayer`), so the tower never hides a die.
-  `client/scene/tower-labels.ts` places the sign and the dice total for each tilt of
-  the board: the overhead view flattens the tower, so the sign climbs over any die it
-  would reach and the total stays above the sign.
+- **Dice and total:** the dice and the roll button keep their place on screen while
+  the board turns under them (`facingPlayer`). `client/scene/dice-total.ts` places
+  the total above the gap between the dice for each tilt of the board.
+- **Park strips:** the grass between the streets and the lots carries loose groups of
+  low trees and flower beds (`FLOWER_BEDS`), so the middle stays open and alive.
 - **Readability:** the plaza keeps the dice clear. An object may be no taller
   than its distance to the lawn edge behind it (`visibilityCap`), and the
-  tallest building (0.68, drawn 0.748) stays under a die's top face. Only the clock tower (1.98)
-  rises above the dice, narrower than the gap between them. `town-layout.test.ts`
+  tallest building (0.68, drawn 0.748) stays under a die's top face. `town-layout.test.ts`
   projects every envelope through the camera against pawn spots, lot prints,
   and the dice, and checks plots, trees and roads never overlap.
-- **Names:** `client/scene/board-branding.ts` prints the logo and the studio credit
-  into the lawn texture, on the two grass strips nearest the camera. They cost no
-  draw call, show at every graphics level and keep their wording in every language.
+- **Names:** `client/scene/board-branding.ts` prints the logo and, smaller, the
+  studio credit on the board's thick outer side. They alternate around the board, so
+  every quarter turn shows one of each beside the front corner. They show at every
+  graphics level and keep their wording in every language.
 - **Cost:** a developed four-player board takes 180 draw calls on High including the
   shadow pass, against 294 before its models were baked (see
   [PERFORMANCE.md](PERFORMANCE.md#drawn-look---23-december-2026)). Ambient
@@ -339,8 +332,8 @@ streets have no trees in front of them, so what is built there stays visible.
 The resting dice take the color of the player in turn; a total stays above them
 only while it belongs to that player. A roll shakes them briefly on the roller's side of
 the board, then they fly high across the town, tumbling, and bounce to the
-server's values on the central plaza. A small scoreboard then pops up over the clock
-tower's roof with their total (gold for a double) and holds long enough to read
+server's values on the central plaza. A small scoreboard then pops up over the gap
+between them with their total (gold for a double) and holds long enough to read
 before the pawn sets off. The shake, throw and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s,
 stretching in the air and squashing on landing within that hop, and
 bounce on the last; they land on every space they pass, corners included, each
@@ -543,7 +536,7 @@ that allow commercial use and redistribution.
   match the same panel is under Pause > Settings > Video. Potato PC
   uses DPR 0.75, no live shadows or ambient motion, and omits the central town,
   cash reserves, beach parasols and corner models. It retains corner labels,
-  property buildings, flags, shields, kept cards, dice, pawns and the clock tower.
+  property buildings, flags, shields, kept cards, dice and pawns.
   While the reduced-motion answer is System, Potato PC also reduces motion, so game events
   jump to their result; choosing Off in Accessibility plays them in full. No
   graphics tier ever changes the saved motion answer. Switching tiers keeps the
