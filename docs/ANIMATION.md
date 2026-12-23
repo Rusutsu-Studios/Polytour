@@ -194,9 +194,9 @@ dice land.
 The dice take the roller's color, shake briefly on the roller's side of the
 board, then fly high over the frame, tumbling, and bounce to the server's values
 on the table in the open middle. A small scoreboard then pops up with their total
-(gold for a double) and holds long enough to read before the pawn sets off. The shake, throw
-and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s,
-stretching in the air and squashing on landing within that hop, and
+(gold for a double) and holds long enough to read before the pawn sets off. The
+shake, throw and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per
+0.3 s, stretching in the air and squashing on landing within that hop, and
 bounce on the last; a corner they only pass counts as a hop but is turned on the
 road, never climbed. World Tour and card moves walk the same clockwise road, past
 Start when their route crosses it; a move longer than twelve tiles hops faster and

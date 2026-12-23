@@ -18,19 +18,21 @@ import { useDisposable } from "./use-disposable.js";
 
 const BASE = "#a597ad";
 const RIM = "#e9e3ed";
-/** Warm ivory: the lots' cool price strips and golden beaches stay apart from it. */
-const ROAD = "#fff6e6";
-const ROAD_JOINT = "#ebdcc0";
+/** Pale ivory: warmer than the price strips, much paler than the beaches. */
+const ROAD = "#fffaf2";
+const ROAD_JOINT = "#ebdfc9";
 /** The road's inner wall darkens toward the table. */
-const ROAD_FOOT = "#c9b799";
+const ROAD_FOOT = "#cdc0a8";
 /** Where the dark base of the board meets its light rim. */
 const SEAM = 0.1;
 /** Softens the edge of the opening. */
 const BEVEL = 0.03;
+/** Distance from the board center, on both axes, where the round corners start. */
+const CORNER_START = OPENING_HALF - OPENING_RADIUS;
 
 /**
  * A square ring standing on y = 0, with a round-cornered opening. A bevel also
- * rounds its foot, out of sight below y = 0.
+ * rounds its foot, just below y = 0.
  */
 function ring(outer: number, inner: number, height: number, bevel = 0) {
   const shape = new THREE.Shape();
@@ -73,21 +75,22 @@ function ring(outer: number, inner: number, height: number, bevel = 0) {
 
 /** Faint joints that cut the road into one slab per lot, so hops can be counted. */
 function roadJoints(): Part[] {
-  const length = INNER_HALF - OPENING_HALF - BEVEL;
   const joints: Part[] = [];
-  for (let side = 0; side < 4; side++)
-    for (let joint = 1; joint < LOTS_PER_SIDE; joint++)
+  for (let joint = 1; joint < LOTS_PER_SIDE; joint++) {
+    const x = joint * LOT_WIDTH - INNER_HALF;
+    // Joints near a corner run on to where the opening curves away.
+    const curve = Math.max(0, Math.abs(x) - CORNER_START);
+    const edge =
+      CORNER_START + Math.sqrt((OPENING_RADIUS + BEVEL) ** 2 - curve ** 2);
+    for (let side = 0; side < 4; side++)
       joints.push({
-        geometry: new THREE.PlaneGeometry(0.03, length)
+        geometry: new THREE.PlaneGeometry(0.03, INNER_HALF - edge)
           .rotateX(-Math.PI / 2)
-          .translate(
-            joint * LOT_WIDTH - INNER_HALF,
-            ROAD_TOP + 0.001,
-            INNER_HALF - length / 2,
-          ),
+          .translate(x, ROAD_TOP + 0.001, (INNER_HALF + edge) / 2),
         color: ROAD_JOINT,
         rotation: [0, (side * Math.PI) / 2, 0],
       });
+  }
   return joints;
 }
 
