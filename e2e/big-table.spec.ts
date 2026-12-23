@@ -319,7 +319,11 @@ test("a decision and a rent leave every card of a full table readable", async ({
     const owned = owning(state, 6);
     return {
       ...owned,
-      players: owned.players.map((player) => ({ ...player, name })),
+      players: owned.players.map((player) => ({
+        ...player,
+        name,
+        heldCards: ["Guardian Angel", "Coupon", "Escape"],
+      })),
     };
   });
   const box = (selector: string) =>
@@ -370,13 +374,17 @@ test("a decision and a rent leave every card of a full table readable", async ({
   for (const size of DESKTOP_SIZES) {
     await page.setViewportSize(size);
     await expect(async () => {
-      const [tray] = await box(".decision-popup[open]");
+      const trays = await box(
+        ".decision-popup[open], .decision-popup[open] .tray-piece",
+      );
       const pieces = [
         ...(await box(".player-card")),
         ...(await box(".player-turn")),
+        ...(await box(".held-mini")),
       ];
-      expect(pieces).toHaveLength(10);
-      for (const piece of pieces) expect(apart(tray, piece)).toBe(true);
+      expect(pieces).toHaveLength(34);
+      for (const piece of pieces)
+        for (const tray of trays) expect(apart(tray, piece)).toBe(true);
     }).toPass({ timeout: 5_000 });
   }
 

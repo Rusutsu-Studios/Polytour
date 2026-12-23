@@ -388,6 +388,42 @@
   background: #6d6690;
 }
 
+/* The tray of a decision opens right beside the bottom corners. The bubble says
+   whose turn it is and every card is drawn: the words leave them the room. */
+@media (max-width: 1640px) {
+  body:has(:is(.decision-popup[open], .decision-strip))
+    .player-card[data-corner^="bottom"]
+    .player-tags
+    > :is(span[data-status="own"], span[data-status="bot"], .player-held-cards),
+  /* Behind an open tray nothing can be pressed: replacing somebody can wait. */
+    body:has(.decision-popup[open])
+    .player-card[data-corner^="bottom"]
+    .player-tags
+    > .bot-swap {
+    display: none;
+  }
+}
+@media (max-width: 1520px) {
+  .player-card[data-corner] .player-cash {
+    min-width: 172px;
+    padding-inline: 30px 12px;
+    font-size: calc(25px * min(1, 9 / var(--glyphs, 9)));
+  }
+  .player-card[data-corner$="right"] .player-cash {
+    padding-inline: 12px 30px;
+  }
+}
+@media (max-width: 1360px) {
+  .player-card[data-corner] .player-cash {
+    gap: 5px;
+    padding-inline: 30px 9px;
+    font-size: calc(24px * min(1, 9 / var(--glyphs, 9)));
+  }
+  .player-card[data-corner$="right"] .player-cash {
+    padding-inline: 9px 30px;
+  }
+}
+
 /* Two players share a corner: smaller sets, one above the other. */
 .player-roster[data-crowded="true"] {
   .player-card {
@@ -467,6 +503,10 @@
     left: auto;
     rotate: 1.5deg;
   }
+  /* Held cards stand taller than the other tags, and so does their row. */
+  .player-card[data-corner]:has(.held-mini) .money-tag {
+    bottom: -5px;
+  }
   .player-card[data-corner$="right"]
     .player-head
     > .player-name:not(:last-child) {
@@ -503,9 +543,6 @@
       min-width: 176px;
       height: 48px;
       font-size: calc(25px * min(1, 9 / var(--glyphs, 9)));
-    }
-    .player-turn {
-      font-size: 16px;
     }
   }
 }

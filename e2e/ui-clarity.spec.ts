@@ -227,6 +227,33 @@ for (const locale of ["fr", "en"] as const) {
         }),
         ["Camille", "Atlas", "Noémie", "Bo"],
       );
+      // The tray opens beside the bottom corners and hides none of their cards.
+      await expect(page.locator(".decision-popup[open]")).toBeVisible();
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const boxes = (selector: string) =>
+              [...document.querySelectorAll(selector)]
+                .map((element) => element.getBoundingClientRect())
+                .filter((box) => box.width > 0);
+            const trays = boxes(
+              ".decision-popup-inner, .decision-popup .tray-piece",
+            );
+            return boxes(
+              ".player-medallion, .player-name, .player-cash, .player-turn, .player-tags > *, .held-mini",
+            ).filter((piece) =>
+              trays.some(
+                (tray) =>
+                  piece.right > tray.left &&
+                  tray.right > piece.left &&
+                  piece.bottom > tray.top &&
+                  tray.bottom > piece.top,
+              ),
+            ).length;
+          }),
+        )
+        .toBe(0);
+      await expect(page.locator(".held-mini")).toHaveCount(12);
       await page.keyboard.press("Escape");
       await expect(page.locator("main")).toHaveAttribute(
         "data-reduced-motion",
