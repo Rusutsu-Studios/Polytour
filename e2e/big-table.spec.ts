@@ -600,6 +600,52 @@ test("a seller shares the city they look at before confirming", async ({
   await expect.poll(looked).toEqual([1, 6, 1, null]);
 });
 
+test("pawns leave the picture and the name of a space in sight on the simple board", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      value(this: HTMLCanvasElement, id: string, options?: unknown) {
+        return id.includes("webgl")
+          ? null
+          : Reflect.apply(getContext, this, [id, options]);
+      },
+    });
+  });
+  // One, two and three pawns on the low side spaces, two on a top one.
+  const positions = [12, 28, 28, 30, 30, 30, 20, 20];
+  await tableOfEight(page, (state) => ({
+    ...state,
+    players: state.players.map((player) => ({
+      ...player,
+      position: positions[player.seat],
+    })),
+  }));
+  const spaces = page.locator(".flat-board button");
+  await expect(spaces).toHaveCount(32);
+  for (const tile of new Set(positions)) {
+    const covered = await spaces.nth(tile).evaluate((space) => {
+      const kept = [...space.querySelectorAll(".space-art, .space-art + span")];
+      const pawns = [...space.querySelectorAll(".player-avatar")];
+      return pawns.filter((pawn) => {
+        const { left, right, top, bottom } = pawn.getBoundingClientRect();
+        return kept.some((part) => {
+          const box = part.getBoundingClientRect();
+          return (
+            left < box.right - 1 &&
+            right > box.left + 1 &&
+            top < box.bottom - 1 &&
+            bottom > box.top + 1
+          );
+        });
+      }).length;
+    });
+    expect(covered, `pawns over space ${tile}`).toBe(0);
+  }
+});
+
 test("a room opened with four places never offers more", async ({ page }) => {
   await page.route("**/api/rooms", (route) =>
     route.fulfill({

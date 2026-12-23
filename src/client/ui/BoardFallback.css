@@ -79,9 +79,12 @@
   border-radius: 50%;
 }
 /* A crowd squeezes up, so that all eight of them fit on the narrowest space. */
-.flat-board-pawns:has(> :nth-child(5)) .player-avatar {
+.flat-board-pawns:has(> :nth-child(3)) .player-avatar {
   width: 22px;
   height: 22px;
+  margin-left: -10px;
+}
+.flat-board-pawns:has(> :nth-child(5)) .player-avatar {
   margin-left: -14px;
 }
 .flat-board-pawns .player-avatar:first-child {
@@ -113,9 +116,12 @@
   gap: 6px;
   font-weight: 800;
 }
-/* A pawn stands beside the price and the name, never on them. */
+/* A pawn stands beside the price, the name and the picture, never on them. */
 .flat-board button:has(> .flat-board-pawns > *) > b {
   translate: -11px;
+}
+.flat-board button:has(> .flat-board-pawns > :nth-child(2)) > .space-art {
+  justify-self: start;
 }
 .flat-board button > .space-art ~ .flat-board-pawns {
   top: 8px;
@@ -129,13 +135,21 @@
   }
   .flat-board button[data-side]:has(> .space-art) {
     grid-template-columns: auto minmax(0, max-content);
+    align-content: stretch;
     align-items: center;
     justify-content: center;
     column-gap: 4px;
   }
+  .flat-board button > .space-art ~ .flat-board-pawns > .player-avatar {
+    width: 21px;
+    height: 21px;
+  }
+  /* There the pawns stand above the name, which goes down a little for them. */
   .flat-board button[data-side] > .space-art ~ .flat-board-pawns {
-    right: auto;
-    left: 12px;
+    top: 0;
+  }
+  .flat-board button[data-side] > .space-art + span:has(+ * > *) {
+    align-self: end;
   }
 }
 @media (max-width: 850px) {

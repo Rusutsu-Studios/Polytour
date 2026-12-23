@@ -31,6 +31,6 @@
 - The pictures of the Championship call, Patron and Windfall cards no longer have
   see-through holes in their golden parts.
 - On a small screen, the names of the simple board view are no longer cut, and a pawn no
-  longer covers a price or a name there.
+  longer covers a price, a name or a picture there.
 - The podium keeps every name, amount and step inside its place, also with two or eight
   players.
