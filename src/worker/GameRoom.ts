@@ -40,6 +40,7 @@ import {
   ClientMessageSchema,
   MISSED_DECISIONS_LIMIT,
   NOT_ADMITTED_CODE,
+  OPENED_ELSEWHERE_CODE,
   PROTOCOL_VERSION,
   RoomConfigSchema,
   SEAT_GIVEN_CODE,
@@ -1056,8 +1057,7 @@ export class GameRoom extends DurableObject<Env> {
     const existing = entry
       ? this.socketsWhere((attachment) => attachment.seat === entry.seat)
       : this.memberSockets(member?.id ?? "");
-    if (existing.length >= 2)
-      return Response.json({ error: "too-many-connections" }, { status: 429 });
+    this.makeRoom(existing);
     const pair = new WebSocketPair();
     // Tags name the socket at connection time for inspection only. A waiting
     // member's socket can take a seat later, so the room reads attachments.
@@ -1089,6 +1089,31 @@ export class GameRoom extends DurableObject<Env> {
       webSocket: pair[0],
       headers: { "Sec-WebSocket-Protocol": "polytour" },
     });
+  }
+
+  /**
+   * One person has at most two connections, and the newest always gets in: a
+   * network that dropped can leave dead ones behind for a while. One that never
+   * asked for the room gives way first, then the one silent for the longest.
+   */
+  private makeRoom(existing: readonly WebSocket[]): void {
+    const quietest = existing
+      .map((socket) => ({
+        socket,
+        attachment: socket.deserializeAttachment() as Attachment,
+      }))
+      .sort(
+        (a, b) =>
+          Number(a.attachment.synced) - Number(b.attachment.synced) ||
+          a.attachment.rateAt - b.attachment.rateAt,
+      );
+    for (const { socket, attachment } of quietest.slice(
+      0,
+      Math.max(0, existing.length - 1),
+    )) {
+      socket.serializeAttachment({ ...attachment, departing: true });
+      socket.close(OPENED_ELSEWHERE_CODE, "Opened elsewhere");
+    }
   }
 
   /**

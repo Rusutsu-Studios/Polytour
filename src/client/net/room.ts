@@ -18,6 +18,7 @@ import type {
 } from "../../shared/protocol/index.js";
 import {
   NOT_ADMITTED_CODE,
+  OPENED_ELSEWHERE_CODE,
   PROTOCOL_VERSION,
   SEAT_GIVEN_CODE,
 } from "../../shared/protocol/index.js";
@@ -456,6 +457,17 @@ export function useRoom(credentials: RoomCredentials | null) {
           updateConnection("offline");
           setError(null);
           setReplacedBy(event.reason);
+          return;
+        }
+        // Trying again here would only close that other window in turn.
+        if (event.code === OPENED_ELSEWHERE_CODE) {
+          updateConnection("offline");
+          setError(
+            translate(
+              "La partie continue dans une autre fenêtre. Reconnectez-vous pour la reprendre ici.",
+              "The game goes on in another window. Reconnect to continue here.",
+            ),
+          );
           return;
         }
         if (

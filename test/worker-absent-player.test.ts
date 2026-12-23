@@ -15,7 +15,10 @@ import type {
   RoomCredentials,
   ServerMessage,
 } from "../src/shared/protocol/index.js";
-import { SEAT_GIVEN_CODE } from "../src/shared/protocol/index.js";
+import {
+  OPENED_ELSEWHERE_CODE,
+  SEAT_GIVEN_CODE,
+} from "../src/shared/protocol/index.js";
 import { ROOM_ADMISSION_KEY } from "../src/worker/room-admission.js";
 
 const origin = "https://example.test";
@@ -767,5 +770,67 @@ describe("A friend takes the place of a player who is gone", () => {
       controller: 1,
       online: true,
     });
+  });
+});
+
+describe("a player who opens the room again", () => {
+  const isClosed = (inbox: Inbox) => inbox.socket.readyState !== WebSocket.OPEN;
+  /** Everybody was heard from this long ago; whoever comes next is newer. */
+  const silence = (code: string, milliseconds: number) =>
+    runInDurableObject(roomOf(code), (_instance, durable) => {
+      for (const socket of durable.getWebSockets()) {
+        const attachment = socket.deserializeAttachment() as {
+          rateAt: number;
+        };
+        attachment.rateAt -= milliseconds;
+        socket.serializeAttachment(attachment);
+      }
+    });
+
+  it("always gets in, in place of the connection silent for the longest", async () => {
+    const { code, credentials, inboxes } = await match(["Bo"]);
+    const [alex, first] = inboxes;
+    await silence(code, 60_000);
+    const second = await connect(credentials[1]);
+    await silence(code, 60_000);
+    // Bo comes back to the first window.
+    first.send({ type: "ping", t: 1 });
+    await first.next("pong");
+    const third = await connect(credentials[1]);
+    expect(third.welcome.you.seat).toBe(1);
+    expect(await second.inbox.closed).toEqual({
+      code: OPENED_ELSEWHERE_CODE,
+      reason: "Opened elsewhere",
+    });
+    expect([alex, first, third.inbox].some(isClosed)).toBe(false);
+    // Bo never left: nobody starts counting their absence.
+    expect((await lobbyOf(code)).seats[1].online).toBe(true);
+    expect(
+      Object.keys((await read(code)).timers).filter((kind) =>
+        kind.startsWith("grace:"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("is not kept out by connections that never asked for the room", async () => {
+    const { code, credentials, inboxes } = await match(["Bo"]);
+    const [, bo] = inboxes;
+    await silence(code, 60_000);
+    const dead = await upgrade(credentials[1]);
+    const { inbox, welcome } = await connect(credentials[1]);
+    expect(welcome.you.seat).toBe(1);
+    expect((await dead.closed).code).toBe(OPENED_ELSEWHERE_CODE);
+    expect([bo, inbox].some(isClosed)).toBe(false);
+  });
+
+  it("also comes back while waiting for a place", async () => {
+    const { code } = await match(["Bo"]);
+    const cam = await wait(code, "Cam");
+    await silence(code, 60_000);
+    const second = await connect(cam.credentials);
+    const third = await connect(cam.credentials);
+    expect((await cam.inbox.closed).code).toBe(OPENED_ELSEWHERE_CODE);
+    expect([second.inbox, third.inbox].some(isClosed)).toBe(false);
+    expect((await lobbyOf(code)).waiting).toHaveLength(1);
   });
 });

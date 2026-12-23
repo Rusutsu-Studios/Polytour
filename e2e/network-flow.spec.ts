@@ -1,5 +1,6 @@
 import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
 import {
+  OPENED_ELSEWHERE_CODE,
   PROTOCOL_VERSION,
   RoomConfigSchema,
 } from "../src/shared/protocol/index.js";
@@ -461,6 +462,33 @@ test("explains a departure from another tab and does not reconnect it", async ({
   );
   await page.clock.runFor(60_000);
   expect(sockets).toHaveLength(1);
+});
+
+test("says that the game goes on in another window and comes back on request", async ({
+  page,
+}) => {
+  await pauseTimers(page);
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/ws/room/**", (ws) => {
+    sockets.push(ws);
+    ws.onMessage(() => ws.send(welcome()));
+  });
+  await enterMockRoom(page);
+  const dot = page.locator(".connection-dot");
+  await expect(dot).toHaveAttribute("data-state", "online");
+  await sockets[0].close({
+    code: OPENED_ELSEWHERE_CODE,
+    reason: "Opened elsewhere",
+  });
+  await expect(page.getByRole("alert")).toContainText(
+    "La partie continue dans une autre fenêtre",
+  );
+  await page.clock.runFor(60_000);
+  expect(sockets).toHaveLength(1);
+  await page.getByRole("button", { name: "Reconnecter" }).click();
+  await expect(dot).toHaveAttribute("data-state", "online");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(sockets).toHaveLength(2);
 });
 
 test("requires refresh for a previous protocol and never enables stale game actions", async ({

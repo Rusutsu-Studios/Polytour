@@ -167,7 +167,7 @@ debug socket has been removed; `/api/health` remains.
 - Protocol version 11 opens seats 4 to 7 and adds `claim-seat`, `decline-claim`,
   `replace-bot-local`, `choose-pawn`, `consider` / `considering`,
   `lobby.waiting[n].wants`, `lobby.seats[n].pawn`, `absent` and `missed`, the
-  `here` message and close code 4004; older clients reload.
+  `here` message and close codes 4004 and 4005; older clients reload.
 - Protocol version 10 adds the public `PurchaseUnaffordable {seat, tile,
   purchase: "buy" | "buyout", price}` event, which changes no state; older
   clients reload.
@@ -289,6 +289,11 @@ debug socket has been removed; `/api/health` remains.
   verified Cloudflare SQLite free-tier write-limit error; other internal failures
   use `room-service-unavailable` (503). A platform response can still be text or
   HTML, so the client validates all responses before storing seat credentials.
+- One person has at most two sockets in a room, and a new one always gets in. The
+  one it replaces never sent `sync`, or else has been silent for the longest; it
+  closes with code 4005, and the client then offers to reconnect instead of trying
+  by itself. A dropped network can leave dead sockets behind, which must not keep
+  their owner out.
 - A WebSocket upgrade is not a successful reconnect: only a valid `welcome`
   enables actions and resets the retry budget. Failed attempts stop after five
   retries. Expired/refused sockets stop immediately; recovery requests coalesce
