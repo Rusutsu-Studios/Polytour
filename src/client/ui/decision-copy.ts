@@ -128,19 +128,22 @@ export function decisionCopy(
   return [t(frTitle, enTitle), t(frDescription, enDescription)];
 }
 
-/** Why the same player rolls once more, said right where they roll. */
+/**
+ * Why the same player rolls once more, said right where they roll. The tag may
+ * break these lines, and their punctuation stays with its word.
+ */
 export function rollAgainCopy(reason: ExtraRollReason): string {
   switch (reason) {
     case "double":
-      return t("Double : vous rejouez !", "Doubles: roll again!");
+      return t("Double\u00a0: vous rejouez\u00a0!", "Doubles: roll again!");
     case "start":
       return t(
-        "Arrêt sur le départ : vous rejouez !",
+        "Arrêt sur le départ\u00a0: vous rejouez\u00a0!",
         "You landed on Start: roll again!",
       );
     case "card":
       return t(
-        "Votre carte : un lancer de plus !",
+        "Votre carte\u00a0: un lancer de plus\u00a0!",
         "Your card: one more roll!",
       );
   }

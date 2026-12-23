@@ -3,20 +3,38 @@
   width: auto;
   bottom: 8px;
 }
-/* Why the same player rolls once more, stuck on the button. */
+/* Why the same player rolls once more: stuck on the button's left end, so the
+   front corner of the board stays in sight above it. */
 .roll-again {
-  position: relative;
+  position: absolute;
   z-index: 1;
+  top: 50%;
+  right: calc(100% - 20px);
   width: max-content;
-  max-width: 100%;
-  margin: 0 auto -9px;
-  padding: 5px 15px 7px;
+  max-width: 236px;
+  margin: 0;
+  padding: 6px 16px 9px;
   background: var(--mint);
   font-family: var(--font-display);
   font-weight: 400;
   font-size: 20px;
-  rotate: -2deg;
+  line-height: 1.12;
+  text-align: center;
+  text-wrap: balance;
+  translate: 0 -50%;
+  rotate: -3deg;
   pointer-events: none;
+}
+@media (max-width: 1180px) {
+  /* No room beside it: the tag sits on top of the button. */
+  .roll-again {
+    position: relative;
+    top: 0;
+    right: 0;
+    max-width: 100%;
+    margin: 0 auto -9px;
+    translate: none;
+  }
 }
 .decision-actions .roll-button {
   --depth: 9px;
