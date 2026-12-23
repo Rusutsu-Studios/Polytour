@@ -250,14 +250,16 @@ only while that kind stands on the board.
   podium, with a mood (calm, joy, sad, shock, asleep, dizzy): change a hat in both
   places.
 - **Waiting pawns:** `Pawn.tsx` draws the player in turn solid. The others are the
-  same figure at 40% strength, evenly from the hat to the base and with no line around
-  it: a solid base under a faint body looked like two objects. Every price behind a pawn
-  stays readable. A waiting pawn takes two passes, its depth alone and then its colours,
-  which keeps the parts inside the figure out of sight. All that is solid about the
-  pawns (the figure in turn, the gold disc) is drawn between them, so a waiting pawn cuts
-  out what stands behind it: only the board shows through, and the colours of two
-  players never mix. The look follows `viewState`, so it changes when the Director
-  passes the turn, never before.
+  same figure, evenly see-through from the hat to the base and with no line around it:
+  a solid base under a faint body looked like two objects. A waiting pawn is mostly
+  there (65%) where it hides nothing, and fainter (45%) before a printed name or amount,
+  which `hidesPrint` tells for its place and for the way the board is turned.
+  It takes two passes, its depth alone and then its colours, which keeps the parts
+  inside the figure out of sight. All that is solid about the pawns (the figure in turn,
+  the gold disc) is drawn between them, so a waiting pawn cuts out what stands behind
+  it: only the board shows through, and the colours of two players never mix. The
+  look follows `viewState`, so it changes when the Director passes the turn, never
+  before.
 - **Places on a space:** `pawnSpot` gives each seat one fixed place on the pavement
   of every lot, so an arriving pawn never pushes another aside. On screen a figure
   rises toward the upper left of its lot by about its own height, so the places lie

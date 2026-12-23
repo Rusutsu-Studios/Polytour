@@ -13,6 +13,7 @@ import {
   BUILDING_BAND,
   buildingBandZ,
   faceRotation,
+  hidesPrint,
   INNER_HALF,
   LOT_DEPTH,
   LOT_TOP,
@@ -312,6 +313,22 @@ describe("board layout", () => {
       for (const [index, column] of columns.slice(1).entries())
         expect(column - columns[index], `on ${tile}`).toBeGreaterThan(0.11);
     }
+  });
+
+  it("knows which waiting pawns stand before a name or a price", () => {
+    // The fourth place of a lot is behind the others, over its own amount.
+    for (const tile of [2, 12, 20, 28]) {
+      expect(hidesPrint(0, tile), `${tile}`).toBe(false);
+      expect(hidesPrint(3, tile), `${tile}`).toBe(true);
+    }
+    // Nothing is printed behind the pawns of a corner at the front or the back.
+    for (const tile of [0, 16])
+      for (const seat of SEATS)
+        expect(hidesPrint(seat, tile, true)).toBe(false);
+    // Half a turn puts the pavement behind the prices of the same lots.
+    for (const seat of [0, 1, 2, 3] as const)
+      for (const tile of [2, 12, 20, 28])
+        expect(hidesPrint(seat, tile, false, Math.PI)).toBe(false);
   });
 
   it("names a pawn over its head only behind somebody on Start", () => {

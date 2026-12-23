@@ -28,8 +28,9 @@ const NAME_LIFT = 0.28;
 const NAME_GAP = 0.3;
 /** Radius of the gold disc under the pawn in turn, before scaling. */
 const DISC = 0.28;
-/** Strength of a waiting pawn: enough to know it, and the price reads through. */
-const SEE_THROUGH = 0.4;
+/** Strength of a waiting pawn, and of one that stands before a name or a price. */
+const SEE_THROUGH = 0.65;
+const READ_THROUGH = 0.45;
 /**
  * Drawing order of the pawns. First the shape of every waiting figure, without
  * colour; then all that is solid, cut out where a waiting figure stands before
@@ -119,7 +120,13 @@ function SolidFigurine({ geometry }: { geometry: THREE.BufferGeometry }) {
  * behind the pawn. It comes before every colour of the pawns, so of two
  * overlapping ones only the nearer one shows.
  */
-function WaitingFigurine({ geometry }: { geometry: THREE.BufferGeometry }) {
+function WaitingFigurine({
+  geometry,
+  hiding,
+}: {
+  geometry: THREE.BufferGeometry;
+  hiding: boolean;
+}) {
   return (
     <>
       <mesh geometry={geometry} castShadow renderOrder={SHAPE_ORDER}>
@@ -136,7 +143,7 @@ function WaitingFigurine({ geometry }: { geometry: THREE.BufferGeometry }) {
           gradientMap={SHADES}
           vertexColors
           transparent
-          opacity={SEE_THROUGH}
+          opacity={hiding ? READ_THROUGH : SEE_THROUGH}
           depthWrite={false}
         />
       </mesh>
@@ -152,6 +159,7 @@ export function Pawn({
   signed,
   namePlace,
   solid,
+  hiding,
   crowded,
   groupRef,
 }: {
@@ -164,6 +172,8 @@ export function Pawn({
   namePlace: NamePlace;
   /** False while others play: the board shows through the figure. */
   solid: boolean;
+  /** It stands before a printed name or price: more of it shows through. */
+  hiding: boolean;
   crowded: boolean;
   groupRef: (group: THREE.Group | null) => void;
 }) {
@@ -175,7 +185,7 @@ export function Pawn({
   // biome-ignore lint/correctness/useExhaustiveDependencies: another look needs a new frame.
   useEffect(() => {
     invalidate();
-  }, [pawn, solid, invalidate]);
+  }, [pawn, solid, hiding, invalidate]);
   const scale = pawnScale(crowded) * (active && crowded ? PLAYING_SCALE : 1);
   return (
     <group
@@ -209,7 +219,7 @@ export function Pawn({
         {solid ? (
           <SolidFigurine geometry={geometry} />
         ) : (
-          <WaitingFigurine geometry={geometry} />
+          <WaitingFigurine geometry={geometry} hiding={hiding} />
         )}
       </group>
     </group>

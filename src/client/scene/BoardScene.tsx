@@ -74,6 +74,7 @@ import {
   CAMERA_OFFSET,
   faceRotation,
   facingPlayer,
+  hidesPrint,
   isCorner,
   isCrowded,
   LAWN_TOP,
@@ -2435,6 +2436,7 @@ function SceneContent(props: BoardProps) {
             namePlace={namePlaceOf(seat)}
             crowded={crowded}
             solid={starterHidden || isSolid(state, seat, preview)}
+            hiding={hidesPrint(seat, positionOf(seat), crowded, yaw)}
             active={seat === playing?.seat}
             groupRef={(group) => {
               pawns.current[seat] = group;
