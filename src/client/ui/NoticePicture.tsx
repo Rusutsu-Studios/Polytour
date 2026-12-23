@@ -50,12 +50,12 @@ const SIGNS = {
 } as const;
 
 /**
- * The part of the 800 x 470 stage to show. The edges of the solo scenes are
- * stretched sky and hedges; a note only has room for the player.
+ * The part of the 800 x 470 stage to show. The edges of `doubles` are stretched
+ * sky and hedges; a note only has room for the player.
  */
 const VIEWS = {
   purchase: { full: "0 0 800 470", close: "100 74 312 312" },
-  bankrupt: { full: "57 58 686 403", close: "202 96 312 312" },
+  bankrupt: { full: "0 0 800 470", close: "168 45 366 366" },
   doubles: { full: "60 76 671 394", close: "92 76 394 394" },
 } as const;
 /**

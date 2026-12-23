@@ -145,10 +145,11 @@ The bankruptcy and triple-double notices have one picture each, `bankrupt.webp` 
 `doubles.webp`, painted with the royal blue blazer of seat 1. `tint-bankrupt.webp` and
 `tint-doubles.webp`, made with `--blue`, colour it for every other player (`SoloPicture` in
 `NoticePicture.tsx`). The maintainer generated both from the prompts in the recipe file, with
-`buy-1.webp` as the reference. Each has its sky and edges extended to fill the 800 x 470
-stage. Those edges are only a reserve: `VIEWS` names the part of the stage that a frame
-shows, the whole scene in a moment and the player alone in a note, and the frame (`.print`)
-cuts the picture on all four sides.
+`buy-1.webp` as the reference. `VIEWS` names the part of the 800 x 470 stage that a frame
+shows, the whole scene in a moment and the player alone in a note. `bankrupt.webp` and its
+layer (1144x672) are cut to the painting, right above the rain cloud. `doubles.webp` has its
+sky and edges stretched to fill the stage: they are only a reserve, and its view leaves
+them out.
 
 The end of a match shows `victory.webp` (640x867) beside the standings: the same woman on
 a golden podium, her blazer in the winner's colour through `tint-victory.webp`
