@@ -1231,8 +1231,14 @@ function SceneContent(props: BoardProps) {
     pending.tile === playing?.position
       ? pending.seat
       : null;
-  // The price tags of a sale take the place of the seller's own word.
+  // The names of the spaces to choose, and the price tags of a sale, take the
+  // place of the chooser's own word.
   const selling = saleTargets(state, props.saleSeat).length > 0;
+  const chooser = selling
+    ? props.saleSeat
+    : props.targets?.length
+      ? props.pickSeat
+      : undefined;
   const potato = props.graphics === "potato";
   const center = props.center ?? "town";
   const lowGraphics = (props.graphics ?? "high") !== "high";
@@ -2405,7 +2411,7 @@ function SceneContent(props: BoardProps) {
               props.seatsHere?.length === 1 &&
               props.seatsHere[0] === seat
             }
-            signed={seat !== marked && !(selling && seat === props.saleSeat)}
+            signed={seat !== marked && seat !== chooser}
             namePlace={namePlaceOf(seat)}
             crowded={crowded}
             potato={potato}

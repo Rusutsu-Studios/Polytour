@@ -162,6 +162,35 @@ test("the ground under a pawn still opens its space", async ({ page }) => {
   }
 });
 
+test("the sign of a pawn leaves while its player chooses a space", async ({
+  page,
+}) => {
+  const table = await tableOfEight(page, (state) => ({
+    ...state,
+    players: placed(state.players),
+  }));
+  const signed = () =>
+    drawnObject(page, "pawn-sign-0").then((sign) => sign !== null);
+  await expect.poll(signed, { timeout: 20_000 }).toBe(true);
+  table.events([
+    { type: "DecisionClosed" },
+    {
+      type: "DecisionOpened",
+      pending: {
+        kind: "travel",
+        seat: 0,
+        fee: 50_000,
+        targets: [17, 18],
+        deadline: Date.now() + 60_000,
+      },
+    },
+  ]);
+  await expect(page.locator(".strip-ribbon")).toBeVisible();
+  await expect.poll(signed).toBe(false);
+  table.events(turnOf(0));
+  await expect.poll(signed).toBe(true);
+});
+
 test("the championship cup stays clear of the toolbar on every side", async ({
   page,
 }) => {

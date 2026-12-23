@@ -96,6 +96,7 @@ function PawnSign({
   const size = text ? (playing ? NAME_SIZE : WAITING_NAME_SIZE) : ARROW_SIZE;
   return (
     <sprite
+      name={`pawn-sign-${seat}`}
       position={[0, below ? 0 : y + lift + size * 0.3, 0]}
       center={[0.5, below ? 1 + NAME_GAP : 0.5]}
       scale={[size, size * 0.625, 1]}
