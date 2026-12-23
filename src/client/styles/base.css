@@ -254,7 +254,11 @@ a {
   /* Fills are gone too, and they carried every chosen state: what is chosen
      takes the system's own selection colours. */
   html:root[lang]
-  :is(.toy-segment:has(input:checked), .settings-tabs [aria-selected="true"]) {
+  :is(
+    .toy-segment:has(input:checked),
+    .center-tile:has(input:checked),
+    .settings-tabs [aria-selected="true"]
+  ) {
     border-color: ButtonText;
     background: Highlight;
     box-shadow: none;

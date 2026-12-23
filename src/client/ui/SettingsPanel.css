@@ -143,9 +143,9 @@
   justify-content: space-between;
   gap: 24px;
   min-width: 0;
-  min-height: 66px;
+  min-height: 60px;
   margin: 0;
-  padding: 10px 0;
+  padding: 8px 0;
   border: 0;
   border-bottom: 2px dashed var(--surface-deep);
   font-size: 16px;
@@ -182,8 +182,8 @@
 .settings-row:has(.settings-segments svg) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  padding-bottom: 16px;
+  gap: 6px;
+  padding-bottom: 12px;
 }
 
 .settings-segments:has(svg) {
@@ -196,9 +196,9 @@
 
 .settings-segments:has(svg) .toy-segment {
   --lip: var(--surface-deep);
-  grid-template-rows: 68px auto;
-  row-gap: 7px;
-  padding: 0 0 13px;
+  grid-template-rows: 60px auto;
+  row-gap: 6px;
+  padding: 0 0 12px;
   overflow: hidden;
   border: var(--outline);
   border-radius: var(--radius-control);
@@ -210,8 +210,8 @@
 .settings-segments:has(svg) .toy-segment svg {
   align-self: stretch;
   width: 100%;
-  height: 68px;
-  padding: 5px 0 3px;
+  height: 60px;
+  padding: 4px 0 2px;
   border-bottom: var(--outline);
   background: var(--sky-soft);
   stroke: var(--nuit);
@@ -235,6 +235,8 @@
   position: relative;
   margin: auto 0 -24px;
   padding-top: calc(var(--crew-height) + 20px);
+  /* The foot of the sheet cuts the figurines: they never make it scroll. */
+  overflow: clip;
 }
 .settings-floor > .player-crew {
   bottom: 0;
@@ -340,7 +342,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  padding: 14px 0 16px;
+  padding: 12px 0;
 }
 
 .settings-credits {
@@ -384,7 +386,7 @@
 }
 
 .settings-shortcuts h3 {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   font-size: 15px;
   font-weight: 700;
 }
@@ -394,9 +396,10 @@
 }
 
 .settings-shortcuts dl {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 16px;
   margin: 0;
   font-size: 15px;
 }
@@ -407,7 +410,8 @@
   gap: 10px;
 }
 
-.settings-shortcuts dt {
+.settings-shortcuts dt,
+.settings-key {
   flex: none;
   padding: 3px 8px;
   border: var(--outline-s);
