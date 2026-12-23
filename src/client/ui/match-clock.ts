@@ -3,6 +3,7 @@ import { useLayoutEffect, useState } from "react";
 /** What the match clock counts down to; a null deadline has no time limit. */
 export type MatchClockState = {
   readonly deadline: number | null;
+  /** The last move is played: the clock stays where it was. */
   readonly finished: boolean;
   /** When the current pause started; the clock stays at that moment. */
   readonly pausedAt: number | null;
@@ -10,11 +11,10 @@ export type MatchClockState = {
 
 /** Whole seconds left at `now`, or null without a time limit. */
 export function remainingSeconds(
-  { deadline, finished, pausedAt }: MatchClockState,
+  { deadline, pausedAt }: Pick<MatchClockState, "deadline" | "pausedAt">,
   now: number,
 ): number | null {
   if (deadline === null) return null;
-  if (finished) return 0;
   return Math.max(0, Math.ceil((deadline - (pausedAt ?? now)) / 1000));
 }
 
@@ -28,23 +28,23 @@ export function clockText(seconds: number): string {
     : `${minutes}:${rest}`;
 }
 
-/** Seconds left on a running clock. */
+/** Seconds left on a running clock, and what was left once the match is over. */
 export function useRemainingSeconds({
   deadline,
   finished,
   pausedAt,
 }: MatchClockState): number | null {
   const [seconds, setSeconds] = useState<number | null>(() =>
-    remainingSeconds({ deadline, finished, pausedAt }, Date.now()),
+    remainingSeconds({ deadline, pausedAt }, Date.now()),
   );
   // Before the paint, so a pause or an extension never shows the old time.
   useLayoutEffect(() => {
+    // The result arrives before its dice have landed: no time may jump then.
+    if (finished) return;
     const update = () =>
-      setSeconds(
-        remainingSeconds({ deadline, finished, pausedAt }, Date.now()),
-      );
+      setSeconds(remainingSeconds({ deadline, pausedAt }, Date.now()));
     update();
-    if (deadline === null || finished || pausedAt !== null) return;
+    if (deadline === null || pausedAt !== null) return;
     const timer = setInterval(update, 1000);
     return () => clearInterval(timer);
   }, [deadline, finished, pausedAt]);
