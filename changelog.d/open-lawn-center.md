@@ -12,5 +12,7 @@
   tilt the board.
 - The time left in the match stays easy to read in the top bar when a tilted board
   comes up behind it.
+- Houses are redrawn: ivory walls, a door in the middle, light windows and one thick
+  roof in their owner's colour, visible on both sides.
 - Rules, prices and rents stay the same. Matches already in progress get the new board
   too.
