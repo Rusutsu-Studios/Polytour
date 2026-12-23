@@ -214,10 +214,6 @@
   padding: 4px 0 2px;
   border-bottom: var(--outline);
   background: var(--sky-soft);
-  stroke: var(--nuit);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .settings-segments:has(svg) .toy-segment:has(input:checked) {

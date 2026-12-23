@@ -12,20 +12,39 @@ import SegmentedSetting from "./SegmentedSetting.js";
 
 const GRAPHICS_ROOF = PLAYER_COLORS[0];
 
-/** The machine it is named after. */
+/** The machine it is named after, painted like the figurines. */
 const POTATO = (
   <svg viewBox="0 0 120 88" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id="potato-skin" cx="36%" cy="26%" r="82%">
+        <stop offset="0" stopColor="#f3c988" />
+        <stop offset="0.5" stopColor="#dd9f58" />
+        <stop offset="1" stopColor="#a9652c" />
+      </radialGradient>
+    </defs>
+    <ellipse cx="60" cy="80" rx="34" ry="5" fill="#2a1a5e" opacity="0.18" />
     <path
-      fill="#d99a55"
-      d="M22 46c-4-22 16-38 40-38 26 0 42 14 38 38-3 20-18 32-40 32-23 0-35-13-38-32z"
+      fill="url(#potato-skin)"
+      d="M21 46C17 23 36 6 61 6c27 0 43 15 39 40-3 21-18 33-41 33-24 0-36-13-38-33z"
     />
     <path
-      fill="none"
-      d="M34 26c5-6 11-9 18-10M86 60c-3 5-7 8-12 10M31 56h0M91 34h0"
+      fill="#8a4d1f"
+      opacity="0.55"
+      d="M31 55a3 2 0 1 0 6 0 3 2 0 1 0-6 0M84 27a3.4 2.2 0 1 0 6.8 0 3.4 2.2 0 1 0-6.8 0M80 64a2.6 1.7 0 1 0 5.2 0 2.6 1.7 0 1 0-5.2 0"
     />
-    <ellipse cx="50" cy="42" rx="4" ry="5.4" fill="#2a1a5e" stroke="none" />
-    <ellipse cx="72" cy="42" rx="4" ry="5.4" fill="#2a1a5e" stroke="none" />
-    <path fill="none" d="M53 55q8 8 16 0" />
+    <path
+      fill="#ffffff"
+      opacity="0.4"
+      d="M34 30c4-9 12-14 22-15-9 4-15 9-19 17-2 3-5 1-3-2z"
+    />
+    <path
+      fill="#4a2413"
+      d="M46 42a4.2 5.6 0 1 0 8.4 0 4.2 5.6 0 1 0-8.4 0M68 42a4.2 5.6 0 1 0 8.4 0 4.2 5.6 0 1 0-8.4 0M52 54.5c2.6 3 5.6 4.5 9.2 4.5s6.6-1.5 9.2-4.5c1.2-1.4 3.2.2 2.2 1.8-2.8 4.2-6.6 6.2-11.4 6.2s-8.6-2-11.4-6.2c-1-1.6 1-3.2 2.2-1.8z"
+    />
+    <path
+      fill="#ffffff"
+      d="M50.2 39.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M72.2 39.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0"
+    />
   </svg>
 );
 
