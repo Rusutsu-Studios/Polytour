@@ -61,8 +61,6 @@
   rotate: -4deg;
 }
 .end-title h2 {
-  /* Wide enough to close the opening of a C at this size. */
-  --ring: 0.112em;
   margin: 0.02em 0 0.16em;
   color: #ffffff;
   /* A short name fills the space beside the winner; a long one takes two lines. */

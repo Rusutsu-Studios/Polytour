@@ -320,44 +320,50 @@ input::placeholder {
   cursor: not-allowed;
 }
 
-/* A title with a thick line round its letters and a drop under it. Sixteen
-   copies in a ring: a stroke leaves a spike on the sharp corners of a 4 or a k. */
+/* A title with a line round its letters, 0.09em wide, and a drop of 0.075em
+   under it. Copies in a ring, every fifteen degrees: a text stroke cannot round
+   its corners, so a 4 or a k would grow spikes, and fewer copies leave steps. */
 .stroked {
-  --ring: 0.095em;
-  --drop: 0.075em;
+  --edge: 1px var(--nuit);
   color: #ffffff;
   text-shadow:
-    var(--ring) 0 1px var(--nuit),
-    calc(0.92 * var(--ring)) calc(0.38 * var(--ring)) 1px var(--nuit),
-    calc(0.71 * var(--ring)) calc(0.71 * var(--ring)) 1px var(--nuit),
-    calc(0.38 * var(--ring)) calc(0.92 * var(--ring)) 1px var(--nuit),
-    0 var(--ring) 1px var(--nuit),
-    calc(-0.38 * var(--ring)) calc(0.92 * var(--ring)) 1px var(--nuit),
-    calc(-0.71 * var(--ring)) calc(0.71 * var(--ring)) 1px var(--nuit),
-    calc(-0.92 * var(--ring)) calc(0.38 * var(--ring)) 1px var(--nuit),
-    calc(-1 * var(--ring)) 0 1px var(--nuit),
-    calc(-0.92 * var(--ring)) calc(-0.38 * var(--ring)) 1px var(--nuit),
-    calc(-0.71 * var(--ring)) calc(-0.71 * var(--ring)) 1px var(--nuit),
-    calc(-0.38 * var(--ring)) calc(-0.92 * var(--ring)) 1px var(--nuit),
-    0 calc(-1 * var(--ring)) 1px var(--nuit),
-    calc(0.38 * var(--ring)) calc(-0.92 * var(--ring)) 1px var(--nuit),
-    calc(0.71 * var(--ring)) calc(-0.71 * var(--ring)) 1px var(--nuit),
-    calc(0.92 * var(--ring)) calc(-0.38 * var(--ring)) 1px var(--nuit),
-    var(--ring) var(--drop) 1px var(--nuit),
-    calc(0.92 * var(--ring)) calc(0.38 * var(--ring) + var(--drop)) 1px
-    var(--nuit),
-    calc(0.71 * var(--ring)) calc(0.71 * var(--ring) + var(--drop)) 1px
-    var(--nuit),
-    calc(0.38 * var(--ring)) calc(0.92 * var(--ring) + var(--drop)) 1px
-    var(--nuit),
-    0 calc(1 * var(--ring) + var(--drop)) 1px var(--nuit),
-    calc(-0.38 * var(--ring)) calc(0.92 * var(--ring) + var(--drop)) 1px
-    var(--nuit),
-    calc(-0.71 * var(--ring)) calc(0.71 * var(--ring) + var(--drop)) 1px
-    var(--nuit),
-    calc(-0.92 * var(--ring)) calc(0.38 * var(--ring) + var(--drop)) 1px
-    var(--nuit),
-    calc(-1 * var(--ring)) var(--drop) 1px var(--nuit);
+    0.09em 0 var(--edge),
+    0.087em 0.023em var(--edge),
+    0.078em 0.045em var(--edge),
+    0.064em 0.064em var(--edge),
+    0.045em 0.078em var(--edge),
+    0.023em 0.087em var(--edge),
+    0 0.09em var(--edge),
+    -0.023em 0.087em var(--edge),
+    -0.045em 0.078em var(--edge),
+    -0.064em 0.064em var(--edge),
+    -0.078em 0.045em var(--edge),
+    -0.087em 0.023em var(--edge),
+    -0.09em 0 var(--edge),
+    -0.087em -0.023em var(--edge),
+    -0.078em -0.045em var(--edge),
+    -0.064em -0.064em var(--edge),
+    -0.045em -0.078em var(--edge),
+    -0.023em -0.087em var(--edge),
+    0 -0.09em var(--edge),
+    0.023em -0.087em var(--edge),
+    0.045em -0.078em var(--edge),
+    0.064em -0.064em var(--edge),
+    0.078em -0.045em var(--edge),
+    0.087em -0.023em var(--edge),
+    0.09em 0.075em var(--edge),
+    0.087em 0.098em var(--edge),
+    0.078em 0.12em var(--edge),
+    0.064em 0.139em var(--edge),
+    0.045em 0.153em var(--edge),
+    0.023em 0.162em var(--edge),
+    0 0.165em var(--edge),
+    -0.023em 0.162em var(--edge),
+    -0.045em 0.153em var(--edge),
+    -0.064em 0.139em var(--edge),
+    -0.078em 0.12em var(--edge),
+    -0.087em 0.098em var(--edge),
+    -0.09em 0.075em var(--edge);
 }
 
 /* The violet plate at the head of a large sheet, with its title and close. */
@@ -491,6 +497,16 @@ input::placeholder {
 .pointed[data-point="up"]::after {
   bottom: calc(100% - 1px);
   scale: 1 -1;
+}
+/* Forced colours empty both shapes: the fill would only cut the outline. */
+@media (forced-colors: active) {
+  .pointed::after {
+    display: none;
+  }
+  .pointed::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
 }
 
 dialog::backdrop {

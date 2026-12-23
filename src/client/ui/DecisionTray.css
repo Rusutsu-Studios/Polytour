@@ -48,6 +48,10 @@
   align-items: center;
   gap: 8px;
 }
+/* The line of the clock beside it. */
+.decision-corner .icon-button {
+  border-width: var(--line-w);
+}
 .decision-art {
   position: absolute;
   left: var(--air);
