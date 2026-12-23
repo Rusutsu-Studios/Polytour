@@ -233,7 +233,7 @@ span.seat-status[data-here]::before {
   gap: 13px 14px;
 }
 .lobby-seats[data-crowded="true"] .lobby-seat {
-  --card-height: clamp(166px, 22.5 * var(--uvh), 276px);
+  --card-height: clamp(163px, 22.5 * var(--uvh), 276px);
   border-radius: 22px;
 }
 .lobby-seats[data-crowded="true"] .lobby-seat.filled {
