@@ -115,6 +115,87 @@ test("Play opens eight places with only their creator, and any of them takes a b
   expect(errors).toEqual([]);
 });
 
+test("the leader takes a friend out of the lobby after a question", async ({
+  page: alice,
+  browser,
+}) => {
+  const errors: string[] = [];
+  const context = await browser.newContext({ reducedMotion: "reduce" });
+  const bo = await context.newPage();
+  for (const page of [alice, bo])
+    page.on("pageerror", (error) => errors.push(error.message));
+  try {
+    await alice.setViewportSize({ width: 1280, height: 720 });
+    await alice.goto("/");
+    await alice.getByLabel("Votre nom de joueur").fill("Alice");
+    await alice.getByRole("button", { name: "Jouer", exact: true }).click();
+    const code = (
+      await alice.locator(".room-code-block strong").textContent()
+    )?.trim();
+    await bo.goto(`/?room=${code}`);
+    // Nobody could tell who this is.
+    await bo.getByLabel("Votre nom de joueur").fill("\u200b");
+    await bo.getByRole("button", { name: "Rejoindre" }).click();
+    await expect(bo.getByRole("alert")).toBeVisible();
+    await bo.getByLabel("Votre nom de joueur").fill("Bo");
+    await bo.getByRole("button", { name: "Rejoindre" }).click();
+    await expect(bo.locator(".lobby-seat.filled")).toHaveCount(2);
+    await bo
+      .getByRole("button", { name: "Ajouter un joueur sur ce PC à la place 3" })
+      .click();
+    const local = bo.getByLabel("Joueur sur ce PC", { exact: true });
+    await local.fill("Zoé");
+    await local.press("Enter");
+
+    // Only the leader can take out somebody with their own device.
+    const cards = alice.locator(".lobby-seat");
+    await expect(cards.nth(2)).toContainText("Zoé");
+    await expect(bo.getByRole("button", { name: "Retirer Alice" })).toHaveCount(
+      0,
+    );
+    await expect(
+      alice.getByRole("button", { name: "Retirer Alice" }),
+    ).toHaveCount(0);
+    const before = await places(alice);
+    const remove = alice.getByRole("button", {
+      name: "Retirer Bo",
+      exact: true,
+    });
+    const question = alice.locator(".seat-question");
+    await remove.press("Enter");
+    await expect(question.getByRole("heading")).toHaveText(
+      "Retirer Bo de la salle ?",
+    );
+    await expect(question).toContainText("Zoé");
+    await expect(
+      question.getByRole("button", { name: "Garder Bo" }),
+    ).toBeFocused();
+    await alice.keyboard.press("Enter");
+    await expect(question).toHaveCount(0);
+    await expect(remove).toBeFocused();
+    await expect(cards.nth(1)).toContainText("Bo");
+
+    await remove.click();
+    await question.getByRole("button", { name: "Retirer Bo" }).click();
+    for (const place of [2, 3])
+      await expect(cards.nth(place - 1)).toContainText("Place libre");
+    await expect(question).toHaveCount(0);
+    await expect(
+      alice.getByRole("button", { name: "Ajouter un bot à la place 2" }),
+    ).toBeFocused();
+    await expect(
+      alice.locator(".room-lock").getByRole("checkbox"),
+    ).toBeChecked();
+    expect(await places(alice)).toEqual(before);
+    await expect(bo.locator("body")).toContainText(
+      "Le chef de salle vous a retiré de la salle.",
+    );
+  } finally {
+    await context.close();
+  }
+  expect(errors).toEqual([]);
+});
+
 test("the code, eight places and the start button share every desktop screen", async ({
   page,
 }) => {

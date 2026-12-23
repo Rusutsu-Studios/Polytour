@@ -27,13 +27,25 @@
       { "name": "MATCHMAKER", "class_name": "Matchmaker" }
     ]
   },
-  // Fixed route key: aggregate shedding per Cloudflare location, not per IP.
-  // The durable Matchmaker budget below the edge gate enforces global capacity.
+  // Creation: fixed route key, aggregate shedding per Cloudflare location, not per
+  // IP. The durable Matchmaker budget below the edge gate enforces global capacity.
+  // Joining and looking up: ENTRY counts one room code, SEARCH a whole location. A
+  // binding has a single limit for all its keys, hence two of them.
   "ratelimits": [
     {
       "name": "ROOM_CREATION_RATE_LIMIT",
       "namespace_id": "4610060301",
       "simple": { "limit": 120, "period": 60 }
+    },
+    {
+      "name": "ROOM_ENTRY_RATE_LIMIT",
+      "namespace_id": "4610060303",
+      "simple": { "limit": 120, "period": 60 }
+    },
+    {
+      "name": "ROOM_SEARCH_RATE_LIMIT",
+      "namespace_id": "4610060305",
+      "simple": { "limit": 6000, "period": 60 }
     }
   ],
   "migrations": [
@@ -75,6 +87,16 @@
         "name": "ROOM_CREATION_RATE_LIMIT",
         "namespace_id": "4610060302",
         "simple": { "limit": 120, "period": 60 }
+      },
+      {
+        "name": "ROOM_ENTRY_RATE_LIMIT",
+        "namespace_id": "4610060304",
+        "simple": { "limit": 120, "period": 60 }
+      },
+      {
+        "name": "ROOM_SEARCH_RATE_LIMIT",
+        "namespace_id": "4610060306",
+        "simple": { "limit": 6000, "period": 60 }
       }
     ],
     "durable_objects": {

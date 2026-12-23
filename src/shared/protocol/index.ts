@@ -24,8 +24,12 @@ import type { RoomDiagnostics } from "./room-diagnostics.js";
 // place of a bot or of a player who is gone; version 10 added the public
 // PurchaseUnaffordable notice. Stale clients reload.
 export const PROTOCOL_VERSION = 11;
-/** Closes the socket of someone the leader did not let into the room. */
+/**
+ * Closes the socket of someone the leader did not let into the room, or took
+ * out of the lobby. The close reason tells which.
+ */
 export const NOT_ADMITTED_CODE = 4003;
+export const REMOVED_REASON = "Removed";
 /**
  * Closes the socket of a player whose place went to someone else while they
  * were gone. The close reason is the public name of the person who took it.
@@ -39,10 +43,26 @@ export const OPENED_ELSEWHERE_CODE = 4005;
  * a room with quick decisions waits for more of them.
  */
 export const MISSED_DECISIONS_LIMIT = 2;
+/** The longest match a leader can set, in minutes: one day. */
+export const LONGEST_MATCH_MINUTES = 1_440;
 export const RoomCodeSchema = z
   .string()
   .regex(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
-export const NameSchema = z.string().trim().min(1).max(24);
+// Characters that change how the text around a name reads, or break its line.
+const UNSAFE_IN_NAME = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu;
+const VISIBLE_IN_NAME =
+  /(?![\p{Default_Ignorable_Code_Point}\u2800])[\p{L}\p{N}\p{P}\p{S}]/u;
+/** A name keeps every script and emoji, on one line, and can always be seen. */
+export const NameSchema = z
+  .string()
+  .overwrite((name) => name.replace(UNSAFE_IN_NAME, ""))
+  .trim()
+  .min(1)
+  .max(24)
+  .regex(VISIBLE_IN_NAME);
+/** The name a form would send, or an empty one when the room would refuse it. */
+export const nameToSend = (name: string): string =>
+  NameSchema.safeParse(name).data ?? "";
 export const RoomConfigSchema = z
   .object({
     startingCash: z.number().int().min(0).max(10_000_000).default(2_000_000),
@@ -164,6 +184,7 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
         z
           .object({ type: z.literal("choose-pawn"), seat, pawn: PawnSchema })
           .strict(),
+        z.object({ type: z.literal("remove-player"), seat }).strict(),
         z.object({ type: z.literal("transfer-host"), seat }).strict(),
         z.object({ type: z.literal("lock"), locked: z.boolean() }).strict(),
         z.object({ type: z.literal("admit"), member: MemberIdSchema }).strict(),
@@ -210,8 +231,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
  * chooses for its own players, and `claim-seat`, which belongs to people
  * without a place. `start` with `fillBots` completes the table to four
  * players with bots; without it, the room starts with its occupied seats (two
- * or more). `start`, `settings`, `choose-pawn`, the bot pair and the
- * local pair are lobby-only; the `replace-bot` pair, `claim-seat` and `decline-claim` need a
+ * or more). `start`, `settings`, `choose-pawn`, `remove-player`, the bot pair and
+ * the local pair are lobby-only; the `replace-bot` pair, `claim-seat` and `decline-claim` need a
  * match in progress, and `return-to-lobby` a match.
  *
  * During a match, a waiting person asks for the place of a bot, or of an
@@ -228,6 +249,7 @@ export type LobbyOp =
   | { type: "add-local"; seat: Seat; name: string }
   | { type: "remove-local"; seat: Seat }
   | { type: "choose-pawn"; seat: Seat; pawn: PawnId }
+  | { type: "remove-player"; seat: Seat }
   | { type: "transfer-host"; seat: Seat }
   | { type: "lock"; locked: boolean }
   | { type: "admit"; member: string }
@@ -285,7 +307,8 @@ export type LobbySeat = {
   absent?: boolean;
   /**
    * Only sent above zero, on a device's own seat: how many decisions in a row
-   * this connected device let run out. Any sign of life clears it.
+   * this connected device let run out. Any sign of life clears it, and the
+   * device asks for one from the first.
    */
   missed?: number;
 };

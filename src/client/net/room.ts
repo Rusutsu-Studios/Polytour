@@ -20,6 +20,7 @@ import {
   NOT_ADMITTED_CODE,
   OPENED_ELSEWHERE_CODE,
   PROTOCOL_VERSION,
+  REMOVED_REASON,
   SEAT_GIVEN_CODE,
 } from "../../shared/protocol/index.js";
 import { DEBUG_PING_RESPONSE } from "../../shared/protocol/room-diagnostics.js";
@@ -30,6 +31,8 @@ import { parseRoomResponse, RoomCredentialsSchema } from "./room-response.js";
 import { parseServerMessage } from "./server-message.js";
 
 const STORAGE_KEY = "polytour-room-v1";
+/** How long controls stay still after the room asked to slow down. */
+const SLOW_DOWN_MS = 2_000;
 export type Connection = "connecting" | "online" | "reconnecting" | "offline";
 
 export function readCredentials(): RoomCredentials | null {
@@ -279,9 +282,17 @@ export function useRoom(credentials: RoomCredentials | null) {
           case "ack":
           case "reject":
             if (message.id === pendingId.current) {
-              pendingId.current = null;
-              setPendingOp(null);
               if (requestTimer.current) clearTimeout(requestTimer.current);
+              const settle = () => {
+                pendingId.current = null;
+                setPendingOp(null);
+              };
+              if (
+                message.type === "reject" &&
+                message.reason === "rate-limited"
+              )
+                requestTimer.current = setTimeout(settle, SLOW_DOWN_MS);
+              else settle();
             }
             if (message.type === "reject") {
               const reasons: Record<string, readonly [string, string]> = {
@@ -308,6 +319,14 @@ export function useRoom(credentials: RoomCredentials | null) {
                 "randomness-pending": [
                   "Le lancer attend son signal aléatoire. Patientez un instant.",
                   "The roll is waiting for its random result. Wait a moment.",
+                ],
+                "rate-limited": [
+                  "Trop de changements à la suite. Patientez quelques secondes puis réessayez.",
+                  "Too many changes in a row. Wait a few seconds, then try again.",
+                ],
+                "not-removable": [
+                  "Cette personne n’a plus cette place.",
+                  "That person no longer has this seat.",
                 ],
                 "not-host": [
                   "Seul l’hôte peut démarrer ou régler la partie.",
@@ -489,15 +508,20 @@ export function useRoom(credentials: RoomCredentials | null) {
                     "Cette salle a expiré. Revenez à l’accueil pour créer une partie.",
                     "This room has expired. Return to the home screen to create a game.",
                   )
-                : event.code === NOT_ADMITTED_CODE
+                : event.reason === REMOVED_REASON
                   ? translate(
-                      "Le chef de salle n’a pas accepté votre entrée. Revenez à l’accueil pour rejoindre une autre partie.",
-                      "The room leader did not let you in. Return to the home screen to join another game.",
+                      "Le chef de salle vous a retiré de la salle. Revenez à l’accueil pour créer ou rejoindre une autre partie.",
+                      "The room leader removed you from the room. Return to the home screen to create or join another game.",
                     )
-                  : translate(
-                      "La connexion à cette salle a été refusée. Actualisez la page ou revenez à l’accueil.",
-                      "The room refused the connection. Refresh the page or return to the home screen.",
-                    ),
+                  : event.code === NOT_ADMITTED_CODE
+                    ? translate(
+                        "Le chef de salle n’a pas accepté votre entrée. Revenez à l’accueil pour rejoindre une autre partie.",
+                        "The room leader did not let you in. Return to the home screen to join another game.",
+                      )
+                    : translate(
+                        "La connexion à cette salle a été refusée. Actualisez la page ou revenez à l’accueil.",
+                        "The room refused the connection. Refresh the page or return to the home screen.",
+                      ),
           );
           return;
         }
@@ -678,6 +702,8 @@ export function useRoom(credentials: RoomCredentials | null) {
     choosePawn: (seat: Seat, pawn: PawnId) =>
       lobbyOp({ type: "choose-pawn", seat, pawn }),
     removeLocal: (seat: Seat) => lobbyOp({ type: "remove-local", seat }),
+    /** Frees the place of someone with their own device and locks the room. */
+    removePlayer: (seat: Seat) => lobbyOp({ type: "remove-player", seat }),
     transferHost: (seat: Seat) => lobbyOp({ type: "transfer-host", seat }),
     lock: (locked: boolean) => lobbyOp({ type: "lock", locked }),
     admit: (member: string) => lobbyOp({ type: "admit", member }),

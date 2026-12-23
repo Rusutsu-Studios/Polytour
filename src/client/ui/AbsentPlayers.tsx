@@ -132,7 +132,7 @@ export function LeaderNews({
 }
 
 /** A question the whole screen waits for. */
-function Question({
+export function Question({
   title,
   color,
   onCancel,

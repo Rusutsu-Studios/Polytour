@@ -116,11 +116,11 @@ async function connect(credentials: RoomCredentials) {
   inbox.send({ type: "sync", lastSeq: null });
   return { inbox, welcome: await inbox.next("welcome") };
 }
-async function lobbyOf(code: string): Promise<LobbyState> {
-  const response = await exports.default.fetch(
-    new Request(`${origin}/api/rooms/${code}`),
+/** The room's own view: over HTTP it only tells its phase and its lock. */
+function lobbyOf(code: string): Promise<LobbyState> {
+  return runInDurableObject(env.GAME_ROOM.getByName(code), (instance) =>
+    (instance as unknown as { lobby(): LobbyState }).lobby(),
   );
-  return (await response.json<{ lobby: LobbyState }>()).lobby;
 }
 const absentSeats = async (code: string) =>
   (await lobbyOf(code)).seats

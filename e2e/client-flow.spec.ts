@@ -792,6 +792,10 @@ for (const locale of ["fr", "en"] as const) {
     await expect(wins).toContainText(
       locale === "fr" ? "après 200 min" : "after 200 min",
     );
+    // One day is the longest match with an end.
+    await exactDuration.fill("2000");
+    await exactDuration.press("Enter");
+    await expect(exactDuration).toHaveValue("1440");
     await exactDecision.fill("37");
     await decision.focus();
     await decision.press("ArrowLeft");
