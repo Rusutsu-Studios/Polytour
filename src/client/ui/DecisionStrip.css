@@ -49,6 +49,15 @@
   width: 130px;
   animation: art-pop 380ms var(--ease-spring) backwards;
 }
+/* A corner of the board stands whole inside the piece, clear of its line: the
+   picture itself holds the air above its roofs. */
+.strip-art:has(> img.space-art) {
+  top: 0;
+  bottom: 9px;
+}
+.strip-art > img.space-art {
+  height: 100%;
+}
 .strip-luck {
   display: block;
   width: 100px;
