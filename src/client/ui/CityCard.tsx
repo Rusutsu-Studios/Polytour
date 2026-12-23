@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { useEffect, useRef } from "react";
+import { type CSSProperties, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
   type BuildLevel,
@@ -7,7 +7,6 @@ import {
   getBoard,
   getTileBaseRent,
   getTileBuildCost,
-  getTileLandPrice,
   ruleEconomy,
   startLandingSalary,
 } from "../../shared/board/index.js";
@@ -20,7 +19,6 @@ import {
   previewPropertyRent,
   propertyRent,
   propertyRentAt,
-  type RentBoost,
   rentBoost,
   resortCount,
   resortFestivals,
@@ -33,22 +31,25 @@ import {
   levelName,
   money,
   PLAYER_COLORS,
-  REGION_COLORS,
-  TILE_ICONS,
   tileColor,
   tileName,
   tilePrice,
 } from "./board-display.js";
 import CityIllustration from "./CityIllustration.js";
 import Icon from "./Icon.js";
+import PlayerAvatar from "./PlayerAvatar.js";
+import RentEffects from "./RentEffects.js";
+import { rentEffects } from "./rent-effects.js";
+import SpaceArt, { spaceAccent } from "./SpaceArt.js";
+import "./Tray.css";
 import "./CityCard.css";
 
 const LEVELS: readonly BuildLevel[] = [0, 1, 2, 3, 4, 5];
 const RESORT_COUNTS = [1, 2, 3, 4] as const;
 
-// Inspecting a space answers what it costs to land there. A property opens as
-// a large title deed: who owns it, the rent due now, and every rent and price
-// by building level, with the bonus that multiplies it.
+// Inspecting a space answers what it costs to land there. The space itself is a
+// card to hold, with its owner and the figure that matters now; the sheet beside
+// it lists every rent, or says the rule of a special space.
 export default function CityCard({
   state,
   seat,
@@ -90,14 +91,11 @@ export default function CityCard({
     property?.owner != null
       ? state.players.find((player) => player.seat === property.owner)
       : null;
-  const ownerColor = owner ? PLAYER_COLORS[owner.seat] : "#8fa38c";
-  const kind =
-    tile.kind === "city"
-      ? t("Ville", "City")
-      : tile.kind === "resort"
-        ? t("Plage", "Beach")
-        : t("Case spéciale", "Special space");
-
+  const accent =
+    tile.kind === "city" || tile.kind === "resort"
+      ? tileColor(index, state.config)
+      : spaceAccent(tile.kind);
+  const [label, figure, tone] = headline(state, seat, index);
   return createPortal(
     // biome-ignore lint/a11y/useKeyWithClickEvents: the backdrop click is a mouse shortcut; Escape and the close button cover the keyboard.
     <dialog
@@ -113,96 +111,83 @@ export default function CityCard({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="city-card-ribbon">
-        <h2 id="city-card-title">{tileName(index, state.config)}</h2>
-      </div>
       <motion.section
         className="city-card"
         data-space={index}
         data-kind={tile.kind}
-        initial={reducedMotion ? false : { opacity: 0.7, y: 14 }}
+        style={{ "--accent": accent } as CSSProperties}
+        initial={reducedMotion ? false : { opacity: 0, y: 40 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: reducedMotion ? 0 : 0.24 }}
+        transition={{
+          duration: reducedMotion ? 0 : 0.3,
+          ease: [0.2, 0.9, 0.3, 1.1],
+        }}
       >
-        <div className="city-card-topline">
-          <div className="city-card-space">
-            <span className="city-card-place">
-              <span
-                className="city-card-kind"
-                style={{ backgroundColor: tileColor(index, state.config) }}
-                aria-hidden="true"
-              >
-                {TILE_ICONS[tile.kind]}
-              </span>
-              {t(`Case ${index + 1} / 32`, `Space ${index + 1} / 32`)}
-            </span>
-            <span className="city-card-kind-name">{kind}</span>
-          </div>
-          <button
-            type="button"
-            className="icon-button city-card-close"
-            aria-label={t("Fermer l’inspection", "Close inspection")}
-            onClick={onClose}
-          >
-            <Icon name="close" size={17} />
-          </button>
-        </div>
-
-        {property ? (
-          <div className="city-card-columns">
-            <div className="city-card-visual">
+        <div className="city-portrait">
+          <div className="portrait-window">
+            {tile.kind === "city" || tile.kind === "resort" ? (
               <CityIllustration
-                level={property.level}
-                color={ownerColor}
+                level={property?.level ?? 0}
+                color={PLAYER_COLORS[owner?.seat ?? seat ?? state.activeSeat]}
+                accent={tileColor(index, state.config)}
                 resort={tile.kind === "resort"}
                 flag={Boolean(owner)}
               />
-              <p className="city-card-owner" data-owned={Boolean(owner)}>
+            ) : (
+              <SpaceArt kind={tile.kind} />
+            )}
+          </div>
+          <div className="portrait-name tray-ribbon">
+            <h2 id="city-card-title">{tileName(index, state.config)}</h2>
+          </div>
+          <div className="portrait-body">
+            <dl className="portrait-figure" data-tone={tone}>
+              <dt>{label}</dt>
+              <dd>{figure}</dd>
+            </dl>
+            {property && (
+              <p className="portrait-owner">
                 {owner ? (
                   <>
-                    <span
-                      className="city-card-pawn"
-                      style={{ backgroundColor: ownerColor }}
-                      aria-hidden="true"
-                    />
+                    <PlayerAvatar seat={owner.seat} />
                     <span>
                       <strong>
                         {owner.seat === seat
                           ? t(`${owner.name} (vous)`, `${owner.name} (you)`)
                           : owner.name}
                       </strong>
-                      <small>
-                        {tile.kind === "resort"
-                          ? resortTotal(resortCount(state, owner.seat))
-                          : levelName(property.level)}
-                      </small>
+                      {tile.kind === "resort"
+                        ? resortTotal(resortCount(state, owner.seat))
+                        : levelName(property.level)}
                     </span>
                   </>
                 ) : (
-                  <>
-                    <span className="city-card-pawn" aria-hidden="true">
-                      {TILE_ICONS[tile.kind]}
-                    </span>
-                    <span>
-                      <strong>{t("Sans propriétaire", "No owner yet")}</strong>
-                      <small>
-                        {t("Disponible à l’achat", "Available to buy")}
-                      </small>
-                    </span>
-                  </>
+                  <span>
+                    <strong>{t("Sans propriétaire", "No owner yet")}</strong>
+                    {t("Disponible à l’achat", "Available to buy")}
+                  </span>
                 )}
               </p>
-              <BoostBadge boost={rentBoost(state, index)} />
-            </div>
-            {tile.kind === "city" ? (
-              <CityDeed state={state} seat={seat} index={index} />
-            ) : (
-              <ResortDeed state={state} seat={seat} index={index} />
             )}
           </div>
-        ) : (
-          <SpaceRule state={state} index={index} />
-        )}
+        </div>
+        <div className="tray-piece city-sheet">
+          <button
+            type="button"
+            className="icon-button city-card-close"
+            aria-label={t("Fermer l’inspection", "Close inspection")}
+            onClick={onClose}
+          >
+            <Icon name="close" size={20} />
+          </button>
+          {tile.kind === "city" ? (
+            <CityDeed state={state} seat={seat} index={index} />
+          ) : tile.kind === "resort" ? (
+            <ResortDeed state={state} index={index} />
+          ) : (
+            <SpaceRule state={state} index={index} />
+          )}
+        </div>
       </motion.section>
     </dialog>,
     document.body,
@@ -215,50 +200,73 @@ function resortTotal(count: number) {
     : t(`${count} plages en tout`, `${count} beaches in all`);
 }
 
-function boostLabel(boost: RentBoost) {
-  const source =
-    boost.source === "country"
-      ? t("Pays complet", "Full country")
-      : boost.source === "championship"
-        ? t("Championnat", "Championship")
-        : boost.source === "combined"
-          ? t("Bonus cumulés", "Combined bonuses")
-          : t("Festival", "Festival");
-  return `${source} · ×${boost.multiplier}`;
-}
-
-function BoostBadge({ boost }: { boost: RentBoost | null }) {
-  if (!boost) return null;
-  return (
-    <p className="city-card-boost" data-source={boost.source}>
-      <span aria-hidden="true">{boost.source === "country" ? "⚑" : "★"}</span>
-      {boostLabel(boost)}
-    </p>
-  );
-}
-
-/** The figures that matter now: what landing here costs, or what buying does. */
-function Ledger({
-  items,
-}: {
-  items: readonly { label: string; value: string; main?: boolean }[];
-}) {
-  return (
-    <dl className="city-card-ledger">
-      {items.map((item) => (
-        <div key={item.label} className={item.main ? "ledger-main" : undefined}>
-          <dt>{item.label}</dt>
-          <dd>{item.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function rentLabel(owner: Seat | null, seat: Seat | null) {
-  return owner !== null && owner === seat
-    ? t("Loyer que vous touchez", "Rent you collect")
-    : t("Loyer à payer ici", "Rent due here");
+/** The one figure to read first: what landing here costs, or what it brings. */
+function headline(
+  state: PublicState,
+  seat: Seat | null,
+  index: number,
+): [label: string, figure: string, tone?: "gain" | "loss"] {
+  const rules = ruleEconomy(economyRule(state.config));
+  const owner = getProperty(state, index)?.owner ?? null;
+  const kind = getBoard(state.config)[index].kind;
+  switch (kind) {
+    case "city":
+    case "resort":
+      if (owner === null)
+        return [
+          kind === "city"
+            ? t("Prix d’achat du terrain", "Land price")
+            : t("Prix d’achat", "Price"),
+          money(tilePrice(index, state) ?? 0),
+        ];
+      return owner === seat
+        ? [
+            t("Loyer que vous touchez", "Rent you collect"),
+            money(propertyRent(state, index)),
+            "gain",
+          ]
+        : [
+            t("Loyer à payer ici", "Rent due here"),
+            money(propertyRent(state, index)),
+            "loss",
+          ];
+    case "start":
+      return [
+        t("À chaque passage", "Each time you pass"),
+        `+${money(state.config.startSalary)}`,
+        "gain",
+      ];
+    case "island":
+      return [t("Pour repartir", "To leave"), money(rules.islandReleaseFee)];
+    case "championship":
+      return state.championshipHost
+        ? [
+            t(
+              `En ce moment à ${tileName(state.championshipHost.tile, state.config)}`,
+              `Now in ${tileName(state.championshipHost.tile, state.config)}`,
+            ),
+            t(
+              `Loyer ×${state.championshipHost.multiplier}`,
+              `Rent ×${state.championshipHost.multiplier}`,
+            ),
+          ]
+        : [
+            t("Pour l’organiser", "To host it"),
+            rules.championshipFee > 0
+              ? money(rules.championshipFee)
+              : t("Gratuit", "Free"),
+          ];
+    case "world-tour":
+      return [t("Le voyage", "The trip"), money(ECONOMY.worldTourFee)];
+    case "chance":
+      return [t("À piocher", "To draw"), t("1 carte", "1 card")];
+    case "tax":
+      return [
+        t("De vos propriétés", "Of your properties"),
+        `${ECONOMY.taxPercent} %`,
+        "loss",
+      ];
+  }
 }
 
 function CityDeed({
@@ -270,54 +278,30 @@ function CityDeed({
   seat: Seat | null;
   index: number;
 }) {
-  const tile = getBoard(state.config)[index];
   const property = getProperty(state, index);
   const owner = property?.owner ?? null;
-  const boost = rentBoost(state, index);
+  const buyer = owner ?? seat ?? state.activeSeat;
   const buyout = buyoutPrice(state, index);
   const rule = economyRule(state.config);
   const board = boardRule(state.config);
   const rules = ruleEconomy(rule);
-  const items =
-    owner === null
-      ? [
-          {
-            label: t("Prix d’achat du terrain", "Land price"),
-            value: money(getTileLandPrice(index, rule, board)),
-            main: true,
-          },
-          {
-            label: t("Loyer juste après l’achat", "Rent right after buying"),
-            value: money(
-              previewPropertyRent(state, index, seat ?? state.activeSeat, 0),
-            ),
-          },
-        ]
-      : [
-          {
-            label: rentLabel(owner, seat),
-            value: money(propertyRent(state, index)),
-            main: true,
-          },
-          {
-            label:
-              owner === seat
-                ? t("Rachat par un adversaire", "Buyout by a rival")
-                : t("Prix de rachat", "Buyout price"),
-            value:
-              buyout === null ? t("Impossible", "Not allowed") : money(buyout),
-          },
-        ];
+  const rows = LEVELS.filter((level) => level <= rules.topLevel).map(
+    (level) => ({
+      level,
+      cost: getTileBuildCost(index, level, rule, board),
+      base: getTileBaseRent(index, level, rule, board),
+      rent:
+        owner === null
+          ? previewPropertyRent(state, index, buyer, level)
+          : propertyRentAt(state, index, level),
+    }),
+  );
+  // Without a bonus both rents are the same: one column says it.
+  const boosted = rows.some((row) => row.rent !== row.base);
   return (
-    <div className="city-card-deed">
-      <Ledger items={items} />
-      <table
-        className="city-card-table"
-        style={{
-          borderTopColor:
-            tile.kind === "city" ? REGION_COLORS[tile.country] : undefined,
-        }}
-      >
+    <>
+      <RentEffects effects={rentEffects(state, index, buyer, 0)} />
+      <table className="city-card-table" data-boosted={boosted}>
         <caption>
           {t("Loyer selon les constructions", "Rent by building level")}
         </caption>
@@ -325,20 +309,23 @@ function CityDeed({
           <tr>
             <th scope="col">{t("Construction", "Building")}</th>
             <th scope="col">{t("Coût", "Cost")}</th>
-            <th scope="col">{t("Loyer de base", "Base rent")}</th>
-            <th scope="col" className="city-card-boosted">
-              {owner === null
-                ? t("Après achat", "After buying")
-                : boost
-                  ? boostLabel(boost)
-                  : t("Loyer actuel", "Current rent")}
+            {boosted && (
+              <th scope="col" className="city-card-base">
+                {t("Loyer de base", "Base rent")}
+              </th>
+            )}
+            <th scope="col">
+              {boosted
+                ? owner === null
+                  ? t("Après achat", "After buying")
+                  : t("Avec bonus", "With bonus")
+                : t("Loyer", "Rent")}
             </th>
           </tr>
         </thead>
         <tbody>
-          {LEVELS.filter((level) => level <= rules.topLevel).map((level) => {
+          {rows.map(({ level, cost, base, rent }) => {
             const current = owner !== null && property?.level === level;
-            const cost = getTileBuildCost(index, level, rule, board);
             return (
               <tr
                 key={level}
@@ -346,56 +333,53 @@ function CityDeed({
                 aria-current={current ? "true" : undefined}
               >
                 <th scope="row">
+                  <CityIllustration
+                    level={level}
+                    color={PLAYER_COLORS[buyer]}
+                    accent={tileColor(index, state.config)}
+                  />
                   {levelName(level)}
-                  {current && (
-                    <span className="city-card-now">{t("actuel", "now")}</span>
-                  )}
                 </th>
                 <td>{level === 0 ? money(cost) : `+${money(cost)}`}</td>
-                <td data-muted={boost !== null && level < 5}>
-                  {money(getTileBaseRent(index, level, rule, board))}
-                </td>
-                <td className="city-card-boosted">
-                  {money(
-                    owner === null
-                      ? previewPropertyRent(
-                          state,
-                          index,
-                          seat ?? state.activeSeat,
-                          level,
-                        )
-                      : propertyRentAt(state, index, level),
-                  )}
-                </td>
+                {boosted && (
+                  <td className="city-card-base" data-muted={rent !== base}>
+                    {money(base)}
+                  </td>
+                )}
+                <td className="city-card-rent">{money(rent)}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
-      <p className="city-card-note">
-        {rules.rentModifiers === "additive"
-          ? t(
-              `Rachat : deux fois l’investissement, sauf les hôtels protégés. Festival, pays complet et championnat additionnent leurs bonus, jusqu’à ×${rules.maxRentMultiplier}.`,
-              `Buyout: twice the investment, except protected Hotels. Festival, full-country and Championship bonuses add together, up to ×${rules.maxRentMultiplier}.`,
-            )
-          : t(
-              "Rachat : deux fois l’investissement. Seul le plus grand bonus de festival, de pays complet ou de championnat s’applique. Les monuments sont protégés et ne reçoivent aucun bonus.",
-              "Buyout: twice the investment. Only the largest Festival, full-country or Championship bonus applies. Landmarks are protected and receive no bonus.",
-            )}
-      </p>
-    </div>
+      <div className="city-card-foot">
+        {owner !== null && (
+          <p className="city-card-buyout">
+            {owner === seat
+              ? t("Rachat par un adversaire", "Buyout by a rival")
+              : t("Prix de rachat", "Buyout price")}
+            <b>
+              {buyout === null ? t("Impossible", "Not allowed") : money(buyout)}
+            </b>
+          </p>
+        )}
+        <p className="city-card-note">
+          {rules.rentModifiers === "additive"
+            ? t(
+                `Rachat : deux fois l’investissement, sauf les hôtels protégés. Festival, monopole et championnat additionnent leurs bonus, jusqu’à ×${rules.maxRentMultiplier}.`,
+                `Buyout: twice the investment, except protected Hotels. Festival, full-country and Championship bonuses add together, up to ×${rules.maxRentMultiplier}.`,
+              )
+            : t(
+                "Rachat : deux fois l’investissement. Seul le plus grand bonus de festival, de monopole ou de championnat s’applique. Les monuments sont protégés et ne reçoivent aucun bonus.",
+                "Buyout: twice the investment. Only the largest Festival, full-country or Championship bonus applies. Landmarks are protected and receive no bonus.",
+              )}
+        </p>
+      </div>
+    </>
   );
 }
 
-function ResortDeed({
-  state,
-  seat,
-  index,
-}: {
-  state: PublicState;
-  seat: Seat | null;
-  index: number;
-}) {
+function ResortDeed({ state, index }: { state: PublicState; index: number }) {
   const owner = getProperty(state, index)?.owner ?? null;
   const rules = ruleEconomy(economyRule(state.config));
   const boost = rentBoost(state, index);
@@ -405,36 +389,10 @@ function ResortDeed({
     owner === null
       ? null
       : Math.min(top, Math.max(1, resortCount(state, owner)));
-  const items =
-    owner === null
-      ? [
-          {
-            label: t("Prix d’achat", "Price"),
-            value: money(tilePrice(index, state) ?? 0),
-            main: true,
-          },
-          {
-            label: t("Loyer juste après l’achat", "Rent right after buying"),
-            value: money(
-              previewPropertyRent(state, index, seat ?? state.activeSeat, 0),
-            ),
-          },
-        ]
-      : [
-          {
-            label: rentLabel(owner, seat),
-            value: money(propertyRent(state, index)),
-            main: true,
-          },
-          {
-            label: t("Prix de rachat", "Buyout price"),
-            value: t("Impossible", "Not allowed"),
-          },
-        ];
   return (
-    <div className="city-card-deed">
-      <Ledger items={items} />
-      <table className="city-card-table" style={{ borderTopColor: "#52aab8" }}>
+    <>
+      <RentEffects effects={rentEffects(state, index, owner)} />
+      <table className="city-card-table" data-boosted={boost !== null}>
         <caption>
           {t(
             "Loyer selon les plages du propriétaire",
@@ -444,17 +402,16 @@ function ResortDeed({
         <thead>
           <tr>
             <th scope="col">{t("Plages possédées", "Beaches owned")}</th>
-            <th scope="col">{t("Loyer de base", "Base rent")}</th>
-            {boost && (
-              <th scope="col" className="city-card-boosted">
-                {boostLabel(boost)}
-              </th>
-            )}
+            <th scope="col">
+              {boost ? t("Loyer de base", "Base rent") : t("Loyer", "Rent")}
+            </th>
+            {boost && <th scope="col">{t("Avec bonus", "With bonus")}</th>}
           </tr>
         </thead>
         <tbody>
           {RESORT_COUNTS.filter((resorts) => resorts <= top).map((resorts) => {
             const current = count === resorts;
+            const rent = rules.resortRents[resorts];
             return (
               <tr
                 key={resorts}
@@ -462,23 +419,32 @@ function ResortDeed({
                 aria-current={current ? "true" : undefined}
               >
                 <th scope="row">
+                  <span className="city-card-beaches">
+                    {RESORT_COUNTS.slice(0, resorts).map((each) => (
+                      <CityIllustration
+                        key={each}
+                        level={0}
+                        color={PLAYER_COLORS[owner ?? 0]}
+                        accent={tileColor(index, state.config)}
+                        resort
+                      />
+                    ))}
+                  </span>
                   {resorts === 1
                     ? t("1 plage", "1 beach")
-                    : resorts === 2
-                      ? t("2 plages", "2 beaches")
-                      : resorts === 3 && top === 3
-                        ? t("3 plages ou plus", "3 beaches or more")
-                        : resorts === 3
-                          ? t("3 plages", "3 beaches")
-                          : t("4 plages", "4 beaches")}
-                  {current && (
-                    <span className="city-card-now">{t("actuel", "now")}</span>
-                  )}
+                    : resorts === 3 && top === 3
+                      ? t("3 plages ou plus", "3 beaches or more")
+                      : t(`${resorts} plages`, `${resorts} beaches`)}
                 </th>
-                <td>{money(rules.resortRents[resorts])}</td>
+                <td
+                  data-muted={boost !== null}
+                  className={boost ? undefined : "city-card-rent"}
+                >
+                  {money(rent)}
+                </td>
                 {boost && (
-                  <td className="city-card-boosted">
-                    {money(rules.resortRents[resorts] * boost.multiplier)}
+                  <td className="city-card-rent">
+                    {money(rent * boost.multiplier)}
                   </td>
                 )}
               </tr>
@@ -497,12 +463,11 @@ function ResortDeed({
               "Beaches have no buildings, Festival or buyout. Rent depends on the owner’s beach count.",
             )}
       </p>
-    </div>
+    </>
   );
 }
 
 function SpaceRule({ state, index }: { state: PublicState; index: number }) {
-  const host = state.championshipHost;
   const rules = ruleEconomy(economyRule(state.config));
   const text = (() => {
     switch (getBoard(state.config)[index].kind) {
@@ -563,25 +528,5 @@ function SpaceRule({ state, index }: { state: PublicState; index: number }) {
         );
     }
   })();
-  return (
-    <div className="city-card-rule">
-      <span
-        className="city-card-rule-icon"
-        style={{ backgroundColor: tileColor(index, state.config) }}
-        aria-hidden="true"
-      >
-        {TILE_ICONS[getBoard(state.config)[index].kind]}
-      </span>
-      <p className="tile-rule">{text}</p>
-      {getBoard(state.config)[index].kind === "championship" && host && (
-        <p className="city-card-boost" data-source="championship">
-          <span aria-hidden="true">★</span>
-          {t(
-            `En ce moment : ${tileName(host.tile, state.config)} · loyer ×${host.multiplier}`,
-            `Now hosting: ${tileName(host.tile, state.config)} · rent ×${host.multiplier}`,
-          )}
-        </p>
-      )}
-    </div>
-  );
+  return <p className="tile-rule">{text}</p>;
 }

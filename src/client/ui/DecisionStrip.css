@@ -1,0 +1,275 @@
+/* A low tray under the board: the board is the control, the strip confirms.
+   Its ribbon and its clock ride the top edge so the board keeps its corner. */
+.contextual-action:has(.decision-pick, .decision-sale) {
+  bottom: 10px;
+  width: min(820px, 100 * var(--uvw) - 610px);
+}
+:is(.decision-pick, .decision-sale) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 9px;
+  padding: 19px 9px 15px;
+}
+.strip-ribbon {
+  position: absolute;
+  z-index: 2;
+  top: -20px;
+  left: 132px;
+  max-width: calc(100% - 240px);
+  padding: 5px 16px 9px;
+  font-size: 20px;
+}
+.strip-ribbon h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-wrap: nowrap;
+}
+:is(.decision-pick, .decision-sale) > .tray-timer {
+  position: absolute;
+  z-index: 2;
+  top: -20px;
+  right: 20px;
+  font-size: 20px;
+}
+.strip-piece {
+  display: flex;
+  align-items: center;
+  gap: 8px 14px;
+  min-height: 88px;
+  padding: 7px 14px 12px 148px;
+}
+.strip-art {
+  position: absolute;
+  left: -10px;
+  bottom: 5px;
+  display: block;
+  width: 146px;
+  animation: art-pop 380ms var(--ease-spring) backwards;
+}
+.strip-luck {
+  display: block;
+  width: 104px;
+  margin: 0 auto;
+  border: var(--outline);
+  border-radius: 20px;
+  rotate: -4deg;
+}
+.strip-art[data-empty="true"] {
+  --icon-tone: var(--pink);
+  display: grid;
+  place-items: center;
+  height: 78px;
+}
+.strip-piece:has([data-empty="true"]) {
+  padding-left: 122px;
+}
+.strip-art[data-empty="true"] {
+  width: 126px;
+}
+.strip-name {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.strip-name strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 25px;
+  line-height: 1.05;
+}
+.strip-name span {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.strip-hint {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+.strip-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* Accounts read as lines under the name. */
+.strip-ledger > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.strip-ledger dd {
+  font-size: 20px;
+}
+.strip-ledger .strip-salary {
+  color: var(--mint-text);
+  font-family: var(--font-body);
+  font-size: var(--text-s);
+  font-weight: 800;
+}
+.strip-side {
+  display: grid;
+  gap: 7px;
+  align-content: stretch;
+}
+.strip-side:empty {
+  display: none;
+}
+.strip-side select {
+  align-self: center;
+}
+.strip-side :is(.button, select) {
+  --depth: var(--lip-s);
+  min-height: 40px;
+  padding: 4px 13px calc(4px + var(--depth));
+  border-radius: 14px;
+  font-size: 17px;
+}
+.strip-side select {
+  width: 172px;
+  max-height: 44px;
+  padding-block: 6px 3px;
+  font-size: 15px;
+}
+.decision-sale .strip-side .button {
+  max-width: 128px;
+}
+.decision-pick[data-picked="false"] .strip-side select {
+  width: 206px;
+}
+:is(.decision-pick, .decision-sale) .strip-confirm {
+  --depth: 7px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-content: center;
+  width: 218px;
+  min-height: 0;
+  padding: 4px 10px calc(4px + var(--depth));
+  border-width: 4px;
+  border-radius: 20px;
+  font-size: 21px;
+}
+.strip-confirm .price-tag {
+  font-size: 22px;
+}
+
+/* How much of the debt this sale covers. */
+.sale-accounts {
+  display: grid;
+  gap: 6px;
+}
+.sale-ledger {
+  display: flex;
+  gap: 16px;
+}
+.sale-ledger > div {
+  display: block;
+}
+.sale-ledger [data-debt] dd {
+  color: var(--red-text);
+}
+.sale-gauge {
+  min-width: 140px;
+  height: 14px;
+  border: var(--outline-s);
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--mint) var(--covered),
+    var(--red) var(--covered)
+  );
+}
+
+@media (min-width: 1700px) {
+  .contextual-action:has(.decision-pick, .decision-sale) {
+    width: min(960px, 87 * var(--uvw) - 610px);
+  }
+}
+/* The smallest desktop: accounts go under the name instead of beside it. */
+@media (max-width: 1380px) {
+  .strip-piece {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 1px 10px;
+    padding: 6px 8px 11px 120px;
+  }
+  .strip-art {
+    width: 122px;
+  }
+  .strip-ribbon {
+    left: 108px;
+  }
+  .strip-piece:has([data-empty="true"]) {
+    padding-left: 104px;
+  }
+  .strip-art[data-empty="true"] {
+    width: 108px;
+  }
+  .strip-name {
+    flex: 1 1 100%;
+  }
+  /* The ribbon already names the championship: the tag keeps its figure. */
+  .strip-title .rent-effect-name {
+    display: none;
+  }
+  .strip-name strong {
+    font-size: 22px;
+  }
+  .sale-accounts {
+    flex: 1 1 100%;
+    max-width: 266px;
+  }
+  .sale-ledger > div {
+    display: flex;
+    gap: 6px;
+  }
+  .strip-ledger dt {
+    font-size: var(--text-s);
+  }
+  .strip-ledger dd {
+    font-size: 18px;
+  }
+  .strip-side select {
+    width: 136px;
+  }
+  :is(.decision-pick, .decision-sale) .strip-confirm {
+    width: 172px;
+    font-size: 19px;
+  }
+}
+@media (max-width: 1000px) {
+  .contextual-action:has(.decision-pick, .decision-sale) {
+    width: calc(100 * var(--uvw) - 20px);
+  }
+}
+@media (max-width: 640px) {
+  .strip-ribbon {
+    left: 12px;
+    max-width: calc(100% - 110px);
+    padding-inline: 12px;
+    font-size: 18px;
+  }
+  .strip-piece {
+    padding-top: 15px;
+  }
+  .strip-side:empty + .strip-confirm {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 60px;
+  }
+  :is(.decision-pick, .decision-sale) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .strip-piece {
+    grid-column: 1 / -1;
+  }
+  .strip-side {
+    grid-column: 1;
+  }
+  .strip-side select {
+    width: 100%;
+  }
+}

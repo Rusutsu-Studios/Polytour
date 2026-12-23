@@ -1,0 +1,94 @@
+/* The player's hand: a violet tray rising from the bottom of the board, which
+   carries white pieces and cards. Decisions, board picks and sales share it. */
+.tray {
+  position: relative;
+  border: 4px solid var(--nuit);
+  border-radius: 28px;
+  background: var(--violet);
+  box-shadow: inset 0 -8px 0 var(--violet-deep);
+}
+.tray-piece {
+  position: relative;
+  border: var(--outline);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: inset 0 -6px 0 var(--surface-deep);
+}
+
+/* The title rides the top edge of its piece. */
+.tray-ribbon {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  padding: 6px 18px 11px;
+  border: var(--outline);
+  border-radius: 14px;
+  background: var(--violet);
+  color: #ffffff;
+  box-shadow: inset 0 -5px 0 var(--violet-deep);
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1.1;
+  rotate: -1.5deg;
+}
+.tray-ribbon h2 {
+  font-size: inherit;
+  line-height: inherit;
+}
+.tray-ribbon h2:focus {
+  outline: none;
+}
+.tray-ribbon[data-tone="loss"] {
+  background: var(--red-text);
+  box-shadow: inset 0 -5px 0 var(--red-text-lip);
+}
+.tray-ribbon[data-tone="gain"] {
+  background: var(--mint-text);
+  box-shadow: inset 0 -5px 0 var(--mint-text-lip);
+}
+
+.tray-timer {
+  flex-shrink: 0;
+  min-width: 66px;
+  padding: 5px 12px 9px;
+  border: var(--outline);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--nuit);
+  box-shadow: inset 0 -4px 0 var(--surface-deep);
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1.1;
+  text-align: center;
+  rotate: 1.5deg;
+}
+.tray-timer[data-urgent="true"] {
+  background: var(--red-text);
+  color: #ffffff;
+  box-shadow: inset 0 -4px 0 var(--red-text-lip);
+}
+
+/* Accounts: a small label over a large amount. */
+.decision-ledger {
+  margin: 0;
+}
+.decision-ledger dt {
+  color: var(--nuit-soft);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.decision-ledger dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.ledger-balance dd {
+  color: var(--mint-text);
+}
+.ledger-balance[data-negative="true"] dd {
+  color: var(--red-text);
+}

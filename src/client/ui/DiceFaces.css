@@ -1,0 +1,27 @@
+.dice-faces {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+}
+.dice-faces svg {
+  width: 96px;
+  height: 96px;
+  overflow: visible;
+  stroke: var(--nuit);
+  stroke-linecap: round;
+  rotate: -7deg;
+}
+.dice-faces svg + svg {
+  rotate: 8deg;
+}
+.dice-faces rect {
+  fill: #ffffff;
+  stroke-width: 5;
+}
+.dice-faces path {
+  fill: none;
+  stroke-width: 18;
+}
+.dice-faces svg + svg path {
+  stroke: var(--pink-deep);
+}

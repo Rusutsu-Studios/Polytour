@@ -32,7 +32,9 @@ export function eventText(
   };
   const entry = (icon: IconName, content: ReactNode) => (
     <>
-      <Icon name={icon} size={16} />
+      <span className="journal-icon" data-icon={icon}>
+        <Icon name={icon} size={20} />
+      </span>
       <span className="journal-event-text">{content}</span>
     </>
   );

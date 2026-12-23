@@ -1,98 +1,195 @@
+import type { CSSProperties } from "react";
 import type { BuildLevel } from "../../shared/board/types.js";
+import { Box, Lot, onLeft, onRight, Palm, points, spot, Tree } from "./iso.js";
+import "./iso.css";
 
-function IsoBuilding({
-  x,
-  y,
-  scale = 1,
-  color,
-  tower = false,
-  landmark = false,
-}: {
-  x: number;
-  y: number;
-  scale?: number;
-  color: string;
-  tower?: boolean;
-  landmark?: boolean;
-}) {
-  const height = tower ? 78 : 42;
+/** A gabled house: its ridge follows `a`, its gable faces the lower right. */
+function House({ a, b, size = 1 }: { a: number; b: number; size?: number }) {
+  const w = 38 * size;
+  const d = 32 * size;
+  const h = 24 * size;
+  const ridge = 46 * size;
+  const eave = 4 * size;
+  const [a1, b1, middle] = [a + w, b + d, b + d / 2];
   return (
-    <g transform={`translate(${x} ${y}) scale(${scale})`}>
+    <>
       <polygon
-        points={`0,40 42,64 42,${64 + height} 0,${40 + height}`}
-        fill="#fffaf0"
+        className="iso-wall"
+        points={points([a, b1, 0], [a1, b1, 0], [a1, b1, h], [a, b1, h])}
       />
       <polygon
-        points={`42,64 84,40 84,${40 + height} 42,${64 + height}`}
-        fill="#d6dfd4"
+        className="iso-wall-shade"
+        points={points(
+          [a1, b1, 0],
+          [a1, b, 0],
+          [a1, b, h],
+          [a1, middle, ridge],
+          [a1, b1, h],
+        )}
       />
-      {tower ? (
-        <>
-          <polygon points="-4,39 42,12 88,39 42,66" fill={color} />
-          <polygon
-            points="42,66 88,39 88,45 42,72"
-            fill="#173b45"
-            opacity=".17"
-          />
-          <polygon
-            points="12,37 42,20 73,37 42,55"
-            fill="#fffaf0"
-            opacity=".38"
-          />
-        </>
-      ) : (
-        <>
-          <polygon points="-6,41 36,1 91,31 45,70" fill={color} />
-          <polygon
-            points="45,70 91,31 88,44 45,78"
-            fill="#173b45"
-            opacity=".2"
-          />
-          <polygon
-            points="-6,41 36,1 36,12 0,47"
-            fill="#fffaf0"
-            opacity=".15"
-          />
-        </>
-      )}
-      {(tower ? [0, 1, 2] : [0]).map((row) => (
-        <g key={row} transform={`translate(0 ${row * 18})`}>
-          <polygon points="8,55 18,61 18,71 8,65" fill="#2f8296" />
-          <polygon points="26,65 36,71 36,81 26,75" fill="#2f8296" />
-          <polygon points="51,72 62,66 62,76 51,82" fill="#285d6c" />
-          <polygon points="69,61 79,55 79,65 69,71" fill="#285d6c" />
+      <polygon
+        className="iso-roof"
+        points={points(
+          [a - eave, b1 + eave, h - eave],
+          [a1, b1 + eave, h - eave],
+          [a1, middle, ridge],
+          [a - eave, middle, ridge],
+        )}
+      />
+      <polygon
+        className="iso-roof-shade"
+        points={points(
+          [a1 + 1, b1 + eave, h - eave],
+          [a1 + 1, middle, ridge],
+          [a1 + 1, b - eave, h - eave],
+          [a1 + 1, b - eave, h - eave * 3.4],
+          [a1 + 1, middle, ridge - eave * 2.6],
+          [a1 + 1, b1 + eave, h - eave * 3.4],
+        )}
+      />
+      <polygon
+        className="iso-glass"
+        points={onLeft(b1, a + 5 * size, 7 * size, 10 * size, 10 * size)}
+      />
+      <polygon
+        className="iso-glass"
+        points={onLeft(b1, a + 22 * size, 7 * size, 10 * size, 10 * size)}
+      />
+      <polygon
+        className="iso-door"
+        points={onRight(a1, b1 - 10 * size, 0, 12 * size, 18 * size)}
+      />
+    </>
+  );
+}
+
+/** The hotel towers over the houses, with a canopy and a star on its roof. */
+function Hotel({ landmark }: { landmark: boolean }) {
+  const [a, b, w, d, h] = [-24, -24, 46, 46, 88];
+  const [x, y] = spot([0, 0, h + 12]);
+  return (
+    <>
+      <Box a={a} b={b} w={w} d={d} h={h} />
+      {[12, 36, 60].map((z) => (
+        <g key={z}>
+          {(z === 12 ? [] : [5, 18, 31]).map((offset) => (
+            <polygon
+              key={offset}
+              className="iso-glass"
+              points={onLeft(b + d, a + offset, z, 9, 15)}
+            />
+          ))}
+          {[41, 28, 15].map((offset) => (
+            <polygon
+              key={offset}
+              className="iso-glass"
+              points={onRight(a + w, b + offset, z, 9, 15)}
+            />
+          ))}
         </g>
       ))}
-      <polygon
-        points={`27,${47 + height} 37,${53 + height} 37,${64 + height} 27,${58 + height}`}
-        fill="#225567"
+      <Box
+        a={a - 4}
+        b={b - 4}
+        z={h}
+        w={w + 8}
+        d={d + 8}
+        h={10}
+        tone={landmark ? "gold" : "roof"}
       />
+      <polygon className="iso-door" points={onLeft(b + d, a + 14, 0, 18, 19)} />
       <polygon
-        points={`-3,${40 + height} 42,${66 + height} 87,${40 + height} 87,${47 + height} 42,${74 + height} -3,${47 + height}`}
-        fill="#c4cfb9"
+        className="iso-roof"
+        points={points(
+          [a + 8, b + d, 27],
+          [a + 38, b + d, 27],
+          [a + 38, b + d + 11, 19],
+          [a + 8, b + d + 11, 19],
+        )}
       />
-      {landmark && (
-        <>
-          <polygon points="30,25 42,-34 56,26 43,36" fill="#ffcb55" />
-          <polygon points="42,-34 56,26 43,36" fill="#cf9227" />
-          <path d="M42-35v-17" stroke="#173b45" strokeWidth="2" />
-          <path d="M43-52h17l-4 5 4 5H43" fill={color} />
-        </>
-      )}
+      <g transform={`translate(${x} ${y - 20})`}>
+        <path className="iso-line" d="M0 20V8" />
+        <path
+          className="iso-gold"
+          d="m0-22 6.4 13 14.4 2-10.4 10.2 2.4 14.2L0 10.7l-12.8 6.7 2.4-14.2L-20.8-7l14.4-2z"
+        />
+      </g>
+    </>
+  );
+}
+
+/** A free plot waits for its first stone. */
+function Sign() {
+  const [x, y] = spot([4, 4, 0]);
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <path className="iso-wood" d="M-3-30h6V0h-6z" />
+      <path className="iso-door" d="M-24-56h48v28h-48z" />
+      <path className="iso-line" d="M-11-36v-7l11-8 11 8v7z" />
     </g>
   );
 }
 
-// Original vector toy geometry, matching the game’s isometric board materials.
-// Shared by the buy/build popup and the board inspection card.
+/** Planted at the right corner, or where a beach meets the sea. */
+function Flag({ beach }: { beach: boolean }) {
+  const [x, y] = spot(beach ? [50, 2, 0] : [44, -46, 0]);
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <path className="iso-line" d="M0 0v-46" />
+      <path className="iso-roof" d="M0-46c10-5 16 5 28 0v18c-12 5-18-5-28 0z" />
+    </g>
+  );
+}
+
+function Beach() {
+  const [x, y] = spot([-26, 34, 0]);
+  return (
+    <>
+      <path
+        className="iso-sea"
+        d={`M${spot([-55, -55, 0])}L${spot([55, -55, 0])}L${spot([55, -8, 0])}Q${spot([20, -26, 0])} ${spot([4, -12, 0])}T${spot([-55, -8, 0])}z`}
+      />
+      <path
+        className="iso-path"
+        d={`M${spot([44, -34, 0])}q-12-6-20-2t-18-2M${spot([10, -42, 0])}q-10-5-17-1t-15-2`}
+      />
+      <Palm a={-46} b={-20} size={1.2} />
+      <polygon
+        className="iso-roof"
+        points={points([0, 14, 0], [32, 14, 0], [32, 33, 0], [0, 33, 0])}
+      />
+      <polygon
+        className="iso-white"
+        points={points([11, 14, 0], [21, 14, 0], [21, 33, 0], [11, 33, 0])}
+      />
+      <g transform={`translate(${x} ${y})`}>
+        <path className="iso-line" d="M0 0-5-58" />
+        <path
+          className="iso-roof"
+          d="M-48-40C-42-72-14-82 4-76c18 4 34 22 34 44-10-8-20-9-28-4-9-8-22-9-31-3-8-5-18-6-27-1z"
+        />
+        <path
+          className="iso-white"
+          d="M-21-39c0-18 8-32 19-38 8 8 13 23 12 41-9-8-22-9-31-3z"
+        />
+      </g>
+    </>
+  );
+}
+
+/** A lot of the board as a toy to hold: its ground, its buildings, its flag. */
 export default function CityIllustration({
   level,
   color,
+  accent = "#5fb56c",
   resort = false,
   flag = false,
 }: {
   level: BuildLevel;
+  /** The owner's colour, on roofs and flag. */
   color: string;
+  /** The country's colour, around the ground. */
+  accent?: string;
   resort?: boolean;
   /** An owned or chosen lot flies a flag in the player's color. */
   flag?: boolean;
@@ -100,93 +197,53 @@ export default function CityIllustration({
   return (
     <svg
       className="city-art"
-      viewBox="0 0 340 245"
+      viewBox={level >= 4 && !resort ? "6 -26 228 244" : "6 30 228 188"}
+      style={{ "--roof": color, "--accent": accent } as CSSProperties}
       aria-hidden="true"
       focusable="false"
     >
-      <ellipse
-        cx="171"
-        cy="211"
-        rx="137"
-        ry="17"
-        fill="#173b45"
-        opacity=".10"
-      />
-      <polygon points="24,145 170,75 316,145 170,222" fill="#d2d8bd" />
-      <polygon points="24,145 170,213 170,228 24,160" fill="#b8c497" />
-      <polygon points="170,213 316,145 316,160 170,228" fill="#91a475" />
-      <polygon
-        points="32,144 170,82 308,144 170,208"
-        fill={resort ? "#a3decc" : "#b5cd70"}
-      />
-      <path
-        d="m74 143 98 46 97-46"
-        stroke="#eaf0c3"
-        strokeWidth="8"
-        fill="none"
-      />
-      <path
-        d="m86 125 86 41 75-36"
-        stroke="#eaf0c3"
-        strokeWidth="5"
-        fill="none"
-      />
-      {resort ? (
-        <>
-          <ellipse cx="190" cy="168" rx="45" ry="18" fill="#63bdcf" />
-          <ellipse cx="188" cy="166" rx="35" ry="12" fill="#9fe2e2" />
-          <IsoBuilding x={86} y={83} scale={0.7} color={color} />
-          <path d="M232 153v-46" stroke="#a48048" strokeWidth="5" />
-          <path d="m231 108-35-14 26-2 7-29 13 27 27 3-36 15" fill="#478b50" />
-          <path d="M206 156v-31" stroke="#906430" strokeWidth="3" />
-          <path d="m183 130 22-20 24 20Z" fill={color} />
-        </>
-      ) : level === 0 ? (
-        <>
-          <polygon points="111,143 169,116 226,143 169,170" fill="#90b64c" />
-          <path
-            d="m111 143 58-27 57 27-57 27Z"
-            fill="none"
-            stroke="#f5edcc"
-            strokeWidth="3"
-            strokeDasharray="6 5"
-          />
-        </>
-      ) : level === 1 ? (
-        <IsoBuilding x={126} y={58} color={color} />
-      ) : level === 2 ? (
-        <>
-          <IsoBuilding x={95} y={66} scale={0.83} color={color} />
-          <IsoBuilding x={171} y={90} scale={0.73} color={color} />
-        </>
-      ) : level === 3 ? (
-        <>
-          <IsoBuilding x={157} y={44} scale={0.7} color={color} />
-          <IsoBuilding x={82} y={78} scale={0.7} color={color} />
-          <IsoBuilding x={162} y={109} scale={0.7} color={color} />
-        </>
-      ) : (
-        <IsoBuilding
-          x={128}
-          y={29}
-          scale={0.98}
-          color={color}
-          tower
-          landmark={level === 5}
-        />
-      )}
-      <path d="M69 159v-32" stroke="#526c46" strokeWidth="5" />
-      <path d="m68 106 17 26-17 9-17-9Z" fill="#64974e" />
-      <path d="m68 106 17 26-17 9Z" fill="#4c7d42" />
-      <ellipse cx="260" cy="157" rx="13" ry="5" fill="#708c50" />
-      <path d="M260 155v-30" stroke="#9a7745" strokeWidth="3" />
-      <path d="m260 126-22-8 16-4 5-20 9 19 19 4-26 9" fill="#679b4e" />
-      {flag && (
-        <g transform="translate(246 179)">
-          <path d="M0 0v-38" stroke="#526b50" strokeWidth="2" />
-          <path d="M1-38h27l-5 9 5 9H1Z" fill={color} />
-        </g>
-      )}
+      <Lot ground={resort ? "sand" : "grass"}>
+        {resort ? (
+          <Beach />
+        ) : level === 0 ? (
+          <>
+            <Tree a={-42} b={-30} size={1.15} />
+            <polygon
+              className="iso-plot"
+              points={points(
+                [-26, -26, 0],
+                [30, -26, 0],
+                [30, 30, 0],
+                [-26, 30, 0],
+              )}
+            />
+            <Sign />
+          </>
+        ) : level === 1 ? (
+          <>
+            <Tree a={-42} b={2} size={1.15} />
+            <House a={-22} b={-22} size={1.4} />
+          </>
+        ) : level === 2 ? (
+          <>
+            <Tree a={-40} b={-40} />
+            <House a={0} b={-44} size={1.12} />
+            <House a={-42} b={6} size={1.12} />
+          </>
+        ) : level === 3 ? (
+          <>
+            <House a={-34} b={-46} size={1.04} />
+            <House a={8} b={-22} size={1.04} />
+            <House a={-44} b={12} size={1.04} />
+          </>
+        ) : (
+          <>
+            <Tree a={-42} b={18} size={1.05} />
+            <Hotel landmark={level === 5} />
+          </>
+        )}
+        {flag && <Flag beach={resort} />}
+      </Lot>
     </svg>
   );
 }

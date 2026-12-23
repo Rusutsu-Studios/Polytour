@@ -57,6 +57,16 @@ components:
 
 **Match frame.** Players sit in the corners as round medallions: the ring is their colour, then their turn clock, and the figurine says whose turn it is. The name is a ribbon, the cash a capsule, and status and held cards are tags hanging from it. A single piece at the top centre holds the clock with the tools on both sides. The current action stands at the bottom centre, under the Start corner.
 
+**Decisions.** A decision is the player's hand: a violet tray (`Tray.css`) rises from the bottom of the board, between the two bottom players, and the board stays in sight above it under a light scrim. A white title piece carries the drawing, which stands out over its top edge, the name, what multiplies the rent and the accounts on the stub of a ticket. Building levels, ways off the island and rent cards are physical cards to pick: at least 150 px wide at 1440x900 for the building levels, the chosen one lifted and yellow with a mint check, the ones out of reach grey with a padlock and their reason on hover. The single yellow button repeats what it does and its price on a tag (`PriceLabel`). A decision put aside becomes one button with its drawing, its title and its clock.
+
+**Choosing on the board.** Travel, championship, card targets and forced sales leave the board lit and use a low strip of the same tray: what the picked space means, a list for the keyboard, then the confirmation. Properties for sale carry shop tags whose hole takes the check mark; the strip shows how much of the debt the sale covers.
+
+**City card.** A portrait leaning at the left of a white sheet: a frame in the country's colour, the drawing coming out of it, the name on a ribbon and the one figure that matters large, green when it is yours and red when you pay it. The sheet lists every level with its drawing and raises the current one in yellow. Special spaces use the same portrait beside their rule.
+
+**Drawers.** Journal, dice and room open under a violet cover that keeps the title and the close button in view. The journal is a spiral notebook over your own corner; the dice panel draws the last roll; the room panel puts the door on the left and the people on the right.
+
+**Drawings.** `iso.tsx` holds the isometric kit (boxes, roofs, trees, lots). `CityIllustration` and `SpaceArt` are built from it, take the owner's colour in `--roof` and the country's in `--accent`, and keep the interface outline at every size.
+
 **Home and lobby.** One white console on the sunburst sky beside the board, with a single large Play button. The lobby shows characters as cards side by side, the room code as a ticket to copy, and the start button always in view.
 
 ## Overview
@@ -69,18 +79,18 @@ On 2 October 2026 the user asked for the familiar tabletop orientation: the boar
 
 Retain the travel progression from French cities to Tokyo, rounded pawns, flags and dice. The latest user reference asks for less visual depth and clearer tiles: a shallow lilac-and-ivory track, small simple buildings and an unobstructed printed name and price on each city. A sky-blue surround and grassy center provide the setting. The board carries the story; interface tools open on demand rather than sharing equal visual weight with it.
 
-The user's later 1 October reference explicitly asks for centered illustrated
-decisions. Purchases, development, buyouts and other choices now temporarily dim
-the board and open an ivory dialog with a title ribbon. Original isometric city
-previews and selectable building stages precede one final confirmation. Price,
-projected rent and remaining cash use shared engine helpers.
-Escape minimizes a decision without sending an action; the bottom prompt reopens
-it. Roll and opponent turns keep their compact bottom prompt.
+The user's later 1 October reference explicitly asks for illustrated decisions.
+Purchases, development, buyouts and other choices lightly dim the board and open
+the decision tray described in Interface. Isometric city previews and selectable
+building stages precede one final confirmation. Price, projected rent and
+remaining cash use shared engine helpers.
+Escape minimizes a decision without sending an action; the button left at the
+bottom reopens it. An opponent's turn leaves the bottom of the screen empty.
 
-Unavailable choices explain their prerequisite in a small ivory popup with a
-gold heading, on hover or keyboard focus. Loading and room preparation use inline
-labels and spinners, without popups. Minimized decisions use a bottom tab with
-their title and live countdown. The welcome screen's settings gear opens the shared personal settings panel. Its language row shows
+Unavailable choices explain their prerequisite in a small popup with a yellow
+heading, on hover or keyboard focus. Loading and room preparation use inline
+labels and spinners, without popups; a button that already says to wait does not
+explain itself again. The welcome screen's settings gear opens the shared personal settings panel. Its language row shows
 French and English in a native select, separate from the room rules.
 Changing it switches directly to the other language; Enter and Space do the same.
 Chance cards hold for eight seconds; tax payments use the same reading window
@@ -134,7 +144,7 @@ Board lettering is part of the track: town names and prices sit on their tiles. 
 
 PC browser play with a mouse and keyboard is the priority. Validate 1280×720 as the minimum, with 1440×900 and 1920×1080 as the main targets. During a match, the board sits between the match title and tools above and the current choice below, centered, and all four corners stay visible through a fixed isometric orthographic camera aimed from the Start corner. The page must not require vertical scrolling to find a required action. On 1440p and 4K screens at 100 % scaling, the DOM interface zooms in steps (×1.25 to ×2) to keep the 1920×1080 proportions; the board framing reserves the zoomed bands, and the WebGL canvases never zoom.
 
-Place the player HUDs at the corners: a medallion showing the same hat as that player's pawn, a ribbon in the player's color carrying the name, and a capsule with the cash, its status and held cards hanging below. Right seats mirror left seats; more than four players would stack in the same corners. Each seat's banknote reserve lies beside the board edge nearest its HUD. Keep room/connection state, remaining match time and animation controls discreet. Rolls, opponent turns and minimized choices use the compact bottom-center prompt. A player's other legal decisions open a temporary centered illustrated dialog, up to 850 px wide, as requested in the later reference. Settings use a 900 px sheet. Fit each dialog within the minimum PC viewport, then return focus to play. Keep the board's camera and size throughout.
+Place the player HUDs at the corners: a medallion showing the same hat as that player's pawn, a ribbon in the player's color carrying the name, and a capsule with the cash, its status and held cards hanging below. Right seats mirror left seats; more than four players would stack in the same corners. Each seat's banknote reserve lies beside the board edge nearest its HUD. Keep room/connection state, remaining match time and animation controls discreet. The roll and a minimized choice are one button at the bottom center. A player's other legal decisions open the decision tray, up to 820 px wide before zoom; choices made on the board open a strip up to 960 px wide. Settings use a 900 px sheet. Fit each dialog within the minimum PC viewport, then return focus to play. Keep the board's camera and size throughout.
 
 Journal, randomness proof, instructions, room information and tile details are closed by default. Open them as dismissible popovers or dialogs through labeled controls. Selecting a board tile opens details for that tile, without previous/next navigation or a toolbar magnifier. During a match, graphics quality is selected only in Pause > Video with Potato PC, Low and High choices side by side. The room panel shows compact player portraits with names below, and the leader can choose an eligible successor there. The shared avatar renderer keeps cosmetic appearance independent of seat color and room role, ready for future custom portraits. The lobby exposes name, create/join and settings alongside the world; it does not determine the match's composition.
 

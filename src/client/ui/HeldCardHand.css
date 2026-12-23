@@ -42,7 +42,7 @@
 }
 .held-mini:is(:hover, :focus-visible) {
   z-index: 1;
-  transform: translateY(-5px) scale(1.25);
+  transform: translateY(5px) scale(1.18);
 }
 .held-mini:focus-visible {
   outline-width: 3px;

@@ -22,15 +22,19 @@
   --mint: #1fbf8c;
   --mint-lip: #128a63;
   --mint-text: #0b7a56;
+  --mint-text-lip: #075a40;
   --mint-soft: #d5f7ea;
   --red: #e8352e;
   --red-lip: #a81a14;
   --red-text: #c21f19;
+  --red-text-lip: #8d140f;
   --red-soft: #ffe2df;
   --off: #d8d2ea;
   --off-lip: #b9b0d6;
   --off-text: #5d5485;
   --scrim: rgb(42 26 94 / 62%);
+  /* Behind a decision, the board still has to be read. */
+  --scrim-light: rgb(42 26 94 / 26%);
 
   /* Type. Lilita One speaks loudly, Nunito explains. */
   --font-display: "Lilita One", "Arial Rounded MT Bold", system-ui, sans-serif;

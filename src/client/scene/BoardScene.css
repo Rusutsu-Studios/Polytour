@@ -8,8 +8,8 @@
   cursor: grabbing;
 }
 .canvas-layer:focus-visible {
-  outline: 3px solid var(--violet-deep);
-  outline-offset: -4px;
+  outline: 4px solid var(--violet-deep);
+  outline-offset: -5px;
 }
 .sale-labels {
   position: absolute;
@@ -20,48 +20,67 @@
   min-width: 0;
   pointer-events: none;
 }
+/* A shop tag on each property for sale: its hole takes the check mark. The
+   scene places it in window pixels, so only its size follows the interface zoom. */
 .sale-tile-quote {
   position: absolute;
-  transform: translate(-50%, -50%);
+  z-index: 0;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 27px;
-  padding: 3px 6px;
-  border: 2px solid var(--mint-text);
-  border-radius: 5px;
+  gap: 0.3em;
+  min-height: 1.9em;
+  padding: 0.12em 0.56em 0.31em 0.38em;
+  border: 0.19em solid var(--nuit);
+  border-radius: 0.94em 0.56em 0.56em 0.94em;
   background: var(--surface);
   color: var(--mint-text);
-  font: inherit;
-  font-size: 11px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 -0.19em 0 var(--surface-deep);
+  font-family: var(--font-display);
+  font-size: calc(16px * var(--ui-zoom));
+  line-height: 1;
   white-space: nowrap;
   pointer-events: auto;
   cursor: pointer;
+  transform: translate(-50%, -50%);
+  transition: transform var(--fast) var(--ease-out);
 }
 .sale-tile-check {
-  width: 13px;
-  height: 13px;
-  border: 1px solid currentColor;
-  border-radius: 2px;
-  line-height: 11px;
-  text-align: center;
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
+  width: 1.25em;
+  height: 1.25em;
+  border: 0.17em solid var(--nuit);
+  border-radius: 50%;
+  background: var(--surface-soft);
+  font-family: var(--font-body);
+  font-size: 0.75em;
+  font-weight: 900;
 }
 .sale-tile-quote:hover:not(:disabled) {
+  z-index: 1;
   background: var(--mint-soft);
+  transform: translate(-50%, -50%) rotate(-3deg) scale(1.12);
 }
-.sale-tile-quote[aria-pressed="true"] {
-  border-color: var(--yellow-lip);
+.sale-tile-quote[aria-pressed="true"]:not(:disabled) {
+  z-index: 2;
   background: var(--yellow);
   color: var(--nuit);
+  box-shadow: inset 0 -0.19em 0 var(--yellow-lip);
+  transform: translate(-50%, -50%) rotate(-3deg) scale(1.18);
+}
+.sale-tile-quote[aria-pressed="true"] .sale-tile-check {
+  border-color: transparent;
+  background: none;
+  font-size: 1.05em;
 }
 .sale-tile-quote:focus-visible {
-  outline: 3px solid var(--violet-deep);
-  outline-offset: 3px;
+  outline: 4px solid var(--violet-deep);
+  outline-offset: 2px;
 }
 .sale-tile-quote:disabled {
+  background: var(--off);
+  color: var(--off-text);
+  box-shadow: inset 0 -0.19em 0 var(--off-lip);
   cursor: wait;
-  opacity: 0.65;
 }

@@ -1,58 +1,57 @@
-.proof-panel summary {
+.proof-panel {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  text-align: center;
+}
+.proof-result {
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1.2;
+}
+/* Rooms saved with a public beacon: the evidence is text to read and copy. */
+.proof-panel[data-mode="drand"] {
+  justify-items: stretch;
+  gap: 12px;
+  text-align: left;
+}
+.proof-panel[data-mode="drand"] .proof-result {
+  font-size: 19px;
+}
+.proof-status {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding-bottom: 12px;
-  font-weight: 800;
-  cursor: pointer;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 20px;
 }
-.proof-panel summary > span:last-child {
-  margin-left: auto;
+.proof-status[data-verified="true"] {
+  color: var(--mint-text);
 }
-.proof-indicator {
-  width: 14px;
-  height: 14px;
-  border: var(--outline-s);
-  border-radius: 50%;
-  background: var(--surface-soft);
+.proof-panel :is(p, dl) {
+  margin: 0;
 }
-.proof-indicator.verified {
-  background: var(--mint);
+.proof-panel dl {
+  display: grid;
+  gap: 8px;
 }
-.proof-body {
-  font-size: 15px;
-  line-height: 1.5;
-}
-.proof-body > p {
-  margin-bottom: 12px;
-}
-.proof-body label {
-  display: block;
-  margin-top: 10px;
+.proof-panel dt {
+  color: var(--nuit-soft);
   font-weight: 700;
 }
-.proof-body input {
-  min-height: 40px;
-  font-size: var(--text-s);
-}
-.proof-body dl {
-  margin: 12px 0;
-}
-.proof-body dd {
-  margin: 1px 0 9px;
+.proof-panel dd {
+  margin: 0;
   font-weight: 800;
 }
 .proof-value {
   overflow-wrap: anywhere;
 }
-.proof-body a {
-  display: inline-block;
-  margin-top: 12px;
-  font-weight: 700;
+.proof-panel input {
+  min-height: 44px;
+  font-size: 15px;
 }
-.proof-result {
-  font-weight: 800;
-}
-.proof-body .text-button {
-  margin: 8px 8px 0 0;
+.proof-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }

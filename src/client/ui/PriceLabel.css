@@ -1,0 +1,31 @@
+.price-verb {
+  min-width: 0;
+  text-wrap: balance;
+}
+/* A paper tag held by its hole, leaning like everything hand-placed. */
+.price-tag {
+  --hole: 10px;
+  position: relative;
+  flex-shrink: 0;
+  padding: 0.12em 0.42em 0.2em calc(var(--hole) + 0.62em);
+  border: var(--outline);
+  border-radius: 0.72em 0.4em 0.4em 0.72em;
+  background: var(--tag, var(--surface));
+  color: var(--nuit);
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.1;
+  white-space: nowrap;
+  rotate: -2.5deg;
+}
+.price-tag::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - var(--hole) / 2);
+  left: 0.32em;
+  width: var(--hole);
+  height: var(--hole);
+  border: var(--outline-s);
+  border-radius: 50%;
+  background: var(--hole-fill, var(--yellow));
+}

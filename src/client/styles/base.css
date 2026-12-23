@@ -144,17 +144,21 @@ a {
 .room-lobby-main,
 .lobby-side,
 .network-error,
-.contextual-action,
-.tool-drawer,
 .match-end-panel,
-.decision-popup,
 .chance-dialog,
 .pause-dialog,
-.help-dialog,
-.city-card-dialog {
+.help-dialog {
   zoom: var(--ui-zoom);
 }
-:is(.scoreboard, .player-card) {
+/* Around the board, with a little more where there is room. */
+:is(
+  .scoreboard,
+  .player-card,
+  .contextual-action,
+  .decision-popup,
+  .tool-drawer,
+  .city-card-dialog
+) {
   zoom: var(--hud-zoom);
 }
 

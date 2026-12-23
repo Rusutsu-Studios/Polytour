@@ -17,7 +17,6 @@ import { BoardScene, SceneBoundary, SceneLoading } from "./BoardPreview.js";
 import { boardPickActions, boardPickKey, isBoardPick } from "./board-pick.js";
 import CardMoment from "./CardMoment.js";
 import CityCard from "./CityCard.js";
-import { cardName } from "./chance-display.js";
 import DecisionPanel from "./DecisionPanel.js";
 import { eventText } from "./game-log.js";
 import Icon from "./Icon.js";
@@ -617,13 +616,20 @@ export default function MatchView({
             id="game-tool-panel"
             ref={toolRef}
             key={tool}
-            className={`tool-drawer${tool === "journal" ? " tool-drawer--journal" : ""}`}
+            className={`tool-drawer tool-drawer--${tool}`}
             aria-labelledby="tool-title"
             initial={reducedMotion ? false : { opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: reducedMotion ? 0 : 0.2 }}
           >
+            {tool === "journal" && (
+              <span className="journal-rings" aria-hidden="true">
+                {[1, 2, 3, 4, 5, 6, 7].map((ring) => (
+                  <i key={ring} />
+                ))}
+              </span>
+            )}
             <div className="tool-drawer-head">
               <h2 id="tool-title">{toolsTitle}</h2>
               <button
@@ -632,29 +638,18 @@ export default function MatchView({
                 aria-label={t("Fermer les outils", "Close tools")}
                 onClick={closeTools}
               >
-                <Icon name="close" size={17} />
+                <Icon name="close" size={20} />
               </button>
             </div>
             {tool === "journal" && (
-              <div className="journal">
-                <p className="held-cards-note">
-                  {ownPlayer?.heldCards.length
-                    ? t(
-                        `Vos cartes : ${ownPlayer.heldCards.map(cardName).join(" · ")}`,
-                        `Your cards: ${ownPlayer.heldCards.map(cardName).join(" · ")}`,
-                      )
-                    : t(
-                        "Toutes les actions récentes de la partie.",
-                        "Recent game actions.",
-                      )}
-                </p>
+              <div className="journal" tabIndex={-1}>
                 <ol>
                   {journalEntries.map((item) => (
                     <li key={item.key}>{item.content}</li>
                   ))}
                 </ol>
                 {journalEntries.length === 0 && (
-                  <p>
+                  <p className="journal-empty">
                     {t(
                       "Lancez les dés pour commencer.",
                       "Roll the dice to start.",
@@ -667,92 +662,94 @@ export default function MatchView({
               <RandomnessPanel
                 value={room.randomness}
                 mode={config.randomnessMode}
+                lastRoll={game.lastRoll?.dice ?? null}
                 onHelp={() => {
                   closeTools();
                   onHelp();
                 }}
-                expanded
               />
             )}
             {tool === "room" && (
               <div className="room-tool">
-                <span className="small-label">
-                  {t("Code de votre salle", "Room code")}
-                </span>
-                <div className="room-tool-code">
-                  <strong>
-                    {streamer
-                      ? t("Code masqué", "Code hidden")
-                      : credentials.roomCode}
-                  </strong>
-                  <button
-                    type="button"
-                    className="button secondary"
-                    onClick={() => void copyRoom()}
-                  >
-                    <Icon name={copied ? "check" : "copy"} size={16} />
-                    {copied
-                      ? t("Invitation copiée", "Invite copied")
-                      : t("Copier l’invitation", "Copy invite")}
-                  </button>
-                </div>
-                <WaitingRoom
-                  lobby={room.lobby}
-                  // The match knows the real bots: a seat a bot only covers
-                  // for an absent person stays theirs.
-                  bots={
-                    authoritative.status === "active"
-                      ? authoritative.players.filter(
-                          (player) =>
-                            player.control === "bot" && !player.bankrupt,
-                        )
-                      : []
-                  }
-                  leader={leader}
-                  disabled={room.connection !== "online"}
-                  onAdmit={room.admit}
-                  onDeny={room.deny}
-                  onReplaceBot={room.replaceBot}
-                />
-                {leader ? (
-                  <div className="leader-tools">
-                    <h3>{t("Vous menez la salle", "You lead this room")}</h3>
-                    <RoomLock
-                      locked={room.lobby?.locked ?? false}
-                      pending={room.pending}
-                      disabled={room.connection !== "online"}
-                      onChange={room.lock}
-                    />
-                    <ReturnToLobby
-                      finished={game.status === "finished"}
-                      disabled={room.connection !== "online"}
-                      onConfirm={() => {
-                        closeTools();
-                        room.returnToLobby();
-                      }}
-                    />
+                <div className="room-tool-door">
+                  <div className="room-tool-code">
+                    <span>{t("Code de votre salle", "Room code")}</span>
+                    <strong>
+                      {streamer
+                        ? t("Code masqué", "Code hidden")
+                        : credentials.roomCode}
+                    </strong>
+                    <button
+                      type="button"
+                      className="button ink"
+                      onClick={() => void copyRoom()}
+                    >
+                      <Icon name={copied ? "check" : "copy"} size={20} />
+                      {copied
+                        ? t("Invitation copiée", "Invite copied")
+                        : t("Copier l’invitation", "Copy invite")}
+                    </button>
                   </div>
-                ) : (
-                  <p className="leader-note">
-                    <Icon name="crown" size={14} />
-                    {t(
-                      `Chef de salle : ${leaderName ?? "-"}`,
-                      `Room leader: ${leaderName ?? "-"}`,
-                    )}
-                  </p>
-                )}
-                {room.lobby && (
-                  <RoomLeaderPicker
+                  {leader ? (
+                    <div className="leader-tools">
+                      <h3>{t("Vous menez la salle", "You lead this room")}</h3>
+                      <RoomLock
+                        locked={room.lobby?.locked ?? false}
+                        pending={room.pending}
+                        disabled={room.connection !== "online"}
+                        onChange={room.lock}
+                      />
+                      <ReturnToLobby
+                        finished={game.status === "finished"}
+                        disabled={room.connection !== "online"}
+                        onConfirm={() => {
+                          closeTools();
+                          room.returnToLobby();
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <p className="leader-note">
+                      <Icon name="crown" size={20} />
+                      {t(
+                        `Chef de salle : ${leaderName ?? "-"}`,
+                        `Room leader: ${leaderName ?? "-"}`,
+                      )}
+                    </p>
+                  )}
+                </div>
+                <div className="room-tool-people">
+                  <WaitingRoom
                     lobby={room.lobby}
-                    leader={leader}
-                    disabled={
-                      room.pending ||
-                      room.leaving ||
-                      room.connection !== "online"
+                    // The match knows the real bots: a seat a bot only covers
+                    // for an absent person stays theirs.
+                    bots={
+                      authoritative.status === "active"
+                        ? authoritative.players.filter(
+                            (player) =>
+                              player.control === "bot" && !player.bankrupt,
+                          )
+                        : []
                     }
-                    onTransferHost={room.transferHost}
+                    leader={leader}
+                    disabled={room.connection !== "online"}
+                    onAdmit={room.admit}
+                    onDeny={room.deny}
+                    onReplaceBot={room.replaceBot}
                   />
-                )}
+                  {room.lobby && (
+                    <RoomLeaderPicker
+                      lobby={room.lobby}
+                      leader={leader}
+                      disabled={
+                        room.pending ||
+                        room.leaving ||
+                        room.connection !== "online"
+                      }
+                      onTransferHost={room.transferHost}
+                    />
+                  )}
+                </div>
               </div>
             )}
           </motion.section>

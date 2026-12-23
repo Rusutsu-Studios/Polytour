@@ -3,26 +3,6 @@
   width: auto;
   bottom: 10px;
 }
-.decision-panel[data-kind="roll"][data-own="true"][data-busy="false"] {
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  overflow: visible;
-}
-/* The button says it all; the heading stays for screen readers. */
-.decision-panel[data-kind="roll"][data-own="true"][data-busy="false"] h2 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-}
-.decision-panel[data-kind="roll"] .decision-actions {
-  display: block;
-  margin: 0;
-}
 .decision-actions .roll-button {
   --depth: 9px;
   --hover: #ffd960;

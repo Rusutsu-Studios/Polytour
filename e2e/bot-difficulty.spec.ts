@@ -384,6 +384,9 @@ test("a guest can read each bot level but cannot cycle it", async ({
     const help = defaults
       .getByRole("radio", { name: "Hard", exact: true })
       .locator("..");
+    // The click that opened the settings left the pointer over this row, and a
+    // hovered level would explain itself instead of the focused one.
+    await guest.mouse.move(1, 1);
     await help.focus();
     await expect(guest.locator("#disabled-action-hint strong")).toHaveText(
       "Hard",

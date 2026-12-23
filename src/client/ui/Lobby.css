@@ -1,5 +1,5 @@
 .room-lobby {
-  --main: clamp(700px, 58vw / var(--ui-zoom), 1040px);
+  --main: clamp(690px, 48vw / var(--ui-zoom), 900px);
   position: relative;
   flex: 1;
   display: grid;
@@ -149,7 +149,7 @@
 .lobby-launch .welcome-play {
   min-height: clamp(84px, 11.5 * var(--uvh), 116px);
   margin: 0;
-  font-size: clamp(30px, 4.6 * var(--uvh), 44px);
+  font-size: clamp(28px, min(4.6 * var(--uvh), 2.15 * var(--uvw)), 42px);
 }
 .settings-trigger {
   --depth: 6px;

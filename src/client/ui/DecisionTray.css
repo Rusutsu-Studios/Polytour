@@ -1,0 +1,459 @@
+/* A native dialog owns focus and hit testing; it stays at the foot of the
+   board, between the two bottom players, so the board remains in sight. */
+.decision-popup {
+  position: fixed;
+  inset: auto 0 12px;
+  width: max(
+    min(820px, 100 * var(--uvw) - 610px),
+    min(660px, 100 * var(--uvw) - 20px)
+  );
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nuit);
+  overflow: visible;
+}
+.decision-popup::backdrop {
+  background: var(--scrim-light);
+}
+
+/* The title piece: the city stands out of it, over its top edge. */
+.decision-sheet {
+  --art: 238px;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  min-height: 132px;
+  margin: 0 18px -14px;
+  padding: 26px 20px 20px calc(var(--art) + 8px);
+}
+.decision-popup-ribbon {
+  position: absolute;
+  z-index: 2;
+  top: -23px;
+  left: calc(var(--art) - 4px);
+}
+.decision-corner {
+  position: absolute;
+  z-index: 2;
+  top: -23px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.decision-art {
+  position: absolute;
+  left: -10px;
+  bottom: 18px;
+  width: var(--art);
+  animation: art-pop 380ms var(--ease-spring) backwards;
+}
+@keyframes art-pop {
+  from {
+    transform: translateY(16px) scale(0.86);
+  }
+}
+.decision-names {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+  min-width: 0;
+}
+.decision-names h2 {
+  font-size: var(--title-l);
+  text-wrap: balance;
+}
+.decision-names h2:focus {
+  outline: none;
+}
+.decision-preview-name {
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.15;
+  color: var(--violet-deep);
+}
+.decision-owner {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 800;
+}
+.decision-names .rent-effects {
+  margin-top: 3px;
+}
+#decision-description {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+/* The stub of a ticket: torn along the dashes, one line per account. */
+.decision-sheet .decision-ledger {
+  display: grid;
+  align-content: center;
+  align-self: stretch;
+  gap: 3px;
+  padding-left: 16px;
+  border-left: 3px dashed var(--line);
+}
+.decision-sheet .decision-ledger > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+.decision-sheet .decision-ledger dd {
+  font-size: 22px;
+}
+
+.decision-hand {
+  display: grid;
+  gap: 14px;
+  padding: 30px 10px 20px;
+}
+/* Three cards or fewer leave room beside them for the answer. */
+.decision-popup[data-layout="side"] {
+  --card: 0 1 172px;
+}
+.decision-popup[data-layout="side"] .decision-hand:has(.decision-actions) {
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: 16px;
+}
+.decision-actions {
+  min-width: 0;
+}
+:is(.decision-construction-steps, .decision-other-choices) {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A card to pick. Its drawing stands above its own edge; the chosen one is
+   lifted out of the hand. */
+.choice-card {
+  --tilt: 0deg;
+  --drop: 0px;
+  --art-floor: 76px;
+  --tint: var(--sky-soft);
+  --face: var(--surface);
+  position: relative;
+  display: flex;
+  flex: var(--card, 1 1 0);
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  margin-top: 22px;
+  padding: 0 6px 15px;
+  border: var(--outline);
+  border-radius: 20px;
+  background: linear-gradient(
+    var(--tint) 0 var(--art-floor),
+    var(--nuit) var(--art-floor) calc(var(--art-floor) + 2px),
+    var(--face) calc(var(--art-floor) + 2px)
+  );
+  color: var(--nuit);
+  box-shadow: inset 0 -6px 0 var(--card-lip, var(--surface-deep));
+  transform: translateY(var(--drop)) rotate(var(--tilt));
+  transition: transform var(--medium) var(--ease-spring);
+  animation: card-deal 340ms var(--ease-spring) backwards;
+  animation-delay: calc(var(--index) * 45ms + 90ms);
+}
+:root[data-reduced-motion="true"] .choice-card {
+  animation-delay: 0s;
+}
+@keyframes card-deal {
+  from {
+    opacity: 0;
+    transform: translateY(80px) rotate(6deg);
+  }
+}
+.choice-card:first-child {
+  --tilt: -1.6deg;
+  --drop: 4px;
+}
+.choice-card:last-child {
+  --tilt: 1.6deg;
+  --drop: 4px;
+}
+.choice-card:hover {
+  --drop: -7px;
+}
+.choice-card:active {
+  --drop: 3px;
+}
+.choice-card[aria-pressed="true"] {
+  --tilt: -2.4deg;
+  --drop: -14px;
+  --tint: var(--yellow);
+  --face: var(--yellow-soft);
+  --card-lip: #ffd968;
+}
+.choice-card[data-locked="true"] {
+  --tint: var(--off);
+  --face: var(--surface-soft);
+  --tag: var(--off);
+  --drop: 4px;
+  color: var(--off-text);
+}
+.choice-card:focus-visible {
+  outline-color: #ffffff;
+}
+.choice-art {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: var(--art-floor);
+  margin-bottom: 4px;
+}
+.choice-art > svg {
+  flex-shrink: 0;
+  width: min(100%, 132px);
+  height: auto;
+  margin-bottom: 1px;
+}
+.choice-card[data-locked="true"] .choice-art > svg {
+  filter: grayscale(0.85);
+  opacity: 0.62;
+}
+.construction-name,
+.choice-label {
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.1;
+}
+.choice-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 62px;
+  text-align: center;
+}
+.choice-card .price-tag {
+  --tag: var(--yellow);
+  --hole-fill: var(--surface);
+  --hole: 8px;
+  border-width: var(--line-w-s);
+  font-size: 22px;
+}
+.choice-card[data-locked="true"] .price-tag {
+  --tag: var(--off);
+  color: var(--off-text);
+}
+.choice-card[aria-pressed="true"] .price-tag {
+  --tag: var(--surface);
+  --hole-fill: var(--yellow);
+}
+.construction-rent {
+  margin-top: 1px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.construction-rent b {
+  font-weight: 900;
+  white-space: nowrap;
+}
+.choice-mark {
+  --icon-tone: var(--off);
+  position: absolute;
+  top: -13px;
+  left: -9px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: var(--outline);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--nuit);
+}
+.choice-card[aria-pressed="true"] .choice-mark {
+  background: var(--mint);
+}
+/* A held card shows its own drawing, framed like the card in the corner. */
+.choice-art > .choice-luck {
+  width: 96px;
+  border: var(--outline);
+  border-radius: 18px;
+}
+
+.decision-confirmation {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  min-width: 0;
+}
+.decision-popup[data-layout="side"]
+  .decision-hand:has(.decision-actions)
+  .decision-confirmation {
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 22px;
+}
+.decision-confirmation .decision-confirm {
+  --depth: 8px;
+  flex: 1;
+  gap: 16px;
+  min-height: 72px;
+  padding-block: 8px calc(8px + var(--depth));
+  border-width: 4px;
+  border-radius: 24px;
+  font-size: 30px;
+}
+.decision-confirmation .decision-decline {
+  min-width: 132px;
+  min-height: 52px;
+  border-radius: 20px;
+  font-size: 21px;
+}
+.decision-popup[data-layout="side"]
+  .decision-hand:has(.decision-actions)
+  .decision-confirm {
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 8px 16px;
+}
+.decision-transfer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffffff;
+}
+.decision-transfer .player-avatar {
+  width: 68px;
+  height: 68px;
+}
+
+/* The smallest desktop: the title piece reaches past the tray, which has to
+   fit between the two bottom players. */
+@media (max-width: 1380px) {
+  .decision-sheet {
+    --art: 196px;
+    gap: 14px;
+    margin-inline: -20px;
+    padding-right: 16px;
+  }
+  .decision-sheet .decision-ledger {
+    padding-left: 13px;
+  }
+  .decision-sheet .decision-ledger > div {
+    gap: 11px;
+  }
+  .decision-sheet .decision-ledger dt {
+    font-size: var(--text-s);
+  }
+  .decision-sheet .decision-ledger dd {
+    font-size: 20px;
+  }
+  #decision-description {
+    font-size: 15px;
+  }
+  .decision-popup[data-layout="side"] {
+    --card: 0 1 142px;
+  }
+  .decision-popup[data-layout="side"] .decision-hand:has(.decision-actions) {
+    gap: 12px;
+  }
+  .decision-confirmation .decision-confirm {
+    padding-inline: 14px;
+    font-size: 26px;
+  }
+}
+@media (max-width: 760px) {
+  .decision-sheet {
+    --art: 132px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin-inline: 0;
+    padding-top: 30px;
+  }
+  .decision-popup-ribbon {
+    left: 10px;
+    max-width: calc(100% - 150px);
+    padding-inline: 13px;
+    font-size: 19px;
+  }
+  .decision-names {
+    min-height: 74px;
+  }
+  .decision-names h2 {
+    font-size: var(--title-m);
+  }
+  .decision-sheet .decision-ledger {
+    margin-left: calc(var(--art) * -1 + 8px);
+    padding: 8px 0 0;
+    border: 0;
+    border-top: 3px dashed var(--line);
+  }
+  .decision-art {
+    top: 22px;
+    bottom: auto;
+  }
+  .decision-hand {
+    padding-top: 22px;
+  }
+  .decision-construction-steps {
+    flex-wrap: wrap;
+  }
+  .choice-card {
+    margin-top: 14px;
+    padding-inline: 3px;
+  }
+  .construction-choice {
+    flex: 0 1 calc(33% - 7px);
+  }
+  :is(.construction-name, .choice-label) {
+    font-size: 17px;
+  }
+  .choice-card .price-tag {
+    font-size: 19px;
+  }
+  .construction-rent {
+    font-size: var(--text-s);
+  }
+  .decision-transfer {
+    display: none;
+  }
+  .decision-confirmation .decision-decline {
+    min-width: 92px;
+    padding-inline: 12px;
+  }
+  .decision-confirmation .decision-confirm {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 4px 10px;
+    min-width: 0;
+    font-size: 24px;
+  }
+  .decision-popup[data-layout="side"] .decision-hand:has(.decision-actions) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .decision-popup[data-layout="side"]
+    .decision-hand:has(.decision-actions)
+    .decision-confirmation {
+    margin-top: 0;
+  }
+}
+/* A low window: the whole decision scrolls, its overhangs included. */
+@media (max-height: 560px), (max-width: 760px) {
+  .decision-popup {
+    inset: 0;
+    width: 100%;
+    max-height: calc(100 * var(--uvh));
+    padding: 64px max(16px, (100% - 700px) / 2) 12px;
+    overflow-y: auto;
+  }
+}

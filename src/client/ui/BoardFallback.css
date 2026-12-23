@@ -24,6 +24,20 @@
   outline: 4px solid var(--violet-deep);
   outline-offset: -4px;
 }
+.flat-board button[aria-pressed="true"] {
+  background: var(--yellow);
+  outline-color: var(--nuit);
+}
+/* A forced sale leaves only the seller's own properties in colour. */
+.flat-board[data-sale-active="true"] button:not([data-sale="true"]) {
+  background: var(--off);
+  color: var(--off-text);
+  filter: grayscale(1);
+}
+.flat-board button[data-sale="true"] {
+  outline: 4px solid var(--mint-lip);
+  outline-offset: -4px;
+}
 .flat-board-note {
   grid-column: 1 / -1;
   font-weight: 700;

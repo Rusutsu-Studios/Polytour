@@ -91,7 +91,7 @@ export function RoomLeaderPicker({
                     {entry.name}
                   </strong>
                   <small className="room-leader-status">
-                    {current && <Icon name="crown" size={12} />}
+                    {current && <Icon name="crown" size={26} />}
                     {status}
                   </small>
                 </ActionButton>

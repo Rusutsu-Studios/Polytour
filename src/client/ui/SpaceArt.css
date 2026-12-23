@@ -1,0 +1,68 @@
+.space-check {
+  fill: #ffffff;
+  stroke: none;
+}
+.space-check[data-dark="true"] {
+  fill: var(--nuit);
+}
+.space-arrow-side {
+  fill: #1d7f42;
+}
+:is(.iso-violet, .iso-violet-top) {
+  fill: #8a70f5;
+}
+.iso-violet-shade {
+  fill: var(--violet-deep);
+}
+.space-sunshade {
+  fill: var(--pink);
+}
+.space-handle {
+  stroke: var(--nuit);
+  stroke-width: 9;
+}
+.space-star,
+.space-ports {
+  stroke-width: 3;
+}
+.space-runway {
+  stroke-dasharray: 14 12;
+}
+:is(.space-plane-tail, .space-wing) {
+  fill: var(--pink);
+}
+.space-belly {
+  fill: #cfc5f4;
+  stroke: none;
+}
+.space-ports {
+  fill: none;
+  stroke-width: 9;
+}
+.space-card-back {
+  fill: var(--violet);
+}
+.space-mark {
+  fill: #ffffff;
+  stroke: var(--nuit);
+  stroke-width: 7;
+  paint-order: stroke fill;
+  font-family: var(--font-display);
+  font-size: 92px;
+}
+.space-pips {
+  fill: none;
+  stroke-width: 15;
+}
+.space-pips[data-pair] {
+  stroke: var(--pink-deep);
+}
+.space-smoke {
+  fill: #ffffff;
+}
+.space-hull {
+  fill: var(--violet);
+}
+.space-waves {
+  fill: #4fc6f2;
+}

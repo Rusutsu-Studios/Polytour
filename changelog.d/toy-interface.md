@@ -12,3 +12,15 @@
   portrait is that player's turn clock, and a bubble shows whose turn it is.
 - The clock and the tools now form one piece at the top of the screen, and the roll
   button stands at the bottom, clear of the board.
+- Decisions rise from the bottom of the board like a hand of cards: the city stands
+  out of its title, each building level is a card to pick with its price and rent, and
+  the confirm button always shows what you will pay.
+- World Tour, the championship, targeted cards and forced sales keep the whole board
+  in view: prices hang on your cities as shop tags, and a gauge shows how much of the
+  debt a sale covers.
+- A city's card shows its rent in large figures and draws every building level. Every
+  special space has its own illustration.
+- The game log is a notebook, the dice panel draws the last roll, and the room panel
+  fits on one page.
+- The board takes more room in the lobby, and connection messages no longer cover it
+  during a match.
