@@ -17,11 +17,16 @@ const sockets: WebSocket[] = [];
 class Inbox {
   readonly messages: ServerMessage[] = [];
   private waiters: (() => void)[] = [];
+  private closed: string | null = null;
   readonly socket: WebSocket;
   constructor(socket: WebSocket) {
     this.socket = socket;
     socket.addEventListener("message", (event) => {
       this.messages.push(JSON.parse(String(event.data)) as ServerMessage);
+      for (const wake of this.waiters.splice(0)) wake();
+    });
+    socket.addEventListener("close", (event) => {
+      this.closed = event.reason || String(event.code);
       for (const wake of this.waiters.splice(0)) wake();
     });
     socket.accept();
@@ -45,6 +50,8 @@ class Inbox {
           ServerMessage,
           { type: T }
         >;
+      if (this.closed !== null)
+        throw new Error(`Closed before "${type}": ${this.closed}`);
       await new Promise<void>((resolve) => this.waiters.push(resolve));
     }
   }
@@ -285,7 +292,7 @@ describe("Authoritative game pause", () => {
 
   it("gives someone alone twenty pauses in a row, then a few seconds between them, and always resumes", async () => {
     const game = await start();
-    const [alex] = game.inboxes;
+    let [alex] = game.inboxes;
     const { burst, every } = CHANGE_LIMITS.soloPause;
     const pause = (id: string, rejection?: string) =>
       intent(
@@ -297,6 +304,10 @@ describe("Authoritative game pause", () => {
         rejection,
       );
     for (let count = 0; count < burst; count++) {
+      // One connection may not send this many messages at once. Coming back on
+      // a new one never gives pauses back.
+      if (count === burst / 2)
+        alex = (await connect(game.credentials[0])).inbox;
       await pause(`pause-${count}`);
       await intent(game.code, alex, `resume-${count}`, { type: "ResumeGame" });
     }
