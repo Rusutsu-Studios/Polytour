@@ -146,7 +146,7 @@ Compact ivory controls use restrained structural shadows, and action buttons ret
 
 **The Material Rule.** Depth describes a physical toy or a usable control.
 
-**The Ink Rule.** The toys on the board belong to the same hand as the Chance cards and the player portraits (issue #36): flat colors in three shades, never a plastic gradient or a shine, and a thin dark line in the ink of the printed signs. The line marks what matters in play: the pawn in turn, every building on a lot and the corner landmarks. The few trees on the lawn have it too, to belong to the same drawing. The dice and the money keep the flat shades without a line, so they stay behind the lots at a glance. Waiting pawns keep their thin ivory rim instead. The line is never colored, never thicker than a printed letter's stroke, and never drawn around windows, poles or other small parts.
+**The No Outline Rule.** The toys on the board have flat colors in three shades, never a plastic gradient or a shine, and never a line drawn around them: dark lines made the small buildings heavy and the board noisy. This holds for hotels, houses, pawns, corner landmarks and every picture of them in the interface. Pieces stand apart by color, shade and shadow. Waiting pawns alone keep their thin ivory rim, because the board shows through them.
 
 ## Shapes
 

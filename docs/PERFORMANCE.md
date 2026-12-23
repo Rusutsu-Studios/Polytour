@@ -196,6 +196,9 @@ in three runs of 12 turns, against 115-131 ms when every turn built the two pawn
 again. This ran on the physical GPU of one PC. In SwiftShader, drawing takes most of
 the frame and the two overlap: 99-122 ms against 110-117 ms.
 
+The line was removed again on the same day, and the draws it added with it. The flat
+shades and the two lights stay.
+
 ## Further work worth considering
 
 Test High and Low on a physical older integrated-GPU PC with an ordinary roll

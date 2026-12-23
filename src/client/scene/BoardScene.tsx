@@ -116,10 +116,8 @@ import ChampionshipMarker, {
 import { diceTotalSpot } from "./dice-total.js";
 import { hotelCity } from "./hotels/cities.js";
 import { HotelBatch, type HotelBatchHandle } from "./hotels/HotelBatch.js";
-import { toyLine } from "./ink.js";
 import { Landmarks } from "./Landmarks.js";
 import { LawnTrees } from "./LawnTrees.js";
-import { LineMaterial } from "./Line.js";
 import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./lawn-layout.js";
 import { lawnTexture } from "./lawn-print.js";
 import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
@@ -527,11 +525,8 @@ function Towns({
   config,
   preview,
   handle,
-  lines,
 }: Pick<BoardProps, "state" | "preview" | "config"> & {
   handle: { current: TownsHandle | null };
-  /** False on the lightest graphics: buildings without their drawn line. */
-  lines: boolean;
 }) {
   const boardConfig = state?.config ?? config;
   const rule = boardConfig ? boardRule(boardConfig) : "country";
@@ -625,9 +620,8 @@ function Towns({
         capacity={LOT_MODELS}
         handle={batch}
         name="lot"
-        lines={lines}
       />
-      <HotelBatch handle={cityHotels} lines={lines} />
+      <HotelBatch handle={cityHotels} />
     </>
   );
 }
@@ -636,16 +630,14 @@ function Towns({
 // bungalow beside it says who bought it.
 function ResortProps({ boardRule }: { boardRule: BoardRule }) {
   const parasols = useRef<THREE.InstancedMesh>(null);
-  const lines = useRef<THREE.InstancedMesh>(null);
   const geometry = useDisposable(parasolGeometry);
-  const line = useMemo(() => toyLine(geometry), [geometry]);
-  useEffect(() => () => line.dispose(), [line]);
   const beaches = useMemo(
     () => getBoard(boardRule).filter((tile) => tile.kind === "resort"),
     [boardRule],
   );
   useEffect(() => {
-    const meshes = [parasols.current, lines.current];
+    const mesh = parasols.current;
+    if (!mesh) return;
     const transform = new THREE.Object3D();
     transform.scale.setScalar(0.8);
     for (const [index, tile] of beaches.entries()) {
@@ -656,13 +648,10 @@ function ResortProps({ boardRule }: { boardRule: BoardRule }) {
       );
       transform.position.set(x, LOT_TOP, z);
       transform.updateMatrix();
-      for (const mesh of meshes) mesh?.setMatrixAt(index, transform.matrix);
+      mesh.setMatrixAt(index, transform.matrix);
     }
-    for (const mesh of meshes) {
-      if (!mesh) continue;
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.computeBoundingSphere();
-    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
   }, [beaches]);
   return (
     <group name="parasols">
@@ -672,9 +661,6 @@ function ResortProps({ boardRule }: { boardRule: BoardRule }) {
         castShadow
       >
         <meshToonMaterial gradientMap={SHADES} vertexColors />
-      </instancedMesh>
-      <instancedMesh ref={lines} args={[line, undefined, beaches.length]}>
-        <LineMaterial />
       </instancedMesh>
     </group>
   );
@@ -2328,7 +2314,6 @@ function SceneContent(props: BoardProps) {
           config={boardConfig}
           preview={preview}
           handle={towns}
-          lines={!potato}
         />
         {!potato && (
           <>
