@@ -270,7 +270,7 @@ function Eyes({
     asleep: `m${-size} 0q${size} ${size * 1.2} ${size * 2} 0`,
     dizzy: `m${-size * 0.9} ${-size * 0.9}l${size * 1.8} ${size * 1.8}m0${-size * 1.8}l${-size * 1.8} ${size * 1.8}`,
   };
-  return [left, right].map((x) =>
+  const eyes = [left, right].map((x) =>
     mood === "joy" || mood === "asleep" || mood === "dizzy" ? (
       <g key={x}>
         {socket(x)}
@@ -317,6 +317,18 @@ function Eyes({
         />
       </g>
     ),
+  );
+  // An animal has no eyebrows to be sad with: it sheds a tear.
+  return mood === "sad" && on === "fur" ? (
+    <>
+      {eyes}
+      <path
+        className="avatar-tear"
+        d={`M${right + size} ${y + size}c4.5 6.5 5 11 .5 11.5s-5-4-.5-11.5z`}
+      />
+    </>
+  ) : (
+    eyes
   );
 }
 
