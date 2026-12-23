@@ -1,14 +1,12 @@
 import * as THREE from "three";
 import { CAMERA_OFFSET, type Vec3 } from "../board-layout.js";
-import { SETBACK } from "../ink.js";
 import type { Model } from "../model.js";
-import { INK } from "../models.js";
 import { AMBIENT, SUN, sunlight } from "../toon.js";
 import { PLINTH_TOP } from "./plinth.js";
 
 // Draws a model into plain pixels, without a canvas or WebGL: the city card, the
 // tests and the contact sheets of tools/hotels all look at the same picture. It
-// uses the lights, the shades and the ink of the board, so both stay alike.
+// uses the lights and the shades of the board, so both stay alike.
 
 export type View = {
   /** From the model toward the viewer, in the model's own frame. */
@@ -95,12 +93,10 @@ type Fill = (
   w: number,
 ) => void;
 
-/** `line` is the shape of the model's ink line, if the picture shows one. */
 export function drawModel(
   model: Model,
   ownerColor: string,
   { direction, scale, width, height }: View,
-  line?: THREE.BufferGeometry,
 ): Picture {
   const toward = new THREE.Vector3(...direction).normalize();
   const right = new THREE.Vector3().crossVectors(UP, toward).normalize();
@@ -185,21 +181,6 @@ export function drawModel(
     }
   }
 
-  // The ink shows on the far faces of its shape, wherever the model lies behind.
-  const inked = new Uint8Array(size);
-  if (line) {
-    const position = line.getAttribute("position");
-    const index = line.getIndex();
-    const corners = index?.count ?? position.count;
-    for (let first = 0; first + 2 < corners; first += 3) {
-      for (const [corner, out] of triangle.entries())
-        place(position, index?.getX(first + corner) ?? first + corner, out);
-      fill((pixel, facing, depth) => {
-        if (!facing && depth - SETBACK > near[pixel]) inked[pixel] = 1;
-      });
-    }
-  }
-
   const pixels = new Uint8ClampedArray(size * 4);
   let covered = 0;
   let owner = 0;
@@ -208,9 +189,7 @@ export function drawModel(
   const show = (pixel: number, { r, g, b }: THREE.Color) => {
     pixels.set([r * 255, g * 255, b * 255, 255], pixel * 4);
   };
-  const ink = new THREE.Color(INK).convertLinearToSRGB();
   for (let pixel = 0; pixel < size; pixel++) {
-    if (inked[pixel]) show(pixel, ink);
     if (back[pixel] > near[pixel] + 0.002) holes++;
     if (near[pixel] === Number.NEGATIVE_INFINITY) continue;
     covered++;
@@ -220,7 +199,6 @@ export function drawModel(
       const y = ((ground - row) / scale) * up.y + near[pixel] * toward.y;
       if (y > PLINTH_TOP + 0.002) raisedOwner++;
     }
-    if (inked[pixel]) continue;
     const light = sunlight(paints[pixel * PAINT + 3]);
     color.fromArray(paints, pixel * PAINT);
     color.r *= DAY.r + SUNSHINE.r * light;
