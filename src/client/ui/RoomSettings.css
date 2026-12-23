@@ -71,6 +71,12 @@
 .room-setting-pill {
   white-space: nowrap;
 }
+/* The label takes the pointer, so its help can come back after a click. */
+.room-setting-pill input {
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 1px;
+}
 .room-setting-pill > span > span {
   font-family: var(--font-body);
   font-weight: 700;

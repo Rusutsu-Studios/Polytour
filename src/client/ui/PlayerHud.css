@@ -16,7 +16,9 @@
   display: flex;
   align-items: center;
   height: var(--medallion);
-  max-width: 350px;
+  max-width: 358px;
+  /* Room for the leaning ribbon, inside the box. */
+  padding-right: 8px;
   pointer-events: auto;
 }
 .player-card[data-own] {
@@ -32,7 +34,8 @@
   left: var(--edge);
 }
 .player-card[data-corner$="right"] {
-  right: var(--edge);
+  /* The padding holds the medallion that grows when its player decides. */
+  right: calc(var(--edge) - 8px);
   flex-direction: row-reverse;
 }
 
@@ -357,7 +360,7 @@
   left: 14px;
 }
 .game-shell:has(.match-network) .player-card[data-corner="bottom-right"] {
-  right: 14px;
+  right: 6px;
 }
 .match-network {
   position: absolute;
