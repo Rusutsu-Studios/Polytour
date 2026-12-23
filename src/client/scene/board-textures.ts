@@ -239,7 +239,7 @@ function speckle(
 /** Light smooth concrete: the price strips and the special squares. */
 const CONCRETE = "#eeecf0";
 /** The pavement in front of the lots, a shade darker than the price strips. */
-const PAVEMENT = "#dfdbe4";
+const PAVEMENT = "#d3cdd9";
 
 function paintConcrete(
   context: Context,
@@ -251,7 +251,8 @@ function paintConcrete(
 ) {
   context.fillStyle = base;
   context.fillRect(0, y, width, height);
-  speckle(context, seed, width, height, "#fbfafc", "#dedae3", y);
+  const [light, dark] = [mix(base, "#ffffff", 0.75), mix(base, INK, 0.07)];
+  speckle(context, seed, width, height, light, dark, y);
 }
 
 type Point = readonly [number, number];

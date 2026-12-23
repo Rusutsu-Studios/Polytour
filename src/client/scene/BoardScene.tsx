@@ -78,6 +78,7 @@ import {
   LOT_WIDTH,
   reserveAnchor,
   reserveSpot,
+  saleQuotePoint,
   screenTop,
   seatFrame,
   startBankPoint,
@@ -2505,8 +2506,7 @@ function SaleLabels({
       )}
     >
       {targets.map((tile) => {
-        const [x, z] = tilePoint(tile, 0, 0.3);
-        const point = new THREE.Vector3(x, LOT_TOP + 0.08, z)
+        const point = new THREE.Vector3(...saleQuotePoint(tile))
           .applyQuaternion(rotation)
           .project(camera);
         const amount = money(propertyRefund(state, tile));

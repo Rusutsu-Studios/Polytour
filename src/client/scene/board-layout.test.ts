@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   BOARD,
   BOARD_SIZE,
+  PAWNS,
+  type PawnId,
   SEAT_PLACES,
   SEATS,
 } from "../../shared/board/index.js";
@@ -14,6 +16,7 @@ import {
   INNER_HALF,
   LOT_DEPTH,
   LOT_TOP,
+  LOT_WIDTH,
   NAME_BAND,
   PAWN_BAND,
   PRICE_BAND,
@@ -30,6 +33,7 @@ import {
   tileSize,
   visibleFaces,
 } from "./board-layout.js";
+import { pawnGeometry } from "./models.js";
 
 /** The roomy layout of up to four pawns, and the crowded one of up to eight. */
 const TABLES = [
@@ -45,6 +49,52 @@ function standing(): [Seat, boolean][] {
   return TABLES.flatMap(({ crowded, seats }) =>
     seats.map((seat): [Seat, boolean] => [seat, crowded]),
   );
+}
+
+/** Tile-local x and z of the ground a screen point lies over. */
+function lotPoint(tile: number, [x, y]: readonly [number, number]) {
+  const at = (localX: number, localZ: number) => {
+    const [wx, wz] = tilePoint(tile, localX, localZ);
+    return screenPoint(wx, LOT_TOP, wz);
+  };
+  const [ox, oy] = at(0, 0);
+  const [ax, ay] = at(1, 0);
+  const [bx, by] = at(0, 1);
+  const [ux, uy, vx, vy] = [ax - ox, ay - oy, bx - ox, by - oy];
+  const [px, py] = [x - ox, y - oy];
+  const determinant = ux * vy - uy * vx;
+  return [
+    (px * vy - py * vx) / determinant,
+    (ux * py - uy * px) / determinant,
+  ] as const;
+}
+
+/** The faces of a pawn turned to the camera, as weighted screen points. */
+function drawnFigure(pawn: PawnId, crowded: boolean) {
+  const geometry = pawnGeometry(pawn, "#be3d24");
+  const size = pawnScale(crowded);
+  // The figurine faces the camera, as in Pawn.tsx.
+  geometry.rotateY(Math.PI / 4).scale(size, size, size);
+  const position = geometry.getAttribute("position");
+  const corner = (vertex: number) =>
+    screenPoint(
+      position.getX(vertex),
+      position.getY(vertex),
+      position.getZ(vertex),
+    );
+  const faces: { at: readonly [number, number]; area: number }[] = [];
+  for (let vertex = 0; vertex < position.count; vertex += 3) {
+    const [a, b, c] = [corner(vertex), corner(vertex + 1), corner(vertex + 2)];
+    const area =
+      ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+    if (area > 0)
+      faces.push({
+        at: [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3],
+        area,
+      });
+  }
+  geometry.dispose();
+  return faces;
 }
 
 function screen(index: number) {
@@ -205,11 +255,81 @@ describe("board layout", () => {
         const along = Math.abs(alongX ? x - cx : z - cz);
         const across = Math.abs(alongX ? z - cz : x - cx);
         const at = `${seat} on ${tile.index}`;
-        expect(along, at).toBeLessThan(0.5);
         expect(across, at).toBeLessThan(PAWN_BAND / 2);
-        // The base may reach a little over the line of the space, no further.
+        // The whole base stays between the lines of the space.
         const base = pawnScale(crowded) * BASE;
-        expect(along + base, at).toBeLessThan(0.56);
+        expect(along + base, at).toBeLessThanOrEqual(LOT_WIDTH / 2);
+      }
+    }
+  });
+
+  it("draws most of every figure over its own space", () => {
+    for (const { crowded, seats } of TABLES) {
+      const figures = PAWNS.map((pawn) => drawnFigure(pawn, crowded));
+      // One lot on each side; the others only repeat them.
+      for (const tile of [4, 12, 20, 28])
+        for (const seat of seats) {
+          const [x, z] = pawnSpot(seat, tile, crowded);
+          const foot = screenPoint(x, LOT_TOP, z);
+          const over = figures.map((figure) => {
+            let own = 0;
+            let all = 0;
+            for (const { at, area } of figure) {
+              const [across, deep] = lotPoint(tile, [
+                foot[0] + at[0],
+                foot[1] + at[1],
+              ]);
+              all += area;
+              if (
+                Math.abs(across) < LOT_WIDTH / 2 &&
+                Math.abs(deep) < LOT_DEPTH / 2
+              )
+                own += area;
+            }
+            return own / all;
+          });
+          expect(
+            over.reduce((sum, share) => sum + share, 0) / over.length,
+            `${seat} on ${tile}${crowded ? " (crowded)" : ""}`,
+          ).toBeGreaterThan(crowded ? 0.5 : 0.65);
+        }
+    }
+  });
+
+  it("keeps the four pawns of a full lot apart on screen", () => {
+    const [{ crowded, seats }] = TABLES;
+    for (const tile of [4, 12, 20, 28]) {
+      const columns = seats
+        .map((seat) => {
+          const [x, z] = pawnSpot(seat, tile, crowded);
+          return screenPoint(x, LOT_TOP, z)[0];
+        })
+        .sort((a, b) => a - b);
+      // Closer than this, the one in front hides the one behind it.
+      for (const [index, column] of columns.slice(1).entries())
+        expect(column - columns[index], `on ${tile}`).toBeGreaterThan(0.11);
+    }
+  });
+
+  it("stands pawns at the same place before the price on every side", () => {
+    const offset = (seat: Seat, tile: number, crowded: boolean) => {
+      const [x, z] = pawnSpot(seat, tile, crowded);
+      const [px, pz] = tilePoint(tile, 0, priceBandZ(tile));
+      const pawn = screenPoint(x, LOT_TOP, z);
+      const price = screenPoint(px, LOT_TOP, pz);
+      return [pawn[0] - price[0], pawn[1] - price[1]] as const;
+    };
+    for (const [seat, crowded] of standing()) {
+      const [across, up] = offset(seat, 4, crowded);
+      // The prints of sides 1 and 3 slant the other way: their pawns mirror.
+      for (const [tile, mirror] of [
+        [12, -1],
+        [20, 1],
+        [28, -1],
+      ] as const) {
+        const at = offset(seat, tile, crowded);
+        expect(at[0], `${seat} on ${tile}`).toBeCloseTo(across * mirror, 9);
+        expect(at[1], `${seat} on ${tile}`).toBeCloseTo(up, 9);
       }
     }
   });
@@ -252,11 +372,9 @@ describe("board layout", () => {
       const [cx, cz] = tileCenter(index);
       for (const [seat, crowded] of standing()) {
         const [x, z] = pawnSpot(seat, index, crowded);
-        // Closer to the board center than the corner's own center, on both
-        // axes. Start is only printed, so a full table may go a little further.
-        const room = index === 0 && crowded ? 0.1 : 0;
-        expect(Math.abs(x)).toBeLessThan(Math.abs(cx) + room);
-        expect(Math.abs(z)).toBeLessThan(Math.abs(cz) + room);
+        // Closer to the board center than the corner's own center, on both axes.
+        expect(Math.abs(x)).toBeLessThan(Math.abs(cx));
+        expect(Math.abs(z)).toBeLessThan(Math.abs(cz));
         expect(Math.min(Math.abs(x), Math.abs(z))).toBeGreaterThan(INNER_HALF);
       }
     }

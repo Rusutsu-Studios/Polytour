@@ -127,8 +127,9 @@ flowchart LR
   keep tile name, owner, price and rent beside the available actions.
 - **Forced sales** keep the board interactive. Eligible owned properties receive
   white faces, outlines and keyboard-accessible proceeds buttons projected onto
-  their lots. Other lot faces and edges are dimmed during the choice. These
-  temporary materials restore the ordinary board as soon as the sale ends.
+  their buildings, clear of every rent. Other lot faces and edges are dimmed during
+  the choice. These temporary materials restore the ordinary board as soon as the
+  sale ends.
   Clicking a lot or its quote adds it to the selection and a second click removes
   it; each chosen lot carries a pin. The compact lower-center panel shows the debt,
   the proceeds of the whole selection and the balance after settlement; a long list
@@ -215,14 +216,20 @@ only while that kind stands on the board.
   others keep a solid base; their figure is drawn in three passes: its depth
   alone, a pale rim around the whole figure, then its colours at half strength.
   The first pass keeps the parts inside the figure out of sight, and a stencil
-  keeps the rim outside it. Potato PC leaves the rim out and draws the colours a
+  keeps the rim outside it. All that is solid about the pawns (the figure in turn,
+  the bases, the gold disc) is drawn after those first passes, so a waiting figure
+  cuts out what stands behind it: only the board shows through, and the colours of
+  two players never mix. Potato PC leaves the rim out and draws the colours a
   little stronger. The look follows `viewState`, so it changes when the Director
   passes the turn, never before.
 - **Places on a space:** `pawnSpot` gives each seat one fixed place on the pavement
-  of every lot, so an arriving pawn never pushes another aside. A figure rises over
-  the price of its own lot and the one beside it: the places were chosen by
-  measuring how much of each figure of the price the pawns hide. Move them only
-  with that in mind.
+  of every lot, so an arriving pawn never pushes another aside. On screen a figure
+  rises toward the upper left of its lot by about its own height, so the places lie
+  to the right: the base stays inside the lines and most of the figure is drawn over
+  its own space, or the pawn would seem to stand on the next one. At a table of up
+  to four, three seats share the front row, before the price; the fourth stands
+  behind them, over the middle of it. Four pawns on one lot all stay in view; eight
+  leave some with little more than a hat. `board-layout.test.ts` holds these rules.
 - **Limits:** `models.test.ts` keeps each model on its plot and under the height that
   the framing and the town's visibility tests assume, and bounds triangle counts.
   Small details use few segments: software rendering pays for every triangle.

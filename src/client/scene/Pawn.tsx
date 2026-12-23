@@ -23,11 +23,23 @@ const PLAYING_SCALE = 1.1;
 /** A sign keeps this height over a small pawn, off the price behind it. */
 const SIGN_HEIGHT = 0.7;
 const SIGN_LIFT = 0.46;
+/** Radius of the gold disc under the pawn in turn, before scaling. */
+const DISC = 0.28;
 /** Width of the pale rim around a waiting pawn, before scaling. */
 const RIM = 0.014;
 const SEE_THROUGH = 0.5;
 /** Without its rim, a waiting pawn needs a little more substance. */
 const RIMLESS_SEE_THROUGH = 0.6;
+/**
+ * Drawing order of the pawns. First the shape of every waiting figure, without
+ * colour; then all that is solid, cut out where a waiting figure stands before
+ * it; then the see-through colours. So only the board shows through a pawn, and
+ * the colours of two players never mix. What is solid is marked transparent, at
+ * full opacity, only to be drawn after those shapes.
+ */
+const SHAPE_ORDER = 2;
+const SOLID_ORDER = 2.5;
+const SEE_THROUGH_ORDER = 3;
 
 /** World position of a seat's pawn standing on a space. */
 export function pawnPosition(seat: Seat, tile: number, crowded: boolean): Vec3 {
@@ -52,7 +64,8 @@ function PawnSign({
     [text, color, playing],
   );
   useEffect(() => () => texture.dispose(), [texture]);
-  const size = text ? (playing ? 0.8 : 0.68) : 0.6;
+  // "You" stays small while its player waits: it stands over a neighbour's name.
+  const size = text ? (playing ? 0.8 : 0.54) : 0.6;
   return (
     <sprite
       position={[0, y + size * 0.3, 0]}
@@ -74,8 +87,8 @@ function SolidFigurine({ pawn, color }: { pawn: PawnId; color: string }) {
   const geometry = useMemo(() => pawnGeometry(pawn, color), [pawn, color]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
-    <mesh geometry={geometry} castShadow>
-      <meshStandardMaterial vertexColors roughness={0.65} />
+    <mesh geometry={geometry} castShadow renderOrder={SOLID_ORDER}>
+      <meshStandardMaterial vertexColors roughness={0.65} transparent />
     </mesh>
   );
 }
@@ -87,7 +100,7 @@ function SolidFigurine({ pawn, color }: { pawn: PawnId; color: string }) {
  * A figure is made of overlapping parts, so its nearest surface is found first,
  * in a pass that draws no colour: without it, the head would show inside the
  * hat. That pass is transparent too: drawn with the opaque meshes, it would
- * hide the space behind the figure. It comes before every see-through colour,
+ * hide the space behind the figure. It comes before every colour of the pawns,
  * so of two overlapping figures only the nearer one shows. It also signs its
  * pixels in the stencil: the rim keeps out of its own figure and draws one line
  * around it, never around each of its parts.
@@ -121,10 +134,10 @@ function WaitingFigurine({
   );
   return (
     <>
-      <mesh geometry={parts.base} castShadow>
-        <meshStandardMaterial vertexColors roughness={0.65} />
+      <mesh geometry={parts.base} castShadow renderOrder={SOLID_ORDER}>
+        <meshStandardMaterial vertexColors roughness={0.65} transparent />
       </mesh>
-      <mesh geometry={parts.figure} renderOrder={2}>
+      <mesh geometry={parts.figure} renderOrder={SHAPE_ORDER}>
         <meshBasicMaterial
           transparent
           colorWrite={false}
@@ -137,7 +150,7 @@ function WaitingFigurine({
         />
       </mesh>
       {parts.hull && (
-        <mesh geometry={parts.hull} renderOrder={3}>
+        <mesh geometry={parts.hull} renderOrder={SEE_THROUGH_ORDER}>
           <meshBasicMaterial
             color="#fffaf0"
             side={THREE.BackSide}
@@ -151,7 +164,7 @@ function WaitingFigurine({
           />
         </mesh>
       )}
-      <mesh geometry={parts.figure} renderOrder={3}>
+      <mesh geometry={parts.figure} renderOrder={SEE_THROUGH_ORDER}>
         <meshStandardMaterial
           vertexColors
           roughness={0.65}
@@ -208,9 +221,10 @@ export function Pawn({
           position={[0, 0.012, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
           scale={scale}
+          renderOrder={SOLID_ORDER}
         >
-          <circleGeometry args={[0.31, 28]} />
-          <meshBasicMaterial color="#ffcf59" toneMapped={false} />
+          <circleGeometry args={[DISC, 28]} />
+          <meshBasicMaterial color="#ffcf59" transparent toneMapped={false} />
         </mesh>
       )}
       {(active || own) && (

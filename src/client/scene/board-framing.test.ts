@@ -17,6 +17,7 @@ import {
   facingPlayer,
   LAWN_TOP,
   LOT_TOP,
+  saleQuotePoint,
   tilePoint,
 } from "./board-layout.js";
 
@@ -383,8 +384,7 @@ describe("player board framing", () => {
           frameBoard(sceneCamera, width, height, false, zoom, pan, 1, rotation);
           frameBoard(labelCamera, width, height, false, zoom, pan, 1, rotation);
           const points = Array.from({ length: 32 }, (_, tile) => {
-            const [x, z] = tilePoint(tile, 0, 0.3);
-            return new THREE.Vector3(x, LOT_TOP + 0.08, z);
+            return new THREE.Vector3(...saleQuotePoint(tile));
           });
           points.push(new THREE.Vector3(1.05, LAWN_TOP, 1.05));
           for (const point of points) {
@@ -420,8 +420,7 @@ describe("player board framing", () => {
         frameBoard(sceneCamera, width, height, false, zoom, requestedPan);
         frameBoard(labelCamera, width, height, false, zoom, requestedPan);
         for (let tile = 0; tile < 32; tile++) {
-          const [x, z] = tilePoint(tile, 0, 0.3);
-          const point = new THREE.Vector3(x, LOT_TOP + 0.08, z);
+          const point = new THREE.Vector3(...saleQuotePoint(tile));
           const scene = point.clone().project(sceneCamera);
           const label = point.clone().project(labelCamera);
           expect(label.x).toBeCloseTo(scene.x, 12);

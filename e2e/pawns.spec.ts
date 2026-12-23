@@ -102,7 +102,8 @@ test("only the player in turn is solid, at every size and graphics level", async
   }
 });
 
-test("clicking a pawn opens the space it stands on", async ({ page }) => {
+// Pawns take no clicks: one on the figure picks the space drawn behind it.
+test("the ground under a pawn still opens its space", async ({ page }) => {
   await tableOfEight(page, (state) => ({
     ...state,
     players: placed(state.players),

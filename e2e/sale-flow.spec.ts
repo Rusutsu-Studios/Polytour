@@ -1,5 +1,5 @@
 import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
-import { LOT_TOP, tilePoint } from "../src/client/scene/board-layout.js";
+import { LOT_TOP, saleQuotePoint } from "../src/client/scene/board-layout.js";
 import {
   type Action,
   type ApplyActionResult,
@@ -964,8 +964,8 @@ for (const viewport of DESKTOP_SIZES) {
           .not.toBe(0);
       }
       const world = [1, 11, 25].map((tile) => {
-        const [x, z] = tilePoint(tile, 0, 0.3);
-        return { tile, x, y: LOT_TOP + 0.08, z };
+        const [x, y, z] = saleQuotePoint(tile);
+        return { tile, x, y, z };
       });
       await expect
         .poll(

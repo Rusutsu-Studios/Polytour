@@ -12,7 +12,12 @@ import {
   frameBoard,
   initializeBoardCamera,
 } from "./board-framing.js";
-import { LOT_TOP, priceBandZ, tilePoint } from "./board-layout.js";
+import {
+  LOT_TOP,
+  priceBandZ,
+  saleQuotePoint,
+  tilePoint,
+} from "./board-layout.js";
 import { PIXELS_PER_UNIT, RENT_INK, RENT_SIZE } from "./board-textures.js";
 import {
   championshipPole,
@@ -69,6 +74,9 @@ const TOOLBAR = [
   { width: 3840, height: 2160, ui: 2, bottom: (57 + 33 + 2) * 2 },
 ] as const;
 
+/** A long sale quote ("+1,11 M"), from BoardScene.css, before the interface zoom. */
+const SALE_QUOTE = { width: 74, height: 27 };
+
 const state = toPublic(
   createGame(
     DEFAULT_GAME_CONFIG,
@@ -101,7 +109,7 @@ describe("reading the board at a glance", () => {
   });
 
   it.each(TOOLBAR)(
-    "keeps the whole championship cup below the toolbar at $widthx$height",
+    "keeps the whole championship cup below the toolbar at $width x $height",
     ({ width, height, ui, bottom }) => {
       // The cup turns on its pole: each of its points draws a flat circle.
       const position = cupGeometry().getAttribute("position");
@@ -138,6 +146,47 @@ describe("reading the board at a glance", () => {
               `cup of ${tile} at ${yaw}${shielded ? " with a shield" : ""}`,
             ).toBeGreaterThan(bottom);
           }
+      }
+    },
+  );
+
+  it.each(TOOLBAR)(
+    "never covers a rent with the quote of a city for sale at $width x $height",
+    ({ width, height, ui, bottom }) => {
+      for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+        const screen = projector(width, height, ui, yaw);
+        // The figures of a rent, but for the outer edge of the longest ones.
+        const rents = state.properties.flatMap(({ tile }) =>
+          [-0.32, -0.16, 0, 0.16, 0.32].flatMap((along) =>
+            [-0.1, 0, 0.1].map((across) => {
+              const [x, z] = tilePoint(tile, along, priceBandZ(tile) + across);
+              return { tile, ...screen.at(x, LOT_TOP, z) };
+            }),
+          ),
+        );
+        for (const { tile } of state.properties) {
+          const quote = screen.at(...saleQuotePoint(tile));
+          const box = {
+            left: quote.x - (SALE_QUOTE.width * ui) / 2,
+            right: quote.x + (SALE_QUOTE.width * ui) / 2,
+            top: quote.y - (SALE_QUOTE.height * ui) / 2,
+            bottom: quote.y + (SALE_QUOTE.height * ui) / 2,
+          };
+          const at = `quote of ${tile} at ${yaw}`;
+          expect(
+            rents
+              .filter(
+                (rent) =>
+                  rent.x > box.left &&
+                  rent.x < box.right &&
+                  rent.y > box.top &&
+                  rent.y < box.bottom,
+              )
+              .map((rent) => rent.tile),
+            at,
+          ).toEqual([]);
+          expect(box.top, at).toBeGreaterThan(bottom);
+        }
       }
     },
   );

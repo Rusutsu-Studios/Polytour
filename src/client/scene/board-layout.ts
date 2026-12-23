@@ -182,6 +182,15 @@ export function pawnBandZ(index: number) {
 }
 
 /**
+ * World point of the quote on a city for sale: over its buildings, so the seller
+ * still reads every rent.
+ */
+export function saleQuotePoint(index: number): Vec3 {
+  const [x, z] = tilePoint(index, 0, screenTop(index) * 0.66);
+  return [x, LOT_TOP + 0.02, z];
+}
+
+/**
  * Signs of the tile-local x and z faces turned toward the camera. Windows and
  * doors go on these faces so every building shows its facade.
  */
@@ -193,7 +202,7 @@ export function visibleFaces(index: number): Vec2 {
 }
 
 /**
- * How a table's pawns share a space. Every seat keeps the same slot on every
+ * How a table's pawns share a space. Every seat keeps the same place on every
  * space, so a full one never moves anyone aside.
  */
 type PawnLayout = {
@@ -201,13 +210,14 @@ type PawnLayout = {
   readonly scale: number;
   /**
    * Places on a lot: across it from its middle, then up from the edge nearest
-   * the bottom of the screen. On screen a pawn rises toward the upper left of
-   * its lot's print, over the start of the price. One pawn overlaps up to about
-   * a third of a figure of that price with four players and half of one with
-   * eight, a little more under the widest hats. The fourth place (and the fifth
-   * at a crowded table) keeps its own price clear, but covers the end of the
-   * price beside it. The sides where a pawn rises toward the upper right mirror
-   * these places.
+   * the bottom of the screen. On screen a figure rises toward the upper left of
+   * its lot's print, by about its own height, so the places lie to the right:
+   * the base stays inside the lines and most of the figure is drawn over its own
+   * space. The front row comes first: a pawn there overlaps about a third of one
+   * character of a price, up to 60% under the widest hats. One in the back row
+   * stands before two characters of its own price, seen through the figure while
+   * it waits. The sides where a pawn rises toward the upper right mirror these
+   * places.
    */
   readonly lot: readonly Vec2[];
   /** Offsets [along play, toward the outer edge] on a corner's inner quarter. */
@@ -215,12 +225,12 @@ type PawnLayout = {
 };
 
 const ROOMY: PawnLayout = {
-  scale: 0.78,
+  scale: 0.74,
   lot: [
-    [-0.02, 0.14],
-    [-0.3, 0.14],
-    [0.26, 0.14],
-    [-0.36, 0.41],
+    [0.085, 0.15],
+    [0.342, 0.15],
+    [-0.172, 0.15],
+    [0.335, 0.41],
   ],
   corner: [
     [-0.19, -0.19],
@@ -229,27 +239,27 @@ const ROOMY: PawnLayout = {
     [0.19, 0.19],
   ],
 };
-/** Up to eight smaller pawns: two staggered rows of four on a lot. */
+/** Up to eight smaller pawns: two rows of four on a lot. */
 const CROWDED: PawnLayout = {
   scale: 0.64,
   lot: [
-    [0.03, 0.12],
-    [-0.195, 0.12],
-    [0.255, 0.12],
-    [-0.42, 0.12],
-    [-0.37, 0.34],
-    [-0.125, 0.33],
-    [0.415, 0.275],
-    [0.16, 0.32],
+    [0.148, 0.125],
+    [0.37, 0.125],
+    [-0.074, 0.125],
+    [0.37, 0.35],
+    [0.148, 0.35],
+    [-0.074, 0.35],
+    [-0.296, 0.125],
+    [-0.296, 0.35],
   ],
   // Eight of nine places: the one beside the landmark stays empty. Their order
   // gives every seat a clear step on and off a corner.
   corner: [
     [0, -0.25],
-    [-0.25, 0],
     [0.25, -0.25],
-    [-0.25, 0.25],
+    [-0.25, 0],
     [0, 0.25],
+    [-0.25, 0.25],
     [-0.25, -0.25],
     [0.25, 0],
     [0, 0],
@@ -258,6 +268,8 @@ const CROWDED: PawnLayout = {
 
 /** Middle of a corner's pawns, in from its two inner edges. */
 const CORNER_INSET = 0.4;
+/** Start is only printed, so a crowded table spreads out over it a little more. */
+const START_ROOM = 1.35;
 
 /** More players than the standard table need smaller pawns, closer together. */
 export function isCrowded(players: number) {
@@ -278,8 +290,9 @@ export function pawnSpot(seat: Seat, index: number, crowded = false): Vec2 {
   const layout = crowded ? CROWDED : ROOMY;
   if (isCorner(index)) {
     const [along, across] = layout.corner[seat];
-    const reach = INNER_HALF + CORNER_INSET;
-    return fromSide(side, -reach - along, reach + across);
+    const room = crowded && index === 0 ? START_ROOM : 1;
+    const reach = INNER_HALF + CORNER_INSET * room;
+    return fromSide(side, -reach - along * room, reach + across * room);
   }
   const { front } = SIDES[side];
   const [across, up] = layout.lot[seat];
