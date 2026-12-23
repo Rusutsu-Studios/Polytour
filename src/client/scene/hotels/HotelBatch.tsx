@@ -67,10 +67,10 @@ export function hotelBatch(mesh: THREE.BatchedMesh): HotelBatchHandle {
     },
     place: (city, matrix, owner) => {
       const { body, trim } = built.get(city) ?? build(city);
-      for (const instance of [body, trim]) {
-        mesh.setMatrixAt(instance, matrix);
-        mesh.setVisibleAt(instance, true);
-      }
+      mesh.setMatrixAt(body, matrix);
+      mesh.setMatrixAt(trim, matrix);
+      mesh.setVisibleAt(body, true);
+      mesh.setVisibleAt(trim, true);
       mesh.setColorAt(trim, color.set(owner));
       standing = true;
     },

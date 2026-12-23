@@ -3,7 +3,7 @@ import type { Model } from "../model.js";
 import { ball, block, box, GOLD, hipRoof, tube } from "../models.js";
 import { facet, hotelModel, PLINTH_TOP } from "./plinth.js";
 
-const LAKE = "#3fb6c4";
+const LAKE = "#54bccb";
 const LAKE_SHADE = "#2a93a8";
 const FOAM = "#eefaff";
 const SPRAY = "#eef8ff";

@@ -59,8 +59,10 @@ describe("Hotels on the board", () => {
       hamburg: "hambourg",
       geneva: "geneve",
     };
-    for (const city of CITIES)
+    for (const city of CITIES) {
       expect(plain(TILE_NAMES[HOTEL_CITIES[city]])).toBe(french[city] ?? city);
+      expect(HOTELS[city].name.toLowerCase()).toBe(city.replaceAll("-", ""));
+    }
   });
 
   it("keeps the grand hotel on the board of older saved rooms", () => {
