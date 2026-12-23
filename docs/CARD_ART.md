@@ -4,7 +4,8 @@ Every Chance card has its own painted subject in `src/client/ui/cards/<card>.web
 (480x480, transparent), and so do Taxes. They share the cartoon style of the notices:
 one subject, bold outlines, readable as a 44-pixel thumbnail. `CardArt.tsx` draws the
 background under it, so a card shows its colour before the picture arrives: gold
-gives, coral costs, lilac hits a city, mint protects and aqua travels. Detour and
+gives, coral costs, lilac hits a city, mint protects and aqua travels; the three kept
+cards wear the colour they have in a hand and on the table. Detour and
 Tailwind leave their lower right corner free for the die that was rolled. The match
 fetches all of them a few seconds after it opens.
 
@@ -23,7 +24,9 @@ House rules for a new picture:
   is for the frames, buttons and cards of the interface.
 - No text, except what the game writes over it. The die of Detour and Tailwind is drawn
   by `CardArt.tsx` in the cream and brown of the painted dice.
-- `windfall.webp` and `patron.webp` have see-through holes: keep them on gold.
+- No see-through hole inside a subject: a gold part cut out with a gold background is
+  filled again, so the picture stands on any colour. Only real gaps, like the handles of
+  the cup, stay open.
 - Check it at 44 px, 116 px and full size beside its neighbours.
 
 `DrawnCard.tsx` frames the picture in white with a yellow deck behind it and a
