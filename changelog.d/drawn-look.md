@@ -5,8 +5,7 @@
 - The board now looks drawn instead of moulded in plastic. Pawns, buildings, the
   stadium, the airport and the island have flat, cheerful colours, and a thin ink line
   goes around the pieces that matter: the pawn in turn, everything built on a space
-  and the corner landmarks. The town in the middle has no line, so the spaces are
-  easier to read.
+  and the corner landmarks.
 - City cards and the purchase window now show the board's own houses and Hotels, in
   the same drawn look. So do the pictures of Start, Taxes and the three corner
   landmarks.

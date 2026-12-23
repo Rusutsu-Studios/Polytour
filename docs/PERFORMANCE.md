@@ -8,10 +8,9 @@ High/Low and legacy preferences retain their meaning. It applies to the welcome
 preview, room lobby and match, and synchronizes across open tabs.
 
 Potato PC uses DPR 0.75 and Low's disabled shadows and ambient animation. It
-removes the central town, cash reserves, beach parasols and the three corner
+removes the lawn's trees, cash reserves, beach parasols and the three corner
 models. Corner names, property levels and ownership, festival and championship
-markers, shields, kept cards, dice, pawns, the clock tower and legal board
-selection remain.
+markers, shields, kept cards, dice, pawns and legal board selection remain.
 Switching preserves the Canvas, WebGL context, zoom and camera framing. While
 the reduced-motion answer is System, Potato PC also reduces motion. An explicit
 On or Off wins, and no graphics tier changes the saved answer. Game rules and
@@ -104,9 +103,9 @@ beside Potato PC as explicit choices, with immediate effect and the same saved
 local preference.
 High is the default for a browser without a saved choice.
 Low fixes DPR at 1 and disables live shadows.
-It also keeps decorative town life and selection highlights still so the board
+It also keeps decorative board life and selection highlights still so the board
 can idle between game events. High retains the existing rendering settings,
-including the town's capped 30 FPS ambient loop added after the benchmark revision.
+including the board's capped 30 FPS ambient loop added after the benchmark revision.
 MSAA, materials, geometry and game-event choreography are preserved. There is no
 hardware detector or new library.
 
