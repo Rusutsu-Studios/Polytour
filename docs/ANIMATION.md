@@ -157,9 +157,24 @@ colours and a trim (roof, awning, flag) multiplied by the owner's colour, drawn
 only while that kind stands on the board.
 
 - **Levels:** a waving flag on a round stone for bare land, one to three gabled
-  houses, then a grand hotel with two wings, an awning and a golden finial.
-  Saved rooms keep their stepped landmark under a golden spire. A bought beach
-  gets a hut under the owner's colour beside its parasol.
+  houses, then the city's own Hotel. Saved rooms on the first board, which has
+  other cities, keep one grand hotel with two wings, an awning and a golden finial.
+  Rooms with the prototype economy keep their stepped landmark under a golden
+  spire. A bought beach gets a bungalow on stilts over a small lagoon, under a
+  roof in its owner's colour, beside its parasol.
+- **City Hotels:** each of the twenty cities has a building of its own in
+  `client/scene/hotels/`, one file per city: original low-poly shapes, without a
+  building's name or logo anywhere in the product. `plinth.ts` gives them all the
+  same base in the owner's colour, which says "Hotel", and each building adds at
+  least one large part in that colour. `cities.ts` ties cities to tiles without
+  three.js, so the interface can read it. `HotelBatch.tsx` holds them all in one
+  batched mesh: one draw call for every Hotel on the board and one for their shadows.
+- **Pictures:** the city card and the purchase window show the same models.
+  `hotels/HotelImage.tsx` draws a model once per owner's colour with the small
+  rasteriser of `hotels/picture.ts`, under the board's lights, into an image inside
+  `ui/CityIllustration.tsx`. It loads lazily, because it brings three.js along; the
+  plain drawn building stays in its place meanwhile, and for good if loading fails.
+  Never import it, or `hotels/index.ts`, statically from `ui/`.
 - **All sides:** every building has windows on four sides because the player can turn
   the board. The front door faces the default camera.
 - **Pawns:** one figurine per seat with its own hat. The hat always covers the
@@ -169,6 +184,12 @@ only while that kind stands on the board.
 - **Limits:** `models.test.ts` keeps each model on its plot and under the height that
   the framing and the town's visibility tests assume, and bounds triangle counts.
   Small details use few segments: software rendering pays for every triangle.
+  `hotels/hotels.test.ts` holds the city Hotels to the rules of `hotels/measure.ts`:
+  900 triangles each and 14,000 for all twenty, at most 0.79 high, clear of the
+  festival garland behind, at least 30% of the visible building in the owner's
+  colour, and no more board hidden than behind the grand hotel. Judge a model with
+  `pnpm exec tsx tools/hotels/sheet.ts <city>`, which draws it on all four sides, at
+  real size and in the owners' colours, and prints these figures.
 - **Light:** the hemisphere light leans to the right, so walls away from the sun
   stay warm without the per-pixel cost of a second lamp.
 

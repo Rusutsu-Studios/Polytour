@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Vec3 } from "../board-layout.js";
 import type { Model } from "../model.js";
-import { drawModel, FRAME, hotelView } from "./picture.js";
+import { drawModel, FRAME, hotelView, type Picture } from "./picture.js";
 import { HOTEL_LIMITS } from "./plinth.js";
 
 // The figures a Hotel is judged by. hotels.test.ts enforces the rules and the
@@ -40,6 +40,16 @@ export type HotelMeasure = {
   >;
 };
 
+/** Whether a picture shows its whole building: nothing touches its edges. */
+export function isFramed({ width, height, pixels }: Picture) {
+  for (let pixel = 0; pixel < width * height; pixel++) {
+    const [x, y] = [pixel % width, Math.floor(pixel / width)];
+    const edge = x === 0 || y === 0 || x === width - 1 || y === height - 1;
+    if (edge && pixels[pixel * 4 + 3]) return false;
+  }
+  return true;
+}
+
 export function measureHotel(model: Model): HotelMeasure {
   const box = new THREE.Box3();
   let vertices = 0;
@@ -56,23 +66,14 @@ export function measureHotel(model: Model): HotelMeasure {
   for (const shade of model.trim.getAttribute("color").array)
     darkestTrim = Math.min(darkestTrim, shade);
   const side = (direction: Vec3) => {
-    const { width, height, pixels, covered, ...picture } = drawModel(
-      model,
-      "#ffffff",
-      hotelView(direction, SCALE),
-    );
-    let framed = true;
-    for (let pixel = 0; pixel < width * height; pixel++) {
-      const [x, y] = [pixel % width, Math.floor(pixel / width)];
-      const edge = x === 0 || y === 0 || x === width - 1 || y === height - 1;
-      if (edge && pixels[pixel * 4 + 3]) framed = false;
-    }
+    const picture = drawModel(model, "#ffffff", hotelView(direction, SCALE));
+    const { covered } = picture;
     return {
       area: covered / SCALE ** 2,
       owner: picture.owner / covered,
       raisedOwner: picture.raisedOwner / covered,
       holes: picture.holes / covered,
-      framed,
+      framed: isFramed(picture),
     };
   };
   return {

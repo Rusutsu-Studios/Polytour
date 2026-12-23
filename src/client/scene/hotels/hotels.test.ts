@@ -7,11 +7,13 @@ import { block, box, tube } from "../models.js";
 import { BUNGALOW_LIMITS, bungalow } from "./bungalow.js";
 import { HOTEL_CITIES, type HotelCity, hotelCity } from "./cities.js";
 import { HOTEL_BATCH_SIZE, hotelBatch } from "./HotelBatch.js";
+import { CARD_DIRECTION } from "./HotelImage.js";
 import { HOTELS } from "./index.js";
 import {
   FRONTS,
   HOTEL_RULES,
   type HotelMeasure,
+  isFramed,
   measureHotel,
 } from "./measure.js";
 import { drawModel, hotelView } from "./picture.js";
@@ -148,6 +150,20 @@ describe("Hotel rules", () => {
 });
 
 describe("Hotel pictures", () => {
+  it("show every building whole in the city card, on level ground", () => {
+    for (const make of [...CITIES.map((city) => HOTELS[city]), bungalow]) {
+      const picture = drawModel(
+        make(),
+        "#236cce",
+        hotelView(CARD_DIRECTION, 100),
+      );
+      expect(isFramed(picture), make.name).toBe(true);
+    }
+    // The card's drawn ground rises by half its width.
+    const [x, y, z] = CARD_DIRECTION;
+    expect(y / Math.hypot(x, y, z)).toBeCloseTo(0.5, 6);
+  });
+
   it("draw the owner's colour in front of what it hides, on a clear ground", () => {
     const cube = (depth: number, z: number) =>
       ({
