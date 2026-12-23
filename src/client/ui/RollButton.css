@@ -1,7 +1,7 @@
 /* Your roll: the one big yellow piece at the foot of the board. */
 .contextual-action:has(.roll-button) {
   width: auto;
-  bottom: 10px;
+  bottom: 8px;
 }
 /* Why the same player rolls once more, stuck on the button. */
 .roll-again {
@@ -23,7 +23,8 @@
   --hover: var(--yellow-high);
   gap: 12px;
   width: auto;
-  min-height: clamp(70px, 10 * var(--uvh), 102px);
+  /* MATCH_FRAME in board-framing.ts keeps the board clear of this height. */
+  min-height: clamp(66px, 9.4 * var(--uvh), 102px);
   padding: 0 34px var(--depth) 20px;
   border-width: 4px;
   border-radius: 28px;

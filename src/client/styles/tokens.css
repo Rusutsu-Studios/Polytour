@@ -1,3 +1,9 @@
+/* A plain number once computed, so the board's framing can read it. */
+@property --hud-zoom {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
 /* Grand Jeu: every control is a chunky toy piece. A thick night-violet outline,
    a flat bright fill and a solid lip under it that sinks when pressed. */
 :root {

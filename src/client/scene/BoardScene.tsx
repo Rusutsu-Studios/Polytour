@@ -37,7 +37,7 @@ import {
   propertyRent,
 } from "../../shared/engine/index.js";
 import type { BoardCenter as BoardCenterId } from "../board-center.js";
-import { clampBoardZoom } from "../board-view.js";
+import { clampBoardZoom, interfaceZoom } from "../board-view.js";
 import type { AnimationContext } from "../director/director.js";
 import { director, useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
@@ -1173,14 +1173,6 @@ function cashTransfer(event: GameEvent): CashTransfer | null {
     default:
       return null;
   }
-}
-
-/** The DOM interface zoom set by CSS media steps on large screens. */
-function interfaceZoom() {
-  const value = Number.parseFloat(
-    getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom"),
-  );
-  return Number.isFinite(value) && value > 0 ? value : 1;
 }
 
 /** Where the cup starts from while no city hosts the championship. */

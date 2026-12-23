@@ -15,6 +15,7 @@ import {
   boardViewRotation,
   frameBoard,
   initializeBoardCamera,
+  MATCH_FRAME,
 } from "./board-framing.js";
 import {
   LOT_TOP,
@@ -86,17 +87,14 @@ function seen(color: string) {
   ];
 }
 
-/**
- * Lower edge of the match toolbar with its shadow, from App.css: 57 px from the
- * top, 48 px on a short window, 33 px tall, then enlarged with the interface.
- */
+/** Lower edge of the match toolbar, enlarged like --hud-zoom in tokens.css. */
 const TOOLBAR = [
-  { width: 1280, height: 720, ui: 1, bottom: 48 + 33 + 2 },
-  { width: 1440, height: 900, ui: 1, bottom: 57 + 33 + 2 },
-  { width: 1920, height: 1080, ui: 1, bottom: 57 + 33 + 2 },
-  { width: 2560, height: 1440, ui: 4 / 3, bottom: (57 + 33 + 2) * (4 / 3) },
-  { width: 3840, height: 2160, ui: 2, bottom: (57 + 33 + 2) * 2 },
-] as const;
+  { width: 1280, height: 720, ui: 1 },
+  { width: 1440, height: 900, ui: 1 },
+  { width: 1920, height: 1080, ui: 1.15 },
+  { width: 2560, height: 1440, ui: 1.333 * 1.15 },
+  { width: 3840, height: 2160, ui: 2 * 1.15 },
+].map((size) => ({ ...size, bottom: MATCH_FRAME.tools * size.ui }));
 
 /** A long sale quote ("+1,11 M"), from BoardScene.css, before the interface zoom. */
 const SALE_QUOTE = { width: 74, height: 27 };

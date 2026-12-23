@@ -9,6 +9,7 @@ import {
   LOT_TOP,
   tileCenter,
 } from "./board-layout.js";
+import { CUP_PEAKS } from "./ChampionshipMarker.js";
 import { LANDMARK_PEAKS } from "./Landmarks.js";
 
 export type BoardOrientation = { yaw: number; pitch: number };
@@ -113,6 +114,29 @@ export function initializeBoardCamera<T extends THREE.Camera>(camera: T): T {
   camera.updateMatrixWorld();
   return camera;
 }
+/** Everything that rises above the lots' own buildings. */
+const PEAKS = [...LANDMARK_PEAKS, ...CUP_PEAKS];
+
+/**
+ * What a match keeps clear of the board, in interface pixels: the bar and its
+ * clock above it, the roll button below. Scoreboard.css and RollButton.css draw
+ * them, and the board takes all the room in between.
+ */
+export const MATCH_FRAME = {
+  tools: 68,
+  clock: 73,
+  roll: { bottom: 8, min: 66, share: 0.094, max: 102 },
+  air: 4,
+} as const;
+
+/** The top edge of the roll button, from the foot of the window. */
+export function rollButtonTop(height: number, ui: number) {
+  const { bottom, min, share, max } = MATCH_FRAME.roll;
+  return (
+    bottom * ui + THREE.MathUtils.clamp(height * share, min * ui, max * ui)
+  );
+}
+
 /** The scene and its DOM lot labels use exactly the same projection. */
 export function frameBoard(
   camera: THREE.OrthographicCamera,
@@ -131,8 +155,8 @@ export function frameBoard(
   const insets = preview
     ? { top: height * 0.03, bottom: height * 0.03, side: width * 0.03 }
     : {
-        top: THREE.MathUtils.clamp(height * 0.11, 78 * ui, 118 * ui),
-        bottom: THREE.MathUtils.clamp(height * 0.125, 86 * ui, 134 * ui),
+        top: (MATCH_FRAME.clock + MATCH_FRAME.air) * ui,
+        bottom: rollButtonTop(height, ui) + MATCH_FRAME.air * ui,
         side: width * 0.04,
       };
   const bounds = new THREE.Box3();
@@ -159,7 +183,7 @@ export function frameBoard(
     const [x, z] = tileCenter(tile);
     add(x, LOT_TOP + (isCorner(tile) ? 0.95 : 0.8), z);
   }
-  for (const [x, y, z] of LANDMARK_PEAKS) add(x, y, z);
+  for (const [x, y, z] of PEAKS) add(x, y, z);
   const availableWidth = Math.max(1, width - insets.side * 2);
   const availableHeight = Math.max(1, height - insets.top - insets.bottom);
   // Orbit changes foreshortening, never the player's projection scale.

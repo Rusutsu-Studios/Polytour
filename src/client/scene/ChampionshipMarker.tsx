@@ -1,15 +1,18 @@
 import { useFrame } from "@react-three/fiber";
 import { type Ref, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { BOARD_SIZE } from "../../shared/board/index.js";
 import { getProperty, type PublicState } from "../../shared/engine/index.js";
 import { bake } from "./bake.js";
 import {
   clearSide,
+  isCorner,
   LOT_DEPTH,
   LOT_TOP,
   screenTop,
   tilePoint,
   touchesSideCorner,
+  type Vec3,
 } from "./board-layout.js";
 import { championshipTagTexture } from "./board-textures.js";
 import { goldMatcap, haloTexture, trophyGeometry } from "./Landmarks.js";
@@ -49,6 +52,20 @@ export function championshipSpot(tile: number) {
     screenTop(tile) * (LOT_DEPTH / 2 - 0.05),
   );
 }
+
+/** Its highest point as it turns on its pole, handles included. */
+const CUP_TOP = 0.5;
+
+/** The top of the cup over every space that can host it. */
+export const CUP_PEAKS: readonly Vec3[] = Array.from(
+  { length: BOARD_SIZE },
+  (_, tile) => tile,
+)
+  .filter((tile) => !isCorner(tile))
+  .map((tile) => {
+    const [x, z] = championshipSpot(tile);
+    return [x, LOT_TOP + championshipPole(null, tile) + CUP_TOP, z];
+  });
 
 export function cupGeometry() {
   return bake([

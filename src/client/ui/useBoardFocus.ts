@@ -1,4 +1,5 @@
 import { type RefObject, useLayoutEffect, useState } from "react";
+import { interfaceZoom } from "../board-view.js";
 
 type Spots = typeof import("./board-spots.js");
 let spots: Spots | undefined;
@@ -38,9 +39,6 @@ function findLot(stage: HTMLElement, tile: number) {
   );
   if (!layer || !spots) return null;
   const read = (name: string) => Number(layer.dataset[name] ?? 0) || 0;
-  const ui = Number.parseFloat(
-    getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom"),
-  );
   return spots.lotSpot(tile, {
     width: layer.clientWidth,
     height: layer.clientHeight,
@@ -48,7 +46,7 @@ function findLot(stage: HTMLElement, tile: number) {
     yaw: read("boardYaw"),
     pitch: read("boardPitch"),
     pan: { x: read("boardPanX"), y: read("boardPanY") },
-    ui: ui > 0 ? ui : 1,
+    ui: interfaceZoom(),
   });
 }
 

@@ -33,44 +33,48 @@ export default function Scoreboard({
     <div className="scoreboard" data-ended={ended}>
       <header className="match-topbar">
         {!ended && <MatchClock clock={clock} />}
-        <div className="match-notes">
-          {!ended &&
-            game.config.timeLimitMinutes !== null &&
-            game.config.roundLimit < 10_000 && (
-              <span className="toy-tag">
-                {t(
-                  `Manche ${game.round}/${game.config.roundLimit}`,
-                  `Round ${game.round}/${game.config.roundLimit}`,
-                )}
-              </span>
-            )}
-          {championship}
-          {clock.pausedAt !== null && (
-            <button
-              type="button"
-              className="toy-tag match-paused"
-              onClick={onPauseMenu}
-            >
-              {t("Partie en pause", "Game paused")}
-            </button>
-          )}
-          {/* Only a problem is worth reading: a healthy connection stays silent. */}
-          <span
-            className="match-connection"
-            role="status"
-            data-state={connection}
-          >
-            {connection !== "online" && (
-              <>
-                <span className="connection-dot" data-state={connection} />
-                {connection === "offline"
-                  ? t("Hors ligne", "Offline")
-                  : t("Reconnexion…", "Reconnecting…")}
-              </>
-            )}
-          </span>
-        </div>
       </header>
+      {/* Tags hang from both ends of the bar: the board's back corner, with the
+          stadium, stands right under the clock. */}
+      <div className="match-notes" data-end="left">
+        {championship}
+      </div>
+      <div className="match-notes" data-end="right">
+        {!ended &&
+          game.config.timeLimitMinutes !== null &&
+          game.config.roundLimit < 10_000 && (
+            <span className="toy-tag">
+              {t(
+                `Manche ${game.round}/${game.config.roundLimit}`,
+                `Round ${game.round}/${game.config.roundLimit}`,
+              )}
+            </span>
+          )}
+        {clock.pausedAt !== null && (
+          <button
+            type="button"
+            className="toy-tag match-paused"
+            onClick={onPauseMenu}
+          >
+            {t("Partie en pause", "Game paused")}
+          </button>
+        )}
+        {/* Only a problem is worth reading: a healthy connection stays silent. */}
+        <span
+          className="match-connection"
+          role="status"
+          data-state={connection}
+        >
+          {connection !== "online" && (
+            <>
+              <span className="connection-dot" data-state={connection} />
+              {connection === "offline"
+                ? t("Hors ligne", "Offline")
+                : t("Reconnexion…", "Reconnecting…")}
+            </>
+          )}
+        </span>
+      </div>
       <nav
         className="game-tools"
         aria-label={t("Outils de la partie", "Game tools")}

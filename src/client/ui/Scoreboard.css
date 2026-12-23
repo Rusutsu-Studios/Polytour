@@ -13,6 +13,8 @@
   pointer-events: auto;
 }
 .game-tools {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: repeat(4, 44px) var(--clock) repeat(4, 44px);
   align-items: center;
@@ -96,7 +98,7 @@
 /* The clock stands taller than the bar and in front of it. */
 .match-topbar {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   top: -3px;
   left: 50%;
   width: var(--clock);
@@ -129,14 +131,19 @@
   background: var(--yellow);
   box-shadow: inset 0 -7px 0 var(--yellow-lip);
 }
+/* Tucked under the bar, clear of the board's back corner. */
 .match-notes {
   position: absolute;
-  top: calc(100% - 7px);
-  left: 50%;
-  translate: -50% 0;
+  top: calc(100% - 5px);
+  left: 16px;
   display: grid;
-  justify-items: center;
+  justify-items: start;
   gap: 3px;
+}
+.match-notes[data-end="right"] {
+  right: 16px;
+  left: auto;
+  justify-items: end;
 }
 .match-paused {
   background: var(--yellow);
@@ -163,9 +170,6 @@
 .scoreboard[data-ended="true"] {
   .game-tools {
     display: flex;
-  }
-  .match-topbar {
-    top: 60px;
   }
 }
 
@@ -209,10 +213,5 @@
     padding-bottom: 3px;
     border-radius: 14px;
     box-shadow: none;
-  }
-  .match-notes {
-    top: 2px;
-    left: calc(100% + 8px);
-    translate: none;
   }
 }
