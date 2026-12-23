@@ -1,44 +1,57 @@
 .player-avatar {
   position: relative;
-  width: 58px;
-  height: 70px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   flex-shrink: 0;
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--player-color) 10%, #fffaf0);
+  width: 58px;
+  height: 58px;
+  border: var(--outline-s);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--player-color) 26%, #ffffff);
   overflow: hidden;
 }
+.avatar-portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The figurine, drawn like every other piece: flat fills in a night outline. */
 .avatar-pawn {
   display: block;
   width: 100%;
   height: 100%;
 }
+:is(.avatar-tone, .avatar-shade, .avatar-ivory, .avatar-skin) {
+  stroke: var(--nuit);
+  stroke-width: 3.4;
+  stroke-linejoin: round;
+}
 .avatar-tone {
   fill: var(--player-color);
 }
 .avatar-shade {
-  fill: color-mix(in srgb, var(--player-color) 76%, #173b45);
+  fill: color-mix(in srgb, var(--player-color) 68%, var(--nuit));
 }
 .avatar-light {
-  fill: color-mix(in srgb, var(--player-color) 78%, #ffffff);
+  fill: color-mix(in srgb, var(--player-color) 62%, #ffffff);
 }
 .avatar-ivory {
-  fill: #fffaf0;
+  fill: #ffffff;
 }
 .avatar-skin {
-  fill: #f7c88b;
+  fill: #ffcf96;
 }
 .avatar-cheek-shade {
-  fill: #d98f54;
-  opacity: 0.28;
+  fill: #e88f5c;
+  opacity: 0.32;
 }
 .avatar-cheek {
-  fill: #f0a07c;
+  fill: #ff9a86;
 }
 .avatar-eye {
-  fill: #173b45;
+  fill: var(--nuit);
 }
 .avatar-glint {
   fill: #ffffff;
@@ -47,22 +60,17 @@
 .avatar-seam,
 .avatar-fold {
   fill: none;
-  stroke-width: 2.4;
+  stroke-width: 2.6;
   stroke-linecap: round;
 }
 .avatar-smile {
-  stroke: #944f35;
+  stroke: var(--nuit);
 }
 .avatar-seam {
-  stroke: color-mix(in srgb, var(--player-color) 76%, #173b45);
-  stroke-width: 1.8;
-}
-.avatar-fold {
-  stroke: #d8cbb4;
+  stroke: color-mix(in srgb, var(--player-color) 68%, var(--nuit));
   stroke-width: 2;
 }
-.avatar-portrait {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.avatar-fold {
+  stroke: #b9a9f5;
+  stroke-width: 2.4;
 }

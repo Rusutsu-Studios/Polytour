@@ -7,10 +7,7 @@
   border: 0;
   overflow: visible;
   background: transparent;
-  color: #203c42;
-}
-.notice-dialog::backdrop {
-  background: rgb(18 48 64 / 30%);
+  color: var(--nuit);
 }
 .notice-stage {
   display: flex;
@@ -22,14 +19,15 @@
   width: 100%;
   height: auto;
   max-height: calc(100vh - 250px);
-  filter: drop-shadow(0 18px 30px rgb(12 45 53 / 30%));
+  filter: none;
 }
 /* The paper's clip-path would cut a box-shadow, so its wrapper casts it. */
 .notice-banner {
   width: min(88%, 860px);
   margin-top: clamp(-96px, -9vh, -48px);
-  filter: drop-shadow(0 6px 0 rgb(58 83 85 / 22%))
-    drop-shadow(0 18px 28px rgb(12 45 53 / 30%));
+  filter: drop-shadow(
+    0 6px 0 color-mix(in srgb, var(--nuit-soft) 22%, transparent)
+  );
 }
 .notice-paper {
   position: relative;
@@ -39,10 +37,10 @@
   background:
     repeating-linear-gradient(
       100deg,
-      rgb(140 110 70 / 4%) 0 2px,
+      color-mix(in srgb, var(--nuit-soft) 4%, transparent) 0 2px,
       transparent 2px 7px
     ),
-    linear-gradient(#faf4e7, #ebdec6);
+    linear-gradient(var(--surface), var(--surface-soft));
   /* Torn paper edges. */
   clip-path: polygon(
     1% 9%,
@@ -65,23 +63,18 @@
 }
 .notice-banner h2 {
   margin: 0;
-  color: #1f5fae;
-  font:
-    900 clamp(24px, 2.7vw, 42px) / 1.12 "Trebuchet MS",
-    "Segoe UI",
-    sans-serif;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
+  color: var(--violet-deep);
+  font: 400 clamp(24px, 2.7vw, 42px) / 1.12 var(--font-display);
   text-wrap: balance;
 }
 .notice-banner p {
   margin: 10px 0 0;
-  color: #47666c;
+  color: var(--nuit-soft);
   font-size: clamp(15px, 1.25vw, 19px);
   font-weight: 600;
 }
 .notice-banner p strong {
-  color: #203c42;
+  color: var(--nuit);
   font-weight: 900;
 }
 .notice-reading {
@@ -89,7 +82,7 @@
   inset: auto 6% 10px;
   height: 5px;
   border-radius: 3px;
-  background: rgb(80 60 30 / 12%);
+  background: color-mix(in srgb, var(--nuit) 12%, transparent);
   overflow: hidden;
 }
 .notice-reading i {
@@ -103,16 +96,14 @@
   padding: 9px 20px;
   border: 0;
   border-radius: 999px;
-  color: #203c42;
-  background: #fffaf0;
-  box-shadow: 0 3px 0 rgb(58 83 85 / 35%);
-  font:
-    800 15px "Trebuchet MS",
-    sans-serif;
+  color: var(--nuit);
+  background: var(--surface);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--nuit-soft) 35%, transparent);
+  font: 400 15px var(--font-display);
   cursor: pointer;
 }
 .notice-continue:hover {
-  background: #fff;
+  background: var(--surface);
 }
 .notice-continue span {
   margin-left: 10px;

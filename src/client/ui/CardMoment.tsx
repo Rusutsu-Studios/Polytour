@@ -201,7 +201,7 @@ export default function CardMoment({
           </p>
           <button
             type="button"
-            className="button blue chance-continue"
+            className="button primary chance-continue"
             onClick={() => finish.current()}
           >
             {t("Continuer", "Continue")} <span aria-hidden="true">↗</span>

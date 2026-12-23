@@ -1,54 +1,63 @@
 ---
 name: Polytour
-description: A PC property-board game seen from its Start corner, with a classic printed board and corner player HUDs.
+description: A PC property-board game played like a party game on the sofa, with chunky toy controls around a printed board.
 colors:
-  ink: "#173b45"
-  muted-ink: "#47666c"
-  sky: "#75d4ed"
-  sky-light: "#b7edfa"
-  sky-deep: "#5bc3e5"
-  grass: "#a5c957"
-  grass-light: "#badb72"
-  grass-deep: "#95b949"
-  grass-detail: "#d5e698"
-  paper: "#fffaf0"
-  primary: "#c74024"
-  primary-dark: "#98291a"
-  primary-hover: "#b8331b"
-  gold: "#ffcb55"
-  sea: "#67cbe3"
+  nuit: "#2a1a5e"
+  sky: "#45bdf5"
+  sky-ray: "#5cc8f9"
+  surface: "#ffffff"
+  surface-soft: "#ece7ff"
+  violet: "#6b4de6"
+  yellow: "#ffc928"
+  yellow-lip: "#e09600"
+  pink: "#ff4f8b"
+  mint: "#1fbf8c"
+  red: "#e8352e"
   player-coral: "#be3d24"
   player-blue: "#236cce"
   player-violet: "#8151b5"
   player-green: "#26764c"
 typography:
   display:
-    fontFamily: "Trebuchet MS, Segoe UI, sans-serif"
-    fontWeight: 900
-  body:
-    fontFamily: "Segoe UI, system-ui, sans-serif"
-    fontSize: "16px"
+    fontFamily: "Lilita One"
     fontWeight: 400
-    lineHeight: 1.5
+  body:
+    fontFamily: "Nunito Variable"
+    fontSize: "16px"
+    fontWeight: 600
+    lineHeight: 1.45
 rounded:
-  small: "8px"
-  panel: "16px"
-spacing:
-  small: "8px"
-  control: "12px"
-  panel: "24px"
+  tag: "10px"
+  control: "16px"
+  panel: "26px"
 components:
   button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.paper}"
-    rounded: "{rounded.small}"
-    padding: "14px 22px"
+    backgroundColor: "{colors.yellow}"
+    textColor: "{colors.nuit}"
+    rounded: "{rounded.control}"
   button-secondary:
-    backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.small}"
-    padding: "12px 18px"
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.nuit}"
+    rounded: "{rounded.control}"
 ---
+
+## Interface
+
+**Every control is a chunky toy piece.** A thick night-violet outline, a flat bright fill and a solid lip drawn inside the outline, which flattens as the piece sinks under a press. No blurred shadow, glow, glass or gradient surface.
+
+- **Tokens** live in `src/client/styles/tokens.css`: colours, type scale, line widths, radii, lips, motion, layers and the interface zoom. A stylesheet never repeats one of these values.
+- **Primitives** live in `src/client/styles/controls.css`: `.button` (`.primary`, `.secondary`, `.ink`, `.quiet`), `.text-button`, `.icon-button`, fields, `.toy-switch`, `.toy-slider`, `.toy-segments`, `.toy-panel`, `.toy-tag` and `.toy-dialog`. A variant only sets `--fill`, `--hover`, `--lip`, `--on`, `--depth` and `--icon-tone`; the shared rules draw every state.
+- **One stylesheet per component**, imported by it. Views live in `src/client/ui/`, and `App.tsx` only chooses which one is on screen.
+- **Yellow is the action.** A screen has one yellow piece to press. Violet carries headers and tools, white and lavender carry content, pink marks a count that waits, mint a gain and red a loss or an error.
+- **Lilita One** writes titles, names, amounts and buttons, in normal case with no letter spacing. It has no tabular figures, so an amount or a clock that changes goes through `Digits`, one cell per figure. **Nunito** writes the rest, 15 px or more at 1440x900 and never under 13 px. Both are bundled with the app.
+- **Icons** (`Icon.tsx`) are outlined in the text colour around a body in `--icon-tone`.
+- Tags, ribbons and tickets lean by 1 to 3 degrees. Text to read stays straight.
+- **Motion** lasts 120 to 320 ms for controls. `data-reduced-motion` on the root zeroes the shared durations; the turn clock keeps real time.
+- **Zoom:** layers above the board grow with `--ui-zoom`, and the pieces around it with `--hud-zoom`. Inside them, use `--uvw` and `--uvh` instead of viewport units.
+
+**Match frame.** Players sit in the corners as round medallions: the ring is their colour, then their turn clock, and the figurine says whose turn it is. The name is a ribbon, the cash a capsule, and status and held cards are tags hanging from it. A single piece at the top centre holds the clock with the tools on both sides. The current action stands at the bottom centre, under the Start corner.
+
+**Home and lobby.** One white console on the sunburst sky beside the board, with a single large Play button. The lobby shows characters as cards side by side, the room code as a ticket to copy, and the start button always in view.
 
 ## Overview
 
@@ -111,20 +120,13 @@ Build the scene with React Three Fiber and Three.js. GSAP owns scene choreograph
 
 ## Colors
 
-Sky blue owns the viewport as a soft radial gradient with a few faint floating tiles, a green park town with pale paving owns the board center and ivory carries the track and compact functional controls. Each country paves its cities its own way, in its own color, as on the reference boards: a lawn, flagstones, a Portuguese wave mosaic, smooth concrete slabs for Germany (square) and Switzerland (long, staggered), crazy paving, slate and a timber deck. Stones vary slightly in tone and carry a soft lit and shaded edge so the ground reads as built, not printed; their joints stay only a little deeper than the stones, so a pavement never competes with names and prices. Six country colors are vivid hues spread around the wheel (blue, orange, green, yellow, teal, orchid pink) and the two concrete regions take muted tones (slate lavender, warm taupe), so none reads as another; look-alike pairs sit on different sides of the board and yellow stays away from the beaches' sand. Price strips, the tax square and the chance squares are smooth light concrete. Ink preserves readable prices and names; coral identifies the current primary action; gold identifies festivals and their multiplier. Four player colors identify the players.
+Sky blue owns the viewport as a sunburst of two flat tones, a green park town with pale paving owns the board center and ivory carries the track. Each country paves its cities its own way, in its own color, as on the reference boards: a lawn, flagstones, a Portuguese wave mosaic, smooth concrete slabs for Germany (square) and Switzerland (long, staggered), crazy paving, slate and a timber deck. Stones vary slightly in tone and carry a soft lit and shaded edge so the ground reads as built, not printed; their joints stay only a little deeper than the stones, so a pavement never competes with names and prices. Six country colors are vivid hues spread around the wheel (blue, orange, green, yellow, teal, orchid pink) and the two concrete regions take muted tones (slate lavender, warm taupe), so none reads as another; look-alike pairs sit on different sides of the board and yellow stays away from the beaches' sand. Price strips, the tax square and the chance squares are smooth light concrete. Ink preserves readable prices and names; gold identifies festivals and their multiplier. Four player colors identify the players.
 
 **The Identity Rule.** Players are told apart by color only (user decision, 3 October 2026). Pawns, roofs, flags, rents, corner HUDs and the inspector use the player's color; no circle, diamond, triangle or square symbols appear anywhere. The four colors stay far apart in hue and lightness, and names accompany colors wherever a player is referred to in text.
 
 ## Typography
 
-Keep system fonts and avoid a network font requirement. Trebuchet supplies the compact toy-game identity; Segoe UI supplies functional labels. Cash, prices, dice values and countdowns use tabular numerals. Essential desktop HUD labels remain at least 14 px at the minimum layout target. Large marketing headlines do not occupy the match viewport.
-
-Primary player names, decision prompts, deadlines and choices use at least 14 px.
-Supporting portfolio counts and connection/seat captions may use 9–12 px; money
-uses 24–31 px, contextual titles 21–24 px, and the lobby alone uses display sizes.
-Construction-choice prices use 19 px at the main target and 17 px at 1280×720;
-their rent and hotel prerequisites use at least 14 px.
-Solid coral actions use a darker tone so ivory button text exceeds 4.5:1 contrast.
+Interface type is described in Interface above. At the main target HUD money uses at least 22 px, prompts and choices 16 px or more, and supporting captions 13 px or more. Large display sizes belong to the home screen, the lobby and the few big moments.
 
 Board lettering is part of the track: town names and prices sit on their tiles. Prices use the compact printed form (350K, 1,2M) so they can be large; the corner names use white letters with a dark outline. Selected and decision-related destinations receive a readable DOM label with their price, owner and rent; small perspective labels never become the only way to understand a choice.
 
@@ -132,7 +134,7 @@ Board lettering is part of the track: town names and prices sit on their tiles. 
 
 PC browser play with a mouse and keyboard is the priority. Validate 1280×720 as the minimum, with 1440×900 and 1920×1080 as the main targets. During a match, the board sits between the match title and tools above and the current choice below, centered, and all four corners stay visible through a fixed isometric orthographic camera aimed from the Start corner. The page must not require vertical scrolling to find a required action. On 1440p and 4K screens at 100 % scaling, the DOM interface zooms in steps (×1.25 to ×2) to keep the 1920×1080 proportions; the board framing reserves the zoomed bands, and the WebGL canvases never zoom.
 
-Place four compact player HUDs at the corners, approximately 296×98 px at the main target: a portrait tile in the screen corner showing the same hat as that player's pawn, a ribbon in the player's color carrying the name, and an ivory plate with the cash and concise portfolio status. Bottom seats carry the ribbon below the plate; right seats mirror left seats. Each seat's banknote reserve lies beside the board edge nearest its HUD. Keep room/connection state, remaining match time and animation controls discreet. Rolls, opponent turns and minimized choices use the compact bottom-center prompt. A player's other legal decisions open a temporary centered illustrated dialog, up to 850 px wide, as requested in the later reference. Settings use a 900 px sheet. Fit each dialog within the minimum PC viewport, then return focus to play. Keep the board's camera and size throughout.
+Place the player HUDs at the corners: a medallion showing the same hat as that player's pawn, a ribbon in the player's color carrying the name, and a capsule with the cash, its status and held cards hanging below. Right seats mirror left seats; more than four players would stack in the same corners. Each seat's banknote reserve lies beside the board edge nearest its HUD. Keep room/connection state, remaining match time and animation controls discreet. Rolls, opponent turns and minimized choices use the compact bottom-center prompt. A player's other legal decisions open a temporary centered illustrated dialog, up to 850 px wide, as requested in the later reference. Settings use a 900 px sheet. Fit each dialog within the minimum PC viewport, then return focus to play. Keep the board's camera and size throughout.
 
 Journal, randomness proof, instructions, room information and tile details are closed by default. Open them as dismissible popovers or dialogs through labeled controls. Selecting a board tile opens details for that tile, without previous/next navigation or a toolbar magnifier. During a match, graphics quality is selected only in Pause > Video with Potato PC, Low and High choices side by side. The room panel shows compact player portraits with names below, and the leader can choose an eligible successor there. The shared avatar renderer keeps cosmetic appearance independent of seat color and room role, ready for future custom portraits. The lobby exposes name, create/join and settings alongside the world; it does not determine the match's composition.
 
@@ -142,7 +144,7 @@ Mobile is best effort. A future touch adaptation may use its own layout; portrai
 
 The board has a two-tone physical edge and slightly raised lot faces. Each lot is printed in two parts, as on the reference boards (issue #57); only beaches are a single piece of sand. The city ground takes the end nearest the top of the screen (the inner end on the two front sides, the outer end on the two back sides): small original buildings stand at its top and the city name sits below them. The price strip takes the other end and shows only the amount: the purchase price in ink, or once the lot is sold the rent in the owner's color. A crisp dark seam and the strip's lit edge separate the two parts. No other label repeats ownership or development, because the buildings already show both. Buildings never hide the name or the amount below them. Pawns walk on a road just inside the lots; on the corners they stand on the free inner quarter, beside the landmark. Gabled houses, a compact hotel with two wings and a golden finial, and a restrained landmark distinguish development without tall towers. Every object appears once: a beach has one parasol, a town plot one coloured outline, and no tree stands in front of the town's near streets. Reduce vegetation and corner scenery to recognizable small silhouettes: a palm island, an open-air festival arena and an airport with its tower and airliner. Start is printed flat, with a checkered line, an arrow toward the first lot and the room's salary, so nothing tall stands at the front of the board. The center is a low town around a paved plaza that stays available to the dice, which take the roller's color and show their total on a small scoreboard. Town heights follow a visibility rule: an object may be no taller than its distance to the lawn edge behind it, so the back road, back lots and pawns always stay in view; the tallest town building (0.68 units) stands lower than a die's top face. Lot buildings remain the authoritative development display; the town plots echo them.
 
-Compact ivory controls use restrained structural shadows, and action buttons retain a darker lower edge for a physical press. Avoid permanent glass overlays across the board. Hover, ownership changes and festivals add local feedback, not general interface ornament.
+Controls take their depth from the outline and the lip described in Interface, never from a blurred shadow. Avoid permanent glass overlays across the board. Hover, ownership changes and festivals add local feedback, not general interface ornament.
 
 **The Material Rule.** Depth describes a physical toy or a usable control.
 
@@ -171,19 +173,6 @@ Browser verification covers the reduced-animation toggle, a decreasing match cou
 An explicitly inspected city stays selected while pawns move. Until the user
 selects a city, the highlight follows the active pawn automatically. The city
 heading, selection and price are verified through a change of active position.
-
-### Detector review of the refinement
-
-The manual Impeccable detector was run for App.tsx, App.css and BoardScene.tsx on
-1 October. Its two side-border warnings identify the transparent CSS triangle
-forming the landmark miniature's roof (`.building-miniature[data-level="5"]
-i::before`), not a card accent. Keep that geometric construction. The rounded
-accent warning identifies the accessible flat-board tile's country-colour strip,
-which communicates the board grouping alongside its text; keep it for WebGL
-fallback. Palette/type/radius advisories span the existing toy materials and
-compact HUD styles; the prose above records their purpose and minimum essential
-label size. This detector output is not a clean machine verdict; browser captures
-and interaction checks remain the visual acceptance evidence.
 
 ## Do's and Don'ts
 

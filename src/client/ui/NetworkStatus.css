@@ -1,0 +1,15 @@
+.network-status {
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--nuit);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.network-status:hover {
+  background: var(--surface);
+}

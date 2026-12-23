@@ -1,0 +1,109 @@
+/* The panel a tool opens: under the scoreboard, or above your own corner for
+   the journal, so the board stays readable while it is open. */
+.tool-drawer {
+  position: absolute;
+  z-index: var(--z-drawer);
+  top: 92px;
+  left: 50%;
+  translate: -50% 0;
+  width: min(460px, 100 * var(--uvw) - 48px);
+  max-height: calc(100 * var(--uvh) - 240px);
+  padding: 18px 20px 26px;
+  overflow-y: auto;
+  border: var(--outline);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
+}
+.tool-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.tool-drawer-head h2 {
+  font-size: var(--title-m);
+}
+.held-cards-note {
+  margin-bottom: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.tool-drawer--journal {
+  top: auto;
+  /* Above your own corner and the bubble over it. */
+  bottom: 178px;
+  left: 14px;
+  translate: none;
+  display: flex;
+  flex-direction: column;
+  width: min(350px, 50 * var(--uvw) - 24px);
+  height: min(360px, 50 * var(--uvh) - 12px);
+  max-height: none;
+  padding: 14px 16px 18px;
+  overflow: hidden;
+}
+.game-shell:has(.match-network) .tool-drawer--journal {
+  bottom: 192px;
+}
+.tool-drawer--journal .tool-drawer-head {
+  flex-shrink: 0;
+  margin-bottom: 8px;
+}
+.journal {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.journal ol {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.journal li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+}
+.journal-event-text {
+  font-variant-numeric: tabular-nums;
+}
+.journal-player {
+  font-weight: 800;
+}
+.room-tool-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 6px 0 18px;
+}
+.room-tool-code strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 30px;
+}
+@media (max-width: 1000px), (max-height: 560px) {
+  .tool-drawer--journal {
+    bottom: 100px;
+    left: 8px;
+    height: min(360px, 100 * var(--uvh) - 190px);
+  }
+}
+@media (max-width: 640px) {
+  .tool-drawer {
+    top: 176px;
+    width: calc(100 * var(--uvw) - 24px);
+  }
+  .tool-drawer--journal {
+    top: auto;
+    width: calc(100 * var(--uvw) - 16px);
+  }
+}

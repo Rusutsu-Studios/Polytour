@@ -7,17 +7,12 @@
   max-height: none;
   padding: 0;
   margin: auto;
-  border: 0;
-  border-radius: 16px;
+  border: var(--outline);
+  border-radius: var(--radius-panel);
   overflow: visible;
-  color: #173b45;
-  background: #fffaf0;
-  box-shadow:
-    0 8px 0 #526f5f,
-    0 23px 70px #173b454d;
-}
-.decision-popup::backdrop {
-  background: #173b4561;
+  color: var(--nuit);
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
 }
 .decision-popup-inner {
   padding: 30px 30px 18px;
@@ -34,33 +29,16 @@
   min-width: 310px;
   max-width: calc(100% - 90px);
   padding: 12px 35px;
-  color: #fffaf0;
-  background: #c74024;
-  font-family: "Trebuchet MS", sans-serif;
+  color: var(--surface);
+  background: var(--violet);
+  font-family: var(--font-display);
   font-size: 22px;
   line-height: 1.1;
-  font-weight: 900;
+  font-weight: 400;
   text-align: center;
-  border-radius: 5px;
-  box-shadow: 0 5px 0 #98291a;
-}
-.decision-popup-ribbon::before,
-.decision-popup-ribbon::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: 13px;
-  width: 24px;
-  height: 38px;
-  background: #a73220;
-}
-.decision-popup-ribbon::before {
-  right: calc(100% - 3px);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 25% 50%);
-}
-.decision-popup-ribbon::after {
-  left: calc(100% - 3px);
-  clip-path: polygon(0 0, 100% 0, 75% 50%, 100% 100%, 0 100%);
+  border: var(--outline);
+  border-radius: 18px;
+  box-shadow: inset 0 -5px 0 var(--violet-deep);
 }
 .decision-popup-topline {
   display: flex;
@@ -75,30 +53,15 @@
   gap: 8px;
   font-size: 14px;
 }
-.decision-popup .decision-timer {
-  margin-left: auto;
-  font-size: 14px;
-  padding: 5px 8px;
-  background: #eae9d9;
-}
-.decision-popup .player-dot {
-  width: 13px;
-  height: 13px;
-}
 .decision-popup .decision-minimize {
   margin-left: auto;
-  width: 29px;
-  height: 29px;
-  border-radius: 7px;
-  background: #eeecd9;
 }
 .decision-popup h2 {
   margin: 8px 0 5px;
-  font-family: "Trebuchet MS", sans-serif;
+  font-family: var(--font-display);
   font-size: 32px;
   line-height: 1.1;
-  letter-spacing: -0.02em;
-  font-weight: 900;
+  font-weight: 400;
   text-align: center;
 }
 .decision-popup h2:focus {
@@ -114,7 +77,7 @@
   text-align: center;
   font-size: 14px;
   line-height: 1.5;
-  color: #47666c;
+  color: var(--nuit-soft);
   margin-bottom: 7px;
 }
 /* The player's own city, but not even its next level fits their cash. */
@@ -127,8 +90,8 @@
   margin: 8px auto 10px;
   padding: 8px 16px;
   border-radius: 8px;
-  background: #fbe9dc;
-  color: #98291a;
+  background: var(--surface-soft);
+  color: var(--pink-deep);
   font-size: 15px;
   font-weight: 700;
   line-height: 1.35;
@@ -166,7 +129,7 @@
   background: none;
   padding: 0;
   border-radius: 0;
-  color: #47666c;
+  color: var(--nuit-soft);
   margin: -2px 0 0;
   font-size: 14px;
   line-height: 1.4;
@@ -176,8 +139,8 @@
 }
 .decision-preview-name {
   display: block;
-  font-family: "Trebuchet MS", sans-serif;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-weight: 400;
   font-size: 22px;
   line-height: 1.2;
   margin-bottom: 10px;
@@ -196,11 +159,12 @@
 .decision-ledger dt {
   font-size: 14px;
   line-height: 1.35;
-  color: #47666c;
+  color: var(--nuit-soft);
 }
 .decision-ledger dd {
   margin: 0;
-  font-weight: 850;
+  font-family: var(--font-display);
+  font-weight: 400;
   font-size: 21px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -210,15 +174,15 @@
   letter-spacing: -0.02em;
 }
 .decision-ledger .ledger-balance {
-  border-top: 1px solid #d4d6be;
+  border-top: 1px solid var(--line);
   padding-top: 9px;
   margin-top: 1px;
 }
 .decision-ledger .ledger-balance dd {
-  color: #26764c;
+  color: var(--mint-text);
 }
 .decision-ledger .ledger-balance[data-negative="true"] dd {
-  color: #b8331b;
+  color: var(--pink-deep);
 }
 .decision-popup .decision-actions {
   display: block;
@@ -241,24 +205,21 @@
   align-items: center;
   gap: 3px;
   padding: 8px 5px 10px;
-  border: 0;
-  border-radius: 10px;
-  background: #f0eddb;
-  color: #173b45;
-  box-shadow: 0 3px 0 #b8c5a5;
-  transition:
-    background 140ms,
-    transform 140ms,
-    box-shadow 140ms;
+  border: var(--outline-s);
+  border-radius: 16px;
+  background: var(--surface-soft);
+  color: var(--nuit);
+  box-shadow: inset 0 -4px 0 var(--surface-deep);
+  transition: transform var(--fast) var(--ease-out);
 }
 .decision-popup
   .construction-choice:hover:not(:is(:disabled, [aria-disabled="true"])) {
-  background: #e8eccf;
+  background: var(--surface-soft);
   transform: translateY(-2px);
 }
 .decision-popup .construction-choice[aria-pressed="true"] {
-  background: #f8db9b;
-  box-shadow: 0 3px 0 #c29336;
+  background: var(--yellow);
+  box-shadow: inset 0 -4px 0 var(--yellow-lip);
 }
 .decision-popup .construction-choice:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.6;
@@ -283,7 +244,7 @@
 .decision-popup .construction-rent {
   font-size: 14px;
   line-height: 1.4;
-  color: #47666c;
+  color: var(--nuit-soft);
   max-width: 100%;
   text-align: center;
 }
@@ -295,22 +256,23 @@
   place-items: center;
   width: 18px;
   height: 18px;
-  color: #6d521c;
+  color: var(--nuit);
 }
 /* Not available to this player yet (rule or cash): visible, muted, locked. */
 .decision-popup .construction-choice[data-locked="true"] {
   opacity: 1;
   cursor: not-allowed;
-  background: #ebeae0;
-  box-shadow: 0 3px 0 #d0d1c3;
-  color: #6f8183;
+  background: var(--surface-soft);
+  border-color: var(--line);
+  box-shadow: none;
+  color: var(--nuit-soft);
 }
 .decision-popup .construction-choice[data-locked="true"] .city-art {
   filter: grayscale(1);
   opacity: 0.45;
 }
 .decision-popup .construction-choice[data-locked="true"] .construction-rent {
-  color: #869495;
+  color: var(--nuit-soft);
 }
 .decision-popup .destination-choice {
   display: block;
@@ -326,9 +288,9 @@
   min-height: 44px;
   width: 100%;
   padding: 10px 14px;
-  background: #eeefdc;
-  color: #173b45;
-  border: 1px solid #b4bea5;
+  background: var(--surface-soft);
+  color: var(--nuit);
+  border: 1px solid var(--line);
   border-radius: 8px;
   font-size: 15px;
 }
@@ -341,17 +303,6 @@
   justify-content: center;
   gap: 10px;
   margin: 15px 0;
-}
-.decision-popup .decision-other-choices .button.secondary[aria-pressed="true"] {
-  background: #f8db9b;
-  box-shadow: 0 3px 0 #c29336;
-}
-.decision-popup .decision-other-choices .button[data-locked="true"] {
-  opacity: 1;
-  cursor: not-allowed;
-  background: #ebeae0;
-  color: #52676a;
-  box-shadow: 0 3px 0 #d0d1c3;
 }
 .decision-confirmation {
   display: flex;
@@ -368,78 +319,7 @@
   flex: 1;
   max-width: 430px;
   justify-content: space-between;
-  background: #c74024;
-  color: #fffaf0;
-  box-shadow: 0 4px 0 #98291a;
 }
-.decision-popup
-  .decision-confirm:hover:not(:is(:disabled, [aria-disabled="true"])) {
-  background: #b8331b;
-}
-.decision-popup
-  .decision-confirm:active:not(:is(:disabled, [aria-disabled="true"])) {
-  transform: translateY(2px);
-  box-shadow: none;
-}
-.decision-popup .decision-confirmation .quiet {
-  background: #e9e9d9;
-  color: #173b45;
-}
-.decision-popup .decision-confirm:is(:disabled, [aria-disabled="true"]) {
-  opacity: 0.6;
-  box-shadow: none;
-}
-.decision-resume {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  text-align: left;
-}
-.decision-resume > span:first-of-type {
-  flex: 1;
-}
-.decision-resume small {
-  display: block;
-  margin-top: 3px;
-  font-size: 12px;
-  font-weight: 400;
-}
-.decision-dock-timer {
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-.game-shell .decision-compact:has(.decision-resume) h2,
-.game-shell .decision-compact:has(.decision-resume) .decision-kicker {
-  display: none;
-}
-.game-shell .decision-compact:has(.decision-resume) {
-  padding: 0;
-  min-width: 300px;
-  background: none;
-  box-shadow: none;
-  overflow: visible;
-}
-.contextual-action:has(.decision-resume) {
-  width: min(340px, calc(100vw - 570px));
-}
-.game-shell .decision-compact:has(.decision-resume) .decision-actions {
-  display: block;
-  margin-top: 0;
-}
-.game-shell .decision-compact .decision-resume {
-  width: 100%;
-  padding: 12px 16px;
-  background: #fffaf0;
-  color: #173b45;
-  box-shadow:
-    0 4px 0 #59949780,
-    0 8px 25px #173b451c;
-}
-.game-shell .decision-compact .decision-resume:hover {
-  background: #f8db9b;
-}
-
 /* A two-row dock sits below the board, leaving every sale price clickable. */
 .game-shell .contextual-action[data-sale="true"] {
   top: auto;
@@ -474,20 +354,20 @@
   gap: 2px;
 }
 .sale-ledger dt {
-  color: #47666c;
+  color: var(--nuit-soft);
   font-size: 14px;
   line-height: 1.2;
 }
 .game-shell .decision-sale .sale-ledger dd {
   margin: 0;
-  color: #b8331b;
+  color: var(--pink-deep);
   font-size: 16px;
   font-weight: 850;
   line-height: 1.15;
   white-space: nowrap;
 }
 .game-shell .decision-sale .sale-ledger > div[data-negative="false"] dd {
-  color: #26764c;
+  color: var(--mint-text);
 }
 .sale-selection {
   display: flex;
@@ -496,7 +376,7 @@
   flex: 1;
   min-width: 0;
   gap: 8px;
-  color: #173b45;
+  color: var(--nuit);
 }
 .sale-selection > div {
   min-width: 0;
@@ -511,20 +391,20 @@
 }
 .sale-selection span {
   margin-top: 2px;
-  color: #47666c;
-  font-size: 12px;
+  color: var(--nuit-soft);
+  font-size: 14px;
   line-height: 1.25;
 }
 .sale-selection > b {
-  color: #26764c;
+  color: var(--mint-text);
   font-size: 19px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .sale-note {
   margin: 9px 0 0;
-  color: #47666c;
-  font-size: 12px;
+  color: var(--nuit-soft);
+  font-size: 14px;
   line-height: 1.3;
 }
 .sale-controls {
@@ -536,8 +416,8 @@
 .sale-warning {
   flex: 1;
   margin: 0;
-  color: #47666c;
-  font-size: 12px;
+  color: var(--nuit-soft);
+  font-size: 14px;
   line-height: 1.3;
 }
 .sale-confirmation {
@@ -550,40 +430,26 @@
   font-size: 14px;
   white-space: nowrap;
 }
-.game-shell .sale-confirmation .quiet {
-  background: #e9e9d9;
-  color: #173b45;
-  box-shadow: none;
-}
 .sale-confirmation .sale-confirm {
   min-width: 144px;
   justify-content: space-between;
 }
-.sale-confirmation .decision-bankruptcy {
-  background: #c74024;
-  color: #fffaf0;
-  box-shadow: 0 4px 0 #98291a;
-}
-.sale-confirmation .sale-confirm:is(:disabled, [aria-disabled="true"]) {
-  opacity: 0.6;
-  box-shadow: none;
-}
 .game-shell .flat-board button[data-sale="true"] {
-  outline: 3px solid #26764c;
+  outline: 3px solid var(--mint-text);
   outline-offset: -3px;
 }
 .game-shell .flat-board button[aria-pressed="true"] {
-  background: #f8db9b;
-  outline-color: #c29336;
+  background: var(--yellow);
+  outline-color: var(--nuit-soft);
 }
 .game-shell .flat-board[data-sale-active="true"] button {
-  background: #747983;
-  color: #f4f6f8;
+  background: var(--surface-deep);
+  color: var(--surface);
   filter: grayscale(1);
 }
 .game-shell .flat-board[data-sale-active="true"] button[data-sale="true"] {
-  background: #fff;
-  color: #173b45;
+  background: var(--surface);
+  color: var(--nuit);
   filter: none;
 }
 

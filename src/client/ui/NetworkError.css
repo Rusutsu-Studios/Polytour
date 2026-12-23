@@ -1,0 +1,43 @@
+/* A problem speaks in red, away from the action it interrupts: under the
+   scoreboard during a match, over the board preview elsewhere. */
+.network-error {
+  position: fixed;
+  z-index: var(--z-toast);
+  top: 98px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: min(760px, 100 * var(--uvw) - 32px);
+  padding: 9px 11px 12px 18px;
+  border: var(--outline);
+  border-radius: 20px;
+  background: var(--red-text);
+  box-shadow: inset 0 -5px 0 #8d120d;
+  color: #ffffff;
+  font-weight: 800;
+  line-height: 1.3;
+  translate: -50% 0;
+  animation: error-in var(--slow) var(--ease-spring) both;
+}
+.lobby-shell .network-error {
+  top: auto;
+  bottom: 54px;
+  left: auto;
+  right: var(--page-x);
+  max-width: min(480px, 100 * var(--uvw) - 32px);
+  translate: none;
+}
+.network-error > span {
+  flex: 1;
+}
+.network-error :is(.text-button, .icon-button):focus-visible {
+  outline-color: #ffffff;
+}
+@keyframes error-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.95);
+  }
+}

@@ -1,10 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Polytour</title>
-  <rect width="64" height="64" rx="14" fill="#75d4ed"/>
-  <g transform="rotate(-12 32 32)">
-    <rect x="13" y="13" width="17" height="17" rx="4" fill="#c74024"/>
-    <rect x="34" y="13" width="17" height="17" rx="4" fill="#173b45"/>
-    <rect x="13" y="34" width="17" height="17" rx="4" fill="#173b45"/>
-    <rect x="34" y="34" width="17" height="17" rx="4" fill="#ffcb55"/>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="#6b4de6" stroke="#2a1a5e" stroke-width="4"/>
+  <g transform="rotate(-12 32 32)" stroke="#2a1a5e" stroke-linejoin="round">
+    <rect x="13.5" y="13.5" width="37" height="37" rx="10" fill="#e09600" stroke-width="5"/>
+    <path d="M16 23.5a7.5 7.5 0 0 1 7.5-7.5h17a7.5 7.5 0 0 1 7.5 7.5v12a7.5 7.5 0 0 1-7.5 7.5h-17a7.5 7.5 0 0 1-7.5-7.5z" fill="#ffc928" stroke="none"/>
+    <path d="M24.5 23.5h0M39.5 23.5h0M32 30h0M24.5 36.5h0M39.5 36.5h0" fill="none" stroke-width="7" stroke-linecap="round"/>
   </g>
 </svg>

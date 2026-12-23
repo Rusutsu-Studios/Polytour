@@ -1,0 +1,58 @@
+.proof-panel summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-bottom: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.proof-panel summary > span:last-child {
+  margin-left: auto;
+}
+.proof-indicator {
+  width: 14px;
+  height: 14px;
+  border: var(--outline-s);
+  border-radius: 50%;
+  background: var(--surface-soft);
+}
+.proof-indicator.verified {
+  background: var(--mint);
+}
+.proof-body {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.proof-body > p {
+  margin-bottom: 12px;
+}
+.proof-body label {
+  display: block;
+  margin-top: 10px;
+  font-weight: 700;
+}
+.proof-body input {
+  min-height: 40px;
+  font-size: var(--text-s);
+}
+.proof-body dl {
+  margin: 12px 0;
+}
+.proof-body dd {
+  margin: 1px 0 9px;
+  font-weight: 800;
+}
+.proof-value {
+  overflow-wrap: anywhere;
+}
+.proof-body a {
+  display: inline-block;
+  margin-top: 12px;
+  font-weight: 700;
+}
+.proof-result {
+  font-weight: 800;
+}
+.proof-body .text-button {
+  margin: 8px 8px 0 0;
+}

@@ -93,7 +93,7 @@ function NumberSetting({
         </output>
       </div>
       <input
-        className="room-setting-range"
+        className="room-setting-range toy-slider"
         id={`${id}-range`}
         type="range"
         min={0}
@@ -227,11 +227,11 @@ function BotDifficultySetting({
           </span>
         </span>
       </legend>
-      <div className="room-setting-pills">
+      <div className="room-setting-pills toy-segments">
         {(["easy", "medium", "hard"] as const).map((option: BotDifficulty) => (
           <div className="room-setting-bot-option" key={option}>
             <label
-              className="room-setting-pill"
+              className="room-setting-pill toy-segment"
               data-help-title={botDifficultyName(option)}
               data-help-message={botDifficultyHelp(config, option, t)}
               data-help-pin="false"
@@ -267,7 +267,7 @@ export function QuickSettings({
     if (!disabled) onChange({ ...config, ...patch });
   };
   return (
-    <div className="room-settings">
+    <div className="room-settings room-settings--quick">
       <div className="room-settings-main">
         <NumberSetting
           label={t("Capital de départ", "Starting cash")}
@@ -364,7 +364,7 @@ function TimeSetting({
       </legend>
       <div className="room-setting-time-row">
         <input
-          className="room-setting-range"
+          className="room-setting-range toy-slider"
           type="range"
           min={min}
           max={sliderMax}
@@ -422,9 +422,12 @@ function TimeSetting({
           <span>{suffix}</span>
         </div>
       </div>
-      <div className="room-setting-pills">
+      <div className="room-setting-pills toy-segments">
         {choices.map((option) => (
-          <label className="room-setting-pill" key={option ?? "unlimited"}>
+          <label
+            className="room-setting-pill toy-segment"
+            key={option ?? "unlimited"}
+          >
             <input
               type="radio"
               name={id}
@@ -541,6 +544,7 @@ export function RoomSettings({
               <label className="room-setting-toggle">
                 <input
                   type="checkbox"
+                  className="toy-switch"
                   disabled={disabled}
                   checked={config[key]}
                   onChange={(event) =>

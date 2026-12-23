@@ -1,0 +1,202 @@
+:root {
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--nuit);
+  background: var(--sky);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-width: 320px;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button,
+select,
+summary,
+label {
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  cursor: pointer;
+}
+button:is(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+input,
+select {
+  min-width: 0;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.1;
+}
+a {
+  color: var(--violet-deep);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+/* The night outline stays readable on the sky, on white and on every fill. */
+:is(button, input, select, summary, a, [tabindex]):focus-visible {
+  outline: 4px solid var(--nuit);
+  outline-offset: 3px;
+}
+/* A field already has the outline: writing in it thickens that one. */
+:is(
+  input:not([type="range"], [type="checkbox"], [type="radio"]),
+  select
+):focus-visible {
+  outline-color: var(--violet);
+  outline-offset: 0;
+}
+::selection {
+  background: var(--yellow);
+  color: var(--nuit);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The sky behind the transparent canvas: broad rays fanning from the board.
+   Each page moves the centre with --rays-x and --rays-y. */
+.sunburst,
+.game-shell,
+.lobby-shell {
+  --rays-x: 50%;
+  --rays-y: 48%;
+  background: repeating-conic-gradient(
+    from 6deg at var(--rays-x) var(--rays-y),
+    var(--sky) 0deg 11.9deg,
+    var(--sky-ray) 12.1deg 23.9deg,
+    var(--sky) 24deg
+  );
+}
+.game-shell {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.spinner {
+  flex-shrink: 0;
+  width: 1.15em;
+  height: 1.15em;
+  border: 0.2em solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* The player's own answer wins over the device, so styles follow this attribute.
+   Loops and travel stop; a surface whose timing carries meaning opts back in. */
+:root[data-reduced-motion="true"] {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s;
+    animation-duration: 0s;
+    scroll-behavior: auto;
+  }
+  .spinner {
+    animation: none;
+  }
+}
+
+/* DOM layers that grow with the interface zoom. */
+.topbar,
+.lobby-footer,
+.lobby-connection,
+.welcome-copy,
+.room-lobby-main,
+.lobby-side,
+.network-error,
+.contextual-action,
+.tool-drawer,
+.match-end-panel,
+.decision-popup,
+.chance-dialog,
+.pause-dialog,
+.help-dialog,
+.city-card-dialog {
+  zoom: var(--ui-zoom);
+}
+:is(.scoreboard, .player-card) {
+  zoom: var(--hud-zoom);
+}
+
+/* The page frame outside a match. --gutter is in window pixels, --page-x is
+   the same edge measured inside a zoomed layer. */
+.lobby-shell {
+  --gutter: max(16px, 3.2vw);
+  --page-x: calc(var(--gutter) / var(--ui-zoom));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  overflow-x: clip;
+}
+
+/* The canvas always fills the box its page gives it. */
+.canvas-layer,
+.scene-loading {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.scene-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+.connection-dot {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border: var(--outline-s);
+  border-radius: 50%;
+  background: var(--yellow);
+}
+.connection-dot[data-state="online"] {
+  background: var(--mint);
+}
+.connection-dot[data-state="offline"] {
+  background: var(--red);
+}

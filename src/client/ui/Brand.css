@@ -1,0 +1,38 @@
+.brand {
+  display: inline-block;
+  width: 190px;
+  line-height: 0;
+}
+.brand svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.brand text {
+  font-family: var(--font-display);
+  font-size: 100px;
+}
+.brand-outline {
+  fill: var(--nuit);
+  stroke: var(--nuit);
+  stroke-width: 20;
+  stroke-linejoin: round;
+}
+.brand-outline text {
+  /* The outline runs down under the lip, so the letters look cut from wood. */
+  paint-order: stroke;
+}
+.brand-lip {
+  transform: translateY(6px);
+  fill: #b9a9f5;
+}
+.brand-lip [data-word="tour"] {
+  fill: var(--yellow-lip);
+}
+.brand-face {
+  fill: #ffffff;
+}
+.brand-face [data-word="tour"] {
+  fill: var(--yellow);
+}

@@ -8,17 +8,12 @@
   max-height: none;
   padding: 0;
   margin: auto;
-  border: 0;
-  border-radius: 16px;
+  border: var(--outline);
+  border-radius: var(--radius-panel);
   overflow: visible;
-  color: #173b45;
-  background: #fffaf0;
-  box-shadow:
-    0 8px 0 #3f7f8c,
-    0 23px 70px #173b454d;
-}
-.city-card-dialog::backdrop {
-  background: #173b4561;
+  color: var(--nuit);
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
 }
 .city-card-ribbon {
   position: absolute;
@@ -29,35 +24,18 @@
   min-width: 300px;
   max-width: calc(100% - 90px);
   padding: 11px 35px;
-  color: #fffaf0;
-  background: #2f7f8e;
-  border-radius: 5px;
-  box-shadow: 0 5px 0 #1d5a68;
-}
-.city-card-ribbon::before,
-.city-card-ribbon::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: 13px;
-  width: 24px;
-  height: 38px;
-  background: #246c7b;
-}
-.city-card-ribbon::before {
-  right: calc(100% - 3px);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 25% 50%);
-}
-.city-card-ribbon::after {
-  left: calc(100% - 3px);
-  clip-path: polygon(0 0, 100% 0, 75% 50%, 100% 100%, 0 100%);
+  color: var(--surface);
+  border: var(--outline);
+  border-radius: 18px;
+  background: var(--violet);
+  box-shadow: inset 0 -5px 0 var(--violet-deep);
 }
 .city-card-ribbon h2 {
   margin: 0;
-  font-family: "Trebuchet MS", sans-serif;
+  font-family: var(--font-display);
   font-size: 25px;
   line-height: 1.1;
-  font-weight: 900;
+  font-weight: 400;
   text-align: center;
 }
 /* Keep the deed comfortable to read for properties and special spaces. */
@@ -89,13 +67,13 @@
   font-weight: 750;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  color: #3f5f63;
+  color: var(--nuit-soft);
 }
 .city-card-kind-name {
   margin-left: 4px;
   font-size: 13px;
   font-weight: 650;
-  color: #5d777a;
+  color: var(--nuit-soft);
 }
 .city-card-kind {
   width: 24px;
@@ -104,13 +82,13 @@
   place-items: center;
   border-radius: 6px;
   font-size: 14px;
-  color: #183e45;
+  color: var(--nuit);
 }
 .city-card .city-card-close {
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: #eeecd9;
+  background: var(--surface-soft);
 }
 .city-card-columns {
   display: grid;
@@ -132,10 +110,10 @@
   margin: 0;
   padding: 11px 13px;
   border-radius: 11px;
-  background: #eef0dd;
+  background: var(--surface-soft);
 }
 .city-card-owner[data-owned="true"] {
-  background: #e9f1e6;
+  background: var(--mint-soft);
 }
 .city-card-pawn {
   width: 34px;
@@ -145,8 +123,8 @@
   place-items: center;
   border-radius: 50%;
   font-size: 17px;
-  color: #fffaf0;
-  background: #9bb09a;
+  color: var(--surface);
+  background: var(--line);
 }
 .city-card-owner strong {
   display: block;
@@ -157,7 +135,7 @@
 .city-card-owner small {
   display: block;
   font-size: 13px;
-  color: #47666c;
+  color: var(--nuit-soft);
   margin-top: 2px;
 }
 .city-card-boost {
@@ -169,14 +147,14 @@
   border-radius: 7px;
   font-size: 14px;
   font-weight: 800;
-  color: #5d4b12;
-  background: #f6d97c;
-  box-shadow: 0 2px 0 #d3ae45;
+  color: var(--nuit);
+  background: var(--yellow);
+  box-shadow: 0 2px 0 var(--yellow);
 }
 .city-card-boost[data-source="country"] {
-  color: #1f4b3a;
-  background: #bfe3c4;
-  box-shadow: 0 2px 0 #87bf90;
+  color: var(--mint-text);
+  background: var(--mint-soft);
+  box-shadow: 0 2px 0 var(--mint);
 }
 .city-card-ledger {
   display: flex;
@@ -187,7 +165,7 @@
 .city-card-ledger dt {
   font-size: 12px;
   font-weight: 650;
-  color: #4a6f68;
+  color: var(--nuit-soft);
 }
 .city-card-ledger dd {
   margin: 3px 0 0;
@@ -199,13 +177,13 @@
   font-size: 32px;
   line-height: 1.05;
   letter-spacing: -0.02em;
-  color: #173b45;
+  color: var(--nuit);
 }
 .city-card-table {
   width: 100%;
   margin-top: 16px;
   border-collapse: collapse;
-  border-top: 7px solid #78bda7;
+  border-top: 7px solid var(--mint);
   font-variant-numeric: tabular-nums;
 }
 .city-card-table caption {
@@ -216,7 +194,7 @@
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #4a6f68;
+  color: var(--nuit-soft);
 }
 .city-card-table th,
 .city-card-table td {
@@ -224,14 +202,14 @@
   text-align: right;
   font-size: 15px;
   white-space: nowrap;
-  border-bottom: 1px solid #e2e3cf;
+  border-bottom: 1px solid var(--surface-soft);
 }
 .city-card-table thead th {
   padding-top: 8px;
   font-size: 12px;
   font-weight: 750;
-  color: #4a6f68;
-  background: #f4f2e2;
+  color: var(--nuit-soft);
+  background: var(--surface-soft);
 }
 .city-card-table th[scope="row"],
 .city-card-table thead th:first-child {
@@ -245,22 +223,22 @@
 }
 .city-card-table td[data-muted="true"] {
   font-weight: 650;
-  color: #7c8f8c;
+  color: var(--nuit-soft);
   text-decoration: line-through;
-  text-decoration-color: #7c8f8c8c;
+  text-decoration-color: color-mix(in srgb, var(--nuit-soft) 55%, transparent);
 }
 .city-card-table .city-card-boosted {
-  color: #7a5a00;
+  color: var(--nuit);
 }
 .city-card-table thead .city-card-boosted {
-  background: #f6e3a3;
+  background: var(--yellow);
 }
 .city-card-table tr[data-current="true"] th,
 .city-card-table tr[data-current="true"] td {
-  background: #dff0e3;
+  background: var(--mint-soft);
 }
 .city-card-table tr[data-current="true"] th[scope="row"] {
-  box-shadow: inset 4px 0 0 #2f7f8e;
+  box-shadow: inset 4px 0 0 var(--nuit-soft);
 }
 .city-card-now {
   margin-left: 8px;
@@ -270,14 +248,14 @@
   font-weight: 800;
   text-transform: uppercase;
   vertical-align: 1px;
-  color: #fffaf0;
-  background: #2f7f8e;
+  color: var(--surface);
+  background: var(--nuit-soft);
 }
 .city-card-note {
   margin: 10px 0 0;
   font-size: 12px;
   line-height: 1.5;
-  color: #557370;
+  color: var(--nuit-soft);
 }
 .city-card-rule {
   display: grid;
@@ -294,13 +272,13 @@
   place-items: center;
   border-radius: 18px;
   font-size: 40px;
-  color: #183e45;
+  color: var(--nuit);
 }
 .city-card-rule .tile-rule {
   margin: 0;
   font-size: 18px;
   line-height: 1.5;
-  color: #2f5359;
+  color: var(--nuit);
 }
 .city-card-rule .city-card-boost {
   margin: 0;

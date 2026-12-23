@@ -1,0 +1,108 @@
+/* Grand Jeu: every control is a chunky toy piece. A thick night-violet outline,
+   a flat bright fill and a solid lip under it that sinks when pressed. */
+:root {
+  /* Colour. Text pairs are checked for 4.5:1 on the surfaces they name. */
+  --nuit: #2a1a5e;
+  --nuit-soft: #5b4d8f;
+  --sky: #45bdf5;
+  --sky-ray: #5cc8f9;
+  --sky-soft: #d9f2ff;
+  --surface: #ffffff;
+  --surface-soft: #ece7ff;
+  --surface-deep: #d5caff;
+  --line: #cfc5f4;
+  --violet: #6b4de6;
+  --violet-deep: #4a2fc0;
+  --yellow: #ffc928;
+  --yellow-lip: #e09600;
+  --yellow-soft: #fff1bf;
+  --pink: #ff4f8b;
+  --pink-deep: #c4255f;
+  --pink-soft: #ffe1ec;
+  --mint: #1fbf8c;
+  --mint-lip: #128a63;
+  --mint-text: #0b7a56;
+  --mint-soft: #d5f7ea;
+  --red: #e8352e;
+  --red-lip: #a81a14;
+  --red-text: #c21f19;
+  --red-soft: #ffe2df;
+  --off: #d8d2ea;
+  --off-lip: #b9b0d6;
+  --off-text: #5d5485;
+  --scrim: rgb(42 26 94 / 62%);
+
+  /* Type. Lilita One speaks loudly, Nunito explains. */
+  --font-display: "Lilita One", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --font-body: "Nunito Variable", system-ui, -apple-system, sans-serif;
+  --text-xs: 13px;
+  --text-s: 14px;
+  --text-m: 16px;
+  --text-l: 18px;
+  --title-s: 20px;
+  --title-m: 26px;
+  --title-l: 34px;
+  --title-xl: 46px;
+
+  /* Shape: 3 px outlines, 2 px on small pieces, and a lip inside the outline. */
+  --line-w: 3px;
+  --line-w-s: 2px;
+  --outline: var(--line-w) solid var(--nuit);
+  --outline-s: var(--line-w-s) solid var(--nuit);
+  --radius-tag: 10px;
+  --radius-control: 16px;
+  --radius-panel: 26px;
+  --lip-s: 3px;
+  --lip-m: 5px;
+  --lip-l: 8px;
+
+  /* Motion: quick, eased out, with one springy curve for arrivals. */
+  --fast: 120ms;
+  --medium: 220ms;
+  --slow: 320ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.3, 1);
+  --ease-spring: cubic-bezier(0.3, 1.6, 0.5, 1);
+
+  /* Layers above the board, low to high. */
+  --z-hud: 4;
+  --z-action: 5;
+  --z-tools: 6;
+  --z-drawer: 8;
+  --z-toast: 20;
+  --z-tooltip: 60;
+
+  /* Interface zoom on large screens. Only DOM layers use it: the WebGL canvas
+     keeps its own size. Viewport units inside a zoomed layer grow with it, so
+     use these two instead. */
+  --ui-zoom: 1;
+  --uvw: calc(1vw / var(--ui-zoom));
+  --uvh: calc(1svh / var(--ui-zoom));
+  /* The pieces around the board grow a little more where there is room. */
+  --hud-zoom: var(--ui-zoom);
+}
+@media (min-width: 1700px) and (min-height: 940px) {
+  :root {
+    --hud-zoom: calc(var(--ui-zoom) * 1.15);
+  }
+}
+/* Steps keep the 1920x1080 proportions on 1440p and 4K screens at 100 %. */
+@media (min-width: 2400px) and (min-height: 1350px) {
+  :root {
+    --ui-zoom: 1.25;
+  }
+}
+@media (min-width: 2560px) and (min-height: 1440px) {
+  :root {
+    --ui-zoom: 1.333;
+  }
+}
+@media (min-width: 3200px) and (min-height: 1800px) {
+  :root {
+    --ui-zoom: 1.667;
+  }
+}
+@media (min-width: 3840px) and (min-height: 2160px) {
+  :root {
+    --ui-zoom: 2;
+  }
+}

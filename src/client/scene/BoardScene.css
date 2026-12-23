@@ -8,7 +8,7 @@
   cursor: grabbing;
 }
 .canvas-layer:focus-visible {
-  outline: 3px solid #174b61;
+  outline: 3px solid var(--violet-deep);
   outline-offset: -4px;
 }
 .sale-labels {
@@ -28,10 +28,10 @@
   gap: 4px;
   min-height: 27px;
   padding: 3px 6px;
-  border: 2px solid #26764c;
+  border: 2px solid var(--mint-text);
   border-radius: 5px;
-  background: #fffaf0;
-  color: #17472f;
+  background: var(--surface);
+  color: var(--mint-text);
   font: inherit;
   font-size: 11px;
   font-weight: 800;
@@ -50,15 +50,15 @@
   flex-shrink: 0;
 }
 .sale-tile-quote:hover:not(:disabled) {
-  background: #e2f3d7;
+  background: var(--mint-soft);
 }
 .sale-tile-quote[aria-pressed="true"] {
-  border-color: #9e6817;
-  background: #ffdb75;
-  color: #4f350b;
+  border-color: var(--yellow-lip);
+  background: var(--yellow);
+  color: var(--nuit);
 }
 .sale-tile-quote:focus-visible {
-  outline: 3px solid #174b61;
+  outline: 3px solid var(--violet-deep);
   outline-offset: 3px;
 }
 .sale-tile-quote:disabled {

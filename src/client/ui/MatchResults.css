@@ -1,0 +1,160 @@
+.match-end-panel {
+  position: absolute;
+  z-index: 7;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  width: min(480px, 100 * var(--uvw) - 40px);
+  max-height: calc(100 * var(--uvh) - 100px);
+  padding: 22px 26px 32px;
+  overflow: auto;
+  border: var(--outline);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
+  text-align: center;
+}
+.winner-portrait {
+  position: relative;
+  width: 92px;
+  margin-bottom: 8px;
+}
+.winner-portrait .player-avatar {
+  width: 92px;
+  height: 92px;
+}
+.winner-trophy {
+  position: absolute;
+  right: -22px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: var(--outline-s);
+  border-radius: 50%;
+  background: var(--yellow);
+  rotate: 9deg;
+}
+.victory-call {
+  font-weight: 800;
+}
+.match-end-panel h2 {
+  margin: 4px 0;
+  font-size: var(--title-l);
+  overflow-wrap: anywhere;
+}
+.match-end-panel h2 > span {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-body);
+  font-size: var(--text-m);
+  font-weight: 700;
+}
+.winner-wealth {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+.winner-wealth > strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 32px;
+}
+.standings-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 5px;
+  font-size: var(--text-s);
+}
+.standings-label > span:first-child {
+  font-weight: 800;
+}
+.standings {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.standings li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 5px 12px;
+  border-radius: 12px;
+}
+.standings li[data-winner="true"] {
+  background: var(--yellow-soft);
+}
+.standing-rank {
+  width: 14px;
+  font-weight: 800;
+}
+.standing-color {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border: var(--outline-s);
+  border-radius: 50%;
+  background: var(--player-color);
+}
+.standings b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.standings strong {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 18px;
+}
+.match-end-panel .button {
+  width: 100%;
+  margin-bottom: 10px;
+}
+@media (max-height: 780px) {
+  .match-end-panel {
+    max-height: calc(100 * var(--uvh) - 72px);
+    padding: 12px 24px 20px;
+  }
+  .winner-portrait,
+  .winner-portrait .player-avatar {
+    width: 62px;
+    height: 62px;
+  }
+  .winner-portrait {
+    margin-bottom: 2px;
+  }
+  .match-end-panel h2 {
+    margin: 0;
+    font-size: var(--title-m);
+  }
+  .winner-wealth {
+    margin: 4px 0;
+  }
+  .winner-wealth > strong {
+    font-size: 26px;
+  }
+  .standings {
+    gap: 2px;
+    margin-bottom: 8px;
+  }
+  .standings li {
+    min-height: 32px;
+    padding-block: 3px;
+  }
+  .match-end-panel .button {
+    margin-bottom: 6px;
+  }
+}

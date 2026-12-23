@@ -50,7 +50,10 @@ import CityIllustration from "./CityIllustration.js";
 import { cardName } from "./chance-display.js";
 import { buildShortfall } from "./decision-shortfall.js";
 import Icon from "./Icon.js";
+import RollDice from "./RollDice.js";
+import "./DecisionDock.css";
 import "./DecisionPanel.css";
+import "./RollButton.css";
 
 export type DecisionPanelProps = {
   state: PublicState;
@@ -1189,7 +1192,7 @@ export default function DecisionPanel({
                 className="button primary decision-resume"
                 onClick={() => setDismissed(null)}
               >
-                <Icon name="screen" size={19} />
+                <Icon name="screen" size={28} />
                 <span>
                   {copy[0]}
                   <small>{t("Reprendre le choix", "Resume decision")}</small>
@@ -1209,7 +1212,7 @@ export default function DecisionPanel({
                   disabledReason={unavailableReason}
                   onClick={() => act(action)}
                 >
-                  <Icon name="dice" size={24} />
+                  <RollDice />
                   {action.type === "Roll"
                     ? t("Lancer", "Roll")
                     : actionLabel(action, state)}

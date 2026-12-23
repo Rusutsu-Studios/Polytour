@@ -1,0 +1,80 @@
+.help-dialog {
+  width: min(620px, 100 * var(--uvw) - 36px);
+  max-height: calc(100 * var(--uvh) - 48px);
+  padding: 24px 28px 34px;
+  overflow-y: auto;
+  border: var(--outline);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--nuit);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
+}
+.help-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+}
+.help-top h2 {
+  font-size: var(--title-l);
+}
+.help-dialog > p,
+.help-dice > p {
+  margin-top: 10px;
+}
+.help-card-shortcut {
+  margin-top: 14px;
+}
+.help-dice {
+  margin-top: 24px;
+}
+.help-dice h3 {
+  font-size: var(--title-s);
+}
+.rules-list {
+  display: grid;
+  gap: 18px;
+  margin: 24px 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: rules;
+}
+.rules-list li {
+  position: relative;
+  padding-left: 48px;
+  counter-increment: rules;
+}
+.rules-list li::before {
+  content: counter(rules);
+  position: absolute;
+  left: 0;
+  top: 1px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: var(--outline-s);
+  border-radius: 11px;
+  background: var(--yellow);
+  font-family: var(--font-display);
+  font-size: 18px;
+}
+.rules-list b {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 18px;
+}
+.rules-list span {
+  display: block;
+  margin-top: 2px;
+  line-height: 1.45;
+}
+.help-dialog .button {
+  margin-top: 24px;
+}
+@media (max-width: 480px) {
+  .help-dialog {
+    padding: 20px 18px 28px;
+  }
+}

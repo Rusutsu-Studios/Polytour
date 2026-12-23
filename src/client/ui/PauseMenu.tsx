@@ -267,7 +267,7 @@ export default function PauseMenu({
           {game && page !== "menu" && (
             <button
               type="button"
-              className="pause-back"
+              className="icon-button pause-back"
               aria-label={t("Retour au menu pause", "Back to pause menu")}
               onClick={backToMenu}
             >
@@ -279,7 +279,7 @@ export default function PauseMenu({
           </h2>
           <button
             type="button"
-            className="pause-close"
+            className="icon-button pause-close"
             aria-label={
               game
                 ? t("Revenir au plateau", "Back to the board")
@@ -306,7 +306,7 @@ export default function PauseMenu({
               <p role="status">{voteSummary}</p>
               <button
                 type="button"
-                className="pause-action pause-secondary"
+                className="button secondary pause-action"
                 onClick={showVote}
               >
                 {t("Voir le vote", "See the vote")}
@@ -347,7 +347,7 @@ export default function PauseMenu({
                         <div className="pause-vote-actions">
                           <button
                             type="button"
-                            className="pause-action pause-primary"
+                            className="button primary pause-action pause-primary"
                             disabled={blocked}
                             aria-label={t(
                               `Accepter la pause pour ${player?.name}`,
@@ -359,7 +359,7 @@ export default function PauseMenu({
                           </button>
                           <button
                             type="button"
-                            className="pause-action pause-secondary"
+                            className="button secondary pause-action"
                             disabled={blocked}
                             aria-label={t(
                               `Refuser la pause pour ${player?.name}`,
@@ -386,7 +386,7 @@ export default function PauseMenu({
               <div className="pause-request">
                 <button
                   type="button"
-                  className="pause-action pause-secondary"
+                  className="button secondary pause-action"
                   disabled={blocked || cooldown > 0}
                   onClick={onRequestPause}
                 >
@@ -411,7 +411,7 @@ export default function PauseMenu({
               <button
                 ref={continueRef}
                 type="button"
-                className="pause-action pause-primary"
+                className="button primary pause-action pause-primary"
                 onClick={canResume ? onResume : onClose}
                 disabled={canResume && blocked}
               >
@@ -423,7 +423,7 @@ export default function PauseMenu({
               <button
                 ref={settingsRef}
                 type="button"
-                className="pause-action pause-secondary pause-settings"
+                className="button secondary pause-action pause-settings"
                 aria-label={t("Réglages", "Settings")}
                 title={t("Réglages", "Settings")}
                 onClick={() => setPage("settings")}
@@ -434,7 +434,7 @@ export default function PauseMenu({
               <button
                 ref={leaveRef}
                 type="button"
-                className="pause-action pause-leave"
+                className="button secondary pause-action pause-leave"
                 onClick={() => setPage("confirm-leave")}
               >
                 <Icon name="exit" size={20} />
@@ -453,14 +453,14 @@ export default function PauseMenu({
               <button
                 ref={stayRef}
                 type="button"
-                className="pause-action pause-primary"
+                className="button primary pause-action pause-primary"
                 onClick={backToMenu}
               >
                 {t("Rester dans la partie", "Stay in the game")}
               </button>
               <button
                 type="button"
-                className="pause-action pause-leave"
+                className="button secondary pause-action pause-leave"
                 onClick={onLeave}
               >
                 <Icon name="exit" size={20} />

@@ -1,0 +1,65 @@
+.topbar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px var(--page-x) 8px;
+  /* The board may reach under the header: only its pieces catch the pointer. */
+  pointer-events: none;
+}
+.topbar > * {
+  pointer-events: auto;
+}
+.topbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.topbar .text-button {
+  --fill: var(--violet);
+  --hover: #8168f2;
+  --lip: var(--violet-deep);
+  --on: #ffffff;
+  --depth: 4px;
+  min-height: 48px;
+  border-width: var(--line-w);
+}
+.topbar .text-button[aria-pressed="true"] {
+  --fill: var(--yellow);
+  --hover: #ffd960;
+  --lip: var(--yellow-lip);
+  --on: var(--nuit);
+}
+.topbar .text-button[aria-disabled="true"] {
+  --fill: var(--off);
+  --hover: var(--off);
+  --lip: var(--off-lip);
+  --on: var(--off-text);
+}
+.topbar .sound-toggle {
+  width: 52px;
+  padding-inline: 0;
+}
+@media (max-width: 760px) {
+  .topbar {
+    gap: 6px;
+    align-items: flex-start;
+  }
+  .topbar .brand {
+    width: 112px;
+  }
+  .topbar-right {
+    gap: 4px;
+  }
+  .topbar .text-button {
+    width: 44px;
+    min-height: 44px;
+    padding-inline: 0;
+  }
+  .topbar .text-button > span {
+    display: none;
+  }
+}

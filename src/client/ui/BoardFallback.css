@@ -1,0 +1,51 @@
+/* Without WebGL the board is a grid of plain buttons. */
+.flat-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  height: 100%;
+  padding: 18px;
+  overflow: auto;
+}
+.flat-board button {
+  min-height: 55px;
+  padding: 6px 5px;
+  border: var(--outline-s);
+  border-top: 8px solid var(--tile-color);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--nuit);
+  font-size: var(--text-xs);
+}
+.flat-board button :is(span, b) {
+  display: block;
+}
+.flat-board button[data-pick="true"] {
+  outline: 4px solid var(--violet-deep);
+  outline-offset: -4px;
+}
+.flat-board-note {
+  grid-column: 1 / -1;
+  font-weight: 700;
+}
+.game-shell .flat-board {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+  width: min(880px, calc(100vw - 540px));
+  height: min(70svh, 700px);
+  padding: 14px;
+  border: var(--outline);
+  border-radius: var(--radius-panel);
+  background: var(--mint);
+  transform: translate(-50%, -50%);
+}
+@media (max-width: 850px) {
+  .game-shell .flat-board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: calc(100vw - 24px);
+    height: 50svh;
+  }
+}

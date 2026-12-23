@@ -1,0 +1,377 @@
+/* Shared toy pieces. A control is an outline around a flat fill, with its lip
+   drawn inside the outline; pressing moves the piece down and flattens the lip.
+   Variants and states only set --fill, --hover, --lip, --on and --depth. */
+.button,
+.text-button,
+.icon-button,
+.toy-button {
+  --fill: var(--surface);
+  --hover: var(--surface-soft);
+  --lip: var(--surface-deep);
+  --on: var(--nuit);
+  --depth: var(--lip-m);
+  --icon-tone: var(--yellow);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: var(--outline);
+  border-radius: var(--radius-control);
+  background: var(--fill);
+  color: var(--on);
+  box-shadow: inset 0 calc(-1 * var(--depth)) 0 var(--lip);
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.1;
+  text-decoration: none;
+  text-align: center;
+  user-select: none;
+  transition:
+    transform var(--fast) var(--ease-out),
+    box-shadow var(--fast) var(--ease-out),
+    background-color var(--fast) var(--ease-out);
+}
+.button {
+  min-height: 56px;
+  padding: 10px 22px calc(10px + var(--depth));
+  font-size: 19px;
+}
+/* Small labelled button: the header, and secondary actions inside panels. */
+.text-button {
+  --depth: var(--lip-s);
+  min-height: 44px;
+  padding: 6px 14px calc(6px + var(--depth));
+  gap: 8px;
+  border-width: var(--line-w-s);
+  border-radius: 14px;
+  font-size: 16px;
+}
+/* Square piece that holds a single icon. */
+.icon-button {
+  --depth: var(--lip-s);
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0 0 var(--depth);
+  border-width: var(--line-w-s);
+  border-radius: 14px;
+}
+:is(.button, .text-button, .icon-button, .toy-button) svg {
+  flex-shrink: 0;
+}
+.button.primary {
+  --fill: var(--yellow);
+  --hover: #ffd960;
+  --lip: var(--yellow-lip);
+  --icon-tone: var(--surface);
+}
+.button.ink {
+  --fill: var(--violet);
+  --hover: #8168f2;
+  --lip: var(--violet-deep);
+  --on: #ffffff;
+}
+.button.quiet {
+  --fill: var(--surface-soft);
+  --hover: var(--surface);
+}
+:is(.button.secondary, .text-button, .toy-button)[aria-pressed="true"] {
+  --fill: var(--yellow);
+  --hover: #ffd960;
+  --lip: var(--yellow-lip);
+  --icon-tone: var(--surface);
+}
+:is(.button, .text-button, .icon-button, .toy-button):hover {
+  background: var(--hover);
+  transform: translateY(-2px);
+}
+:is(.button, .text-button, .icon-button, .toy-button):active {
+  background: var(--fill);
+  box-shadow: inset 0 -1px 0 var(--lip);
+  transform: translateY(3px);
+}
+:is(.button, .text-button, .icon-button, .toy-button):is(
+  :disabled,
+  [aria-disabled="true"]
+) {
+  --fill: var(--off);
+  --hover: var(--off);
+  --lip: var(--off-lip);
+  --on: var(--off-text);
+  --icon-tone: var(--off-lip);
+  box-shadow: inset 0 -2px 0 var(--off-lip);
+  transform: none;
+}
+
+/* Fields are carved in: the shade sits at the top instead of the bottom. */
+:where(input:not([type="range"], [type="checkbox"], [type="radio"]), select) {
+  width: 100%;
+  min-height: 52px;
+  padding: 11px 16px 7px;
+  border: var(--outline);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--nuit);
+  box-shadow: inset 0 4px 0 var(--surface-soft);
+  font-weight: 700;
+  font-size: 18px;
+}
+input[aria-invalid="true"] {
+  border-color: var(--red-text);
+  background: var(--red-soft);
+  box-shadow: none;
+}
+input::placeholder {
+  color: #75699f;
+  opacity: 1;
+}
+:where(input):is(:disabled, [readonly]) {
+  background: var(--surface-soft);
+  color: var(--off-text);
+}
+
+/* Oversized toy switch, drawn on a native checkbox. */
+.toy-switch {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 62px;
+  height: 36px;
+  margin: 0;
+  border: var(--outline);
+  border-radius: 999px;
+  background: var(--off);
+  box-shadow: inset 0 4px 0 var(--off-lip);
+  cursor: pointer;
+  transition: background-color var(--medium) var(--ease-out);
+}
+.toy-switch::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 38px;
+  height: 38px;
+  border: var(--outline);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 -4px 0 var(--surface-deep);
+  transition: transform var(--medium) var(--ease-spring);
+}
+.toy-switch:checked {
+  background: var(--mint);
+  box-shadow: inset 0 4px 0 var(--mint-lip);
+}
+.toy-switch:checked::before {
+  transform: translateX(26px);
+}
+.toy-switch:is(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+/* Slider: a thick outlined groove and a big round knob. --progress is a
+   percentage set by the component. */
+.toy-slider {
+  --knob: 28px;
+  appearance: none;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  background: none;
+  cursor: grab;
+}
+.toy-slider:active {
+  cursor: grabbing;
+}
+.toy-slider::-webkit-slider-runnable-track {
+  height: 16px;
+  border: var(--outline-s);
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--violet) var(--setting-progress, 0%),
+    var(--surface-soft) var(--setting-progress, 0%)
+  );
+}
+.toy-slider::-moz-range-track {
+  height: 12px;
+  border: var(--outline-s);
+  border-radius: 999px;
+  background: var(--surface-soft);
+}
+.toy-slider::-moz-range-progress {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--violet);
+}
+.toy-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--knob);
+  height: var(--knob);
+  margin-top: calc((12px - var(--knob)) / 2);
+  border: var(--outline);
+  border-radius: 50%;
+  background: var(--yellow);
+  box-shadow: inset 0 -4px 0 var(--yellow-lip);
+  transition: transform var(--fast) var(--ease-out);
+}
+.toy-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: var(--outline);
+  border-radius: 50%;
+  background: var(--yellow);
+  box-shadow: inset 0 -4px 0 var(--yellow-lip);
+}
+.toy-slider:is(:hover, :focus-visible)::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+.toy-slider:focus-visible {
+  outline-offset: 0;
+  border-radius: 999px;
+}
+.toy-slider:disabled {
+  cursor: not-allowed;
+}
+.toy-slider:disabled::-webkit-slider-thumb {
+  background: var(--off);
+  box-shadow: inset 0 -4px 0 var(--off-lip);
+  transform: none;
+}
+.toy-slider:disabled::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to right,
+    var(--off-lip) var(--setting-progress, 0%),
+    var(--surface-soft) var(--setting-progress, 0%)
+  );
+}
+
+/* Segmented control: a tray whose chosen piece is raised and yellow. The
+   options are labels around visually hidden radios. */
+.toy-segments {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 3px;
+  gap: 3px;
+  border: var(--outline-s);
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+.toy-segment {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  padding: 4px 8px 6px;
+  border: var(--line-w-s) solid transparent;
+  border-radius: 10px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 1.1;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease-out);
+}
+.toy-segment input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: inherit;
+}
+.toy-segment:hover {
+  background: var(--surface);
+}
+.toy-segment:has(input:checked) {
+  border-color: var(--nuit);
+  background: var(--yellow);
+  box-shadow: inset 0 -3px 0 var(--yellow-lip);
+}
+.toy-segment:has(input:focus-visible) {
+  outline: 4px solid var(--nuit);
+  outline-offset: 2px;
+}
+.toy-segment:has(input:disabled) {
+  color: var(--off-text);
+  cursor: not-allowed;
+}
+
+/* A white piece standing on the sky. Never nest one in another. */
+.toy-panel {
+  border: var(--outline);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
+}
+
+/* Small physical label. Text in it stays short, one or two words. */
+.toy-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 4px;
+  border: var(--outline-s);
+  border-radius: var(--radius-tag);
+  background: var(--surface);
+  color: var(--nuit);
+  font-weight: 800;
+  font-size: var(--text-s);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Dialog shell shared by every modal sheet. */
+.toy-dialog {
+  padding: 0;
+  border: var(--outline);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--nuit);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
+}
+dialog::backdrop {
+  background: var(--scrim);
+}
+
+.field-note {
+  margin-top: 8px;
+  font-size: var(--text-s);
+  font-weight: 700;
+}
+
+/* Digits that change sit in cells of one width, because Lilita One has no
+   tabular figures. See ui/Digits.tsx. */
+.digit {
+  display: inline-block;
+  width: 0.6em;
+  text-align: center;
+}
+
+/* Icons are outlined in the text colour around a body in --icon-tone. */
+.icon {
+  flex-shrink: 0;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* A pressed control moves its icon: the pointer must keep the control itself. */
+:is(button, a) > .icon {
+  pointer-events: none;
+}
+.icon .tone {
+  fill: var(--icon-tone, color-mix(in srgb, currentColor 20%, transparent));
+}
+.icon .solid {
+  fill: currentColor;
+}
+.icon :is(.dot, .bold) {
+  stroke-width: 3.4;
+}

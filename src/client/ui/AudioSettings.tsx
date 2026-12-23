@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useId } from "react";
 import {
   type AudioCredit,
@@ -54,7 +55,7 @@ export default function AudioSettings() {
         {t("Couper le son", "Mute sound")}
         <input
           type="checkbox"
-          className="settings-switch"
+          className="settings-switch toy-switch"
           checked={muted}
           onChange={(event) => updateSettings({ muted: event.target.checked })}
         />
@@ -66,12 +67,16 @@ export default function AudioSettings() {
             <input
               id={`${id}-${key}`}
               type="range"
+              className="toy-slider"
               min={0}
               max={1}
               step={STEP}
               value={value}
               disabled={muted}
               aria-valuetext={`${Math.round(value * 100)} %`}
+              style={
+                { "--setting-progress": `${value * 100}%` } as CSSProperties
+              }
               onChange={(event) =>
                 updateSettings({ [key]: Number(event.target.value) })
               }

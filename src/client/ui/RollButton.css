@@ -1,0 +1,118 @@
+/* Your roll: the one big yellow piece at the foot of the board. */
+.contextual-action:has(.roll-button) {
+  width: auto;
+  bottom: 10px;
+}
+.decision-panel[data-kind="roll"][data-own="true"][data-busy="false"] {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+/* The button says it all; the heading stays for screen readers. */
+.decision-panel[data-kind="roll"][data-own="true"][data-busy="false"] h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+.decision-panel[data-kind="roll"] .decision-actions {
+  display: block;
+  margin: 0;
+}
+.decision-actions .roll-button {
+  --depth: 9px;
+  --hover: #ffd960;
+  gap: 12px;
+  width: auto;
+  min-height: clamp(70px, 10 * var(--uvh), 102px);
+  padding: 0 34px var(--depth) 20px;
+  border-width: 4px;
+  border-radius: 28px;
+  font-size: clamp(34px, 5 * var(--uvh), 48px);
+  /* Arrives with a bounce, then stays still: only its dice keep moving. */
+  animation: roll-in 420ms var(--ease-spring) both;
+}
+.decision-actions .roll-button:active {
+  transform: translateY(6px);
+}
+.decision-actions .roll-button[aria-disabled="true"] {
+  --rattle: none;
+  animation: none;
+}
+@keyframes roll-in {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.7);
+  }
+}
+@keyframes roll-rattle {
+  0%,
+  78%,
+  100% {
+    rotate: 0deg;
+  }
+  84% {
+    rotate: -11deg;
+  }
+  90% {
+    rotate: 9deg;
+  }
+  95% {
+    rotate: -4deg;
+  }
+}
+.roll-dice {
+  width: clamp(66px, 9.4 * var(--uvh), 96px);
+  height: auto;
+  margin-block: -14px;
+  overflow: visible;
+  pointer-events: none;
+}
+.roll-die {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transform: rotate(-14deg);
+  transition: transform var(--slow) var(--ease-spring);
+  animation: var(--rattle, roll-rattle) 2.6s ease-in-out 900ms infinite;
+}
+.roll-die + .roll-die {
+  transform: rotate(17deg);
+  animation-delay: 1s;
+}
+.roll-die rect {
+  fill: #ffffff;
+  stroke: var(--nuit);
+  stroke-width: 4;
+}
+.roll-die path {
+  fill: none;
+  stroke: var(--nuit);
+  stroke-width: 7.5;
+  stroke-linecap: round;
+}
+.roll-die + .roll-die path {
+  stroke: var(--pink-deep);
+}
+.roll-button:is(:hover, :focus-visible) .roll-die {
+  transform: rotate(-38deg) translateY(-5px);
+}
+.roll-button:is(:hover, :focus-visible) .roll-die + .roll-die {
+  transform: rotate(52deg) translateY(-7px);
+}
+.roll-button[aria-disabled="true"] .roll-die rect {
+  fill: var(--off);
+}
+:root[data-reduced-motion="true"] .decision-actions .roll-button {
+  --rattle: none;
+  animation: none;
+}
+@media (max-width: 640px) {
+  /* The two bottom players leave no room between them. */
+  .contextual-action:has(.roll-button) {
+    bottom: 122px;
+  }
+}

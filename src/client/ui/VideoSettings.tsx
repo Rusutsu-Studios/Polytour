@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useEffect, useId, useState } from "react";
 import { BOARD_ZOOM, clampBoardZoom } from "../board-view.js";
 import { useLocale } from "../i18n.js";
@@ -83,6 +84,7 @@ export default function VideoSettings({
         >
           <ActionButton
             type="button"
+            className="icon-button"
             aria-label={t("Dézoomer le plateau", "Zoom out")}
             disabled={zoomDisabled || boardZoom <= BOARD_ZOOM.min}
             disabledReason={
@@ -99,6 +101,7 @@ export default function VideoSettings({
           </ActionButton>
           <input
             type="range"
+            className="toy-slider"
             min={BOARD_ZOOM.min}
             max={BOARD_ZOOM.max}
             step={BOARD_ZOOM.step}
@@ -107,10 +110,16 @@ export default function VideoSettings({
             aria-labelledby={`${id}-zoom-label`}
             aria-describedby={`${id}-view-help`}
             aria-valuetext={`${Math.round(boardZoom * 100)} %`}
+            style={
+              {
+                "--setting-progress": `${((boardZoom - BOARD_ZOOM.min) / (BOARD_ZOOM.max - BOARD_ZOOM.min)) * 100}%`,
+              } as CSSProperties
+            }
             onChange={(event) => setZoom(Number(event.target.value))}
           />
           <ActionButton
             type="button"
+            className="icon-button"
             aria-label={t("Zoomer le plateau", "Zoom in")}
             disabled={zoomDisabled || boardZoom >= BOARD_ZOOM.max}
             disabledReason={
@@ -134,7 +143,7 @@ export default function VideoSettings({
         {t("Verrouiller la vue du plateau", "Lock board view")}
         <input
           type="checkbox"
-          className="settings-switch"
+          className="settings-switch toy-switch"
           checked={boardViewLocked}
           onChange={(event) =>
             updateSettings({ boardViewLocked: event.target.checked })
@@ -144,7 +153,7 @@ export default function VideoSettings({
       <div className="settings-actions">
         <ActionButton
           type="button"
-          className="pause-action pause-secondary"
+          className="button secondary pause-action"
           disabled={!zoomAvailable}
           disabledReason={t(
             "Le recentrage est disponible sur le plateau 3D.",
@@ -157,7 +166,7 @@ export default function VideoSettings({
         </ActionButton>
         <ActionButton
           type="button"
-          className="pause-action pause-secondary"
+          className="button secondary pause-action"
           aria-pressed={fullscreen.active}
           disabled={!fullscreen.supported}
           disabledReason={t(

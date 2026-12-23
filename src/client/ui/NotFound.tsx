@@ -4,7 +4,7 @@ import LanguagePicker from "./LanguagePicker.js";
 import "./NotFound.css";
 
 // THESIS: A wrong turn ends at a toy roundabout, with one clear road home.
-// OWN-WORLD: Polytour's sky, grassy center, ivory road markings and coral car.
+// OWN-WORLD: Polytour's sunburst sky, grassy center, white road markings, pink car.
 // STORY: Recognize a missing page and return to the game's home screen.
 // FIRST VIEWPORT: Centered roundabout above the error heading and home link.
 // FORM: An extension of the existing toy-board world, with a gently idling car.
@@ -18,7 +18,7 @@ export default function NotFound() {
     document.title = `404 · ${heading} · Polytour`;
   }, [heading]);
   return (
-    <main className="not-found">
+    <main className="not-found sunburst">
       <nav aria-label={t("Langue", "Language")}>
         <LanguagePicker />
       </nav>
@@ -27,32 +27,32 @@ export default function NotFound() {
         viewBox="0 0 420 300"
         aria-hidden="true"
       >
-        <path d="M0 142h420v60H0z" fill="#fffaf0" />
-        <ellipse cx="210" cy="164" rx="132" ry="91" fill="#47666c" />
-        <ellipse cx="210" cy="155" rx="132" ry="91" fill="#fffaf0" />
-        <ellipse cx="210" cy="155" rx="107" ry="68" fill="#47666c" />
-        <ellipse cx="210" cy="155" rx="82" ry="45" fill="#a5c957" />
+        <path d="M0 142h420v60H0z" fill="#ffffff" />
+        <ellipse cx="210" cy="164" rx="132" ry="91" fill="#5b4a96" />
+        <ellipse cx="210" cy="155" rx="132" ry="91" fill="#ffffff" />
+        <ellipse cx="210" cy="155" rx="107" ry="68" fill="#5b4a96" />
+        <ellipse cx="210" cy="155" rx="82" ry="45" fill="#8fd14f" />
         <ellipse
           cx="210"
           cy="155"
           rx="107"
           ry="68"
           fill="none"
-          stroke="#fffaf0"
+          stroke="#ffffff"
           strokeWidth="3"
           strokeDasharray="15 13"
         />
         <path
           d="M205 141v-40h42l-12 12 12 12h-42"
-          fill="#ffcb55"
-          stroke="#173b45"
+          fill="#ffc928"
+          stroke="#2a1a5e"
           strokeWidth="3"
           strokeLinejoin="round"
         />
         <path
           d="M176 162v-22m-11 0 11-16 11 16zM250 174v-17m-10 0 10-14 10 14z"
-          fill="#26764c"
-          stroke="#26764c"
+          fill="#0b7a56"
+          stroke="#0b7a56"
           strokeWidth="5"
           strokeLinejoin="round"
         />
@@ -62,15 +62,15 @@ export default function NotFound() {
             cy="159"
             rx="24"
             ry="9"
-            fill="#173b45"
+            fill="#2a1a5e"
             opacity="0.2"
           />
-          <rect x="292" y="139" width="47" height="20" rx="7" fill="#c74024" />
-          <path d="m301 140 6-13h17l8 13z" fill="#c74024" />
-          <path d="m310 131-4 9h19l-5-9z" fill="#b7edfa" />
-          <circle cx="302" cy="158" r="6" fill="#173b45" />
-          <circle cx="330" cy="158" r="6" fill="#173b45" />
-          <path d="M295 145h5m33 0h5" stroke="#ffcb55" strokeWidth="3" />
+          <rect x="292" y="139" width="47" height="20" rx="7" fill="#ff4f8b" />
+          <path d="m301 140 6-13h17l8 13z" fill="#ff4f8b" />
+          <path d="m310 131-4 9h19l-5-9z" fill="#c9ecff" />
+          <circle cx="302" cy="158" r="6" fill="#2a1a5e" />
+          <circle cx="330" cy="158" r="6" fill="#2a1a5e" />
+          <path d="M295 145h5m33 0h5" stroke="#ffc928" strokeWidth="3" />
         </g>
       </svg>
       <p className="not-found-code">404</p>
@@ -81,7 +81,7 @@ export default function NotFound() {
           "This page doesn't exist. The board is waiting for you at home.",
         )}
       </p>
-      <a className="not-found-home" href="/">
+      <a className="button primary not-found-home" href="/">
         {t("Retour à l’accueil", "Back home")} <span aria-hidden="true">→</span>
       </a>
     </main>

@@ -1,0 +1,195 @@
+/* One piece at the top of the table: tools left and right, clock between. */
+.scoreboard {
+  --clock: 138px;
+  position: absolute;
+  z-index: var(--z-tools);
+  top: 8px;
+  left: 50%;
+  translate: -50% 0;
+}
+.game-tools {
+  display: grid;
+  grid-template-columns: repeat(4, 44px) var(--clock) repeat(4, 44px);
+  align-items: center;
+  gap: 6px;
+  height: 60px;
+  padding: 0 12px 6px;
+  border: var(--outline);
+  border-radius: 22px;
+  background: var(--violet);
+  box-shadow: inset 0 -6px 0 var(--violet-deep);
+}
+.game-tools > :nth-child(5) {
+  grid-column: 6;
+}
+.game-tool-button {
+  --fill: var(--surface);
+  --lip: var(--surface-deep);
+  --icon-tone: var(--yellow);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0 0 3px;
+  border: var(--outline);
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--nuit);
+  box-shadow: inset 0 -4px 0 var(--lip);
+  transition:
+    transform var(--fast) var(--ease-out),
+    box-shadow var(--fast) var(--ease-out);
+}
+.game-tool-button:hover {
+  transform: translateY(-2px) scale(1.06);
+}
+.game-tool-button:active {
+  box-shadow: inset 0 -1px 0 var(--lip);
+  transform: translateY(2px);
+}
+.game-tool-button:is([aria-expanded="true"], [aria-pressed="true"]) {
+  --fill: var(--yellow);
+  --lip: var(--yellow-lip);
+  --icon-tone: #ffffff;
+}
+.game-tool-button.proof-verified {
+  --icon-tone: var(--mint);
+}
+.game-tool-button[aria-disabled="true"] {
+  --fill: var(--off);
+  --lip: var(--off-lip);
+  --icon-tone: var(--off-lip);
+  color: var(--off-text);
+  transform: none;
+}
+.game-tools .game-tool-button:focus-visible {
+  outline-color: #ffffff;
+  outline-offset: 1px;
+}
+/* Someone is asking to join: the count sits on the tool like a token. */
+.tool-badge {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px 2px;
+  border: var(--outline-s);
+  border-radius: 9px;
+  background: var(--pink);
+  color: var(--nuit);
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 1;
+  transform: rotate(6deg);
+}
+
+/* The clock stands taller than the bar and in front of it. */
+.match-topbar {
+  position: absolute;
+  z-index: 1;
+  top: -3px;
+  left: 50%;
+  width: var(--clock);
+  translate: -50% 0;
+}
+.match-clock {
+  display: grid;
+  place-content: center;
+  height: 68px;
+  padding-bottom: 6px;
+  border: var(--outline);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: inset 0 -7px 0 var(--surface-deep);
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 1;
+}
+span.match-clock {
+  font-size: 46px;
+}
+.match-clock[data-last-minutes] {
+  background: var(--yellow);
+  box-shadow: inset 0 -7px 0 var(--yellow-lip);
+}
+.match-notes {
+  position: absolute;
+  top: calc(100% - 7px);
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+.match-paused {
+  background: var(--yellow);
+  transform: rotate(-1.5deg);
+}
+.match-paused:hover {
+  background: #ffd960;
+}
+.match-connection:not(:empty) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px 4px;
+  border: var(--outline-s);
+  border-radius: var(--radius-tag);
+  background: var(--surface);
+  font-size: var(--text-s);
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+@media (max-width: 1000px) {
+  .scoreboard {
+    --clock: 96px;
+  }
+  .game-tools {
+    grid-template-columns: repeat(4, 38px) var(--clock) repeat(4, 38px);
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .game-tool-button {
+    width: 38px;
+    height: 38px;
+    border-width: var(--line-w-s);
+  }
+  .match-clock {
+    font-size: 24px;
+  }
+}
+@media (max-width: 640px) {
+  /* The clock moves above the tools, which take the full width. */
+  .scoreboard {
+    width: calc(100vw - 16px);
+    top: 46px;
+  }
+  .game-tools {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    justify-items: center;
+    height: 54px;
+  }
+  .game-tools > :nth-child(5) {
+    grid-column: auto;
+  }
+  .match-topbar {
+    top: -42px;
+  }
+  .match-clock {
+    height: 40px;
+    padding-bottom: 3px;
+    border-radius: 14px;
+    box-shadow: none;
+  }
+  .match-notes {
+    top: 2px;
+    left: calc(100% + 8px);
+    translate: none;
+  }
+}

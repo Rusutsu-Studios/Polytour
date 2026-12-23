@@ -56,8 +56,8 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
 - **Player identity:** 4 colors chosen to be color-blind distinguishable, used on
   pawns, roofs, ownership flags, rents and corner HUDs. Color is the only player
   marker: no per-player symbols or icons.
-- **UI:** compact ivory corner HUDs with bold tabular numerals and a discreet
-  action area near the bottom center. Avoid permanent sidebars, oversized card
+- **UI:** corner medallions whose ring is the turn clock, amounts in fixed-width
+  figures, and one action area at the bottom center. See DESIGN.md, Interface. Avoid permanent sidebars, oversized card
   grids and glass overlays that cover the board. Details open as dismissible
   popovers or dialogs. Money changes remain readable without growing the HUD.
 
