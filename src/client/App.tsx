@@ -49,6 +49,7 @@ import {
 } from "./net/use-cloudflare-ping.js";
 import { updateSettings, useSettings } from "./settings/store.js";
 import ActionButton from "./ui/ActionButton.js";
+import BoardCenterPicker from "./ui/BoardCenterPicker.js";
 import {
   fullMoney,
   levelName,
@@ -1063,6 +1064,7 @@ function MatchView({
     boardZoom: zoom,
     boardViewLocked: viewLocked,
     graphics,
+    boardCenter,
   } = useSettings();
   const [boardZoomAvailable, setBoardZoomAvailable] = useState(false);
   const { serverState, busy, history, reducedMotion } = useDirector();
@@ -1386,6 +1388,7 @@ function MatchView({
               interactiveZoom
               onWebGlAvailableChange={setBoardZoomAvailable}
               graphics={graphics}
+              center={boardCenter}
               onRollAnchor={setRollAnchor}
               saleSeat={salePending ? salePending.seat : undefined}
               saleBlocked={saleBlocked}
@@ -2007,6 +2010,7 @@ function App() {
     boardZoom: zoom,
     boardViewLocked: viewLocked,
     graphics,
+    boardCenter,
   } = useSettings();
   const [viewResetKey, setViewResetKey] = useState(0);
   const [previewZoomAvailable, setPreviewZoomAvailable] = useState(false);
@@ -2340,9 +2344,13 @@ function App() {
                     viewLocked={viewLocked}
                     onWebGlAvailableChange={setPreviewZoomAvailable}
                     graphics={graphics}
+                    center={boardCenter}
                   />
                 </Suspense>
               </SceneBoundary>
+              {invitationCode === null && previewZoomAvailable && (
+                <BoardCenterPicker />
+              )}
             </div>
             {invitationCode === null && (
               <div className="welcome-quick-settings">
@@ -2529,6 +2537,7 @@ function App() {
                   viewLocked={viewLocked}
                   onWebGlAvailableChange={setPreviewZoomAvailable}
                   graphics={graphics}
+                  center={boardCenter}
                 />
               </Suspense>
             </SceneBoundary>

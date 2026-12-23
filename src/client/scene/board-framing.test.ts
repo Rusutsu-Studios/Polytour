@@ -15,6 +15,7 @@ import {
   CAMERA_OFFSET,
   LAWN_TOP,
   LOT_TOP,
+  ROLL_POINT,
   tilePoint,
 } from "./board-layout.js";
 
@@ -305,7 +306,9 @@ describe("player board framing", () => {
             const [x, z] = tilePoint(tile, 0, 0.3);
             return new THREE.Vector3(x, LOT_TOP + 0.08, z);
           });
-          points.push(new THREE.Vector3(1.05, LAWN_TOP, 1.05));
+          points.push(
+            new THREE.Vector3(ROLL_POINT[0], LAWN_TOP, ROLL_POINT[1]),
+          );
           for (const point of points) {
             const scene = point
               .clone()

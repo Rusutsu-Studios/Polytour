@@ -47,6 +47,7 @@ import {
 } from "../ui/board-display.js";
 import "./BoardScene.css";
 import { useAmbientMotion } from "./ambient.js";
+import { BoardCenter } from "./BoardCenter.js";
 import {
   type BoardOrientation,
   type BoardPan,
@@ -62,10 +63,10 @@ import {
   BOARD_TOP,
   buildingBandZ,
   CAMERA_OFFSET,
+  DIE_SIDE,
+  DIE_SPOTS,
   faceRotation,
-  INNER_HALF,
   isCorner,
-  LAWN_HALF,
   LAWN_TOP,
   LOT_DEPTH,
   LOT_GAP,
@@ -74,6 +75,7 @@ import {
   passingSpot,
   pawnSpot,
   ROAD_TOP,
+  ROLL_POINT,
   reserveAnchor,
   screenTop,
   sideFrame,
@@ -90,10 +92,8 @@ import {
   FESTIVAL_COLORS,
   gainTexture,
   heldCardTexture,
-  lawnTexture,
   lotTexture,
   noteTexture,
-  roadTexture,
   scoreTexture,
   shieldTexture,
 } from "./board-textures.js";
@@ -136,6 +136,8 @@ type BoardProps = {
   onWebGlAvailableChange?: (available: boolean) => void;
   pan?: BoardPan;
   graphics?: ClientSettings["graphics"];
+  /** What fills the middle of the board; the 3D town by default. */
+  center?: ClientSettings["boardCenter"];
   /** Where the roll button sits on screen, in canvas pixels. */
   onRollAnchor?: (point: { x: number; y: number }) => void;
   saleSeat?: Seat;
@@ -168,14 +170,10 @@ const PAWN_SCALE = 0.85;
 // The pawn base sits this far below the pawn group's origin.
 const PAWN_LIFT = 0.03 * PAWN_SCALE;
 const DIE_SIZE = 0.6;
-const DIE_SCALE = 1.25;
-const DIE_REST_Y = LAWN_TOP + (DIE_SIZE * DIE_SCALE) / 2;
-const DIE_REST: readonly [number, number, number][] = [
-  [-0.56, DIE_REST_Y, 0.56],
-  [0.56, DIE_REST_Y, -0.56],
-];
-// The roll button lies on the lawn between the resting dice and Start.
-const ROLL_SPOT: readonly [number, number, number] = [1.05, LAWN_TOP, 1.05];
+const DIE_SCALE = DIE_SIDE / DIE_SIZE;
+const DIE_REST_Y = LAWN_TOP + DIE_SIDE / 2;
+const DIE_REST = DIE_SPOTS.map(([x, z]) => [x, DIE_REST_Y, z] as const);
+const ROLL_SPOT = [ROLL_POINT[0], LAWN_TOP, ROLL_POINT[1]] as const;
 const DICE_DEFAULT_COLOR = "#d9473a";
 // The dice take the roller's color, brighter than the pawn so pips stay crisp.
 const DICE_COLORS = ["#e0533b", "#3a87e2", "#9564d3", "#2f9b5f"] as const;
@@ -186,6 +184,17 @@ const BANK_POSITION: readonly [number, number, number] = [
   LOT_TOP + 0.12,
   BANK_Z,
 ];
+
+/** Holds a tumbling die on its lowest corner, so none sinks into the board. */
+function keepDieOnBoard(die: THREE.Object3D) {
+  die.updateMatrix();
+  const matrix = die.matrix.elements;
+  const reach =
+    ((Math.abs(matrix[1]) + Math.abs(matrix[5]) + Math.abs(matrix[9])) *
+      DIE_SIZE) /
+    2;
+  die.position.y = Math.max(die.position.y, LAWN_TOP + reach);
+}
 
 function pawnPosition(seat: Seat, tile: number): [number, number, number] {
   const [x, z] = pawnSpot(seat, tile);
@@ -201,14 +210,12 @@ function passingPosition(seat: Seat, tile: number): [number, number, number] {
 function BoardBase({
   onRendered,
   boardRule,
+  center,
 }: {
   onRendered: () => void;
   boardRule: BoardRule;
+  center: ClientSettings["boardCenter"];
 }) {
-  const lawn = useMemo(() => lawnTexture(boardRule), [boardRule]);
-  const road = useMemo(roadTexture, []);
-  useEffect(() => () => lawn.dispose(), [lawn]);
-  useEffect(() => () => road.dispose(), [road]);
   // A two-tone edge: a darker base under a lighter rim that frames the lots.
   const lower = BOARD_HALF * 2 + 0.16;
   const upper = BOARD_HALF * 2 + 0.08;
@@ -236,22 +243,7 @@ function BoardBase({
         <boxGeometry args={[upper, BOARD_TOP - seam, upper]} />
         <meshStandardMaterial color="#e9e3ed" roughness={1} />
       </mesh>
-      <mesh
-        position={[0, ROAD_TOP, 0]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        receiveShadow
-      >
-        <planeGeometry args={[INNER_HALF * 2, INNER_HALF * 2]} />
-        <meshStandardMaterial map={road} roughness={1} />
-      </mesh>
-      <mesh
-        position={[0, LAWN_TOP, 0]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        receiveShadow
-      >
-        <planeGeometry args={[LAWN_HALF * 2, LAWN_HALF * 2]} />
-        <meshStandardMaterial map={lawn} roughness={1} />
-      </mesh>
+      <BoardCenter center={center} boardRule={boardRule} />
     </group>
   );
 }
@@ -1360,6 +1352,7 @@ function interfaceZoom() {
 function SceneContent(props: BoardProps) {
   const { state, preview, zoom = 1, pan, onRollAnchor, onBoardHitTest } = props;
   const potato = props.graphics === "potato";
+  const center = props.center ?? "town";
   const lowGraphics = (props.graphics ?? "high") !== "high";
   const rotation = props.rotation ?? DEFAULT_BOARD_ROTATION;
   const boardConfig = state?.config ?? props.config;
@@ -1879,6 +1872,9 @@ function SceneContent(props: BoardProps) {
                   z: target[2] + Math.PI * 4,
                   duration: throwTime,
                   ease: "power3.out",
+                  // Runs after the bounce above has set the height.
+                  onUpdate: keepDieOnBoard,
+                  onUpdateParams: [die],
                 },
                 start,
               );
@@ -2304,6 +2300,7 @@ function SceneContent(props: BoardProps) {
       <group name="board-user-view" quaternion={rotation}>
         <BoardBase
           boardRule={rule}
+          center={center}
           onRendered={() => {
             if (rendered.current) return;
             rendered.current = true;
@@ -2338,18 +2335,16 @@ function SceneContent(props: BoardProps) {
           preview={preview}
           handle={towns}
         />
-        {!potato && (
-          <>
-            <Downtown
-              state={state}
-              config={boardConfig}
-              preview={preview}
-              animated={ambient}
-              handle={downtown}
-            />
-            <ResortProps boardRule={rule} />
-          </>
+        {!potato && center === "town" && (
+          <Downtown
+            state={state}
+            config={boardConfig}
+            preview={preview}
+            animated={ambient}
+            handle={downtown}
+          />
         )}
+        {!potato && <ResortProps boardRule={rule} />}
         <FestivalMarkers state={state} />
         {!preview && <ShieldMarkers state={state} />}
         <Landmarks
@@ -2625,6 +2620,7 @@ export default function BoardScene(props: BoardProps) {
       data-scene-ready="false"
       data-low-graphics={lowGraphics}
       data-graphics-quality={graphics}
+      data-board-center={props.center ?? "town"}
       data-sale-active={
         !props.preview && saleTargets(props.state, props.saleSeat).length > 0
       }

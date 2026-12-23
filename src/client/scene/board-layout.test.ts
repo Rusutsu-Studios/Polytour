@@ -5,10 +5,13 @@ import {
   BOARD_HALF,
   BUILDING_BAND,
   buildingBandZ,
+  DIE_SIDE,
+  DIE_SPOTS,
   faceRotation,
   INNER_HALF,
   LOT_DEPTH,
   LOT_TOP,
+  NAME_GAP,
   PRICE_BAND,
   passingSpot,
   pawnSpot,
@@ -233,6 +236,15 @@ describe("board layout", () => {
           expect(Math.hypot(x - sx, z - sz)).toBeGreaterThan(0.34);
       }
     }
+  });
+
+  it("rests the dice inside the printed name, clear of its letters", () => {
+    for (const [x, z] of DIE_SPOTS)
+      for (const dx of [-0.5, 0.5])
+        for (const dz of [-0.5, 0.5]) {
+          const [right] = screenPoint(x + dx * DIE_SIDE, 0, z + dz * DIE_SIDE);
+          expect(Math.abs(right)).toBeLessThan(NAME_GAP - 0.2);
+        }
   });
 
   it("passes lots on the spot where a pawn would stop", () => {

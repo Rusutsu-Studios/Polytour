@@ -172,6 +172,25 @@ only while that kind stands on the board.
 - **Light:** the hemisphere light leans to the right, so walls away from the sun
   stay warm without the per-pixel cost of a second lamp.
 
+## Choice of board center
+
+`client/board-center.ts` lists what can fill the middle of the board: the 3D
+`town` (default) or a flat print (`classic`, `map`, `mat`, `sky`). It is the
+`boardCenter` browser preference, picked on the home page, and never reaches the
+server: each player sees their own.
+
+- `client/scene/BoardCenter.tsx` draws the ground inside the lots. A flat print is
+  one 2048 px texture from `client/scene/center-prints.ts`, unlit like the lots,
+  under a clear layer that carries the shadows of the pawns and the dice.
+  `Downtown` is only mounted for the town.
+- Pawns, dice, score and roll button keep the same places on every center.
+  Tests keep the resting dice clear of the printed name, and the dice, the score
+  and the roll button clear of the map's countries.
+- A developed four-player board takes 111 draw calls on a flat print, against 159
+  with the town, on High.
+
+To add one, extend `BOARD_CENTERS`, `PRINTS` and the picker's thumbnail and label.
+
 ## Current town in the center
 
 `client/scene/town-layout.ts` holds the town's geometry and
@@ -206,8 +225,8 @@ streets have no trees in front of them, so what is built there stays visible.
 ## Current dice feedback
 
 The dice take the roller's color, shake briefly on the roller's side of the
-board, then fly high across the town, tumbling, and bounce to the server's values
-on the central plaza. A small scoreboard then pops up with their total (gold for a
+board, then fly high across the middle, tumbling, and bounce to the server's values
+in its center. A tumbling die always stays on its lowest corner, above the board. A small scoreboard then pops up with their total (gold for a
 double) and holds long enough to read before the pawn sets off. The shake, throw
 and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s,
 stretching in the air and squashing on landing within that hop, and

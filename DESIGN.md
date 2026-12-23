@@ -99,6 +99,16 @@ during a match; lobby previews stay still.
 Nothing in the town may hide a pawn, a lot, the board road or a die at rest;
 layout tests project every town envelope through the camera to prove it.
 
+On 23 December 2026 the user found the middle too busy for a property board game,
+which traditionally has nothing in 3D there, and asked for flat alternatives
+chosen on the home page, with the town kept as the default. Four flat prints join
+it: Classic (an ivory sheet with the game's name around the dice), Map (a simple
+world map with the board's countries on one dotted route), Mat (a plain dark mat
+with a circle for the dice) and Sky (white clouds). A flat print has flat inks
+only: no object, no relief, no grain, no drawn shading. Its middle never carries
+a rule, a price or an ownership mark. The picker shows five thumbnails in the
+empty corner under the home board and changes this player's screen only.
+
 Drawn cards have a separate illustrated reading moment, using three original
 painted image families with individual effect text. Four small banknote reserves,
 star-stamped gold coins and owner-coloured straps sit outside the board track; quantities are
