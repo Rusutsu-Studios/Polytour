@@ -1989,9 +1989,7 @@ test("the match timer stands in the top bar, clear of the rest of the screen", a
         time: box(element),
         fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
         others: [
-          ...document.querySelectorAll(
-            ".game-tool-button, .player-card",
-          ),
+          ...document.querySelectorAll(".game-tool-button, .player-card"),
         ].map(box),
       };
     });

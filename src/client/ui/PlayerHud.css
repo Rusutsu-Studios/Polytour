@@ -156,24 +156,6 @@
   bottom: auto;
   border-width: var(--line-w) 0 0 var(--line-w);
 }
-/* A band or the preview of a held card never slices the bubble, and a note
-   beside a medallion replaces it. */
-body:has(.show-dialog[open]) .player-turn,
-.player-card:has(.held-mini:is(:hover, :focus-visible)) .player-turn,
-.game-shell:has(.event-note[data-corner="top-left"])
-  [data-corner="top-left"]
-  .player-turn,
-.game-shell:has(.event-note[data-corner="top-right"])
-  [data-corner="top-right"]
-  .player-turn,
-.game-shell:has(.event-note[data-corner="bottom-left"])
-  [data-corner="bottom-left"]
-  .player-turn,
-.game-shell:has(.event-note[data-corner="bottom-right"])
-  [data-corner="bottom-right"]
-  .player-turn {
-  visibility: hidden;
-}
 @keyframes turn-in {
   from {
     opacity: 0;
@@ -389,7 +371,7 @@ body:has(.show-dialog[open]) .player-turn,
     font-size: calc(23px * min(1, 9 / var(--glyphs, 9)));
   }
   /* The label closes its player's own row, where "You" would say it twice. */
-  .player-tags > .player-turn {
+  .player-turn {
     position: static;
     min-width: 0;
     min-height: 0;
@@ -407,6 +389,25 @@ body:has(.show-dialog[open]) .player-turn,
   .player-card.active .player-tags > span[data-status="own"] {
     display: none;
   }
+}
+
+/* A band or the preview of a held card never slices the bubble, and a note
+   beside a medallion replaces it. */
+body:has(.show-dialog[open]) .player-turn,
+.player-card:has(.held-mini:is(:hover, :focus-visible)) .player-turn,
+.game-shell:has(.event-note[data-corner="top-left"])
+  [data-corner="top-left"]
+  .player-turn,
+.game-shell:has(.event-note[data-corner="top-right"])
+  [data-corner="top-right"]
+  .player-turn,
+.game-shell:has(.event-note[data-corner="bottom-left"])
+  [data-corner="bottom-left"]
+  .player-turn,
+.game-shell:has(.event-note[data-corner="bottom-right"])
+  [data-corner="bottom-right"]
+  .player-turn {
+  visibility: hidden;
 }
 
 /* Out of the game: the colour is gone and the medallion lies dark. */

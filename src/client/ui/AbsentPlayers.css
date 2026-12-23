@@ -1,7 +1,4 @@
 /* A player who is gone, and what people do about it. */
-.take-seat-choice[data-absent] .player-avatar {
-  filter: grayscale(0.7);
-}
 .still-here {
   display: flex;
   align-items: center;
@@ -106,4 +103,7 @@
 }
 .match-news[data-news="leader"] {
   --icon-tone: var(--yellow);
+}
+.take-seat-choice[data-absent] .player-avatar {
+  filter: grayscale(0.7);
 }

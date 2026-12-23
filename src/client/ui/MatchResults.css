@@ -297,14 +297,6 @@
   font-weight: 400;
   font-size: 1.9em;
 }
-.standings li[data-winner="true"] {
-  border: var(--outline-s);
-  border-radius: 1.1em;
-  background: var(--yellow-soft);
-}
-.standings li[data-winner="true"] + li {
-  border-top-color: transparent;
-}
 /* A big table: shorter rows, so the buttons stay in view. */
 .standings[data-crowded="true"] {
   li {
@@ -322,6 +314,14 @@
   strong {
     font-size: 1.6em;
   }
+}
+.standings li[data-winner="true"] {
+  border: var(--outline-s);
+  border-radius: 1.1em;
+  background: var(--yellow-soft);
+}
+.standings li[data-winner="true"] + li {
+  border-top-color: transparent;
 }
 .end-actions {
   display: grid;

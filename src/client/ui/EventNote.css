@@ -147,7 +147,7 @@
 
 /* The network reading lifts the bottom players by a line. */
 .game-shell:has(.match-network) .event-note[data-corner^="bottom"] {
-  bottom: 156px;
+  bottom: calc(156px + var(--stack, 0) * 98px);
 }
 
 :root:not([data-reduced-motion="true"]) .event-note[data-leaving] {
