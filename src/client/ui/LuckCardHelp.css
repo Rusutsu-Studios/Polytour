@@ -1,166 +1,170 @@
+/* The deck laid out on the table, card by card. */
 .help-cards {
-  margin: 24px 0;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
+  min-height: 100%;
+  padding: 24px 26px 30px;
+  border-left: var(--outline);
+  background: var(--sky-soft);
 }
 .help-cards h3 {
-  margin: 0;
-  font-size: 18px;
+  font-size: 26px;
+}
+.help-cards h3:focus {
+  outline: none;
 }
 .help-cards > p {
-  margin: 8px 0 16px;
-  color: var(--nuit-soft);
-  font-size: 14px;
-  line-height: 1.5;
+  margin: 4px 0 18px;
+  font-size: 15px;
 }
 .luck-card-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  padding: 0;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: 14px 12px;
   margin: 0;
+  padding: 0;
   list-style: none;
 }
 .luck-card-button {
+  --moves: 10px;
+  --sways: -8px;
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
   width: 100%;
   height: 100%;
-  min-height: 86px;
-  padding: 10px 8px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  padding: 6px 6px 12px;
+  border: var(--outline);
+  border-radius: 16px;
   background: var(--surface);
-  color: var(--nuit);
-  text-align: left;
+  box-shadow: inset 0 -5px 0 var(--surface-deep);
+  text-align: center;
   cursor: pointer;
+  transition: transform var(--fast) var(--ease-out);
 }
-.luck-card-button:hover {
-  border-color: var(--violet);
-  background: var(--surface);
+.luck-card-list li:nth-child(odd) .luck-card-button:hover {
+  transform: translateY(-5px) rotate(-2deg);
+}
+.luck-card-list li:nth-child(even) .luck-card-button:hover {
+  transform: translateY(-5px) rotate(2deg);
+}
+.luck-card-button:active {
+  transform: translateY(2px);
 }
 .luck-card-thumb {
-  width: 44px;
-  height: 44px;
+  width: 100%;
+  height: auto;
+  margin-bottom: 6px;
+  border: var(--outline-s);
   border-radius: 10px;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-.luck-card-button > span {
-  flex: 1;
-  min-width: 0;
 }
 .luck-card-button strong {
-  display: block;
-  font-size: 14px;
-  line-height: 1.3;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.15;
 }
 .luck-card-summary {
-  display: block;
-  margin-top: 4px;
-  color: var(--nuit-soft);
-  font-size: 12px;
-  line-height: 1.4;
-}
-.luck-card-button > svg {
-  flex-shrink: 0;
-}
-.luck-card-dialog {
-  width: min(540px, calc(100vw - 36px));
-  max-height: calc(100svh - 48px);
-  padding: 0;
-  overflow-y: auto;
-  border: 0;
-  border-radius: 16px;
-  background: var(--surface);
-  color: var(--nuit);
-  box-shadow: none;
-}
-.luck-card-dialog::backdrop {
-  background: color-mix(in srgb, var(--nuit) 55%, transparent);
-}
-.luck-card-detail header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 24px;
-  background: var(--violet);
-  color: var(--surface);
-  font-size: 16px;
+  margin-top: 3px;
+  color: var(--violet-deep);
+  font-size: 13px;
   font-weight: 700;
+  line-height: 1.25;
 }
-.luck-card-close {
-  color: var(--surface);
-  background: transparent;
+[data-tone="gain"] > .luck-card-summary {
+  color: var(--mint-text);
 }
-.luck-card-close:hover {
-  background: var(--violet-deep);
+[data-tone="cost"] > .luck-card-summary {
+  color: var(--red-text);
 }
-.luck-card-art {
-  display: block;
-  width: clamp(120px, 22svh, 180px);
-  height: clamp(120px, 22svh, 180px);
-  margin: 16px auto 8px;
-  border-radius: 16px;
-  overflow: hidden;
+
+/* One card picked up: the same card as in the match, beside its full effect. */
+.luck-card-dialog {
+  width: min(860px, 100 * var(--uvw) - 40px);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  color: var(--nuit);
+}
+.luck-card-detail {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  align-items: center;
+}
+.luck-card-detail > .drawn-card {
+  z-index: 1;
+  font-size: 11.4px;
 }
 .luck-card-copy {
-  padding: 8px 28px 24px;
+  position: relative;
+  max-height: calc(100 * var(--uvh) - 40px);
+  margin-left: -34px;
+  padding: 26px 30px 36px 68px;
+  overflow-y: auto;
+  border: var(--outline);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
+}
+.luck-card-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
 }
 .luck-card-copy h2 {
-  margin: 0 0 10px;
-  font-family: var(--font-display);
-  font-size: 28px;
-  line-height: 1.2;
+  margin-right: 46px;
+  font-size: 38px;
+  line-height: 1.05;
+}
+.luck-card-copy h2:focus {
+  outline: none;
 }
 .luck-card-impact {
   display: block;
-  color: var(--mint-text);
-  font-size: 20px;
-  line-height: 1.3;
-}
-.luck-card-detail[data-tone="cost"] .luck-card-impact {
-  color: var(--pink-deep);
-}
-.luck-card-detail[data-tone="travel"] .luck-card-impact {
+  margin-top: 6px;
   color: var(--violet-deep);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1.2;
 }
-.luck-card-detail[data-tone="keep"] .luck-card-impact {
-  color: var(--violet);
+[data-tone="gain"] .luck-card-impact {
+  color: var(--mint-text);
+}
+[data-tone="cost"] .luck-card-impact {
+  color: var(--red-text);
 }
 .luck-card-description {
   margin: 14px 0;
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: 17px;
+  font-weight: 700;
 }
 .luck-card-notes {
   display: grid;
   gap: 8px;
-  margin: 0 0 20px;
+  margin: 0 0 22px;
   padding-left: 20px;
-  color: var(--nuit-soft);
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 15px;
 }
 .luck-card-back {
   width: 100%;
-  justify-content: center;
 }
-.luck-card-button:focus-visible,
-.luck-card-dialog button:focus-visible {
-  outline: 3px solid var(--pink-deep);
-  outline-offset: 3px;
-}
-@media (max-width: 480px) {
-  .luck-card-list {
-    grid-template-columns: 1fr;
+@media (max-width: 700px) {
+  .luck-card-detail {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
   }
-  .luck-card-button {
-    min-height: 68px;
+  .luck-card-detail > .drawn-card {
+    margin-bottom: -30px;
+    font-size: 6.6px;
   }
   .luck-card-copy {
-    padding: 8px 20px 20px;
+    max-height: calc(100 * var(--uvh) - 210px);
+    margin-left: 0;
+    padding: 46px 20px 30px;
+  }
+  .luck-card-copy h2 {
+    font-size: 30px;
   }
 }

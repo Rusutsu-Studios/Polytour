@@ -248,6 +248,19 @@ test("the settings sheet keeps its size and every category fits its entry", asyn
           };
         });
         expect(layout).toEqual({ sideways: 0, spilled: 0 });
+        // The yellow marker lies exactly under the chosen entry.
+        await expect
+          .poll(() =>
+            dialog.evaluate((element) => {
+              const top = (selector: string) =>
+                element.querySelector(selector)?.getBoundingClientRect().top;
+              return (
+                (top(".settings-tab-marker") ?? Number.NaN) -
+                (top('[role="tab"][aria-selected="true"]') ?? Number.NaN)
+              );
+            }),
+          )
+          .toBeCloseTo(0, 0);
       }
       for (const box of boxes) expect(box).toEqual(boxes[0]);
     }

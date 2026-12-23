@@ -20,7 +20,7 @@
   stroke-linejoin: round;
 }
 .brand-outline text {
-  /* The outline runs down under the lip, so the letters look cut from wood. */
+  /* The outline runs down under the lip, so the letters look thick. */
   paint-order: stroke;
 }
 .brand-lip {

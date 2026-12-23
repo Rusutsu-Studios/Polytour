@@ -1,5 +1,3 @@
-import { motion } from "motion/react";
-import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DECISION_TIMING } from "../../shared/board/index.js";
@@ -14,11 +12,13 @@ import {
   useDirector,
 } from "../director/director.js";
 import { useLocale } from "../i18n.js";
-import { money, PLAYER_COLORS } from "./board-display.js";
-import CardArt from "./CardArt.js";
+import { money } from "./board-display.js";
 import { type CardDraw, describeCard } from "./chance-display.js";
-import Icon from "./Icon.js";
+import DrawnCard from "./DrawnCard.js";
 import PurchaseNotice from "./Notice.js";
+import Show, { ShowContinue, ShowPlayer, ShowTitle } from "./Show.js";
+import SpaceArt from "./SpaceArt.js";
+import "./PriceLabel.css";
 import "./CardMoment.css";
 
 type TaxPayment = Extract<GameEvent, { type: "MoneyTransferred" }>;
@@ -145,12 +145,15 @@ export default function CardMoment({
             `${money(event.amount)} paid to the bank.`,
           ),
         };
+  const bad =
+    event.type !== "CardDrawn" || BAD_CHANCE_CARDS.includes(event.card);
   const player = context.next.players.find((entry) => entry.seat === seat);
   return createPortal(
     <dialog
       ref={dialog}
-      className="chance-dialog"
+      className="show-dialog chance-dialog"
       data-moment={tax ? "tax" : "card"}
+      data-bad={bad}
       aria-labelledby="chance-title"
       aria-describedby="chance-description"
       onKeyDown={(event) => {
@@ -161,65 +164,44 @@ export default function CardMoment({
         finish.current();
       }}
     >
-      <motion.article
+      <Show
+        // A second card in a row deals itself again.
+        key={
+          event.type === "CardDrawn"
+            ? `${event.seat}-${event.card}`
+            : `tax-${seat}-${event.amount}`
+        }
         className="chance-card"
-        data-bad={
-          tax ||
-          (event.type === "CardDrawn" && BAD_CHANCE_CARDS.includes(event.card))
-        }
-        style={{ "--chance-player": PLAYER_COLORS[seat] } as CSSProperties}
-        initial={
-          reducedMotion ? false : { opacity: 0, scale: 0.9, rotate: -3, y: 24 }
-        }
-        animate={{ opacity: 1, scale: 1, rotate: 0, y: 0 }}
-        transition={{ type: "spring", stiffness: 360, damping: 28 }}
-      >
-        <header>
-          <span className="chance-seal" aria-hidden="true">
-            {tax ? <Icon name="bank" size={24} /> : "?"}
-          </span>
-          <span>
-            {tax ? t("Impôts", "Taxes") : t("Carte Surprise", "Chance card")} ·{" "}
-            <strong>{player?.name ?? t("Joueur", "Player")}</strong>
-          </span>
-        </header>
-        <div className="chance-copy">
-          <h2 id="chance-title">{card.title}</h2>
-          {event.type === "CardDrawn" ? (
-            <CardArt
-              className="chance-art"
-              card={event.card}
-              roll={event.roll}
-            />
+        tone={bad ? "bad" : "good"}
+        reducedMotion={reducedMotion}
+        art={
+          event.type === "CardDrawn" ? (
+            <DrawnCard card={event.card} roll={event.roll} />
           ) : (
-            <div className="chance-art tax-illustration" aria-hidden="true">
-              <Icon name="bank" size={80} />
+            <div className="tax-art" aria-hidden="true">
+              <SpaceArt kind="tax" className="chance-art" />
+              <b className="price-tag">- {money(event.amount)}</b>
             </div>
-          )}
-          <p id="chance-description" className="chance-impact">
-            {card.short}
-          </p>
-          <button
-            type="button"
-            className="button primary chance-continue"
-            onClick={() => finish.current()}
-          >
-            {t("Continuer", "Continue")} <span aria-hidden="true">↗</span>
-          </button>
-        </div>
-        <div className="chance-reading" aria-hidden="true">
-          <motion.i
-            key={
-              event.type === "CardDrawn"
-                ? `${event.seat}-${event.card}`
-                : `tax-${seat}-${event.amount}`
-            }
-            initial={{ scaleX: 1 }}
-            animate={{ scaleX: 0 }}
-            transition={{ duration: readingMs / 1000, ease: "linear" }}
-          />
-        </div>
-      </motion.article>
+          )
+        }
+      >
+        <ShowPlayer
+          seat={seat}
+          name={player?.name ?? t("Joueur", "Player")}
+          mood={bad ? "shock" : "joy"}
+        >
+          {tax ? t("Impôts", "Taxes") : t("Carte Surprise", "Chance card")}
+        </ShowPlayer>
+        <ShowTitle id="chance-title" reducedMotion={reducedMotion}>
+          {card.title}
+        </ShowTitle>
+        <p id="chance-description" className="show-fact chance-impact">
+          {card.short}
+        </p>
+        <ShowContinue readingMs={readingMs} onClick={() => finish.current()}>
+          {t("Continuer", "Continue")}
+        </ShowContinue>
+      </Show>
     </dialog>,
     document.body,
   );

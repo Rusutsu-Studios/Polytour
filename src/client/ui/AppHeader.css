@@ -20,7 +20,7 @@
 }
 .topbar .text-button {
   --fill: var(--violet);
-  --hover: #8168f2;
+  --hover: var(--violet-high);
   --lip: var(--violet-deep);
   --on: #ffffff;
   --depth: 4px;
@@ -29,7 +29,7 @@
 }
 .topbar .text-button[aria-pressed="true"] {
   --fill: var(--yellow);
-  --hover: #ffd960;
+  --hover: var(--yellow-high);
   --lip: var(--yellow-lip);
   --on: var(--nuit);
 }

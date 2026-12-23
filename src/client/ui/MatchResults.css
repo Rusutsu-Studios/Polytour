@@ -1,160 +1,362 @@
+/* The last screen of a match: a ceremony over the whole window. Like a moment,
+   it is sized in em from the window. */
 .match-end-panel {
   position: absolute;
-  z-index: 7;
-  top: 50%;
+  z-index: var(--z-action);
+  inset: 0;
+  pointer-events: none;
+}
+.end-return {
+  position: absolute;
+  bottom: 26px;
   left: 50%;
-  translate: -50% -50%;
+  translate: -50% 0;
+  pointer-events: auto;
+}
+.end-stage {
+  --stage: clamp(9.6px, min(1vw, 1.6svh), 44px);
+  --line-w: calc(var(--stage) * 0.24);
+  --line-w-s: calc(var(--stage) * 0.17);
+  --outline: var(--line-w) solid var(--nuit);
+  --outline-s: var(--line-w-s) solid var(--nuit);
+  --sheet: 33em;
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  font-size: var(--stage);
+  pointer-events: auto;
+}
+.end-sky {
+  --ray: var(--yellow-high);
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  background: var(--yellow);
+}
+.end-sky .show-rays {
+  top: 58%;
+  left: calc((100% - var(--sheet)) / 2);
+}
+
+.end-title {
+  position: absolute;
+  z-index: 2;
+  top: 7.4em;
+  left: 4em;
+}
+.victory-call {
+  width: max-content;
+  padding: 0.12em 0.8em 0.32em;
+  border: var(--outline);
+  border-radius: 0.5em;
+  background: var(--pink);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 2.5em;
+  line-height: 1.2;
+  rotate: -4deg;
+}
+.end-title h2 {
+  margin: 0.02em 0 0.16em;
+  color: #ffffff;
+  /* A short name fills the space beside the winner; a long one takes two lines. */
+  max-width: calc(33em / 4.2);
+  font-size: clamp(4.2em, 62em / var(--letters), 8.4em);
+  line-height: 1;
+  overflow-wrap: anywhere;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.18em var(--nuit);
+  text-shadow: 0 0.075em 0 var(--nuit);
+  rotate: -4deg;
+  transform-origin: 20% 50%;
+}
+.victory-reason {
+  width: max-content;
+  max-width: 18em;
+  padding: 0.45em 0.9em 0.65em;
+  border: var(--outline);
+  border-radius: 0.8em;
+  background: var(--surface);
+  box-shadow: inset 0 -0.25em 0 var(--surface-deep);
+  font-weight: 800;
+  font-size: 1.55em;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.podium {
+  position: absolute;
+  right: calc(var(--sheet) + 4em);
+  bottom: 0;
+  left: 4em;
+  display: grid;
+  grid-template-columns: repeat(var(--steps), minmax(0, 14em));
+  justify-content: end;
+  align-items: end;
+}
+/* With two players the winner stands last: leave the trophy its room. */
+.podium:not(:has(> :nth-child(3))) {
+  right: calc(var(--sheet) + 9em);
+}
+.podium-place {
   display: grid;
   justify-items: center;
-  width: min(480px, 100 * var(--uvw) - 40px);
-  max-height: calc(100 * var(--uvh) - 100px);
-  padding: 22px 26px 32px;
-  overflow: auto;
-  border: var(--outline);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
-  text-align: center;
 }
-.winner-portrait {
+.podium-pawn {
   position: relative;
-  width: 92px;
-  margin-bottom: 8px;
+  z-index: 0;
+  width: 9.5em;
+  margin-bottom: -0.6em;
 }
-.winner-portrait .player-avatar {
-  width: 92px;
-  height: 92px;
+.podium-pawn .avatar-pawn {
+  overflow: visible;
+}
+/* A block of the player's own colour, with a lighter top to stand on. */
+.podium-step {
+  --height: 7em;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  grid-auto-rows: max-content;
+  width: calc(100% + var(--line-w));
+  height: var(--height);
+  padding-top: 2.6em;
+  border: var(--outline);
+  border-bottom: 0;
+  border-radius: 1em 1em 0 0;
+  background: var(--player-color);
+}
+.podium-step::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1.7em;
+  border-bottom: var(--outline);
+  border-radius: 0.7em 0.7em 0 0;
+  background: color-mix(in srgb, var(--player-color) 62%, #ffffff);
+}
+.podium-step > * {
+  position: relative;
+}
+.podium-place[data-rank="1"] .podium-step {
+  --height: 23em;
+}
+.podium-place[data-rank="2"] .podium-step {
+  --height: 18.5em;
+}
+.podium-place[data-rank="3"] .podium-step {
+  --height: 15.5em;
+}
+.podium-place[data-rank="4"] .podium-step {
+  --height: 13em;
+}
+.podium-place[data-rank="1"] {
+  z-index: 1;
+}
+.podium-place[data-rank="1"] .podium-pawn {
+  width: 15em;
+}
+.podium-name {
+  max-width: calc(100% - 0.8em);
+  overflow: hidden;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.7em;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.podium-wealth {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.12em 0.7em 0.28em 0.45em;
+  border: var(--outline-s);
+  border-radius: 99px;
+  background: var(--surface);
+  font-family: var(--font-display);
+  font-size: 1.5em;
+  white-space: nowrap;
+}
+.podium-rank {
+  order: 3;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 4.6em;
+  line-height: 1.15;
+  opacity: 0.32;
+}
+.podium-place[data-rank="1"] .podium-rank {
+  font-size: 10em;
+}
+.podium-place[data-rank="1"] .podium-wealth {
+  font-size: 1.9em;
 }
 .winner-trophy {
   position: absolute;
-  right: -22px;
-  bottom: -4px;
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border: var(--outline-s);
-  border-radius: 50%;
-  background: var(--yellow);
-  rotate: 9deg;
+  right: -3.4em;
+  bottom: -0.4em;
+  width: 8.4em;
+  rotate: 8deg;
 }
-.victory-call {
-  font-weight: 800;
-}
-.match-end-panel h2 {
-  margin: 4px 0;
-  font-size: var(--title-l);
-  overflow-wrap: anywhere;
-}
-.match-end-panel h2 > span {
-  display: block;
-  margin-top: 2px;
-  font-family: var(--font-body);
-  font-size: var(--text-m);
-  font-weight: 700;
-}
-.winner-wealth {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 12px;
-  margin: 12px 0;
-}
-.winner-wealth > strong {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 32px;
+.end-sheet {
+  position: absolute;
+  inset: 7em 3em 3em auto;
+  z-index: 3;
+  width: var(--sheet);
+  height: fit-content;
+  margin-block: auto;
+  padding: 1.6em 1.6em 2.2em;
+  border: var(--outline);
+  border-radius: 1.8em;
+  background: var(--surface);
+  box-shadow: inset 0 -0.6em 0 var(--surface-deep);
 }
 .standings-label {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  margin-bottom: 5px;
-  font-size: var(--text-s);
+  margin-bottom: 0.9em;
 }
-.standings-label > span:first-child {
-  font-weight: 800;
+.standings-label h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 2.2em;
+}
+.standings-label > span {
+  font-weight: 700;
+  font-size: 1.15em;
 }
 .standings {
   display: grid;
-  gap: 4px;
-  width: 100%;
-  margin: 0 0 16px;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 .standings li {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 38px;
-  padding: 5px 12px;
-  border-radius: 12px;
-}
-.standings li[data-winner="true"] {
-  background: var(--yellow-soft);
+  gap: 0.8em;
+  min-height: 6.1em;
+  padding: 0.5em 0.8em;
+  border-top: 2px solid var(--surface-soft);
 }
 .standing-rank {
-  width: 14px;
-  font-weight: 800;
+  flex: none;
+  width: 0.8em;
+  font-family: var(--font-display);
+  font-size: 1.7em;
+  text-align: center;
 }
-.standing-color {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  border: var(--outline-s);
-  border-radius: 50%;
-  background: var(--player-color);
+.standings .player-avatar {
+  flex: none;
+  width: 4.4em;
+  height: 4.4em;
 }
-.standings b {
+.standings li > div {
+  flex: 1;
+  min-width: 0;
+}
+.standings b,
+.standings small {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.standings b {
+  font-weight: 800;
+  font-size: 1.4em;
+}
+.standings small {
+  font-weight: 700;
+  font-size: 1.15em;
+}
 .standings strong {
-  flex-shrink: 0;
-  margin-left: auto;
+  flex: none;
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: 18px;
+  font-size: 1.9em;
 }
-.match-end-panel .button {
+.standings li[data-winner="true"] {
+  border: var(--outline-s);
+  border-radius: 1.1em;
+  background: var(--yellow-soft);
+}
+.standings li[data-winner="true"] + li {
+  border-top-color: transparent;
+}
+.end-actions {
+  display: grid;
+  gap: 0.9em;
+  margin-top: 1.6em;
+}
+.end-actions .button {
+  --depth: 0.36em;
   width: 100%;
-  margin-bottom: 10px;
+  min-height: 0;
+  padding: 0.6em 1em 0.96em;
+  border-radius: 0.8em;
+  font-size: 1.5em;
 }
-@media (max-height: 780px) {
-  .match-end-panel {
-    max-height: calc(100 * var(--uvh) - 72px);
-    padding: 12px 24px 20px;
+.end-actions svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+.results-leader-note {
+  font-weight: 700;
+  font-size: 1.15em;
+  text-wrap: balance;
+}
+.end-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1em;
+}
+.end-links .text-button {
+  --depth: 0.2em;
+  min-height: 0;
+  padding: 0.35em 0.7em 0.6em;
+  font-size: 1.08em;
+}
+
+/* The ceremony stacks and scrolls on a narrow window. */
+@media (max-width: 900px) {
+  .end-stage {
+    --sheet: 0em;
+    --stage: clamp(8px, 2.2vw, 13px);
+    display: grid;
+    align-content: start;
+    overflow: hidden auto;
   }
-  .winner-portrait,
-  .winner-portrait .player-avatar {
-    width: 62px;
-    height: 62px;
+  .end-sky {
+    position: fixed;
   }
-  .winner-portrait {
-    margin-bottom: 2px;
+  .end-title,
+  .podium,
+  .end-sheet {
+    position: relative;
+    inset: auto;
+    width: auto;
+    margin: 0 1.6em;
   }
-  .match-end-panel h2 {
-    margin: 0;
-    font-size: var(--title-m);
+  .end-title {
+    margin-top: 12.5em;
   }
-  .winner-wealth {
-    margin: 4px 0;
+  .podium {
+    grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
   }
-  .winner-wealth > strong {
-    font-size: 26px;
+  .end-sheet {
+    margin-bottom: 2em;
+    box-sizing: border-box;
   }
-  .standings {
-    gap: 2px;
-    margin-bottom: 8px;
+  .podium-pawn {
+    width: 7em;
   }
-  .standings li {
-    min-height: 32px;
-    padding-block: 3px;
-  }
-  .match-end-panel .button {
-    margin-bottom: 6px;
+  .podium-place[data-rank="1"] .podium-pawn {
+    width: 11em;
   }
 }

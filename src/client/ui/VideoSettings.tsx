@@ -4,8 +4,29 @@ import { BOARD_ZOOM, clampBoardZoom } from "../board-view.js";
 import { useLocale } from "../i18n.js";
 import { updateSettings, useSettings } from "../settings/store.js";
 import ActionButton from "./ActionButton.js";
+import { PLAYER_COLORS } from "./board-display.js";
+import CityIllustration from "./CityIllustration.js";
 import Icon from "./Icon.js";
 import SegmentedSetting from "./SegmentedSetting.js";
+
+const GRAPHICS_ROOF = PLAYER_COLORS[0];
+
+/** The machine it is named after. */
+const POTATO = (
+  <svg viewBox="0 0 120 88" aria-hidden="true" focusable="false">
+    <path
+      fill="#d99a55"
+      d="M22 46c-4-22 16-38 40-38 26 0 42 14 38 38-3 20-18 32-40 32-23 0-35-13-38-32z"
+    />
+    <path
+      fill="none"
+      d="M34 26c5-6 11-9 18-10M86 60c-3 5-7 8-12 10M31 56h0M91 34h0"
+    />
+    <ellipse cx="50" cy="42" rx="4" ry="5.4" fill="#2a1a5e" stroke="none" />
+    <ellipse cx="72" cy="42" rx="4" ry="5.4" fill="#2a1a5e" stroke="none" />
+    <path fill="none" d="M53 55q8 8 16 0" />
+  </svg>
+);
 
 export type VideoSettingsProps = {
   /** Recentres the 3D board; the control is disabled without it. */
@@ -65,17 +86,27 @@ export default function VideoSettings({
     <>
       <SegmentedSetting
         className="graphics-quality"
+        icon="graphics"
         label={t("Graphismes", "Graphics")}
         options={[
-          { value: "potato", label: "Potato PC" },
-          { value: "low", label: t("Faible", "Low") },
-          { value: "high", label: t("Élevé", "High") },
+          { value: "potato", label: "Potato PC", art: POTATO },
+          {
+            value: "low",
+            label: t("Faible", "Low"),
+            art: <CityIllustration level={1} color={GRAPHICS_ROOF} />,
+          },
+          {
+            value: "high",
+            label: t("Élevé", "High"),
+            art: <CityIllustration level={3} color={GRAPHICS_ROOF} flag />,
+          },
         ]}
         value={graphics}
         onChange={(value) => updateSettings({ graphics: value })}
       />
       <div className="settings-row">
         <span id={`${id}-zoom-label`}>
+          <Icon name="search" size={24} />
           {t("Zoom du plateau", "Board zoom")}
         </span>
         <fieldset
@@ -140,7 +171,10 @@ export default function VideoSettings({
         </fieldset>
       </div>
       <label className="settings-row settings-switch-row">
-        {t("Verrouiller la vue du plateau", "Lock board view")}
+        <span>
+          <Icon name="lock" size={24} />
+          {t("Verrouiller la vue du plateau", "Lock board view")}
+        </span>
         <input
           type="checkbox"
           className="settings-switch toy-switch"

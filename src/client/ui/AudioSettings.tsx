@@ -9,6 +9,8 @@ import {
 } from "../audio/catalogue.js";
 import { useLocale } from "../i18n.js";
 import { updateSettings, useSettings } from "../settings/store.js";
+import Icon from "./Icon.js";
+import PlayerCrew from "./PlayerCrew.js";
 
 const STEP = 0.05;
 
@@ -40,11 +42,13 @@ export default function AudioSettings() {
   const sliders = [
     {
       key: "musicVolume",
+      icon: "music",
       label: t("Musique", "Music"),
       value: musicVolume,
     },
     {
       key: "soundVolume",
+      icon: "dice",
       label: t("Bruitages", "Sound effects"),
       value: soundVolume,
     },
@@ -52,7 +56,10 @@ export default function AudioSettings() {
   return (
     <>
       <label className="settings-row settings-switch-row">
-        {t("Couper le son", "Mute sound")}
+        <span>
+          <Icon name={muted ? "muted" : "sound"} size={24} />
+          {t("Couper le son", "Mute sound")}
+        </span>
         <input
           type="checkbox"
           className="settings-switch toy-switch"
@@ -60,9 +67,12 @@ export default function AudioSettings() {
           onChange={(event) => updateSettings({ muted: event.target.checked })}
         />
       </label>
-      {sliders.map(({ key, label, value }) => (
+      {sliders.map(({ key, icon, label, value }) => (
         <div className="settings-row" key={key}>
-          <label htmlFor={`${id}-${key}`}>{label}</label>
+          <label htmlFor={`${id}-${key}`}>
+            <Icon name={icon} size={24} />
+            {label}
+          </label>
           <div className="settings-zoom">
             <input
               id={`${id}-${key}`}
@@ -114,6 +124,9 @@ export default function AudioSettings() {
         </p>
         <CreditList credits={SOUND_IDS.map((sound) => SOUNDS[sound])} />
       </details>
+      <div className="settings-floor">
+        <PlayerCrew mood={() => (muted ? "asleep" : "joy")} />
+      </div>
     </>
   );
 }

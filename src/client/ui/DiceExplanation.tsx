@@ -27,7 +27,6 @@ export default function DiceExplanation() {
             "Documentation Web Crypto de Cloudflare",
             "Cloudflare Web Crypto documentation",
           )}
-          <span aria-hidden="true"> ↗</span>
         </a>
       </p>
     </>

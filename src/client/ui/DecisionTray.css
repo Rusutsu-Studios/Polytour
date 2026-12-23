@@ -196,7 +196,7 @@
   --drop: -14px;
   --tint: var(--yellow);
   --face: var(--yellow-soft);
-  --card-lip: #ffd968;
+  --card-lip: var(--yellow-high);
 }
 .choice-card[data-locked="true"] {
   --tint: var(--off);

@@ -5,8 +5,6 @@ import { useLocale } from "../i18n.js";
 import Icon from "./Icon.js";
 import "./Changelog.css";
 
-// The release notebook extends the game's ivory sheets and coral controls.
-// Read: newest release first, generous text measure, one protected scroll area.
 function releases(source: string) {
   return [
     ...source.matchAll(
@@ -107,7 +105,7 @@ export default function Changelog() {
             }}
             onClose={() => setOpen(false)}
           >
-            <header className="changelog-header">
+            <header className="toy-plate">
               <div>
                 <h2 ref={heading} tabIndex={-1} id={`${id}-title`}>
                   {t("Nouveautés", "What's new")}
@@ -121,7 +119,7 @@ export default function Changelog() {
               </div>
               <button
                 type="button"
-                className="icon-button changelog-close"
+                className="icon-button"
                 aria-label={t("Fermer les nouveautés", "Close changelog")}
                 onClick={() => setOpen(false)}
               >
@@ -153,18 +151,17 @@ export default function Changelog() {
                 </p>
               ) : (
                 releases(source).map((release) => (
-                  <section key={release.version} className="changelog-release">
+                  <section
+                    key={release.version}
+                    className="changelog-release"
+                    data-current={release.version === APP_VERSION}
+                  >
                     <div className="changelog-release-heading">
                       <h3>
                         {release.date
                           ? `v${release.version}`
                           : t("À venir", "Upcoming")}
                       </h3>
-                      {release.version === APP_VERSION && (
-                        <span className="changelog-current">
-                          {t("Version actuelle", "Current version")}
-                        </span>
-                      )}
                       {release.date && (
                         <time dateTime={release.date}>
                           {new Intl.DateTimeFormat(locale, {
@@ -172,6 +169,11 @@ export default function Changelog() {
                             timeZone: "UTC",
                           }).format(new Date(`${release.date}T00:00:00Z`))}
                         </time>
+                      )}
+                      {release.version === APP_VERSION && (
+                        <span className="changelog-current">
+                          {t("Version actuelle", "Current version")}
+                        </span>
                       )}
                     </div>
                     <div lang="en">
@@ -181,7 +183,11 @@ export default function Changelog() {
                         .map((block) => {
                           if (block.startsWith("### "))
                             return (
-                              <h4 key={block} lang={locale}>
+                              <h4
+                                key={block}
+                                lang={locale}
+                                data-kind={block.slice(4).trim()}
+                              >
                                 {category(block.slice(4).trim())}
                               </h4>
                             );
@@ -217,7 +223,7 @@ export default function Changelog() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {t("Voir sur GitHub ↗", "View on GitHub ↗")}
+                {t("Voir sur GitHub", "View on GitHub")}
               </a>
             </footer>
           </dialog>,

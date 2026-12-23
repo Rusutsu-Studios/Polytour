@@ -33,6 +33,7 @@ import {
   WaitingNotice,
   WaitingRoom,
 } from "./RoomPeople.js";
+import RuinBanner from "./RuinBanner.js";
 import Scoreboard from "./Scoreboard.js";
 import SoundToggle from "./SoundToggle.js";
 import "./MatchView.css";
@@ -403,6 +404,7 @@ export default function MatchView({
         </SceneBoundary>
       </div>
 
+      <RuinBanner />
       <CardMoment obscured={pauseOpen} ownSeat={sharedScreen ? null : own} />
 
       <Scoreboard
@@ -538,13 +540,14 @@ export default function MatchView({
         {game.status === "finished" && game.result && !busy ? (
           <motion.section
             key="finished"
-            className="end-panel match-end-panel"
+            className="match-end-panel"
             aria-labelledby="winner-heading"
-            initial={reducedMotion ? false : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.35 }}
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: reducedMotion ? 0 : 0.2 }}
           >
             <MatchResults
+              reducedMotion={reducedMotion}
               players={game.players}
               result={game.result}
               leader={leader}
@@ -671,7 +674,7 @@ export default function MatchView({
             )}
             {tool === "room" && (
               <div className="room-tool">
-                <div className="room-tool-door">
+                <div>
                   <div className="room-tool-code">
                     <span>{t("Code de votre salle", "Room code")}</span>
                     <strong>

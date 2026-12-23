@@ -1,5 +1,6 @@
 import { useLocale } from "../i18n.js";
 import { updateSettings, useSettings } from "../settings/store.js";
+import PlayerCrew from "./PlayerCrew.js";
 import SegmentedSetting from "./SegmentedSetting.js";
 import StreamerToggle from "./StreamerToggle.js";
 
@@ -20,6 +21,7 @@ export default function AccessibilitySettings({
         <StreamerToggle enabled={streamer} onChange={onStreamerChange} />
       </div>
       <SegmentedSetting
+        icon="accessibility"
         label={t("Réduire les animations", "Reduce motion")}
         options={[
           { value: "system", label: t("Système", "System") },
@@ -35,6 +37,10 @@ export default function AccessibilitySettings({
           "System follows your device’s motion preference, and also reduces motion with Potato PC.",
         )}
       </p>
+      {/* They move or stand still with the answer above. */}
+      <div className="settings-floor">
+        <PlayerCrew />
+      </div>
     </>
   );
 }

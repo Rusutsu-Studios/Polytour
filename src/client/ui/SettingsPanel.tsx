@@ -34,7 +34,7 @@ const TAB_ICONS = {
 } as const satisfies Record<SettingsTab, string>;
 
 /** Height of one entry of the rail plus its gap; SettingsPanel.css agrees. */
-const TAB_STEP = 50;
+const TAB_STEP = 54;
 
 const TAB_MOVES: Partial<
   Record<string, (index: number, count: number) => number>

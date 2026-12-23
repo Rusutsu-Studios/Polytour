@@ -48,18 +48,14 @@ export default function AppHeader({
           <Icon name="settings" size={21} />
           <span>{t("Réglages", "Settings")}</span>
         </button>
-        <button
-          type="button"
-          className="text-button help-button"
-          onClick={onHelp}
-        >
+        <button type="button" className="text-button" onClick={onHelp}>
           <Icon name="book" size={21} />
           <span>{t("Comment jouer", "How to play")}</span>
         </button>
         {onLeave && (
           <ActionButton
             type="button"
-            className="text-button leave-button"
+            className="text-button"
             disabled={leaveDisabled}
             onClick={onLeave}
           >

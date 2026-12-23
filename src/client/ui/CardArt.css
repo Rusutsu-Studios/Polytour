@@ -1,0 +1,19 @@
+.card-art {
+  display: block;
+  stroke: var(--nuit);
+  stroke-width: 3.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.card-art-rays {
+  fill: #ffffff;
+  stroke: none;
+  opacity: 0.17;
+}
+/* Letters are cut like the title: a thick outline behind a flat fill. */
+.card-art-mark {
+  font-family: var(--font-display);
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke-width: 6;
+}

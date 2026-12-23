@@ -107,7 +107,10 @@ export default function PlayerHud({
           config={game.config}
           pausedAt={pausedAt}
         />
-        <PlayerAvatar seat={player.seat} />
+        <PlayerAvatar
+          seat={player.seat}
+          mood={player.bankrupt ? "dizzy" : player.cash < 0 ? "sad" : "calm"}
+        />
         {active && (
           <span
             className="player-turn"

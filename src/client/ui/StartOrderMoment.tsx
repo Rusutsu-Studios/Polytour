@@ -7,6 +7,9 @@ import type { PublicState } from "../../shared/engine/index.js";
 import { director, useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS } from "./board-display.js";
+import PawnPortrait from "./PawnPortrait.js";
+import PlayerAvatar from "./PlayerAvatar.js";
+import Show, { Confetti, ShowTitle } from "./Show.js";
 import "./StartOrderMoment.css";
 
 const CORNERS = [3, 0, 1, 2] as const;
@@ -107,15 +110,16 @@ export default function StartOrderMoment() {
   const order = state.startingTurnOrder
     .map((seat) => state.players.find((player) => player.seat === seat))
     .filter((player) => player !== undefined);
+  // Clockwise from twelve o'clock, like the corners of the board.
   const sectors = [2, 3, 0, 1].map(
     (seat, index) =>
-      `${state.players.some((player) => player.seat === seat) ? PLAYER_COLORS[seat] : "#dce3df"} ${index * 90}deg ${(index + 1) * 90}deg`,
+      `${state.players.some((player) => player.seat === seat) ? PLAYER_COLORS[seat] : "#b9b0d6"} ${index * 90}deg ${(index + 1) * 90}deg`,
   );
 
   return createPortal(
     <dialog
       ref={dialog}
-      className="start-order-dialog"
+      className="show-dialog start-order-dialog"
       data-starter={state.activeSeat}
       data-revealed={settled}
       data-reduced-motion={reducedMotion}
@@ -128,48 +132,86 @@ export default function StartOrderMoment() {
         finish.current();
       }}
     >
-      <article className="start-order-moment">
-        <h2 id="start-order-title">{t("Qui commence ?", "Who starts?")}</h2>
-        <div className="start-order-stage">
-          <div
-            className="start-order-wheel"
-            style={{ background: `conic-gradient(${sectors.join(", ")})` }}
-            aria-hidden="true"
-          >
-            <motion.div
-              className="start-order-pointer"
-              initial={{ rotate: reducedMotion ? angle : 135 }}
-              animate={{ rotate: reducedMotion ? angle : 1440 + angle }}
-              transition={{
-                duration: reducedMotion ? 0 : spinDuration / 1000,
-                ease: [0.16, 1, 0.3, 1],
-              }}
-              onAnimationComplete={() => setSettled(true)}
-            />
-            <span className="start-order-hub" />
-          </div>
-          {CORNERS.map((seat) => {
-            const player = state.players.find((entry) => entry.seat === seat);
-            if (!player) return null;
-            return (
-              <div
-                key={seat}
-                className="start-order-player"
-                data-seat={seat}
-                data-first={settled && seat === state.activeSeat}
-                style={
-                  { "--starter-color": PLAYER_COLORS[seat] } as CSSProperties
-                }
-              >
-                <span className="start-order-number" aria-hidden="true">
-                  {settled ? state.startingTurnOrder.indexOf(seat) + 1 : null}
+      <Show
+        tone="plain"
+        reducedMotion={reducedMotion}
+        art={
+          <div className="start-order-stage">
+            <div className="start-order-wheel" aria-hidden="true">
+              <i
+                className="start-order-sectors"
+                style={{ background: `conic-gradient(${sectors.join(", ")})` }}
+              />
+              {state.players.map((player) => (
+                <span
+                  key={player.seat}
+                  className="start-order-face"
+                  data-seat={player.seat}
+                  data-out={settled && player.seat !== state.activeSeat}
+                  style={
+                    {
+                      "--player-color": PLAYER_COLORS[player.seat],
+                    } as CSSProperties
+                  }
+                >
+                  <PawnPortrait
+                    seat={player.seat}
+                    mood={
+                      settled && player.seat === state.activeSeat
+                        ? "joy"
+                        : "calm"
+                    }
+                  />
                 </span>
-                <strong title={player.name}>{player.name}</strong>
-              </div>
-            );
-          })}
-        </div>
-        <p className="start-order-result" role="status" aria-live="polite">
+              ))}
+              <motion.div
+                className="start-order-pointer"
+                initial={{ rotate: reducedMotion ? angle : 135 }}
+                animate={{ rotate: reducedMotion ? angle : 1440 + angle }}
+                transition={{
+                  duration: reducedMotion ? 0 : spinDuration / 1000,
+                  ease: [0.16, 1, 0.3, 1],
+                }}
+                onAnimationComplete={() => setSettled(true)}
+              >
+                <svg viewBox="0 0 60 130" aria-hidden="true" focusable="false">
+                  <path d="M30 4 56 44H41v82H19V44H4z" />
+                </svg>
+              </motion.div>
+              <span className="start-order-hub" />
+              {settled && !reducedMotion && <Confetti />}
+            </div>
+            {CORNERS.map((seat) => {
+              const player = state.players.find((entry) => entry.seat === seat);
+              if (!player) return null;
+              return (
+                <div
+                  key={seat}
+                  className="start-order-player"
+                  data-seat={seat}
+                  data-first={settled && seat === state.activeSeat}
+                  style={
+                    { "--starter-color": PLAYER_COLORS[seat] } as CSSProperties
+                  }
+                >
+                  <span className="start-order-number" aria-hidden="true">
+                    {settled ? state.startingTurnOrder.indexOf(seat) + 1 : null}
+                  </span>
+                  <strong title={player.name}>{player.name}</strong>
+                </div>
+              );
+            })}
+          </div>
+        }
+      >
+        <ShowTitle id="start-order-title" reducedMotion={reducedMotion}>
+          {t("Qui commence ?", "Who starts?")}
+        </ShowTitle>
+        <p
+          className="show-fact start-order-result"
+          role="status"
+          aria-live="polite"
+        >
           {settled
             ? t(
                 `${starter?.name ?? "Le premier joueur"} commence !`,
@@ -184,6 +226,10 @@ export default function StartOrderMoment() {
         >
           {order.map((player, index) => (
             <li key={player.seat} data-seat={player.seat} title={player.name}>
+              <PlayerAvatar
+                seat={player.seat}
+                mood={index === 0 ? "joy" : "calm"}
+              />
               <span
                 className="start-order-number"
                 style={
@@ -201,12 +247,12 @@ export default function StartOrderMoment() {
         </ol>
         <button
           type="button"
-          className="button primary start-order-continue"
+          className="button primary show-continue"
           onClick={() => finish.current()}
         >
           {t("Commencer", "Start playing")}
         </button>
-      </article>
+      </Show>
     </dialog>,
     document.body,
   );

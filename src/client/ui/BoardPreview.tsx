@@ -4,6 +4,7 @@ import type { GameConfig } from "../../shared/engine/index.js";
 import { translate as t } from "../i18n.js";
 import { useSettings } from "../settings/store.js";
 import BoardFallback from "./BoardFallback.js";
+import SpaceArt from "./SpaceArt.js";
 
 export const BoardScene = lazy(() => import("../scene/BoardScene.js"));
 
@@ -27,7 +28,7 @@ export class SceneBoundary extends Component<
 export function SceneLoading() {
   return (
     <div className="scene-loading">
-      <span className="spinner" />
+      <SpaceArt kind="roll" />
       {t("Votre plateau prend place…", "Loading board…")}
     </div>
   );

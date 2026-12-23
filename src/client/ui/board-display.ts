@@ -18,7 +18,6 @@ export const PLAYER_COLORS = [
   "#8151b5",
   "#26764c",
 ] as const;
-export const PLAYER_LABELS = ["Corail", "Océan", "Lavande", "Forêt"] as const;
 // Six vivid hues spread around the wheel and two muted concrete tones, so
 // groups stay apart even as the light tints printed on the board. Look-alike
 // pairs (orange and yellow, blue and teal) sit on different sides, yellow
@@ -198,16 +197,6 @@ export function tileName(index: number, config?: BoardConfig): string {
 export function levelName(level: number): string {
   return translate(LEVEL_NAMES[level] ?? "", ENGLISH_LEVEL_NAMES[level] ?? "");
 }
-export const TILE_ICONS: Record<string, string> = {
-  start: "↗",
-  island: "☀",
-  championship: "★",
-  "world-tour": "✈",
-  chance: "?",
-  tax: "¤",
-  resort: "☂",
-  city: "⌂",
-};
 export function tileColor(index: number, config?: BoardConfig) {
   const tile = getBoard(config)[index];
   return tile.kind === "city"

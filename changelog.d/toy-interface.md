@@ -24,3 +24,13 @@
   fits on one page.
 - The board takes more room in the lobby, and connection messages no longer cover it
   during a match.
+- Who starts, Chance cards, taxes and purchases out of reach take the whole screen for
+  a moment, with a large drawing and a stamped title. All twenty-five Chance cards are
+  redrawn.
+- A red banner announces a bankruptcy while the match goes on.
+- Matches end on a podium: every player stands on a step in their color, the winner
+  holds the cup, and the final standings show cash and properties. A button brings the
+  finished board back into view.
+- The pause menu, the vote, settings, How to play, release notes and the page for a
+  wrong address are redesigned. How to play shows the illustrated rules and the whole
+  deck side by side.

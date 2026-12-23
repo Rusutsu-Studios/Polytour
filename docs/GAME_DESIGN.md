@@ -374,8 +374,8 @@ properties to *block* a monopoly, which is where the tension comes from.
 Rules version 10 holds 36 cards: the twenty-five below, with extra copies of bad
 cards (Parking Fine, Audit, Charity, Detour and Stranded ×3; Gift ×2), so bad
 cards make up 18 of 36 draws, exactly half. Fan Trip stays a rare single copy. Bad cards are those that cost the drawer
-(`BAD_CHANCE_CARDS`); the in-game card shows them in a wooden frame, good cards
-in a gold one. Version-9 rooms keep sixteen single cards plus Escape, a 3-tile
+(`BAD_CHANCE_CARDS`); the in-game card shows them on a red band, good cards
+on a pink one. Version-9 rooms keep sixteen single cards plus Escape, a 3-tile
 Detour and a 10% Audit, and never draw the cards marked v10; older rooms also
 lack Escape.
 

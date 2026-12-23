@@ -18,7 +18,7 @@ const TOGGLES = [
   ["lineMonopoly", "Victoire par ligne complète", "Win with a full side"],
   [
     "tripleMonopoly",
-    "Victoire par trois collections",
+    "Victoire par trois monopoles",
     "Win with three complete sets",
   ],
   [
@@ -178,8 +178,8 @@ function botDifficultyHelp(
         )
       : difficulty === "hard"
         ? t(
-            "Vise les collections, bloque vos victoires et garde une réserve pour les loyers.",
-            "Targets collections, blocks your wins and keeps cash for rent.",
+            "Vise les monopoles, bloque vos victoires et garde une réserve pour les loyers.",
+            "Targets complete countries, blocks your wins and keeps cash for rent.",
           )
         : t(
             config.botCanBuild
@@ -227,7 +227,7 @@ function BotDifficultySetting({
           </span>
         </span>
       </legend>
-      <div className="room-setting-pills toy-segments">
+      <div className="toy-segments">
         {(["easy", "medium", "hard"] as const).map((option: BotDifficulty) => (
           <div className="room-setting-bot-option" key={option}>
             <label
@@ -422,7 +422,7 @@ function TimeSetting({
           <span>{suffix}</span>
         </div>
       </div>
-      <div className="room-setting-pills toy-segments">
+      <div className="toy-segments">
         {choices.map((option) => (
           <label
             className="room-setting-pill toy-segment"
@@ -540,7 +540,7 @@ export function RoomSettings({
         <legend>{t("Règles personnalisées", "Custom rules")}</legend>
         <div className="room-settings-toggles">
           {TOGGLES.map(([key, fr, en]) => (
-            <div className="room-setting-toggle-row" key={key}>
+            <div key={key}>
               <label className="room-setting-toggle">
                 <input
                   type="checkbox"
@@ -600,7 +600,7 @@ export function RoomSettings({
           {config.tripleMonopoly && (
             <li>
               {t(
-                "Posséder trois collections de pays complètes.",
+                "Posséder trois monopoles : toutes les villes de trois pays.",
                 "Own three complete country sets.",
               )}
             </li>

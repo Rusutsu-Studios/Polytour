@@ -66,8 +66,8 @@
   display: block;
   width: 100%;
   height: auto;
-  margin: -38px 0 -56px;
-  clip-path: inset(38px 0 56px);
+  margin: -18px 0 -30px;
+  clip-path: inset(18px 0 30px);
 }
 .held-preview strong {
   display: block;

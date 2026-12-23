@@ -656,10 +656,10 @@ test("win conditions follow the settings draft and saved rules in both languages
     .getByLabel("Victoire par ligne complète", { exact: true })
     .check();
   await dialog
-    .getByLabel("Victoire par trois collections", { exact: true })
+    .getByLabel("Victoire par trois monopoles", { exact: true })
     .check();
   await expect(frenchWins.getByRole("listitem")).toHaveCount(6);
-  await expect(frenchWins).toContainText("trois collections de pays complètes");
+  await expect(frenchWins).toContainText("trois monopoles");
   await page.setViewportSize({ width: 1280, height: 720 });
   await frenchWins.scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -955,7 +955,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   ).toBeChecked();
   await expect(
     page.getByRole("checkbox", {
-      name: "Victoire par trois collections",
+      name: "Victoire par trois monopoles",
       exact: true,
     }),
   ).toBeChecked();
@@ -1278,7 +1278,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   await page.screenshot({
     path: ".local/verification/desktop-custom-hotel-tokyo.png",
   });
-  // A collection winner may not have the largest wealth. Preserve the server's
+  // A monopoly winner may not have the largest wealth. Preserve the server's
   // winner and its final standings rather than deriving a winner from wealth.
   const winnerName = await page.evaluate(async () => {
     const modulePath =

@@ -16,7 +16,7 @@
   border: var(--outline);
   border-radius: 20px;
   background: var(--red-text);
-  box-shadow: inset 0 -5px 0 #8d120d;
+  box-shadow: inset 0 -5px 0 var(--red-text-lip);
   color: #ffffff;
   font-weight: 800;
   line-height: 1.3;

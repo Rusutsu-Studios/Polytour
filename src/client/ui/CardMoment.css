@@ -1,111 +1,14 @@
-.chance-dialog {
-  width: min(420px, calc(100vw - 48px));
-  max-height: calc(100vh - 40px);
-  padding: 0;
-  border: 0;
-  border-radius: 22px;
-  overflow: visible;
-  background: transparent;
-  color: var(--nuit);
+/* The tax office, with what it takes on a tag. */
+.tax-art {
+  position: relative;
+  width: 33em;
 }
-/* Good cards sit in a gold frame, bad ones (and taxes) in a wooden one. */
-.chance-card {
-  overflow: hidden;
-  border-radius: 22px;
-  background: var(--surface);
-  box-shadow: 0 12px 0 color-mix(in srgb, var(--nuit-soft) 22%, transparent);
-  border: 8px solid var(--yellow);
-}
-.chance-card[data-bad="true"] {
-  background: var(--surface-soft);
-  border-color: var(--pink-deep);
-}
-.chance-card header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 66px;
-  padding: 10px 22px;
-  background: var(--chance-player);
-  color: var(--surface);
-  font-size: 15px;
-}
-.chance-card header strong {
-  display: block;
-  font-size: 19px;
-}
-.chance-seal {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 2px solid color-mix(in srgb, var(--surface) 70%, transparent);
-  border-radius: 50%;
-  font-size: 28px;
-  font-weight: 900;
-}
-.chance-art {
-  display: block;
-  width: clamp(140px, 24vh, 210px);
-  height: clamp(140px, 24vh, 210px);
-  margin: 0 auto;
-  border-radius: 16px;
-  overflow: hidden;
-  box-shadow: 0 4px 0 color-mix(in srgb, var(--nuit-soft) 18%, transparent);
-}
-.chance-copy {
-  padding: 16px 24px 20px;
-  text-align: center;
-}
-.chance-copy h2 {
-  font-size: clamp(24px, 2.6vw, 30px);
-  line-height: 1.15;
-  margin: 0 0 14px;
-}
-.chance-copy .chance-impact {
-  max-width: 320px;
-  margin: 14px auto 18px;
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 1.35;
-}
-.chance-continue {
-  min-width: 220px;
-  justify-content: center;
-  border-radius: 14px;
-}
-.chance-continue span {
-  margin-left: 14px;
-}
-.chance-reading {
-  height: 5px;
-  background: var(--surface-soft);
-}
-.chance-reading i {
-  display: block;
-  height: 100%;
-  background: var(--chance-player);
-  transform-origin: left;
-}
-.tax-illustration {
-  display: grid;
-  place-items: center;
-  background: var(--surface-soft);
-  color: var(--nuit-soft);
-}
-@media (max-height: 760px) {
-  .chance-card header {
-    min-height: 54px;
-  }
-  .chance-copy {
-    padding: 10px 20px 16px;
-  }
-  .chance-copy .chance-impact {
-    margin: 10px auto 14px;
-  }
-}
-:root[data-reduced-motion="true"] {
-  .chance-reading {
-    display: none;
-  }
+.tax-art .price-tag {
+  --hole: 0.36em;
+  position: absolute;
+  right: -0.4em;
+  bottom: 0.3em;
+  font-size: 4.2em;
+  color: var(--red-text);
+  rotate: -8deg;
 }

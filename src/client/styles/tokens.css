@@ -12,8 +12,10 @@
   --surface-deep: #d5caff;
   --line: #cfc5f4;
   --violet: #6b4de6;
+  --violet-high: #8168f2;
   --violet-deep: #4a2fc0;
   --yellow: #ffc928;
+  --yellow-high: #ffd960;
   --yellow-lip: #e09600;
   --yellow-soft: #fff1bf;
   --pink: #ff4f8b;
@@ -25,7 +27,6 @@
   --mint-text-lip: #075a40;
   --mint-soft: #d5f7ea;
   --red: #e8352e;
-  --red-lip: #a81a14;
   --red-text: #c21f19;
   --red-text-lip: #8d140f;
   --red-soft: #ffe2df;
@@ -42,11 +43,9 @@
   --text-xs: 13px;
   --text-s: 14px;
   --text-m: 16px;
-  --text-l: 18px;
   --title-s: 20px;
   --title-m: 26px;
   --title-l: 34px;
-  --title-xl: 46px;
 
   /* Shape: 3 px outlines, 2 px on small pieces, and a lip inside the outline. */
   --line-w: 3px;

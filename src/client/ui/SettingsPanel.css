@@ -115,6 +115,8 @@
 }
 
 .settings-panel {
+  display: flex;
+  flex-direction: column;
   padding: 12px 28px 24px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -138,19 +140,101 @@
   justify-content: space-between;
   gap: 24px;
   min-width: 0;
-  min-height: 72px;
+  min-height: 66px;
   margin: 0;
-  padding: 12px 0;
+  padding: 10px 0;
   border: 0;
   border-bottom: 2px dashed var(--surface-deep);
   font-size: 16px;
   font-weight: 700;
 }
 
+.settings-streamer .streamer-toggle svg {
+  width: 24px;
+  height: 24px;
+}
+
+.settings-panel > * {
+  flex-shrink: 0;
+}
+
+.settings-panel > .settings-row {
+  flex-grow: 0;
+}
+
 /* A floated legend stops being drawn on the border and joins the row. */
 .settings-choice legend {
   float: left;
   padding: 0;
+}
+
+.settings-choice legend,
+.settings-row > :is(label, span) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* A choice with pictures stands on its own line, one card per answer. */
+.settings-row:has(.settings-segments svg) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding-bottom: 16px;
+}
+
+.settings-segments:has(svg) {
+  width: 100%;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.settings-segments:has(svg) .toy-segment {
+  --lip: var(--surface-deep);
+  grid-template-rows: 68px auto;
+  padding: 0 0 10px;
+  overflow: hidden;
+  border: var(--outline);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: inset 0 -5px 0 var(--lip);
+  font-size: 17px;
+}
+
+.settings-segments:has(svg) .toy-segment svg {
+  align-self: stretch;
+  width: 100%;
+  height: 68px;
+  margin-bottom: 7px;
+  padding: 5px 0 3px;
+  border-bottom: var(--outline);
+  background: var(--sky-soft);
+  stroke: var(--nuit);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.settings-segments:has(svg) .toy-segment:has(input:checked) {
+  --lip: var(--yellow-lip);
+  background: var(--yellow);
+}
+
+.settings-segments:has(svg) .toy-segment:has(input:checked) svg {
+  background: var(--sky);
+}
+
+/* The crew looks over the bottom edge of a short page. */
+.settings-floor {
+  --crew-height: 104px;
+  position: relative;
+  margin: auto 0 -24px;
+  padding-top: calc(var(--crew-height) + 20px);
+}
+.settings-floor > .player-crew {
+  bottom: 0;
 }
 
 .settings-segments {
@@ -178,8 +262,8 @@
 }
 
 .settings-zoom output {
-  min-width: 48px;
-  font-size: 15px;
+  min-width: 54px;
+  font-size: 16px;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -188,7 +272,7 @@
 .settings-streamer .streamer-toggle {
   flex: 1;
   gap: 12px;
-  min-height: 71px;
+  min-height: 64px;
   padding: 12px 0;
   border: 0;
   border-radius: 8px;
@@ -207,48 +291,51 @@
   color: inherit;
 }
 
-.settings-streamer .streamer-toggle svg {
-  display: none;
-}
-
 .settings-streamer .streamer-toggle span {
   flex: 1;
 }
 
-/* The same switch as .toy-switch, drawn on the button's own pseudo-element. */
-.settings-streamer .streamer-toggle::after {
+/* The same switch as .toy-switch, drawn on the button's pseudo-elements. */
+.settings-streamer .streamer-toggle::before {
   content: "";
   flex: none;
+  order: 1;
   width: 62px;
   height: 36px;
   border: var(--outline);
   border-radius: 99px;
-  background:
-    radial-gradient(
-      circle 15px,
-      #ffffff 76%,
-      var(--nuit) 80% 97%,
-      transparent 100%
-    )
-    0 50% / 30px 30px no-repeat,
-    var(--off);
-  transition: background-position var(--medium) var(--ease-out);
+  background: var(--off);
+  box-shadow: inset 0 4px 0 var(--off-lip);
+  transition: background-color var(--medium) var(--ease-out);
+}
+
+.settings-streamer .streamer-toggle::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 20px) 23px auto auto;
+  width: 38px;
+  height: 38px;
+  border: var(--outline);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 -4px 0 var(--surface-deep);
+  transition: transform var(--medium) var(--ease-spring);
+}
+
+.settings-streamer .streamer-toggle[aria-pressed="true"]::before {
+  background: var(--mint);
+  box-shadow: inset 0 4px 0 var(--mint-lip);
 }
 
 .settings-streamer .streamer-toggle[aria-pressed="true"]::after {
-  background-color: var(--mint);
-  background-position: 26px 50%;
-}
-
-:root[data-reduced-motion="true"] .settings-streamer .streamer-toggle::after {
-  transition: none;
+  transform: translateX(26px);
 }
 
 .settings-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  padding: 16px 0 20px;
+  padding: 14px 0 16px;
 }
 
 .settings-credits {
@@ -404,20 +491,26 @@
     outline-offset: -3px;
   }
 
-  /* Forced colours drop the drawn knob, so this switch brings its own. */
-  .settings-streamer .streamer-toggle::after {
+  /* Forced colours drop the fills, so this switch brings its own. */
+  .settings-streamer .streamer-toggle:is(::before, ::after) {
     forced-color-adjust: none;
-    border-color: ButtonText;
-    background:
-      radial-gradient(circle 9px, ButtonText 94%, transparent) 0 50% / 24px 24px
-      no-repeat Canvas;
   }
 
-  .settings-streamer .streamer-toggle[aria-pressed="true"]::after {
+  .settings-streamer .streamer-toggle::before {
+    border-color: ButtonText;
+    background: Canvas;
+    box-shadow: none;
+  }
+
+  .settings-streamer .streamer-toggle::after {
+    border-color: ButtonText;
+    background: ButtonText;
+    box-shadow: none;
+  }
+
+  .settings-streamer .streamer-toggle[aria-pressed="true"]::before {
     border-color: Highlight;
-    background:
-      radial-gradient(circle 9px, HighlightText 94%, transparent) 20px 50% /
-      24px 24px no-repeat Highlight;
+    background: Highlight;
   }
 }
 
@@ -444,7 +537,7 @@
     gap: 2px;
     height: 52px;
     padding: 0 2px;
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .settings-tab-marker {
@@ -452,7 +545,7 @@
   }
 
   .settings-tabs button[aria-selected="true"] {
-    background: var(--violet);
+    background: var(--yellow);
   }
 
   .settings-language {

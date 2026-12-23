@@ -14,6 +14,8 @@ import { useLocale } from "../i18n.js";
 import type { RoomDebugState } from "../net/room-debug.js";
 import type { PingState } from "../net/use-cloudflare-ping.js";
 import Icon from "./Icon.js";
+import PlayerAvatar from "./PlayerAvatar.js";
+import PlayerCrew from "./PlayerCrew.js";
 import type { RoomSettingsProps } from "./RoomSettings.js";
 import SettingsPanel, { type SettingsTab } from "./SettingsPanel.js";
 import "./PauseMenu.css";
@@ -57,11 +59,6 @@ export type PauseMenuProps = {
   returnFocus?: { current: HTMLElement | null };
 };
 
-// THESIS: A small pause sheet lets the player adjust their view and return to play.
-// OWN-WORLD: Ivory paper, a blue ribbon and pressed toy buttons match the board.
-// STORY: Continue first; settings stay one step away, and leaving is deliberate.
-// FIRST VIEWPORT: A quiet three-action menu; the settings sheet replaces it on request.
-// FORM: Native dialog focus protects settings and each human's pause consent.
 export default function PauseMenu({
   game,
   initialSettingsTab,
@@ -104,6 +101,9 @@ export default function PauseMenu({
       mySeats.includes(player.seat),
   );
   const canResume = paused && eligible.length > 0;
+  const answering = (vote?.requiredSeats ?? []).filter(
+    (seat) => mySeats.includes(seat) && !vote?.acceptedSeats.includes(seat),
+  );
   const pauseNote = paused
     ? t(
         "La partie est en pause. Les tours et les chronomètres sont arrêtés.",
@@ -118,12 +118,12 @@ export default function PauseMenu({
   );
   const countdown = (seconds: number) =>
     `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const nameOf = (seat: Seat) =>
+    game?.players.find((player) => player.seat === seat)?.name;
   const voteSummary = vote && (
     <>
       {t("Pause demandée par ", "Pause requested by ")}
-      <strong>
-        {game?.players.find((player) => player.seat === vote.requestedBy)?.name}
-      </strong>
+      <strong>{nameOf(vote.requestedBy)}</strong>
       {` · ${vote.acceptedSeats.length}/${vote.requiredSeats.length} · ${countdown(Math.max(0, Math.ceil((vote.deadline - now) / 1000)))}`}
     </>
   );
@@ -257,8 +257,21 @@ export default function PauseMenu({
         dismiss();
       }}
     >
+      {game && page !== "settings" && (
+        <PlayerCrew
+          seats={game.players.map((player) => player.seat)}
+          mood={(seat) =>
+            page === "confirm-leave"
+              ? mySeats.includes(seat)
+                ? "sad"
+                : "calm"
+              : paused
+                ? "asleep"
+                : "calm"
+          }
+        />
+      )}
       <motion.div
-        className="pause-dialog-frame"
         initial={reducedMotion ? false : { opacity: 0.85, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reducedMotion ? 0 : 0.2, ease: "easeOut" }}
@@ -323,59 +336,98 @@ export default function PauseMenu({
               aria-label={t("Vote de pause", "Pause vote")}
             >
               <p role="status">{voteSummary}</p>
+              <ul>
+                {vote.requiredSeats.map((seat) => {
+                  const accepted = vote.acceptedSeats.includes(seat);
+                  return (
+                    <li key={seat} data-accepted={accepted}>
+                      <PlayerAvatar
+                        seat={seat}
+                        mood={accepted ? "joy" : "calm"}
+                      />
+                      <span>{nameOf(seat)}</span>
+                      <strong>
+                        {accepted
+                          ? t("D’accord", "Agreed")
+                          : t("En attente", "Waiting")}
+                      </strong>
+                    </li>
+                  );
+                })}
+              </ul>
+              {answering.map((seat) => (
+                <div key={seat} className="pause-vote-actions">
+                  {answering.length > 1 && <b>{nameOf(seat)}</b>}
+                  <button
+                    type="button"
+                    className="button primary pause-action pause-primary"
+                    disabled={blocked}
+                    aria-label={t(
+                      `Accepter la pause pour ${nameOf(seat)}`,
+                      `Accept pause for ${nameOf(seat)}`,
+                    )}
+                    onClick={() => onVote(seat, true)}
+                  >
+                    {t("Accepter", "Accept")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button secondary pause-action"
+                    disabled={blocked}
+                    aria-label={t(
+                      `Refuser la pause pour ${nameOf(seat)}`,
+                      `Decline pause for ${nameOf(seat)}`,
+                    )}
+                    onClick={() => onVote(seat, false)}
+                  >
+                    {t("Refuser", "Decline")}
+                  </button>
+                </div>
+              ))}
               <p>
                 {t(
                   "Tous les joueurs humains doivent accepter. La partie continue pendant le vote.",
                   "Every human player must agree. Play continues during the vote.",
                 )}
               </p>
-              <ul>
-                {vote.requiredSeats.map((seat) => {
-                  const player = game.players.find(
-                    (entry) => entry.seat === seat,
-                  );
-                  const accepted = vote.acceptedSeats.includes(seat);
-                  return (
-                    <li key={seat}>
-                      <span>{player?.name}</span>
-                      <strong>
-                        {accepted
-                          ? t("D’accord", "Agreed")
-                          : t("En attente", "Waiting")}
-                      </strong>
-                      {mySeats.includes(seat) && !accepted && (
-                        <div className="pause-vote-actions">
-                          <button
-                            type="button"
-                            className="button primary pause-action pause-primary"
-                            disabled={blocked}
-                            aria-label={t(
-                              `Accepter la pause pour ${player?.name}`,
-                              `Accept pause for ${player?.name}`,
-                            )}
-                            onClick={() => onVote(seat, true)}
-                          >
-                            {t("Accepter", "Accept")}
-                          </button>
-                          <button
-                            type="button"
-                            className="button secondary pause-action"
-                            disabled={blocked}
-                            aria-label={t(
-                              `Refuser la pause pour ${player?.name}`,
-                              `Decline pause for ${player?.name}`,
-                            )}
-                            onClick={() => onVote(seat, false)}
-                          >
-                            {t("Refuser", "Decline")}
-                          </button>
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
             </section>
+          )}
+          {game && page === "menu" && (
+            <div className="pause-menu-actions">
+              <button
+                ref={continueRef}
+                type="button"
+                // An open vote asks first; its answer is the action to see.
+                className={`button ${answering.length ? "secondary" : "primary"} pause-action pause-primary`}
+                onClick={canResume ? onResume : onClose}
+                disabled={canResume && blocked}
+              >
+                {canResume
+                  ? t("Reprendre la partie", "Resume game")
+                  : t("Continuer", "Continue")}
+                <Icon name="arrow" size={24} />
+              </button>
+              <button
+                ref={settingsRef}
+                type="button"
+                className="button secondary pause-action pause-settings"
+                aria-label={t("Réglages", "Settings")}
+                title={t("Réglages", "Settings")}
+                onClick={() => setPage("settings")}
+              >
+                <Icon name="settings" size={20} />
+                <span>{t("Réglages", "Settings")}</span>
+              </button>
+              <button
+                ref={leaveRef}
+                type="button"
+                className="button secondary pause-action pause-leave"
+                onClick={() => setPage("confirm-leave")}
+              >
+                <Icon name="exit" size={20} />
+                {t("Quitter", "Leave")}
+              </button>
+            </div>
           )}
           {game &&
             page === "menu" &&
@@ -406,42 +458,6 @@ export default function PauseMenu({
                 </p>
               </div>
             )}
-          {game && page === "menu" && (
-            <div className="pause-menu-actions">
-              <button
-                ref={continueRef}
-                type="button"
-                className="button primary pause-action pause-primary"
-                onClick={canResume ? onResume : onClose}
-                disabled={canResume && blocked}
-              >
-                {canResume
-                  ? t("Reprendre la partie", "Resume game")
-                  : t("Continuer", "Continue")}
-                <Icon name="arrow" size={20} />
-              </button>
-              <button
-                ref={settingsRef}
-                type="button"
-                className="button secondary pause-action pause-settings"
-                aria-label={t("Réglages", "Settings")}
-                title={t("Réglages", "Settings")}
-                onClick={() => setPage("settings")}
-              >
-                <Icon name="settings" size={20} />
-                <span>{t("Réglages", "Settings")}</span>
-              </button>
-              <button
-                ref={leaveRef}
-                type="button"
-                className="button secondary pause-action pause-leave"
-                onClick={() => setPage("confirm-leave")}
-              >
-                <Icon name="exit" size={20} />
-                {t("Quitter", "Leave")}
-              </button>
-            </div>
-          )}
           {game && page === "confirm-leave" && (
             <div className="pause-leave-confirmation">
               <p>

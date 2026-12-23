@@ -1,55 +1,99 @@
 .not-found {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: end;
+  gap: 26px 40px;
   min-height: 100svh;
-  padding: 32px 24px 48px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  text-align: center;
+  padding: 24px max(24px, (100% - min(1040px, 150svh)) / 2);
 }
 .not-found nav {
   position: absolute;
-  top: 24px;
-  right: 32px;
+  top: 20px;
+  right: 24px;
 }
-.not-found-roundabout {
-  width: min(420px, 80vw);
-  height: auto;
+.not-found-sign {
+  grid-column: 1 / -1;
+  width: 100%;
+  overflow: visible;
+  stroke: var(--nuit);
+  stroke-width: 9;
+  stroke-linejoin: round;
 }
-.not-found-code {
+.not-found-sign text {
+  fill: var(--yellow);
+  stroke-width: 34;
+  paint-order: stroke;
   font-family: var(--font-display);
-  font-size: 34px;
-  line-height: 1;
+  font-size: 420px;
+  text-anchor: middle;
 }
-.not-found h1 {
-  max-width: 24ch;
-  font-size: clamp(28px, 4vw, 44px);
-  line-height: 1.15;
-  text-wrap: balance;
+.not-found-lip {
+  fill: var(--surface-deep);
 }
-.not-found > p:last-of-type {
-  max-width: 48ch;
-  line-height: 1.5;
+.not-found-kerb {
+  fill: #ffffff;
 }
-.not-found-home {
-  margin-top: 12px;
+.not-found-road {
+  fill: var(--nuit-soft);
+}
+.not-found-line {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 6;
+  stroke-dasharray: 26 18;
+}
+.not-found-grass {
+  fill: #8bdc62;
+}
+.not-found-post {
+  fill: var(--violet);
 }
 .not-found-car {
-  animation: car-idle 2s ease-in-out infinite;
+  fill: var(--pink);
+  transform-origin: 480px 200px;
 }
-@keyframes car-idle {
-  50% {
-    transform: translateY(-2px);
+.not-found-car > g {
+  stroke-width: 7;
+}
+.not-found-wheels {
+  stroke-width: 13;
+  stroke-linecap: round;
+}
+.not-found-roof {
+  fill: var(--sky-soft);
+}
+.not-found-lamps {
+  stroke: var(--yellow);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+:root:not([data-reduced-motion="true"]) .not-found-car {
+  animation: car-loop 7s linear infinite;
+}
+@keyframes car-loop {
+  to {
+    transform: rotate(1turn);
   }
 }
-:root[data-reduced-motion="true"] {
-  .not-found-car {
-    animation: none;
-  }
+.not-found h1 {
+  font-size: clamp(30px, 4.2vw, 56px);
+  line-height: 1.05;
+  text-wrap: balance;
 }
-@media (max-height: 720px) {
-  .not-found-roundabout {
-    width: min(320px, 70vw);
+.not-found-copy p {
+  margin-top: 10px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.not-found-home {
+  --depth: 8px;
+  min-height: 74px;
+  padding-inline: 30px;
+  font-size: 25px;
+}
+@media (max-width: 720px) {
+  .not-found {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

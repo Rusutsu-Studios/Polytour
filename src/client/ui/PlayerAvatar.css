@@ -23,7 +23,7 @@
   width: 100%;
   height: 100%;
 }
-:is(.avatar-tone, .avatar-shade, .avatar-ivory, .avatar-skin) {
+:is(.avatar-tone, .avatar-shade, .avatar-white, .avatar-skin) {
   stroke: var(--nuit);
   stroke-width: 3.4;
   stroke-linejoin: round;
@@ -37,7 +37,7 @@
 .avatar-light {
   fill: color-mix(in srgb, var(--player-color) 62%, #ffffff);
 }
-.avatar-ivory {
+.avatar-white {
   fill: #ffffff;
 }
 .avatar-skin {
@@ -55,6 +55,22 @@
 }
 .avatar-glint {
   fill: #ffffff;
+}
+.avatar-stare {
+  fill: #ffffff;
+  stroke: var(--nuit);
+  stroke-width: 2.4;
+}
+.avatar-mouth {
+  fill: #a3304a;
+  stroke: var(--nuit);
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+}
+.avatar-tear {
+  fill: var(--sky);
+  stroke: var(--nuit);
+  stroke-width: 2;
 }
 .avatar-smile,
 .avatar-seam,

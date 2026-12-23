@@ -23,7 +23,9 @@
   height: auto;
 }
 /* They take turns ducking behind the edge and popping back up. */
-:root:not([data-reduced-motion="true"]) .player-crew > span {
+:root:not([data-reduced-motion="true"])
+  .player-crew
+  > span:not([data-mood="asleep"]) {
   animation: crew-look 5.6s ease-in-out calc(var(--place) * -1.7s) infinite;
 }
 @keyframes crew-look {
@@ -37,6 +39,17 @@
   }
   92% {
     transform: translateY(-7%);
+  }
+}
+/* Asleep, they only breathe. */
+:root:not([data-reduced-motion="true"])
+  .player-crew
+  > span[data-mood="asleep"] {
+  animation: crew-breathe 3.6s ease-in-out calc(var(--place) * -0.9s) infinite;
+}
+@keyframes crew-breathe {
+  50% {
+    transform: translateY(6%);
   }
 }
 /* Pointing at the main button makes them all hop. */

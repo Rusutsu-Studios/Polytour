@@ -23,6 +23,7 @@
   grid-column: 6;
 }
 .game-tool-button {
+  --moves: 1px;
   --fill: var(--surface);
   --lip: var(--surface-deep);
   --icon-tone: var(--yellow);
@@ -130,7 +131,7 @@ span.match-clock {
   transform: rotate(-1.5deg);
 }
 .match-paused:hover {
-  background: #ffd960;
+  background: var(--yellow-high);
 }
 .match-connection:not(:empty) {
   display: inline-flex;

@@ -509,7 +509,7 @@ for (const size of [
       page.locator(".city-card-dialog[open] .city-card-note"),
     ).toContainText("ni festival");
     await expect(
-      page.locator(".city-card-dialog[open] .city-card-boost"),
+      page.locator(".city-card-dialog[open] .rent-effects"),
     ).toHaveCount(0);
     expect(errors).toEqual([]);
   });
@@ -1042,8 +1042,11 @@ for (const size of DESKTOP_SIZES) {
       "Prix 350 k · Argent 100 k",
     );
     await fits();
-    // The scene shows the buyer in their own colour, seat 0 here.
-    await expect(notice.locator("image")).toHaveAttribute("href", /buy-0/);
+    // The scene shows the buyer's own figurine, seat 0 here, and no owner.
+    await expect(
+      notice.locator('.notice-buyer[data-seat="0"] .avatar-pawn'),
+    ).toBeVisible();
+    await expect(notice.locator(".notice-owner")).toHaveCount(0);
     await page.screenshot({
       path: `.local/verification/notice-buy-${size.width}x${size.height}.png`,
     });
@@ -1067,7 +1070,12 @@ for (const size of DESKTOP_SIZES) {
     );
     await fits();
     // Buyer seat 1 against owner seat 0.
-    await expect(notice.locator("image")).toHaveAttribute("href", /buyout-1-0/);
+    await expect(
+      notice.locator('.notice-buyer[data-seat="1"] .avatar-pawn'),
+    ).toBeVisible();
+    await expect(
+      notice.locator('.notice-owner[data-seat="0"] .avatar-pawn'),
+    ).toBeVisible();
     await page.screenshot({
       path: `.local/verification/notice-buyout-${size.width}x${size.height}.png`,
     });

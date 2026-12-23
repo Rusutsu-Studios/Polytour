@@ -8,17 +8,31 @@ import {
 } from "../../shared/engine/index.js";
 import { translate as t } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
+import Brand from "./Brand.js";
 import {
   money,
   PLAYER_COLORS,
-  TILE_ICONS,
   tileColor,
   tileName,
   tilePrice,
 } from "./board-display.js";
+import PlayerAvatar from "./PlayerAvatar.js";
+import SpaceArt from "./SpaceArt.js";
 import "./BoardFallback.css";
 
-/** The board as a list of buttons, for browsers without WebGL. */
+/** Where a space sits on the ring: Start at the bottom right, then clockwise. */
+function ringCell(index: number) {
+  const step = index % 8;
+  const [column, row] = [
+    [9 - step, 9],
+    [1, 9 - step],
+    [1 + step, 1],
+    [9, 1 + step],
+  ][Math.floor(index / 8)];
+  return { "--column": column, "--row": row };
+}
+
+/** The board as a ring of buttons, for browsers without WebGL. */
 export default function BoardFallback({
   state,
   onSelect,
@@ -48,18 +62,27 @@ export default function BoardFallback({
       data-pick-active={targets != null}
       aria-label={t("Plateau accessible", "Accessible board")}
     >
-      <p className="flat-board-note">
-        {t("Vue légère du plateau", "Simple board view")}
-      </p>
+      <div className="flat-board-note">
+        <span aria-hidden="true">
+          <Brand />
+        </span>
+        <p>{t("Vue légère du plateau", "Simple board view")}</p>
+      </div>
       {getBoard(boardConfig).map((tile) => {
         const owner = state ? getProperty(state, tile.index)?.owner : null;
+        const price = tilePrice(
+          tile.index,
+          state ?? (config ? { config } : null),
+        );
         return (
           <ActionButton
             type="button"
             key={tile.index}
             style={
               {
+                ...ringCell(tile.index),
                 "--tile-color": tileColor(tile.index, boardConfig),
+                ...(owner != null && { "--owner": PLAYER_COLORS[owner] }),
               } as CSSProperties
             }
             data-sale={saleTargets?.includes(tile.index) || undefined}
@@ -92,28 +115,29 @@ export default function BoardFallback({
             }
             onClick={() => onSelect(tile.index)}
           >
+            {tile.kind !== "city" && tile.kind !== "resort" && (
+              <SpaceArt kind={tile.kind} />
+            )}
             <span>{tileName(tile.index, boardConfig)}</span>
-            <b
-              style={
-                owner != null ? { color: PLAYER_COLORS[owner] } : undefined
-              }
-            >
-              {state && saleTargets?.includes(tile.index)
-                ? `+${money(propertyRefund(state, tile.index))}`
-                : state && owner != null
-                  ? money(propertyRent(state, tile.index))
-                  : tilePrice(
-                        tile.index,
-                        state ?? (config ? { config } : null),
-                      ) != null
-                    ? money(
-                        tilePrice(
-                          tile.index,
-                          state ?? (config ? { config } : null),
-                        ) ?? 0,
-                      )
-                    : TILE_ICONS[tile.kind]}
-            </b>
+            {state && saleTargets?.includes(tile.index) ? (
+              <b>+{money(propertyRefund(state, tile.index))}</b>
+            ) : state && owner != null ? (
+              <b>{money(propertyRent(state, tile.index))}</b>
+            ) : (
+              price != null && <b>{money(price)}</b>
+            )}
+            {state && (
+              <span className="flat-board-pawns" aria-hidden="true">
+                {state.players
+                  .filter(
+                    (player) =>
+                      !player.bankrupt && player.position === tile.index,
+                  )
+                  .map((player) => (
+                    <PlayerAvatar key={player.seat} seat={player.seat} />
+                  ))}
+              </span>
+            )}
           </ActionButton>
         );
       })}

@@ -267,6 +267,13 @@ const ICONS = {
       <path d="M15.2 9a4.4 4.4 0 0 1 0 6M18.2 6a8.6 8.6 0 0 1 0 12" />
     </>
   ),
+  music: (
+    <>
+      <path d="M8.6 17.4V5.6l11-2.4v11.6" />
+      <ellipse className="tone" cx="6" cy="17.6" rx="3.2" ry="2.8" />
+      <ellipse className="tone" cx="17" cy="15" rx="3.2" ry="2.8" />
+    </>
+  ),
   muted: (
     <>
       <path className="tone" d="M11.4 4.2v15.6l-4.8-4H3v-7.6h3.6z" />

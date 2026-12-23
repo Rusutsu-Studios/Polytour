@@ -62,13 +62,13 @@
 }
 .button.primary {
   --fill: var(--yellow);
-  --hover: #ffd960;
+  --hover: var(--yellow-high);
   --lip: var(--yellow-lip);
   --icon-tone: var(--surface);
 }
 .button.ink {
   --fill: var(--violet);
-  --hover: #8168f2;
+  --hover: var(--violet-high);
   --lip: var(--violet-deep);
   --on: #ffffff;
 }
@@ -78,7 +78,7 @@
 }
 :is(.button.secondary, .text-button, .toy-button)[aria-pressed="true"] {
   --fill: var(--yellow);
-  --hover: #ffd960;
+  --hover: var(--yellow-high);
   --lip: var(--yellow-lip);
   --icon-tone: var(--surface);
 }
@@ -102,6 +102,24 @@
   --icon-tone: var(--off-lip);
   box-shadow: inset 0 -2px 0 var(--off-lip);
   transform: none;
+}
+
+/* A piece that moves under the pointer keeps the ground it stood on, so it
+   never flickers at its edge and a press on its top edge still counts. */
+:where(
+  .button,
+  .text-button,
+  .icon-button,
+  .toy-button,
+  .game-tool-button,
+  .held-mini,
+  .room-leader-choice,
+  .luck-card-button
+):is(:hover, :active)::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--moves, 4px) - var(--line-w)) var(--sways, 0px);
+  border-radius: inherit;
 }
 
 /* Fields are carved in: the shade sits at the top instead of the bottom. */
@@ -301,12 +319,43 @@ input::placeholder {
   cursor: not-allowed;
 }
 
-/* A white piece standing on the sky. Never nest one in another. */
-.toy-panel {
-  border: var(--outline);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
+/* The violet plate at the head of a large sheet, with its title and close. */
+.toy-plate {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px 20px 30px;
+  border-bottom: var(--outline);
+  background: var(--violet);
+  box-shadow: inset 0 -6px 0 var(--violet-deep);
+  color: #ffffff;
+}
+.toy-plate h2 {
+  font-size: 40px;
+  line-height: 1.05;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 7px var(--nuit);
+  text-shadow: 0 3px 0 var(--nuit);
+}
+.toy-plate p {
+  margin-top: 5px;
+  font-weight: 700;
+}
+.toy-plate button {
+  align-self: flex-start;
+}
+@media (max-width: 860px) {
+  .toy-plate {
+    padding-left: 18px;
+  }
+  .toy-plate h2 {
+    font-size: 30px;
+  }
+}
+.toy-plate button:focus-visible {
+  outline-color: #ffffff;
 }
 
 /* Small physical label. Text in it stays short, one or two words. */
@@ -325,15 +374,6 @@ input::placeholder {
   white-space: nowrap;
 }
 
-/* Dialog shell shared by every modal sheet. */
-.toy-dialog {
-  padding: 0;
-  border: var(--outline);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-  color: var(--nuit);
-  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
-}
 dialog::backdrop {
   background: var(--scrim);
 }

@@ -143,7 +143,7 @@ export default function RandomnessPanel({
             </button>
             <button
               type="button"
-              className="text-button proof-download"
+              className="text-button"
               onClick={downloadProof}
             >
               {t("Télécharger la preuve", "Download proof")}

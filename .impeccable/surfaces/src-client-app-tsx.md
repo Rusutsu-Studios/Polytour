@@ -2,20 +2,21 @@
 version: 1
 slug: "src-client-app-tsx"
 primary_target: "src/client/App.tsx"
-related_targets: ["src/client/App.css","src/client/scene/BoardScene.tsx"]
+related_targets: ["src/client/ui/MatchView.tsx","src/client/scene/BoardScene.tsx"]
 ---
 
 # PC match surface
 
 ## Scope and mode
 
-App.tsx, App.css and BoardScene.tsx. Experience: the board is the play surface.
+App.tsx chooses the screen, ui/MatchView.tsx composes the match around
+BoardScene.tsx. Experience: the board is the play surface.
 
 ## Audience, task and constraints
 
 Four friends on PC, or one human with three server bots. Roll, buy, build and finish
 a match using mouse and keyboard. Preserve authoritative rules, credentials,
-reconnect, the Director, central illustrated decisions and hidden detail tools.
+reconnect, the Director, illustrated decisions and hidden detail tools.
 
 ## Chosen direction
 
@@ -23,19 +24,22 @@ The user explicitly pinned the familiar property-board composition and then aske
 for a clearer, less raised board: thin physical edge, shallow long rectangular
 tiles, simple small buildings in their outer band, readable printed city names and
 amounts, and pawns along an inner lane with an exact tile marker. Four compact
-corner HUDs frame the board. The current action sits at bottom center. Temporary
-illustrated decisions and slider settings dim the board only while open.
+corner medallions frame the board on a sunburst sky. The current action sits at
+bottom center. Every control is a chunky toy piece with a thick outline and a lip;
+DESIGN.md holds the system. A decision rises from the bottom as a tray and dims the
+board lightly; a choice made on the board leaves it lit.
 
 ## Memorable moment
 
 The dice settle to server values, the pawn walks the visible route, a city opens
 with construction stages and prices, and only confirmation changes the game.
-Illustrated card moments and small cash reserves keep money and events tangible.
+Cards, taxes and the opening wheel take the whole window for a few seconds, like a
+television show, and a podium ends the match. Small cash reserves keep money tangible.
 
 ## Welcome and languages
 
-The welcome view is a compact ivory setup sheet beside the board, with a blue
-play button, create/join actions and a separate row of three native sliders for
+The welcome view is one white console with a violet plate beside the board, with a
+large yellow play button, the join field and a separate row of native sliders for
 starting cash, salary and festivals. Full settings retain precise number inputs,
 rule toggles and discrete duration/decision sliders. Remove promotional slogans
 and decorative captions. French/English switching is a local display preference;
@@ -53,7 +57,7 @@ categories and the language on the left, and one row per setting on the right.
 Video holds Potato PC/Low/High graphics, a persisted 80-200 % board zoom slider,
 a board view lock, Default view and fullscreen; Accessibility offers streamer
 mode and System/On/Off reduced motion. The welcome screen keeps a streamer
-shortcut. Audio appears once there is sound. A versioned browser preference store preserves legacy
+shortcut. Audio holds the mute switch, two volumes and the credits. A versioned browser preference store preserves legacy
 choices and synchronizes open tabs. Debug is last and appears only in development
 or with ?debug. Room rules use a separate sliders icon and clear rules label.
 Board inspection opens only from a clicked space, without step arrows.

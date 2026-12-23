@@ -152,7 +152,6 @@ export default function PickStrip({
       <div className="strip-side">
         {choices.length > 0 && (
           <select
-            className="strip-list"
             aria-label={
               travel
                 ? t("Destination", "Destination")

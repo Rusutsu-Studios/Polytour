@@ -1,554 +1,574 @@
 import type { ReactNode } from "react";
 import type { ChanceCard } from "../../shared/engine/index.js";
+import "./CardArt.css";
 
-const PIPS: Record<number, readonly (readonly [number, number])[]> = {
-  1: [[1, 1]],
-  2: [
-    [0, 0],
-    [2, 2],
-  ],
-  3: [
-    [0, 0],
-    [1, 1],
-    [2, 2],
-  ],
-  4: [
-    [0, 0],
-    [2, 0],
-    [0, 2],
-    [2, 2],
-  ],
-  5: [
-    [0, 0],
-    [2, 0],
-    [1, 1],
-    [0, 2],
-    [2, 2],
-  ],
-  6: [
-    [0, 0],
-    [2, 0],
-    [0, 1],
-    [2, 1],
-    [0, 2],
-    [2, 2],
-  ],
+// The palette of styles/tokens.css: SVG attributes cannot read a variable.
+const NUIT = "#2a1a5e";
+const WHITE = "#ffffff";
+const SHADE = "#cfc5f4";
+const YELLOW = "#ffc928";
+const GOLD = "#e09600";
+const PINK = "#ff4f8b";
+const VIOLET = "#6b4de6";
+const SKY = "#45bdf5";
+const SEA = "#2f97cf";
+const MINT = "#1fbf8c";
+const LEAF = "#2fae5c";
+const GRASS = "#8bdc62";
+const RED = "#e8352e";
+const SAND = "#ffdf94";
+const WOOD = "#b9733c";
+
+const PIPS: Record<number, string> = {
+  1: "M0 0h0",
+  2: "M-11-11h0M11 11h0",
+  3: "M-12-12h0M0 0h0M12 12h0",
+  4: "M-11-11h0M11-11h0M-11 11h0M11 11h0",
+  5: "M-12-12h0M12-12h0M0 0h0M-12 12h0M12 12h0",
+  6: "M-11-13h0M11-13h0M-11 0h0M11 0h0M-11 13h0M11 13h0",
 };
 
 /** A die face; the catalogue, which has no roll yet, shows a question mark. */
-function Die({ value }: { value?: number }) {
+function Die({ value, at }: { value?: number; at: string }) {
   return (
-    <g transform="translate(38 58)">
-      <rect width="44" height="44" rx="9" fill="#fffdf6" />
+    <g transform={at}>
+      <rect x="-25" y="-25" width="50" height="50" rx="13" fill={WHITE} />
       {value === undefined ? (
-        <text
-          x="22"
-          y="33"
-          textAnchor="middle"
-          fontSize="30"
-          fontWeight="900"
-          fill="#24435a"
-        >
+        <text className="card-art-mark" y="14" fontSize="40" fill={PINK}>
           ?
         </text>
       ) : (
-        PIPS[value]?.map(([column, row]) => (
-          <circle
-            key={`${column}-${row}`}
-            cx={10 + column * 12}
-            cy={10 + row * 12}
-            r="4.2"
-            fill="#24435a"
-          />
-        ))
+        <path d={PIPS[value]} fill="none" strokeWidth="10" />
       )}
     </g>
   );
 }
 
-function House({ x, roof }: { x: number; roof: string }) {
+/** A house seen from the front, standing on `y = 0` and centred on `x = 0`. */
+function House({ at, roof }: { at: string; roof: string }) {
   return (
-    <g transform={`translate(${x} 0)`}>
-      <rect x="4" y="62" width="28" height="28" fill="#fff8e9" />
-      <path d="M0 64 18 46l18 18Z" fill={roof} />
-      <rect x="14" y="76" width="8" height="14" fill="#24435a" />
+    <g transform={at}>
+      <path d="M-20 0v-28h40V0z" fill={WHITE} />
+      <path d="M-28-25 0-50l28 25z" fill={roof} />
+      <path d="M-7 0v-16H7V0z" fill={YELLOW} />
     </g>
   );
 }
 
-const ARROW = {
-  stroke: "#fffdf6",
-  strokeWidth: 7,
-  strokeLinecap: "round",
-  strokeLinejoin: "round",
-  fill: "none",
-} as const;
+function Coin({ at, size = 1 }: { at: string; size?: number }) {
+  return (
+    <g transform={`${at} scale(${size})`}>
+      <circle cy="3" r="14" fill={GOLD} />
+      <circle r="14" fill={YELLOW} />
+      <path
+        d="m0-8 2.4 4.9 5.4.8-3.9 3.8.9 5.4L0 4.4l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z"
+        fill={GOLD}
+        stroke="none"
+      />
+    </g>
+  );
+}
 
-/** One flat subject per card on a plain colour, readable at thumbnail size. */
+/** An arrow drawn as a thick ribbon with the same outline as every toy. */
+function Arrow({ d, tone = WHITE }: { d: string; tone?: string }) {
+  return (
+    <g fill="none">
+      <path d={d} strokeWidth="13" />
+      <path d={d} strokeWidth="7" stroke={tone} />
+    </g>
+  );
+}
+
+function Palm({ at }: { at: string }) {
+  return (
+    <g transform={at}>
+      <path d="M-4 0c0-20 2-33 8-48l7 3C5-31 4-16 5 0z" fill={WOOD} />
+      <path
+        d="M8-47c-8-12-22-13-32-3 8-2 12 0 14 5-6 3-9 9-8 17 8-10 17-15 26-19zM8-47c4-14 17-20 30-14-8 1-11 5-11 9 8 1 12 7 13 15-10-8-20-10-32-10zM8-47c-5-11-1-22 10-28-2 7 0 10 4 12-4 5-9 9-14 16z"
+        fill={LEAF}
+      />
+    </g>
+  );
+}
+
+const WAVES =
+  "c8-7 16-7 24 0s16 7 24 0 16-7 24 0 16 7 24 0 16-7 24 0 8 4 14 2v44H-10z";
+
+/** One subject per card on its own colour, readable as a thumbnail. */
 const ART: Record<ChanceCard, (roll?: number) => [string, ReactNode]> = {
   "Grand Tour": () => [
-    "#8fd48a",
+    SKY,
     <>
-      <rect y="92" width="120" height="28" fill="#5fae5b" />
-      <rect x="38" y="24" width="6" height="70" rx="3" fill="#7a5233" />
-      <path d="M44 26h44l-10 14 10 14H44Z" fill="#ef6f5e" />
-      <path d="M60 106h34m-8-7 8 7-8 7" {...ARROW} strokeWidth={5} />
+      <path d="M-6 126V98c40-16 92-16 132 0v28z" fill={GRASS} />
+      <path d="M43 18h7v82h-7z" fill={WOOD} />
+      <circle cx="46.5" cy="15" r="6" fill={YELLOW} />
+      <path d="M50 24c16-7 28 8 46 1v40c-18 7-30-8-46-1z" fill={WHITE} />
+      <path
+        d="M50 24c5-2 10-2 15 0v13c-5-2-10-2-15 0zM80 28c5 1 10 0 16-3v13c-6 3-11 3-16 3zM65 37c5 2 10 3 15 4v13c-5-1-10-2-15-4zM50 51c5-2 10-2 15-1v13c-5-1-10-1-15 1zM80 54c5 1 10 0 16-2v13c-6 2-11 3-16 2z"
+        fill={NUIT}
+        stroke="none"
+      />
+      <path d="M50 24c16-7 28 8 46 1v40c-18 7-30-8-46-1z" fill="none" />
     </>,
   ],
   Stranded: () => [
-    "#8fd3f4",
+    "#ff9a5c",
     <>
-      <circle cx="94" cy="26" r="11" fill="#ffd35c" />
-      <rect y="80" width="120" height="40" fill="#3f9fd0" />
-      <ellipse cx="54" cy="82" rx="32" ry="10" fill="#f1d58a" />
-      <path
-        d="M56 80c-3-16 0-30 9-42"
-        stroke="#8a5a3b"
-        strokeWidth="6"
-        strokeLinecap="round"
-        fill="none"
-      />
-      <path d="M65 38c-10-8-24-6-30 4 10-4 20-2 30-4Z" fill="#3e9a55" />
-      <path d="M65 38c8-10 22-10 28 0-10-3-19-2-28 0Z" fill="#3e9a55" />
-      <path d="M65 38c2-10 10-16 20-14-8 3-14 8-20 14Z" fill="#4fb066" />
+      <circle cx="90" cy="34" r="17" fill={YELLOW} />
+      <path d={`M-10 88${WAVES}`} fill={SKY} />
+      <path d="M14 94c10-20 66-20 78 0z" fill={SAND} />
+      <Palm at="translate(48 84) scale(1.05)" />
+      <g transform="translate(94 98) rotate(-24)">
+        <path d="M-24-12h48c-2 14-10 22-24 22s-22-8-24-22z" fill={RED} />
+        <path d="M-3-12v-26" fill="none" strokeWidth="5" />
+        <path d="M-3-36c10 1 16 8 18 18L-3-16z" fill={WHITE} />
+      </g>
+      <path d={`M-10 104${WAVES}`} fill={SEA} />
     </>,
   ],
   "Jet Set": () => [
-    "#6fb8ea",
+    SKY,
     <>
-      <g fill="#fffdf6" opacity=".85">
-        <circle cx="26" cy="92" r="10" />
-        <circle cx="40" cy="88" r="13" />
-        <rect x="16" y="92" width="44" height="10" rx="5" />
-        <circle cx="92" cy="30" r="8" />
-        <rect x="80" y="30" width="30" height="8" rx="4" />
-      </g>
-      <g transform="rotate(-28 60 60)">
-        <path d="M54 56 40 28h11l23 28Z" fill="#dfe8f2" />
-        <path d="M54 64 40 92h11l23-28Z" fill="#dfe8f2" />
-        <rect x="20" y="53" width="80" height="14" rx="7" fill="#fffdf6" />
-        <path d="M24 55 18 40h9l11 15Z" fill="#ef6f5e" />
-        <circle cx="94" cy="60" r="3.5" fill="#24435a" />
+      <path
+        d="M12 104c-10-3-8-18 4-17 2-12 20-14 25-3 10-5 20 4 15 13 6 3 4 9-3 9H16z"
+        fill={WHITE}
+      />
+      <path
+        d="M84 40c-7-2-6-13 3-12 3-9 16-9 19-1 9-2 13 11 4 13z"
+        fill={WHITE}
+      />
+      <g transform="translate(60 60) rotate(-24)">
+        <path d="M-4-6-22-40h13L22-6z" fill={PINK} />
+        <path d="M-44-4-58-30h13L-26-4z" fill={PINK} />
+        <path
+          d="M-54 1c-3-8 4-12 12-12h70c16 0 28 6 28 12s-12 13-28 13h-60C-44 14-51 9-54 1z"
+          fill={WHITE}
+        />
+        <path d="M36-8c8 1 13 4 16 8H38z" fill={SKY} />
+        <path d="M-28-1h0M-14-1h0M0-1h0M14-1h0" fill="none" strokeWidth="6" />
+        <path d="M6 6-16 42H-2L30 7z" fill={PINK} />
       </g>
     </>,
   ],
   "Stadium Call": () => [
-    "#f2a65a",
+    PINK,
     <>
+      <path d="M22 60V22M98 60V22" fill="none" strokeWidth="5" />
+      <path d="M12 12h20v14H12zM88 12h20v14H88z" fill={YELLOW} />
+      <path d="M10 62v22c0 32 100 32 100 0V62z" fill={VIOLET} />
       <path
-        d="M38 34h-9a11 11 0 0 0 12 16m41-16h9a11 11 0 0 1-12 16"
-        stroke="#ffcf4a"
-        strokeWidth="6"
+        d="M27 78v24M45 84v25M75 84v25M93 78v24"
         fill="none"
+        stroke={SHADE}
+        strokeWidth="5"
       />
-      <path d="M38 26h44v16a22 22 0 0 1-44 0Z" fill="#ffcf4a" />
+      <ellipse cx="60" cy="62" rx="50" ry="25" fill={WHITE} />
+      <ellipse cx="60" cy="64" rx="37" ry="16" fill={GRASS} />
       <path
-        d="m60 32 3.5 7 7.5 1-5.5 5 1.5 7.5-7-3.5-7 3.5 1.5-7.5-5.5-5 7.5-1Z"
-        fill="#fff6c8"
+        d="M60 48v32M51 64a9 4.5 0 1 0 18 0 9 4.5 0 1 0-18 0"
+        fill="none"
+        stroke={WHITE}
       />
-      <rect x="55" y="63" width="10" height="13" fill="#e0a92e" />
-      <rect x="40" y="76" width="40" height="12" rx="4" fill="#8a5a3b" />
     </>,
   ],
   Windfall: () => [
-    "#7cc98a",
+    MINT,
     <>
-      <path d="M48 34h24l-6 16H54Z" fill="#b58c52" />
-      <path d="M42 52c-12 14-12 38 18 40 30-2 30-26 18-40Z" fill="#d6b27a" />
-      <rect x="49" y="48" width="22" height="6" rx="3" fill="#8a5a3b" />
-      <circle cx="60" cy="72" r="10" fill="#ffd35c" />
-      <circle cx="60" cy="72" r="5" fill="#e0a92e" />
-      <ellipse cx="94" cy="96" rx="11" ry="5" fill="#e0a92e" />
-      <ellipse cx="94" cy="91" rx="11" ry="5" fill="#ffd35c" />
-      <ellipse cx="24" cy="96" rx="11" ry="5" fill="#ffd35c" />
+      <path
+        d="M46 20c8 6 20 6 28 0 6-4 11 4 6 10l-9 11H49l-9-11c-5-6 0-14 6-10z"
+        fill={SAND}
+      />
+      <path
+        d="M49 44C28 56 16 78 24 94c7 14 65 14 72 0 8-16-4-38-25-50z"
+        fill={SAND}
+      />
+      <path d="M44 40h32v8H44z" fill={PINK} />
+      <Coin at="translate(60 76)" size={1.25} />
+      <Coin at="translate(101 40) rotate(16)" size={0.86} />
+      <Coin at="translate(18 48) rotate(-14)" size={0.72} />
+      <Coin at="translate(104 98) rotate(10)" size={0.72} />
     </>,
   ],
   "Parking Fine": () => [
-    "#c95a4a",
+    RED,
     <>
-      <rect x="40" y="56" width="6" height="48" fill="#6b7a86" />
-      <rect x="22" y="20" width="42" height="42" rx="8" fill="#2f6fd0" />
-      <text
-        x="43"
-        y="53"
-        textAnchor="middle"
-        fontSize="32"
-        fontWeight="900"
-        fill="#fffdf6"
-      >
+      <path d="M36 60h9v56h-9z" fill={SHADE} />
+      <rect x="12" y="14" width="56" height="56" rx="13" fill="#236cce" />
+      <text className="card-art-mark" x="40" y="59" fontSize="48" fill={WHITE}>
         P
       </text>
-      <g transform="rotate(10 84 72)">
-        <rect x="66" y="46" width="36" height="52" rx="4" fill="#fff8e9" />
+      <g transform="translate(82 76) rotate(9)">
+        <path d="M-22-34h44v66l-7-5-8 5-7-5-7 5-8-5-7 5z" fill={WHITE} />
         <path
-          d="M73 58h22M73 68h22M73 78h14"
-          stroke="#c9b8a0"
-          strokeWidth="4"
-          strokeLinecap="round"
+          d="M-12-20h24M-12-9h24"
+          fill="none"
+          strokeWidth="5"
+          stroke={SHADE}
         />
+        <path d="M-12 7h13" fill="none" strokeWidth="6" stroke={RED} />
       </g>
     </>,
   ],
   Birthday: () => [
-    "#f2c94c",
+    YELLOW,
     <>
-      <ellipse cx="60" cy="92" rx="40" ry="7" fill="#fffdf6" />
-      <rect x="30" y="58" width="60" height="32" rx="6" fill="#8a5a3b" />
-      <rect x="30" y="56" width="60" height="12" rx="6" fill="#fff8e9" />
-      {[42, 58, 74].map((x) => (
-        <g key={x}>
-          <rect x={x} y="40" width="5" height="16" rx="2" fill="#ef6f5e" />
-          <ellipse cx={x + 2.5} cy="35" rx="3.5" ry="5" fill="#fff6c8" />
+      <path d="M12 98h96c0 10-20 14-48 14s-48-4-48-14z" fill={WHITE} />
+      <path d="M22 66h76v34H22z" fill={PINK} />
+      <path
+        d="M22 62c0-6 5-10 12-10h52c7 0 12 4 12 10v10c0 8-13 8-13 0 0 12-17 12-17 0 0 7-16 7-16 0 0 12-17 12-17 0 0 8-13 8-13 0z"
+        fill={WHITE}
+      />
+      {[38, 60, 82].map((x) => (
+        <g key={x} transform={`translate(${x} 0)`}>
+          <path d="M-4 32h8v20h-8z" fill={SKY} />
+          <path d="M0 10c8 9 7 17 0 17s-8-8 0-17z" fill="#ff9a5c" />
         </g>
       ))}
-      <circle cx="20" cy="28" r="4" fill="#ef6f5e" />
-      <circle cx="100" cy="36" r="4" fill="#3f9fd0" />
-      <circle cx="96" cy="16" r="3" fill="#5fae5b" />
     </>,
   ],
   Audit: () => [
-    "#e7a04f",
+    "#ff9a5c",
     <>
-      <rect x="26" y="20" width="50" height="66" rx="5" fill="#fff8e9" />
+      <g transform="translate(50 56) rotate(-7)">
+        <path d="M-30-42h42l18 18v62h-60z" fill={WHITE} />
+        <path d="M12-42v18h18z" fill={SHADE} />
+        <path
+          d="M-19-20h18M-19-7h30M-19 6h22"
+          fill="none"
+          strokeWidth="5"
+          stroke={SHADE}
+        />
+      </g>
+      <path d="m88 88 17 18" fill="none" strokeWidth="17" />
+      <path d="m88 88 17 18" fill="none" strokeWidth="10" stroke={VIOLET} />
+      <circle cx="74" cy="72" r="22" fill="#d9f2ff" strokeWidth="6" />
       <path
-        d="M35 34h32M35 45h32M35 56h20"
-        stroke="#c9b8a0"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-      <circle
-        cx="42"
-        cy="72"
-        r="8"
+        d="M62 68c2-7 7-11 14-11"
         fill="none"
-        stroke="#d04a3a"
-        strokeWidth="3"
-      />
-      <path
-        d="m90 82 13 13"
-        stroke="#24435a"
-        strokeWidth="8"
-        strokeLinecap="round"
-      />
-      <circle
-        cx="78"
-        cy="70"
-        r="15"
-        fill="#cfe9f5"
-        stroke="#24435a"
+        stroke={WHITE}
         strokeWidth="5"
       />
     </>,
   ],
   "Guardian Angel": () => [
-    "#b9a6e6",
+    VIOLET,
     <>
+      <path
+        d="M54 70C46 40 24 28 6 34c8 4 8 9 5 13 8 1 9 6 7 10 7 0 9 5 8 9 8-2 13 1 28 4zM66 70c8-30 30-42 48-36-8 4-8 9-5 13-8 1-9 6-7 10-7 0-9 5-8 9-8-2-13 1-28 4z"
+        fill={WHITE}
+      />
+      <path
+        d="M60 104C36 86 28 72 34 60c6-10 20-9 26 3 6-12 20-13 26-3 6 12-2 26-26 44z"
+        fill={PINK}
+      />
+      <path
+        d="M44 62c-3 3-4 7-2 11"
+        fill="none"
+        stroke={WHITE}
+        strokeWidth="5"
+      />
+      <ellipse cx="60" cy="26" rx="24" ry="9" fill="none" strokeWidth="12" />
       <ellipse
         cx="60"
         cy="26"
-        rx="18"
-        ry="6"
+        rx="24"
+        ry="9"
         fill="none"
-        stroke="#ffd35c"
-        strokeWidth="5"
-      />
-      <path
-        d="M56 64C44 44 24 42 14 54c10-1 14 5 12 10 8-2 14 4 12 10 8-4 16-4 18-10Z"
-        fill="#fffdf6"
-      />
-      <path
-        d="M64 64c12-20 32-22 42-10-10-1-14 5-12 10-8-2-14 4-12 10-8-4-16-4-18-10Z"
-        fill="#fffdf6"
-      />
-      <path
-        d="M60 92C42 80 36 70 42 62c5-6 13-5 18 2 5-7 13-8 18-2 6 8 0 18-18 30Z"
-        fill="#ef6f5e"
+        strokeWidth="6"
+        stroke={YELLOW}
       />
     </>,
   ],
   Coupon: () => [
-    "#9b7fd1",
-    <g key="coupon" transform="rotate(-12 60 60)">
+    MINT,
+    <g key="coupon" transform="translate(60 60) rotate(-12)">
       <path
-        d="M18 38h84v14a8 8 0 0 0 0 16v14H18V68a8 8 0 0 0 0-16Z"
-        fill="#fff8e9"
+        d="M-52-30H52v18a12 12 0 0 0 0 24v18H-52V12a12 12 0 0 0 0-24z"
+        fill={WHITE}
       />
       <path
-        d="M40 40v40"
-        stroke="#c9b8a0"
-        strokeWidth="3"
-        strokeDasharray="5 4"
+        d="M-22-28v56"
+        fill="none"
+        stroke={SHADE}
+        strokeWidth="4"
+        strokeDasharray="7 7"
       />
-      <text
-        x="70"
-        y="67"
-        textAnchor="middle"
-        fontSize="20"
-        fontWeight="900"
-        fill="#d04a3a"
-      >
+      <path d="M-22-30H-52v18a12 12 0 0 1 0 24v18h30z" fill={YELLOW} />
+      <text className="card-art-mark" x="15" y="13" fontSize="35" fill={PINK}>
         -50%
       </text>
     </g>,
   ],
   Earthquake: () => [
-    "#e0795a",
+    "#ff9a5c",
     <>
-      <rect y="90" width="120" height="30" fill="#8a5a3b" />
+      <path d="M-6 126V88h132v38z" fill={WOOD} />
       <path
-        d="m60 90-7 10 8 7-5 13"
-        stroke="#3b2a20"
-        strokeWidth="5"
-        fill="none"
+        d="m62 86-14 14 14 8-8 20h18l8-20-12-8 12-14z"
+        fill={NUIT}
+        stroke="none"
       />
-      <g transform="rotate(-8 54 90)">
-        <rect x="30" y="60" width="26" height="30" fill="#fff8e9" />
-        <path d="M26 62 56 38v24Z" fill="#d04a3a" />
+      <g transform="translate(40 88) rotate(-13)">
+        <path d="M-22 0v-34h32L4-18l8 8L6 0z" fill={WHITE} />
+        <path d="M-30-30 6-62 16-46 6-30z" fill={RED} />
+        <path d="M-14-22h11v11h-11z" fill={SKY} />
       </g>
-      <g transform="rotate(8 66 90)">
-        <rect x="64" y="60" width="26" height="30" fill="#fff8e9" />
-        <path d="m64 38 30 24H64Z" fill="#d04a3a" />
+      <g transform="translate(84 88) rotate(14)">
+        <path d="M22 0v-34h-28l-8 14 8 10-6 10z" fill={WHITE} />
+        <path d="M30-30-6-62l-6 18 8 14z" fill={RED} />
+        <path d="M3-22h11v11H3z" fill={SKY} />
       </g>
       <path
-        d="m14 48-7 5m6 9H5m102-14 7 5m-6 9h8"
-        stroke="#fffdf6"
-        strokeWidth="4"
-        strokeLinecap="round"
+        d="M14 30 4 24M20 16l-6-9M106 30l10-6M100 16l6-9"
+        fill="none"
+        strokeWidth="5"
       />
     </>,
   ],
   "Land Swap": () => [
-    "#5cc0b5",
+    SKY,
     <>
-      <House x={14} roof="#ef6f5e" />
-      <House x={70} roof="#2f6fd0" />
-      <path d="M36 36c10-14 38-14 48 0" {...ARROW} strokeWidth={5} />
-      <path d="m86 26-1 11-10-3" {...ARROW} strokeWidth={5} />
-      <path d="M84 104c-10 12-38 12-48 0" {...ARROW} strokeWidth={5} />
-      <path d="m34 114 1-11 10 3" {...ARROW} strokeWidth={5} />
+      <path d="M-6 126V88h132v38z" fill={GRASS} />
+      <House at="translate(33 92) scale(.94)" roof={RED} />
+      <House at="translate(87 92) scale(.94)" roof={VIOLET} />
+      <Arrow d="M34 32C46 14 74 14 86 32m-14-2 15 3 3-15" tone={YELLOW} />
+      <Arrow d="M86 104c-12 12-40 12-52 0m14 2-15-3-2 14" tone={YELLOW} />
     </>,
   ],
   Detour: (roll) => [
-    "#8fc1e8",
+    PINK,
     <>
-      <path d="M96 32H28m14-14L28 32l14 14" {...ARROW} />
-      <Die value={roll} />
+      <Arrow d="M104 104V40c0-22-30-22-46-8L22 58m22 4L20 60l4-24" />
+      <Die value={roll} at="translate(54 86) rotate(-10)" />
     </>,
   ],
   Contractor: () => [
-    "#f2c94c",
+    YELLOW,
     <>
-      <rect x="32" y="62" width="44" height="30" fill="#fff8e9" />
-      <path
-        d="m26 66 28-24 28 24"
-        stroke="#d04a3a"
-        strokeWidth="7"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        fill="none"
-      />
-      <rect x="48" y="74" width="12" height="18" fill="#24435a" />
-      <circle cx="88" cy="38" r="16" fill="#5fae5b" />
-      <path d="M88 29v18m-9-9h18" {...ARROW} strokeWidth={5} />
+      <path d="M-6 126v-22h132v22z" fill={GRASS} />
+      <House at="translate(46 106) scale(1.3)" roof={RED} />
+      <g transform="translate(86 50) rotate(34)">
+        <path d="M-5-8H5v58H-5z" fill={WOOD} />
+        <path d="M-24-26h34c8 0 13 5 15 13l-9 5H-24z" fill={SHADE} />
+      </g>
     </>,
   ],
   "Rescue Boat": () => [
-    "#5cc0b5",
+    SKY,
     <>
-      <rect y="84" width="120" height="36" fill="#3f9fd0" />
-      <ellipse cx="98" cy="84" rx="20" ry="7" fill="#f1d58a" />
-      <path
-        d="M98 82c-2-9 0-16 5-22"
-        stroke="#8a5a3b"
-        strokeWidth="4"
-        fill="none"
-      />
-      <path
-        d="M103 58c-7-5-16-3-20 3 8-3 14-2 20-3Zm0 0c6-6 15-5 17 1-6-3-11-2-17-1Z"
-        fill="#3e9a55"
-      />
-      <rect x="20" y="48" width="34" height="22" rx="5" fill="#fffdf6" />
-      <rect x="26" y="54" width="9" height="9" fill="#8fd3f4" />
-      <rect x="39" y="54" width="9" height="9" fill="#8fd3f4" />
-      <path d="M8 70h72l-11 22H19Z" fill="#d04a3a" />
+      <path d="M34 20h30v24H34z" fill={WHITE} />
+      <path d="M40 26h18v12H40z" fill={SKY} />
+      <path d="M22 44h58l8 24H20z" fill={WHITE} />
+      <path d="M4 66h110c-6 22-16 34-30 38H34C18 100 8 86 4 66z" fill={RED} />
+      <circle cx="58" cy="82" r="17" fill="none" strokeWidth="14" />
       <circle
-        cx="66"
-        cy="58"
-        r="10"
+        cx="58"
+        cy="82"
+        r="17"
         fill="none"
-        stroke="#fffdf6"
-        strokeWidth="6"
+        strokeWidth="8"
+        stroke={WHITE}
       />
       <circle
-        cx="66"
-        cy="58"
-        r="10"
+        cx="58"
+        cy="82"
+        r="17"
         fill="none"
-        stroke="#d04a3a"
-        strokeWidth="6"
-        strokeDasharray="7.85 7.85"
+        strokeWidth="8"
+        stroke={RED}
+        strokeLinecap="butt"
+        strokeDasharray="13.35 13.35"
       />
-      <path
-        d="M86 100h14M76 110h16"
-        stroke="#fffdf6"
-        strokeWidth="4"
-        strokeLinecap="round"
-        opacity=".7"
-      />
+      <path d={`M-10 104${WAVES}`} fill={SEA} />
     </>,
   ],
   Escape: () => [
-    "#8fd3f4",
+    SKY,
     <>
-      <rect y="78" width="120" height="42" fill="#3f9fd0" />
-      <ellipse cx="20" cy="80" rx="22" ry="7" fill="#f1d58a" />
-      <path
-        d="M18 78c-1-10 1-18 6-24"
-        stroke="#8a5a3b"
-        strokeWidth="4"
-        fill="none"
-      />
-      <path
-        d="M24 54c-7-4-15-2-19 3 7-2 13-1 19-3Zm0 0c5-6 14-6 18 0-6-2-12-1-18 0Z"
-        fill="#3e9a55"
-      />
-      <path d="M66 22v52" stroke="#8a5a3b" strokeWidth="4" />
-      <path d="M68 24 96 70H68Z" fill="#fffdf6" />
-      <path d="M64 30 44 70h20Z" fill="#ef6f5e" />
-      <path d="M40 76h56l-8 12H48Z" fill="#8a5a3b" />
-      <path
-        d="M100 96h12M90 106h14"
-        stroke="#fffdf6"
-        strokeWidth="4"
-        strokeLinecap="round"
-        opacity=".7"
-      />
+      <path d={`M-10 86${WAVES}`} fill={SEA} />
+      <path d="M72 94c4-12 40-12 46 0z" fill={SAND} />
+      <Palm at="translate(98 88) scale(.6)" />
+      <g transform="translate(52 56) rotate(-38)">
+        <path
+          d="M-42 0a23 23 0 0 1 45-8h44v16H36v12H24V8h-9v10H4A23 23 0 0 1-42 0z"
+          fill={YELLOW}
+        />
+        <circle cx="-20" r="9" fill={SKY} />
+        <path
+          d="M-34-6c3-5 6-8 11-9"
+          fill="none"
+          stroke={WHITE}
+          strokeWidth="4"
+        />
+      </g>
+      <path d={`M-10 104${WAVES}`} fill={SEA} />
     </>,
   ],
   Charity: () => [
-    "#f29bb0",
+    "#ff9a5c",
     <>
+      <path d="M20 58h80v50H20z" fill={PINK} />
+      <path d="M14 46h92v16H14z" fill={WHITE} />
+      <path d="M42 54h36" fill="none" strokeWidth="6" />
       <path
-        d="M60 70C38 56 30 44 36 34c6-8 18-8 24 2 6-10 18-10 24-2 6 10-2 22-24 36Z"
-        fill="#ef4f6a"
+        d="M60 100C46 90 41 82 45 75c4-6 12-5 15 2 3-7 11-8 15-2 4 7-1 15-15 25z"
+        fill={WHITE}
       />
-      <path
-        d="M14 92c10-6 24-6 34-2h22c6 0 6 8 0 8H54l18 2 22-10c6-3 10 3 5 7L76 110H38l-24-6Z"
-        fill="#f6c39a"
-      />
+      <Coin at="translate(60 26) rotate(12)" size={1.2} />
+      <path d="M36 20v14M84 20v14" fill="none" stroke={WHITE} strokeWidth="5" />
     </>,
   ],
   Tailwind: (roll) => [
-    "#9ad48f",
+    MINT,
     <>
-      <path d="M24 32h68M78 18l14 14-14 14" {...ARROW} />
       <path
-        d="M14 50h14M10 64h10M96 70h14"
-        stroke="#fffdf6"
-        strokeWidth="4"
-        strokeLinecap="round"
-        opacity=".7"
+        d="M4 26h38c14 0 14-20 1-20-7 0-10 5-9 10M4 44h22"
+        fill="none"
+        stroke={WHITE}
+        strokeWidth="6"
       />
-      <Die value={roll} />
+      <Arrow
+        d="M14 104h50c24 0 42-14 42-44V34M88 48l18-20 11 21"
+        tone={YELLOW}
+      />
+      <Die value={roll} at="translate(54 72) rotate(9)" />
     </>,
   ],
   "Forced Sale": () => [
-    "#e58a4e",
+    "#ff9a5c",
     <>
-      <House x={18} roof="#2f6fd0" />
-      <path d="m50 52 22-10" stroke="#fffdf6" strokeWidth="2" />
-      <g transform="rotate(-20 84 40)">
-        <path d="M70 30h26l8 10-8 10H70Z" fill="#ef4f4f" />
-        <circle cx="76" cy="40" r="3" fill="#fffdf6" />
+      <path d="M-6 126v-20h132v20z" fill={GRASS} />
+      <House at="translate(44 108) scale(1.42)" roof={VIOLET} />
+      <path d="M62 48c10-18 20-24 28-26" fill="none" />
+      <g transform="translate(84 58) rotate(14)">
+        <path d="M0-34 20-16v44h-40v-44z" fill={RED} />
+        <circle cy="-18" r="5" fill={WHITE} />
+        <path
+          d="M0-4v20m-9-9 9 10 9-10"
+          fill="none"
+          stroke={WHITE}
+          strokeWidth="6"
+        />
       </g>
-      <path d="M88 66v28m-10-10 10 10 10-10" {...ARROW} strokeWidth={5} />
     </>,
   ],
   Shield: () => [
-    "#5cb4e6",
+    SKY,
     <>
       <path
-        d="M60 16 94 29v27c0 23-15 40-34 48-19-8-34-25-34-48V29Z"
-        fill="#2f6fd0"
+        d="M60 10c14 9 28 13 44 13v32c0 27-18 46-44 57C34 101 16 82 16 55V23c16 0 30-4 44-13z"
+        fill={VIOLET}
       />
       <path
-        d="M60 27 84 36v20c0 16-10 29-24 36-14-7-24-20-24-36V36Z"
-        fill="#bfe3f7"
+        d="M60 26c9 5 19 9 29 10v20c0 18-11 32-29 41z"
+        fill="#8a70f5"
+        stroke="none"
       />
-      <path d="m47 59 9 9 18-20" {...ARROW} stroke="#2f6fd0" strokeWidth={7} />
+      <path
+        d="M60 26c9 5 19 9 29 10v20c0 18-11 32-29 41-18-9-29-23-29-41V36c10-1 20-5 29-10z"
+        fill="none"
+        stroke={WHITE}
+        strokeWidth="4"
+      />
+      <Arrow d="m42 62 13 14 24-29" tone={YELLOW} />
     </>,
   ],
   Patron: () => [
-    "#9b7fd1",
+    VIOLET,
     <>
-      <path d="m36 38 2-22 12 11 10-15 10 15 12-11 2 22Z" fill="#ffcf4a" />
-      <rect x="36" y="34" width="48" height="8" rx="3" fill="#e0a92e" />
-      <House x={42} roof="#ef6f5e" />
-      <path d="M98 94V64m-10 10 10-10 10 10" {...ARROW} strokeWidth={5} />
+      <path d="M-6 126v-20h132v20z" fill={GRASS} />
+      <House at="translate(45 108) scale(1.3)" roof={PINK} />
+      <path
+        d="M21 40 15 13l17 10L45 5l13 18 17-10-6 27z"
+        fill={YELLOW}
+        transform="translate(0 4)"
+      />
+      <Coin at="translate(96 98)" />
+      <Coin at="translate(96 87)" />
+      <Coin at="translate(96 76)" />
     </>,
   ],
   "Fan Trip": () => [
-    "#c95a4a",
+    PINK,
     <>
-      <path d="M42 18h36v14a18 18 0 0 1-36 0Z" fill="#ffcf4a" />
-      <rect x="56" y="48" width="8" height="8" fill="#e0a92e" />
-      <rect x="46" y="55" width="28" height="7" rx="3" fill="#8a5a3b" />
-      <g transform="rotate(-18 60 86)">
-        <rect x="8" y="76" width="104" height="20" fill="#fffdf6" />
-        {[16, 40, 64, 88].map((x) => (
-          <rect key={x} x={x} y="76" width="12" height="20" fill="#2f6fd0" />
-        ))}
+      <path
+        d="M34 24H20c-3 18 6 28 20 28M86 24h14c3 18-6 28-20 28"
+        fill="none"
+        strokeWidth="13"
+      />
+      <path
+        d="M34 24H20c-3 18 6 28 20 28M86 24h14c3 18-6 28-20 28"
+        fill="none"
+        strokeWidth="7"
+        stroke={GOLD}
+      />
+      <path d="M32 10h56c2 36-8 52-28 56-20-4-30-20-28-56z" fill={YELLOW} />
+      <path d="M52 62h16v14H52z" fill={GOLD} />
+      <g transform="translate(60 88) rotate(-9)">
+        <path d="M-56-13H56v26H-56z" fill={WHITE} />
+        <path
+          d="M-40-13h16v26h-16zM-8-13H8v26H-8zM24-13h16v26H24z"
+          fill={VIOLET}
+        />
+        <path
+          d="M-56-8h-7M-56 0h-7M-56 8h-7M56-8h7M56 0h7M56 8h7"
+          fill="none"
+          strokeWidth="4"
+        />
       </g>
     </>,
   ],
   Gift: () => [
-    "#d9784f",
+    VIOLET,
     <>
-      <path
-        d="M60 52c-9-14-26-12-22-2 3 6 14 4 22 2Zm0 0c9-14 26-12 22-2-3 6-14 4-22 2Z"
-        fill="#ffcf4a"
-      />
-      <rect x="28" y="60" width="64" height="40" rx="4" fill="#ef6f5e" />
-      <rect x="24" y="52" width="72" height="12" rx="3" fill="#d04a3a" />
-      <rect x="56" y="52" width="8" height="48" fill="#ffcf4a" />
-      <path d="M34 94V80l10-9 10 9v14Z" fill="#fff8e9" />
+      <House at="translate(60 60) scale(1.02)" roof={YELLOW} />
+      <path d="M22 58h76v50H22z" fill={PINK} />
+      <path d="M14 50h92v18H14z" fill="#ff7cab" />
+      <path d="M52 50h16v58H52z" fill={WHITE} />
+      <path d="m18 48-11-22 24 6zM102 48l11-22-24 6z" fill={WHITE} />
     </>,
   ],
   "Roll Again": () => [
-    "#7cc98a",
+    MINT,
     <>
-      <path d="M28 52a34 34 0 0 1 60-20" {...ARROW} />
-      <path d="m91 16-2 17-16-4" {...ARROW} />
-      <Die value={5} />
+      <Arrow
+        d="M99.5 45.6A42 42 0 1 1 74.4 20.5M63 8l11.4 12.5-16.5 7"
+        tone={YELLOW}
+      />
+      <Die value={6} at="translate(60 62) rotate(-9) scale(.9)" />
     </>,
   ],
   "Power Cut": () => [
-    "#2b3a55",
+    "#3b2a78",
     <>
-      <path d="M68 14 36 64h22l-8 42 36-56H64Z" fill="#ffd35c" />
-      <circle
-        cx="60"
-        cy="60"
-        r="42"
-        fill="none"
-        stroke="#ef4f4f"
-        strokeWidth="8"
+      <path
+        d="M60 12c24 0 38 17 38 36 0 14-7 22-14 30-4 4-5 8-5 12H41c0-4-1-8-5-12-7-8-14-16-14-30 0-19 14-36 38-36z"
+        fill="#8d86a8"
       />
       <path
-        d="m31 31 58 58"
-        stroke="#ef4f4f"
-        strokeWidth="8"
-        strokeLinecap="round"
+        d="M36 40c2-8 7-13 14-15"
+        fill="none"
+        stroke={SHADE}
+        strokeWidth="5"
       />
+      <path d="M43 90h34v18c0 4-6 8-17 8s-17-4-17-8z" fill={SHADE} />
+      <path d="M43 99h34" fill="none" />
+      <path d="M68 30 46 58h14l-6 24 24-32H62z" fill={YELLOW} />
+      <path d="M12 104 106 14" fill="none" strokeWidth="15" />
+      <path d="M12 104 106 14" fill="none" strokeWidth="8" stroke={RED} />
     </>,
   ],
 };
 
-/** Original flat card drawings: one subject, one background, no fine detail. */
+/** The rays of the sky, spread behind each subject. */
+const RAYS =
+  "M60 60-30 34v-40zM60 60 14-40h40zM60 60 94-40h42zM60 60 160 22v40zM60 60l100 42v44zM60 60l42 100H58zM60 60 18 160h-44zM60 60-40 104V60z";
+
+/** Every card is an original drawing in the outline of the toys around it. */
 export default function CardArt({
   card,
   roll,
-  className,
+  className = "",
 }: {
   card: ChanceCard;
   roll?: number;
@@ -557,13 +577,13 @@ export default function CardArt({
   const [background, subject] = ART[card](roll);
   return (
     <svg
-      className={className}
+      className={`card-art ${className}`}
       viewBox="0 0 120 120"
       aria-hidden="true"
       focusable="false"
     >
-      <rect width="120" height="120" rx="16" fill={background} />
-      <circle cx="60" cy="60" r="46" fill="#fffdf6" opacity=".16" />
+      <rect width="120" height="120" fill={background} stroke="none" />
+      <path className="card-art-rays" d={RAYS} />
       {subject}
     </svg>
   );

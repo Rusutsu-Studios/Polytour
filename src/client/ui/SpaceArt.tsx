@@ -287,7 +287,7 @@ const TOYS: Record<SpaceArtKind, { accent: string; toy: ReactNode }> = {
           className="space-smoke"
           d="M22-86c10-14 28-8 26 4 14 2 14 18 0 18H30"
         />
-        <path className="iso-roof space-funnel" d="M6-72h24v32H6z" />
+        <path className="iso-roof" d="M6-72h24v32H6z" />
         <path className="iso-white" d="M-52-44H58l12 34H-60z" />
         <path
           className="iso-glass"

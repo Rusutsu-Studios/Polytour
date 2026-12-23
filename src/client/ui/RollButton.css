@@ -5,7 +5,7 @@
 }
 .decision-actions .roll-button {
   --depth: 9px;
-  --hover: #ffd960;
+  --hover: var(--yellow-high);
   gap: 12px;
   width: auto;
   min-height: clamp(70px, 10 * var(--uvh), 102px);

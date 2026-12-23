@@ -1,0 +1,47 @@
+/* A real card, dealt onto the band with the rest of the deck behind it. */
+.drawn-card {
+  position: relative;
+  width: 28em;
+}
+.drawn-card::before,
+.drawn-card-face {
+  border: var(--outline);
+  border-radius: 2.4em;
+}
+.drawn-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--yellow);
+  rotate: 5deg;
+}
+.drawn-card-face {
+  position: relative;
+  padding: 1.1em;
+  background: var(--surface);
+  box-shadow: inset 0 -0.7em 0 var(--surface-deep);
+  rotate: -6deg;
+}
+.drawn-card .chance-art {
+  width: 100%;
+  height: auto;
+  margin-bottom: 0.6em;
+  border: var(--outline);
+  border-radius: 1.5em;
+}
+.drawn-card-seal {
+  position: absolute;
+  top: -0.8em;
+  left: -0.7em;
+  display: grid;
+  place-items: center;
+  width: 1.9em;
+  height: 1.9em;
+  border: var(--outline);
+  border-radius: 50%;
+  background: var(--yellow);
+  font-family: var(--font-display);
+  font-style: normal;
+  font-size: 3em;
+  line-height: 1;
+}

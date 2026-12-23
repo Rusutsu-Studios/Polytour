@@ -1,0 +1,58 @@
+.ruin-banner {
+  --tilt: -3deg;
+  position: fixed;
+  z-index: var(--z-toast);
+  inset: 7.5em 0 auto;
+  height: 19em;
+  overflow: visible;
+  pointer-events: none;
+}
+.ruin-banner .show-band {
+  inset-block: 3em 2em;
+}
+.ruin-banner-copy {
+  position: relative;
+  display: grid;
+  grid-template-columns: 14em max-content;
+  grid-template-rows: auto auto;
+  align-content: center;
+  row-gap: 0.6em;
+  align-items: center;
+  justify-items: start;
+  column-gap: 3em;
+}
+.ruin-banner-copy .avatar-pawn {
+  grid-row: 1 / 3;
+  width: 14em;
+  height: auto;
+  overflow: visible;
+}
+.ruin-banner-copy .show-title {
+  font-size: 6.4em;
+}
+.ruin-banner-copy > strong {
+  max-width: 16em;
+  padding: 0.12em 0.8em 0.3em;
+  overflow: hidden;
+  border: var(--outline);
+  border-radius: 0.5em;
+  background: var(--player-color);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 2.3em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .ruin-banner-copy {
+    grid-template-columns: 11em max-content;
+    column-gap: 1.6em;
+  }
+  .ruin-banner-copy .avatar-pawn {
+    width: 11em;
+  }
+  .ruin-banner-copy .show-title {
+    font-size: 5em;
+  }
+}

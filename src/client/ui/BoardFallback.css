@@ -1,27 +1,89 @@
-/* Without WebGL the board is a grid of plain buttons. */
+/* Without WebGL the board is still a ring of 32 spaces, seen from above. */
 .flat-board {
+  position: absolute;
+  inset: 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  height: 100%;
-  padding: 18px;
-  overflow: auto;
+  grid-template-columns: 1.3fr repeat(7, minmax(0, 1fr)) 1.3fr;
+  grid-template-rows: 1.3fr repeat(7, minmax(0, 1fr)) 1.3fr;
+  gap: 4px;
+  margin: auto;
+  padding: 12px 12px 18px;
+  border: var(--outline);
+  border-radius: var(--radius-panel);
+  background: var(--mint);
+  box-shadow: inset 0 -7px 0 var(--mint-lip);
+}
+/* Clear of the header, the footer and the edge of the panel beside it. */
+.lobby-shell .flat-board {
+  inset: 92px 24px 58px 40px;
+  max-height: 760px;
+}
+/* Clear of the tools and of the strip that asks for a property. */
+.game-shell .flat-board {
+  inset: 84px 0 168px;
+  width: min(1000px, 100vw - 420px);
 }
 .flat-board button {
-  min-height: 55px;
-  padding: 6px 5px;
+  position: relative;
+  display: grid;
+  grid-area: var(--row) / var(--column);
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 7px 2px 1px;
+  overflow: hidden;
   border: var(--outline-s);
-  border-top: 8px solid var(--tile-color);
   border-radius: 9px;
-  background: var(--surface);
+  background:
+    linear-gradient(var(--tile-color) 0 0) top / 100% 7px no-repeat,
+    color-mix(in srgb, var(--owner, #ffffff) 24%, #ffffff);
   color: var(--nuit);
-  font-size: var(--text-xs);
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.12;
+  cursor: pointer;
 }
-.flat-board button :is(span, b) {
-  display: block;
+.flat-board button:hover {
+  z-index: 1;
+  transform: scale(1.08);
+}
+.flat-board button[aria-disabled="true"] {
+  cursor: not-allowed;
+  transform: none;
+}
+.flat-board button > span:not(.flat-board-pawns) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.flat-board button > b {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 15px;
+}
+.flat-board button > svg {
+  width: 48px;
+  height: 30px;
+}
+.flat-board-pawns {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  display: flex;
+}
+.flat-board-pawns .player-avatar {
+  width: 26px;
+  height: 26px;
+  margin-left: -8px;
+  border-radius: 50%;
 }
 .flat-board button[data-pick="true"] {
-  outline: 4px solid var(--violet-deep);
+  outline: 4px solid var(--violet);
+  outline-offset: -4px;
+}
+.flat-board button[data-sale="true"] {
+  outline: 4px solid var(--mint-lip);
   outline-offset: -4px;
 }
 .flat-board button[aria-pressed="true"] {
@@ -34,32 +96,31 @@
   color: var(--off-text);
   filter: grayscale(1);
 }
-.flat-board button[data-sale="true"] {
-  outline: 4px solid var(--mint-lip);
-  outline-offset: -4px;
-}
 .flat-board-note {
-  grid-column: 1 / -1;
-  font-weight: 700;
+  display: grid;
+  grid-area: 2 / 2 / 9 / 9;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  font-weight: 800;
 }
-.game-shell .flat-board {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 8px;
-  width: min(880px, calc(100vw - 540px));
-  height: min(70svh, 700px);
-  padding: 14px;
-  border: var(--outline);
-  border-radius: var(--radius-panel);
-  background: var(--mint);
-  transform: translate(-50%, -50%);
+@media (max-height: 800px) {
+  .flat-board button > svg {
+    height: 20px;
+  }
 }
 @media (max-width: 850px) {
-  .game-shell .flat-board {
+  :is(.lobby-shell, .game-shell) .flat-board {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: 58px;
     width: calc(100vw - 24px);
-    height: 50svh;
+    overflow: auto;
+  }
+  .flat-board button {
+    grid-area: auto;
+  }
+  .flat-board-note {
+    display: none;
   }
 }

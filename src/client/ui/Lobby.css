@@ -63,10 +63,10 @@
     bottom / 100% 51% no-repeat border-box;
 }
 .room-code-block:hover {
-  transform: rotate(0.6deg) scale(1.02);
+  transform: scale(1.02);
 }
 .room-code-block:active {
-  transform: rotate(-1deg) scale(0.985);
+  transform: scale(0.985);
 }
 .room-code-block::before,
 .room-code-block::after {
@@ -127,7 +127,7 @@
   inset: 0;
 }
 .room-code-block:hover .ticket-stub {
-  background: #8168f2;
+  background: var(--violet-high);
 }
 .room-code-block[data-copied] .ticket-stub {
   background: var(--mint);
