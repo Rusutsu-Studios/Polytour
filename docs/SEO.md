@@ -4,12 +4,15 @@ Polytour's public address is `https://polytour.fun/`. The initial HTML carries a
 French title, description, canonical URL, Open Graph metadata, a Twitter large
 image card and JSON-LD describing the playable browser game. Crawlers and link
 preview services can read these without running React. The share image is the
-1200 × 630 PNG at `/social-card.png`; its URL is absolute in the metadata.
+1200 × 630 PNG at `/social-card.png`; its URL is absolute in the metadata. It is a
+picture of the real home page: after a change to the board, the pawns or the
+number of players, take it again with
+`node tools/art/social-card.mjs http://127.0.0.1:5173` while `pnpm dev` runs.
 
 The same HTML includes readable introductory content inside `#root`, followed
 by a JavaScript requirement notice for browsers with scripting disabled. React
 replaces the introductory content with the interactive lobby when it starts.
-The static content uses the same supported game features as the UI: two to four
+The static content uses the same supported game features as the UI: two to eight
 players, city purchases, construction, private games and server bots.
 
 ## Language
