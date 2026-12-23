@@ -1,4 +1,5 @@
 import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
+import { LOT_TOP, tilePoint } from "../src/client/scene/board-layout.js";
 import { ruleEconomy } from "../src/shared/board/index.js";
 import {
   createGame,
@@ -14,7 +15,7 @@ import {
   RoomConfigSchema,
   type ServerMessage,
 } from "../src/shared/protocol/index.js";
-import { clickBoardSpace } from "./board-interactions.js";
+import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 
 test.use({ reducedMotion: "reduce" });
@@ -166,6 +167,17 @@ async function decisionRoom(
   await expect(page.locator(".decision-popup[open]")).toBeVisible();
   return {
     intents,
+    /** A gap in the events: the client asks for the first snapshot again. */
+    resync() {
+      socket?.send(
+        JSON.stringify({
+          type: "events",
+          fromSeq: seq + 2,
+          toSeq: seq + 2,
+          events: [],
+        }),
+      );
+    },
     send(events: GameEvent[]) {
       if (!socket) throw new Error("Expected fixture socket");
       const fromSeq = seq + 1;
@@ -630,12 +642,14 @@ test("an affordable building level keeps the usual card", async ({ page }) => {
   );
   await expect(dialog.locator(".decision-shortfall")).toHaveCount(0);
   await expect(dialog).toHaveAccessibleDescription("");
-  await expect(dialog.locator(".decision-preview-name")).toHaveText(
-    "2 maisons",
-  );
+  // The chosen level says its own name, rent and price; the ledger only adds
+  // what the choice changes, so no figure is written twice.
+  const chosen = dialog.locator('.construction-choice[aria-pressed="true"]');
+  await expect(chosen).toContainText("2 maisons");
+  await expect(chosen).toContainText("50 k");
+  await expect(chosen).toContainText(/Loyer/i);
+  await expect(dialog.locator(".decision-preview-name")).toHaveCount(0);
   await expect(dialog.locator(".decision-ledger dt")).toHaveText([
-    "Coût des travaux",
-    "Nouveau loyer",
     "Rachat par un adversaire",
     "Argent restant",
   ]);
@@ -756,7 +770,8 @@ for (const size of [
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThan(size.width / 2);
     expect(box?.y).toBeGreaterThan(Math.max(...cards));
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(size.height);
-    expect(box?.height).toBeLessThan(size.height / 2);
+    // A long journal uses the height of the other sheets, down to the gutter.
+    expect(box?.height).toBeGreaterThan(size.height * 0.7);
     await rows.last().scrollIntoViewIfNeeded();
     await expect(rows.last()).toBeInViewport();
     expect(
@@ -1152,4 +1167,349 @@ test("own and opponent cards and taxes keep readable holds and cancel on recover
   await expect(page.locator(".chance-impact")).toContainText("100 k");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.locator(".chance-dialog")).toHaveCount(0);
+});
+
+/** Record every move of the board and every surface that fades out. */
+async function watchMotion(page: Page) {
+  await page.addInitScript(() => {
+    const seen = { board: [] as string[], leaving: [] as number[] };
+    Object.assign(window, { seenMotion: seen });
+    new MutationObserver((records) => {
+      for (const { type, target, addedNodes } of records) {
+        if (type === "attributes" && target instanceof HTMLElement)
+          seen.board.push(target.dataset.boardMoving ?? "");
+        for (const node of addedNodes)
+          if (node instanceof HTMLElement && "leaving" in node.dataset)
+            seen.leaving.push(
+              ...node
+                .getAnimations()
+                .map((exit) => Number(exit.effect?.getTiming().duration)),
+            );
+      }
+    }).observe(document, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ["data-board-moving"],
+    });
+  });
+  return () =>
+    page.evaluate(() => {
+      const { seenMotion } = window as unknown as {
+        seenMotion: { board: string[]; leaving: number[] };
+      };
+      const seen = structuredClone(seenMotion);
+      seenMotion.board.length = 0;
+      seenMotion.leaving.length = 0;
+      return seen;
+    });
+}
+
+const buildNext = (tile: number): GameEvent => ({
+  type: "DecisionOpened",
+  pending: {
+    kind: "build",
+    seat: 0,
+    tile,
+    maxLevel: 1,
+    deadline: Date.now() + 60_000,
+  },
+});
+const atlasPlays: GameEvent = {
+  type: "TurnAdvanced",
+  activeSeat: 1,
+  round: 1,
+  roundSeatsRemaining: [1],
+};
+
+test("the board keeps its place between linked decisions and only sheets move", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const motion = await watchMotion(page);
+  const room = await decisionRoom(page);
+  const layer = page.locator(".canvas-layer");
+  await expect(layer).toHaveAttribute("data-scene-ready", "true");
+  await expect(layer).toHaveAttribute("data-board-moving", "false");
+  await motion();
+  room.send([
+    { type: "DecisionClosed" },
+    { type: "PropertyBought", seat: 0, tile: 1, level: 0, amount: 60_000 },
+    buildNext(1),
+  ]);
+  const build = page.locator('.decision-popup[data-kind="build"][open]');
+  await expect(build).toBeVisible();
+  // The first sheet left with a short fade, and nothing pushed the board.
+  const linked = await motion();
+  expect(linked.board).toEqual([]);
+  expect(linked.leaving.length).toBeGreaterThan(0);
+  for (const duration of linked.leaving) {
+    expect(duration).toBeGreaterThanOrEqual(120);
+    expect(duration).toBeLessThanOrEqual(200);
+  }
+  // A sheet slides in whole: at no moment does the board show through it.
+  expect(
+    await build.evaluate((sheet) =>
+      sheet
+        .getAnimations()
+        .flatMap((entry) =>
+          entry.effect instanceof KeyframeEffect
+            ? entry.effect.getKeyframes()
+            : [],
+        )
+        .some((frame) => "opacity" in frame),
+    ),
+  ).toBe(false);
+  await expect(page.locator("[data-leaving]")).toHaveCount(0);
+  // Once the turn has passed, the board comes back to the middle.
+  room.send([{ type: "DecisionClosed" }, atlasPlays]);
+  await expect(page.locator(".decision-popup")).toHaveCount(0);
+  await expect.poll(async () => (await motion()).board).toContain("true");
+  await expect(layer).toHaveAttribute("data-board-moving", "false");
+});
+
+test("reduced motion stops the board, the sheets and every panel", async ({
+  page,
+}) => {
+  const motion = await watchMotion(page);
+  const room = await decisionRoom(page);
+  await expect(page.locator(".canvas-layer")).toHaveAttribute(
+    "data-scene-ready",
+    "true",
+  );
+  /** Anything on screen that would still move or fade, but the turn timer. */
+  const moving = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("body, body *")]
+        .filter((element) => !element.matches(".player-timer-fill"))
+        .filter((element) =>
+          ["", "::before", "::after"].some((part) => {
+            const style = getComputedStyle(element, part || undefined);
+            return [
+              style.transitionDuration,
+              style.transitionDelay,
+              style.animationDuration,
+              style.animationDelay,
+            ].some((value) =>
+              value.split(",").some((time) => Number.parseFloat(time) > 0),
+            );
+          }),
+        )
+        .map((element) => element.className),
+    );
+  expect(await moving()).toEqual([]);
+  room.send([
+    { type: "DecisionClosed" },
+    {
+      type: "DecisionOpened",
+      pending: { kind: "roll", seat: 0, deadline: Date.now() + 60_000 },
+    },
+  ]);
+  await expect(page.locator(".roll-button")).toBeVisible();
+  expect(await moving()).toEqual([]);
+  await clickBoardSpace(page, 5);
+  await expect(page.locator(".city-card")).toBeVisible();
+  expect(await moving()).toEqual([]);
+  const seen = await motion();
+  expect(seen.board).not.toContain("true");
+  expect(seen.leaving).toEqual([]);
+});
+
+for (const { zoom, size } of [
+  { zoom: 1, size: { width: 1280, height: 720 } },
+  { zoom: 1.4, size: { width: 1440, height: 900 } },
+  { zoom: 2, size: { width: 1280, height: 720 } },
+])
+  test(`a board at ${zoom * 100}% fills the window and shows the space being decided at ${size.width}x${size.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await page.addInitScript((boardZoom) => {
+      localStorage.setItem(
+        "polytour.settings.v1",
+        JSON.stringify({ version: 1, locale: "fr", boardZoom }),
+      );
+    }, zoom);
+    const room = await decisionRoom(page);
+    const rail = await page.locator(".game-tools").boundingBox();
+    const line = await page.locator(".player-roster").boundingBox();
+    if (!rail || !line) throw new Error("Expected the match frame");
+    // One space on each side of the board, and one at its far end.
+    for (const tile of [1, 14, 21, 29]) {
+      if (tile !== 1)
+        room.send([
+          { type: "DecisionClosed" },
+          {
+            type: "PropertyBought",
+            seat: 0,
+            tile,
+            level: 0,
+            amount: 60_000,
+          },
+          buildNext(tile),
+        ]);
+      const sheet = page.locator(
+        `.decision-popup[data-kind="${tile === 1 ? "buy" : "build"}"][open]`,
+      );
+      await expect(sheet).toBeVisible();
+      const [x, z] = tilePoint(tile, 0, 0);
+      const spot = await boardScreenPoint(page, { x, y: LOT_TOP, z });
+      const canvas = await page.locator(".canvas-layer canvas").boundingBox();
+      expect(canvas).toEqual({ x: 0, y: 0, ...size });
+      const card = await sheet.boundingBox();
+      if (!card) throw new Error("Expected the decision sheet");
+      expect(spot.x).toBeGreaterThan(rail.x + rail.width);
+      expect(spot.x).toBeLessThan(size.width);
+      expect(spot.y).toBeGreaterThan(line.y + line.height);
+      expect(spot.y).toBeLessThan(size.height);
+      expect(spot.x < card.x || spot.x > card.x + card.width).toBe(true);
+    }
+  });
+
+test("a decision takes the place of the space being read", async ({ page }) => {
+  const room = await decisionRoom(page);
+  room.send([
+    { type: "DecisionClosed" },
+    {
+      type: "DecisionOpened",
+      pending: { kind: "roll", seat: 0, deadline: Date.now() + 60_000 },
+    },
+  ]);
+  await expect(page.locator(".decision-popup")).toHaveCount(0);
+  await clickBoardSpace(page, 5);
+  await expect(page.locator(".city-card")).toBeVisible();
+  room.send([
+    { type: "DecisionClosed" },
+    { type: "PropertyBought", seat: 0, tile: 1, level: 0, amount: 60_000 },
+    buildNext(1),
+  ]);
+  await expect(page.locator(".decision-popup[open]")).toBeVisible();
+  await expect(page.locator(".city-card")).toHaveCount(0);
+  await page.locator(".decision-confirmation .button.quiet").click();
+  room.send([{ type: "DecisionClosed" }, atlasPlays]);
+  await expect(page.locator(".decision-popup")).toHaveCount(0);
+  await expect(page.locator(".city-card")).toHaveCount(0);
+});
+
+test("focus returns to an open tool once the decision over it has closed", async ({
+  page,
+}) => {
+  const room = await decisionRoom(page);
+  room.send([{ type: "DecisionClosed" }, atlasPlays]);
+  await expect(page.locator(".decision-popup")).toHaveCount(0);
+  const journal = page.getByRole("button", { name: "Carnet de voyage" });
+  await journal.focus();
+  await page.keyboard.press("Enter");
+  const close = page.getByRole("button", { name: "Fermer les outils" });
+  await expect(close).toBeFocused();
+  room.send([buildNext(1)]);
+  await expect(page.locator("#decision-heading")).toBeFocused();
+  await expect(close).not.toBeVisible();
+  room.send([{ type: "DecisionClosed" }, atlasPlays]);
+  await expect(page.locator(".decision-popup")).toHaveCount(0);
+  await expect(close).toBeVisible();
+  await expect(close).toBeFocused();
+});
+
+test("the player line keeps every cell and amount in place", async ({
+  page,
+}) => {
+  const room = await decisionRoom(page, 1_000_000, undefined, [
+    "Camille",
+    "Atlas",
+    "Noémie de Montmollin",
+    "Bo",
+  ]);
+  const places = () =>
+    page.locator(".player-card").evaluateAll((cells) =>
+      cells.map((cell) => {
+        const box = cell.getBoundingClientRect();
+        const cash = cell.querySelector(".player-cash");
+        return [box.x, box.width, cash?.getBoundingClientRect().x].map(
+          (value) => Math.round(value ?? -1),
+        );
+      }),
+    );
+  await expect(page.locator(".player-card.active")).toHaveAttribute(
+    "data-seat",
+    "0",
+  );
+  const before = await places();
+  expect(new Set(before.map(([, width]) => width)).size).toBe(1);
+  room.send([
+    { type: "DecisionClosed" },
+    {
+      type: "MoneyTransferred",
+      from: 0,
+      to: 1,
+      amount: 999_000,
+      reason: "Rent",
+    },
+    atlasPlays,
+  ]);
+  await expect(page.locator(".player-card.active")).toHaveAttribute(
+    "data-seat",
+    "1",
+  );
+  await expect(
+    page.locator('.player-card[data-seat="0"] .player-cash'),
+  ).toHaveText(/^1\s000$/);
+  expect(await places()).toEqual(before);
+});
+
+test("an opponent's card is a note beside the board, one's own takes the stage", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const room = await decisionRoom(page);
+  room.send([
+    { type: "DecisionClosed" },
+    atlasPlays,
+    { type: "CardDrawn", seat: 1, card: "Windfall", kept: false },
+  ]);
+  const card = page.locator(".chance-dialog[open]");
+  await expect(card).toBeVisible();
+  await expect(page.locator(".chance-impact")).toHaveText(/^Atlas reçoit/);
+  await expect(card.locator(".chance-art")).toBeVisible();
+  const note = await card.evaluate((element) => ({
+    modal: element.matches(":modal"),
+    box: element.getBoundingClientRect().toJSON() as DOMRect,
+    // The middle of the window still belongs to the board.
+    board: document
+      .elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)
+      ?.matches("canvas"),
+  }));
+  expect(note.modal).toBe(false);
+  expect(note.board).toBe(true);
+  expect(note.box.width * note.box.height).toBeLessThan(1280 * 720 * 0.2);
+  await page.getByRole("button", { name: "Continuer", exact: true }).click();
+  await expect(card).toHaveCount(0);
+  room.send([{ type: "CardDrawn", seat: 0, card: "Windfall", kept: false }]);
+  await expect(card).toBeVisible();
+  expect(await card.evaluate((element) => element.matches(":modal"))).toBe(
+    true,
+  );
+  await expect(page.locator(".chance-impact")).not.toContainText("Camille");
+});
+
+test("a recovered balance is not announced as a gain", async ({ page }) => {
+  const room = await decisionRoom(page, 1_000_000);
+  const cell = page.locator('.player-card[data-seat="0"]');
+  const chip = cell.locator(".cash-change-chip");
+  room.send([
+    {
+      type: "MoneyTransferred",
+      from: 0,
+      to: 1,
+      amount: 200_000,
+      reason: "Rent",
+    },
+  ]);
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveText("-200 k");
+  await expect(cell.locator(".player-cash")).toHaveText(/^800\s000$/);
+  // The snapshot brings the money back: the balance changes, nothing is won.
+  room.resync();
+  await expect(cell.locator(".player-cash")).toHaveText(/^1\s000\s000$/);
+  await expect(chip).not.toBeVisible();
+  await expect(chip).toHaveText("-200 k");
 });

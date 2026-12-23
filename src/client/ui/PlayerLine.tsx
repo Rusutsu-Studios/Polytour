@@ -1,5 +1,11 @@
 import { animate } from "motion/react";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type {
   GameConfig,
   PlayerState,
@@ -8,7 +14,7 @@ import type {
 } from "../../shared/engine/index.js";
 import { decisionWindow, netWorth } from "../../shared/engine/index.js";
 import type { LobbyState } from "../../shared/protocol/index.js";
-import { useDirector } from "../director/director.js";
+import { director, useDirector } from "../director/director.js";
 import { translate as t } from "../i18n.js";
 import { fullMoney, money, PLAYER_COLORS } from "./board-display.js";
 import { botDifficultyName } from "./bot-display.js";
@@ -19,12 +25,42 @@ import "./PlayerLine.css";
 
 const CHANGE_SHOWN_MS = 2600;
 
-function MoneyCounter({ value }: { value: number }) {
+/** The last state put on screen as it is, without a story to tell. */
+type Snapshot = RefObject<PublicState | null>;
+
+/** After a reconnection a balance is simply right: nobody has just paid. */
+function useSnapshot(): Snapshot {
+  const snapshot = useRef<PublicState | null>(null);
+  useEffect(
+    () =>
+      director.registerPresenter({
+        animate: () => Promise.resolve(),
+        cancel: () => {},
+        snap: (state) => {
+          snapshot.current = state;
+        },
+      }),
+    [],
+  );
+  return snapshot;
+}
+
+function MoneyCounter({
+  value,
+  game,
+  snapshot,
+}: {
+  value: number;
+  game: PublicState;
+  snapshot: Snapshot;
+}) {
   const [display, setDisplay] = useState(value);
   const previous = useRef(value);
+  const latest = useRef(game);
+  latest.current = game;
   const { reducedMotion } = useDirector();
   useEffect(() => {
-    if (reducedMotion) {
+    if (reducedMotion || snapshot.current === latest.current) {
       setDisplay(value);
       previous.current = value;
       return;
@@ -36,24 +72,38 @@ function MoneyCounter({ value }: { value: number }) {
     });
     previous.current = value;
     return () => controls.stop();
-  }, [value, reducedMotion]);
+  }, [value, reducedMotion, snapshot]);
   return <>{fullMoney(display)}</>;
 }
 
-/** What the last payment changed, beside the balance for a moment. */
-function CashChange({ cash }: { cash: number }) {
+/** What the last payment changed, over the kept cards for a moment. */
+function CashChange({
+  cash,
+  game,
+  snapshot,
+}: {
+  cash: number;
+  game: PublicState;
+  snapshot: Snapshot;
+}) {
   const previous = useRef(cash);
+  const latest = useRef(game);
+  latest.current = game;
   const [change, setChange] = useState(0);
   const [shown, setShown] = useState(false);
   useEffect(() => {
     const difference = cash - previous.current;
     previous.current = cash;
     if (difference === 0) return;
+    if (snapshot.current === latest.current) {
+      setShown(false);
+      return;
+    }
     setChange(difference);
     setShown(true);
     const timer = setTimeout(() => setShown(false), CHANGE_SHOWN_MS);
     return () => clearTimeout(timer);
-  }, [cash]);
+  }, [cash, snapshot]);
   return (
     <span
       className="cash-change"
@@ -61,9 +111,14 @@ function CashChange({ cash }: { cash: number }) {
       data-gain={change > 0}
       aria-hidden="true"
     >
-      <span>
-        {change !== 0 && `${change > 0 ? "+" : "-"}${money(Math.abs(change))}`}
-      </span>
+      {change !== 0 && (
+        <span className="cash-change-chip">
+          <svg viewBox="0 0 10 8" width="9" height="7" aria-hidden="true">
+            <path d={change > 0 ? "M5 0l5 8H0Z" : "M5 8 0 0h10Z"} />
+          </svg>
+          {`${change > 0 ? "+" : "-"}${money(Math.abs(change))}`}
+        </span>
+      )}
     </span>
   );
 }
@@ -117,13 +172,17 @@ function presenceLabel(
   return online ? null : t("Absent", "Away");
 }
 
-/** One line of players on top of the board; the active cell opens up. */
+/**
+ * One line of players on top of the board. Every cell keeps its place and its
+ * width: only the highlight travels to whoever plays.
+ */
 export default function PlayerLine({
   game,
   lobby,
   own,
   mySeats,
   pausedAt,
+  startHidden = false,
 }: {
   game: PublicState;
   lobby: LobbyState | null;
@@ -131,16 +190,40 @@ export default function PlayerLine({
   /** Seats played on this screen: its own, then the local players. */
   mySeats: readonly Seat[];
   pausedAt: number | null;
+  /** The starter is still a surprise: no cell stands out yet. */
+  startHidden?: boolean;
 }) {
-  const decidingSeat = game.pending?.seat ?? game.activeSeat;
+  const snapshot = useSnapshot();
+  const decidingSeat =
+    game.status === "active" && !startHidden
+      ? (game.pending?.seat ?? game.activeSeat)
+      : null;
+  const place = game.players.findIndex(
+    (player) => player.seat === decidingSeat,
+  );
+  // The highlight fades where it is; it never slides back to the first cell.
+  const lastPlace = useRef(0);
+  if (place >= 0) lastPlace.current = place;
   return (
     <section
       className="player-roster"
       data-players={game.players.length}
+      style={
+        {
+          "--players": game.players.length,
+          "--place": lastPlace.current,
+          "--place-color": PLAYER_COLORS[game.players[lastPlace.current]?.seat],
+        } as CSSProperties
+      }
       aria-label={t("Joueurs de la partie", "Players")}
     >
+      <span
+        className="player-highlight"
+        data-shown={place >= 0}
+        aria-hidden="true"
+      />
       {game.players.map((player) => {
-        const active = decidingSeat === player.seat && game.status === "active";
+        const active = decidingSeat === player.seat;
         const presence = presenceLabel(
           player,
           game,
@@ -165,6 +248,13 @@ export default function PlayerLine({
               <div className="player-name-row">
                 <strong title={player.name}>{player.name}</strong>
                 {presence && <span>{presence}</span>}
+                <div className="player-status" aria-hidden="true">
+                  {mySeats.includes(player.seat)
+                    ? t("À vous de jouer", "Your turn")
+                    : game.pending && game.pending.kind !== "roll"
+                      ? t("réfléchit…", "is thinking…")
+                      : t("joue…", "is playing…")}
+                </div>
               </div>
               <div className="player-figures">
                 <div
@@ -174,9 +264,17 @@ export default function PlayerLine({
                     `Net worth ${money(netWorth(game, player.seat))} · ${lots} ${lots === 1 ? "property" : "properties"}`,
                   )}
                 >
-                  <MoneyCounter value={player.cash} />
+                  <MoneyCounter
+                    value={player.cash}
+                    game={game}
+                    snapshot={snapshot}
+                  />
                 </div>
-                <CashChange cash={player.cash} />
+                <CashChange
+                  cash={player.cash}
+                  game={game}
+                  snapshot={snapshot}
+                />
                 {cards > 0 && (
                   <>
                     <HeldCardHand
@@ -197,15 +295,6 @@ export default function PlayerLine({
                   </>
                 )}
               </div>
-            </div>
-            <div className="player-status" aria-hidden="true">
-              <span>
-                {mySeats.includes(player.seat)
-                  ? t("À vous de jouer", "Your turn")
-                  : game.pending && game.pending.kind !== "roll"
-                    ? t("réfléchit…", "is thinking…")
-                    : t("joue…", "is playing…")}
-              </span>
             </div>
             <TurnTimer
               // A new decision restarts the line, even for the same seat.

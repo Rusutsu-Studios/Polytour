@@ -20,7 +20,7 @@ function victoryReason(kind: WinKind) {
       "Tous les autres joueurs ont fait faillite.",
       "All other players went bankrupt.",
     ),
-    "triple-monopoly": t("Trois monopoles.", "Three complete city groups."),
+    "triple-monopoly": t("Trois monopoles.", "Three complete countries."),
     "line-monopoly": t(
       "Une ligne entière du plateau réunie.",
       "Every property on one side of the board.",
@@ -173,6 +173,7 @@ export default function MatchResults({
   leader,
   leaderName,
   disabled,
+  pending,
   onLobby,
   onLeave,
   onJournal,
@@ -184,6 +185,8 @@ export default function MatchResults({
   leader: boolean;
   leaderName: string | undefined;
   disabled: boolean;
+  /** A room command awaits its answer. */
+  pending: boolean;
   onLobby: () => void;
   onLeave: () => void;
   onJournal: (button: HTMLButtonElement) => void;
@@ -300,6 +303,7 @@ export default function MatchResults({
           <ReturnToLobby
             finished
             disabled={disabled || leaving}
+            pending={pending}
             onConfirm={onLobby}
           />
         )}

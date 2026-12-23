@@ -1,5 +1,4 @@
-import { motion } from "motion/react";
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
   type BuildLevel,
@@ -27,7 +26,6 @@ import {
   type Seat,
   worldTourRule,
 } from "../../shared/engine/index.js";
-import { useDirector } from "../director/director.js";
 import { translate as t, useLocale } from "../i18n.js";
 import {
   levelName,
@@ -37,6 +35,7 @@ import {
   tilePrice,
 } from "./board-display.js";
 import { rentEffects } from "./decision-copy.js";
+import { restoreFocus } from "./focus.js";
 import Icon from "./Icon.js";
 import {
   type Figure,
@@ -46,6 +45,7 @@ import {
   typeset,
 } from "./PlaceSheet.js";
 import type { SheetSide } from "./sheet-dock.js";
+import { useSheetMotion } from "./sheet-motion.js";
 import "./CityCard.css";
 
 const LEVELS: readonly BuildLevel[] = [0, 1, 2, 3, 4, 5];
@@ -70,9 +70,9 @@ export default function CityCard({
 }) {
   // Subscribing here re-renders the whole card when the language changes.
   useLocale();
-  const { reducedMotion } = useDirector();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useSheetMotion(dialogRef, side);
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     const previousFocus =
@@ -80,10 +80,10 @@ export default function CityCard({
         ? document.activeElement
         : null;
     dialog.showModal();
-    dialog.querySelector("h2")?.focus();
+    dialog.querySelector("h2")?.focus({ preventScroll: true });
     return () => {
       dialog.close();
-      if (previousFocus?.isConnected) previousFocus.focus();
+      restoreFocus(previousFocus);
     };
   }, []);
 
@@ -102,16 +102,12 @@ export default function CityCard({
         : t("Case spéciale", "Special space");
 
   return createPortal(
-    <motion.dialog
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it through onCancel.
+    <dialog
       ref={dialogRef}
       className="place-sheet surface city-card-dialog"
       data-side={side}
       aria-labelledby="city-card-title"
-      initial={
-        reducedMotion ? false : { opacity: 0, x: side === "right" ? 12 : -12 }
-      }
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: reducedMotion ? 0 : 0.24, ease: "easeOut" }}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -183,7 +179,7 @@ export default function CityCard({
           )}
         </div>
       </section>
-    </motion.dialog>,
+    </dialog>,
     document.body,
   );
 }
@@ -326,11 +322,11 @@ function CityDeed({
         {rules.rentModifiers === "additive"
           ? t(
               `Rachat : deux fois l’investissement, sauf les hôtels protégés. Festival, monopole et championnat additionnent leurs bonus, jusqu’à ×${rules.maxRentMultiplier}.`,
-              `Buyout: twice the investment, except protected Hotels. Festival, full-country and Championship bonuses add together, up to ×${rules.maxRentMultiplier}.`,
+              `Buyout: twice the investment, except protected Hotels. Festival, complete country and Championship bonuses add together, up to ×${rules.maxRentMultiplier}.`,
             )
           : t(
               "Rachat : deux fois l’investissement. Seul le plus grand bonus de festival, de monopole ou de championnat s’applique. Les monuments sont protégés et ne reçoivent aucun bonus.",
-              "Buyout: twice the investment. Only the largest Festival, full-country or Championship bonus applies. Landmarks are protected and receive no bonus.",
+              "Buyout: twice the investment. Only the largest Festival, complete country or Championship bonus applies. Landmarks are protected and receive no bonus.",
             )}
       </p>
     </>

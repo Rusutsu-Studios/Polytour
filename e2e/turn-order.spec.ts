@@ -30,6 +30,18 @@ function observeState(page: Page) {
   return { current: () => state, created: () => created };
 }
 
+/** The colour the buttons wear: none until the needle has named the starter. */
+const accent = (page: Page) =>
+  page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue("--seat"),
+  );
+const playerColor = (page: Page, seat: number) =>
+  page
+    .locator(`.player-card[data-seat="${seat}"]`)
+    .evaluate((card) =>
+      getComputedStyle(card).getPropertyValue("--player-color"),
+    );
+
 async function seatLocalPlayers(page: Page, count: number, english: boolean) {
   const seats = page.locator(".lobby-seats");
   await expect(seats.locator(".lobby-seat.filled.human")).toHaveCount(1);
@@ -129,6 +141,8 @@ for (const size of SIZES) {
         // Selection lasts a second longer; badges stay blank while it spins.
         await page.clock.runFor(3000);
         await expect(dialog).toHaveAttribute("data-revealed", "false");
+        // Everyone shares this screen: the buttons must not tell the answer.
+        expect(await accent(page)).toBe("");
         await page.screenshot({
           path: `.local/verification/start-order-${size.width}-fr-spinning.png`,
         });
@@ -190,6 +204,9 @@ for (const size of SIZES) {
       });
       await expect(roll).toBeEnabled();
       await expect(roll).toBeFocused();
+      expect(await accent(page)).toBe(
+        await playerColor(page, state.activeSeat),
+      );
       await expect(page.locator(".player-card.active")).toHaveAttribute(
         "data-seat",
         String(state.activeSeat),

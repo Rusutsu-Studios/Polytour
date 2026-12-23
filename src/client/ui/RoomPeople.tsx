@@ -19,11 +19,14 @@ export function RoomLeaderPicker({
   lobby,
   leader,
   disabled,
+  pending,
   onTransferHost,
 }: {
   lobby: LobbyState;
   leader: boolean;
   disabled: boolean;
+  /** A room command awaits its answer. */
+  pending: boolean;
   onTransferHost: (seat: Seat) => void;
 }) {
   const { t } = useLocale();
@@ -61,6 +64,7 @@ export function RoomLeaderPicker({
                   data-seat={entry.seat}
                   data-leader={current}
                   disabled={disabled || !eligible}
+                  waiting={pending}
                   disabledReason={
                     disabled
                       ? t(
@@ -162,7 +166,7 @@ export function LobbySeats({
   function addLocal(event: FormEvent, seat: Seat) {
     event.preventDefault();
     const name = localName.trim();
-    if (!name || disabled || seat !== firstOpen) return;
+    if (!name || disabled || pending || seat !== firstOpen) return;
     onAddLocal(seat, name);
     setNaming(null);
     setLocalName("");
@@ -208,6 +212,7 @@ export function LobbySeats({
                     type="submit"
                     className="button primary small"
                     disabled={disabled || !localName.trim()}
+                    waiting={pending}
                     disabledReason={
                       disabled
                         ? t(
@@ -252,6 +257,7 @@ export function LobbySeats({
                       type="button"
                       className="button secondary small seat-choice"
                       disabled={disabled || seat !== firstOpen}
+                      waiting={pending}
                       disabledReason={
                         seat !== firstOpen ? orderReason : undefined
                       }
@@ -342,22 +348,18 @@ export function LobbySeats({
                   `${player.name} : Bot · ${currentLevel}. Passer à ${nextLevel}`,
                   `${player.name}: Bot · ${currentLevel}. Switch to ${nextLevel}`,
                 )}
-                disabled={disabled || pending || !leader}
+                disabled={disabled || !leader}
+                waiting={pending}
                 disabledReason={
                   !leader
                     ? t(
                         "Seul le chef de salle peut changer le niveau de ce bot.",
                         "Only the room leader can change this bot's level.",
                       )
-                    : pending
-                      ? t(
-                          "En attente de confirmation.",
-                          "Waiting for confirmation.",
-                        )
-                      : t(
-                          "Reconnectez-vous pour changer le niveau de ce bot.",
-                          "Reconnect to change this bot's level.",
-                        )
+                    : t(
+                        "Reconnectez-vous pour changer le niveau de ce bot.",
+                        "Reconnect to change this bot's level.",
+                      )
                 }
                 onClick={() => onBotDifficulty(seat, nextDifficulty)}
               >
@@ -370,6 +372,7 @@ export function LobbySeats({
                 type="button"
                 className="button quiet small seat-promote"
                 disabled={disabled}
+                waiting={pending}
                 aria-label={t(
                   `Nommer ${player.name} chef de salle`,
                   `Make ${player.name} the room leader`,
@@ -385,6 +388,7 @@ export function LobbySeats({
                 type="button"
                 className="icon-button seat-remove"
                 disabled={disabled}
+                waiting={pending}
                 aria-label={
                   player.control === "bot"
                     ? t(
@@ -419,6 +423,7 @@ export function WaitingRoom({
   bots = [],
   leader,
   disabled,
+  pending,
   onAdmit,
   onDeny,
   onReplaceBot,
@@ -428,6 +433,8 @@ export function WaitingRoom({
   bots?: readonly { seat: Seat; name: string }[];
   leader: boolean;
   disabled: boolean;
+  /** A room command awaits its answer. */
+  pending: boolean;
   onAdmit: (member: string) => void;
   onDeny: (member: string) => void;
   onReplaceBot: (member: string, seat: Seat) => void;
@@ -462,6 +469,7 @@ export function WaitingRoom({
                       type="button"
                       className="button primary small"
                       disabled={disabled}
+                      waiting={pending}
                       aria-label={t(
                         `Accepter ${member.name}`,
                         `Accept ${member.name}`,
@@ -474,6 +482,7 @@ export function WaitingRoom({
                       type="button"
                       className="button secondary small"
                       disabled={disabled}
+                      waiting={pending}
                       aria-label={t(
                         `Refuser ${member.name}`,
                         `Decline ${member.name}`,
@@ -491,6 +500,7 @@ export function WaitingRoom({
                         key={bot.seat}
                         className="button secondary small"
                         disabled={disabled}
+                        waiting={pending}
                         aria-label={t(
                           `Donner la place de ${bot.name} à ${member.name}`,
                           `Give ${bot.name}’s seat to ${member.name}`,
@@ -505,6 +515,7 @@ export function WaitingRoom({
                       type="button"
                       className="icon-button"
                       disabled={disabled}
+                      waiting={pending}
                       aria-label={t(
                         `Retirer ${member.name} de la salle d’attente`,
                         `Remove ${member.name} from the waiting room`,
@@ -544,13 +555,18 @@ export function RoomLock({
   useEffect(() => {
     if (!pending) setDraft(null);
   }, [pending]);
+  const waiting = pending && !disabled;
   return (
     <label
       className="room-lock"
-      data-disabled-reason={t(
-        "En attente de la connexion au serveur.",
-        "Waiting for the server connection.",
-      )}
+      data-disabled-reason={
+        waiting
+          ? t("En attente de confirmation.", "Waiting for confirmation.")
+          : t(
+              "En attente de la connexion au serveur.",
+              "Waiting for the server connection.",
+            )
+      }
     >
       <span>
         <strong>
@@ -569,7 +585,13 @@ export function RoomLock({
         className="switch"
         checked={draft ?? locked}
         disabled={disabled}
+        aria-disabled={waiting || undefined}
+        data-waiting={waiting || undefined}
+        onClick={(event) => {
+          if (waiting) event.preventDefault();
+        }}
         onChange={(event) => {
+          if (waiting) return;
           setDraft(event.target.checked);
           onChange(event.target.checked);
         }}
@@ -619,10 +641,13 @@ export function WaitingNotice({
 export function ReturnToLobby({
   finished,
   disabled,
+  pending,
   onConfirm,
 }: {
   finished: boolean;
   disabled: boolean;
+  /** A room command awaits its answer. */
+  pending: boolean;
   onConfirm: () => void;
 }) {
   const { t } = useLocale();
@@ -639,6 +664,7 @@ export function ReturnToLobby({
         type="button"
         className="button primary"
         disabled={disabled}
+        waiting={pending}
         onClick={onConfirm}
       >
         {t("Retour au salon", "Back to the lobby")}
@@ -651,6 +677,7 @@ export function ReturnToLobby({
         type="button"
         className="button secondary"
         disabled={disabled}
+        waiting={pending}
         onClick={() => setConfirming(true)}
       >
         {t("Ramener tout le monde au salon", "Bring everyone to the lobby")}
@@ -669,6 +696,7 @@ export function ReturnToLobby({
         type="button"
         className="button primary"
         disabled={disabled}
+        waiting={pending}
         onClick={() => {
           setConfirming(false);
           onConfirm();

@@ -37,7 +37,7 @@
 }
 .button.danger {
   color: #fff;
-  background: var(--loss);
+  background: var(--danger);
 }
 .button:not(:is(:disabled, [aria-disabled="true"])) {
   &:hover {
@@ -54,7 +54,7 @@
     color: var(--ink);
   }
   &.danger:hover {
-    background: color-mix(in srgb, var(--loss) 88%, #000);
+    background: color-mix(in srgb, var(--danger) 88%, #000);
   }
   &:active {
     background: color-mix(in srgb, var(--surface-3) 92%, #000);
@@ -63,7 +63,7 @@
     background: var(--accent-press);
   }
   &.danger:active {
-    background: color-mix(in srgb, var(--loss) 76%, #000);
+    background: color-mix(in srgb, var(--danger) 76%, #000);
   }
 }
 /* A choice among buttons of a dialog keeps its answer visible. */
@@ -178,8 +178,8 @@
   outline-offset: 0;
 }
 .input[aria-invalid="true"] {
-  --focus: var(--loss);
-  border-color: var(--loss);
+  --focus: var(--danger);
+  border-color: var(--danger);
 }
 .input:disabled {
   color: var(--ink-2);
@@ -226,8 +226,8 @@
 .error-message {
   padding: 10px 14px;
   border-radius: var(--r-control);
-  color: #8f1d17;
-  background: var(--loss-tint);
+  color: var(--danger-ink);
+  background: var(--danger-tint);
   font-size: var(--text-sm);
   font-weight: 500;
 }
@@ -362,7 +362,7 @@ summary:hover {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-.switch:disabled {
+.switch:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.5;
   cursor: default;
 }
@@ -447,6 +447,15 @@ summary:hover {
   animation: none;
 }
 
+/* The last command has no answer yet. The control stops answering at once but
+   keeps its look for the length of a normal answer, so nothing flickers. */
+:is(button, input)[data-waiting] {
+  transition-behavior: allow-discrete;
+  transition-delay: 200ms;
+  transition-duration: 0s;
+  transition-property: color, background-color, border-color, opacity, cursor;
+}
+
 /* A count of things waiting for the player. */
 .badge {
   display: grid;
@@ -456,7 +465,7 @@ summary:hover {
   padding: 0 5px;
   border-radius: var(--r-full);
   color: #fff;
-  background: var(--loss);
+  background: var(--danger);
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
@@ -474,7 +483,7 @@ summary:hover {
   background: var(--gain);
 }
 .connection-dot[data-state="offline"] {
-  background: var(--loss);
+  background: var(--danger);
 }
 
 @media (forced-colors: active) {

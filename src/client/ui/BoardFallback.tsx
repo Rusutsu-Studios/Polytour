@@ -67,8 +67,9 @@ export default function BoardFallback({
             tile.index,
             state ?? (config ? { config } : null),
           );
+          const forSale = saleTargets?.includes(tile.index) ?? false;
           const amount =
-            state && saleTargets?.includes(tile.index)
+            state && forSale
               ? `+${money(propertyRefund(state, tile.index))}`
               : state && owner != null
                 ? money(propertyRent(state, tile.index))
@@ -87,7 +88,7 @@ export default function BoardFallback({
                   "--tile-color": tileColor(tile.index, boardConfig),
                 } as CSSProperties
               }
-              data-sale={saleTargets?.includes(tile.index) || undefined}
+              data-sale={forSale || undefined}
               data-pick={targets?.includes(tile.index) || undefined}
               aria-pressed={
                 choices?.includes(tile.index)
@@ -95,7 +96,7 @@ export default function BoardFallback({
                   : undefined
               }
               aria-label={
-                state && saleTargets?.includes(tile.index)
+                state && forSale
                   ? t(
                       `Choisir ${tileName(tile.index, boardConfig)} à vendre · ${money(propertyRefund(state, tile.index))}`,
                       `Select ${tileName(tile.index, boardConfig)} to sell · ${money(propertyRefund(state, tile.index))}`,
@@ -122,8 +123,11 @@ export default function BoardFallback({
               <span>{tileName(tile.index, boardConfig)}</span>
               {amount && (
                 <b
+                  // A sale is money in, whoever owns the place.
                   style={
-                    owner != null ? { color: PLAYER_COLORS[owner] } : undefined
+                    owner != null && !forSale
+                      ? { color: PLAYER_COLORS[owner] }
+                      : undefined
                   }
                 >
                   {amount}

@@ -60,8 +60,20 @@
   translate: -50% 0;
   zoom: var(--ui-zoom);
 }
+/* It stays under the board: with a sheet open, both move by the same amount. */
+@media (min-width: 901px) {
+  .contextual-action:not(:has(.corner-sheet, .spectator-note)) {
+    transition: translate var(--slow) cubic-bezier(0.165, 0.84, 0.44, 1);
+  }
+  .contextual-action[data-beside="left"] {
+    translate: calc(-50% + 233px) 0;
+  }
+  .contextual-action[data-beside="right"] {
+    translate: calc(-50% - 171px) 0;
+  }
+}
 /* An answer given on the board keeps to the corner opposite the pawn. */
-.contextual-action:has(.corner-sheet) {
+.contextual-action.contextual-action:has(.corner-sheet) {
   right: var(--gutter);
   bottom: var(--gutter);
   left: auto;
@@ -69,7 +81,7 @@
   max-height: none;
   translate: none;
 }
-.contextual-action:has(.corner-sheet[data-side="left"]) {
+.contextual-action.contextual-action:has(.corner-sheet[data-side="left"]) {
   right: auto;
   left: 74px;
 }
@@ -205,14 +217,20 @@
 }
 /* The readouts of the debug mode stay beside a sheet, not half under it. */
 @media (min-width: 901px) {
-  body:has(:is(.place-sheet[open], .corner-sheet)[data-side="right"])
+  body:has(
+      :is(.place-sheet[open], .corner-sheet)[data-side="right"],
+      .moment-dialog[data-staged="false"][open]
+    )
     :is(.match-network, .frame-monitor) {
     right: 420px;
   }
 }
 /* Between a sheet and the roll button there is no room left for them. */
 @media (min-width: 901px) and (max-width: 1400px) {
-  body:has(:is(.place-sheet[open], .corner-sheet)[data-side="right"])
+  body:has(
+      :is(.place-sheet[open], .corner-sheet)[data-side="right"],
+      .moment-dialog[data-staged="false"][open]
+    )
     :is(.match-network, .frame-monitor) {
     right: auto;
     left: 84px;

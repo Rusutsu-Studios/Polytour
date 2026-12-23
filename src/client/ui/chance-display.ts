@@ -339,6 +339,13 @@ export function describeChanceCardDetails(
       ];
   }
 }
+/** "1 case", "4 cases", or the range of a die that has not rolled yet. */
+export function spaces(steps: number | "1-6"): string {
+  return steps === 1
+    ? t("1 case", "1 space")
+    : t(`${steps} cases`, `${steps} spaces`);
+}
+
 export type CardDraw = Extract<GameEvent, { type: "CardDrawn" }>;
 export type CardPresentation = {
   title: string;
@@ -394,7 +401,7 @@ export function describeChanceCard(
   roll?: number,
 ): CardPresentation {
   const base = { title: cardName(card), tone: "gain" as const };
-  const steps = roll === undefined ? "1-6" : `${roll}`;
+  const steps = spaces(roll ?? "1-6");
   const rules = ruleEconomy(economyRule(config));
   // Landmarks guard prototype rooms; Hotels guard reference rooms from transfers.
   const reference = rules.topLevel === 4;
@@ -589,12 +596,12 @@ export function describeChanceCard(
       const back =
         chanceRule(config) === "reworked"
           ? steps
-          : `${CHANCE_AMOUNTS.detourSteps}`;
+          : spaces(CHANCE_AMOUNTS.detourSteps);
       return {
         ...base,
         tone: "travel",
-        badge: t(`Reculez de ${back} cases`, `Move back ${back} spaces`),
-        short: t(`Reculez de ${back} cases.`, `Move back ${back} spaces.`),
+        badge: t(`Reculez de ${back}`, `Move back ${back}`),
+        short: t(`Reculez de ${back}.`, `Move back ${back}.`),
         text: t(
           "Reculez, puis appliquez l’effet de votre nouvelle case.",
           "Move back, then resolve the space you land on.",
@@ -605,8 +612,8 @@ export function describeChanceCard(
       return {
         ...base,
         tone: "travel",
-        badge: t(`Avancez de ${steps} cases`, `Move forward ${steps} spaces`),
-        short: t(`Avancez de ${steps} cases.`, `Move forward ${steps} spaces.`),
+        badge: t(`Avancez de ${steps}`, `Move forward ${steps}`),
+        short: t(`Avancez de ${steps}.`, `Move forward ${steps}.`),
         text: t(
           "Avancez, puis appliquez l’effet de votre nouvelle case.",
           "Move forward, then resolve the space you land on.",

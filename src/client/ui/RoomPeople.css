@@ -87,7 +87,7 @@
   }
 }
 /* For everyone but the leader the level is a fact, not a control. */
-.seat-bot-difficulty[aria-disabled="true"] {
+.seat-bot-difficulty[aria-disabled="true"]:not([data-waiting]) {
   padding-inline: 0;
   border-color: transparent;
   color: var(--ink-2);
@@ -107,8 +107,8 @@
   margin: 0 -6px 0 -8px;
 }
 .seat-remove:not([aria-disabled="true"]):hover {
-  color: var(--loss);
-  background: var(--loss-tint);
+  color: var(--danger);
+  background: var(--danger-tint);
 }
 .seat-local-form {
   display: grid;

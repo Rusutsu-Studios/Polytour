@@ -12,8 +12,8 @@ colors:
   water: "#d6e8ee"
   gain: "#1d6b4a"
   gain-tint: "#e7f2ec"
-  loss: "#b3261e"
-  loss-tint: "#fbebe9"
+  danger: "#a3213f"
+  danger-tint: "#fbeaee"
   warn: "#8a5a00"
   warn-tint: "#faf1dd"
   player-1: "#be3d24"
@@ -67,7 +67,7 @@ components:
     padding: "10px 18px"
     height: "44px"
   button-danger:
-    backgroundColor: "{colors.loss}"
+    backgroundColor: "{colors.danger}"
     textColor: "{colors.surface}"
     rounded: "{rounded.control}"
     padding: "10px 18px"
@@ -121,8 +121,14 @@ The board itself is a 3D scene with its own rules, kept in the section
   `--select` (checked options, sliders, switches) falls back to green. Hover and
   press darken a player colour; ink lightens instead. White text passes AA on all
   of them.
-- **Meaning.** `gain`, `loss` and `warn` are used only for money won, money lost
-  or an irreversible action, and a warning. Each has a tint for a block of text.
+- **Whose moment it is.** The accent follows what is on screen, not the last message
+  of the server. A moment about one player wears that player's colour through
+  `.seat-scope`, and on a shared screen the accent stays neutral until the needle has
+  named who starts.
+- **Meaning.** `gain` is money won. `warn` is money owed, missing, or time running out.
+  `danger` (a crimson, away from the red seat) is only for an error or an action that
+  cannot be undone. Money that leaves a player is written in ink with its minus sign:
+  a loss never looks like the red player. Each colour has a tint for a block of text.
 - **Players.** The four colours come from `PLAYER_COLORS`. They appear on pawns,
   roofs, flags, rents, portraits, the bar of the player whose turn it is, and the
   wealth bars of the results.
@@ -171,21 +177,37 @@ two parts.
 **Match.**
 
 - *Player line*: one white bar centred at the top. Each cell holds a portrait, a
-  name, a balance and small cards for complete monopolies. The cell of the player
-  who decides opens up, says so in words and drains its time along the base. It
-  loops over the players and is not limited to four.
+  name, a balance and the Chance cards the player keeps. Cells have one fixed width:
+  a highlight travels to the player who decides, whose cell says so in words and drains
+  its time along the base, and no name or amount ever slides. A gain or a payment
+  shows for a moment beside the balance. The line loops over the players and is not
+  limited to four.
 - *Clock* top left, *tool rail* on the left edge (view, sound, journal, dice,
   rules, help, room, pause).
 - *Action*: the roll button alone at the bottom centre, 56 px high. When someone
   else plays, one line of text takes its place.
 - *Place sheet* (392 px): any decision about a space opens beside the board, on
-  the side opposite that space, and the board slides aside so nothing on it is
-  covered. `ui/sheet-dock.ts` picks the side and the shift; it is tested.
+  the side opposite that space, and the board makes room so nothing on it is
+  covered. `ui/sheet-dock.ts` picks the side and the free part of the window; the
+  camera frames the board inside it (`scene/board-framing.ts`), so the picture always
+  fills the window. When the player has zoomed in, the frame moves just enough to keep
+  the space in sight. Both are tested.
 - *Corner sheet* (348 px): answers given on the board itself (World Tour, host,
   card targets, forced sales) keep to a bottom corner, with a list for the keyboard.
-- *Tools* (journal, dice, room) open as a sheet after the rail, on the left.
+- *Tools* (journal, dice, room) open as a sheet after the rail, on the left. The
+  journal takes the full height and groups what happened turn by turn, newest first.
+- *One sheet at a time*: a space being read closes when a decision opens.
+- *The board holds its place* between two linked decisions and while dice, pawns or
+  money move (`ui/use-held-dock.ts`). It returns when the turn has passed, when the
+  player closes what they opened, or after a calm moment.
 
-**Dialogs.** Moments are centred cards of 620 px. Settings is one window of 920 px
+**Moments.** What happens to the player of this screen (own card, own tax, own refusal,
+a card that touches them) takes the stage: a centred card of 620 px, told to them. The
+same event for somebody else is a *note* of 392 px at the bottom right, written about
+that player, with the same drawing; the board stays in view and usable.
+`ui/card-story.ts` decides which, and writes the sentence.
+
+**Dialogs.** Settings is one window of 920 px
 that never changes size, so its tabs do not move under the pointer. How to play and
 What's new are side sheets (`.side-sheet`, 520 px): right on the home page, left in a
 match, where the tools open.
@@ -224,6 +246,8 @@ beside its component.
   (outlined), `quiet`, `danger` (only to confirm something that cannot be undone),
   `small`. A busy button keeps its colour and shows a spinner. A blocked action uses
   `ActionButton`: `aria-disabled`, still focusable, with its reason in a short hint.
+  With `waiting` (the server has not answered the last command) it stops answering at
+  once and keeps its look for 200 ms, so no click is lost and nothing flickers.
 - **`.icon-button`** closes and minimises; **`.text-button`** is a quiet action in words.
 - **Fields**: `.field`, `.input`, `.select` (a native list with our arrows),
   `.segmented` for two to five answers, `.switch`, `.range` (its filled share is
@@ -231,9 +255,10 @@ beside its component.
 - **`.sheet`** with `.sheet-header`, `.sheet-body`, `.sheet-footer`: title on the left,
   close on the right, one scrolling body.
 - **`.menu-row`**: a full-width row of the pause menu, icon, words and an arrow.
-- **Place sheet**: a picture edge to edge, the name, figures in columns, one answer per
-  line with its price and rent, then one confirmation. A level the player cannot take
-  stays in the list, greyed, with its reason. Escape minimises without spending.
+- **Place sheet**: a picture edge to edge, the name, one answer per line with its price
+  and rent, what the choice changes, then one confirmation. No figure is written twice.
+  A level the player cannot take stays in the list, greyed, with its reason. Escape
+  minimises without spending.
 - **Moment** (`MomentCard`): a large picture, the player's portrait standing on its edge,
   one sentence, one line of detail, Continue. The time left to read runs along the foot
   of the picture. Chance cards, tax and "cannot afford" notices share it. Nothing else is
@@ -242,7 +267,7 @@ beside its component.
   then the question shrinks and the answer takes its place.
 - **Results**: a podium with the players' pawns, the winner's name and reason, then a table
   of cash, properties and total with a thin bar comparing fortunes. Equal fortunes share a
-  rank. The winner always leads, even when a monopoly victory leaves someone richer.
+  rank. The winner always leads, even when three complete countries leave someone richer.
 - **Pause menu**: Continue first, then rows. A vote lists every human player with a
   portrait and an answer. Leaving asks once more, and staying is the first button.
 - **Settings**: categories and language on the left, one setting per row on the right,
@@ -255,10 +280,18 @@ Interface changes take 140, 220 or 320 ms with one curve
 one signature movement: the needle turns, the confetti falls once, the reading line
 runs out. Nothing loops except the spinner and the idling car of the 404 page.
 
+**Sheets.** `ui/sheet-motion.ts` is the one place that moves them. A sheet slides in
+whole from its own edge, opaque from its first frame, with the length and curve the
+board uses to make room. It leaves in 160 ms: React closes it at once, so focus and
+clicks already belong to what follows, and only an inert picture of it
+(`[data-leaving]`) fades. A moment whose time runs out fades inside its reserved time.
+
 Reduced motion follows the player's own setting through `data-reduced-motion` on
 `<html>` and the presenter's `reducedMotion`. Stylesheets never read
 `prefers-reduced-motion` themselves; a unit test enforces it. Reduced motion shows the
-final state at once and hides the reading line.
+final state at once and hides the reading line: no transition, no exit, and the board
+jumps to its frame. Only the turn timer still runs. An e2e test reads the computed
+durations of the whole page.
 
 ## The board
 
@@ -280,7 +313,7 @@ relies on:
 
 French by default, English complete. Short sentences that name the real action: "Buy",
 "Roll the dice", "Atlas cannot afford Faro". A complete country is a "monopole" in
-French and a "complete set" in English. No slogans, no exclamation outside a win or the
+French and a "complete country" in English, everywhere. No slogans, no exclamation outside a win or the
 first turn, no explanation of what the screen already shows.
 
 **The Honesty Rule.** Randomness is explained as it is: fresh server draws with equal
@@ -288,8 +321,9 @@ chances. Only saved drand rooms may speak of a public proof.
 
 ## Do's and Don'ts
 
-- Do keep the whole board visible at every desktop size, and slide it aside rather than
+- Do keep the whole board visible at every desktop size, and move it aside rather than
   cover the space a decision is about.
+- Don't move the board while dice, pawns or money are moving.
 - Do use the primary button once per screen, in the player's colour.
 - Do draw a new scene from `iso-kit` before considering an image file.
 - Do check long names, `12 345 000`, both languages, and two to four players.

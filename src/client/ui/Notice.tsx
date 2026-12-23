@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import type { RefObject } from "react";
 import type { GameEvent, PublicState } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
 import { money, PLAYER_COLORS, tileName } from "./board-display.js";
@@ -10,10 +10,20 @@ import "./Notice.css";
 type Unaffordable = Extract<GameEvent, { type: "PurchaseUnaffordable" }>;
 
 /** The price, painted on a board on the pavement in front of the lot. */
-function PriceSign({ price }: { price: string }) {
+function PriceSign({
+  price,
+  x,
+  y,
+  scale = 1,
+}: {
+  price: string;
+  x: number;
+  y: number;
+  scale?: number;
+}) {
   const width = 30 + price.length * 13;
   return (
-    <g transform="translate(-64 64)">
+    <g transform={`translate(${x} ${y}) scale(${scale})`}>
       <ellipse cx="9" rx="34" ry="7" fill="rgb(21 25 30 / 12%)" />
       <path
         d={`M${-width * 0.28} 0v-34M${width * 0.28} 0v-34`}
@@ -49,15 +59,17 @@ export default function PurchaseNotice({
   event,
   state,
   own,
-  readingMs,
-  reducedMotion,
-  onDone,
+  staged,
+  ...moment
 }: {
-  ref: Ref<HTMLDialogElement>;
+  ref: RefObject<HTMLDialogElement | null>;
   event: Unaffordable;
   state: PublicState;
   /** The viewer is this player, so the notice says "you". */
   own: boolean;
+  /** It is about someone on this screen. */
+  staged: boolean;
+  obscured: boolean;
   readingMs: number;
   reducedMotion: boolean;
   onDone: () => void;
@@ -67,6 +79,7 @@ export default function PurchaseNotice({
   const name = player?.name ?? t("Joueur", "Player");
   const cash = player?.cash ?? 0;
   const city = tileName(event.tile, state.config);
+  const price = money(event.price);
   const buyout = event.purchase === "buyout";
   const owner =
     state.properties.find((property) => property.tile === event.tile)?.owner ??
@@ -76,6 +89,8 @@ export default function PurchaseNotice({
   return (
     <MomentCard
       ref={ref}
+      {...moment}
+      staged={staged}
       name="notice"
       kind="notice"
       bad
@@ -98,30 +113,44 @@ export default function PurchaseNotice({
           state={state}
           tile={event.tile}
           color={owner === null ? undefined : PLAYER_COLORS[owner]}
+          close={!staged}
         >
           {owner !== null && buyout && (
-            <PawnFigure seat={owner} x={-148} y={56} scale={0.52} />
+            <PawnFigure
+              seat={owner}
+              x={staged ? -148 : -52}
+              y={staged ? 56 : 22}
+              scale={staged ? 0.52 : 0.36}
+            />
           )}
-          <PriceSign price={money(event.price)} />
+          <PriceSign
+            price={price}
+            // In a note, a long price still starts inside the picture.
+            x={staged ? -64 : Math.max(-32, price.length * 5.3 - 60)}
+            y={staged ? 64 : 80}
+            scale={staged ? 1 : 0.82}
+          />
           <PawnFigure
             seat={event.seat}
-            x={56}
+            x={staged ? 56 : 44}
             y={74}
-            scale={0.6}
+            scale={staged ? 0.6 : 0.46}
             arms="shrug"
             mood="sorry"
           />
         </PlacePicture>
       }
-      readingMs={readingMs}
-      reducedMotion={reducedMotion}
-      onDone={onDone}
     >
       <p id="notice-description" className="notice-sums">
-        {buyout ? t("Rachat", "Buyout") : t("Prix", "Price")}{" "}
-        <strong>{money(event.price)}</strong> <span>·</span>{" "}
-        {t("Argent", "Cash")}{" "}
-        <strong className="notice-short">{money(cash)}</strong>
+        <span>
+          {buyout ? t("Rachat", "Buyout") : t("Prix", "Price")}{" "}
+          <strong>{price}</strong>
+        </span>{" "}
+        ·{" "}
+        <span>
+          {t("Argent", "Cash")}{" "}
+          <strong className="notice-short">{money(cash)}</strong>
+        </span>
       </p>
     </MomentCard>
   );

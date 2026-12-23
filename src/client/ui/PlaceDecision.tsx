@@ -1,5 +1,4 @@
-import { motion } from "motion/react";
-import { type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { getBoard, ruleEconomy } from "../../shared/board/index.js";
 import type { BuildLevel } from "../../shared/board/types.js";
@@ -15,7 +14,6 @@ import {
   rentCardPayment,
   type Seat,
 } from "../../shared/engine/index.js";
-import { useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import { levelName, money, PLAYER_COLORS, tileName } from "./board-display.js";
@@ -28,6 +26,7 @@ import {
   futureRentEffects,
 } from "./decision-copy.js";
 import type { BuildShortfall } from "./decision-shortfall.js";
+import { restoreFocus } from "./focus.js";
 import Icon from "./Icon.js";
 import {
   DecisionTimer,
@@ -37,8 +36,10 @@ import {
   RentEffects,
   RowMark,
   typeset,
+  WaitingLabel,
 } from "./PlaceSheet.js";
 import type { SheetSide } from "./sheet-dock.js";
+import { useSheetMotion } from "./sheet-motion.js";
 
 type ConstructionAction = Extract<Action, { type: "Buy" | "Build" }>;
 /** The decisions answered on the sheet itself, never on the board. */
@@ -61,6 +62,7 @@ export default function PlaceDecision({
   countdown,
   side,
   blocked,
+  offline,
   unavailableReason,
   obscured,
   onChoose,
@@ -81,6 +83,8 @@ export default function PlaceDecision({
   countdown: number;
   side: SheetSide;
   blocked: boolean;
+  /** The server cannot be reached: the answer waits for the connection. */
+  offline: boolean;
   unavailableReason: string;
   /** The pause menu covers the match: focus is its business then. */
   obscured: RefObject<boolean>;
@@ -90,10 +94,10 @@ export default function PlaceDecision({
   onDismiss: () => void;
 }) {
   const { t } = useLocale();
-  const { reducedMotion } = useDirector();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
+  useSheetMotion(dialogRef, side);
+  useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     const previousFocus =
@@ -101,11 +105,10 @@ export default function PlaceDecision({
         ? document.activeElement
         : null;
     dialog.showModal();
-    headingRef.current?.focus();
+    headingRef.current?.focus({ preventScroll: true });
     return () => {
       dialog.close();
-      if (!obscured.current && previousFocus?.isConnected)
-        previousFocus.focus();
+      if (!obscured.current) restoreFocus(previousFocus);
     };
   }, [obscured]);
 
@@ -133,6 +136,8 @@ export default function PlaceDecision({
         )
       : actionCost(state, selectedAction);
 
+  // Prices and rents stand in the rows and on the button. What is left to say
+  // is what the choice changes: the purse, and what a rival would have to pay.
   const remaining: Figure = {
     label: t("Argent restant", "Cash remaining"),
     value: money(cash - cost),
@@ -159,24 +164,10 @@ export default function PlaceDecision({
         },
       ]
     : pending.kind === "rent-card"
-      ? [
-          {
-            label: t("Loyer demandé", "Rent due"),
-            value: money(pending.amount),
-          },
-          { label: t("À payer", "Amount due"), value: money(cost) },
-          remaining,
-        ]
+      ? [{ label: t("À payer", "Amount due"), value: money(cost) }, remaining]
       : construction
         ? [
-            {
-              label:
-                pending.kind === "buy"
-                  ? t("Prix total", "Total price")
-                  : t("Coût des travaux", "Building cost"),
-              value: money(cost),
-            },
-            newRent,
+            ...(resort ? [newRent] : []),
             {
               label: t("Rachat par un adversaire", "Opponent buyout"),
               value:
@@ -185,20 +176,19 @@ export default function PlaceDecision({
             remaining,
           ]
         : pending.kind === "buyout"
-          ? [
-              { label: t("À payer", "Amount due"), value: money(cost) },
-              newRent,
-              remaining,
-            ]
-          : cost > 0
-            ? [
-                { label: t("À payer", "Amount due"), value: money(cost) },
-                remaining,
-              ]
-            : [{ label: t("Votre argent", "Your cash"), value: money(cash) }];
+          ? [newRent, remaining]
+          : [
+              cost > 0
+                ? remaining
+                : {
+                    label: t("Votre argent", "Your cash"),
+                    value: money(cash),
+                    balance: true,
+                  },
+            ];
 
   return createPortal(
-    <motion.dialog
+    <dialog
       ref={dialogRef}
       className="place-sheet surface decision-panel decision-popup"
       data-kind={pending.kind}
@@ -209,11 +199,6 @@ export default function PlaceDecision({
       aria-labelledby="decision-heading"
       aria-describedby={description ? "decision-description" : undefined}
       aria-busy={blocked}
-      initial={
-        reducedMotion ? false : { opacity: 0, x: side === "right" ? 12 : -12 }
-      }
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: reducedMotion ? 0 : 0.24, ease: "easeOut" }}
       onKeyDown={(event) => {
         if (event.key === "Escape") event.stopPropagation();
       }}
@@ -285,17 +270,14 @@ export default function PlaceDecision({
             {typeset(description)}
           </p>
         )}
-        {construction && !resort && (
+        {shortfall && (
           <p className="decision-preview-name">
-            {shortfall
-              ? t(
-                  `Prochain niveau : ${levelName(shortfall.level)}`,
-                  `Next level: ${levelName(shortfall.level)}`,
-                )
-              : levelName(level)}
+            {t(
+              `Prochain niveau : ${levelName(shortfall.level)}`,
+              `Next level: ${levelName(shortfall.level)}`,
+            )}
           </p>
         )}
-        <Figures items={figures} className="decision-ledger" />
         {(construction || pending.kind === "buyout") && !shortfall && (
           <RentEffects {...futureRentEffects(state, tile, seat)} />
         )}
@@ -321,7 +303,7 @@ export default function PlaceDecision({
               unavailableReason={unavailableReason}
               onChoose={onChoose}
             />
-          ) : pending.kind === "rent-card" && pending.cards.length > 1 ? (
+          ) : pending.kind === "rent-card" ? (
             <CardRows
               amount={pending.amount}
               actions={actions}
@@ -333,6 +315,7 @@ export default function PlaceDecision({
           ) : null}
         </div>
       </div>
+      <Figures items={figures} className="decision-ledger" />
       <footer className="sheet-footer decision-confirmation">
         {decline && !shortfall && (
           <ActionButton
@@ -349,15 +332,12 @@ export default function PlaceDecision({
           type="button"
           className="button primary decision-confirm"
           disabled={blocked || !selectedAction}
-          // While it waits, its own label already says so.
-          disabledReason={blocked ? undefined : unavailableReason}
+          // While the server answers, its own label already says so.
+          disabledReason={blocked && !offline ? undefined : unavailableReason}
           onClick={onConfirm}
         >
           {blocked ? (
-            <>
-              <span className="spinner" aria-hidden="true" />
-              {t("Veuillez patienter…", "Please wait…")}
-            </>
+            <WaitingLabel offline={offline} />
           ) : selectedAction ? (
             confirmLabel(selectedAction, state)
           ) : (
@@ -365,7 +345,7 @@ export default function PlaceDecision({
           )}
         </ActionButton>
       </footer>
-    </motion.dialog>,
+    </dialog>,
     document.body,
   );
 }

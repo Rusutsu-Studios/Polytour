@@ -1,4 +1,5 @@
-import { motion } from "motion/react";
+import { useRef } from "react";
+import { getBoard } from "../../shared/board/index.js";
 import {
   type Action,
   getProperty,
@@ -6,14 +7,19 @@ import {
   propertyRefund,
   type Seat,
 } from "../../shared/engine/index.js";
-import { useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import { levelName, money, PLAYER_COLORS, tileName } from "./board-display.js";
 import { confirmLabel, settledSale } from "./decision-copy.js";
 import Icon from "./Icon.js";
-import { DecisionTimer, Figures, PlacePicture } from "./PlaceSheet.js";
+import {
+  DecisionTimer,
+  Figures,
+  PlacePicture,
+  WaitingLabel,
+} from "./PlaceSheet.js";
 import type { SheetSide } from "./sheet-dock.js";
+import { useSheetMotion } from "./sheet-motion.js";
 
 /**
  * A debt to settle: every property for sale wears its price on the board, the
@@ -29,6 +35,7 @@ export default function SaleSheet({
   countdown,
   side,
   blocked,
+  offline,
   unavailableReason,
   act,
 }: {
@@ -40,11 +47,13 @@ export default function SaleSheet({
   countdown: number;
   side: SheetSide;
   blocked: boolean;
+  offline: boolean;
   unavailableReason: string;
   act: (action: Action) => void;
 }) {
   const { t } = useLocale();
-  const { reducedMotion } = useDirector();
+  const sheet = useRef<HTMLElement>(null);
+  useSheetMotion(sheet, "bottom");
   const settled = settledSale(state);
   const cash = state.players.find((player) => player.seat === seat)?.cash ?? 0;
   const decline = actions.find((action) => action.type === "Decline");
@@ -55,7 +64,8 @@ export default function SaleSheet({
   const refund = sale ? propertyRefund(state, sale.tile) : 0;
   const after = cash + refund;
   return (
-    <motion.section
+    <section
+      ref={sheet}
       className="corner-sheet surface decision-panel decision-sale"
       data-kind="sell"
       data-side={side}
@@ -64,9 +74,6 @@ export default function SaleSheet({
       aria-labelledby="decision-heading"
       aria-describedby="sale-instruction"
       aria-busy={blocked}
-      initial={reducedMotion ? false : { opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: reducedMotion ? 0 : 0.24, ease: "easeOut" }}
     >
       <header className="corner-header">
         <h2 id="decision-heading">
@@ -129,7 +136,9 @@ export default function SaleSheet({
             </strong>
             <span className="corner-detail">
               {sale
-                ? levelName(getProperty(state, sale.tile)?.level ?? 0)
+                ? getBoard(state.config)[sale.tile].kind === "resort"
+                  ? t("Plage", "Beach")
+                  : levelName(getProperty(state, sale.tile)?.level ?? 0)
                 : t(
                     "Cliquez un prix sur le plateau",
                     "Click a price on the board",
@@ -163,14 +172,11 @@ export default function SaleSheet({
           type="button"
           className="button primary sale-confirm"
           disabled={blocked || !sale}
-          disabledReason={blocked ? undefined : unavailableReason}
+          disabledReason={blocked && !offline ? undefined : unavailableReason}
           onClick={() => sale && act(sale)}
         >
           {blocked ? (
-            <>
-              <span className="spinner" aria-hidden="true" />
-              {t("Veuillez patienter…", "Please wait…")}
-            </>
+            <WaitingLabel offline={offline} />
           ) : sale ? (
             confirmLabel(sale, state)
           ) : (
@@ -178,6 +184,6 @@ export default function SaleSheet({
           )}
         </ActionButton>
       </footer>
-    </motion.section>
+    </section>
   );
 }

@@ -340,7 +340,7 @@ export type RentEffect = {
 export function effectLabel(source: RentBoost["source"]): string {
   switch (source) {
     case "country":
-      return t("Monopole", "Full country");
+      return t("Monopole", "Complete country");
     case "festival":
       return t("Festival", "Festival");
     case "championship":

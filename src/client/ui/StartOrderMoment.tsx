@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import type { CSSProperties } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DECISION_TIMING } from "../../shared/board/index.js";
 import type { PublicState, Seat } from "../../shared/engine/index.js";
@@ -8,6 +8,7 @@ import { director, useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS } from "./board-display.js";
 import PlayerAvatar from "./PlayerAvatar.js";
+import { EXIT_MS, fadeMoment, useSheetMotion } from "./sheet-motion.js";
 import "./MomentCard.css";
 import "./StartOrderMoment.css";
 
@@ -73,6 +74,9 @@ function Compass() {
   );
 }
 
+/** The needle is still turning, or it has stopped on the starter. */
+export type StartPhase = "drawing" | "shown" | null;
+
 type StartMoment = {
   state: PublicState;
   reducedMotion: boolean;
@@ -80,7 +84,12 @@ type StartMoment = {
 };
 
 /** The server's selected starter, presented once in the ordered event queue. */
-export default function StartOrderMoment() {
+export default function StartOrderMoment({
+  onPhase,
+}: {
+  /** The match behind keeps the starter's name to itself until then. */
+  onPhase: (phase: StartPhase) => void;
+}) {
   const { t } = useLocale();
   const { busy } = useDirector();
   const [moment, setMoment] = useState<StartMoment | null>(null);
@@ -92,12 +101,16 @@ export default function StartOrderMoment() {
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let fade: ReturnType<typeof setTimeout> | undefined;
     let resolve: (() => void) | undefined;
     const complete = () => {
       clearTimeout(timer);
+      clearTimeout(fade);
       timer = undefined;
       if (resolve) needsFocus.current = true;
       setMoment(null);
+      // In the same update: the roll button must exist when it takes the focus.
+      onPhase(null);
       const done = resolve;
       resolve = undefined;
       done?.();
@@ -117,6 +130,7 @@ export default function StartOrderMoment() {
             : null;
         needsFocus.current = false;
         setSettled(context.reducedMotion);
+        onPhase(context.reducedMotion ? "shown" : "drawing");
         return new Promise<void>((done) => {
           resolve = done;
           const duration =
@@ -128,14 +142,19 @@ export default function StartOrderMoment() {
               DECISION_TIMING.startSpinAnimation / context.playbackRate,
           });
           timer = setTimeout(complete, duration);
+          fade = setTimeout(
+            () => fadeMoment(dialog.current),
+            duration - EXIT_MS,
+          );
         });
       },
       cancel: complete,
       snap: complete,
     });
-  }, []);
+  }, [onPhase]);
 
-  useEffect(() => {
+  useSheetMotion(dialog, "centre", { scrim: true, shown: moment !== null });
+  useLayoutEffect(() => {
     if (!moment || !dialog.current) return;
     const element = dialog.current;
     element.showModal();
@@ -219,7 +238,11 @@ export default function StartOrderMoment() {
         className="moment-card start-order-moment"
         initial={reducedMotion ? false : { opacity: 0, y: 28, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.32, ease: [0.2, 0.75, 0.2, 1] }}
+        transition={{
+          duration: 0.32,
+          ease: [0.2, 0.75, 0.2, 1],
+          opacity: { duration: 0.12 },
+        }}
       >
         <div className="start-order-stage water">
           {bank(left)}
@@ -236,7 +259,10 @@ export default function StartOrderMoment() {
                 duration: reducedMotion ? 0 : spinDuration / 1000,
                 ease: [0.16, 1, 0.3, 1],
               }}
-              onAnimationComplete={() => setSettled(true)}
+              onAnimationComplete={() => {
+                setSettled(true);
+                onPhase("shown");
+              }}
             >
               <path d="M0 86-13 0h26Z" fill="#7f8b93" />
               <path d="M0 86V0h13Z" fill="#69757d" />

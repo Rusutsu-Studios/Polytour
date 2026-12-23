@@ -14,10 +14,15 @@ import {
 } from "./board-display.js";
 import { cardName } from "./chance-display.js";
 import Icon from "./Icon.js";
+import PlayerAvatar from "./PlayerAvatar.js";
 import "./GameLog.css";
 
 /** An amount never breaks from its unit at the end of a line. */
 const money = (amount: number) => spaced(amount).replaceAll(" ", "\u00a0");
+
+const playerName = (state: PublicState, seat: PlayerState["seat"]) =>
+  state.players.find((player) => player.seat === seat)?.name ??
+  t("Un joueur", "A player");
 
 function eventText(event: GameEvent, state: PublicState): ReactNode | null {
   const name = (seat: PlayerState["seat"]) => (
@@ -26,8 +31,7 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
       data-seat={seat}
       style={{ color: PLAYER_COLORS[seat] }}
     >
-      {state.players.find((player) => player.seat === seat)?.name ??
-        t("Un joueur", "A player")}
+      {playerName(state, seat)}
     </strong>
   );
   /** Card effects name the hit city's owner, so everyone sees who was affected. */
@@ -268,7 +272,44 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
   }
 }
 
-/** The last forty things that happened, newest first. */
+interface JournalTurn {
+  key: number;
+  /** Whose turn it was; unknown for what came before the first turn read. */
+  seat: PlayerState["seat"] | null;
+  entries: { key: number; content: ReactNode }[];
+}
+
+/** The last forty things that happened, newest first, turn by turn. */
+export function journalTurns(
+  history: readonly GameEvent[],
+  state: PublicState,
+): JournalTurn[] {
+  const turns: JournalTurn[] = [];
+  let turn: JournalTurn = { key: -1, seat: null, entries: [] };
+  for (const [key, event] of history.entries()) {
+    const seat =
+      event.type === "TurnAdvanced"
+        ? event.activeSeat
+        : event.type === "DiceRolled" && event.seat !== turn.seat
+          ? event.seat
+          : null;
+    if (seat !== null) turn = { key, seat, entries: [] };
+    const content = eventText(event, state);
+    if (content === null) continue;
+    if (turn.entries.length === 0) turns.push(turn);
+    turn.entries.push({ key, content });
+  }
+  let left = 40;
+  const newest: JournalTurn[] = [];
+  for (const past of turns.reverse()) {
+    if (left <= 0) break;
+    const entries = past.entries.slice(-left).reverse();
+    left -= entries.length;
+    newest.push({ ...past, entries });
+  }
+  return newest;
+}
+
 export default function GameLog({
   history,
   state,
@@ -278,36 +319,39 @@ export default function GameLog({
   state: PublicState;
   ownPlayer: PlayerState | undefined;
 }) {
-  const entries = history
-    .map((event, index) => ({
-      content: eventText(event, state),
-      roll: event.type === "DiceRolled",
-      key: index,
-    }))
-    .filter((item) => item.content !== null)
-    .slice(-40)
-    .reverse();
+  const turns = journalTurns(history, state);
   return (
     <div className="journal">
-      <p className="held-cards-note">
-        {ownPlayer?.heldCards.length
-          ? t(
-              `Vos cartes : ${ownPlayer.heldCards.map(cardName).join(" · ")}`,
-              `Your cards: ${ownPlayer.heldCards.map(cardName).join(" · ")}`,
-            )
-          : t(
-              "Toutes les actions récentes de la partie.",
-              "Recent game actions.",
-            )}
-      </p>
-      <ol>
-        {entries.map((item) => (
-          <li key={item.key} data-roll={item.roll}>
-            {item.content}
-          </li>
-        ))}
-      </ol>
-      {entries.length === 0 && (
+      {ownPlayer && ownPlayer.heldCards.length > 0 && (
+        <p className="held-cards-note">
+          {t(
+            `Vos cartes : ${ownPlayer.heldCards.map(cardName).join(" · ")}`,
+            `Your cards: ${ownPlayer.heldCards.map(cardName).join(" · ")}`,
+          )}
+        </p>
+      )}
+      {turns.map((turn) => (
+        <section
+          key={turn.key}
+          className="journal-turn"
+          aria-label={
+            turn.seat === null
+              ? undefined
+              : t(
+                  `Tour : ${playerName(state, turn.seat)}`,
+                  `${playerName(state, turn.seat)}'s turn`,
+                )
+          }
+        >
+          {turn.seat !== null && <PlayerAvatar seat={turn.seat} />}
+          <ol>
+            {turn.entries.map((entry) => (
+              <li key={entry.key}>{entry.content}</li>
+            ))}
+          </ol>
+        </section>
+      ))}
+      {turns.length === 0 && (
         <p>{t("Lancez les dés pour commencer.", "Roll the dice to start.")}</p>
       )}
     </div>

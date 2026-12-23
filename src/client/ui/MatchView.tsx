@@ -1,5 +1,12 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { PublicState } from "../../shared/engine/index.js";
 import { legalActions } from "../../shared/engine/index.js";
 import type {
@@ -34,9 +41,11 @@ import {
   WaitingNotice,
   WaitingRoom,
 } from "./RoomPeople.js";
+import type { StartPhase } from "./StartOrderMoment.js";
 import type { SheetDock } from "./sheet-dock.js";
+import ToolDrawer from "./ToolDrawer.js";
 import ToolRail, { type GameTool } from "./ToolRail.js";
-import { useBoardAside } from "./use-board-aside.js";
+import { useHeldDock } from "./use-held-dock.js";
 import { useSeatAccent } from "./use-seat-accent.js";
 import "./MatchView.css";
 
@@ -61,6 +70,7 @@ export default function MatchView({
   onHelp,
   debug,
   cloudflarePing,
+  startPhase,
 }: {
   game: PublicState;
   credentials: RoomCredentials;
@@ -79,6 +89,8 @@ export default function MatchView({
   onHelp: () => void;
   debug: boolean;
   cloudflarePing: PingState;
+  /** Who starts is still being drawn, or shown over the board. */
+  startPhase: StartPhase;
 }) {
   const {
     boardZoom: zoom,
@@ -103,7 +115,6 @@ export default function MatchView({
   } | null>(null);
   const [decisionDock, setDecisionDock] = useState<SheetDock | null>(null);
   const overlayTrigger = useRef<HTMLButtonElement | null>(null);
-  const toolRef = useRef<HTMLElement | null>(null);
   const authoritative = serverState ?? game;
   // This screen plays its own seat and any local players sharing it. Whoever
   // of them decides now is the seat it acts for; someone waiting acts for none.
@@ -186,9 +197,17 @@ export default function MatchView({
   const controlSeat = mySeats.includes(authoritativeSeat)
     ? authoritativeSeat
     : own;
-  // On a shared screen the interface wears the colour of whoever plays now.
-  useSeatAccent(controlSeat);
   const sharedScreen = mySeats.length > 1;
+  // On a shared screen the interface wears the colour of whoever plays on the
+  // board, never of the player the server is already waiting for.
+  const shownSeat = game.pending?.seat ?? game.activeSeat;
+  useSeatAccent(
+    sharedScreen && startPhase === "drawing"
+      ? null
+      : mySeats.includes(shownSeat)
+        ? shownSeat
+        : own,
+  );
   const leader = own !== null && own === room.lobby?.hostSeat;
   const leaderName = room.lobby?.seats.find(
     (entry) => entry.seat === room.lobby?.hostSeat,
@@ -234,20 +253,51 @@ export default function MatchView({
     game.players.find((player) => player.seat === game.activeSeat)?.position ??
     0;
   const inspectorSide = useSheetSide(inspected, String(inspectorOpen));
+  const decisionState = serverState ?? game;
   // The board makes room for the largest sheet: a decision about a place, the
   // space being read, a tool beside the rail, then a sheet in the corner.
   const decisionCovers = decisionDock !== null && !decisionDock.compact;
-  const boardAside = useBoardAside(
-    decisionCovers
-      ? decisionDock
-      : inspectorOpen
-        ? { side: inspectorSide, compact: false }
-        : tool
-          ? { side: "left", compact: false }
-          : decisionDock,
+  const reading = !decisionCovers && (inspectorOpen || tool !== null);
+  const dockSide = decisionCovers
+    ? decisionDock.side
+    : inspectorOpen
+      ? inspectorSide
+      : tool
+        ? "left"
+        : decisionDock?.side;
+  const dockCompact = !decisionCovers && !reading;
+  const { pending } = decisionState;
+  const decidingPosition = game.players.find(
+    (player) => player.seat === pending?.seat,
+  )?.position;
+  // A close view of the board still shows the space the open sheet is about.
+  const focus = decisionCovers
+    ? pending && "tile" in pending
+      ? (pending.tile ?? null)
+      : (decidingPosition ?? null)
+    : inspectorOpen
+      ? inspected
+      : null;
+  const wantedDock = useMemo(
+    () => (dockSide ? { side: dockSide, compact: dockCompact, focus } : null),
+    [dockSide, dockCompact, focus],
+  );
+  const dock = useHeldDock(
+    wantedDock,
+    {
+      moving: busy || room.pending,
+      covered: pauseOpen || pausedAt !== null,
+      playsHere:
+        decisionState.status === "active" &&
+        mySeats.includes(pending?.seat ?? decisionState.activeSeat),
+      setAside:
+        pending !== null &&
+        pending.kind !== "roll" &&
+        mySeats.includes(pending.seat),
+    },
+    reading,
   );
   // Travel, festival and card choices are answered by clicking the board.
-  const decisionState = serverState ?? game;
   const picking =
     pausedAt === null &&
     !busy &&
@@ -355,13 +405,10 @@ export default function MatchView({
       setTool(null);
     }
   }, [salePending, picking]);
-  useEffect(() => {
-    if (!tool) return;
-    const frame = requestAnimationFrame(() => {
-      toolRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [tool]);
+  // A place being read gives way to the place being decided.
+  useLayoutEffect(() => {
+    if (decisionCovers) setInspectorOpen(false);
+  }, [decisionCovers]);
   useEffect(() => {
     const closeOverlays = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -377,7 +424,7 @@ export default function MatchView({
   }, []);
   return (
     <>
-      <div className="board-stage" style={boardAside}>
+      <div className="board-stage">
         <SceneBoundary
           onError={() => setBoardZoomAvailable(false)}
           fallback={
@@ -408,6 +455,7 @@ export default function MatchView({
               interactiveZoom
               onWebGlAvailableChange={setBoardZoomAvailable}
               graphics={graphics}
+              dock={dock}
               saleSeat={salePending ? salePending.seat : undefined}
               saleBlocked={saleBlocked}
             />
@@ -415,7 +463,7 @@ export default function MatchView({
         </SceneBoundary>
       </div>
 
-      <CardMoment obscured={pauseOpen} ownSeat={sharedScreen ? null : own} />
+      <CardMoment obscured={pauseOpen} seats={mySeats} />
 
       <header className="match-topbar">
         <div className="match-time">
@@ -476,6 +524,7 @@ export default function MatchView({
         own={own}
         mySeats={mySeats}
         pausedAt={pausedAt}
+        startHidden={startPhase !== null}
       />
 
       <ToolRail
@@ -508,6 +557,7 @@ export default function MatchView({
               leader={leader}
               leaderName={leaderName}
               disabled={room.connection !== "online"}
+              pending={room.pending}
               onLobby={room.returnToLobby}
               onLeave={onLeave}
               onJournal={(button) => showTool("journal", button)}
@@ -518,6 +568,7 @@ export default function MatchView({
           <motion.div
             key="decision"
             className="contextual-action"
+            data-beside={reading ? dockSide : undefined}
             initial={false}
             animate={{ opacity: 1 }}
           >
@@ -548,12 +599,14 @@ export default function MatchView({
                 )
               }
               blocked={saleBlocked}
+              offline={room.connection !== "online"}
               randomness={room.randomness}
               obscured={pauseOpen || pausedAt !== null}
               selected={saleSelected}
               picked={picked}
               onPick={choosePick}
-              drawerOpen={tool !== null}
+              dockedSide={dock?.side ?? null}
+              startHidden={startPhase !== null}
               onDock={setDecisionDock}
             />
           </motion.div>
@@ -569,130 +622,108 @@ export default function MatchView({
           onClose={closeTools}
         />
       )}
-      <AnimatePresence>
-        {tool && (
-          <motion.section
-            id="game-tool-panel"
-            ref={toolRef}
-            key={tool}
-            className={`tool-drawer sheet surface tool-drawer--${tool}`}
-            data-covered={decisionCovers}
-            aria-labelledby="tool-title"
-            initial={reducedMotion ? false : { opacity: 0, x: -12 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.22, ease: "easeOut" }}
-          >
-            <div className="sheet-header">
-              <h2 id="tool-title">{toolsTitle}</h2>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={t("Fermer les outils", "Close tools")}
-                onClick={closeTools}
-              >
-                <Icon name="close" size={20} />
-              </button>
-            </div>
-            <div className="sheet-body">
-              {tool === "journal" && (
-                <GameLog history={history} state={game} ownPlayer={ownPlayer} />
+      {tool && (
+        <ToolDrawer
+          tool={tool}
+          title={toolsTitle}
+          covered={decisionCovers}
+          onClose={closeTools}
+        >
+          {tool === "journal" && (
+            <GameLog history={history} state={game} ownPlayer={ownPlayer} />
+          )}
+          {tool === "proof" && (
+            <RandomnessPanel
+              value={room.randomness}
+              mode={config.randomnessMode}
+              onHelp={() => {
+                closeTools();
+                onHelp();
+              }}
+            />
+          )}
+          {tool === "room" && (
+            <div className="room-tool">
+              <span className="field-label">
+                {t("Code de votre salle", "Room code")}
+              </span>
+              <div className="room-tool-code">
+                <strong>
+                  {streamer
+                    ? t("Code masqué", "Code hidden")
+                    : credentials.roomCode}
+                </strong>
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={() => void copyRoom()}
+                >
+                  <Icon name={copied ? "check" : "copy"} size={16} />
+                  {copied
+                    ? t("Invitation copiée", "Invite copied")
+                    : t("Copier l’invitation", "Copy invite")}
+                </button>
+              </div>
+              <WaitingRoom
+                lobby={room.lobby}
+                // The match knows the real bots: a seat a bot only covers
+                // for an absent person stays theirs.
+                bots={
+                  authoritative.status === "active"
+                    ? authoritative.players.filter(
+                        (player) =>
+                          player.control === "bot" && !player.bankrupt,
+                      )
+                    : []
+                }
+                leader={leader}
+                disabled={room.connection !== "online"}
+                pending={room.pending}
+                onAdmit={room.admit}
+                onDeny={room.deny}
+                onReplaceBot={room.replaceBot}
+              />
+              {leader ? (
+                <div className="leader-tools">
+                  <h3>{t("Vous menez la salle", "You lead this room")}</h3>
+                  <RoomLock
+                    locked={room.lobby?.locked ?? false}
+                    pending={room.pending}
+                    disabled={room.connection !== "online"}
+                    onChange={room.lock}
+                  />
+                  <ReturnToLobby
+                    finished={game.status === "finished"}
+                    disabled={room.connection !== "online"}
+                    pending={room.pending}
+                    onConfirm={() => {
+                      closeTools();
+                      room.returnToLobby();
+                    }}
+                  />
+                </div>
+              ) : (
+                <p className="leader-note">
+                  <Icon name="crown" size={14} />
+                  {t(
+                    `Chef de salle : ${leaderName ?? "-"}`,
+                    `Room leader: ${leaderName ?? "-"}`,
+                  )}
+                </p>
               )}
-              {tool === "proof" && (
-                <RandomnessPanel
-                  value={room.randomness}
-                  mode={config.randomnessMode}
-                  onHelp={() => {
-                    closeTools();
-                    onHelp();
-                  }}
+              {room.lobby && (
+                <RoomLeaderPicker
+                  lobby={room.lobby}
+                  leader={leader}
+                  disabled={room.leaving || room.connection !== "online"}
+                  pending={room.pending}
+                  onTransferHost={room.transferHost}
                 />
               )}
-              {tool === "room" && (
-                <div className="room-tool">
-                  <span className="field-label">
-                    {t("Code de votre salle", "Room code")}
-                  </span>
-                  <div className="room-tool-code">
-                    <strong>
-                      {streamer
-                        ? t("Code masqué", "Code hidden")
-                        : credentials.roomCode}
-                    </strong>
-                    <button
-                      type="button"
-                      className="button secondary"
-                      onClick={() => void copyRoom()}
-                    >
-                      <Icon name={copied ? "check" : "copy"} size={16} />
-                      {copied
-                        ? t("Invitation copiée", "Invite copied")
-                        : t("Copier l’invitation", "Copy invite")}
-                    </button>
-                  </div>
-                  <WaitingRoom
-                    lobby={room.lobby}
-                    // The match knows the real bots: a seat a bot only covers
-                    // for an absent person stays theirs.
-                    bots={
-                      authoritative.status === "active"
-                        ? authoritative.players.filter(
-                            (player) =>
-                              player.control === "bot" && !player.bankrupt,
-                          )
-                        : []
-                    }
-                    leader={leader}
-                    disabled={room.connection !== "online"}
-                    onAdmit={room.admit}
-                    onDeny={room.deny}
-                    onReplaceBot={room.replaceBot}
-                  />
-                  {leader ? (
-                    <div className="leader-tools">
-                      <h3>{t("Vous menez la salle", "You lead this room")}</h3>
-                      <RoomLock
-                        locked={room.lobby?.locked ?? false}
-                        pending={room.pending}
-                        disabled={room.connection !== "online"}
-                        onChange={room.lock}
-                      />
-                      <ReturnToLobby
-                        finished={game.status === "finished"}
-                        disabled={room.connection !== "online"}
-                        onConfirm={() => {
-                          closeTools();
-                          room.returnToLobby();
-                        }}
-                      />
-                    </div>
-                  ) : (
-                    <p className="leader-note">
-                      <Icon name="crown" size={14} />
-                      {t(
-                        `Chef de salle : ${leaderName ?? "-"}`,
-                        `Room leader: ${leaderName ?? "-"}`,
-                      )}
-                    </p>
-                  )}
-                  {room.lobby && (
-                    <RoomLeaderPicker
-                      lobby={room.lobby}
-                      leader={leader}
-                      disabled={
-                        room.pending ||
-                        room.leaving ||
-                        room.connection !== "online"
-                      }
-                      onTransferHost={room.transferHost}
-                    />
-                  )}
-                </div>
-              )}
             </div>
-          </motion.section>
-        )}
-      </AnimatePresence>
+          )}
+        </ToolDrawer>
+      )}
 
       {debug && (
         <NetworkStatus

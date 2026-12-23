@@ -46,8 +46,7 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   orientation and pan back to the default view over 0.55 seconds. Reduced
   motion resets immediately, and a new gesture interrupts the reset.
   The Director never writes this preference or the user's board transform.
-  Framing, sale quotes and the floating Roll anchor share the same local transform
-  and projection. View changes never cancel an event animation, advance the
+  Framing and sale quotes share the same local transform and projection. View changes never cancel an event animation, advance the
   event queue, change a shared rule or send a server intent.
 - **Lighting:** one warm key light with soft shadows (or baked + `ContactShadows`),
   cool fill, environment map for subtle reflections on coins and landmarks.
@@ -222,8 +221,11 @@ state recovery snap straight to the result.
 
 Purchase, development and buyout sheets use original isometric pictures and one
 line per building level, without explanatory sentences: the title, city, price, rent
-and remaining cash say it. They dock opposite the space they are about, and the board
-slides aside so that space and the pawn stay visible. A level this
+and remaining cash say it. They dock opposite the space they are about, and the camera
+frames the board in the rest of the window so that space and the pawn stay visible, also
+when the player has zoomed in. GSAP moves that frame (`scene/use-board-frame.ts`); it holds
+between linked decisions and while dice, pawns or money move, and reduced motion cuts to
+it. A level this
 player cannot take yet (the staged hotel, or one they cannot afford) stays
 visible, greyed out with a padlock, and its reason is written under it or opens in a
 small hint on hover or keyboard focus. Unavailable actions use the same hint for cash,
@@ -236,7 +238,7 @@ keeps the decision title and live countdown and restores the selected option.
 Inspecting a space opens the same sheet beside the board. It shows the
 owner, the rent due there now, and the buyout price or purchase price. A table
 gives the cost and rent of every building level, with the current one marked. A
-city's festival or full-country bonus adds its own column. Resorts list their
+city's festival or complete country bonus adds its own column. Resorts list their
 rent by how many resorts the owner holds. Every figure comes from the shared
 engine (`propertyRentAt`, `rentBoost`, `buyoutPrice`), never from UI arithmetic.
 The card describes only the clicked space;
@@ -244,8 +246,11 @@ close it and select another space on the board to inspect that space.
 Escape, the close button or a click outside closes it.
 
 The Director now has a separate DOM presenter alongside its scene animator.
-A drawn card is a moment: a large isometric scene with the pawn of the player who
-drew it, its title and one short line; How to play holds the detailed rules. Card effects land on the board: Earthquake
+A drawn card is a moment: an isometric scene with the pawn of the player who
+drew it, its title and one short line; How to play holds the detailed rules. A card, tax or
+refusal that concerns a player of this screen takes the stage. The same event for somebody
+else is a small non-modal note at the bottom right, written about that player, and the board
+stays usable. Both hold for the same reserved time and fade inside it. Card effects land on the board: Earthquake
 (`PropertyDowngraded`, 2 s) shakes the hit city, sinks it into dust under a red
 ring and raises what still stands; Power Cut flashes a dark ring and leaves the
 lot darkened while the power is off; Land Swap rings each city in its new
@@ -262,7 +267,7 @@ A `PurchaseUnaffordable` event opens a four-second illustrated notice for every
 observer: the city with its buildings, the price on a sign, the buyer's pawn and, for a
 buyout, the owner's, above one sentence naming the player ("you" on their own screen),
 the city, its price and their cash. All three share one card
-(`ui/MomentCard.tsx`): the reading time runs along the foot of the picture.
+(`ui/MomentCard.tsx`), on the stage or as a note: the reading time runs along the foot of the picture.
 Reduced motion keeps a static card and its instructions, without that line. The
 drawings are documented in [CARD_ART.md](CARD_ART.md).
 

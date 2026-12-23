@@ -590,9 +590,9 @@ test("win conditions follow the settings draft and saved rules in both languages
   await expect(wins).toContainText("10000-round limit");
   await dialog.getByLabel("Win with a full side", { exact: true }).uncheck();
   await expect(wins).not.toContainText("one side of the board");
-  await expect(wins).toContainText("three complete country sets");
+  await expect(wins).toContainText("three complete countries");
   await dialog
-    .getByLabel("Win with three complete sets", { exact: true })
+    .getByLabel("Win with three complete countries", { exact: true })
     .uncheck();
   await expect(wins.getByRole("listitem")).toHaveCount(4);
   await dialog.getByRole("radio", { name: "20 min", exact: true }).check();
@@ -1922,8 +1922,12 @@ test("illustrated cards play in order and cancel safely on recovery and reconnec
   // Cross the skipped card's old deadline while the new card is still reading.
   await page.clock.runFor(2000);
   await expect(page.locator("#chance-title")).toHaveText("Ange gardien");
+  // An opponent's card is told about them, never as an order to the viewer.
+  const drawer = await page
+    .locator('.player-card[data-seat="1"] .player-name-row > strong')
+    .innerText();
   await expect(page.locator(".chance-impact")).toHaveText(
-    "Gardez-la : un loyer offert.",
+    `${drawer} la garde : un loyer offert.`,
   );
   await page.keyboard.press("Escape");
   await expect(page.locator(".chance-dialog")).toHaveCount(0);

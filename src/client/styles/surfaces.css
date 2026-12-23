@@ -5,6 +5,16 @@
   background: var(--water) url("./water.svg") center / cover no-repeat;
 }
 
+/* A surface that has closed fades away on its own, out of everyone's reach. */
+[data-leaving] {
+  pointer-events: none;
+}
+.leaving-scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+}
+
 .surface {
   border: 1px solid var(--line);
   border-radius: var(--r-panel);

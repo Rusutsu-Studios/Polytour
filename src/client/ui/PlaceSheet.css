@@ -32,7 +32,7 @@
 
 /* The picture gives way first when the window is short. */
 .place-image {
-  flex: 0 1000 clamp(120px, 27svh / var(--ui-zoom), 248px);
+  flex: 0 1000 clamp(120px, 29svh / var(--ui-zoom), 280px);
   min-height: 76px;
   overflow: hidden;
   background: var(--surface-2);
@@ -64,7 +64,7 @@
   font-variant-numeric: tabular-nums;
 }
 .decision-timer[data-urgent="true"] {
-  color: var(--loss);
+  color: var(--warn);
 }
 .place-controls .decision-timer {
   display: grid;
@@ -135,7 +135,6 @@
   margin-bottom: 14px;
 }
 .decision-preview-name {
-  margin-bottom: 8px;
   font-weight: 650;
 }
 
@@ -163,7 +162,7 @@
   white-space: nowrap;
 }
 .place-figures [data-tone="loss"] dd {
-  color: var(--loss);
+  color: var(--warn);
 }
 .place-figures [data-tone="gain"] dd,
 .place-figures dd.place-figure-note {
@@ -200,7 +199,7 @@
 }
 .place-effects [data-source="power-cut"],
 .place-effects [data-source="power-cut"] > svg {
-  color: var(--loss);
+  color: var(--warn);
 }
 
 /* Radio rows. Columns are shared, so prices and rents line up. */
@@ -307,11 +306,37 @@
   font-weight: 500;
 }
 .place-row[data-short="true"] > .place-row-price {
-  color: var(--loss);
+  color: var(--warn);
 }
 
+/* What the choice changes, between the answers and the button. */
+.place-sheet > .decision-ledger {
+  flex: none;
+  padding: 11px 20px 0;
+  border-top: 1px solid var(--line);
+}
+/* A label on two lines keeps the amounts on one. */
+.place-sheet > .decision-ledger > div {
+  align-self: end;
+}
+.place-sheet > .decision-ledger dd {
+  font-size: var(--title-sm);
+}
+.place-sheet > .decision-ledger[data-count="1"] {
+  grid-template-columns: 1fr;
+}
+.decision-confirmation {
+  border-top: 0;
+}
 .decision-confirmation .primary {
   flex: 1;
+}
+@media (forced-colors: active) {
+  .place-row[aria-pressed="true"] > .place-row-mark {
+    border-color: Highlight;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
 }
 
 @media (max-height: 780px) and (min-width: 901px) {

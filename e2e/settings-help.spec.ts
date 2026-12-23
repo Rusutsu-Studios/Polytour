@@ -239,3 +239,48 @@ test("help stays under the pointer after its page scrolled, and leaves with its 
   await page.mouse.wheel(0, -2000);
   await expect(popup).not.toBeVisible();
 });
+
+test("the help of a choice returns after a click, and Escape first closes the panel", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Votre nom de joueur").fill("Choice help");
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await expect(page.locator(".lobby-seat.bot")).toHaveCount(3);
+  await page.locator(".settings-trigger").click();
+  const dialog = page.locator(".pause-dialog");
+  const levels = dialog.getByRole("group", {
+    name: "Niveau des bots",
+    exact: true,
+  });
+  const popup = page.locator("#disabled-action-hint");
+  const hard = levels.getByRole("radio", { name: "Difficile", exact: true });
+  await hard.locator("..").click();
+  await expect(hard).toBeChecked();
+  await expect(popup).not.toBeVisible();
+  // The pointer never left the pill: moving on it asks for the help again.
+  const box = await hard.locator("..").boundingBox();
+  if (!box) throw new Error("Expected the level");
+  await page.mouse.move(box.x + box.width / 2 + 6, box.y + box.height / 2);
+  await expect(popup).toBeVisible();
+  await expect(popup.locator("strong")).toHaveText("Difficile");
+  await page.keyboard.press("Escape");
+  await expect(popup).not.toBeVisible();
+  await expect(dialog).toBeVisible();
+  // With the arrows the choice is made at once; Escape then closes the panel.
+  await page.mouse.move(2, 2);
+  await hard.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(
+    levels.getByRole("radio", { name: "Moyen", exact: true }),
+  ).toBeChecked();
+  await expect(popup).not.toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  // A plain button only acts: its help gives way to what it did.
+  const sound = page.getByRole("button", { name: "Couper le son" });
+  await sound.hover();
+  await expect(popup).toBeVisible();
+  await sound.click();
+  await expect(popup).not.toBeVisible();
+});

@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { useRef } from "react";
 import type { Action } from "../../shared/engine/index.js";
 import {
   actionCost,
@@ -10,7 +10,6 @@ import {
   type Seat,
   travelSalary,
 } from "../../shared/engine/index.js";
-import { useDirector } from "../director/director.js";
 import { translate as t, useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import { money, PLAYER_COLORS, tileName } from "./board-display.js";
@@ -29,8 +28,10 @@ import {
   Figures,
   PlacePicture,
   typeset,
+  WaitingLabel,
 } from "./PlaceSheet.js";
 import type { SheetSide } from "./sheet-dock.js";
+import { useSheetMotion } from "./sheet-motion.js";
 
 type Pending = Extract<
   NonNullable<PublicState["pending"]>,
@@ -54,6 +55,7 @@ export default function PickSheet({
   countdown,
   side,
   blocked,
+  offline,
   unavailableReason,
   onPick,
   act,
@@ -70,13 +72,15 @@ export default function PickSheet({
   countdown: number;
   side: SheetSide;
   blocked: boolean;
+  offline: boolean;
   unavailableReason: string;
   onPick: (tile: number) => void;
   act: (action: Action) => void;
 }) {
   // Subscribing re-renders the sheet when the language changes.
   useLocale();
-  const { reducedMotion } = useDirector();
+  const sheet = useRef<HTMLElement>(null);
+  useSheetMotion(sheet, "bottom");
   const cash = state.players.find((player) => player.seat === seat)?.cash ?? 0;
   const owner = picked ? getProperty(state, picked.tile)?.owner : undefined;
   // A card keeps its rule in sight; elsewhere the figures take its place.
@@ -94,13 +98,11 @@ export default function PickSheet({
           type="button"
           className="button primary decision-confirm"
           disabled={blocked}
+          disabledReason={offline ? unavailableReason : undefined}
           onClick={() => act(picked)}
         >
           {blocked ? (
-            <>
-              <span className="spinner" aria-hidden="true" />
-              {t("Veuillez patienter…", "Please wait…")}
-            </>
+            <WaitingLabel offline={offline} />
           ) : (
             pickConfirmLabel(picked, state)
           )}
@@ -132,7 +134,8 @@ export default function PickSheet({
     </>
   );
   return (
-    <motion.section
+    <section
+      ref={sheet}
       className="corner-sheet surface decision-panel decision-pick"
       data-kind={pending.kind}
       data-side={side}
@@ -142,9 +145,6 @@ export default function PickSheet({
       aria-labelledby="decision-heading"
       aria-describedby="decision-description"
       aria-busy={blocked}
-      initial={reducedMotion ? false : { opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: reducedMotion ? 0 : 0.24, ease: "easeOut" }}
     >
       <header className="corner-header">
         {card && <CardArt card={card} className="corner-card" />}
@@ -217,7 +217,7 @@ export default function PickSheet({
         )}
       </div>
       <footer className="corner-footer">{buttons}</footer>
-    </motion.section>
+    </section>
   );
 }
 

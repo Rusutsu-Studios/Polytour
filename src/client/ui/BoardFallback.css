@@ -73,6 +73,9 @@
   outline: 3px solid var(--gain);
   outline-offset: -1px;
 }
+.flat-board button[data-sale="true"] b {
+  color: var(--gain);
+}
 .flat-board button[aria-pressed="true"] {
   outline-color: var(--ink);
   background: var(--gain-tint);

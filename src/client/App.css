@@ -42,7 +42,8 @@
   position: relative;
   width: 100vw;
   height: 100svh;
-  overflow: hidden;
+  /* Never scrolled, even to reach a control still sliding in. */
+  overflow: clip;
   isolation: isolate;
 }
 .scene-loading {
@@ -66,9 +67,9 @@
   gap: 16px;
   max-width: min(520px, calc(100vw - 32px));
   padding: 10px 10px 10px 18px;
-  border: 1px solid color-mix(in srgb, var(--loss) 35%, #fff);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, #fff);
   border-radius: var(--r-panel);
-  color: #8f1d17;
+  color: var(--danger-ink);
   background: var(--surface);
   box-shadow: var(--shadow-lift);
   font-weight: 500;

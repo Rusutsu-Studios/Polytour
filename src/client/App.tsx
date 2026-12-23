@@ -25,7 +25,7 @@ import MatchView from "./ui/MatchView.js";
 import PauseMenu, { type SettingsTab } from "./ui/PauseMenu.js";
 import { deviceSeats } from "./ui/RoomPeople.js";
 import { SiteFooter, SiteHeader } from "./ui/SiteChrome.js";
-import StartOrderMoment from "./ui/StartOrderMoment.js";
+import StartOrderMoment, { type StartPhase } from "./ui/StartOrderMoment.js";
 import { useSeatAccent } from "./ui/use-seat-accent.js";
 import "./App.css";
 
@@ -57,6 +57,7 @@ function App() {
     }
   });
   const [joinCode, setJoinCode] = useState("");
+  const [startPhase, setStartPhase] = useState<StartPhase>(null);
   const [streamer, setStreamer] = useState(() => {
     try {
       return localStorage.getItem("polytour.streamer") === "true";
@@ -119,7 +120,8 @@ function App() {
   }, [serverConfigKey]);
   const settingsDirty =
     serverConfigKey !== null && JSON.stringify(config) !== serverConfigKey;
-  // Rules closed while offline cannot be sent yet; they follow the reconnection.
+  // Rules closed while offline, or before the last command is answered, cannot
+  // be sent yet: they follow as soon as the room listens again.
   const rulesWaiting = useRef(false);
   // Play opens a lobby with three bots; a code joins a friend's room instead.
   async function enter(join = false) {
@@ -242,7 +244,12 @@ function App() {
   useSeatAccent(isGame ? undefined : credentials ? you : null);
   useEffect(() => {
     if (serverConfigKey === null) rulesWaiting.current = false;
-    if (!rulesWaiting.current || roomOffline || homeSettingsTab !== null)
+    if (
+      !rulesWaiting.current ||
+      roomOffline ||
+      room.pending ||
+      homeSettingsTab !== null
+    )
       return;
     rulesWaiting.current = false;
     if (leader && settingsDirty) room.settings(config);
@@ -261,7 +268,7 @@ function App() {
       data-view={isGame ? "match" : credentials ? "lobby" : "home"}
       data-reduced-motion={reducedMotion}
     >
-      <StartOrderMoment />
+      <StartOrderMoment onPhase={setStartPhase} />
       {!isGame && (
         <SiteHeader
           streamer={
@@ -326,6 +333,7 @@ function App() {
           onHelp={() => setHelpOpen(true)}
           debug={debug}
           cloudflarePing={cloudflarePing}
+          startPhase={startPhase}
         />
       )}
       {credentials && !game && (
@@ -381,7 +389,8 @@ function App() {
           onResume={() => {}}
           error={null}
           onClose={() => {
-            rulesWaiting.current = leader && roomOffline && settingsDirty;
+            rulesWaiting.current =
+              leader && (roomOffline || room.pending) && settingsDirty;
             setHomeSettingsTab(null);
           }}
           onLeave={() => {}}

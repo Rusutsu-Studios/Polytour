@@ -4,7 +4,9 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
 } from "react";
@@ -45,16 +47,21 @@ import {
   tileName,
   tilePrice,
 } from "../ui/board-display.js";
+import { type BoardDock, dockInsets } from "../ui/sheet-dock.js";
 import "./BoardScene.css";
 import { useAmbientMotion } from "./ambient.js";
 import {
+  type BoardInsets,
   type BoardOrientation,
   type BoardPan,
   boardScreenHit,
   boardViewRotation,
+  CENTERED_BOARD,
   DEFAULT_BOARD_ORIENTATION,
   frameBoard,
   initializeBoardCamera,
+  matchInsets,
+  panToSpace,
 } from "./board-framing.js";
 import {
   BOARD_BOTTOM,
@@ -109,6 +116,11 @@ import {
   pawnGeometry,
   strapGeometry,
 } from "./models.js";
+import {
+  type BoardFrame,
+  type BoardFrameSource,
+  useBoardFrame,
+} from "./use-board-frame.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -136,11 +148,13 @@ type BoardProps = {
   onWebGlAvailableChange?: (available: boolean) => void;
   pan?: BoardPan;
   graphics?: ClientSettings["graphics"];
-  /** Where the roll button sits on screen, in canvas pixels. */
-  onRollAnchor?: (point: { x: number; y: number }) => void;
+  /** The sheet the board steps aside for, and the space it is about. */
+  dock?: BoardDock | null;
   saleSeat?: Seat;
   saleBlocked?: boolean;
 };
+/** What the renderer and the price tags on the lots need to agree on. */
+type FramedProps = BoardProps & { frame: BoardFrameSource };
 
 function saleTargets(state: PublicState | null, seat?: Seat): number[] {
   if (seat === undefined || state?.pending?.kind !== "sell") return [];
@@ -174,8 +188,6 @@ const DIE_REST: readonly [number, number, number][] = [
   [-0.56, DIE_REST_Y, 0.56],
   [0.56, DIE_REST_Y, -0.56],
 ];
-// The roll button lies on the lawn between the resting dice and Start.
-const ROLL_SPOT: readonly [number, number, number] = [1.05, LAWN_TOP, 1.05];
 const DICE_DEFAULT_COLOR = "#d9473a";
 // The dice take the roller's color, brighter than the pawn so pips stay crisp.
 const DICE_COLORS = ["#e0533b", "#3a87e2", "#9564d3", "#2f9b5f"] as const;
@@ -1357,8 +1369,16 @@ function interfaceZoom() {
   return Number.isFinite(value) && value > 0 ? value : 1;
 }
 
-function SceneContent(props: BoardProps) {
-  const { state, preview, zoom = 1, pan, onRollAnchor, onBoardHitTest } = props;
+/** The player's pan, moved by what the open sheet needs. */
+function framedPan(
+  { x, y }: BoardPan = CENTERED_BOARD,
+  frame: BoardFrame,
+): BoardPan {
+  return { x: x + frame.x, y: y + frame.y };
+}
+
+function SceneContent(props: FramedProps) {
+  const { state, preview, zoom = 1, pan, frame, onBoardHitTest } = props;
   const potato = props.graphics === "potato";
   const lowGraphics = (props.graphics ?? "high") !== "high";
   const rotation = props.rotation ?? DEFAULT_BOARD_ROTATION;
@@ -1426,27 +1446,23 @@ function SceneContent(props: BoardProps) {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: R3F resets the orthographic frustum on DPR changes; restore the board framing.
   useEffect(() => {
-    if (camera instanceof THREE.OrthographicCamera)
-      frameBoard(
-        camera,
-        size.width,
-        size.height,
-        Boolean(preview),
-        zoom,
-        pan,
-        interfaceZoom(),
-        rotation,
-      );
-    if (onRollAnchor) {
-      const spot = new THREE.Vector3(...ROLL_SPOT)
-        .applyQuaternion(rotation)
-        .project(camera);
-      onRollAnchor({
-        x: ((spot.x + 1) / 2) * size.width,
-        y: ((1 - spot.y) / 2) * size.height,
-      });
-    }
-    invalidate();
+    const place = () => {
+      if (camera instanceof THREE.OrthographicCamera)
+        frameBoard(
+          camera,
+          size.width,
+          size.height,
+          Boolean(preview),
+          zoom,
+          framedPan(pan, frame.current),
+          interfaceZoom(),
+          rotation,
+          frame.current,
+        );
+      invalidate();
+    };
+    place();
+    return frame.subscribe(place);
   }, [
     camera,
     size.width,
@@ -1457,7 +1473,7 @@ function SceneContent(props: BoardProps) {
     rotation,
     preview,
     invalidate,
-    onRollAnchor,
+    frame,
   ]);
 
   useEffect(() => {
@@ -2458,7 +2474,8 @@ function FrameMonitor() {
 }
 
 // Quotes live on the actual lots, so mouse and keyboard choose the same city.
-// The projection uses the scene's fixed camera and framing, including user zoom.
+// The projection uses the scene's fixed camera and framing, including the
+// player's zoom and the room made for a sheet.
 function SaleLabels({
   state,
   selected,
@@ -2468,26 +2485,34 @@ function SaleLabels({
   zoom = 1,
   pan,
   rotation = DEFAULT_BOARD_ROTATION,
+  frame,
   width,
   height,
-}: BoardProps & { width: number; height: number }) {
+}: FramedProps & { width: number; height: number }) {
   const { t } = useLocale();
   const targets = saleTargets(state, saleSeat);
-  const camera = useMemo(() => {
-    const value = initializeBoardCamera(new THREE.OrthographicCamera());
-    frameBoard(
-      value,
-      width,
-      height,
-      false,
-      zoom,
-      pan,
-      interfaceZoom(),
-      rotation,
-    );
-    return value;
-  }, [width, height, zoom, pan, rotation]);
-  if (!state || !targets.length || !width || !height) return null;
+  const camera = useMemo(
+    () => initializeBoardCamera(new THREE.OrthographicCamera()),
+    [],
+  );
+  const [, follow] = useReducer((step: number) => step + 1, 0);
+  const shown = Boolean(state && targets.length && width && height);
+  useLayoutEffect(
+    () => (shown ? frame.subscribe(follow) : undefined),
+    [frame, shown],
+  );
+  if (!state || !shown) return null;
+  frameBoard(
+    camera,
+    width,
+    height,
+    false,
+    zoom,
+    framedPan(pan, frame.current),
+    interfaceZoom(),
+    rotation,
+    frame.current,
+  );
   return (
     <fieldset
       className="sale-labels"
@@ -2554,20 +2579,46 @@ export default function BoardScene(props: BoardProps) {
   );
   const requestedZoom = clampBoardZoom(props.zoom ?? 1);
   const [zoom, setZoom] = useState(requestedZoom);
-  const framing = useMemo(
-    () =>
+  const preview = Boolean(props.preview);
+  const dockSide = props.dock?.side;
+  const dockCompact = props.dock?.compact ?? false;
+  const insets = useMemo(() => {
+    const { width, height } = size;
+    const ui = interfaceZoom();
+    return dockInsets(
+      { width, height, ui },
+      matchInsets(width, height, ui),
+      dockSide ? { side: dockSide, compact: dockCompact } : null,
+    );
+  }, [size, dockSide, dockCompact]);
+  const framing = useMemo(() => {
+    const camera = initializeBoardCamera(new THREE.OrthographicCamera());
+    const { width, height } = size;
+    const frameIn = (free?: BoardInsets, pan?: BoardPan) =>
       frameBoard(
-        initializeBoardCamera(new THREE.OrthographicCamera()),
-        size.width,
-        size.height,
-        Boolean(props.preview),
+        camera,
+        width,
+        height,
+        preview,
         zoom,
-        undefined,
+        pan,
         interfaceZoom(),
         rotation,
-      ),
-    [size.width, size.height, props.preview, zoom, rotation],
-  );
+        free,
+      );
+    const open = frameIn();
+    const beside = frameIn(insets);
+    return {
+      camera,
+      frameIn,
+      unitsPerPixel: beside.unitsPerPixel,
+      // A sheet never takes back a view the player has chosen without it.
+      limits: {
+        x: Math.max(open.limits.x, beside.limits.x),
+        y: Math.max(open.limits.y, beside.limits.y),
+      },
+    };
+  }, [size, preview, zoom, rotation, insets]);
   const pan = useBoardView({
     layer,
     enabled: Boolean(
@@ -2586,11 +2637,35 @@ export default function BoardScene(props: BoardProps) {
     onOrientation: setOrientation,
     canStartGesture,
   });
+  const focus = props.dock?.focus ?? null;
+  const shift = useMemo((): BoardPan => {
+    if (focus === null || !size.width || !size.height) return CENTERED_BOARD;
+    const { camera, frameIn } = framing;
+    const target = panToSpace(
+      camera,
+      size.width,
+      size.height,
+      frameIn(insets, pan),
+      focus,
+      rotation,
+      interfaceZoom(),
+    );
+    return { x: target.x - pan.x, y: target.y - pan.y };
+  }, [focus, size, framing, insets, pan, rotation]);
+  const frame = useBoardFrame(
+    { ...insets, ...shift },
+    {
+      layer,
+      instant: reducedMotion || preview,
+      size: `${size.width}x${size.height}`,
+    },
+  );
   const resolvedProps = {
     ...props,
     zoom,
     pan,
     rotation,
+    frame,
     onBoardHitTest: setHitTest,
     targets: choiceTargets(props),
   };

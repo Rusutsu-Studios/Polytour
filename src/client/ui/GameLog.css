@@ -1,23 +1,30 @@
-/* What happened, newest first: one line each, the player in their colour. A
-   roll starts a turn, so the line under it closes the group above. */
+/* What happened, newest first, turn by turn: the pawn of whoever was playing
+   stands in the margin, the facts of the turn beside it. */
+.journal-turn {
+  --avatar: 30px;
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+}
+.journal-turn + .journal-turn {
+  border-top: 1px solid var(--line);
+}
 .journal ol {
   display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
   margin: 0;
-  padding: 0;
+  /* The first line sits level with the middle of the pawn. */
+  padding: 4px 0 0;
   list-style: none;
 }
 .journal li {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
+  grid-template-columns: 18px minmax(0, 1fr);
   align-items: start;
-  gap: 12px;
-  padding: 6px 0;
+  gap: 9px;
   line-height: 1.4;
-}
-.journal li[data-roll="true"]:not(:last-child) {
-  margin-bottom: 7px;
-  padding-bottom: 13px;
-  border-bottom: 1px solid var(--line);
 }
 .journal li > svg {
   margin-top: 2px;
@@ -34,22 +41,21 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
-.held-cards-note {
-  padding-bottom: 8px;
-}
-/* Read while the game goes on: at most half the board, then it scrolls. */
-.tool-drawer.tool-drawer--journal {
-  max-height: calc(46svh / var(--ui-zoom));
+.journal > .held-cards-note {
+  padding: 4px 0 8px;
 }
 .tool-drawer--journal .sheet-body {
   display: flex;
   padding: 0;
   overflow: hidden;
 }
+/* The last line in sight fades out instead of being cut in half. The room
+   under the list keeps its very last line clear of the fade. */
 .tool-drawer--journal .journal {
   flex: 1;
   min-height: 0;
-  padding: 14px 20px 16px;
+  padding: 8px 20px 36px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  mask-image: linear-gradient(#000 calc(100% - 44px), transparent);
 }

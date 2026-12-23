@@ -40,7 +40,7 @@
 .moment-reading i {
   display: block;
   height: 100%;
-  background: var(--moment-player);
+  background: var(--accent);
   transform-origin: left;
 }
 .moment-card header {
@@ -85,6 +85,78 @@
 }
 .moment-card footer .button {
   min-width: 168px;
+}
+/* News about someone else: a note in the corner the board leaves free. It never
+   takes the floor, and slides in from the edge like the sheets. */
+.moment-dialog[data-staged="false"] {
+  position: fixed;
+  inset: auto var(--gutter) var(--gutter) auto;
+  z-index: var(--z-sheet);
+  width: 392px;
+  margin: 0;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.moment-dialog[data-staged="false"] .moment-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  min-height: 138px;
+}
+.moment-dialog[data-staged="false"] .moment-picture {
+  position: static;
+  grid-row: 1 / -1;
+  height: 100%;
+}
+.moment-dialog[data-staged="false"] .moment-picture > div:first-child {
+  /* The picture follows the height of the words beside it. */
+  height: 0;
+  min-height: 100%;
+}
+.moment-dialog[data-staged="false"] header {
+  --avatar: 28px;
+  align-items: center;
+  padding: 12px 44px 0 16px;
+  font-size: var(--text-sm);
+}
+.moment-dialog[data-staged="false"] header strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.moment-dialog[data-staged="false"] header .player-avatar {
+  align-self: center;
+  margin: 0 2px 0 0;
+  border-width: 2px;
+  box-shadow: none;
+}
+.moment-dialog[data-staged="false"] .moment-copy {
+  padding: 8px 16px 18px;
+}
+.moment-dialog[data-staged="false"] .moment-copy h2 {
+  font-size: var(--title-sm);
+}
+.moment-dialog[data-staged="false"] .moment-copy p {
+  margin-top: 4px;
+  font-size: var(--text);
+}
+.moment-dialog[data-staged="false"] footer {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 0;
+}
+.moment-dialog[data-staged="false"] footer .button {
+  min-width: 0;
+}
+/* A sheet already stands on the right. */
+@media (min-width: 901px) {
+  body:has(.place-sheet[open][data-side="right"])
+    .moment-dialog[data-staged="false"] {
+    right: auto;
+    left: 74px;
+  }
 }
 /* A very short window: the sentence and its button before the picture. */
 @media (max-height: 520px) {

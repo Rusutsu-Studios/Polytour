@@ -96,7 +96,7 @@
 }
 
 .pause-debug-bank dd[data-negative="true"] {
-  color: var(--loss);
+  color: var(--danger);
 }
 
 .pause-debug-bank .pause-debug-note {

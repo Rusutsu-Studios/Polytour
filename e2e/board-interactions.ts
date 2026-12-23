@@ -42,8 +42,9 @@ function projectBoardPoint(
       ".canvas-layer canvas",
     );
     const scene = canvas && _roots.get(canvas)?.store.getState();
-    const layer = canvas?.closest(".canvas-layer")?.getBoundingClientRect();
-    if (!canvas || !scene || !layer)
+    const mount = canvas?.closest<HTMLElement>(".canvas-layer");
+    const layer = mount?.getBoundingClientRect();
+    if (!canvas || !scene || !mount || !layer)
       throw new Error("Expected the mounted board");
     const { camera, size } = scene;
     const spot = camera.position
@@ -59,9 +60,7 @@ function projectBoardPoint(
     return {
       settled:
         // The board steps aside for a sheet, and back when it closes.
-        canvas
-          .getAnimations()
-          .every((animation) => animation.playState === "finished") &&
+        mount.dataset.boardMoving !== "true" &&
         Math.abs(size.width - layer.width) < 1 &&
         Math.abs(size.height - layer.height) < 1 &&
         // R3F first gives the camera a plain pixel frustum; then the board

@@ -106,8 +106,8 @@
   display: none;
 }
 .pause-leave:hover:not(:disabled) {
-  color: var(--loss);
-  background: var(--loss-tint);
+  color: var(--danger);
+  background: var(--danger-tint);
 }
 .pause-request {
   padding-bottom: 12px;
@@ -197,8 +197,8 @@
   margin-bottom: 16px;
   padding: 10px 14px;
   border-radius: var(--r-control);
-  color: #8f1d17;
-  background: var(--loss-tint);
+  color: var(--danger-ink);
+  background: var(--danger-tint);
   overflow-wrap: anywhere;
 }
 @media (max-width: 480px) {

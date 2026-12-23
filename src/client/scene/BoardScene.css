@@ -11,14 +11,6 @@
   outline: 2px solid var(--focus);
   outline-offset: -4px;
 }
-/* The board steps aside for a sheet: the picture and its price tags move as
-   one, never their layer, whose box the renderer measures. */
-.board-stage :is(.canvas-layer canvas, .sale-labels) {
-  transform: translate(var(--aside-x, 0), var(--aside-y, 0))
-    scale(var(--aside-scale, 1));
-  transition: transform var(--slow) var(--ease);
-}
-
 /* Price tags of the lots a player may sell. */
 .sale-labels {
   position: absolute;
@@ -38,7 +30,7 @@
   padding: 0.2em 0.65em;
   border: 0;
   border-radius: var(--r-full);
-  color: var(--ink);
+  color: var(--gain);
   background: var(--surface);
   box-shadow:
     0 0 0 1.5px var(--ink),
@@ -48,8 +40,7 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: auto;
-  /* Readable at any size of the board under it. */
-  transform: translate(-50%, -50%) scale(calc(1 / var(--aside-scale, 1)));
+  transform: translate(-50%, -50%);
   transition:
     color var(--fast),
     background-color var(--fast);
@@ -62,16 +53,13 @@
     z-index: 1;
     background: var(--surface-3);
   }
+  /* The one chosen wears the player's colour around it; money stays green. */
   &[aria-pressed="true"] {
     z-index: 2;
-    color: var(--on-accent);
-    background: var(--accent);
+    background: var(--surface);
     box-shadow:
-      0 0 0 1.5px var(--accent),
-      0 3px 8px rgb(21 25 30 / 22%);
-  }
-  &[aria-pressed="true"]:hover {
-    background: var(--accent-hover);
+      0 0 0 3px var(--accent),
+      0 5px 14px rgb(21 25 30 / 28%);
   }
 }
 .sale-tile-quote:focus-visible {

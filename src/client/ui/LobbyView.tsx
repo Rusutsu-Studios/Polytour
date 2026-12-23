@@ -29,7 +29,7 @@ function RulesSummary({
   const wins = [
     t("Dernier en jeu", "Last one standing"),
     config.lineMonopoly && t("Un côté complet", "A full side"),
-    config.tripleMonopoly && t("Trois monopoles", "Three sets"),
+    config.tripleMonopoly && t("Trois monopoles", "Three complete countries"),
     config.resortMonopoly && t("Quatre plages", "Four beaches"),
     config.timeLimitMinutes !== null &&
       t("Fortune à la fin du temps", "Net worth when time is up"),
@@ -135,8 +135,8 @@ export default function LobbyView({
   const { lobby } = room;
   const you = room.you?.seat ?? null;
   const leader = you !== null && you === lobby?.hostSeat;
-  // Room controls stay steady while a quick change awaits its answer: the
-  // room hook already drops a second command until the first is answered.
+  // The room answers one command at a time and drops a second one, so every
+  // control that sends one waits for the answer to the last.
   const offline = room.leaving || room.connection !== "online";
   const starting = room.pendingOp === "start";
   const leaderName = lobby?.seats.find(
@@ -180,6 +180,7 @@ export default function LobbyView({
                 lobby={lobby}
                 leader={leader}
                 disabled={offline}
+                pending={room.pending}
                 onAdmit={room.admit}
                 onDeny={room.deny}
                 onReplaceBot={room.replaceBot}
@@ -257,9 +258,11 @@ export default function LobbyView({
                   disabled={
                     offline ||
                     starting ||
-                    settingsDirty ||
+                    // Rules on their way count as waiting, not as unsaved.
+                    (settingsDirty && !room.pending) ||
                     seated < ECONOMY.minimumPlayers
                   }
+                  waiting={room.pending}
                   onClick={() => room.start(false)}
                 >
                   {starting ? (

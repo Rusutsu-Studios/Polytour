@@ -70,7 +70,7 @@
   font-weight: 650;
 }
 .moment-card[data-tone="cost"] .luck-card-impact {
-  color: var(--loss);
+  color: var(--ink);
 }
 .moment-card:is([data-tone="travel"], [data-tone="keep"]) .luck-card-impact {
   color: var(--ink-2);

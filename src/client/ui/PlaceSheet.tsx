@@ -142,6 +142,18 @@ export function DecisionTimer({ seconds }: { seconds: number }) {
   );
 }
 
+/** The main button while the server answers, or while it cannot be reached. */
+export function WaitingLabel({ offline }: { offline: boolean }) {
+  return (
+    <>
+      <span className="spinner" aria-hidden="true" />
+      {offline
+        ? t("Reconnexion…", "Reconnecting…")
+        : t("Veuillez patienter…", "Please wait…")}
+    </>
+  );
+}
+
 /** One answer among several: a radio row that reads as a line of a table. */
 export function RowMark({ locked }: { locked: boolean }): ReactNode {
   return (

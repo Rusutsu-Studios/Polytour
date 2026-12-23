@@ -74,7 +74,7 @@
   font-variant-numeric: tabular-nums;
 }
 .decision-dock-timer[data-urgent="true"] {
-  color: var(--loss);
+  color: var(--warn);
 }
 
 /* The corner sheet: low enough that the board's diamond passes above it. */

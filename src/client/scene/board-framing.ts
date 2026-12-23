@@ -8,6 +8,8 @@ import {
   isCorner,
   LOT_TOP,
   tileCenter,
+  tilePoint,
+  tileSize,
 } from "./board-layout.js";
 import { LANDMARK_PEAKS } from "./Landmarks.js";
 
@@ -95,6 +97,29 @@ export function clampBoardPan(pan: BoardPan, limits: BoardPan): BoardPan {
   };
 }
 
+/** Window pixels kept free around the board, on each side. */
+export type BoardInsets = {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+};
+
+/** The match interface around the board: players above, the action below. */
+export function matchInsets(
+  width: number,
+  height: number,
+  ui = 1,
+): BoardInsets {
+  const side = width * 0.04;
+  return {
+    top: THREE.MathUtils.clamp(height * 0.11, 78 * ui, 118 * ui),
+    right: side,
+    bottom: THREE.MathUtils.clamp(height * 0.125, 86 * ui, 134 * ui),
+    left: side,
+  };
+}
+
 /** Initial pose only; later framing leaves the Director's camera pose intact. */
 export function initializeBoardCamera<T extends THREE.Camera>(camera: T): T {
   camera.position.set(...CAMERA_OFFSET);
@@ -112,18 +137,21 @@ export function frameBoard(
   requestedPan: BoardPan = CENTERED_BOARD,
   ui = 1,
   rotation = new THREE.Quaternion(),
+  /** The free part of the window while a sheet stands beside the board. */
+  free?: BoardInsets,
 ) {
   const zoom = Number.isFinite(requestedZoom)
     ? THREE.MathUtils.clamp(requestedZoom, BOARD_ZOOM.min, BOARD_ZOOM.max)
     : BOARD_ZOOM.default;
   camera.updateMatrixWorld();
-  const insets = preview
-    ? { top: height * 0.03, bottom: height * 0.03, side: width * 0.03 }
-    : {
-        top: THREE.MathUtils.clamp(height * 0.11, 78 * ui, 118 * ui),
-        bottom: THREE.MathUtils.clamp(height * 0.125, 86 * ui, 134 * ui),
-        side: width * 0.04,
-      };
+  const insets: BoardInsets = preview
+    ? {
+        top: height * 0.03,
+        right: width * 0.03,
+        bottom: height * 0.03,
+        left: width * 0.03,
+      }
+    : (free ?? matchInsets(width, height, ui));
   const bounds = new THREE.Box3();
   const referenceBounds = new THREE.Box3();
   const point = new THREE.Vector3();
@@ -149,7 +177,7 @@ export function frameBoard(
     add(x, LOT_TOP + (isCorner(tile) ? 0.95 : 0.8), z);
   }
   for (const [x, y, z] of LANDMARK_PEAKS) add(x, y, z);
-  const availableWidth = Math.max(1, width - insets.side * 2);
+  const availableWidth = Math.max(1, width - insets.left - insets.right);
   const availableHeight = Math.max(1, height - insets.top - insets.bottom);
   // Orbit changes foreshortening, never the player's projection scale.
   const unitsPerPixel = Math.max(
@@ -170,7 +198,11 @@ export function frameBoard(
     ),
   };
   const pan = clampBoardPan(requestedPan, limits);
-  const centerX = (bounds.min.x + bounds.max.x) / 2 - pan.x;
+  const pixelX = insets.left + availableWidth / 2;
+  const centerX =
+    (bounds.min.x + bounds.max.x) / 2 -
+    ((pixelX - width / 2) * unitsPerPixel) / zoom -
+    pan.x;
   const pixelY = insets.top + availableHeight / 2;
   const centerY =
     (bounds.min.y + bounds.max.y) / 2 +
@@ -183,4 +215,61 @@ export function frameBoard(
   camera.zoom = zoom;
   camera.updateProjectionMatrix();
   return { unitsPerPixel: unitsPerPixel / zoom, limits, pan, bounds, insets };
+}
+
+/** Interface room left around a space brought beside a sheet. */
+const FOCUS_MARGIN = 14;
+
+/**
+ * The smallest pan that shows a whole space, building included, in the free
+ * part of the window. It starts from the player's own pan and stays inside its
+ * limits, so nothing moves while the space is already in view.
+ */
+export function panToSpace(
+  camera: THREE.OrthographicCamera,
+  width: number,
+  height: number,
+  frame: ReturnType<typeof frameBoard>,
+  tile: number,
+  rotation: THREE.Quaternion,
+  ui = 1,
+): BoardPan {
+  const { insets, unitsPerPixel, limits, pan } = frame;
+  const [along, inward] = tileSize(tile);
+  const box = new THREE.Box2();
+  const point = new THREE.Vector3();
+  for (const u of [-along / 2, along / 2])
+    for (const v of [-inward / 2, inward / 2])
+      for (const y of [LOT_TOP, LOT_TOP + 0.8]) {
+        const [x, z] = tilePoint(tile, u, v);
+        point.set(x, y, z).applyQuaternion(rotation).project(camera);
+        box.expandByPoint(
+          new THREE.Vector2(
+            ((point.x + 1) * width) / 2,
+            ((1 - point.y) * height) / 2,
+          ),
+        );
+      }
+  const margin = FOCUS_MARGIN * ui;
+  const shift = (from: number, to: number, min: number, max: number) =>
+    // A space wider than the free part keeps its middle in the middle.
+    to - from > max - min
+      ? (min + max - from - to) / 2
+      : Math.max(0, min - from) - Math.max(0, to - max);
+  const dx = shift(
+    box.min.x,
+    box.max.x,
+    insets.left + margin,
+    width - insets.right - margin,
+  );
+  const dy = shift(
+    box.min.y,
+    box.max.y,
+    insets.top + margin,
+    height - insets.bottom - margin,
+  );
+  return clampBoardPan(
+    { x: pan.x + dx * unitsPerPixel, y: pan.y - dy * unitsPerPixel },
+    limits,
+  );
 }

@@ -1,10 +1,13 @@
 .notice-sums {
   color: var(--ink-2);
 }
+.notice-sums > span {
+  white-space: nowrap;
+}
 .notice-sums strong {
   color: var(--ink);
   font-weight: 700;
 }
 .notice-sums .notice-short {
-  color: var(--loss);
+  color: var(--warn);
 }

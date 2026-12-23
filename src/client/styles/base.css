@@ -78,12 +78,20 @@ a:hover {
   border: 0;
 }
 
-/* The player's own answer in Accessibility, never the raw device query. */
+/* The player's own answer in Accessibility, never the raw device query. No
+   selector, however precise, may move what they asked to keep still: only the
+   turn timer runs on, because it tells a deadline, and a control that waits for
+   the server still changes its look late rather than flicker. */
 :root[data-reduced-motion="true"] {
-  *,
+  *:not(.player-timer-fill, [data-waiting]),
   *::before,
-  *::after {
-    transition-duration: 0s;
-    animation-duration: 0s;
+  *::after,
+  *::backdrop {
+    /* biome-ignore-start lint/complexity/noImportantStyles: see above. */
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    /* biome-ignore-end lint/complexity/noImportantStyles: see above. */
   }
 }

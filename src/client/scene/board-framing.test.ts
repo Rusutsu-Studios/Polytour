@@ -156,8 +156,8 @@ describe("player board framing", () => {
         for (const x of [bounds.min.x, bounds.max.x])
           for (const y of [bounds.min.y, bounds.max.y]) {
             const point = screen(camera, x, y, width, height);
-            expect(point.x).toBeGreaterThanOrEqual(insets.side - 0.001);
-            expect(point.x).toBeLessThanOrEqual(width - insets.side + 0.001);
+            expect(point.x).toBeGreaterThanOrEqual(insets.left - 0.001);
+            expect(point.x).toBeLessThanOrEqual(width - insets.right + 0.001);
             expect(point.y).toBeGreaterThanOrEqual(insets.top - 0.001);
             expect(point.y).toBeLessThanOrEqual(height - insets.bottom + 0.001);
           }
@@ -208,9 +208,9 @@ describe("player board framing", () => {
               width,
               height,
             );
-            expect(point.x).toBeGreaterThanOrEqual(frame.insets.side - 0.001);
+            expect(point.x).toBeGreaterThanOrEqual(frame.insets.left - 0.001);
             expect(point.x).toBeLessThanOrEqual(
-              width - frame.insets.side + 0.001,
+              width - frame.insets.right + 0.001,
             );
             expect(point.y).toBeGreaterThanOrEqual(frame.insets.top - 0.001);
             expect(point.y).toBeLessThanOrEqual(
@@ -273,8 +273,8 @@ describe("player board framing", () => {
           width,
           height,
         );
-        expect(point.x).toBeGreaterThanOrEqual(frame.insets.side - 0.001);
-        expect(point.x).toBeLessThanOrEqual(width - frame.insets.side + 0.001);
+        expect(point.x).toBeGreaterThanOrEqual(frame.insets.left - 0.001);
+        expect(point.x).toBeLessThanOrEqual(width - frame.insets.right + 0.001);
         expect(point.y).toBeGreaterThanOrEqual(frame.insets.top - 0.001);
         expect(point.y).toBeLessThanOrEqual(
           height - frame.insets.bottom + 0.001,

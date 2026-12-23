@@ -170,6 +170,125 @@ test("stops retrying an accepted socket that repeatedly fails before welcome", a
   expect(attempts).toBe(6);
 });
 
+test("lobby controls wait for the last answer instead of losing a click", async ({
+  page,
+}) => {
+  await pauseTimers(page);
+  let socket: WebSocketRoute | undefined;
+  const commands: { id: string; op: { type: string } }[] = [];
+  await page.routeWebSocket("**/ws/room/**", (ws) => {
+    socket = ws;
+    ws.onMessage((raw) => {
+      if (!String(raw).startsWith("{")) return;
+      const message = JSON.parse(String(raw)) as { type: string };
+      if (message.type === "sync") ws.send(welcome());
+      if (message.type === "lobby")
+        commands.push(message as unknown as (typeof commands)[number]);
+    });
+  });
+  await enterMockRoom(page);
+  const add = page.getByRole("button", { name: /^Ajouter un bot/ }).first();
+  const remove = page.getByRole("button", { name: /^Retirer/ });
+  // "On this PC" only opens a name field, and place 4 waits for place 3 anyway.
+  const controls = page.locator(
+    '.seat-choices button[aria-label="Ajouter un bot à la place 3"], .seat-bot-difficulty, .seat-remove, .room-lock input, .lobby-start .button.primary',
+  );
+  await expect(add).toBeEnabled();
+  const look = () =>
+    controls.evaluateAll((elements) =>
+      elements.map((element) => {
+        const { color, backgroundColor, borderColor, opacity } =
+          getComputedStyle(element);
+        return [color, backgroundColor, borderColor, opacity].join(" ");
+      }),
+    );
+  await page.mouse.move(2, 2);
+  const calm = await look();
+  expect(calm.length).toBeGreaterThan(4);
+  await add.press("Enter");
+  await expect.poll(() => commands.length).toBe(1);
+  // Every control that would send a command waits, says why, and drops nothing.
+  for (const control of await controls.all()) {
+    await expect(control).toHaveAttribute("aria-disabled", "true");
+    await expect(control).toHaveAttribute("data-waiting", "true");
+  }
+  await remove.focus();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "En attente de confirmation.",
+  );
+  await expect(remove).toBeFocused();
+  await remove.press("Enter");
+  expect(commands).toHaveLength(1);
+  // The answer frees them all, and the same click now counts.
+  socket?.send(JSON.stringify({ type: "ack", id: commands[0].id }));
+  await expect(remove).toBeEnabled();
+  await expect(remove).toBeFocused();
+  for (const control of await controls.all())
+    await expect(control).not.toHaveAttribute("aria-disabled");
+  await remove.press("Enter");
+  await expect.poll(() => commands.length).toBe(2);
+  expect(commands[1].op.type).toBe("remove-bot");
+  socket?.send(JSON.stringify({ type: "ack", id: commands[1].id }));
+  await expect(remove).toBeEnabled();
+  // A normal answer comes within the time the look takes to change.
+  await page.clock.resume();
+  await expect.poll(look).toEqual(calm);
+  const during = await page.evaluate(async (selector) => {
+    const button = document.querySelector<HTMLElement>(selector);
+    if (!button) throw new Error("Expected a free seat");
+    button.click();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const waiting = document.querySelector<HTMLElement>(selector);
+    const style = waiting && getComputedStyle(waiting);
+    return {
+      waiting: waiting?.dataset.waiting,
+      delay: style?.transitionDelay,
+      color: style?.color,
+      background: style?.backgroundColor,
+    };
+  }, '.seat-choices button[aria-label="Ajouter un bot à la place 3"]');
+  expect(during.waiting).toBe("true");
+  expect(during.delay).toBe("0.2s");
+  expect(calm[0]).toContain(during.color);
+  expect(calm[0]).toContain(during.background);
+});
+
+test("rules closed while a command awaits its answer are sent right after it", async ({
+  page,
+}) => {
+  let socket: WebSocketRoute | undefined;
+  type Command = {
+    id: string;
+    op: { type: string; config?: { botDifficulty: string } };
+  };
+  const commands: Command[] = [];
+  await page.routeWebSocket("**/ws/room/**", (ws) => {
+    socket = ws;
+    ws.onMessage((raw) => {
+      if (!String(raw).startsWith("{")) return;
+      const message = JSON.parse(String(raw)) as { type: string };
+      if (message.type === "sync") ws.send(welcome());
+      if (message.type === "lobby")
+        commands.push(message as unknown as Command);
+    });
+  });
+  await enterMockRoom(page);
+  await page
+    .getByRole("button", { name: "Ajouter un bot à la place 3" })
+    .click();
+  await expect.poll(() => commands.length).toBe(1);
+  await page.locator(".settings-trigger").click();
+  const dialog = page.locator(".pause-dialog");
+  await dialog.getByRole("radio", { name: "Difficile", exact: true }).check();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  expect(commands).toHaveLength(1);
+  socket?.send(JSON.stringify({ type: "ack", id: commands[0].id }));
+  await expect.poll(() => commands.length).toBe(2);
+  expect(commands[1].op.type).toBe("settings");
+  expect(commands[1].op.config?.botDifficulty).toBe("hard");
+});
+
 test("coalesces snapshot recovery, suppresses duplicate commands and clears their timer on disconnect", async ({
   page,
 }) => {

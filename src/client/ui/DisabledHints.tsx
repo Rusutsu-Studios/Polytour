@@ -34,6 +34,8 @@ export default function DisabledHints() {
     let previousDescription: string | null = null;
     let pinned = false;
     let dismissedHelp: HTMLElement | null = null;
+    // The form choice just clicked, until the pointer moves again.
+    let chosen: HTMLElement | null = null;
     let leaveTimer: number | undefined;
     const cancelLeave = () => {
       window.clearTimeout(leaveTimer);
@@ -79,7 +81,9 @@ export default function DisabledHints() {
       const control =
         target instanceof Element
           ? (target.closest<HTMLElement>("[aria-disabled='true'], :disabled") ??
-            target.closest("label")?.querySelector<HTMLElement>(":disabled"))
+            target
+              .closest("label")
+              ?.querySelector<HTMLElement>(":disabled, [aria-disabled='true']"))
           : null;
       const reason = control?.closest<HTMLElement>("[data-disabled-reason]")
         ?.dataset.disabledReason;
@@ -173,6 +177,14 @@ export default function DisabledHints() {
       } else hide();
     };
     const move = (event: PointerEvent) => {
+      // A choice can fill its whole pill, so no `pointerover` follows a click
+      // on it: pointing at it again is what asks for its help again.
+      if (chosen) {
+        const again =
+          event.target instanceof Node && chosen.contains(event.target);
+        chosen = null;
+        if (again) pointer(event);
+      }
       if (
         dismissedHelp &&
         event.target instanceof Node &&
@@ -223,8 +235,11 @@ export default function DisabledHints() {
       const hint = hintFor(event.target);
       if (hint?.kind !== "help") return;
       dismissedHelp = null;
-      if (!pinnable(hint.control)) hide();
-      else if (anchor === hint.control && pinned) hide();
+      if (!pinnable(hint.control)) {
+        hide();
+        const label = hint.control.closest("label");
+        if (label?.querySelector("input, select")) chosen = label;
+      } else if (anchor === hint.control && pinned) hide();
       else {
         show(hint);
         pinned = true;

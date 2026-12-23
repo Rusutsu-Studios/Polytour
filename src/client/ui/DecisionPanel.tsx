@@ -26,7 +26,7 @@ import PickSheet from "./PickSheet.js";
 import PlaceDecision from "./PlaceDecision.js";
 import { useSheetSide } from "./PlaceSheet.js";
 import SaleSheet from "./SaleSheet.js";
-import type { SheetDock } from "./sheet-dock.js";
+import type { SheetDock, SheetSide } from "./sheet-dock.js";
 import "./DecisionPanel.css";
 
 export type DecisionPanelProps = {
@@ -37,13 +37,17 @@ export type DecisionPanelProps = {
   playerName?: string;
   act: (action: Action) => void;
   blocked: boolean;
+  /** The server cannot be reached for now. */
+  offline?: boolean;
   randomness: RandomnessStatus | null;
   selected: number | null;
   obscured?: boolean;
   picked: number | null;
   onPick: (tile: number) => void;
-  /** A tool drawer is open at the left: a corner sheet goes under it. */
-  drawerOpen: boolean;
+  /** The board already makes room on this side: a sheet opens there too. */
+  dockedSide: SheetSide | null;
+  /** Who starts is a surprise: nobody's turn is named yet. */
+  startHidden?: boolean;
   /** Where a decision sheet docks, so the board can step aside for it. */
   onDock: (dock: SheetDock | null) => void;
 };
@@ -55,12 +59,14 @@ export default function DecisionPanel({
   playerName,
   act,
   blocked,
+  offline = false,
   randomness,
   selected,
   obscured = false,
   picked,
   onPick,
-  drawerOpen,
+  dockedSide,
+  startHidden = false,
   onDock,
 }: DecisionPanelProps) {
   const { t } = useLocale();
@@ -132,12 +138,13 @@ export default function DecisionPanel({
       : null;
   // A decision about a place docks opposite it; one answered on the board
   // docks opposite the pawn, and never moves while the player looks around.
+  // Linked decisions keep one side: the board is then already out of the way.
   const opposite = useSheetSide(
     pending && "tile" in pending ? pending.tile : (active?.position ?? 0),
     decisionKey,
   );
   const dock = sheetPending ? "sheet" : boardPending ? "corner" : null;
-  const side = drawerOpen && dock === "corner" ? "left" : opposite;
+  const side = dockedSide ?? opposite;
   useLayoutEffect(() => {
     onDock(dock && { side, compact: dock === "corner" });
     return () => onDock(null);
@@ -244,6 +251,7 @@ export default function DecisionPanel({
         countdown={countdown}
         side={side}
         blocked={blocked}
+        offline={offline}
         unavailableReason={unavailableReason}
         obscured={obscuredRef}
         onChoose={(action) =>
@@ -267,6 +275,7 @@ export default function DecisionPanel({
         countdown={countdown}
         side={side}
         blocked={blocked}
+        offline={offline}
         unavailableReason={unavailableReason}
         act={act}
       />
@@ -296,6 +305,7 @@ export default function DecisionPanel({
         countdown={countdown}
         side={side}
         blocked={blocked}
+        offline={offline}
         unavailableReason={unavailableReason}
         onPick={onPick}
         act={act}
@@ -326,6 +336,7 @@ export default function DecisionPanel({
           );
   // Someone else's turn is named where your own button will be. Your own
   // animations need no words: the board shows them.
+  if (startHidden) return null;
   if (!rngBusy && !answering)
     return (
       <p

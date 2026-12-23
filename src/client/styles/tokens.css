@@ -14,23 +14,15 @@
   --water: #d6e8ee;
   --scrim: rgb(214 232 238 / 68%);
 
-  /* Accent: the player's colour. Before a seat exists, buttons and focus are
-     ink and selections are green. White text passes AA on all of them. */
-  --accent: var(--seat, var(--ink));
-  /* A player colour darkens under the pointer; ink can only lighten. */
-  --accent-hover: color-mix(in srgb, var(--seat, #39424c) 88%, #000);
-  --accent-press: color-mix(in srgb, var(--seat, #5d6975) 76%, #000);
-  --accent-tint: color-mix(in srgb, var(--accent) 9%, #fff);
-  --on-accent: #ffffff;
-  --select: var(--seat, #1d6b4a);
-  --select-tint: color-mix(in srgb, var(--select) 9%, #fff);
-  --focus: var(--seat, #15191e);
-
   /* Meaning */
   --gain: #1d6b4a;
   --gain-tint: #e7f2ec;
-  --loss: #b3261e;
-  --loss-tint: #fbebe9;
+  /* An error, or a way out that cannot be undone. Never money: a player has
+     red as their own colour, so what goes out is ink with a mark beside it, and
+     what is owed, missing or running out is `--warn`. */
+  --danger: #a3213f;
+  --danger-tint: #fbeaee;
+  --danger-ink: #861832;
   --warn: #8a5a00;
   --warn-tint: #faf1dd;
 
@@ -68,4 +60,21 @@
 
   /* Edge gutter of the floating match interface */
   --gutter: 16px;
+}
+
+/* Accent: the player's colour. Before a seat exists, buttons and focus are
+   ink and selections are green. White text passes AA on all of them. What is
+   about one player wears their colour through `.seat-scope` and its own
+   `--seat`, whoever this browser plays. */
+:root,
+.seat-scope {
+  --accent: var(--seat, var(--ink));
+  /* A player colour darkens under the pointer; ink can only lighten. */
+  --accent-hover: color-mix(in srgb, var(--seat, #39424c) 88%, #000);
+  --accent-press: color-mix(in srgb, var(--seat, #5d6975) 76%, #000);
+  --accent-tint: color-mix(in srgb, var(--accent) 9%, #fff);
+  --on-accent: #ffffff;
+  --select: var(--seat, #1d6b4a);
+  --select-tint: color-mix(in srgb, var(--select) 9%, #fff);
+  --focus: var(--seat, #15191e);
 }
