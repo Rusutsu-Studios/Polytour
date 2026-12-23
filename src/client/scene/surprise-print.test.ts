@@ -105,6 +105,7 @@ const PICTURES = SURPRISE_CARDS.map(
 );
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.resetModules();
 });
@@ -208,5 +209,61 @@ describe("the pictures of those cards", () => {
       onSurprisePictures(() => undefined)();
       expect(surprisePictures()).toHaveLength(3);
     });
+  });
+
+  it("are asked for again while a board that came during the failure waits", async () => {
+    vi.useFakeTimers();
+    let drop: (() => void) | undefined;
+    const fetch = vi.fn(
+      () =>
+        new Promise<Response>((_, reject) => {
+          drop = () => reject(new TypeError("offline"));
+        }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("createImageBitmap", async () => ({}));
+    const { onSurprisePictures, RETRY_DELAYS_MS, surprisePictures } =
+      await import("./surprise-pictures.js");
+    const leaveHome = onSurprisePictures(() => undefined);
+    const match = vi.fn();
+    onSurprisePictures(match);
+    leaveHome();
+    expect(fetch).toHaveBeenCalledTimes(3);
+
+    drop?.();
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0] - 1);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetch).toHaveBeenCalledTimes(6);
+    // The second wait is longer; then the network is back.
+    drop?.();
+    fetch.mockImplementation(async () => new Response());
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[1] - 1);
+    expect(match).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(match).toHaveBeenCalledOnce();
+    expect(surprisePictures()).toHaveLength(3);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("are given up after the last attempt, or when nobody waits for them", async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn().mockRejectedValue(new TypeError("offline"));
+    vi.stubGlobal("fetch", fetch);
+    const { onSurprisePictures, RETRY_DELAYS_MS } = await import(
+      "./surprise-pictures.js"
+    );
+    const leave = onSurprisePictures(() => undefined);
+    await vi.runAllTimersAsync();
+    const asked = 3 * (1 + RETRY_DELAYS_MS.length);
+    expect(fetch).toHaveBeenCalledTimes(asked);
+    leave();
+
+    const leaveAgain = onSurprisePictures(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetch).toHaveBeenCalledTimes(asked + 3);
+    expect(vi.getTimerCount()).toBe(1);
+    leaveAgain();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

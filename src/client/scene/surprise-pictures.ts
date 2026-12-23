@@ -7,11 +7,17 @@ import { cardSubject, SURPRISE_CARDS } from "../ui/CardArt.js";
 /** One subject for each of the SURPRISE_CARDS, in the same order. */
 export type SurprisePictures = readonly ImageBitmap[];
 
+/** The waits between two attempts, while a board shows the plain cards. */
+export const RETRY_DELAYS_MS = [1_000, 4_000, 15_000, 60_000] as const;
+
 let pictures: SurprisePictures | null = null;
 let loading = false;
+let failures = 0;
+let retry: ReturnType<typeof setTimeout> | undefined;
 const boards = new Set<() => void>();
 
 async function load() {
+  clearTimeout(retry);
   loading = true;
   try {
     pictures = await Promise.all(
@@ -22,7 +28,9 @@ async function load() {
     );
     for (const repaint of boards) repaint();
   } catch {
-    // The plain cards stay, and the next board asks again.
+    // The plain cards stay until a later attempt, or until another board asks.
+    if (boards.size > 0 && failures < RETRY_DELAYS_MS.length)
+      retry = setTimeout(load, RETRY_DELAYS_MS[failures++]);
   } finally {
     loading = false;
   }
@@ -34,8 +42,10 @@ export const surprisePictures = () => pictures;
 /** Asks for the pictures and tells a board when it can print them. */
 export function onSurprisePictures(repaint: () => void) {
   boards.add(repaint);
+  failures = 0;
   if (!pictures && !loading) void load();
   return () => {
     boards.delete(repaint);
+    if (boards.size === 0) clearTimeout(retry);
   };
 }
