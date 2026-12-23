@@ -51,19 +51,19 @@
   bottom: calc(50px + var(--medallion) + var(--stack, 0) * var(--hang));
   transform-origin: var(--point) 100%;
 }
-/* Two players share the corner and the note speaks about the outer one: it takes
-   the place of the other, who moves along the edge for as long as it is read. */
-.game-shell:has(.event-note[data-corner="top-left"][data-rank="0"])
-.player-card[data-corner="top-left"][data-rank="1"],
-.game-shell:has(.event-note[data-corner="top-right"][data-rank="0"])
-  .player-card[data-corner="top-right"][data-rank="1"] {
-  translate: 0 calc(var(--note-height) + 18px);
+/* Two players share the corner and the note speaks about the outer one: they
+   change places while it is read, so it hangs in the sky as for the inner one. */
+.game-shell:has(.event-note[data-swap][data-corner="top-left"])
+.player-card[data-corner="top-left"],
+.game-shell:has(.event-note[data-swap][data-corner="top-right"])
+  .player-card[data-corner="top-right"] {
+  translate: 0 calc((1 - 2 * var(--stack)) * var(--hang));
 }
-.game-shell:has(.event-note[data-corner="bottom-left"][data-rank="0"])
-  .player-card[data-corner="bottom-left"][data-rank="1"],
-.game-shell:has(.event-note[data-corner="bottom-right"][data-rank="0"])
-  .player-card[data-corner="bottom-right"][data-rank="1"] {
-  translate: 0 calc(-1 * var(--note-height) - 28px);
+.game-shell:has(.event-note[data-swap][data-corner="bottom-left"])
+  .player-card[data-corner="bottom-left"],
+.game-shell:has(.event-note[data-swap][data-corner="bottom-right"])
+  .player-card[data-corner="bottom-right"] {
+  translate: 0 calc((2 * var(--stack) - 1) * var(--hang));
 }
 .event-note[data-corner$="left"] {
   left: 16px;
@@ -153,6 +153,82 @@
 .event-note-skip .show-clock {
   height: var(--depth);
   border-radius: 0 0 12px 0;
+}
+
+/* A ticket: the same pieces one above the other, in the column of sky that is
+   left between the side corner of the board and the edge of the window. */
+.event-note[data-shape="ticket"] {
+  /* The board grows with the height of the window: see frameBoard. */
+  --column: calc(50 * var(--uvw) - 74.5 * var(--uvh) + 71px);
+  --point: 42px;
+  flex-direction: column;
+  align-items: stretch;
+  width: clamp(144px, var(--column) - 23px, 200px);
+  min-height: 0;
+  padding: 0 6px 7px;
+  border-radius: 20px;
+}
+.event-note[data-shape="ticket"][data-corner$="left"] {
+  left: 11px;
+}
+.event-note[data-shape="ticket"][data-corner$="right"] {
+  --point: calc(100% - 42px);
+  right: 11px;
+}
+.event-note[data-shape="ticket"] .event-note-art {
+  align-self: center;
+  width: auto;
+  margin: 9px 0 -8px;
+  font-size: 3px;
+}
+.event-note[data-shape="ticket"] .event-note-copy {
+  padding: 9px 10px 0;
+}
+.event-note[data-shape="ticket"] h2 {
+  font-size: 18px;
+}
+.event-note[data-shape="ticket"][data-moment="notice"] h2 {
+  font-size: 15px;
+}
+.event-note[data-shape="ticket"] .event-note-skip {
+  position: relative;
+  inset: auto;
+  width: auto;
+  height: 32px;
+  margin: 6px -10px 0;
+  border-width: var(--line-w-s) 0 0;
+  border-radius: 0 0 12px 12px;
+}
+.event-note[data-shape="ticket"] .event-note-skip .show-clock {
+  border-radius: 0 0 12px 12px;
+}
+/* Between the two sets of a side, in a low window, every line counts. */
+@media (max-height: 800px) {
+  .event-note[data-shape="ticket"][data-crowded] .event-note-art {
+    margin-top: 7px;
+    font-size: 2.1px;
+  }
+  .event-note[data-shape="ticket"][data-crowded] :is(h2, p) {
+    font-size: 14px;
+  }
+  .event-note[data-shape="ticket"][data-crowded]:not([data-moment="notice"])
+    h2 {
+    font-size: 17px;
+  }
+  .event-note[data-shape="ticket"][data-crowded] .event-note-skip {
+    height: 29px;
+  }
+}
+/* In a window that is nearly square even a ticket is wider than the sky: the
+   board steps aside by what is missing, as it slides up for a decision. */
+.game-shell:has(.event-note[data-shape="ticket"]:not([data-leaving])) {
+  --aside: clamp(0px, 100px * var(--hud-zoom) - 50vw + 74.5svh, 90px);
+}
+.game-shell:has(.event-note[data-corner$="left"]) .board-stage {
+  translate: var(--aside, 0) 0;
+}
+.game-shell:has(.event-note[data-corner$="right"]) .board-stage {
+  translate: calc(-1 * var(--aside, 0px)) 0;
 }
 
 /* The network reading lifts the bottom players by a line. */

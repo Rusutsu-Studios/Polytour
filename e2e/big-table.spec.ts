@@ -5,11 +5,24 @@ import {
   PROTOCOL_VERSION,
   type ServerMessage,
 } from "../src/shared/protocol/index.js";
+import { expectClearOfBoard } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { addBots } from "./lobby.js";
 import { EIGHT, lobbyOf, tableOfEight } from "./table-of-eight.js";
 
 test.use({ reducedMotion: "reduce" });
+
+/** As long as a name can be. */
+const LONG_NAMES = [
+  "Maximilienne Beauregard",
+  "Jean-Sebastien Lacroix",
+  "Wilhelmina Vandenberg",
+  "Bartholomew Montgomery",
+  "Anne-Sophie Delacroix",
+  "Christopher Anderson",
+  "Guillaume Rochefort",
+  "Alexandrina Petrova",
+];
 
 /** Every player card on screen, apart from the others and from the middle. */
 async function expectClearTable(page: Page, players: number) {
@@ -419,48 +432,61 @@ test("a decision and a rent leave every card of a full table readable", async ({
   expect(await read()).not.toContain(false);
 });
 
-test("a note about either player of a corner hides nobody", async ({
-  page,
-}) => {
-  const table = await tableOfEight(page, (state) => state);
-  const note = page.locator(".event-note");
-  const boxes = (selector: string) =>
-    page.locator(selector).evaluateAll((elements) =>
-      elements.map((element) => {
-        const { left, right, top, bottom } = element.getBoundingClientRect();
-        return { left, right, top, bottom };
-      }),
-    );
-  for (const size of DESKTOP_SIZES.slice(0, 3)) {
-    await page.setViewportSize(size);
-    for (const seat of SEATS.slice(1)) {
-      table.events([
-        { type: "CardDrawn", seat, card: "Stranded", kept: false },
-      ]);
-      await expect(note).toBeVisible();
-      await expect(async () => {
-        const [box] = await boxes(".event-note");
-        const [own] = await boxes(
-          `.player-card[data-seat="${seat}"] .player-medallion`,
-        );
-        for (const part of await boxes(
-          ".player-medallion, .player-name, .player-cash, .player-tags",
-        ))
-          expect(
-            box.right <= part.left ||
-              part.right <= box.left ||
-              box.bottom <= part.top ||
-              part.bottom <= box.top,
-          ).toBe(true);
-        // It hangs from the medallion of its own player, not of the neighbour.
-        const gap = Math.max(box.top - own.bottom, own.top - box.bottom);
-        expect(gap).toBeLessThan(size.height * 0.06);
-      }).toPass({ timeout: 5_000 });
-      await page.keyboard.press("Escape");
-      await expect(note).toHaveCount(0);
+for (const count of [4, 8]) {
+  test(`a note about any of ${count} players hides nobody and no space`, async ({
+    page,
+  }) => {
+    let players: PublicState["players"] = [];
+    const table = await tableOfEight(page, (state) => {
+      players = state.players.slice(0, count).map((player) => ({
+        ...player,
+        name: LONG_NAMES[player.seat],
+      }));
+      return { ...state, players };
+    });
+    const note = page.locator(".event-note");
+    const boxes = (selector: string) =>
+      page.locator(selector).evaluateAll((elements) =>
+        elements.map((element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect();
+          return { left, right, top, bottom };
+        }),
+      );
+    // The last one is a browser window on a small laptop.
+    for (const size of [
+      ...DESKTOP_SIZES.slice(0, 3),
+      { width: 1536, height: 730 },
+    ]) {
+      await page.setViewportSize(size);
+      for (const seat of SEATS.slice(1, count)) {
+        // The longest note of all, by its two sentences.
+        table.events([{ type: "SentToIsland", seat, reason: "triple-double" }]);
+        await expect(note).toBeVisible();
+        await expect(async () => {
+          const [box] = await boxes(".event-note");
+          const [own] = await boxes(
+            `.player-card[data-seat="${seat}"] .player-medallion`,
+          );
+          for (const part of await boxes(
+            ".player-medallion, .player-name, .player-cash, .player-tags",
+          ))
+            expect(
+              box.right <= part.left ||
+                part.right <= box.left ||
+                box.bottom <= part.top ||
+                part.bottom <= box.top,
+            ).toBe(true);
+          // It hangs from the medallion of its own player, not of the neighbour.
+          const gap = Math.max(box.top - own.bottom, own.top - box.bottom);
+          expect(gap).toBeLessThan(size.height * 0.06);
+        }).toPass({ timeout: 5_000 });
+        await expectClearOfBoard(page, note, players);
+        await page.keyboard.press("Escape");
+        await expect(note).toHaveCount(0);
+      }
     }
-  }
-});
+  });
+}
 
 test("everyone follows a sale, then sees who goes bankrupt", async ({
   page,

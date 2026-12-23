@@ -422,6 +422,7 @@ with a single burst of 24 flat confetti. The reading time runs out along the lip
 the Continue button.
 The same event for another player is a note beside their medallion
 (`ui/EventNote.tsx`), held for the same time, that leaves the board in view.
+In a narrow window the board slides a little sideways while the note is there.
 A drawn card shows only its title, its picture and one short line; How to
 play holds the detailed rules. Card effects land on the board: Earthquake
 (`PropertyDowngraded`, 2 s) shakes the hit city, sinks it into dust under a red

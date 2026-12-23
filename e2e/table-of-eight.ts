@@ -113,7 +113,9 @@ export async function tableOfEight(
   await page.goto("/");
   await page.getByLabel("Votre nom de joueur").fill(EIGHT[0]);
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
-  await expect(page.locator(".player-card")).toHaveCount(8);
+  await expect(page.locator(".player-card")).toHaveCount(
+    snapshot.players.length,
+  );
   return {
     sent,
     message(message: ServerMessage) {

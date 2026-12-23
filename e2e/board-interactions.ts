@@ -1,5 +1,13 @@
-import { expect, type Page } from "@playwright/test";
-import { LOT_TOP, tilePoint } from "../src/client/scene/board-layout.js";
+import { expect, type Locator, type Page } from "@playwright/test";
+import {
+  BASE_HALF,
+  GROUND_Y,
+  LOT_TOP,
+  reserveSpot,
+  tilePoint,
+} from "../src/client/scene/board-layout.js";
+import { PILE, pileSize } from "../src/client/scene/cash-pile.js";
+import type { PublicState } from "../src/shared/engine/index.js";
 
 /** A sideways drag past the halfway mark, so the board turns to its next side. */
 export const QUARTER_DRAG = 400;
@@ -85,6 +93,51 @@ function projectBoardPoint(
       y: rect.y + ((1 - spot.y) * rect.height) / 2,
     };
   }, world);
+}
+
+/** A piece of the interface covers neither the board nor the money beside it. */
+export async function expectClearOfBoard(
+  page: Page,
+  piece: Locator,
+  players: PublicState["players"],
+) {
+  const seats = players.map((player) => player.seat);
+  const spots = [
+    // The rim of the board, a point every quarter of a space.
+    ...Array.from({ length: 161 }, (_, step) => {
+      const along = BASE_HALF * (step / 80 - 1);
+      return [
+        [along, LOT_TOP, -BASE_HALF],
+        [along, LOT_TOP, BASE_HALF],
+        [-BASE_HALF, LOT_TOP, along],
+        [BASE_HALF, LOT_TOP, along],
+      ];
+    }).flat(),
+    ...players.flatMap(({ seat, cash }) =>
+      PILE.slice(0, pileSize(cash)).map(({ x, y, z }) =>
+        reserveSpot(seat, seats, x, z, GROUND_Y + y),
+      ),
+    ),
+  ];
+  // The camera has no perspective: four points give all the others.
+  const zero = await boardScreenPoint(page, { x: 0, y: 0, z: 0 });
+  const [x, y, z] = [
+    await boardScreenPoint(page, { x: 1, y: 0, z: 0 }),
+    await boardScreenPoint(page, { x: 0, y: 1, z: 0 }),
+    await boardScreenPoint(page, { x: 0, y: 0, z: 1 }),
+  ];
+  const at = (spot: readonly number[], axis: "x" | "y") =>
+    zero[axis] +
+    spot[0] * (x[axis] - zero[axis]) +
+    spot[1] * (y[axis] - zero[axis]) +
+    spot[2] * (z[axis] - zero[axis]);
+  const box = await piece.boundingBox();
+  if (!box) throw new Error("Expected the piece's bounds");
+  const covered = spots.filter((spot) => {
+    const [left, top] = [at(spot, "x") - box.x, at(spot, "y") - box.y];
+    return left > 0 && left < box.width && top > 0 && top < box.height;
+  });
+  expect(covered).toEqual([]);
 }
 
 /** Click the printed face using the mounted board's actual view. */

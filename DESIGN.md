@@ -243,8 +243,8 @@ sides. The current action stands at the bottom centre, under the Start corner.
 From five players on, two sets share a corner, a little smaller: the bubble then follows
 the name, like the word that says somebody is away, and what a player wins or loses
 lands on their own row. Nothing of a set may cover the board, a pile of money, the tray
-or the other set. A note about the outer player of a corner moves the inner one aside
-while it shows.
+or the other set. While a note speaks about the outer player of a corner, the two
+change places, so it always hangs in the sky beside the board.
 
 "You" names one person: it stands on your set and under your pawn only when you are
 alone on this screen. Players who share a screen all read "This PC". Under the pawn, the
@@ -338,8 +338,11 @@ The band is as tall as its words need.
 
 **Somebody else's card, tax or refusal is a note** (`EventNote.tsx`) pointing at their
 medallion: the band in small, in the same colours, with the same drawing and one
-sentence about that player. The way on is the yellow end of the label, as tall as it. It takes no focus, covers no space and lasts as long as the
-band would. A card that lands on you, such as a birthday you pay for or an earthquake
+sentence about that player. The way on is the yellow end of the label, as tall as it.
+It takes no focus, covers no space and no money, and lasts as long as the band would.
+Where the sky beside the board is short, or more than four sets share it, the same pieces
+stand one above the other: a ticket, with the way on as its foot. In a window close to
+square the board steps aside by what the ticket lacks, then comes back. A card that lands on you, such as a birthday you pay for or an earthquake
 that can only strike your city, is your event: it takes the stage, in the colour it has
 for you, and says what it does to you (`card-news.ts`). On a shared screen, both apply
 to every player of that screen. A spectator only ever sees notes.
