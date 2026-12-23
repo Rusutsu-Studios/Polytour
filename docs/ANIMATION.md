@@ -2,8 +2,8 @@
 
 The PC game should feel like a **premium toy diorama**: a chunky, softly lit 3D board
 filling the play viewport, pieces with weight and bounce, money that *flies*. A
-sky-blue surround, a small living town in the center and an ivory track support
-the original geometry.
+sky-blue surround, a calm printed center and an ivory track support the original
+geometry.
 Four compact player HUDs sit at the corners; only the current decision opens a
 contextual action panel. Journal, proof, instructions and inspection tools stay
 closed until requested. Every event the
@@ -95,7 +95,7 @@ flowchart LR
   hidden, it snaps straight to `serverState`.
 - **Tab hidden:** `document.visibilitychange` → snap on return, don't queue minutes of animation.
 - **Confirmed pause:** the Director cancels unfinished choreography and snaps to
-  the authoritative state immediately. Decorative town motion and the decision
+  the authoritative state immediately. Decorative motion and the decision
   bars stop; settings remain interactive. On resume, clocks use the engine's
   shifted deadlines. The multiplayer vote itself leaves normal playback running.
 - **Decision UI** appears only when the Director has drained the events that led to
@@ -140,7 +140,7 @@ Anything longer gets boring by round 10.
 The procedural prototype uses an owner-coloured ring and eight pooled geometric
 sparks for purchase, upgrade and buyout events (1.1 seconds at 1×, after the
 0.65 s cash flight). New houses, hotels and landmarks rise out of their plot one
-after another with an overshoot; during that rise the instanced town draws the
+after another with an overshoot; during that rise the instanced buildings draw the
 next state for that one tile, and every other tile stays on `viewState`. The Director
 owns the GSAP timeline; state recovery, reset and reduced motion cancel it and
 hide its effects. A generation guard prevents a cancelled older handler from
@@ -152,7 +152,7 @@ accents, not the full sound/particle specification in the signature-moment table
 `client/scene/models.ts` builds every toy from a few coloured parts, and
 `client/scene/bake.ts` merges them into one vertex-coloured geometry, so a whole
 pawn, palm island or ride costs one draw call. `client/scene/ModelBatch.tsx`
-instances the buildings of the lots and of the town: each kind has a body in its own
+instances the buildings of the lots: each kind has a body in its own
 colours and a trim (roof, awning, flag) multiplied by the owner's colour, drawn
 only while that kind stands on the board.
 
@@ -167,47 +167,24 @@ only while that kind stands on the board.
   the same four hats as inline SVG for the HUD, the lobby and the end screen: change
   a hat in both places.
 - **Limits:** `models.test.ts` keeps each model on its plot and under the height that
-  the framing and the town's visibility tests assume, and bounds triangle counts.
+  the framing assumes, and bounds triangle counts.
   Small details use few segments: software rendering pays for every triangle.
 - **Light:** the hemisphere light leans to the right, so walls away from the sun
   stay warm without the per-pixel cost of a second lamp.
 
-## Current town in the center
+## Current center of the board
 
-`client/scene/town-layout.ts` holds the town's geometry and
-`client/scene/Downtown.tsx` draws it. Each city and resort has one plot in the
-street facing its side, in play order. The plot mirrors `viewState`: an empty
-outline while unsold, then the lot's level under the owner's color (a pool and parasol
-for a resort). Buildings stand on a pale slab, so the printed country outline is
-the only coloured edge around a plot. Buildings and trees are instanced. The two near
-streets have no trees in front of them, so what is built there stays visible.
-
-- **Construction:** the property handler that raises a lot's buildings also
-  replays the town plot when its owner or level changes, with the same growth
-  progress and overshoot, slightly delayed. A crane stands on the camera side of
-  the plot and swings its jib during the rise. A buyout re-raises the plot in
-  the buyer's color. Skip, reset and reduced motion snap it like the lot.
-- **Ambient life:** seven cars circle the roundabout and visit every avenue's
-  turning circle, the big wheel turns once every 40 s, the carousel spins with
-  bobbing horses, a boat sails the pond, the helicopter hops off its pad every
-  18 s and the four fountains pulse. Motion reads only the frame clock and
-  never game state. Low graphics, reduced motion and the lobby previews keep it still.
-- **Readability:** the plaza keeps the dice clear. An object may be no taller
-  than its distance to the lawn edge behind it (`visibilityCap`), and the
-  tallest building (0.68) stays under a die's top face. `town-layout.test.ts`
-  projects every envelope through the camera against pawn spots, lot prints,
-  the board road and the dice, and checks plots, trees and roads never overlap.
-- **Cost:** a developed four-player board takes 172 draw calls including the shadow
-  pass, against 294 before its models were baked (see
-  [PERFORMANCE.md](PERFORMANCE.md#baked-models---22-december-2026)). Ambient
-  life keeps the match canvas rendering at 30 fps between game animations
-  instead of idling; Low graphics, reduced motion and lobby previews stay fully on demand.
+`client/scene/BoardCenter.tsx` draws everything inside the lots: the road the pawns
+walk on and the middle where the dice land. Its art is painted once by
+`client/scene/board-textures.ts`. The middle holds no building, vehicle or other
+decoration in 3D (user decision, 23 December 2026): the lots alone show what is
+built, and the dice are the only objects standing there.
 
 ## Current dice feedback
 
 The dice take the roller's color, shake briefly on the roller's side of the
-board, then fly high across the town, tumbling, and bounce to the server's values
-on the central plaza. A small scoreboard then pops up with their total (gold for a
+board, then fly high across the board, tumbling, and bounce to the server's values
+in the middle of the board. A small scoreboard then pops up with their total (gold for a
 double) and holds long enough to read before the pawn sets off. The shake, throw
 and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s,
 stretching in the air and squashing on landing within that hop, and
@@ -365,15 +342,15 @@ that allow commercial use and redistribution.
 
 - Tiles, houses, coins, and particles are **instanced**. Target < 150 draw calls.
 - Never allocate in `useFrame`; keep temp `Vector3`/`Quaternion` objects module-level.
-- `frameloop="demand"`; call `invalidate()` from GSAP's `onUpdate`. The town's
-  ambient life adds a capped 30 fps `invalidate()` loop to the match board;
+- `frameloop="demand"`; call `invalidate()` from GSAP's `onUpdate`. The
+  stadium and the airport add a capped 30 fps `invalidate()` loop to the match board;
   Low graphics, reduced motion and lobby previews skip it and render only on demand.
 - The prototype's optional **Low graphics** setting uses DPR 1 and disables live
-  shadows and pauses decorative town and selection motion. Game-event animations
+  shadows and pauses decorative and selection motion. Game-event animations
   remain enabled. High keeps DPR ≤ 1.5 and a 2048² shadow map. Before joining,
   Settings > Video presents **Potato PC**, Low and High side by side. During a
   match the same panel is under Pause > Settings > Video. Potato PC
-  uses DPR 0.75, no live shadows or ambient motion, and omits the central town,
+  uses DPR 0.75, no live shadows or ambient motion, and omits the
   cash reserves, beach parasols and corner models. It retains corner labels,
   property buildings, flags, shields, kept cards, dice and pawns. While the
   reduced-motion answer is System, Potato PC also reduces motion, so game events

@@ -47,6 +47,7 @@ import {
 } from "../ui/board-display.js";
 import "./BoardScene.css";
 import { useAmbientMotion } from "./ambient.js";
+import { BoardCenter } from "./BoardCenter.js";
 import {
   type BoardOrientation,
   type BoardPan,
@@ -63,9 +64,7 @@ import {
   buildingBandZ,
   CAMERA_OFFSET,
   faceRotation,
-  INNER_HALF,
   isCorner,
-  LAWN_HALF,
   LAWN_TOP,
   LOT_DEPTH,
   LOT_GAP,
@@ -90,14 +89,11 @@ import {
   FESTIVAL_COLORS,
   gainTexture,
   heldCardTexture,
-  lawnTexture,
   lotTexture,
   noteTexture,
-  roadTexture,
   scoreTexture,
   shieldTexture,
 } from "./board-textures.js";
-import { Downtown, type DowntownHandle } from "./Downtown.js";
 import { Landmarks } from "./Landmarks.js";
 import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
 import {
@@ -198,17 +194,7 @@ function passingPosition(seat: Seat, tile: number): [number, number, number] {
   return [x, ROAD_TOP + PAWN_LIFT, z];
 }
 
-function BoardBase({
-  onRendered,
-  boardRule,
-}: {
-  onRendered: () => void;
-  boardRule: BoardRule;
-}) {
-  const lawn = useMemo(() => lawnTexture(boardRule), [boardRule]);
-  const road = useMemo(roadTexture, []);
-  useEffect(() => () => lawn.dispose(), [lawn]);
-  useEffect(() => () => road.dispose(), [road]);
+function BoardBase({ onRendered }: { onRendered: () => void }) {
   // A two-tone edge: a darker base under a lighter rim that frames the lots.
   const lower = BOARD_HALF * 2 + 0.16;
   const upper = BOARD_HALF * 2 + 0.08;
@@ -236,22 +222,7 @@ function BoardBase({
         <boxGeometry args={[upper, BOARD_TOP - seam, upper]} />
         <meshStandardMaterial color="#e9e3ed" roughness={1} />
       </mesh>
-      <mesh
-        position={[0, ROAD_TOP, 0]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        receiveShadow
-      >
-        <planeGeometry args={[INNER_HALF * 2, INNER_HALF * 2]} />
-        <meshStandardMaterial map={road} roughness={1} />
-      </mesh>
-      <mesh
-        position={[0, LAWN_TOP, 0]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        receiveShadow
-      >
-        <planeGeometry args={[LAWN_HALF * 2, LAWN_HALF * 2]} />
-        <meshStandardMaterial map={lawn} roughness={1} />
-      </mesh>
+      <BoardCenter />
     </group>
   );
 }
@@ -1379,7 +1350,6 @@ function SceneContent(props: BoardProps) {
   const scoreTextures = useRef(new Map<string, THREE.Texture>());
   const timelines = useRef(new Map<gsap.core.Timeline, () => void>());
   const towns = useRef<TownsHandle | null>(null);
-  const downtown = useRef<DowntownHandle | null>(null);
   const growth = useMemo(() => ({ tile: 0, progress: 0 }), []);
   const pulse = useRef<THREE.Mesh>(null);
   const destination = useRef<THREE.Mesh>(null);
@@ -1540,7 +1510,6 @@ function SceneContent(props: BoardProps) {
       paintDice(next?.lastRoll?.seat ?? null);
       showScore(next?.lastRoll ?? null);
       towns.current?.draw(next, null);
-      downtown.current?.draw(next, null);
       invalidate();
     }
     function cancel() {
@@ -2073,12 +2042,8 @@ function SceneContent(props: BoardProps) {
                 getBoard(context.next.config)[event.tile].kind === "city" &&
                 ((after?.level ?? 0) > (before?.level ?? 0) ||
                   (before?.owner == null && after?.owner != null));
-          // The town plot answers every change of owner or level.
-          const rebuilds =
-            before?.owner !== after?.owner || before?.level !== after?.level;
           const drawGrowth = () => {
             if (builds) towns.current?.draw(context.next, growth);
-            if (rebuilds) downtown.current?.draw(context.next, growth);
           };
           growth.tile = event.tile;
           growth.progress = 0;
@@ -2090,7 +2055,7 @@ function SceneContent(props: BoardProps) {
               { x: 0.1, y: 0.1, z: 0.1 },
               { x: 1.3, y: 1.3, z: 1.3, duration: 0.55, ease: "power2.out" },
             );
-            if (builds || rebuilds)
+            if (builds)
               timeline.to(
                 growth,
                 {
@@ -2303,7 +2268,6 @@ function SceneContent(props: BoardProps) {
       />
       <group name="board-user-view" quaternion={rotation}>
         <BoardBase
-          boardRule={rule}
           onRendered={() => {
             if (rendered.current) return;
             rendered.current = true;
@@ -2338,18 +2302,7 @@ function SceneContent(props: BoardProps) {
           preview={preview}
           handle={towns}
         />
-        {!potato && (
-          <>
-            <Downtown
-              state={state}
-              config={boardConfig}
-              preview={preview}
-              animated={ambient}
-              handle={downtown}
-            />
-            <ResortProps boardRule={rule} />
-          </>
-        )}
+        {!potato && <ResortProps boardRule={rule} />}
         <FestivalMarkers state={state} />
         {!preview && <ShieldMarkers state={state} />}
         <Landmarks

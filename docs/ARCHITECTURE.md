@@ -467,7 +467,7 @@ game:
   its original legacy board and prototype economy. Version-2 lobbies start with
   lap-only hotels, while version-3 lobbies retain staged hotels; both keep their
   original 50% refunds and unrestricted travel. Board selection reaches the engine,
-  economy helpers, client labels, textures, town plots and tile inspection, so an
+  economy helpers, client labels, textures and tile inspection, so an
   old tile index never becomes a different property after deployment.
 - The protocol is version 5, forcing old browser clients to reload before they
   interpret pause state and events. Internal rule markers are server-owned and cannot

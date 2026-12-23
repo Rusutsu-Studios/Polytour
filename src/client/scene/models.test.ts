@@ -10,7 +10,6 @@ import {
 import type { Model } from "./ModelBatch.js";
 import {
   coinGeometry,
-  crownGeometry,
   HEAD_TOP,
   hatParts,
   lotModels,
@@ -18,10 +17,7 @@ import {
   notesGeometry,
   pawnGeometry,
   strapGeometry,
-  TOWN_LEVELS,
-  townModels,
 } from "./models.js";
-import { PLOT_DEPTH, PLOT_WIDTH, TOWN_MAX_HEIGHT } from "./town-layout.js";
 
 const SEATS: readonly Seat[] = [0, 1, 2, 3];
 /** The camera framing reserves this height above every ordinary lot. */
@@ -56,27 +52,6 @@ describe("board models", () => {
       expect(box.min.y, kind).toBeCloseTo(0, 5);
       expect(box.max.y, kind).toBeLessThan(LOT_ENVELOPE);
     }
-  });
-
-  it("keeps every town building inside the envelope the layout tests project", () => {
-    const models = townModels();
-    for (const [kind, model] of Object.entries(models)) {
-      const box = bounds(model);
-      expect(Math.max(-box.min.x, box.max.x), kind).toBeLessThanOrEqual(
-        PLOT_WIDTH / 2 + 0.02,
-      );
-      expect(Math.max(-box.min.z, box.max.z), kind).toBeLessThanOrEqual(
-        PLOT_DEPTH / 2 + 0.02,
-      );
-      expect(box.min.y, kind).toBeGreaterThanOrEqual(-1e-6);
-      expect(box.max.y, kind).toBeLessThanOrEqual(TOWN_MAX_HEIGHT);
-    }
-    // Each level stands taller than the one before it, from the first house.
-    const heights = TOWN_LEVELS.slice(1).map(
-      (kind) => bounds(models[kind]).max.y,
-    );
-    for (let level = 1; level < heights.length; level++)
-      expect(heights[level]).toBeGreaterThan(heights[level - 1]);
   });
 
   it("covers the whole top of every pawn's head with its hat", () => {
@@ -136,18 +111,5 @@ describe("board models", () => {
       );
     // Up to 24 coins lie on the table, each drawn again for its shadow.
     expect(triangles(coinGeometry())).toBeLessThanOrEqual(110);
-  });
-
-  it("keeps tree crowns inside the radius the layout reserves", () => {
-    const crown = crownGeometry();
-    const position = crown.getAttribute("position");
-    for (let vertex = 0; vertex < position.count; vertex++)
-      expect(
-        Math.max(
-          Math.abs(position.getX(vertex)),
-          Math.abs(position.getZ(vertex)),
-        ),
-      ).toBeLessThanOrEqual(1);
-    expect(triangles(crown)).toBeLessThanOrEqual(240);
   });
 });
