@@ -1354,6 +1354,13 @@ function MatchView({
   };
   const doubted = room.lobby?.seats.find((entry) => entry.seat === own);
   useSignOfLife((doubted?.missed ?? 0) > 0, room.here);
+  // Only a place that can still change hands is worth asking about.
+  const thoughtGone = mySeats.some((seat) => isAbsent(room.lobby, seat));
+  const askStillHere =
+    room.connection === "online" &&
+    authoritative.status === "active" &&
+    pauseSeats.length > 0 &&
+    (thoughtGone || (doubted?.missed ?? 0) > 0);
   const seatRequests = leader &&
     room.lobby &&
     (room.lobby.waiting.some((entry) => entry.wants !== null) ||
@@ -1722,9 +1729,7 @@ function MatchView({
       </header>
 
       <div className="match-alerts">
-        {doubted?.absent && room.connection === "online" && (
-          <StillHere onHere={room.here} />
-        )}
+        {askStillHere && <StillHere absent={thoughtGone} onHere={room.here} />}
         {!pauseOpen && tool !== "room" && seatRequests}
         <LeaderNews lobby={room.lobby} own={own} pawns={pawns} />
         <MatchNews own={own} pawns={pawns} />

@@ -24,6 +24,7 @@ import {
   botDecisionAt,
   changeControl,
   createGame,
+  decisionOpensAt,
   expirePauseVote,
   legalActions,
   toPublic,
@@ -77,6 +78,14 @@ type StoredMember = {
   approved: number;
   joined_at: number;
 };
+/** Decisions in a row a connected device let run out, and over how long. */
+type Missed = {
+  count: number;
+  /** When the first of them opened, or the last sign of life if that is later. */
+  since: number;
+  /** When the last of them ran out. */
+  last: number;
+};
 type Attachment = {
   /** The device's own seat; null while its person waits for a place. */
   seat: Seat | null;
@@ -89,6 +98,8 @@ type Attachment = {
   invalid: number;
   tokens: number;
   rateAt: number;
+  /** The last sign of life, first the connection itself. Older sockets lack it. */
+  presentAt?: number;
   workerDiagnostics?: WorkerDiagnostics;
 };
 type PendingDice = {
@@ -494,26 +505,48 @@ export class GameRoom extends DurableObject<Env> {
   }
   /**
    * Nobody is behind the device that plays this seat: it stayed disconnected
-   * through its whole grace, or it let its last decisions run out without a
-   * single sign of life. Reconnecting settles both.
+   * through its whole grace, or it let its last decisions run out for as long
+   * without a single sign of life. Reconnecting settles both.
    */
   private deviceGone(seat: Seat): boolean {
+    const missed = this.missedDecisions(seat);
     return (
-      this.missedDecisions(seat) >= MISSED_DECISIONS_LIMIT ||
+      (missed.count >= MISSED_DECISIONS_LIMIT &&
+        missed.last - missed.since >= RECONNECT_GRACE) ||
       (this.readMeta<boolean>(`takeover:${seat}`) === true &&
         !this.seatSockets(seat).length)
     );
   }
   /** Counted per device: people sharing a screen show up together. */
-  private missedDecisions(seat: Seat): number {
-    return this.readMeta<number>(`missed:${this.controllerOf(seat)}`) ?? 0;
+  private missedDecisions(seat: Seat): Missed {
+    const missed = this.readMeta<Missed | number>(
+      `missed:${this.controllerOf(seat)}`,
+    );
+    // A count stored without its times, by an earlier version, starts over.
+    return typeof missed === "object" && missed
+      ? missed
+      : { count: 0, since: 0, last: 0 };
   }
-  private countMissedDecision(seat: Seat): void {
-    // A disconnected device has its own grace instead.
-    const missed = this.missedDecisions(seat);
-    if (missed >= MISSED_DECISIONS_LIMIT || !this.seatSockets(seat).length)
-      return;
-    this.writeMeta(`missed:${this.controllerOf(seat)}`, missed + 1);
+  private countMissedDecision(state: GameState): void {
+    const pending = state.pending;
+    if (!pending || this.deviceGone(pending.seat)) return;
+    // A disconnected device has its own grace instead, and one that came back or
+    // moved after the time ran out is there.
+    const presentAt = Math.max(
+      ...this.seatSockets(pending.seat).map(
+        (socket) =>
+          (socket.deserializeAttachment() as Attachment).presentAt ?? 0,
+      ),
+    );
+    if (presentAt < 0 || presentAt >= pending.deadline) return;
+    const missed = this.missedDecisions(pending.seat);
+    this.writeMeta(`missed:${this.controllerOf(pending.seat)}`, {
+      count: missed.count + 1,
+      since: missed.count
+        ? missed.since
+        : Math.max(presentAt, decisionOpensAt(state) ?? 0),
+      last: Date.now(),
+    } satisfies Missed);
     this.passLeadership();
     this.broadcast({ type: "lobby", lobby: this.lobby() });
   }
@@ -916,7 +949,7 @@ export class GameRoom extends DurableObject<Env> {
           entry?.control === "human" && this.seatRefusal(seat, saved) === null;
         const missed =
           saved && entry?.control === "human" && controller === null
-            ? this.missedDecisions(seat)
+            ? this.missedDecisions(seat).count
             : 0;
         return {
           seat,
@@ -1038,6 +1071,7 @@ export class GameRoom extends DurableObject<Env> {
       invalid: 0,
       tokens: 40,
       rateAt: Date.now(),
+      presentAt: Date.now(),
       workerDiagnostics: workerDiagnostics(request),
     } satisfies Attachment);
     // The device is back for its own seat and every local player on it.
@@ -1275,11 +1309,14 @@ export class GameRoom extends DurableObject<Env> {
     // Syncs and pings do not: an abandoned screen sends those by itself.
     if (
       attachment.seat !== null &&
-      (message.type !== "consider" || message.tile !== null) &&
-      this.markPresent(attachment.seat)
+      (message.type !== "consider" || message.tile !== null)
     ) {
-      this.passLeadership();
-      this.broadcast({ type: "lobby", lobby: this.lobby() });
+      attachment.presentAt = now;
+      socket.serializeAttachment(attachment);
+      if (this.markPresent(attachment.seat)) {
+        this.passLeadership();
+        this.broadcast({ type: "lobby", lobby: this.lobby() });
+      }
     }
     if (message.type === "here") return;
     if (message.type === "consider")
@@ -1361,6 +1398,14 @@ export class GameRoom extends DurableObject<Env> {
         result.error.message,
       );
     this.persist(result.state, result.events, { seat, id: message.id });
+    // Everybody has just agreed to this break: it says nothing about who is there.
+    if (
+      result.state.pause?.kind === "paused" &&
+      saved.state.pause?.kind !== "paused" &&
+      this.ctx.storage.sql.exec("DELETE FROM meta WHERE k LIKE 'missed:%'")
+        .rowsWritten > 0
+    )
+      this.broadcast({ type: "lobby", lobby: this.lobby() });
     this.send(socket, { type: "ack", id: message.id });
     await this.scheduleAlarm();
   }
@@ -1566,7 +1611,10 @@ export class GameRoom extends DurableObject<Env> {
           op.seat === seat ||
           target?.control !== "human" ||
           target.token_hash === null ||
-          (saved && this.deviceGone(op.seat))
+          // Only a lobby waits for its leader: a match, and above all its
+          // results, need somebody who is there now.
+          (saved &&
+            (this.deviceGone(op.seat) || !this.seatSockets(op.seat).length))
         )
           return this.reject(socket, message.id, "not-transferable");
         done(() => this.writeMeta("host", op.seat));
@@ -2369,7 +2417,7 @@ export class GameRoom extends DurableObject<Env> {
     seq: number;
   }): Promise<void> {
     const kind = saved.state.pending?.kind;
-    if (saved.state.pending) this.countMissedDecision(saved.state.pending.seat);
+    this.countMissedDecision(saved.state);
     if (kind === "roll" || kind === "island" || kind === "travel")
       await this.beginDice(
         saved.state.pending?.seat ?? saved.state.activeSeat,
