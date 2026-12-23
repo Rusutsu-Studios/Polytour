@@ -127,6 +127,19 @@ async function arrive(code: string, name: string) {
   const credentials = await join(code, name);
   return { credentials, inbox: await connect(credentials) };
 }
+/** What a connection that is only there to say goodbye answers. */
+async function farewell(credentials: RoomCredentials) {
+  const response = await reach(credentials);
+  expect(response.status).toBe(101);
+  if (!response.webSocket) throw new Error("Socket expected");
+  const inbox = new Inbox(response.webSocket);
+  // The room may sleep before the first message arrives.
+  await evictDurableObject(roomOf(credentials.roomCode));
+  inbox.send({ type: "sync", lastSeq: null });
+  const closed = await inbox.closed;
+  expect(inbox.messages).toEqual([]);
+  return closed;
+}
 async function drop(inbox: Inbox): Promise<void> {
   inbox.socket.close(1000);
   await inbox.closed;
@@ -420,7 +433,6 @@ describe("The leader removes someone from the lobby", () => {
         code: NOT_ADMITTED_CODE,
         reason: REMOVED_REASON,
       });
-    expect((await reach(bo.credentials)).status).toBe(401);
     const lobby = await lobbyOf(code);
     expect(lobby).toMatchObject({ hostSeat: 0, locked: true });
     expect(await places(code)).toEqual([
@@ -446,6 +458,67 @@ describe("The leader removes someone from the lobby", () => {
     expect(await waiting(code)).toEqual(["Bo"]);
     expect(await places(code)).not.toContain("Bo");
     expect(back.inbox.socket.readyState).toBe(WebSocket.OPEN);
+  }, 20_000);
+
+  it("tells someone who was offline as soon as they come back", async () => {
+    const host = await create();
+    const code = host.roomCode;
+    const alex = await connect(host);
+    const bo = await arrive(code, "Bo");
+    await drop(bo.inbox);
+    expect(await alex.op({ type: "remove-player", seat: 1 })).toBe("ack");
+    const removed = { code: NOT_ADMITTED_CODE, reason: REMOVED_REASON };
+    expect(await farewell(bo.credentials)).toEqual(removed);
+    expect(await places(code)).not.toContain("Bo");
+
+    // The room is locked now. The same goes for someone turned away at the door.
+    const cam = await arrive(code, "Cam");
+    await drop(cam.inbox);
+    const [{ id }] = (await lobbyOf(code)).waiting;
+    expect(await alex.op({ type: "deny", member: id })).toBe("ack");
+    expect(await farewell(cam.credentials)).toEqual({
+      code: NOT_ADMITTED_CODE,
+      reason: "Not admitted",
+    });
+
+    // Coming back with the code is a new start, whatever the old page hears.
+    const back = await arrive(code, "Bo");
+    expect(await alex.op({ type: "lock", locked: false })).toBe("ack");
+    expect(await farewell(bo.credentials)).toEqual(removed);
+    expect((await lobbyOf(code)).seats[1]).toMatchObject({
+      name: "Bo",
+      online: true,
+    });
+    expect(back.inbox.socket.readyState).toBe(WebSocket.OPEN);
+    // Nobody else learns anything, and the room forgets it all when it goes.
+    const stranger = { ...bo.credentials, token: "0".repeat(64) };
+    expect((await reach(stranger)).status).toBe(401);
+    await run(code, "UPDATE timers SET fire_at=1 WHERE kind='cleanup'");
+    expect(await runDurableObjectAlarm(roomOf(code))).toBe(true);
+    expect((await reach(bo.credentials)).status).toBe(401);
+  }, 20_000);
+
+  it("remembers only the last people who were sent away", async () => {
+    const host = await create();
+    const code = host.roomCode;
+    const alex = await connect(host);
+    const bo = await arrive(code, "Bo");
+    await drop(bo.inbox);
+    for (let count = 0; count < 40; count++)
+      await run(
+        code,
+        "INSERT INTO meta(k,v) VALUES(?,?)",
+        `removed:${count}`,
+        JSON.stringify(REMOVED_REASON),
+      );
+    expect(await alex.op({ type: "remove-player", seat: 1 })).toBe("ack");
+    const kept = await run(code, "SELECT k FROM meta WHERE k LIKE 'removed:%'");
+    expect(kept).toHaveLength(32);
+    expect(kept).toContainEqual({ k: "removed:39" });
+    expect(kept).not.toContainEqual({ k: "removed:0" });
+    expect(await farewell(bo.credentials)).toMatchObject({
+      reason: REMOVED_REASON,
+    });
   }, 20_000);
 
   it("gives the free place to someone already accepted, and leaves a match alone", async () => {
@@ -481,6 +554,166 @@ describe("The leader removes someone from the lobby", () => {
     expect(await alex.op({ type: "remove-player", seat })).toBe(
       "game-already-started",
     );
+  }, 20_000);
+});
+
+describe("After a restart that dropped every connection", () => {
+  /** A running match: Alex, Bo with Zoe on the same screen, Cam and a bot. */
+  async function table(options: Record<string, unknown> = {}) {
+    const host = await create(options);
+    const code = host.roomCode;
+    const alex = await connect(host);
+    const bo = await arrive(code, "Bo");
+    const cam = await arrive(code, "Cam");
+    expect(await bo.inbox.op({ type: "add-local", seat: 3, name: "Zoe" })).toBe(
+      "ack",
+    );
+    expect(await alex.op({ type: "add-bot", seat: 4 })).toBe("ack");
+    expect(await alex.op({ type: "start", fillBots: false })).toBe("ack");
+    return { code, host, bo: bo.credentials, cam: cam.credentials };
+  }
+  /** No close callback runs, so the room does not learn who was there. */
+  async function restart(code: string): Promise<void> {
+    await evictDurableObject(roomOf(code), { webSockets: "close" });
+    expect(await graces(code)).toEqual([]);
+  }
+  const graces = async (code: string) =>
+    Object.keys(await timers(code))
+      .filter((kind) => kind.startsWith("grace:"))
+      .sort();
+  async function endGraces(code: string): Promise<void> {
+    await run(code, "UPDATE timers SET fire_at=1 WHERE kind LIKE 'grace:%'");
+    expect(await runDurableObjectAlarm(roomOf(code))).toBe(true);
+  }
+  const absent = async (code: string) =>
+    (await lobbyOf(code)).seats
+      .filter((entry) => entry.absent)
+      .map((entry) => entry.seat);
+
+  it("counts whoever does not come back within a minute as gone", async () => {
+    const { code, host, bo, cam } = await table();
+    await restart(code);
+    const before = Date.now();
+    await connect(host);
+    // Neither Alex, who is back, nor the bot.
+    expect(await graces(code)).toEqual(["grace:1", "grace:2", "grace:3"]);
+    const started = (await timers(code))["grace:2"];
+    expect(started).toBeGreaterThanOrEqual(before + 60_000);
+    // Bo is back in time, with everyone on that screen, and nothing changed.
+    const back = await connect(bo);
+    expect(await graces(code)).toEqual(["grace:2"]);
+    // Other people coming back do not give Cam another minute.
+    expect((await timers(code))["grace:2"]).toBe(started);
+    await endGraces(code);
+    expect(await absent(code)).toEqual([2]);
+    expect(await lobbyOf(code)).toMatchObject({ hostSeat: 0 });
+    expect((await lobbyOf(code)).seats[1]).toMatchObject({
+      name: "Bo",
+      online: true,
+    });
+    expect(back.socket.readyState).toBe(WebSocket.OPEN);
+    // Someone who is gone does not get a second minute, but can still return.
+    await connect(bo);
+    expect(await graces(code)).toEqual([]);
+    await connect(cam);
+    expect(await absent(code)).toEqual([]);
+  }, 20_000);
+
+  it("passes the lead on when the leader does not come back", async () => {
+    const { code, host, bo } = await table();
+    await restart(code);
+    await connect(bo);
+    expect(await lobbyOf(code)).toMatchObject({ hostSeat: 0 });
+    expect(await graces(code)).toEqual(["grace:0", "grace:2"]);
+    await endGraces(code);
+    expect(await lobbyOf(code)).toMatchObject({ hostSeat: 1 });
+
+    // The results only wait for whoever leads now.
+    await connect(host);
+    await run(
+      code,
+      "UPDATE state SET json=json_set(json,'$.matchDeadline',1) WHERE id=1",
+    );
+    await run(code, "UPDATE timers SET fire_at=1 WHERE kind='match-end'");
+    expect(await runDurableObjectAlarm(roomOf(code))).toBe(true);
+    expect(await lobbyOf(code)).toMatchObject({ status: "finished" });
+    await restart(code);
+    await connect(host);
+    expect(Object.keys(await timers(code)).sort()).toEqual([
+      "cleanup",
+      "grace:1",
+    ]);
+    await endGraces(code);
+    expect(await lobbyOf(code)).toMatchObject({ hostSeat: 0 });
+    expect(Object.keys(await timers(code))).toEqual(["cleanup"]);
+  }, 20_000);
+
+  it("lets a room nobody comes back to fall asleep and expire", async () => {
+    const { code } = await table({
+      config: config({ timeLimitMinutes: null }),
+    });
+    await restart(code);
+    const { state } = await stored(code);
+    await run(code, "UPDATE timers SET fire_at=1");
+    expect(await runDurableObjectAlarm(roomOf(code))).toBe(true);
+    expect(Object.keys(await timers(code)).sort()).toEqual([
+      "abandoned",
+      "grace:0",
+      "grace:1",
+      "grace:2",
+      "grace:3",
+    ]);
+    const { abandoned } = await timers(code);
+    await endGraces(code);
+    expect(await timers(code)).toEqual({ abandoned });
+    expect((await stored(code)).state).toEqual(state);
+    await run(code, "UPDATE timers SET fire_at=1");
+    expect(await runDurableObjectAlarm(roomOf(code))).toBe(true);
+    expect(
+      await runInDurableObject(roomOf(code), (_instance, durable) =>
+        durable.storage.getAlarm(),
+      ),
+    ).toBeNull();
+  }, 20_000);
+
+  it("ends a pause once everyone is gone, and leaves a lobby alone", async () => {
+    const { code, host } = await table();
+    await run(
+      code,
+      "UPDATE state SET json=json_set(json,'$.pause',json(?)) WHERE id=1",
+      JSON.stringify({ kind: "paused", requestedBy: 0, startedAt: Date.now() }),
+    );
+    const paused = async () =>
+      (
+        await run(
+          code,
+          "SELECT json_extract(json,'$.pause.kind') AS kind FROM state",
+        )
+      )[0].kind;
+    await restart(code);
+    const alex = await connect(host);
+    expect(Object.keys(await timers(code)).sort()).toEqual([
+      "grace:1",
+      "grace:2",
+      "grace:3",
+    ]);
+    await endGraces(code);
+    expect(await paused()).toBe("paused");
+    await drop(alex);
+    await vi.waitFor(async () =>
+      expect(await graces(code)).toEqual(["grace:0"]),
+    );
+    await endGraces(code);
+    expect(await paused()).toBeNull();
+    expect(Object.keys(await timers(code))).toEqual(["match-end"]);
+
+    const lobby = await create();
+    await connect(lobby);
+    await arrive(lobby.roomCode, "Bo");
+    await restart(lobby.roomCode);
+    await connect(lobby);
+    expect(Object.keys(await timers(lobby.roomCode))).toEqual(["cleanup"]);
+    expect((await lobbyOf(lobby.roomCode)).seats[1].name).toBe("Bo");
   }, 20_000);
 });
 

@@ -23,8 +23,12 @@
 
 ### Fixed
 
-- When the leader turns you away, or the room has expired, the message leads back to the
-  home screen instead of offering to reconnect, which could never work.
+- When the leader turns you away or removes you, even while you are offline, or when the
+  room expires while you are connected, the message leads back to the home screen instead
+  of offering to reconnect, which could never work.
+- When the game restarts for an update, a player who does not come back within a minute
+  counts as gone, as after any other disconnection: a friend can take over their place,
+  and the lead passes on if they had it.
 - Rooms stay smooth when someone repeats the same change many times in a row: after a long
   series the game asks to wait a few seconds.
 - On the results screen, the leader can no longer hand the room to someone who is offline,

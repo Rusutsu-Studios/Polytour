@@ -130,7 +130,7 @@ stay unchanged. Saved legacy boards retain their original destination names.
 | Starting cash | 2,000,000 (configurable) |
 | Salary for crossing Start | 400,000 (configurable) |
 | Salary for landing exactly on Start | 150% of the salary; 600,000 by default |
-| Players | 2–4; empty seats stay empty or take a bot |
+| Players | 2-8; empty seats stay empty or take a bot |
 | Time limit | Whole minutes, from 15 to 1,440 (one day), or ∞; exact entry also accepts durations above 120 (e.g. 200); shortcuts 20/60/120; default 120 (then highest net worth wins) |
 | Round limit | 10,000 safety cap for timed games; none for ∞; custom tests/simulations use shorter caps |
 | Initial festivals | 3 (configurable); cities only with ×2 rent (saved reference rooms: cities or resorts) |

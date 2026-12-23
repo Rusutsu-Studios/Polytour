@@ -34,11 +34,14 @@ an approval, the seat of a bot or an absent player, or the next game, each with 
 capability hash) and a
 `local_seats` table (players sharing a device with a controller seat; they have no
 token of their own). `meta` holds the leader seat (`host`, default 0 for older
-rooms) and the `locked` flag, plus three kinds of keys about people who are gone:
+rooms) and the `locked` flag, plus four kinds of keys about people who are gone:
 `takeover:<seat>` once a grace ran out, `missed:<seat>` for the decisions a connected
-device let run out in a row (how many, since when and until when), and
-`replaced:<token hash>` with the name of whoever has that person's place now. The last
-kind stays until the room is deleted. `arriving:<member>` marks someone who joined the
+device let run out in a row (how many, since when and until when),
+`replaced:<token hash>` with the name of whoever has that person's place now, and
+`removed:<token hash>` with the reason the leader sent that person away. The last two
+stay until the room is deleted, and only the 32 newest `removed:` keys are kept; they
+answer that one capability, so coming back with a new one is not affected.
+`arriving:<member>` marks someone who joined the
 waiting list and has not connected yet, and `allowances` holds what each device and the
 room may still change (`change-allowance.ts`): it is written with the change it pays
 for, so it survives a reconnection and a sleep of the room. Both tables are created with the room; a room
@@ -103,8 +106,8 @@ engine-owned 30-second vote requires every human seat, including local players a
 disconnected humans under temporary bot takeover. The game continues until they
 all accept; rejection or expiry clears the vote. Multiplayer requests share a
 five-minute room cooldown measured in real time from the request. Waiting members
-and permanent bots cannot vote. A bot cannot be handed to a waiting member during
-a vote or pause, so the consenting roster stays fixed.
+and permanent bots cannot vote. A place cannot change hands during a vote, so the
+people it asked stay the same; an accepted pause allows it.
 
 An accepted pause persists its start time and removes gameplay alarms: match end,
 decision, bot and entropy. The engine rejects gameplay intents while paused. On
@@ -413,7 +416,7 @@ info is added later, redact per socket using the seat in the attachment.
 | `pause-vote` | `state.pause.deadline` during voting | Clear an expired vote; gameplay continues. Deferred during a pending dice commitment. |
 | `match-end` | `state.matchDeadline` | Finish an active unpaused match, including an unattended match. |
 | `decision` | `state.pending.deadline` (computed by the engine) | `applyTimeout` applies the rule-defined default for a human seat (auto-roll, decline purchase, auto-sell cheapest to cover debt). A connected device that lets two or more in a row run out, over at least 60 s, without a sign of life counts as absent. |
-| `grace:<seat>` | 60 s after socket close | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
+| `grace:<seat>` | 60 s after socket close, or after the room finds a human seat without a socket | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
 | `bot` | `botDecisionAt`: once the events that opened the decision have played at 1×, plus 0.7 s (roll) or 1.4 s (choice); 0.9 s after a wake-up | Bot picks an action via `botAction`; bot seats never hit the `decision` timeout. |
 | `cleanup` | 10 min after `Finished` | `deleteAll()` storage. |
 | `abandoned` | 7 days after the last player left a match without a time limit, or with more than 7 days to go | `deleteAll()` storage. The timer goes as soon as a player connects. |
@@ -452,7 +455,9 @@ game:
 - Clients reconnect on their own and resync through `welcome` + `lastSeq`; a
   protocol mismatch reloads the page ([PROTOCOL.md → Versioning](PROTOCOL.md#versioning)).
 - The 60 s `grace:<seat>` timer is far longer than a deploy reconnect, so a deploy
-  never hands a seat to a bot.
+  never hands a seat to a bot. A restart can drop sockets without `webSocketClose`,
+  so each time a player reconnects and at the start of every alarm the room starts
+  the grace of every human seat that has no socket, no grace and no takeover yet.
 - **New code must load games saved by the previous version.** `meta` stores a
   `stateVersion`; on load the DO climbs the ladder in `worker/state-migrations.ts`
   one version at a time before handing the state to the engine, then persists the

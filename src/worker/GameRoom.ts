@@ -104,6 +104,8 @@ type Attachment = {
   departing?: boolean;
   /** Who plays in the place this device had: its first message hears so. */
   replacedBy?: string;
+  /** Why the leader sent this person away: their first message hears so. */
+  removed?: string;
   invalid: number;
   tokens: number;
   rateAt: number;
@@ -131,6 +133,8 @@ const BOT_NAMES = [
 ] as const;
 /** People who can wait at once for a place, an approval or the next game. */
 const MAX_WAITING = 8;
+/** The last people the leader sent away, who may only hear it on returning. */
+const MAX_REMOVED = 32;
 /** A lobby, or a lobby the leader brought back, expires after two hours. */
 const LOBBY_LIFETIME = 7_200_000;
 /** How long a device may stay disconnected before the room plays without it. */
@@ -513,6 +517,17 @@ export class GameRoom extends DurableObject<Env> {
       "DELETE FROM meta WHERE k IN (?,?)",
       `claim:${id}`,
       `arriving:${id}`,
+    );
+  }
+  /**
+   * Someone the leader sends away may be offline: their next connection hears
+   * why. Coming back with the code gives them a new token, which this ignores.
+   */
+  private rememberRemoval(tokenHash: string, reason: string): void {
+    this.writeMeta(`removed:${tokenHash}`, reason);
+    this.ctx.storage.sql.exec(
+      "DELETE FROM meta WHERE k LIKE 'removed:%' AND rowid NOT IN (SELECT rowid FROM meta WHERE k LIKE 'removed:%' ORDER BY rowid DESC LIMIT ?)",
+      MAX_REMOVED,
     );
   }
   /** The place a waiting person asks for, while it can still change hands. */
@@ -974,6 +989,23 @@ export class GameRoom extends DurableObject<Env> {
           Date.now() + RECONNECT_GRACE,
         );
   }
+  /**
+   * A restart can drop every connection without a close callback. Players who
+   * have none, and no takeover yet, get the grace that callback would start.
+   */
+  private startMissingGrace(state: GameState): void {
+    this.startGrace(
+      state,
+      this.seats()
+        .filter(
+          ({ seat, control }) =>
+            control === "human" &&
+            !this.seatSockets(seat).length &&
+            this.readMeta<boolean>(`takeover:${seat}`) !== true,
+        )
+        .map(({ seat }) => seat),
+    );
+  }
 
   private lobby(): LobbyState {
     const room = this.readMeta<RoomMeta>("room");
@@ -1121,10 +1153,13 @@ export class GameRoom extends DurableObject<Env> {
       ? undefined
       : this.members().find((candidate) => candidate.token_hash === tokenHash);
     if (!entry && !member) {
-      const newcomer = this.readMeta<string>(`replaced:${tokenHash}`);
-      return newcomer === null
-        ? Response.json({ error: "unauthorized" }, { status: 401 })
-        : this.tellReplaced(tokenHash, newcomer);
+      const replacedBy = this.readMeta<string>(`replaced:${tokenHash}`);
+      if (replacedBy !== null)
+        return this.tellGone(`replaced:${tokenHash}`, { replacedBy });
+      const removed = this.readMeta<string>(`removed:${tokenHash}`);
+      if (removed !== null)
+        return this.tellGone(`removed:${tokenHash}`, { removed });
+      return Response.json({ error: "unauthorized" }, { status: 401 });
     }
     const existing = entry
       ? this.socketsWhere((attachment) => attachment.seat === entry.seat)
@@ -1195,12 +1230,14 @@ export class GameRoom extends DurableObject<Env> {
 
   /**
    * Browsers hide the status of a refused upgrade, so a player whose place was
-   * given away gets a socket that only says who has it now. It closes on the
-   * first message: a close sent along with the upgrade can overtake it, and the
-   * browser then never hears the reason.
+   * given away, or whom the leader sent away, gets a socket that only says so.
+   * It closes on the first message: a close sent along with the upgrade can
+   * overtake it, and the browser then never hears the reason.
    */
-  private tellReplaced(tokenHash: string, newcomer: string): Response {
-    const tag = `replaced:${tokenHash}`;
+  private tellGone(
+    tag: string,
+    news: Pick<Attachment, "replacedBy" | "removed">,
+  ): Response {
     if (this.ctx.getWebSockets(tag).length >= 2)
       return Response.json({ error: "too-many-connections" }, { status: 429 });
     const pair = new WebSocketPair();
@@ -1209,7 +1246,7 @@ export class GameRoom extends DurableObject<Env> {
       seat: null,
       synced: false,
       departing: true,
-      replacedBy: newcomer,
+      ...news,
       invalid: 0,
       tokens: 0,
       rateAt: Date.now(),
@@ -1329,6 +1366,8 @@ export class GameRoom extends DurableObject<Env> {
     if (!attachment) return socket.close(1008, "Session missing");
     if (attachment.replacedBy !== undefined)
       return socket.close(SEAT_GIVEN_CODE, attachment.replacedBy);
+    if (attachment.removed !== undefined)
+      return socket.close(NOT_ADMITTED_CODE, attachment.removed);
     if (attachment.departing) return socket.close(1008, "Left room");
     const now = Date.now();
     attachment.tokens =
@@ -1761,8 +1800,12 @@ export class GameRoom extends DurableObject<Env> {
         const connections = this.connectionsOf(
           (candidate) => candidate.seat === op.seat,
         );
+        const seats = this.controlledSeats(op.seat);
         done(() => {
-          this.releaseSeats(this.controlledSeats(op.seat));
+          for (const entry of this.seats())
+            if (seats.includes(entry.seat) && entry.token_hash !== null)
+              this.rememberRemoval(entry.token_hash, REMOVED_REASON);
+          this.releaseSeats(seats);
           // They still have the code: from now on the leader lets people in.
           this.writeMeta("locked", true);
         });
@@ -1797,9 +1840,13 @@ export class GameRoom extends DurableObject<Env> {
           return finish();
         }
         const sockets = this.memberSockets(op.member);
-        done(() => this.forgetMember(op.member));
+        const reason = "Not admitted";
+        done(() => {
+          this.forgetMember(op.member);
+          this.rememberRemoval(member.token_hash, reason);
+        });
         for (const turnedAway of sockets)
-          turnedAway.close(NOT_ADMITTED_CODE, "Not admitted");
+          turnedAway.close(NOT_ADMITTED_CODE, reason);
         return finish();
       }
       case "decline-claim":
@@ -2475,7 +2522,9 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
   private async updateTimers(): Promise<void> {
-    this.refreshTimers();
+    const state = this.readState()?.state ?? null;
+    if (state) this.startMissingGrace(state);
+    this.refreshTimers(state);
     await this.scheduleAlarm();
   }
   private async scheduleAlarm(): Promise<void> {
@@ -2495,7 +2544,9 @@ export class GameRoom extends DurableObject<Env> {
     if (this.deletingRoom || !this.schemaReady) return;
     // Old deployments can leave move/retry timers behind in rooms with no
     // audience. Cancel them on their first wake rather than execute a move.
-    this.refreshTimers();
+    const current = this.readState()?.state ?? null;
+    if (current) this.startMissingGrace(current);
+    this.refreshTimers(current);
     const due = this.ctx.storage.sql
       .exec<{ kind: string; fire_at: number }>(
         "SELECT kind,fire_at FROM timers WHERE fire_at<=? ORDER BY CASE kind WHEN 'cleanup' THEN 0 WHEN 'abandoned' THEN 0 WHEN 'match-end' THEN 1 ELSE 2 END,fire_at",

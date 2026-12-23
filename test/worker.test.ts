@@ -5549,16 +5549,12 @@ describe("Room leader, waiting room and shared screens", () => {
       }),
     ).toBe("ack");
     expect(await closed).toBe(4003);
-    const refused = await exports.default.fetch(
-      new Request(`${origin}/ws/room/${cam.roomCode}`, {
-        headers: {
-          Upgrade: "websocket",
-          Origin: origin,
-          "Sec-WebSocket-Protocol": `polytour, seat.${cam.token}`,
-        },
-      }),
-    );
-    expect(refused.status).toBe(401);
+    expect((await leave(cam)).status).toBe(401);
+    // A page that missed it hears the same answer when it connects again.
+    expect(await waitForClose(await connect(cam))).toEqual({
+      code: 4003,
+      reason: "Not admitted",
+    });
 
     // Opening the door admits whoever still waited at it.
     const dee = await join(host.roomCode, "Dee");

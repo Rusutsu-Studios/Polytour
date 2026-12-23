@@ -130,7 +130,9 @@ debug socket has been removed; `/api/health` remains.
   newcomers as `approved: false` members; unlocking admits them all. `admit` seats
   an admitted member at once in a lobby (in an empty place, else instead of a bot,
   while they are connected); `deny` removes a member and closes their sockets with code 4003
-  (`Not admitted`), so their capability stops working. `replace-bot` hands the
+  (`Not admitted`), so their capability stops working. A later connection with it is
+  accepted, then closed the same way on its first message, so someone who was offline
+  hears it too. `replace-bot` hands the
   place of a bot, or of a player who is gone, to an admitted member: the engine emits `PlayerControlChanged {seat,
   control: "human", name}` and the seat keeps its money, cities, cards and turn.
   If that seat was deciding, `DecisionOpened` gives the newcomer the whole decision
@@ -141,8 +143,10 @@ debug socket has been removed; `/api/health` remains.
   (`not-removable` for the leader's seat, a bot, an empty place or a local player).
   In one step it frees the seat and its local players, revokes the capability and
   locks the room, so that person can only come back if the leader lets them in. Their
-  sockets close with code 4003 (`Removed`), and an admitted person who waits takes
-  the place.
+  sockets close with code 4003 (`Removed`), as does a later connection with that
+  capability, on its first message, and an admitted person who waits takes the place.
+  The room remembers the last 32 people it removed or denied; older capabilities get
+  the plain 401.
 - An operation that asks for what the room already has (`settings`, `lock`,
   `choose-pawn`, `bot-difficulty`, `admit`, `claim-seat`, `decline-claim`) gets its
   `ack` and changes nothing: no write, no `lobby` for the others.
@@ -325,6 +329,8 @@ debug socket has been removed; `/api/health` remains.
   session token. Replay restores saved draws rather than drawing again.
 - Presence derives from live hibernatable sockets. A disconnected human has a
   60-second grace period before server bot takeover; reconnect restores control.
+  After a restart that dropped every socket, the grace of those who are missing
+  starts when the first player reconnects or at the next alarm.
 - With no open player sockets, a room sleeps instead of simulating bots. The match
   still ends at its original deadline. An accepted pause retains its decision and
   match budgets: resume shifts both deadlines by the elapsed pause duration.
