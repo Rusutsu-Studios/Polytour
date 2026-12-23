@@ -74,6 +74,9 @@
   gap: 10px;
   font-size: 12px;
 }
+.match-time:empty {
+  display: none;
+}
 .match-time > span {
   color: #225b6d;
 }

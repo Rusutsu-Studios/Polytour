@@ -166,6 +166,22 @@ export const FOUNTAINS: readonly TownFeature[] = [0, 1, 2, 3].map((corner) => ({
   height: 0.2,
 }));
 
+/**
+ * The clock tower carries the match timer. It stands at the very center of the
+ * plaza, between the resting dice, and is the one town object taller than a
+ * die. On screen the dice leave 0.262 free on each side of the center, so its
+ * shaft is narrower than that up to the head, which starts above their tops.
+ * Heights are measured from the lawn.
+ */
+export const CLOCK_TOWER = {
+  shaft: { radius: 0.22, height: 1 },
+  head: { radius: 0.3, top: 1.55 },
+  roof: { radius: 0.36 },
+  height: 1.98,
+  /** Lower edge of the sign with the digits, just over the dice on screen. */
+  sign: 1.07,
+} as const;
+
 /** A tree, sized to stay under the visibility cap where it grows. */
 export type TownTree = { readonly position: Vec2; readonly height: number };
 export const TREE_RADIUS = 0.11;

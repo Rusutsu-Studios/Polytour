@@ -106,7 +106,9 @@ import HeldCardHand from "./ui/HeldCardHand.js";
 import Icon from "./ui/Icon.js";
 import InvitationEntry from "./ui/InvitationEntry.js";
 import LuckCardHelp from "./ui/LuckCardHelp.js";
+import MatchClock from "./ui/MatchClock.js";
 import MatchNews from "./ui/MatchNews.js";
+import type { MatchClockState } from "./ui/match-clock.js";
 import PauseMenu, { type SettingsTab } from "./ui/PauseMenu.js";
 import {
   deviceSeats,
@@ -995,39 +997,6 @@ function Help({
   );
 }
 
-function MatchClock({
-  deadline,
-  finished,
-  pausedAt,
-}: {
-  deadline: number | null;
-  finished: boolean;
-  pausedAt: number | null;
-}) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (finished || deadline === null || pausedAt !== null) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [deadline, finished, pausedAt]);
-  if (deadline === null) return null;
-  const seconds = finished
-    ? 0
-    : Math.max(0, Math.ceil((deadline - (pausedAt ?? now)) / 1000));
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const text = `${hours ? `${hours}:` : ""}${hours ? String(minutes).padStart(2, "0") : minutes}:${String(seconds % 60).padStart(2, "0")}`;
-  return (
-    <time
-      className="match-clock"
-      dateTime={`PT${seconds}S`}
-      title={t("Temps de partie restant", "Time remaining")}
-    >
-      {text}
-    </time>
-  );
-}
-
 // The deciding player's remaining time, as a bar under their name. The engine's
 // deadline also holds the animations that open the decision, so the bar waits
 // at full until the player's own window starts, then drains in real time.
@@ -1213,6 +1182,15 @@ function MatchView({
     authoritative.pause?.kind === "paused"
       ? authoritative.pause.startedAt
       : null;
+  const matchFinished = authoritative.status === "finished";
+  const clock = useMemo<MatchClockState>(
+    () => ({
+      deadline: authoritative.matchDeadline,
+      finished: matchFinished,
+      pausedAt,
+    }),
+    [authoritative.matchDeadline, matchFinished, pausedAt],
+  );
   const pauseBlocked =
     room.pending ||
     room.leaving ||
@@ -1670,6 +1648,7 @@ function MatchView({
               saleSeat={salePending ? salePending.seat : undefined}
               saleSelected={saleSelected}
               saleBlocked={saleBlocked}
+              clock={boardZoomAvailable ? clock : undefined}
             />
           </Suspense>
         </SceneBoundary>
@@ -1689,21 +1668,8 @@ function MatchView({
                 )}
               </span>
             )}
-          {game.config.timeLimitMinutes === null && (
-            <span
-              className="match-clock"
-              role="img"
-              aria-label={t("Durée illimitée", "Unlimited duration")}
-              title={t("Durée illimitée", "Unlimited duration")}
-            >
-              ∞
-            </span>
-          )}
-          <MatchClock
-            deadline={authoritative.matchDeadline}
-            finished={authoritative.status === "finished"}
-            pausedAt={pausedAt}
-          />
+          {/* The clock tower on the board shows it once the 3D board is up. */}
+          {!boardZoomAvailable && <MatchClock clock={clock} />}
           {pausedAt !== null && (
             <button
               type="button"
