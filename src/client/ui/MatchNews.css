@@ -32,11 +32,10 @@
   height: 54px;
   border-radius: 50%;
 }
-/* The painted stadium stands out over the edge of the line. */
 .match-news-cup {
   flex-shrink: 0;
-  width: 78px;
-  margin: -18px 0 -10px;
+  width: 62px;
+  margin-block: -3px -5px;
 }
 .match-news-cup img {
   display: block;

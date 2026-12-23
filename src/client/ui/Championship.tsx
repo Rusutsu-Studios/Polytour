@@ -6,6 +6,7 @@ import {
 import { useLocale } from "../i18n.js";
 import { money, tileName } from "./board-display.js";
 import { cardSubject } from "./CardArt.js";
+import Icon from "./Icon.js";
 import "./Championship.css";
 
 /** The corner space of the board where players organise the championship. */
@@ -50,7 +51,7 @@ export default function ChampionshipChip({
         )}
         onClick={() => onInspect(STADIUM_TILE)}
       >
-        <Stadium />
+        <Icon name="trophy" size={20} />
         <span className="championship-city">
           {t("Pas de championnat", "No championship")}
         </span>

@@ -38,12 +38,9 @@
   font-size: 15px;
   font-weight: 700;
 }
-/* Nobody hosts it yet: the stadium waits, small and pale. */
-.championship-chip[data-empty] .championship-stadium {
-  width: 28px;
-  height: 28px;
-  margin-block: 0 -5px;
-  opacity: 0.6;
+/* Nobody hosts it yet: only a sign, no stadium. */
+.championship-chip[data-empty] .icon {
+  color: var(--violet);
 }
 /* The price tags of a forced sale reach under the bar. */
 body:has(.sale-tile-quote) .championship-chip {

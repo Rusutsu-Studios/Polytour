@@ -14,7 +14,10 @@ const CORAL = "#f6625a";
 const LILAC = "#d3b8fb";
 const MINT = "#93ecbb";
 const AQUA = "#6fe0ea";
-/** Gold gives, coral costs, lilac hits a city, mint protects, aqua travels. */
+/**
+ * Gold gives, coral costs, lilac hits a city, mint protects, aqua travels. The
+ * three kept cards wear the colour they have in a hand and on the table.
+ */
 const GROUND: Record<Card, string> = {
   Windfall: GOLD,
   "Stadium Call": GOLD,
@@ -35,9 +38,9 @@ const GROUND: Record<Card, string> = {
   "Forced Sale": LILAC,
   "Power Cut": LILAC,
   Shield: MINT,
-  "Guardian Angel": MINT,
+  "Guardian Angel": GOLD,
   Coupon: MINT,
-  Escape: MINT,
+  Escape: AQUA,
   "Grand Tour": AQUA,
   "Jet Set": AQUA,
   Tailwind: AQUA,

@@ -64,11 +64,13 @@ export const PLAYER_SHADES = [
   "#c94f04",
   "#c93d98",
 ] as const;
+/** The dark ink of the interface; the board prints with its own. */
+const NUIT = "#2a1a5e";
 /** A player's colours for the styles of an element and everything inside it. */
 export const playerStyle = (seat: Seat) =>
   ({
     "--player-color": PLAYER_COLORS[seat],
-    "--player-ink": PLAYER_INKS[seat],
+    "--player-ink": PLAYER_INKS[seat] === DARK_INK ? NUIT : PLAYER_INKS[seat],
     "--player-text": PLAYER_TEXTS[seat],
     "--player-shade": PLAYER_SHADES[seat],
   }) as CSSProperties;

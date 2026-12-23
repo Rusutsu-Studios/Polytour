@@ -14,20 +14,14 @@
 }
 /* Coloured like the dice of the board, so that they stand out on white. */
 .dice-faces rect {
-  fill: var(--violet);
+  fill: var(--player-color, var(--violet));
 }
 .dice-faces .die-side {
-  fill: var(--violet-deep);
+  fill: var(--player-shade, var(--violet-deep));
 }
 .dice-faces path {
   fill: none;
-  stroke: #ffffff;
+  stroke: var(--player-ink, #ffffff);
   stroke-width: 18;
   stroke-linecap: round;
-}
-.dice-faces svg + svg rect {
-  fill: var(--pink);
-}
-.dice-faces svg + svg .die-side {
-  fill: var(--pink-deep);
 }
