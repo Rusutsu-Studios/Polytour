@@ -3,7 +3,8 @@ import type { Part } from "../bake.js";
 import type { Vec3 } from "../board-layout.js";
 import type { Model } from "../model.js";
 import { GOLD } from "../models.js";
-import { hotelModel } from "./plinth.js";
+import { archway } from "./faro.js";
+import { hotelModel, PLINTH_TOP } from "./plinth.js";
 
 const STONE = "#ecd2a2";
 const STONE_SHADE = "#c39c66";
@@ -19,24 +20,23 @@ const PINE_SHADE = "#3f6638";
 
 /** The walls stand on the first step: they are wider than the second. */
 const FOOT = 0.032;
-const STOREY = 0.085;
+const STOREY = 0.08;
+/** Top of the ring that goes all the way round, and of the high wall behind. */
 const LOW = FOOT + STOREY * 2 + 0.012;
-const HIGH = FOOT + STOREY * 3 + 0.083;
-const FLOOR = 0.115;
+const HIGH = FOOT + STOREY * 3 + 0.09;
+const FLOOR = 0.105;
 
-/** Half the length and half the depth of an oval. */
+/** Half the length and half the depth of an oval: barely longer than deep. */
 type Oval = readonly [length: number, depth: number];
-const OUTER: Oval = [0.352, 0.18];
-const OUTER_BACK: Oval = [0.326, 0.154];
-const INNER: Oval = [0.32, 0.148];
-const INNER_BACK: Oval = [0.296, 0.128];
-const ARENA: Oval = [0.18, 0.066];
-const SAIL: Oval = [0.212, 0.072];
+const OUTER: Oval = [0.23, 0.182];
+const OUTER_BACK: Oval = [0.208, 0.16];
+const ARENA: Oval = [0.11, 0.072];
+const SAIL: Oval = [0.142, 0.1];
 
-const BAYS = 20;
+const BAYS = 24;
 /** Bays from the middle of the back to where the high wall breaks off. */
-const WHOLE = 6;
-const BROKEN = 8;
+const WHOLE = 4;
+const BROKEN = 9;
 
 /** Turns between the bays, from the back (0) over +x, all equally wide. */
 const TURNS = (() => {
@@ -120,7 +120,7 @@ function arch(oval: Oval, bay: number, y: number): Part {
   const [ax, , az] = corner(oval, bay, 0);
   const [bx, , bz] = corner(oval, bay + 1, 0);
   const turn = Math.atan2(-(bz - az), bx - ax) + Math.PI;
-  const [width, height] = [0.049, 0.063];
+  const [width, height] = [0.033, 0.058];
   const r = width / 2;
   const shape = new THREE.Shape();
   shape.moveTo(-r, 0);
@@ -128,7 +128,7 @@ function arch(oval: Oval, bay: number, y: number): Part {
   shape.lineTo(r, height - r);
   shape.absarc(0, height - r, r, 0, Math.PI, false);
   return {
-    geometry: new THREE.ShapeGeometry(shape, 3),
+    geometry: new THREE.ShapeGeometry(shape, 2),
     color: DARK,
     position: [
       (ax + bx) / 2 + Math.sin(turn) * 0.003,
@@ -154,16 +154,13 @@ const pine = (x: number, z: number): Part[] => [
   },
 ];
 
-/** An oval arena: high at the back, broken down to two storeys in front. */
+/** A round arena: its whole ring stands, with a higher wall round the back. */
 export function rome(): Model {
   const flat = (y: number) => () => y;
   const all = range(0, BAYS);
   const high = range(-BROKEN, BROKEN);
   const whole = range(-WHOLE, WHOLE);
-  const open = range(BROKEN, BAYS - BROKEN);
   const broken = high.filter((bay) => !whole.includes(bay));
-  // Where the inside of the high wall can be seen past its sails.
-  const bare = high.filter((bay) => bay >= WHOLE - 3 || bay < 3 - WHOLE);
   const levels = [0, 1, 2, 3].map((storey) => FOOT + storey * STOREY);
   const crest = (bay: number) => {
     const past = Math.max(0, Math.abs(bay) - WHOLE) / (BROKEN - WHOLE);
@@ -171,68 +168,59 @@ export function rome(): Model {
   };
   return hotelModel(
     [
-      // The high outer wall. Sails hide most of its inside.
-      ...storeys(whole, OUTER, [...levels, HIGH]),
+      // The ring that goes all the way round, with its rows of seats inside.
+      ...storeys(all, OUTER, [levels[0], levels[1], LOW]),
       {
-        geometry: strip(broken, OUTER, flat(FOOT), OUTER, crest),
+        geometry: strip(all, OUTER, flat(LOW), OUTER_BACK, flat(LOW)),
+        color: SEATS,
+      },
+      {
+        geometry: strip(all, OUTER_BACK, flat(LOW), ARENA, flat(FLOOR)),
+        color: SEATS,
+        fade: SEATS_SHADE,
+      },
+      // The high wall on it, broken off in a slope at both ends.
+      ...storeys(whole, OUTER, [LOW, levels[3], HIGH]),
+      {
+        geometry: strip(broken, OUTER, flat(LOW), OUTER, crest),
         color: PATCH,
         fade: PATCH_SHADE,
       },
       {
-        geometry: strip(bare, OUTER_BACK, crest, OUTER_BACK, flat(LOW)),
+        geometry: strip(high, OUTER_BACK, crest, OUTER_BACK, flat(LOW)),
         color: BRICK,
       },
       {
         geometry: strip(broken, OUTER, crest, OUTER_BACK, crest),
         color: SEATS,
       },
-      {
-        geometry: faces(
-          [-1, 1].map((side) => {
-            const bay = side * BROKEN;
-            const ends: [Vec3, Vec3, Vec3, Vec3] = [
-              corner(OUTER, bay, FOOT),
-              corner(OUTER, bay, LOW),
-              corner(INNER, bay, LOW),
-              corner(INNER, bay, FOOT),
-            ];
-            return side > 0 ? ends : (ends.reverse() as typeof ends);
-          }),
-        ),
-        color: BRICK,
-      },
-      // The lower ring behind it, with its rows of seats.
-      ...storeys(open, INNER, [FOOT, FOOT + STOREY, LOW]),
-      {
-        geometry: strip(all, OUTER_BACK, flat(LOW), INNER_BACK, flat(LOW)),
-        color: SEATS,
-      },
-      {
-        geometry: strip(all, INNER_BACK, flat(LOW), ARENA, flat(FLOOR)),
-        color: SEATS,
-        fade: SEATS_SHADE,
-      },
-      ...whole.flatMap((bay) =>
-        [0, 1, 2].map((row) => arch(OUTER, bay, levels[row] + 0.006)),
+      ...all.flatMap((bay) =>
+        [0, 1].map((row) => arch(OUTER, bay, levels[row] + 0.008)),
       ),
-      ...broken.map((bay) => arch(OUTER, bay, levels[0] + 0.006)),
-      ...[-WHOLE - 1, WHOLE].map((bay) => arch(OUTER, bay, levels[1] + 0.006)),
-      ...open.flatMap((bay) =>
-        [0, 1].map((row) => arch(INNER, bay, levels[row] + 0.006)),
-      ),
+      ...whole.map((bay) => arch(OUTER, bay, LOW + 0.008)),
       {
-        geometry: new THREE.CircleGeometry(0.03, 8)
+        geometry: new THREE.CircleGeometry(0.026, 8)
           .rotateX(-Math.PI / 2)
-          .scale(1.6, 1, 1),
+          .scale(1.3, 1, 1),
         color: GOLD,
         position: [0, FLOOR + 0.003, 0],
       },
-      ...pine(-0.355, -0.115),
-      ...pine(0.355, -0.115),
+      // A small triumphal arch on one side, umbrella pines on the other.
+      {
+        geometry: archway(
+          { width: 0.13, height: 0.13, depth: 0.06 },
+          { width: 0.05, height: 0.085 },
+        ),
+        color: STONE,
+        fade: STONE_SHADE,
+        position: [0.325, PLINTH_TOP, 0.045],
+      },
+      ...pine(-0.325, -0.07),
+      ...pine(-0.3, 0.09),
     ],
     [
       {
-        geometry: new THREE.CircleGeometry(1, 14)
+        geometry: new THREE.CircleGeometry(1, 16)
           .rotateX(-Math.PI / 2)
           .scale(ARENA[0] + 0.01, 1, ARENA[1] + 0.01),
         color: "#ffffff",
@@ -251,7 +239,7 @@ export function rome(): Model {
             OUTER_BACK,
             flat(HIGH),
             SAIL,
-            flat(HIGH - 0.1),
+            flat(HIGH - 0.075),
           ),
           color: odd ? "#ffffff" : "#d4d4d4",
         }),
