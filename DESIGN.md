@@ -149,9 +149,11 @@ Compact ivory controls use restrained structural shadows, and action buttons ret
 
 **The Material Rule.** Depth describes a physical toy or a usable control.
 
+**The Ink Rule.** The toys on the board belong to the same hand as the Chance cards and the player portraits (issue #36): flat colors in three shades, never a plastic gradient or a shine, and a thin dark line in the ink of the printed signs. The line marks what matters in play: the pawn in turn, every building on a lot and the corner landmarks. The town in the center, the dice and the money keep the flat shades without a line, so they stay behind the lots at a glance. Waiting pawns keep their thin ivory rim instead. The line is never colored, never thicker than a printed letter's stroke, and never drawn around windows, poles or other small parts.
+
 ## Shapes
 
-Softly curved controls belong to the toy-game language. Corner HUDs remain compact rather than becoming a repeated grid of large cards. Roofs, palms, flags and pawns retain simple low-poly geometry. Building levels must remain distinguishable; a festival city hangs a garland of vivid pennants between two masts along its plot, which reads well from the board's angle; a championship host adds two searchlights. No multiplier floats over the board: the inspector shows it. Ownership flags carry the player's color.
+Softly curved controls belong to the toy-game language. Corner HUDs remain compact rather than becoming a repeated grid of large cards. Roofs, palms, flags and pawns retain simple low-poly geometry, drawn in flat shades. Building levels must remain distinguishable; a festival city hangs a garland of vivid pennants between two masts along its plot, which reads well from the board's angle; a championship host adds two searchlights. No multiplier floats over the board: the inspector shows it. Ownership flags carry the player's color.
 
 ## Components
 

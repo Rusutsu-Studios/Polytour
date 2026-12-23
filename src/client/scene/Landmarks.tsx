@@ -12,7 +12,9 @@ import { PLAYER_COLORS, tileName } from "../ui/board-display.js";
 import { bake, type Part } from "./bake.js";
 import { LOT_TOP, tileCenter, tilePoint, type Vec3 } from "./board-layout.js";
 import { canvasTexture, labelTexture, mix } from "./board-textures.js";
+import { Line } from "./Line.js";
 import { palmParts, parasolGeometry } from "./models.js";
+import { SHADES } from "./toon.js";
 import { useDisposable } from "./use-disposable.js";
 
 // Small original landmarks on the island, championship and world-tour corners;
@@ -51,13 +53,16 @@ function islandGeometry() {
 function Island() {
   const geometry = useDisposable(islandGeometry);
   return (
-    <mesh geometry={geometry} castShadow receiveShadow>
-      <meshStandardMaterial
-        vertexColors
-        roughness={0.9}
-        side={THREE.DoubleSide}
-      />
-    </mesh>
+    <>
+      <Line around={geometry} />
+      <mesh geometry={geometry} castShadow receiveShadow>
+        <meshToonMaterial
+          gradientMap={SHADES}
+          vertexColors
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+    </>
   );
 }
 
@@ -702,19 +707,20 @@ function Stadium({
 
   return (
     <group position={STADIUM_ANCHOR} rotation={[0, SCREEN_YAW, 0]}>
+      <Line around={body} />
       <mesh geometry={body} castShadow receiveShadow>
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           vertexColors
-          roughness={0.7}
           side={THREE.DoubleSide}
         />
       </mesh>
       <mesh geometry={accents}>
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           color={hostColor ?? CORAL}
           emissive={hostColor ?? "#000000"}
           emissiveIntensity={hostColor ? 0.55 : 0}
-          roughness={0.5}
           side={THREE.DoubleSide}
         />
       </mesh>
@@ -722,9 +728,9 @@ function Stadium({
         <meshMatcapMaterial vertexColors matcap={glaze} />
       </mesh>
       <mesh geometry={stands} receiveShadow>
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           map={seats}
-          roughness={0.85}
           side={THREE.DoubleSide}
         />
       </mesh>
@@ -734,10 +740,11 @@ function Stadium({
         receiveShadow
       >
         <planeGeometry args={[STADIUM.pitch.width, STADIUM.pitch.depth]} />
-        <meshStandardMaterial map={turf} roughness={0.9} />
+        <meshToonMaterial gradientMap={SHADES} map={turf} />
       </mesh>
       <mesh geometry={lights}>
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           side={THREE.DoubleSide}
           color="#fff8e8"
           emissive={glow}
@@ -776,7 +783,7 @@ function Stadium({
         </mesh>
       )}
       <instancedMesh ref={flags} args={[pennant, undefined, tops.length]}>
-        <meshStandardMaterial roughness={0.8} side={THREE.DoubleSide} />
+        <meshToonMaterial gradientMap={SHADES} side={THREE.DoubleSide} />
       </instancedMesh>
       <group ref={trophy} position={[0, STADIUM.trophy.y, 0]}>
         <mesh geometry={cup} castShadow>
@@ -1137,7 +1144,7 @@ function Airport({
   const plane = useRef<THREE.Group>(null);
   const radar = useRef<THREE.Group>(null);
   const sock = useRef<THREE.Group>(null);
-  const beacon = useRef<THREE.MeshStandardMaterial>(null);
+  const beacon = useRef<THREE.MeshToonMaterial>(null);
   const puffs = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const { tower, plane: pose, windsock } = AIRPORT;
@@ -1181,8 +1188,9 @@ function Airport({
 
   return (
     <group position={AIRPORT_ANCHOR} rotation={[0, SCREEN_YAW, 0]}>
+      <Line around={body} and={glass} />
       <mesh geometry={body} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors roughness={0.7} />
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
       </mesh>
       <mesh geometry={glass} castShadow>
         <meshMatcapMaterial vertexColors matcap={glaze} />
@@ -1190,12 +1198,13 @@ function Airport({
       <group ref={radar} position={[tower.x, 0.688, tower.z]}>
         <mesh position={[0.012, 0, 0]}>
           <boxGeometry args={[0.1, 0.026, 0.012]} />
-          <meshStandardMaterial color="#e8ecef" roughness={0.5} />
+          <meshToonMaterial gradientMap={SHADES} color="#e8ecef" />
         </mesh>
       </group>
       <mesh position={[tower.x, AIRPORT.tower.top, tower.z]}>
         <sphereGeometry args={[0.015, 10, 8]} />
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           ref={beacon}
           color="#ff6b5a"
           emissive="#ff3b2a"
@@ -1208,16 +1217,17 @@ function Airport({
         position={[windsock.x, windsock.height - 0.02, windsock.z]}
       >
         <mesh geometry={sockGeometry}>
-          <meshStandardMaterial
+          <meshToonMaterial
+            gradientMap={SHADES}
             vertexColors
-            roughness={0.85}
             side={THREE.DoubleSide}
           />
         </mesh>
       </group>
       <group ref={plane} position={[pose.x, pose.y, 0]}>
+        <Line around={jet} />
         <mesh geometry={jet} castShadow>
-          <meshStandardMaterial vertexColors roughness={0.35} />
+          <meshToonMaterial gradientMap={SHADES} vertexColors />
         </mesh>
         <instancedMesh
           ref={puffs}
@@ -1225,11 +1235,11 @@ function Airport({
           frustumCulled={false}
         >
           <icosahedronGeometry args={[1, 2]} />
-          <meshStandardMaterial
+          <meshToonMaterial
+            gradientMap={SHADES}
             color="#ffffff"
             emissive="#ffffff"
             emissiveIntensity={0.4}
-            roughness={1}
           />
         </instancedMesh>
       </group>

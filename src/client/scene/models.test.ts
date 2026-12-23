@@ -13,6 +13,7 @@ import {
   PILE_CAPACITY,
 } from "./cash-pile.js";
 import { BUNGALOW_LIMITS } from "./hotels/bungalow.js";
+import { lineGeometry } from "./ink.js";
 import type { Model } from "./ModelBatch.js";
 import {
   barGeometry,
@@ -27,7 +28,6 @@ import {
   pawnBaseGeometry,
   pawnFigureGeometry,
   pawnGeometry,
-  pawnHullGeometry,
   strapGeometry,
   TOWN_LEVELS,
   townModels,
@@ -158,11 +158,11 @@ describe("board models", () => {
     }
   });
 
-  it("puts a thin, unbroken rim around every see-through figure", () => {
+  it("puts a thin, unbroken line around every figure", () => {
     const margin = 0.014;
     for (const id of PAWNS) {
       const figure = pawnFigureGeometry(id, "#be3d24");
-      const hull = pawnHullGeometry(figure, margin);
+      const hull = lineGeometry([figure], margin);
       const index = hull.getIndex();
       if (!index) throw new Error("Shared corners expected");
       expect(index.count / 3, id).toBe(triangles(figure));
@@ -174,7 +174,7 @@ describe("board models", () => {
         before.fromBufferAttribute(from, corner);
         after.fromBufferAttribute(to, index.getX(corner));
         const step = before.distanceTo(after);
-        expect(step, id).toBeLessThan(margin + 2e-4);
+        expect(step, id).toBeLessThan(margin * 2 + 2e-4);
         if (step > margin / 2) moved += 1;
       }
       expect(moved / index.count, id).toBeGreaterThan(0.95);

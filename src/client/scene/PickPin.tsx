@@ -2,6 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type * as THREE from "three";
 import { LOT_TOP, tileCenter } from "./board-layout.js";
+import { SHADES } from "./toon.js";
 
 /** The pin on a clicked space, in the chooser's colour. */
 export default function PickPin({
@@ -47,15 +48,15 @@ export default function PickPin({
         <group position={[0, 0.82, 0]}>
           <mesh position={[0, -0.17, 0]} rotation={[Math.PI, 0, 0]} castShadow>
             <coneGeometry args={[0.105, 0.32, 16]} />
-            <meshStandardMaterial color={color} roughness={0.55} />
+            <meshToonMaterial gradientMap={SHADES} color={color} />
           </mesh>
           <mesh castShadow>
             <sphereGeometry args={[0.15, 18, 14]} />
-            <meshStandardMaterial color={color} roughness={0.55} />
+            <meshToonMaterial gradientMap={SHADES} color={color} />
           </mesh>
           <mesh>
             <torusGeometry args={[0.152, 0.026, 8, 24]} />
-            <meshStandardMaterial color="#fffaf0" roughness={0.6} />
+            <meshToonMaterial gradientMap={SHADES} color="#fffaf0" />
           </mesh>
         </group>
       </group>

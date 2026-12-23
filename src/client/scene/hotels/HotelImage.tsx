@@ -1,4 +1,5 @@
 import type { Vec3 } from "../board-layout.js";
+import { toyLine } from "../ink.js";
 import { bungalow } from "./bungalow.js";
 import type { HotelCity } from "./cities.js";
 import { HOTELS } from "./index.js";
@@ -30,10 +31,12 @@ function draw(of: HotelImageProps["of"], color: string, scale: number) {
   const key = `${of} ${color} ${scale}`;
   const known = drawn.get(key);
   if (known) return known;
+  const model = of === "bungalow" ? bungalow() : HOTELS[of]();
   const picture = drawModel(
-    of === "bungalow" ? bungalow() : HOTELS[of](),
+    model,
     color,
     hotelView(CARD_DIRECTION, scale * DENSITY),
+    toyLine(model.body, model.trim),
   );
   const canvas = document.createElement("canvas");
   canvas.width = picture.width;

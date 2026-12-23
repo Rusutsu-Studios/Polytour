@@ -38,6 +38,7 @@ import {
   hotelView,
   type Picture,
 } from "../../src/client/scene/hotels/picture.js";
+import { toyLine } from "../../src/client/scene/ink.js";
 import type { Model } from "../../src/client/scene/model.js";
 import { lotModels } from "../../src/client/scene/models.js";
 
@@ -113,12 +114,17 @@ function draw(model: Model, color: string, side: Side, scale: number): Tile {
   const fine = scale === REAL ? 4 : 2;
   const view = hotelView(SIDES[side], scale);
   const { width, height } = view;
-  const large = drawModel(model, color, {
-    ...view,
-    scale: scale * fine,
-    width: width * fine,
-    height: height * fine,
-  });
+  const large = drawModel(
+    model,
+    color,
+    {
+      ...view,
+      scale: scale * fine,
+      width: width * fine,
+      height: height * fine,
+    },
+    toyLine(model.body, model.trim),
+  );
   const pixels = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y++)
     for (let x = 0; x < width; x++) {

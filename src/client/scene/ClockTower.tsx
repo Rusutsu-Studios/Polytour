@@ -7,6 +7,7 @@ import {
 } from "../ui/match-clock.js";
 import { bake, type Part } from "./bake.js";
 import { LAWN_TOP } from "./board-layout.js";
+import { SHADES } from "./toon.js";
 import { CLOCK_TOWER } from "./town-layout.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -169,7 +170,7 @@ export default function ClockTower({
   return (
     <group position={[0, LAWN_TOP, 0]}>
       <mesh geometry={tower} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors roughness={0.75} />
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
       </mesh>
       {/* Unlit: a dial in the shade of a die still reads at a glance. */}
       <mesh geometry={dials}>

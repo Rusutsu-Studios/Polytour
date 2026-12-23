@@ -31,6 +31,7 @@ import {
   wheelGeometry,
   wheelLegsGeometry,
 } from "./models.js";
+import { SHADES } from "./toon.js";
 import {
   CAROUSEL,
   FERRIS_WHEEL,
@@ -251,28 +252,28 @@ function TownBuildings({
       <ModelBatch make={townModels} capacity={TOWN_MODELS} handle={batch} />
       <instancedMesh ref={trunks} args={[undefined, undefined, TREES]}>
         <cylinderGeometry args={[0.5, 0.7, 1, 5]} />
-        <meshStandardMaterial color="#9a6a3e" roughness={1} />
+        <meshToonMaterial gradientMap={SHADES} color="#9a6a3e" />
       </instancedMesh>
       <instancedMesh
         ref={crowns}
         args={[crownShape, undefined, TREES]}
         castShadow
       >
-        <meshStandardMaterial vertexColors roughness={0.95} />
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
       </instancedMesh>
       <group ref={crane} visible={false}>
         <mesh position={[0, 0.42, 0]} castShadow>
           <boxGeometry args={[0.035, 0.84, 0.035]} />
-          <meshStandardMaterial color="#f2b632" />
+          <meshToonMaterial gradientMap={SHADES} color="#f2b632" />
         </mesh>
         <group ref={jib} position={[0, 0.84, 0]}>
           <mesh position={[0.17, 0, 0]} castShadow>
             <boxGeometry args={[0.46, 0.028, 0.028]} />
-            <meshStandardMaterial color="#f2b632" />
+            <meshToonMaterial gradientMap={SHADES} color="#f2b632" />
           </mesh>
           <mesh position={[-0.09, -0.02, 0]}>
             <boxGeometry args={[0.07, 0.05, 0.05]} />
-            <meshStandardMaterial color="#5c6b74" />
+            <meshToonMaterial gradientMap={SHADES} color="#5c6b74" />
           </mesh>
           <mesh position={[0.3, -0.16, 0]}>
             <boxGeometry args={[0.006, 0.3, 0.006]} />
@@ -474,14 +475,14 @@ function AmbientLife({ animated }: { animated: boolean }) {
         frustumCulled={false}
         castShadow
       >
-        <meshStandardMaterial vertexColors roughness={0.45} />
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
       </instancedMesh>
       <instancedMesh
         ref={cabins}
         args={[car.body, undefined, CAR_COLORS.length]}
         frustumCulled={false}
       >
-        <meshStandardMaterial vertexColors roughness={0.4} />
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
       </instancedMesh>
       {/* The big wheel turns square to the camera. */}
       <group
@@ -493,11 +494,11 @@ function AmbientLife({ animated }: { animated: boolean }) {
         rotation={[0, Math.PI / 4, 0]}
       >
         <mesh geometry={legs} castShadow>
-          <meshStandardMaterial vertexColors />
+          <meshToonMaterial gradientMap={SHADES} vertexColors />
         </mesh>
         <group ref={wheel} position={[0, WHEEL_HUB, 0]}>
           <mesh geometry={rim} castShadow>
-            <meshStandardMaterial vertexColors />
+            <meshToonMaterial gradientMap={SHADES} vertexColors />
           </mesh>
         </group>
         <instancedMesh
@@ -506,7 +507,7 @@ function AmbientLife({ animated }: { animated: boolean }) {
           frustumCulled={false}
           castShadow
         >
-          <meshStandardMaterial vertexColors roughness={0.6} />
+          <meshToonMaterial gradientMap={SHADES} vertexColors />
         </instancedMesh>
       </group>
       {/* A carousel with bobbing horses under a striped canopy. */}
@@ -515,7 +516,7 @@ function AmbientLife({ animated }: { animated: boolean }) {
         position={[CAROUSEL.position[0], LAWN_TOP, CAROUSEL.position[1]]}
       >
         <mesh geometry={stage} castShadow receiveShadow>
-          <meshStandardMaterial vertexColors />
+          <meshToonMaterial gradientMap={SHADES} vertexColors />
         </mesh>
         <instancedMesh
           ref={horses}
@@ -523,13 +524,13 @@ function AmbientLife({ animated }: { animated: boolean }) {
           frustumCulled={false}
           castShadow
         >
-          <meshStandardMaterial vertexColors />
+          <meshToonMaterial gradientMap={SHADES} vertexColors />
         </instancedMesh>
       </group>
       {/* A little sailing boat on the pond. */}
       <group ref={boat}>
         <mesh geometry={sailboat} castShadow>
-          <meshStandardMaterial vertexColors />
+          <meshToonMaterial gradientMap={SHADES} vertexColors />
         </mesh>
       </group>
       {/* A helicopter on its pad near the world tour. */}
@@ -538,11 +539,11 @@ function AmbientLife({ animated }: { animated: boolean }) {
         position={[HELIPAD.position[0], LAWN_TOP, HELIPAD.position[1]]}
       >
         <mesh geometry={chopper} castShadow>
-          <meshStandardMaterial vertexColors roughness={0.4} />
+          <meshToonMaterial gradientMap={SHADES} vertexColors />
         </mesh>
         <group ref={rotor} position={[0, 0.147, 0]}>
           <mesh geometry={blades}>
-            <meshStandardMaterial vertexColors />
+            <meshToonMaterial gradientMap={SHADES} vertexColors />
           </mesh>
         </group>
       </group>
@@ -551,18 +552,18 @@ function AmbientLife({ animated }: { animated: boolean }) {
         args={[basin, undefined, FOUNTAINS.length]}
         receiveShadow
       >
-        <meshStandardMaterial vertexColors />
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
       </instancedMesh>
       <instancedMesh
         ref={jets}
         args={[jetShape, undefined, FOUNTAINS.length]}
         frustumCulled={false}
       >
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           color="#d3f4fc"
           transparent
           opacity={0.8}
-          roughness={0.2}
           side={THREE.DoubleSide}
         />
       </instancedMesh>

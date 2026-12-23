@@ -13,6 +13,7 @@ import {
 } from "./board-layout.js";
 import { championshipTagTexture } from "./board-textures.js";
 import { goldMatcap, haloTexture, trophyGeometry } from "./Landmarks.js";
+import { SHADES } from "./toon.js";
 import { useDisposable } from "./use-disposable.js";
 
 const CUP_SCALE = 1.75;
@@ -140,7 +141,7 @@ export default function ChampionshipMarker({
     <group ref={markerRef}>
       <mesh position={[x, LOT_TOP + pole / 2, z]}>
         <cylinderGeometry args={[0.017, 0.02, pole, 8]} />
-        <meshStandardMaterial color="#d99a1e" roughness={0.5} />
+        <meshToonMaterial gradientMap={SHADES} color="#d99a1e" />
       </mesh>
       <group name="championship-cup" position={[x, LOT_TOP + pole, z]}>
         <ChampionshipCup multiplier={host.multiplier} animated={animated} />

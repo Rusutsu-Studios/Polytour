@@ -116,13 +116,16 @@ import ClockTower from "./ClockTower.js";
 import { Downtown, type DowntownHandle } from "./Downtown.js";
 import { hotelCity } from "./hotels/cities.js";
 import { HotelBatch, type HotelBatchHandle } from "./hotels/HotelBatch.js";
+import { toyLine } from "./ink.js";
 import { Landmarks } from "./Landmarks.js";
+import { LineMaterial } from "./Line.js";
 import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
 import { LOT_MODELS, lotModels, parasolGeometry } from "./models.js";
 import { outlineGeometry } from "./outline.js";
 import { Pawn, pawnPosition } from "./Pawn.js";
 import PickPin from "./PickPin.js";
 import { isSolid } from "./pawn-look.js";
+import { AMBIENT, SHADES, SUN } from "./toon.js";
 import { signLetter, type TowerLabels, towerLabels } from "./tower-labels.js";
 import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./town-layout.js";
 import { useBoardView } from "./use-board-view.js";
@@ -538,8 +541,11 @@ function Towns({
   config,
   preview,
   handle,
+  lines,
 }: Pick<BoardProps, "state" | "preview" | "config"> & {
   handle: { current: TownsHandle | null };
+  /** False on the lightest graphics: buildings without their drawn line. */
+  lines: boolean;
 }) {
   const boardConfig = state?.config ?? config;
   const rule = boardConfig ? boardRule(boardConfig) : "country";
@@ -628,8 +634,13 @@ function Towns({
   useEffect(() => draw(state, null), [state, draw]);
   return (
     <>
-      <ModelBatch make={lotModels} capacity={LOT_MODELS} handle={batch} />
-      <HotelBatch handle={cityHotels} />
+      <ModelBatch
+        make={lotModels}
+        capacity={LOT_MODELS}
+        handle={batch}
+        lines={lines}
+      />
+      <HotelBatch handle={cityHotels} lines={lines} />
     </>
   );
 }
@@ -638,14 +649,16 @@ function Towns({
 // bungalow beside it says who bought it.
 function ResortProps({ boardRule }: { boardRule: BoardRule }) {
   const parasols = useRef<THREE.InstancedMesh>(null);
+  const lines = useRef<THREE.InstancedMesh>(null);
   const geometry = useDisposable(parasolGeometry);
+  const line = useMemo(() => toyLine(geometry), [geometry]);
+  useEffect(() => () => line.dispose(), [line]);
   const beaches = useMemo(
     () => getBoard(boardRule).filter((tile) => tile.kind === "resort"),
     [boardRule],
   );
   useEffect(() => {
-    const mesh = parasols.current;
-    if (!mesh) return;
+    const meshes = [parasols.current, lines.current];
     const transform = new THREE.Object3D();
     transform.scale.setScalar(0.8);
     for (const [index, tile] of beaches.entries()) {
@@ -656,19 +669,27 @@ function ResortProps({ boardRule }: { boardRule: BoardRule }) {
       );
       transform.position.set(x, LOT_TOP, z);
       transform.updateMatrix();
-      mesh.setMatrixAt(index, transform.matrix);
+      for (const mesh of meshes) mesh?.setMatrixAt(index, transform.matrix);
     }
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
+    for (const mesh of meshes) {
+      if (!mesh) continue;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
   }, [beaches]);
   return (
-    <instancedMesh
-      ref={parasols}
-      args={[geometry, undefined, beaches.length]}
-      castShadow
-    >
-      <meshStandardMaterial vertexColors roughness={0.9} />
-    </instancedMesh>
+    <>
+      <instancedMesh
+        ref={parasols}
+        args={[geometry, undefined, beaches.length]}
+        castShadow
+      >
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
+      </instancedMesh>
+      <instancedMesh ref={lines} args={[line, undefined, beaches.length]}>
+        <LineMaterial />
+      </instancedMesh>
+    </>
   );
 }
 
@@ -938,7 +959,7 @@ function FestivalMarkers({ state }: { state: PublicState | null }) {
     <>
       <instancedMesh ref={masts} args={[undefined, undefined, 48]} castShadow>
         <cylinderGeometry args={[0.012, 0.014, 1, 6]} />
-        <meshStandardMaterial color="#b98a3e" roughness={0.8} />
+        <meshToonMaterial gradientMap={SHADES} color="#b98a3e" />
       </instancedMesh>
       <instancedMesh ref={cords} args={[undefined, undefined, 48]}>
         <boxGeometry args={[1, 0.006, 0.006]} />
@@ -1015,7 +1036,7 @@ function Die({
   position,
 }: {
   groupRef: (group: THREE.Group | null) => void;
-  materialRef: (material: THREE.MeshStandardMaterial | null) => void;
+  materialRef: (material: THREE.MeshToonMaterial | null) => void;
   geometry: THREE.BufferGeometry;
   position: readonly [number, number, number];
 }) {
@@ -1044,10 +1065,10 @@ function Die({
   return (
     <group ref={groupRef} position={[...position]} scale={DIE_SCALE}>
       <mesh geometry={geometry} castShadow>
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           ref={materialRef}
           color={DICE_DEFAULT_COLOR}
-          roughness={0.32}
         />
       </mesh>
       <instancedMesh ref={pips} args={[undefined, undefined, 21]}>
@@ -1102,7 +1123,7 @@ function HeldCards({ state, card }: { state: PublicState; card: KeepCard }) {
       castShadow
     >
       <boxGeometry args={[0.36, 0.012, 0.5]} />
-      <meshStandardMaterial map={texture} roughness={0.55} />
+      <meshToonMaterial gradientMap={SHADES} map={texture} />
     </instancedMesh>
   );
 }
@@ -1211,7 +1232,7 @@ function SceneContent(props: BoardProps) {
   });
   const pawns = useRef<(THREE.Group | null)[]>([]);
   const dice = useRef<(THREE.Group | null)[]>([]);
-  const diceMaterials = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
+  const diceMaterials = useRef<(THREE.MeshToonMaterial | null)[]>([]);
   const score = useRef<THREE.Sprite>(null);
   const scoreTextures = useRef(new Map<string, THREE.Texture>());
   const timelines = useRef(new Map<gsap.core.Timeline, () => void>());
@@ -2264,16 +2285,9 @@ function SceneContent(props: BoardProps) {
   }, [gl]);
   return (
     <>
-      <ambientLight intensity={0.85} />
-      {/* The sky leans to the right, so walls away from the sun stay ivory. */}
-      <hemisphereLight
-        args={["#fbf8f4", "#a9a48c", 1.05]}
-        position={[10, 7, 3]}
-      />
+      <ambientLight {...AMBIENT} />
       <directionalLight
-        position={[-6, 11, 4]}
-        intensity={1.45}
-        color="#fff4dc"
+        {...SUN}
         castShadow={!lowGraphics}
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-9}
@@ -2330,6 +2344,7 @@ function SceneContent(props: BoardProps) {
           config={boardConfig}
           preview={preview}
           handle={towns}
+          lines={!potato}
         />
         {!potato && (
           <>
@@ -2653,7 +2668,7 @@ export default function BoardScene(props: BoardProps) {
         gl={{
           antialias: true,
           alpha: true,
-          // The rim of a see-through pawn keeps out of its own figure.
+          // The line around a pawn keeps out of its own figure.
           stencil: true,
           toneMapping: THREE.NeutralToneMapping,
         }}

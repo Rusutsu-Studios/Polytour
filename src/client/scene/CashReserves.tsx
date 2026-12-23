@@ -18,6 +18,7 @@ import {
   notesGeometry,
   strapGeometry,
 } from "./models.js";
+import { SHADES } from "./toon.js";
 import { useDisposable } from "./use-disposable.js";
 
 /** Bundles of notes and their straps, instanced in step with each other. */
@@ -44,14 +45,14 @@ export function CashBundles({
         castShadow
         receiveShadow
       >
-        <meshStandardMaterial map={texture} roughness={0.9} />
+        <meshToonMaterial gradientMap={SHADES} map={texture} />
       </instancedMesh>
       <instancedMesh
         ref={straps}
         args={[strap, undefined, capacity]}
         frustumCulled={frustumCulled}
       >
-        <meshStandardMaterial vertexColors roughness={0.7} />
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
       </instancedMesh>
     </>
   );
@@ -186,7 +187,7 @@ export function CashReserves({
         args={[coin, undefined, PILE_CAPACITY.coin * SEATS.length]}
         castShadow
       >
-        <meshStandardMaterial vertexColors metalness={0.2} roughness={0.45} />
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
       </instancedMesh>
       <instancedMesh
         ref={bars}
@@ -197,7 +198,7 @@ export function CashReserves({
         ]}
         castShadow
       >
-        <meshStandardMaterial vertexColors metalness={0.1} roughness={0.35} />
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
       </instancedMesh>
     </group>
   );

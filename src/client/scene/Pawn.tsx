@@ -7,12 +7,14 @@ import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS } from "../ui/board-display.js";
 import { LOT_TOP, pawnScale, pawnSpot, type Vec3 } from "./board-layout.js";
 import { pawnSignTexture } from "./board-textures.js";
+import { lineGeometry } from "./ink.js";
+import { LineMaterial } from "./Line.js";
 import {
   pawnBaseGeometry,
   pawnFigureGeometry,
   pawnGeometry,
-  pawnHullGeometry,
 } from "./models.js";
+import { SHADES } from "./toon.js";
 
 // The pawn base sits this far below the pawn group's origin, before scaling.
 const PAWN_BASE = 0.03;
@@ -25,7 +27,7 @@ const SIGN_HEIGHT = 0.7;
 const SIGN_LIFT = 0.46;
 /** Radius of the gold disc under the pawn in turn, before scaling. */
 const DISC = 0.28;
-/** Width of the pale rim around a waiting pawn, before scaling. */
+/** Width of the line around a pawn, before scaling: ink or, waiting, ivory. */
 const RIM = 0.014;
 const SEE_THROUGH = 0.5;
 /** Without its rim, a waiting pawn needs a little more substance. */
@@ -33,12 +35,13 @@ const RIMLESS_SEE_THROUGH = 0.6;
 /**
  * Drawing order of the pawns. First the shape of every waiting figure, without
  * colour; then all that is solid, cut out where a waiting figure stands before
- * it; then the see-through colours. So only the board shows through a pawn, and
- * the colours of two players never mix. What is solid is marked transparent, at
- * full opacity, only to be drawn after those shapes.
+ * it, with the ink around it; then the see-through colours. So only the board
+ * shows through a pawn, and the colours of two players never mix. What is solid
+ * is marked transparent, at full opacity, only to be drawn after those shapes.
  */
 const SHAPE_ORDER = 2;
 const SOLID_ORDER = 2.5;
+const INK_ORDER = 2.6;
 const SEE_THROUGH_ORDER = 3;
 
 /** World position of a seat's pawn standing on a space. */
@@ -82,14 +85,58 @@ function PawnSign({
   );
 }
 
-/** The figurine of a player in turn: one mesh in its own colours. */
-function SolidFigurine({ pawn, color }: { pawn: PawnId; color: string }) {
-  const geometry = useMemo(() => pawnGeometry(pawn, color), [pawn, color]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
+/**
+ * The figurine of a player in turn: one mesh in its own colours, inside one ink
+ * line. The mesh signs its pixels in the stencil and the line keeps out of them,
+ * so no line ever crosses a face or runs around the base.
+ */
+function SolidFigurine({
+  seat,
+  pawn,
+  color,
+  line,
+}: {
+  seat: Seat;
+  pawn: PawnId;
+  color: string;
+  line: boolean;
+}) {
+  const parts = useMemo(() => {
+    const figure = pawnFigureGeometry(pawn, color);
+    const shape = line ? lineGeometry([figure], RIM) : null;
+    figure.dispose();
+    return { whole: pawnGeometry(pawn, color), line: shape };
+  }, [pawn, color, line]);
+  useEffect(
+    () => () => {
+      parts.whole.dispose();
+      parts.line?.dispose();
+    },
+    [parts],
+  );
   return (
-    <mesh geometry={geometry} castShadow renderOrder={SOLID_ORDER}>
-      <meshStandardMaterial vertexColors roughness={0.65} transparent />
-    </mesh>
+    <>
+      <mesh geometry={parts.whole} castShadow renderOrder={SOLID_ORDER}>
+        <meshToonMaterial
+          gradientMap={SHADES}
+          vertexColors
+          transparent
+          stencilWrite
+          stencilRef={seat + 1}
+          stencilZPass={THREE.ReplaceStencilOp}
+        />
+      </mesh>
+      {parts.line && (
+        <mesh geometry={parts.line} renderOrder={INK_ORDER}>
+          <LineMaterial
+            transparent
+            stencilWrite
+            stencilRef={seat + 1}
+            stencilFunc={THREE.NotEqualStencilFunc}
+          />
+        </mesh>
+      )}
+    </>
   );
 }
 
@@ -121,7 +168,7 @@ function WaitingFigurine({
     return {
       base: pawnBaseGeometry(color),
       figure,
-      hull: rim ? pawnHullGeometry(figure, RIM) : null,
+      hull: rim ? lineGeometry([figure], RIM) : null,
     };
   }, [pawn, color, rim]);
   useEffect(
@@ -135,7 +182,7 @@ function WaitingFigurine({
   return (
     <>
       <mesh geometry={parts.base} castShadow renderOrder={SOLID_ORDER}>
-        <meshStandardMaterial vertexColors roughness={0.65} transparent />
+        <meshToonMaterial gradientMap={SHADES} vertexColors transparent />
       </mesh>
       <mesh geometry={parts.figure} renderOrder={SHAPE_ORDER}>
         <meshBasicMaterial
@@ -165,9 +212,9 @@ function WaitingFigurine({
         </mesh>
       )}
       <mesh geometry={parts.figure} renderOrder={SEE_THROUGH_ORDER}>
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           vertexColors
-          roughness={0.65}
           transparent
           opacity={rim ? SEE_THROUGH : RIMLESS_SEE_THROUGH}
           depthWrite={false}
@@ -197,7 +244,7 @@ export function Pawn({
   /** Its sign moves up, over the arrow of the player in turn on its space. */
   lifted: boolean;
   crowded: boolean;
-  /** The lightest graphics draw waiting pawns without their rim. */
+  /** The lightest graphics draw pawns without the line around them. */
   potato: boolean;
   groupRef: (group: THREE.Group | null) => void;
 }) {
@@ -240,7 +287,7 @@ export function Pawn({
       {/* The figurine faces the camera. */}
       <group rotation={[0, Math.PI / 4, 0]} scale={scale}>
         {solid ? (
-          <SolidFigurine pawn={pawn} color={color} />
+          <SolidFigurine seat={seat} pawn={pawn} color={color} line={!potato} />
         ) : (
           <WaitingFigurine
             seat={seat}

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { toyLine } from "./ink.js";
+import { LineMaterial } from "./Line.js";
 import type { Model } from "./model.js";
+import { SHADES } from "./toon.js";
 
 export type { Model };
 
@@ -17,21 +20,42 @@ export type ModelBatchHandle<Kind extends string> = {
   commit: () => void;
 };
 
-/** Every model of a set, instanced: two draw calls per kind in use. */
+/**
+ * Every model of a set, instanced: two draw calls per kind in use, and one more
+ * for its line.
+ */
 export function ModelBatch<Kind extends string>({
   make,
   capacity,
   handle,
+  lines,
 }: {
   /** Builds the geometries; must be a stable module-level function. */
   make: () => Record<Kind, Model>;
   capacity: Record<Kind, number>;
   handle: { current: ModelBatchHandle<Kind> | null };
+  /** Whether the models' lines show. Left out, these models never have any. */
+  lines?: boolean;
 }) {
   const models = useMemo(make, [make]);
   const kinds = useMemo(() => Object.keys(models) as Kind[], [models]);
   const bodies = useRef(new Map<Kind, THREE.InstancedMesh>());
   const trims = useRef(new Map<Kind, THREE.InstancedMesh>());
+  const outlines = useRef(new Map<Kind, THREE.InstancedMesh>());
+  // Hidden lines stay in place, ready for the moment the graphics change.
+  const lined = lines !== undefined;
+  const shapes = useMemo(
+    () =>
+      new Map(
+        lined
+          ? kinds.map((kind) => {
+              const { body, trim } = models[kind];
+              return [kind, toyLine(body, trim)] as const;
+            })
+          : [],
+      ),
+    [lined, kinds, models],
+  );
   useEffect(() => {
     const color = new THREE.Color();
     const counts = new Map<Kind, number>();
@@ -44,12 +68,13 @@ export function ModelBatch<Kind extends string>({
         if (!body || !trim || slot >= capacity[kind]) return;
         body.setMatrixAt(slot, matrix);
         trim.setMatrixAt(slot, matrix);
+        outlines.current.get(kind)?.setMatrixAt(slot, matrix);
         body.setColorAt(slot, color.set(bodyColor));
         trim.setColorAt(slot, color.set(trimColor));
         counts.set(kind, slot + 1);
       },
       commit: () => {
-        for (const meshes of [bodies.current, trims.current])
+        for (const meshes of [bodies.current, trims.current, outlines.current])
           for (const [kind, mesh] of meshes) {
             mesh.count = counts.get(kind) ?? 0;
             mesh.visible = mesh.count > 0;
@@ -72,6 +97,12 @@ export function ModelBatch<Kind extends string>({
     },
     [models, kinds],
   );
+  useEffect(
+    () => () => {
+      for (const shape of shapes.values()) shape.dispose();
+    },
+    [shapes],
+  );
   const register =
     (meshes: Map<Kind, THREE.InstancedMesh>, kind: Kind) =>
     (mesh: THREE.InstancedMesh | null) => {
@@ -87,15 +118,23 @@ export function ModelBatch<Kind extends string>({
             args={[models[kind].body, undefined, capacity[kind]]}
             castShadow
           >
-            <meshStandardMaterial vertexColors roughness={0.9} />
+            <meshToonMaterial gradientMap={SHADES} vertexColors />
           </instancedMesh>
           <instancedMesh
             ref={register(trims.current, kind)}
             args={[models[kind].trim, undefined, capacity[kind]]}
             castShadow
           >
-            <meshStandardMaterial vertexColors roughness={0.75} />
+            <meshToonMaterial gradientMap={SHADES} vertexColors />
           </instancedMesh>
+          {lined && (
+            <instancedMesh
+              ref={register(outlines.current, kind)}
+              args={[shapes.get(kind), undefined, capacity[kind]]}
+            >
+              <LineMaterial visible={lines} />
+            </instancedMesh>
+          )}
         </group>
       ))}
     </>

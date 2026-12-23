@@ -185,6 +185,21 @@ instances the buildings of the lots and of the town: each kind has a body in its
 colours and a trim (roof, awning, flag) multiplied by the owner's colour, drawn
 only while that kind stands on the board.
 
+- **Drawn look:** toys are shaded like an illustration, in flat steps, not like
+  plastic. `client/scene/toon.ts` holds the board's two lights and the three shades
+  a face can take by its turn to the sun: roofs, walls toward the sun, walls away
+  from it. Give every new toy `meshToonMaterial` with `gradientMap={SHADES}`; tiles,
+  lawn and the board's edge stay `meshStandardMaterial`, because they are flat prints.
+  The ambient light reaches every side alike: a hemisphere light would put a gradient
+  back into each step. It is set so that printed tiles look as bright as they did before.
+- **Ink line:** what matters in play has a thin line in the ink of the printed signs:
+  the pawn in turn, all that stands on a lot, and the four corner models. The town,
+  its rides and trees, the dice and the money have none, so they stay quiet behind the
+  lots. `client/scene/ink.ts` makes the line from the model itself: a copy a little
+  larger, of which only the far faces show. Parts too slight for a line, such as
+  window panes and poles, are left out, and the line lies a little behind its toy, so
+  it follows the large shapes and not every detail. It costs one draw call per kind
+  of model, casts no shadow, and Potato PC leaves it out.
 - **Levels:** a waving flag on a round stone for bare land, one to three gabled
   houses, then the city's own Hotel. Saved rooms on the first board, which has
   other cities, keep one grand hotel with two wings, an awning and a golden finial.
@@ -198,12 +213,14 @@ only while that kind stands on the board.
   least one large part in that colour. `cities.ts` ties cities to tiles without
   three.js, so the interface can read it. `HotelBatch.tsx` holds them all in one
   batched mesh: one draw call for every Hotel on the board and one for their shadows.
-  A spare triangle without any area compiles that mesh's shaders with the board's
-  first frame, so the first Hotel of a match does not wait for them as it grows.
+  A second batched mesh holds their ink lines, in one more. In each, a spare triangle
+  without any area compiles the mesh's shaders with the board's first frame, so the
+  first Hotel of a match does not wait for them as it grows.
 - **Pictures:** the city card and the purchase window show the same models.
   `hotels/HotelImage.tsx` draws a model once per owner's colour with the small
-  rasteriser of `hotels/picture.ts`, under the board's lights, into an image inside
-  `ui/CityIllustration.tsx`. It loads lazily, because it brings three.js along; the
+  rasteriser of `hotels/picture.ts`, with the lights and shades of `toon.ts` and the
+  line of `ink.ts`, into an image inside `ui/CityIllustration.tsx`. A change to those
+  two files reaches the board and the cards together; the colours match WebGL exactly. It loads lazily, because it brings three.js along; the
   plain drawn building stays in its place meanwhile, and for good if loading fails.
   Never import it, or `hotels/index.ts`, statically from `ui/`.
 - **All sides:** every building has windows on four sides because the player can turn
@@ -212,7 +229,9 @@ only while that kind stands on the board.
   top of the head and leaves the face open to the camera. `ui/PawnPortrait.tsx` draws
   the same four hats as inline SVG for the HUD, the lobby and the end screen: change
   a hat in both places.
-- **Waiting pawns:** `Pawn.tsx` draws the player in turn as one solid mesh. The
+- **Waiting pawns:** `Pawn.tsx` draws the player in turn as one solid mesh inside one
+  ink line. That mesh marks its pixels in the stencil and the line keeps out of them,
+  so no line crosses a face; the base has none, or ink would spill on the tile. The
   others keep a solid base; their figure is drawn in three passes: its depth
   alone, a pale rim around the whole figure, then its colours at half strength.
   The first pass keeps the parts inside the figure out of sight, and a stencil
@@ -239,8 +258,9 @@ only while that kind stands on the board.
   colour, and no more board hidden than behind the grand hotel. Judge a model with
   `pnpm exec tsx tools/hotels/sheet.ts <city>`, which draws it on all four sides, at
   real size and in the owners' colours, and prints these figures.
-- **Light:** the hemisphere light leans to the right, so walls away from the sun
-  stay warm without the per-pixel cost of a second lamp.
+- **Light:** the lights stay put while the board turns under them, so a building has
+  its bright roof, its sunny wall on the left and its shaded wall on the right on
+  every side of the board.
 
 ### Championship host
 

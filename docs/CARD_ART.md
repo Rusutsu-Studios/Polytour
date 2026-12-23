@@ -22,7 +22,7 @@ The cards of the special spaces use `src/client/ui/space/<kind>.webp` (720x600,
 transparent): the board's own Three.js models of the stadium, the island and the
 airport, rendered alone on a cut-out block with the board's camera angle. Start and
 Taxes are the same block with the banknotes and coins of the cash piles. Render them
-again when those models change.
+again when those models, their shades or their ink lines change.
 
 No competitor artwork is shipped. Property previews and physical banknote
 stacks are original code-native geometry.
