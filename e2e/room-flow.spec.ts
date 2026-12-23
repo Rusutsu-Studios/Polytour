@@ -272,7 +272,7 @@ for (const viewport of [
       await expect(guestPage.locator(".host-label")).toHaveCount(1);
       await expect(guestPage.locator(".waiting-host")).toHaveCount(0);
       await expect(
-        guestPage.getByRole("button", { name: "Add a bot to seat 2" }),
+        guestPage.getByRole("button", { name: "Add a bot to seat 1" }),
       ).toBeEnabled();
       // The promoted host and freed seat must survive snapshot recovery too.
       await guestPage.reload();
@@ -280,7 +280,7 @@ for (const viewport of [
         "Room connected",
       );
       await expect(
-        guestPage.getByRole("button", { name: "Add a bot to seat 2" }),
+        guestPage.getByRole("button", { name: "Add a bot to seat 1" }),
       ).toBeEnabled();
 
       const replacementResponse = await request.post(
@@ -289,8 +289,8 @@ for (const viewport of [
       );
       expect(replacementResponse.status()).toBe(200);
       const replacement: RoomCredentials = await replacementResponse.json();
-      expect(replacement.seat).toBe(1);
-      await expect(guestPage.locator(".lobby-seat").first()).toContainText(
+      expect(replacement.seat).toBe(host.seat);
+      await expect(guestPage.locator('[data-seat="1"]')).toContainText(
         "Next host",
       );
       expect(replacement.token).not.toBe(host.token);

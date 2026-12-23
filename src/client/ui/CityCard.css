@@ -68,9 +68,17 @@
   border-radius: 20px 20px 0 0;
   background: var(--sky-soft);
 }
-.portrait-window svg {
+.portrait-window > :is(.city-art, .space-art) {
   flex-shrink: 0;
   width: 296px;
+}
+.portrait-window > .space-art {
+  width: 232px;
+}
+/* Nothing under the name of a space nobody can buy. */
+.portrait-body:empty {
+  min-height: 34px;
+  padding-block: 0;
 }
 .portrait-name {
   position: relative;
@@ -156,13 +164,6 @@
   top: 14px;
   right: 14px;
 }
-.city-sheet .tile-rule {
-  padding: 18px 44px 18px 0;
-  font-size: 21px;
-  font-weight: 700;
-  line-height: 1.45;
-  text-wrap: pretty;
-}
 
 /* One line per level, with its own little toy; the city's line is raised. */
 .city-card-table {
@@ -202,7 +203,6 @@
 .city-card-table tbody .city-art {
   width: 58px;
   margin-block: -6px;
-  stroke-width: 6;
 }
 .city-card-table td {
   font-size: 17px;

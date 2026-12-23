@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -42,7 +43,6 @@ export type PauseMenuProps = {
   zoomAvailable: boolean;
   streamer: boolean;
   onStreamerChange: (enabled: boolean) => void;
-  debugAvailable: boolean;
   connection: string;
   ping: PingState;
   roomDebug: RoomDebugState | null;
@@ -53,6 +53,8 @@ export type PauseMenuProps = {
   bank: { received: number; paidOut: number; balance: number } | null;
   /** The room rules, when this screen belongs to a room. Null on the home screen. */
   rules?: RoomSettingsProps | null;
+  /** People asking for a bot's place, whom the leader can answer from here. */
+  requests?: ReactNode;
   /** False when this screen was opened only to be read, leaving a solo game running. */
   willPause?: boolean;
   /** The control to focus again on close, when the opener knows it. */
@@ -75,7 +77,6 @@ export default function PauseMenu({
   zoomAvailable,
   streamer,
   onStreamerChange,
-  debugAvailable,
   connection,
   ping,
   roomDebug,
@@ -83,6 +84,7 @@ export default function PauseMenu({
   onDebugActiveChange,
   bank,
   rules = null,
+  requests = null,
   willPause = true,
   returnFocus,
 }: PauseMenuProps) {
@@ -305,6 +307,7 @@ export default function PauseMenu({
           </button>
         </header>
         <div className="pause-dialog-body">
+          {requests}
           {pauseNote && (
             <p className="pause-note" id={`${id}-note`}>
               {pauseNote}
@@ -493,7 +496,6 @@ export default function PauseMenu({
               zoomAvailable={zoomAvailable}
               streamer={streamer}
               onStreamerChange={onStreamerChange}
-              debugAvailable={debugAvailable}
               hasGame={Boolean(game)}
               connection={connection}
               ping={ping}

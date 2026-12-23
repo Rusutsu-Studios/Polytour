@@ -1,6 +1,7 @@
 import { motion } from "motion/react";
 import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
 import type { Seat } from "../../shared/engine/index.js";
+import { useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import Icon from "./Icon.js";
 import { seatCorner } from "./PlayerHud.js";
@@ -37,6 +38,11 @@ export default function EventNote({
   children?: ReactNode;
 }) {
   const { t } = useLocale();
+  const { viewState } = useDirector();
+  const { corner, rank } = seatCorner(
+    seat,
+    viewState?.players.map((player) => player.seat) ?? [seat],
+  );
   const note = useRef<HTMLElement>(null);
   const leaving = useLeaving(note);
   const done = useRef(onDone);
@@ -50,13 +56,15 @@ export default function EventNote({
     <motion.section
       ref={note}
       className="event-note"
-      data-corner={seatCorner(seat)}
+      data-corner={corner}
       data-tone={tone}
       data-moment={moment}
       initial={reducedMotion ? false : { opacity: 0, scale: 0.4 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ type: "spring", stiffness: 460, damping: 26 }}
-      style={{ "--reading": `${readingMs}ms` } as CSSProperties}
+      style={
+        { "--reading": `${readingMs}ms`, "--stack": rank } as CSSProperties
+      }
     >
       <div className="event-note-art" aria-hidden="true">
         {art}

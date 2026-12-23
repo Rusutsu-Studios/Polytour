@@ -1,6 +1,7 @@
 import type { ErrorInfo, ReactNode } from "react";
 import { Component, lazy, Suspense } from "react";
-import type { GameConfig } from "../../shared/engine/index.js";
+import type { PawnId } from "../../shared/board/index.js";
+import type { GameConfig, Seat } from "../../shared/engine/index.js";
 import { translate as t } from "../i18n.js";
 import { useSettings } from "../settings/store.js";
 import BoardFallback from "./BoardFallback.js";
@@ -37,16 +38,19 @@ export function SceneLoading() {
 /** The empty board of the home page and the lobby. */
 export default function BoardPreview({
   config,
+  pawns,
   viewResetKey,
   onSelect,
   onAvailable,
 }: {
   config: GameConfig;
+  /** The figurines standing on Start: everyone at the lobby's table. */
+  pawns?: Readonly<Partial<Record<Seat, PawnId>>>;
   viewResetKey: number;
   onSelect: (tile: number) => void;
   onAvailable: (available: boolean) => void;
 }) {
-  const { boardZoom, boardViewLocked, graphics } = useSettings();
+  const { boardViewLocked, graphics } = useSettings();
   return (
     <SceneBoundary
       onError={() => onAvailable(false)}
@@ -58,10 +62,10 @@ export default function BoardPreview({
         <BoardScene
           state={null}
           config={config}
+          pawns={pawns}
           selected={null}
           onSelect={onSelect}
           preview
-          zoom={boardZoom}
           viewResetKey={viewResetKey}
           viewLocked={boardViewLocked}
           onWebGlAvailableChange={onAvailable}

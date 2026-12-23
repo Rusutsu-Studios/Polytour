@@ -51,7 +51,6 @@ export type SettingsPanelProps = VideoSettingsProps &
   AccessibilitySettingsProps &
   DebugSettingsProps & {
     initialTab?: SettingsTab;
-    debugAvailable: boolean;
     onDebugActiveChange: (active: boolean) => void;
     /** The room rules, when this screen belongs to a room. Null on the home screen. */
     rules?: RoomSettingsProps | null;
@@ -67,7 +66,6 @@ export default function SettingsPanel({
   zoomAvailable,
   streamer,
   onStreamerChange,
-  debugAvailable,
   onDebugActiveChange,
   rules = null,
   ...diagnostics
@@ -79,7 +77,7 @@ export default function SettingsPanel({
     "video",
     "accessibility",
     "audio",
-    ...(debugAvailable ? (["debug"] as const) : []),
+    "debug",
   ];
   const [selectedTab, setTab] = useState<SettingsTab>(initialTab);
   // A tab this screen does not offer falls back to the first one it has.
@@ -87,7 +85,7 @@ export default function SettingsPanel({
   const tabRefs = useRef<
     Partial<Record<SettingsTab, HTMLButtonElement | null>>
   >({});
-  const debugActive = debugAvailable && tab === "debug";
+  const debugActive = tab === "debug";
 
   // Stop diagnostic traffic before timers or events can see a closed tab.
   useLayoutEffect(() => {

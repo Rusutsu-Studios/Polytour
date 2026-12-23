@@ -1,12 +1,14 @@
-import { CHANCE_AMOUNTS, getBoard } from "../../shared/board/index.js";
+import { getBoard } from "../../shared/board/index.js";
 import {
   type Action,
   actionCost,
   arrivalSalary,
   cashRankedOpponent,
   championshipCost,
+  type ExtraRollReason,
   getProperty,
   type PublicState,
+  powerCutLaps,
   propertyRefund,
   propertyRent,
   rentCardPayment,
@@ -16,6 +18,7 @@ import { ofName, translate as t } from "../i18n.js";
 import { levelName, money, tileName, tilePrice } from "./board-display.js";
 import type { BoardPickAction } from "./board-pick.js";
 import { cardName } from "./chance-display.js";
+import { saleRefund } from "./sale-selection.js";
 
 const COPY = {
   roll: ["À vous de jouer !", "", "Your turn", ""],
@@ -80,15 +83,25 @@ export function cardTargetCopy(
         `Choose your city to gain a level, paid for by ${opponent(true)}.`,
       );
     case "Power Cut":
-      return t(
-        `Choisissez la ville adverse privée de loyer pendant ${CHANCE_AMOUNTS.powerCutLaps} tours de son propriétaire.`,
-        `Choose the opponent’s city that earns no rent for its owner’s next ${CHANCE_AMOUNTS.powerCutLaps} laps.`,
-      );
+      return powerCutLaps(state.config) === 1
+        ? t(
+            "Choisissez la ville adverse privée de loyer pendant un tour de son propriétaire.",
+            "Choose the opponent’s city that earns no rent for its owner’s next lap.",
+          )
+        : t(
+            `Choisissez la ville adverse privée de loyer pendant ${powerCutLaps(state.config)} tours de son propriétaire.`,
+            `Choose the opponent’s city that earns no rent for its owner’s next ${powerCutLaps(state.config)} laps.`,
+          );
     case "Forced Sale":
-      return t(
-        "Choisissez la propriété adverse à vendre. Son propriétaire est remboursé ; un hôtel perd seulement un niveau.",
-        "Choose the opponent’s property to sell. Its owner is refunded; a Hotel only loses one level.",
-      );
+      return state.config.hotelsAllowed === false
+        ? t(
+            "Choisissez la propriété adverse à vendre. Son propriétaire est remboursé.",
+            "Choose the opponent’s property to sell. Its owner is refunded.",
+          )
+        : t(
+            "Choisissez la propriété adverse à vendre. Son propriétaire est remboursé ; un hôtel perd seulement un niveau.",
+            "Choose the opponent’s property to sell. Its owner is refunded; a Hotel only loses one level.",
+          );
     case "Shield":
       return t(
         "Choisissez la propriété que le bouclier protégera de la prochaine attaque.",
@@ -113,6 +126,24 @@ export function decisionCopy(
 ): readonly [string, string] {
   const [frTitle, frDescription, enTitle, enDescription] = COPY[kind];
   return [t(frTitle, enTitle), t(frDescription, enDescription)];
+}
+
+/** Why the same player rolls once more, said right where they roll. */
+export function rollAgainCopy(reason: ExtraRollReason): string {
+  switch (reason) {
+    case "double":
+      return t("Double : vous rejouez !", "Doubles: roll again!");
+    case "start":
+      return t(
+        "Arrêt sur le départ : vous rejouez !",
+        "You landed on Start: roll again!",
+      );
+    case "card":
+      return t(
+        "Votre carte : un lancer de plus !",
+        "Your card: one more roll!",
+      );
+  }
 }
 
 /**
@@ -209,6 +240,8 @@ export function actionLabel(action: Action, state: PublicState): string {
       return t("Choisir cette ville", "Choose this city");
     case "Sell":
       return t("Vendre cette propriété", "Sell this property");
+    case "SellMany":
+      return t("Vendre ces propriétés", "Sell these properties");
     case "UseRentCard":
       return cardName(action.card);
     case "Decline":
@@ -319,6 +352,14 @@ export function confirmLabel(action: Action, state: PublicState): string {
         `Vendre · ${money(propertyRefund(state, action.tile))}`,
         `Sell · ${money(propertyRefund(state, action.tile))}`,
       );
+    case "SellMany": {
+      const count = action.tiles.length;
+      const amount = money(saleRefund(state, action.tiles));
+      return t(
+        `Vendre les ${count} · ${amount}`,
+        `Sell ${count === 2 ? "both" : `all ${count}`} · ${amount}`,
+      );
+    }
     case "Travel":
       return t(
         `Voyager ici · ${money(actionCost(state, action))}`,

@@ -6,7 +6,7 @@ import { type BoardRule, getBoard } from "../../shared/board/index.js";
 import type { GameConfig, PublicState } from "../../shared/engine/index.js";
 import {
   boardRule,
-  economyRule,
+  cityTopLevel,
   getProperty,
 } from "../../shared/engine/index.js";
 import { PLAYER_COLORS, tileColor } from "../ui/board-display.js";
@@ -19,6 +19,7 @@ import {
   carModel,
   carouselGeometry,
   crownGeometry,
+  flowersGeometry,
   gondolaGeometry,
   helicopterGeometry,
   horseGeometry,
@@ -31,6 +32,7 @@ import {
   wheelGeometry,
   wheelLegsGeometry,
 } from "./models.js";
+import { SHADES } from "./toon.js";
 import {
   CAROUSEL,
   FERRIS_WHEEL,
@@ -39,6 +41,7 @@ import {
   HELIPAD,
   PLOT_DEPTH,
   POND,
+  TOWN_SCALE,
   TOWN_TREES,
   type TownPlot,
   type TownTree,
@@ -96,7 +99,10 @@ function owned(
 ) {
   const property = view ? getProperty(view, plot.tile) : null;
   if (property?.owner != null)
-    return { level: property.level, color: PLAYER_COLORS[property.owner] };
+    return {
+      level: property.level,
+      color: PLAYER_COLORS[property.owner],
+    };
   // The lobby echoes the preview lots: a busy town in the board's colors.
   if (preview && getBoard(rule)[plot.tile].kind === "city")
     return {
@@ -119,8 +125,7 @@ function TownBuildings({
 }) {
   const boardConfig = state?.config ?? config;
   const rule = boardConfig ? boardRule(boardConfig) : "country";
-  const maxLevel =
-    boardConfig && economyRule(boardConfig) === "prototype" ? 5 : 4;
+  const maxLevel = boardConfig ? cityTopLevel(boardConfig) : 4;
   const plots = townPlots(rule);
   const board = getBoard(rule);
   const batch = useRef<ModelBatchHandle<TownModel> | null>(null);
@@ -131,6 +136,7 @@ function TownBuildings({
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
   const crownShape = useDisposable(crownGeometry);
+  const flowers = useDisposable(flowersGeometry);
   const facades = useMemo(
     () =>
       new Map(
@@ -243,28 +249,31 @@ function TownBuildings({
       <ModelBatch make={townModels} capacity={TOWN_MODELS} handle={batch} />
       <instancedMesh ref={trunks} args={[undefined, undefined, TREES]}>
         <cylinderGeometry args={[0.5, 0.7, 1, 5]} />
-        <meshStandardMaterial color="#9a6a3e" roughness={1} />
+        <meshToonMaterial gradientMap={SHADES} color="#9a6a3e" />
       </instancedMesh>
       <instancedMesh
         ref={crowns}
         args={[crownShape, undefined, TREES]}
         castShadow
       >
-        <meshStandardMaterial vertexColors roughness={0.95} />
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
       </instancedMesh>
+      <mesh geometry={flowers} position={[0, LAWN_TOP, 0]}>
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
+      </mesh>
       <group ref={crane} visible={false}>
         <mesh position={[0, 0.42, 0]} castShadow>
           <boxGeometry args={[0.035, 0.84, 0.035]} />
-          <meshStandardMaterial color="#f2b632" />
+          <meshToonMaterial gradientMap={SHADES} color="#f2b632" />
         </mesh>
         <group ref={jib} position={[0, 0.84, 0]}>
           <mesh position={[0.17, 0, 0]} castShadow>
             <boxGeometry args={[0.46, 0.028, 0.028]} />
-            <meshStandardMaterial color="#f2b632" />
+            <meshToonMaterial gradientMap={SHADES} color="#f2b632" />
           </mesh>
           <mesh position={[-0.09, -0.02, 0]}>
             <boxGeometry args={[0.07, 0.05, 0.05]} />
-            <meshStandardMaterial color="#5c6b74" />
+            <meshToonMaterial gradientMap={SHADES} color="#5c6b74" />
           </mesh>
           <mesh position={[0.3, -0.16, 0]}>
             <boxGeometry args={[0.006, 0.3, 0.006]} />
@@ -466,14 +475,14 @@ function AmbientLife({ animated }: { animated: boolean }) {
         frustumCulled={false}
         castShadow
       >
-        <meshStandardMaterial vertexColors roughness={0.45} />
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
       </instancedMesh>
       <instancedMesh
         ref={cabins}
         args={[car.body, undefined, CAR_COLORS.length]}
         frustumCulled={false}
       >
-        <meshStandardMaterial vertexColors roughness={0.4} />
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
       </instancedMesh>
       {/* The big wheel turns square to the camera. */}
       <group
@@ -485,11 +494,11 @@ function AmbientLife({ animated }: { animated: boolean }) {
         rotation={[0, Math.PI / 4, 0]}
       >
         <mesh geometry={legs} castShadow>
-          <meshStandardMaterial vertexColors />
+          <meshToonMaterial gradientMap={SHADES} vertexColors />
         </mesh>
         <group ref={wheel} position={[0, WHEEL_HUB, 0]}>
           <mesh geometry={rim} castShadow>
-            <meshStandardMaterial vertexColors />
+            <meshToonMaterial gradientMap={SHADES} vertexColors />
           </mesh>
         </group>
         <instancedMesh
@@ -498,7 +507,7 @@ function AmbientLife({ animated }: { animated: boolean }) {
           frustumCulled={false}
           castShadow
         >
-          <meshStandardMaterial vertexColors roughness={0.6} />
+          <meshToonMaterial gradientMap={SHADES} vertexColors />
         </instancedMesh>
       </group>
       {/* A carousel with bobbing horses under a striped canopy. */}
@@ -507,7 +516,7 @@ function AmbientLife({ animated }: { animated: boolean }) {
         position={[CAROUSEL.position[0], LAWN_TOP, CAROUSEL.position[1]]}
       >
         <mesh geometry={stage} castShadow receiveShadow>
-          <meshStandardMaterial vertexColors />
+          <meshToonMaterial gradientMap={SHADES} vertexColors />
         </mesh>
         <instancedMesh
           ref={horses}
@@ -515,13 +524,13 @@ function AmbientLife({ animated }: { animated: boolean }) {
           frustumCulled={false}
           castShadow
         >
-          <meshStandardMaterial vertexColors />
+          <meshToonMaterial gradientMap={SHADES} vertexColors />
         </instancedMesh>
       </group>
       {/* A little sailing boat on the pond. */}
       <group ref={boat}>
         <mesh geometry={sailboat} castShadow>
-          <meshStandardMaterial vertexColors />
+          <meshToonMaterial gradientMap={SHADES} vertexColors />
         </mesh>
       </group>
       {/* A helicopter on its pad near the world tour. */}
@@ -530,11 +539,11 @@ function AmbientLife({ animated }: { animated: boolean }) {
         position={[HELIPAD.position[0], LAWN_TOP, HELIPAD.position[1]]}
       >
         <mesh geometry={chopper} castShadow>
-          <meshStandardMaterial vertexColors roughness={0.4} />
+          <meshToonMaterial gradientMap={SHADES} vertexColors />
         </mesh>
         <group ref={rotor} position={[0, 0.147, 0]}>
           <mesh geometry={blades}>
-            <meshStandardMaterial vertexColors />
+            <meshToonMaterial gradientMap={SHADES} vertexColors />
           </mesh>
         </group>
       </group>
@@ -543,18 +552,18 @@ function AmbientLife({ animated }: { animated: boolean }) {
         args={[basin, undefined, FOUNTAINS.length]}
         receiveShadow
       >
-        <meshStandardMaterial vertexColors />
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
       </instancedMesh>
       <instancedMesh
         ref={jets}
         args={[jetShape, undefined, FOUNTAINS.length]}
         frustumCulled={false}
       >
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           color="#d3f4fc"
           transparent
           opacity={0.8}
-          roughness={0.2}
           side={THREE.DoubleSide}
         />
       </instancedMesh>
@@ -577,7 +586,8 @@ export function Downtown({
   handle: { current: DowntownHandle | null };
 }) {
   return (
-    <group>
+    // The town grows from the lawn it stands on.
+    <group position={[0, LAWN_TOP * (1 - TOWN_SCALE), 0]} scale={TOWN_SCALE}>
       <TownBuildings
         state={state}
         config={config}

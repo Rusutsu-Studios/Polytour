@@ -12,7 +12,9 @@ import { PLAYER_COLORS, tileName } from "../ui/board-display.js";
 import { bake, type Part } from "./bake.js";
 import { LOT_TOP, tileCenter, tilePoint, type Vec3 } from "./board-layout.js";
 import { canvasTexture, labelTexture, mix } from "./board-textures.js";
+import { Line } from "./Line.js";
 import { palmParts, parasolGeometry } from "./models.js";
+import { SHADES } from "./toon.js";
 import { useDisposable } from "./use-disposable.js";
 
 // Small original landmarks on the island, championship and world-tour corners;
@@ -51,13 +53,16 @@ function islandGeometry() {
 function Island() {
   const geometry = useDisposable(islandGeometry);
   return (
-    <mesh geometry={geometry} castShadow receiveShadow>
-      <meshStandardMaterial
-        vertexColors
-        roughness={0.9}
-        side={THREE.DoubleSide}
-      />
-    </mesh>
+    <group name="island">
+      <Line around={geometry} />
+      <mesh geometry={geometry} castShadow receiveShadow>
+        <meshToonMaterial
+          gradientMap={SHADES}
+          vertexColors
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+    </group>
   );
 }
 
@@ -131,7 +136,7 @@ function arcSlab(
  * A painted gold matcap for the trophy: shiny metal without an environment
  * map, so nothing is prefiltered on the GPU when the board appears.
  */
-function goldMatcap() {
+export function goldMatcap() {
   return canvasTexture(256, 256, (context) => {
     const body = context.createRadialGradient(128, 128, 0, 128, 128, 128);
     body.addColorStop(0, "#fff0b8");
@@ -323,7 +328,7 @@ function pitchTexture() {
 }
 
 /** A soft round glow for the lamps of a hosted championship. */
-function haloTexture() {
+export function haloTexture() {
   return canvasTexture(128, 128, (context) => {
     const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
     gradient.addColorStop(0, "rgba(255, 255, 255, 1)");
@@ -531,18 +536,19 @@ function stadiumLights() {
     {
       geometry: bake([
         {
+          // Right on the lip: hanging below it, the strip would cut its ink line.
           geometry: new THREE.CylinderGeometry(
-            roof.inner + 0.002,
-            roof.inner + 0.002,
-            0.03,
+            roof.inner - 0.002,
+            roof.inner - 0.002,
+            roof.depth,
             32,
             1,
             true,
             Math.PI / 2 - to,
             to - from,
-          ),
+          ).translate(0, -roof.depth / 2, 0),
           color: "#ffffff",
-          position: [0, roof.y - 0.002, 0],
+          position: [0, roof.y + roof.depth, 0],
           rotation: [roof.tilt, 0, 0],
         },
       ]).scale(1, 1, STADIUM.squash),
@@ -581,7 +587,7 @@ function beamFade() {
 }
 
 /** The cup: a turned gold body with two handles. */
-function trophyGeometry() {
+export function trophyGeometry(scale: number = STADIUM.trophy.scale) {
   const profile = [
     [0, 0],
     [0.05, 0],
@@ -622,7 +628,7 @@ function trophyGeometry() {
         color: "#ffffff",
       }),
     ),
-  ]).scale(STADIUM.trophy.scale, STADIUM.trophy.scale, STADIUM.trophy.scale);
+  ]).scale(scale, scale, scale);
 }
 
 function flagGeometry() {
@@ -648,7 +654,7 @@ function Stadium({
   const stands = useDisposable(standsGeometry);
   const lights = useDisposable(stadiumLights);
   const beams = useDisposable(stadiumBeams);
-  const cup = useDisposable(trophyGeometry);
+  const cup = useDisposable(() => trophyGeometry());
   const pennant = useDisposable(flagGeometry);
   const seats = useDisposable(standsTexture);
   const turf = useDisposable(pitchTexture);
@@ -701,20 +707,25 @@ function Stadium({
   });
 
   return (
-    <group position={STADIUM_ANCHOR} rotation={[0, SCREEN_YAW, 0]}>
+    <group
+      name="stadium"
+      position={STADIUM_ANCHOR}
+      rotation={[0, SCREEN_YAW, 0]}
+    >
+      <Line around={body} />
       <mesh geometry={body} castShadow receiveShadow>
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           vertexColors
-          roughness={0.7}
           side={THREE.DoubleSide}
         />
       </mesh>
       <mesh geometry={accents}>
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           color={hostColor ?? CORAL}
           emissive={hostColor ?? "#000000"}
           emissiveIntensity={hostColor ? 0.55 : 0}
-          roughness={0.5}
           side={THREE.DoubleSide}
         />
       </mesh>
@@ -722,9 +733,9 @@ function Stadium({
         <meshMatcapMaterial vertexColors matcap={glaze} />
       </mesh>
       <mesh geometry={stands} receiveShadow>
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           map={seats}
-          roughness={0.85}
           side={THREE.DoubleSide}
         />
       </mesh>
@@ -734,10 +745,11 @@ function Stadium({
         receiveShadow
       >
         <planeGeometry args={[STADIUM.pitch.width, STADIUM.pitch.depth]} />
-        <meshStandardMaterial map={turf} roughness={0.9} />
+        <meshToonMaterial gradientMap={SHADES} map={turf} />
       </mesh>
       <mesh geometry={lights}>
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           side={THREE.DoubleSide}
           color="#fff8e8"
           emissive={glow}
@@ -776,7 +788,7 @@ function Stadium({
         </mesh>
       )}
       <instancedMesh ref={flags} args={[pennant, undefined, tops.length]}>
-        <meshStandardMaterial roughness={0.8} side={THREE.DoubleSide} />
+        <meshToonMaterial gradientMap={SHADES} side={THREE.DoubleSide} />
       </instancedMesh>
       <group ref={trophy} position={[0, STADIUM.trophy.y, 0]}>
         <mesh geometry={cup} castShadow>
@@ -1137,7 +1149,7 @@ function Airport({
   const plane = useRef<THREE.Group>(null);
   const radar = useRef<THREE.Group>(null);
   const sock = useRef<THREE.Group>(null);
-  const beacon = useRef<THREE.MeshStandardMaterial>(null);
+  const beacon = useRef<THREE.MeshToonMaterial>(null);
   const puffs = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const { tower, plane: pose, windsock } = AIRPORT;
@@ -1180,9 +1192,14 @@ function Airport({
   });
 
   return (
-    <group position={AIRPORT_ANCHOR} rotation={[0, SCREEN_YAW, 0]}>
+    <group
+      name="airport"
+      position={AIRPORT_ANCHOR}
+      rotation={[0, SCREEN_YAW, 0]}
+    >
+      <Line around={body} and={glass} />
       <mesh geometry={body} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors roughness={0.7} />
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
       </mesh>
       <mesh geometry={glass} castShadow>
         <meshMatcapMaterial vertexColors matcap={glaze} />
@@ -1190,12 +1207,13 @@ function Airport({
       <group ref={radar} position={[tower.x, 0.688, tower.z]}>
         <mesh position={[0.012, 0, 0]}>
           <boxGeometry args={[0.1, 0.026, 0.012]} />
-          <meshStandardMaterial color="#e8ecef" roughness={0.5} />
+          <meshToonMaterial gradientMap={SHADES} color="#e8ecef" />
         </mesh>
       </group>
       <mesh position={[tower.x, AIRPORT.tower.top, tower.z]}>
         <sphereGeometry args={[0.015, 10, 8]} />
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           ref={beacon}
           color="#ff6b5a"
           emissive="#ff3b2a"
@@ -1208,16 +1226,17 @@ function Airport({
         position={[windsock.x, windsock.height - 0.02, windsock.z]}
       >
         <mesh geometry={sockGeometry}>
-          <meshStandardMaterial
+          <meshToonMaterial
+            gradientMap={SHADES}
             vertexColors
-            roughness={0.85}
             side={THREE.DoubleSide}
           />
         </mesh>
       </group>
       <group ref={plane} position={[pose.x, pose.y, 0]}>
+        <Line around={jet} />
         <mesh geometry={jet} castShadow>
-          <meshStandardMaterial vertexColors roughness={0.35} />
+          <meshToonMaterial gradientMap={SHADES} vertexColors />
         </mesh>
         <instancedMesh
           ref={puffs}
@@ -1225,11 +1244,11 @@ function Airport({
           frustumCulled={false}
         >
           <icosahedronGeometry args={[1, 2]} />
-          <meshStandardMaterial
+          <meshToonMaterial
+            gradientMap={SHADES}
             color="#ffffff"
             emissive="#ffffff"
             emissiveIntensity={0.4}
-            roughness={1}
           />
         </instancedMesh>
       </group>
@@ -1268,8 +1287,11 @@ export const LANDMARK_PEAKS: readonly Vec3[] = [
   ),
 ];
 
-// Screen-down offset (toward the camera) of each corner's printed name.
-const LABEL_DROP: Record<number, number> = { 8: 0.42, 16: 0.28, 24: 0.42 };
+// How far below its corner's middle each name stands on screen, however the board
+// is turned: clear of the rents beside the corner. The festival's pawns stand
+// right before the stadium, so its name runs across their chests, below the hats.
+const LABEL_DROP: Record<number, number> = { 8: 0.34, 16: 0.44, 24: 0.34 };
+const LABEL_SIZE = [1.55, 0.36] as const;
 
 function CornerLabel({
   corner,
@@ -1289,8 +1311,9 @@ function CornerLabel({
   const drop = LABEL_DROP[corner] ?? 0;
   return (
     <sprite
-      position={[x + drop, LOT_TOP + 0.12, z + drop]}
-      scale={[1.55, 0.36, 1]}
+      position={[x, LOT_TOP + 0.12, z]}
+      scale={[...LABEL_SIZE, 1]}
+      center={[0.5, 0.5 + drop / LABEL_SIZE[1]]}
       renderOrder={4}
     >
       <spriteMaterial

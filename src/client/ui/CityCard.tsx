@@ -3,16 +3,16 @@ import { type CSSProperties, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
   type BuildLevel,
-  ECONOMY,
+  CHANCE_AMOUNTS,
   getBoard,
   getTileBaseRent,
   getTileBuildCost,
   ruleEconomy,
-  startLandingSalary,
 } from "../../shared/board/index.js";
 import {
   boardRule,
   buyoutPrice,
+  cityTopLevel,
   economyRule,
   getProperty,
   type PublicState,
@@ -24,10 +24,10 @@ import {
   resortCount,
   resortFestivals,
   type Seat,
-  worldTourRule,
 } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
 import { translate as t, useLocale } from "../i18n.js";
+import { hotelCity } from "../scene/hotels/cities.js";
 import {
   levelName,
   money,
@@ -42,6 +42,7 @@ import PlayerAvatar from "./PlayerAvatar.js";
 import RentEffects from "./RentEffects.js";
 import { rentEffects } from "./rent-effects.js";
 import SpaceArt, { spaceAccent } from "./SpaceArt.js";
+import SpaceCard from "./SpaceCard.js";
 import { useModal } from "./useLeaving.js";
 import "./Tray.css";
 import "./CityCard.css";
@@ -86,7 +87,7 @@ export default function CityCard({
     tile.kind === "city" || tile.kind === "resort"
       ? tileColor(index, state.config)
       : spaceAccent(tile.kind);
-  const [label, figure, tone] = headline(state, seat, index);
+  const headline = property ? rentHeadline(state, seat, index) : null;
   return createPortal(
     // biome-ignore lint/a11y/useKeyWithClickEvents: the backdrop click is a mouse shortcut; Escape and the close button cover the keyboard.
     <dialog
@@ -120,6 +121,7 @@ export default function CityCard({
               <CityIllustration
                 level={property?.level ?? 0}
                 color={PLAYER_COLORS[owner?.seat ?? seat ?? state.activeSeat]}
+                city={hotelCity(index, boardRule(state.config))}
                 accent={tileColor(index, state.config)}
                 resort={tile.kind === "resort"}
                 flag={Boolean(owner)}
@@ -132,10 +134,12 @@ export default function CityCard({
             <h2 id="city-card-title">{tileName(index, state.config)}</h2>
           </div>
           <div className="portrait-body">
-            <dl className="portrait-figure" data-tone={tone}>
-              <dt>{label}</dt>
-              <dd>{figure}</dd>
-            </dl>
+            {headline && (
+              <dl className="portrait-figure" data-tone={headline.tone}>
+                <dt>{headline.label}</dt>
+                <dd>{headline.figure}</dd>
+              </dl>
+            )}
             {property && (
               <div className="portrait-owner">
                 {owner ? (
@@ -176,7 +180,7 @@ export default function CityCard({
           ) : tile.kind === "resort" ? (
             <ResortDeed state={state} index={index} />
           ) : (
-            <SpaceRule state={state} index={index} />
+            <SpaceCard state={state} seat={seat} index={index} />
           )}
         </div>
       </motion.section>
@@ -192,72 +196,28 @@ function resortTotal(count: number) {
 }
 
 /** The one figure to read first: what landing here costs, or what it brings. */
-function headline(
+function rentHeadline(
   state: PublicState,
   seat: Seat | null,
   index: number,
-): [label: string, figure: string, tone?: "gain" | "loss"] {
-  const rules = ruleEconomy(economyRule(state.config));
+): { label: string; figure: string; tone?: "gain" | "loss" } {
   const owner = getProperty(state, index)?.owner ?? null;
-  const kind = getBoard(state.config)[index].kind;
-  switch (kind) {
-    case "city":
-    case "resort":
-      if (owner === null)
-        return [
-          kind === "city"
-            ? t("Prix d’achat du terrain", "Land price")
-            : t("Prix d’achat", "Price"),
-          money(tilePrice(index, state) ?? 0),
-        ];
-      return owner === seat
-        ? [
-            t("Loyer que vous touchez", "Rent you collect"),
-            money(propertyRent(state, index)),
-            "gain",
-          ]
-        : [
-            t("Loyer à payer ici", "Rent due here"),
-            money(propertyRent(state, index)),
-            "loss",
-          ];
-    case "start":
-      return [
-        t("À chaque passage", "Each time you pass"),
-        `+${money(state.config.startSalary)}`,
-        "gain",
-      ];
-    case "island":
-      return [t("Pour repartir", "To leave"), money(rules.islandReleaseFee)];
-    case "championship":
-      return state.championshipHost
-        ? [
-            t(
-              `En ce moment à ${tileName(state.championshipHost.tile, state.config)}`,
-              `Now in ${tileName(state.championshipHost.tile, state.config)}`,
-            ),
-            t(
-              `Loyer ×${state.championshipHost.multiplier}`,
-              `Rent ×${state.championshipHost.multiplier}`,
-            ),
-          ]
-        : [
-            t("Pour l’organiser", "To host it"),
-            rules.championshipFee > 0
-              ? money(rules.championshipFee)
-              : t("Gratuit", "Free"),
-          ];
-    case "world-tour":
-      return [t("Le voyage", "The trip"), money(ECONOMY.worldTourFee)];
-    case "chance":
-      return [t("À piocher", "To draw"), t("1 carte", "1 card")];
-    case "tax":
-      return [
-        t("De vos propriétés", "Of your properties"),
-        t(`${ECONOMY.taxPercent} %`, `${ECONOMY.taxPercent}%`),
-        "loss",
-      ];
-  }
+  if (owner === null)
+    return {
+      label:
+        getBoard(state.config)[index].kind === "city"
+          ? t("Prix d’achat du terrain", "Land price")
+          : t("Prix d’achat", "Price"),
+      figure: money(tilePrice(index, state) ?? 0),
+    };
+  const figure = money(propertyRent(state, index));
+  return owner === seat
+    ? {
+        label: t("Loyer que vous touchez", "Rent you collect"),
+        figure,
+        tone: "gain",
+      }
+    : { label: t("Loyer à payer ici", "Rent due here"), figure, tone: "loss" };
 }
 
 function CityDeed({
@@ -276,17 +236,17 @@ function CityDeed({
   const rule = economyRule(state.config);
   const board = boardRule(state.config);
   const rules = ruleEconomy(rule);
-  const rows = LEVELS.filter((level) => level <= rules.topLevel).map(
-    (level) => ({
-      level,
-      cost: getTileBuildCost(index, level, rule, board),
-      base: getTileBaseRent(index, level, rule, board),
-      rent:
-        owner === null
-          ? previewPropertyRent(state, index, buyer, level)
-          : propertyRentAt(state, index, level),
-    }),
-  );
+  const rows = LEVELS.filter(
+    (level) => level <= cityTopLevel(state.config),
+  ).map((level) => ({
+    level,
+    cost: getTileBuildCost(index, level, rule, board),
+    base: getTileBaseRent(index, level, rule, board),
+    rent:
+      owner === null
+        ? previewPropertyRent(state, index, buyer, level)
+        : propertyRentAt(state, index, level),
+  }));
   // Without a bonus both rents are the same: one column says it.
   const boosted = rows.some((row) => row.rent !== row.base);
   const cut = property !== undefined && powerCutActive(state, property);
@@ -330,6 +290,7 @@ function CityDeed({
                   <CityIllustration
                     level={level}
                     color={PLAYER_COLORS[buyer]}
+                    city={hotelCity(index, board)}
                     accent={tileColor(index, state.config)}
                   />
                   {levelName(level)}
@@ -358,14 +319,20 @@ function CityDeed({
           </p>
         )}
         <p className="city-card-note">
+          <strong>
+            {t(
+              `Un monopole (toutes les villes du pays au même propriétaire) donne un loyer ×${CHANCE_AMOUNTS.countryMultiplier}.`,
+              `A monopoly (one owner for every city of the country) makes the rent ×${CHANCE_AMOUNTS.countryMultiplier}.`,
+            )}
+          </strong>{" "}
           {rules.rentModifiers === "additive"
             ? t(
-                `Rachat : deux fois l’investissement, sauf les hôtels protégés. Festival, monopole et championnat additionnent leurs bonus, jusqu’à ×${rules.maxRentMultiplier}.`,
-                `Buyout: twice the investment, except protected Hotels. Festival, complete-country and Championship bonuses add together, up to ×${rules.maxRentMultiplier}.`,
+                `Rachat : deux fois l’investissement${state.config.hotelsAllowed === false ? "" : ", sauf les hôtels protégés"}. Festival, monopole et championnat additionnent leurs bonus, jusqu’à ×${rules.maxRentMultiplier}.`,
+                `Buyout: twice the investment${state.config.hotelsAllowed === false ? "" : ", except protected Hotels"}. Festival, monopoly and Championship bonuses add together, up to ×${rules.maxRentMultiplier}.`,
               )
             : t(
                 "Rachat : deux fois l’investissement. Seul le plus grand bonus de festival, de monopole ou de championnat s’applique. Les monuments sont protégés et ne reçoivent aucun bonus.",
-                "Buyout: twice the investment. Only the largest Festival, complete-country or Championship bonus applies. Landmarks are protected and receive no bonus.",
+                "Buyout: twice the investment. Only the largest Festival, monopoly or Championship bonus applies. Landmarks are protected and receive no bonus.",
               )}
         </p>
       </div>
@@ -459,68 +426,4 @@ function ResortDeed({ state, index }: { state: PublicState; index: number }) {
       </p>
     </>
   );
-}
-
-function SpaceRule({ state, index }: { state: PublicState; index: number }) {
-  const rules = ruleEconomy(economyRule(state.config));
-  const text = (() => {
-    switch (getBoard(state.config)[index].kind) {
-      case "start":
-        return state.config.startLandingBonus === true
-          ? t(
-              `Recevez ${money(state.config.startSalary)} en passant par le départ, et ${money(startLandingSalary(state.config.startSalary))} en vous y arrêtant.`,
-              `Receive ${money(state.config.startSalary)} when passing Start, and ${money(startLandingSalary(state.config.startSalary))} for landing on it.`,
-            )
-          : t(
-              `Recevez ${money(state.config.startSalary)} en passant par le départ.`,
-              `Receive ${money(state.config.startSalary)} when passing Start.`,
-            );
-      case "island":
-        return state.config.escapeCard === true
-          ? t(
-              `Faites un double, utilisez votre carte d’évasion ou payez ${money(rules.islandReleaseFee)} pour repartir. Vous êtes libéré après ${rules.islandMaxFailedEscapes} lancers ratés.`,
-              `Roll doubles, use your escape card or pay ${money(rules.islandReleaseFee)} to leave. You are released after ${rules.islandMaxFailedEscapes} failed rolls.`,
-            )
-          : t(
-              `Un double ou le paiement de ${money(rules.islandReleaseFee)} vous permet de repartir. Vous êtes libéré après ${rules.islandMaxFailedEscapes} lancers ratés.`,
-              `Roll doubles or pay ${money(rules.islandReleaseFee)} to leave. You are released after ${rules.islandMaxFailedEscapes} failed rolls.`,
-            );
-      case "championship":
-        return rules.championshipFee > 0
-          ? t(
-              `Organisez le championnat dans une de vos villes : ${money(rules.championshipFee)} pour le déplacer, gratuit pour le renouveler. Chaque édition augmente son multiplicateur, jusqu’à ×${rules.maxHostMultiplier}.`,
-              `Host the Championship in one of your cities: ${money(rules.championshipFee)} to move it, free to renew. Each edition increases its multiplier, up to ×${rules.maxHostMultiplier}.`,
-            )
-          : t(
-              `Organisez gratuitement le championnat dans une de vos villes éligibles pour multiplier son loyer jusqu’à ×${rules.maxHostMultiplier}.`,
-              `Host the Championship for free in an eligible city to multiply its rent up to ×${rules.maxHostMultiplier}.`,
-            );
-      case "world-tour":
-        if (!rules.travelToFreeProperties)
-          return t(
-            `Au prochain tour, voyagez pour ${money(ECONOMY.worldTourFee)} vers une case libre, une de vos propriétés ou le départ, ou lancez les dés gratuitement.`,
-            `On your next turn, travel for ${money(ECONOMY.worldTourFee)} to an unowned space, one of your properties or Start, or roll for free.`,
-          );
-        return worldTourRule(state.config) === "free-and-own"
-          ? t(
-              `Au prochain tour, voyagez pour ${money(ECONOMY.worldTourFee)} vers une propriété libre ou l’une des vôtres. Vous pouvez aussi lancer les dés gratuitement.`,
-              `On your next turn, travel for ${money(ECONOMY.worldTourFee)} to an unowned property or one of your own. You may also roll for free.`,
-            )
-          : t(
-              `Au prochain tour, voyagez pour ${money(ECONOMY.worldTourFee)} vers une propriété libre, ou vers vos propriétés si aucune n’est libre. Vous pouvez aussi lancer les dés gratuitement.`,
-              `On your next turn, travel for ${money(ECONOMY.worldTourFee)} to an unowned property, or one of your properties when none is free. You may also roll for free.`,
-            );
-      case "chance":
-        return t(
-          "Piochez une carte. Fortune, voyage ou surprise au programme.",
-          "Draw a card and follow its instructions.",
-        );
-      default:
-        return t(
-          `La taxe représente ${ECONOMY.taxPercent} % du montant investi dans vos propriétés${rules.minimumTax > 0 ? `, avec un minimum de ${money(rules.minimumTax)}` : ""}.`,
-          `Tax is ${ECONOMY.taxPercent}% of the amount invested in your properties${rules.minimumTax > 0 ? `, with a ${money(rules.minimumTax)} minimum` : ""}.`,
-        );
-    }
-  })();
-  return <p className="tile-rule">{text}</p>;
 }

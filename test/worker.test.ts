@@ -12,8 +12,10 @@ import {
   getBoard,
   isCityTile,
   isResortTile,
+  TABLE_ORDER,
 } from "../src/shared/board/index.js";
 import type {
+  GameConfig,
   GameEvent,
   GameState,
   PublicState,
@@ -24,6 +26,7 @@ import {
   botDecisionAt,
   CHANCE_CARDS,
   decisionWindow,
+  propertyRefund,
   propertyRent,
   toPublic,
 } from "../src/shared/engine/index.js";
@@ -93,12 +96,15 @@ async function create(
   if (credentials.seat === null) throw new Error("Creator seat expected");
   return { ...credentials, seat: credentials.seat };
 }
-async function lobbyOf(code: string): Promise<LobbyState> {
-  const response = await exports.default.fetch(
-    new Request(`${origin}/api/rooms/${code}`),
+/** The room's own view: over HTTP it only tells its phase and its lock. */
+function lobbyOf(code: string): Promise<LobbyState> {
+  return runInDurableObject(env.GAME_ROOM.getByName(code), (instance) =>
+    (instance as unknown as { lobby(): LobbyState }).lobby(),
   );
-  return (await response.json<{ lobby: LobbyState }>()).lobby;
 }
+/** The empty end of an eight-place lobby, as [name, control or controller]. */
+const openPlaces = (count: number) =>
+  Array.from({ length: count }, () => ["Place libre", null]);
 /** Resolves with "ack" or the rejection reason for one room message. */
 async function answer(inbox: Inbox, id: string): Promise<string> {
   for (;;) {
@@ -157,13 +163,6 @@ async function joinSeated(
   const credentials = await join(code, name);
   if (credentials.seat === null) throw new Error("Seated player expected");
   return { ...credentials, seat: credentials.seat };
-}
-async function readLobby(code: string): Promise<LobbyState> {
-  const response = await exports.default.fetch(
-    new Request(`${origin}/api/rooms/${code}`),
-  );
-  expect(response.status).toBe(200);
-  return (await response.json<{ lobby: LobbyState }>()).lobby;
 }
 function waitForClose(inbox: Inbox): Promise<{ code: number; reason: string }> {
   return new Promise((resolve) =>
@@ -237,6 +236,57 @@ async function startFour(): Promise<{
   const state = events.events.reduce(applyEvent, created.state);
   await Promise.all(inboxes.slice(1).map((inbox) => inbox.next("events")));
   return { credentials, inboxes, state, seq: events.toSeq };
+}
+/** Rooms saved through rules version 14 carry neither of these markers. */
+function beforeVersion15(config: GameConfig): GameConfig {
+  const { startExtraRoll: _roll, powerCutLaps: _laps, ...older } = config;
+  return older;
+}
+/** A saved room whose active player owes 1 and must sell some of `owned`. */
+async function startSale(version: number, owned: readonly number[]) {
+  const game = await startFour();
+  const active = game.state.activeSeat;
+  const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
+  await runInDurableObject(stub, (_instance, durableState) => {
+    const sql = durableState.storage.sql;
+    const saved = JSON.parse(
+      sql
+        .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+        .toArray()[0].json,
+    ) as GameState;
+    const { sellBeyondDebt: _extraSales, ...oldConfig } = beforeVersion15(
+      saved.config,
+    );
+    sql.exec("UPDATE meta SET v=? WHERE k='rulesVersion'", String(version));
+    sql.exec(
+      "UPDATE state SET json=? WHERE id=1",
+      JSON.stringify({
+        ...saved,
+        config: version === 14 ? beforeVersion15(saved.config) : oldConfig,
+        phase: "resolve",
+        players: saved.players.map((player) =>
+          player.seat === active
+            ? { ...player, cash: -1, properties: owned }
+            : player,
+        ),
+        properties: saved.properties.map((property) =>
+          owned.includes(property.tile)
+            ? { ...property, owner: active }
+            : property,
+        ),
+        pending: {
+          kind: "sell",
+          seat: active,
+          targets: owned,
+          creditor: null,
+          deadline: Date.now() + 120_000,
+        },
+        resolutionQueue: [{ kind: "finish" }],
+      }),
+    );
+  });
+  await evictDurableObject(stub);
+  return { game, active, stub };
 }
 async function closeInbox(inbox: Inbox): Promise<void> {
   const closed = new Promise<void>((resolve) =>
@@ -563,8 +613,8 @@ describe("Authoritative private rooms", () => {
         headers: { Origin: origin, Upgrade: "websocket" },
       }),
     );
-    expect(upgrade.status).toBe(404);
-    expect(await upgrade.json()).toEqual({ error: "room-not-found" });
+    expect(upgrade.status).toBe(401);
+    expect(await upgrade.json()).toEqual({ error: "unauthorized" });
     await runInDurableObject(stub, async (instance, durableState) => {
       const room = instance as unknown as { alarm(): Promise<void> };
       await room.alarm();
@@ -617,14 +667,9 @@ describe("Authoritative private rooms", () => {
       if (presence.seat === guest.seat && presence.status === "away") break;
     }
     expect(await readTimers()).toEqual(before);
-    const response = await exports.default.fetch(
-      new Request(`${origin}/api/rooms/${host.roomCode}`),
-    );
-    const body = await response.json<{
-      lobby: { seats: { online: boolean }[] };
-    }>();
-    expect(body.lobby.seats[host.seat].online).toBe(true);
-    expect(body.lobby.seats[guest.seat].online).toBe(false);
+    const { seats } = await lobbyOf(host.roomCode);
+    expect(seats[host.seat].online).toBe(true);
+    expect(seats[guest.seat].online).toBe(false);
   });
 
   it("explicitly leaves the lobby and persists host authority on an online remaining human", async () => {
@@ -640,16 +685,14 @@ describe("Authoritative private rooms", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true });
     expect(await closed).toEqual({ code: 1008, reason: "Left room" });
-    const shifted = await nextHostInbox.next("welcome");
-    expect(shifted.you.seat).toBe(1);
-    expect(shifted.lobby.hostSeat).toBe(1);
-    expect(
-      shifted.lobby.seats.map((seat) => [seat.name, seat.control]),
-    ).toEqual([
+    // The others keep their places; the leader's stays open.
+    const left = await lobbyOf(host.roomCode);
+    expect(left.hostSeat).toBe(2);
+    expect(left.seats.map((seat) => [seat.name, seat.control])).toEqual([
+      ...openPlaces(1),
       ["Bo", "human"],
       ["Cam", "human"],
-      ["Place libre", null],
-      ["Place libre", null],
+      ...openPlaces(5),
     ]);
     const rejectedReconnect = await exports.default.fetch(
       new Request(`${origin}/ws/room/${host.roomCode}`, {
@@ -667,8 +710,8 @@ describe("Authoritative private rooms", () => {
     await evictDurableObject(stub);
     const resumed = await connect(nextHost);
     const welcome = await resumed.next("welcome");
-    expect(welcome.you.seat).toBe(1);
-    expect(welcome.lobby.hostSeat).toBe(1);
+    expect(welcome.you.seat).toBe(2);
+    expect(welcome.lobby.hostSeat).toBe(2);
     const guestInbox = await connect(offlineGuest);
     await guestInbox.next("welcome");
     guestInbox.send({
@@ -686,11 +729,9 @@ describe("Authoritative private rooms", () => {
       },
     });
     expect((await resumed.next("ack")).id).toBe("new-host-settings");
-    expect((await readLobby(host.roomCode)).config.startingCash).toBe(
-      3_000_000,
-    );
+    expect((await lobbyOf(host.roomCode)).config.startingCash).toBe(3_000_000);
     for (const type of ["add-bot", "remove-bot"] as const) {
-      resumed.send({ type: "lobby", id: type, op: { type, seat: 2 } });
+      resumed.send({ type: "lobby", id: type, op: { type, seat: 0 } });
       expect((await resumed.next("ack")).id).toBe(type);
     }
     resumed.send({
@@ -705,8 +746,8 @@ describe("Authoritative private rooms", () => {
     ).toMatchObject({
       state: {
         players: [
-          { seat: 0, name: "Bo" },
-          { seat: 1, name: "Cam" },
+          { seat: 1, name: "Bo" },
+          { seat: 2, name: "Cam" },
         ],
       },
     });
@@ -723,7 +764,7 @@ describe("Authoritative private rooms", () => {
     const lastGuestInbox = await connect(lastGuest);
     await lastGuestInbox.next("welcome");
     await closeInbox(hostInbox);
-    const disconnected = await readLobby(host.roomCode);
+    const disconnected = await lobbyOf(host.roomCode);
     expect(disconnected.hostSeat).toBe(host.seat);
     expect(disconnected.seats[host.seat]).toMatchObject({
       control: "human",
@@ -735,15 +776,15 @@ describe("Authoritative private rooms", () => {
     const closed = waitForClose(guestInbox);
     expect((await leave(guest)).status).toBe(200);
     await closed;
-    const departed = await readLobby(host.roomCode);
+    const departed = await lobbyOf(host.roomCode);
     expect(departed.hostSeat).toBe(host.seat);
-    expect(departed.seats[guest.seat]).toMatchObject({
+    expect(departed.seats[guest.seat].control).toBeNull();
+    expect(departed.seats[lastGuest.seat]).toMatchObject({
       name: "Cam",
       control: "human",
       online: true,
     });
-    expect((await lastGuestInbox.next("welcome")).you.seat).toBe(1);
-    expect((await join(host.roomCode, "Replacement")).seat).toBe(2);
+    expect((await join(host.roomCode, "Replacement")).seat).toBe(guest.seat);
     expect((await leave(guest)).status).toBe(401);
   });
 
@@ -782,9 +823,9 @@ describe("Authoritative private rooms", () => {
           .exec("SELECT id FROM commands WHERE seat=0")
           .toArray(),
       })),
-    ).toEqual({ seats: [{ seat: 0 }], commands: [] });
+    ).toEqual({ seats: [], commands: [] });
     const replacement = await joinSeated(host.roomCode, "Replacement");
-    expect(replacement.seat).toBe(1);
+    expect(replacement.seat).toBe(host.seat);
     const stalePresence = await runInDurableObject(stub, async (instance) => {
       const handlers = instance as unknown as {
         departedSockets: WebSocket[];
@@ -806,8 +847,8 @@ describe("Authoritative private rooms", () => {
       return messages.filter((message) => message.type === "presence").length;
     });
     expect(stalePresence).toBe(0);
-    const reused = await readLobby(host.roomCode);
-    expect(reused.hostSeat).toBe(0);
+    const reused = await lobbyOf(host.roomCode);
+    expect(reused.hostSeat).toBe(guest.seat);
     expect(reused.seats[replacement.seat]).toMatchObject({
       name: "Replacement",
       control: "human",
@@ -848,7 +889,7 @@ describe("Authoritative private rooms", () => {
     const closed = waitForClose(hostInbox);
     expect((await leave(host)).status).toBe(200);
     await closed;
-    expect((await readLobby(host.roomCode)).hostSeat).toBe(0);
+    expect((await lobbyOf(host.roomCode)).hostSeat).toBe(guest.seat);
   });
 
   it("makes the next human host after everyone leaves even when bots occupy earlier seats", async () => {
@@ -860,7 +901,7 @@ describe("Authoritative private rooms", () => {
     guestInbox.send({
       type: "lobby",
       id: "earlier-bot",
-      op: { type: "add-bot", seat: 1 },
+      op: { type: "add-bot", seat: 0 },
     });
     expect((await guestInbox.next("ack")).id).toBe("earlier-bot");
     expect(
@@ -872,7 +913,7 @@ describe("Authoritative private rooms", () => {
     const closed = waitForClose(guestInbox);
     expect((await leave(guest)).status).toBe(200);
     await closed;
-    expect((await readLobby(host.roomCode)).locked).toBe(false);
+    expect((await lobbyOf(host.roomCode)).locked).toBe(false);
     const stub = env.GAME_ROOM.getByName(host.roomCode);
     await evictDurableObject(stub);
     const replacement = await join(host.roomCode, "Replacement");
@@ -880,7 +921,6 @@ describe("Authoritative private rooms", () => {
     const replacementInbox = await connect(replacement);
     const welcome = await replacementInbox.next("welcome");
     expect(welcome.lobby.hostSeat).toBe(replacement.seat);
-    expect(welcome.lobby.seats[0].control).toBe("bot");
     replacementInbox.send({
       type: "lobby",
       id: "new-human-start",
@@ -935,8 +975,8 @@ describe("Authoritative private rooms", () => {
       expect(await readStored()).toEqual(before);
     }
     const missing = await leave({ ...host, roomCode: "ZZYYYY" });
-    expect(missing.status).toBe(404);
-    expect(await missing.json()).toEqual({ error: "room-not-found" });
+    expect(missing.status).toBe(401);
+    expect(await missing.json()).toEqual({ error: "unauthorized" });
   });
 
   it.each(["active", "finished"] as const)(
@@ -1014,7 +1054,7 @@ describe("Authoritative private rooms", () => {
         }
       }
       expect(await readStored()).toEqual(before);
-      const lobby = await readLobby(host.roomCode);
+      const lobby = await lobbyOf(host.roomCode);
       expect(lobby.hostSeat).toBe(host.seat);
       expect(lobby.seats[host.seat]).toMatchObject({
         control: "human",
@@ -1033,16 +1073,14 @@ describe("Authoritative private rooms", () => {
           )
           .toArray(),
       );
-      if (status === "active") {
-        expect(grace.map((timer) => timer.kind)).toEqual([
-          "grace:0",
-          "grace:1",
-        ]);
-        for (const timer of grace) {
-          expect(timer.fire_at).toBeGreaterThanOrEqual(leftAt + 60_000);
-          expect(timer.fire_at).toBeLessThanOrEqual(Date.now() + 60_000);
-        }
-      } else expect(grace).toEqual([]);
+      // Results only wait for a leader, so nobody else's grace matters there.
+      expect(grace.map((timer) => timer.kind)).toEqual(
+        status === "active" ? ["grace:0", "grace:1"] : ["grace:0"],
+      );
+      for (const timer of grace) {
+        expect(timer.fire_at).toBeGreaterThanOrEqual(leftAt + 60_000);
+        expect(timer.fire_at).toBeLessThanOrEqual(Date.now() + 60_000);
+      }
       const resumed = await connect(host);
       expect(
         (await resumed.next("welcome")).lobby.seats
@@ -1373,7 +1411,7 @@ describe("Authoritative private rooms", () => {
     },
   );
 
-  it("freezes mixed bot choices through reload, alarms, another lobby and shifted seats", async () => {
+  it("freezes mixed bot choices through reload, alarms, another lobby and a freed seat", async () => {
     const host = await create("secure", 3);
     let inbox = await connect(host);
     const welcome = await inbox.next("welcome");
@@ -1407,7 +1445,7 @@ describe("Authoritative private rooms", () => {
     inbox = await connect(host);
     expect(
       (await inbox.next("welcome")).lobby.seats
-        .slice(1)
+        .slice(1, 4)
         .map((entry) => entry.botDifficulty),
     ).toEqual(levels);
     expect(
@@ -1510,7 +1548,7 @@ describe("Authoritative private rooms", () => {
       restarted?.type === "GameCreated"
         ? restarted.state.players.map((player) => player.botDifficulty)
         : [],
-    ).toEqual([undefined, "easy", "medium", "hard"]);
+    ).toEqual([undefined, "easy", "hard", "medium"]);
   });
 
   it("restricts individual bot choices to a room leader and a real lobby bot", async () => {
@@ -1549,7 +1587,7 @@ describe("Authoritative private rooms", () => {
     const op = { type: "bot-difficulty", seat: 2, difficulty: "easy" };
     for (const invalid of [
       { ...op, difficulty: "expert" },
-      { ...op, seat: 4 },
+      { ...op, seat: 8 },
       { ...op, extra: true },
     ])
       expect(
@@ -2013,7 +2051,7 @@ describe("Authoritative private rooms", () => {
         headers: { Upgrade: "websocket", Origin: origin },
       }),
     );
-    expect(missing.status).toBe(404);
+    expect(missing.status).toBe(401);
     const host = await create();
     const badOrigin = await exports.default.fetch(
       new Request(`${origin}/ws/room/${host.roomCode}`, {
@@ -2040,13 +2078,13 @@ describe("Authoritative private rooms", () => {
     expect(wrong.status).toBe(401);
   });
 
-  it("uses four seats, validates settings and only allows the host to start", async () => {
+  it("uses eight seats, validates settings and only allows the host to start", async () => {
     const host = await create();
     const second = await join(host.roomCode, "Bo");
     const hostSocket = await connect(host);
     const secondSocket = await connect(second);
     const welcome = await hostSocket.next("welcome");
-    expect(welcome.lobby.seats).toHaveLength(4);
+    expect(welcome.lobby.seats).toHaveLength(8);
     expect(welcome.you.seat).toBe(0);
     await secondSocket.next("welcome");
     secondSocket.send({
@@ -2109,15 +2147,22 @@ describe("Authoritative private rooms", () => {
     expect(await lobbyOp("alone", { type: "start", fillBots: false })).toBe(
       "players-required",
     );
-    expect(await lobbyOp("skip-bot-1", { type: "add-bot", seat: 2 })).toBe(
-      "seat-order",
+    // Any open place takes a bot, and nobody moves to fill the others.
+    expect(await lobbyOp("last-bot", { type: "add-bot", seat: 7 })).toBe("ack");
+    expect(await seats()).toEqual([
+      ["Alex", "human"],
+      ...openPlaces(6),
+      ["Hugo", "bot"],
+    ]);
+    expect(await lobbyOp("drop-last", { type: "remove-bot", seat: 7 })).toBe(
+      "ack",
     );
+    expect(await seats()).toEqual([["Alex", "human"], ...openPlaces(7)]);
     expect(await lobbyOp("bot-1", { type: "add-bot", seat: 1 })).toBe("ack");
     expect(await seats()).toEqual([
       ["Alex", "human"],
       ["Milo", "bot"],
-      ["Place libre", null],
-      ["Place libre", null],
+      ...openPlaces(6),
     ]);
     expect(await lobbyOp("again", { type: "add-bot", seat: 1 })).toBe(
       "seat-taken",
@@ -2131,9 +2176,6 @@ describe("Authoritative private rooms", () => {
     expect(await lobbyOp("empty", { type: "remove-bot", seat: 2 })).toBe(
       "not-a-bot",
     );
-    expect(await lobbyOp("skip-bot-2", { type: "add-bot", seat: 3 })).toBe(
-      "seat-order",
-    );
     expect(await lobbyOp("bot-2", { type: "add-bot", seat: 2 })).toBe("ack");
     await hostSocket.next("lobby");
     expect(await lobbyOp("bot-3", { type: "add-bot", seat: 3 })).toBe("ack");
@@ -2144,27 +2186,29 @@ describe("Authoritative private rooms", () => {
     expect(await seats()).toEqual([
       ["Alex", "human"],
       ["Milo", "bot"],
+      ...openPlaces(1),
       ["Atlas", "bot"],
-      ["Place libre", null],
+      ...openPlaces(4),
     ]);
     expect(await lobbyOp("drop-1", { type: "remove-bot", seat: 1 })).toBe(
       "ack",
     );
     expect(await seats()).toEqual([
       ["Alex", "human"],
+      ...openPlaces(2),
       ["Atlas", "bot"],
-      ["Place libre", null],
-      ["Place libre", null],
+      ...openPlaces(4),
     ]);
-    // A friend takes the first free place; only the host manages bots.
+    // A friend takes the first open place; only the host manages bots.
     const friend = await join(host.roomCode, "Bo");
-    expect(friend.seat).toBe(2);
+    expect(friend.seat).toBe(1);
     await hostSocket.next("lobby");
     const friendSocket = await connect(friend);
     await friendSocket.next("welcome");
     expect(
       await lobbyOp("guest", { type: "add-bot", seat: 2 }, friendSocket),
     ).toBe("host-only");
+    // Atlas already has a corner of the board, so nobody moves for the gap.
     expect(await lobbyOp("start", { type: "start", fillBots: false })).toBe(
       "ack",
     );
@@ -2180,16 +2224,16 @@ describe("Authoritative private rooms", () => {
       ]),
     ).toEqual([
       [0, "Alex", "human"],
-      [1, "Atlas", "bot"],
-      [2, "Bo", "human"],
+      [1, "Bo", "human"],
+      [3, "Atlas", "bot"],
     ]);
-    expect([...created.state.turnOrder].sort()).toEqual([0, 1, 2]);
+    expect([...created.state.turnOrder].sort()).toEqual([0, 1, 3]);
     let started = (await hostSocket.next("lobby")).lobby;
     while (started.status === "lobby")
       started = (await hostSocket.next("lobby")).lobby;
     expect(started.status).toBe("playing");
-    expect(started.seats[3].control).toBeNull();
-    expect(await lobbyOp("late-bot", { type: "add-bot", seat: 3 })).toBe(
+    expect(started.seats[2].control).toBeNull();
+    expect(await lobbyOp("late-bot", { type: "add-bot", seat: 2 })).toBe(
       "game-already-started",
     );
     const lateJoin = await exports.default.fetch(
@@ -2201,7 +2245,13 @@ describe("Authoritative private rooms", () => {
     expect(lateJoin.status).toBe(200);
     expect((await lateJoin.json<RoomCredentials>()).seat).toBeNull();
     expect((await lobbyOf(host.roomCode)).waiting).toEqual([
-      { id: expect.any(String), name: "Late", approved: true, online: false },
+      {
+        id: expect.any(String),
+        name: "Late",
+        approved: true,
+        online: false,
+        wants: null,
+      },
     ]);
   });
 
@@ -2472,7 +2522,7 @@ describe("Authoritative private rooms", () => {
       type: "PowerCut",
       seat: host.seat,
       tile: 13,
-      untilLap: 3,
+      untilLap: 1,
     });
     await evictDurableObject(stub);
     const persisted = await runInDurableObject(
@@ -2486,7 +2536,7 @@ describe("Authoritative private rooms", () => {
     );
     expect(
       persisted.properties.find((property) => property.tile === 13),
-    ).toMatchObject({ owner: rival, powerCutUntilLap: 3 });
+    ).toMatchObject({ owner: rival, powerCutUntilLap: 1 });
     expect(propertyRent(persisted, 13)).toBe(0);
   });
 
@@ -2562,12 +2612,9 @@ describe("Authoritative private rooms", () => {
       expect(welcome.lobby.status).toBe("playing");
       // A deploy reconnect is far shorter than the 60 s grace, so no seat
       // becomes a bot and nobody loses their turn to the restart.
-      expect(welcome.lobby.seats.map((entry) => entry.control)).toEqual([
-        "human",
-        "human",
-        "human",
-        "human",
-      ]);
+      expect(
+        welcome.lobby.seats.slice(0, 4).map((entry) => entry.control),
+      ).toEqual(["human", "human", "human", "human"]);
     }
     for (const inbox of resumed.slice(0, 2)) {
       const replay = await inbox.next("events");
@@ -2631,16 +2678,18 @@ describe("Authoritative private rooms", () => {
     expect(events.proofs?.[0].proof.mode).toBe("secure");
   });
 
-  it("isolates event logs and rejects a fifth human seat", async () => {
-    const game = await startFour();
+  it("isolates event logs and rejects a ninth human seat", async () => {
+    const game = await create();
+    for (let seat = 1; seat < 8; seat += 1)
+      expect((await join(game.roomCode, `P${seat}`)).seat).toBe(seat);
     const other = await create();
-    const fifth = await exports.default.fetch(
-      new Request(`${origin}/api/rooms/${game.credentials[0].roomCode}/join`, {
+    const ninth = await exports.default.fetch(
+      new Request(`${origin}/api/rooms/${game.roomCode}/join`, {
         method: "POST",
-        body: JSON.stringify({ name: "Five" }),
+        body: JSON.stringify({ name: "Nine" }),
       }),
     );
-    expect(fifth.status).toBe(409);
+    expect(ninth.status).toBe(409);
     const otherSocket = await connect(other);
     const welcome = await otherSocket.next("welcome");
     expect(welcome.seq).toBe(0);
@@ -2941,7 +2990,7 @@ describe("Authoritative private rooms", () => {
         festivalDistribution: _distribution,
         startLandingBonus: _bonus,
         ...config
-      } = saved.config;
+      } = beforeVersion15(saved.config);
       sql.exec("UPDATE meta SET v='11' WHERE k='rulesVersion'");
       sql.exec(
         "UPDATE state SET json=? WHERE id=1",
@@ -3006,7 +3055,10 @@ describe("Authoritative private rooms", () => {
           "UPDATE state SET json=? WHERE id=1",
           JSON.stringify({
             ...saved,
-            config: { ...saved.config, festivalDistribution: marker },
+            config: {
+              ...beforeVersion15(saved.config),
+              festivalDistribution: marker,
+            },
           }),
         );
       });
@@ -3031,7 +3083,10 @@ describe("Authoritative private rooms", () => {
             "UPDATE state SET json=? WHERE id=1",
             JSON.stringify({
               ...saved,
-              config: { ...saved.config, festivalDistribution: "spread" },
+              config: {
+                ...beforeVersion15(saved.config),
+                festivalDistribution: "spread",
+              },
             }),
           );
         });
@@ -3057,7 +3112,7 @@ describe("Authoritative private rooms", () => {
         id: "invalid",
         reason: "malformed",
       });
-      const lobby = await readLobby(host.roomCode);
+      const lobby = await lobbyOf(host.roomCode);
       expect(lobby.config).toEqual(welcome.lobby.config);
       expect(lobby.festivalDistribution).toBe("spread");
     },
@@ -3065,46 +3120,7 @@ describe("Authoritative private rooms", () => {
   it.each([13, 14])(
     "keeps version-%i forced-sale behavior after eviction",
     async (version) => {
-      const game = await startFour();
-      const active = game.state.activeSeat;
-      const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
-      await runInDurableObject(stub, (_instance, durableState) => {
-        const sql = durableState.storage.sql;
-        const saved = JSON.parse(
-          sql
-            .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
-            .toArray()[0].json,
-        ) as GameState;
-        const { sellBeyondDebt: _extraSales, ...oldConfig } = saved.config;
-        sql.exec("UPDATE meta SET v=? WHERE k='rulesVersion'", String(version));
-        sql.exec(
-          "UPDATE state SET json=? WHERE id=1",
-          JSON.stringify({
-            ...saved,
-            config: version === 14 ? saved.config : oldConfig,
-            phase: "resolve",
-            players: saved.players.map((player) =>
-              player.seat === active
-                ? { ...player, cash: -1, properties: [1, 2] }
-                : player,
-            ),
-            properties: saved.properties.map((property) =>
-              [1, 2].includes(property.tile)
-                ? { ...property, owner: active }
-                : property,
-            ),
-            pending: {
-              kind: "sell",
-              seat: active,
-              targets: [1, 2],
-              creditor: null,
-              deadline: Date.now() + 120_000,
-            },
-            resolutionQueue: [{ kind: "finish" }],
-          }),
-        );
-      });
-      await evictDurableObject(stub);
+      const { game, active, stub } = await startSale(version, [1, 2]);
       const inbox = await connect(game.credentials[active]);
       const welcome = await inbox.next("welcome");
       if (!welcome.snapshot) throw new Error("Expected saved match snapshot");
@@ -3140,8 +3156,77 @@ describe("Authoritative private rooms", () => {
       }
     },
   );
+  it("sells a group of properties in one step, for everyone and after eviction", async () => {
+    const { game, active, stub } = await startSale(14, [1, 2, 3]);
+    const seller = await connect(game.credentials[active]);
+    const other = await connect(game.credentials[(active + 1) % 4]);
+    const welcome = await seller.next("welcome");
+    await other.next("welcome");
+    if (!welcome.snapshot) throw new Error("Expected saved match snapshot");
+    const refund = propertyRefund(welcome.snapshot, 3);
+    const intent = {
+      type: "intent",
+      id: "sell-group",
+      action: { type: "SellMany", tiles: [3, 1] },
+    };
+    seller.send({ ...intent, atSeq: welcome.seq });
+    expect(await seller.next("ack")).toMatchObject({ id: "sell-group" });
+    const sold = await seller.next("events");
+    expect(sold.events).toMatchObject([
+      { type: "DecisionClosed" },
+      { type: "PropertySold", seat: active, tile: 3, amount: refund },
+      { type: "PropertySold", seat: active, tile: 1 },
+      { type: "DecisionOpened", pending: { kind: "sell", targets: [2] } },
+    ]);
+    expect((await other.next("events")).events).toEqual(sold.events);
+    const settled = sold.events.reduce(applyEvent, welcome.snapshot);
+    await Promise.all([closeInbox(seller), closeInbox(other)]);
+    await evictDurableObject(stub);
+    const resumed = await connect(game.credentials[active]);
+    const recovered = await resumed.next("welcome");
+    expect(recovered.snapshot).toEqual(settled);
+    // The same command again, as after a lost answer, sells nothing more.
+    resumed.send({ ...intent, atSeq: recovered.seq });
+    expect(await resumed.next("reject")).toMatchObject({
+      id: "sell-group",
+      reason: "duplicate",
+    });
+    // Neither does a group holding a property that is already gone.
+    resumed.send({ ...intent, id: "sell-gone", atSeq: recovered.seq });
+    expect(await resumed.next("reject")).toMatchObject({
+      id: "sell-gone",
+      reason: "illegal-action",
+    });
+    expect(resumed.received.some(({ type }) => type === "events")).toBe(false);
+  });
+  it("refuses a group in a room whose sale closes with the debt", async () => {
+    const { game, active } = await startSale(13, [1, 2, 3]);
+    const inbox = await connect(game.credentials[active]);
+    const welcome = await inbox.next("welcome");
+    if (!welcome.snapshot) throw new Error("Expected saved match snapshot");
+    inbox.send({
+      type: "intent",
+      id: "sell-group",
+      atSeq: welcome.seq,
+      action: { type: "SellMany", tiles: [1, 2] },
+    });
+    expect(await inbox.next("reject")).toMatchObject({
+      id: "sell-group",
+      reason: "illegal-action",
+    });
+    inbox.send({
+      type: "intent",
+      id: "sell-one",
+      atSeq: welcome.seq,
+      action: { type: "Sell", tile: 1 },
+    });
+    const sold = await inbox.next("events");
+    const settled = sold.events.reduce(applyEvent, welcome.snapshot);
+    expect(settled.players[active].properties).toEqual([2, 3]);
+    expect(settled.pending?.kind).not.toBe("sell");
+  });
 
-  it("freezes new rooms on rules version 14 with open-ended sales, the Start landing bonus and the current economy", async () => {
+  it("freezes new rooms on rules version 15 with eight places, open-ended sales, both Start rewards, the one-lap Power Cut and the current economy", async () => {
     const game = await startFour();
     const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
     expect(game.state.config.hotelPurchaseRule).toBe("staged-hotels");
@@ -3158,6 +3243,9 @@ describe("Authoritative private rooms", () => {
     expect(game.state.config.escapeCard).toBe(true);
     expect(game.state.config.sellBeyondDebt).toBe(true);
     expect(game.state.config.startLandingBonus).toBe(true);
+    expect(game.state.config.startExtraRoll).toBe(true);
+    expect(game.state.config.powerCutLaps).toBe(1);
+    expect(game.state.config.hotelsAllowed).toBe(true);
     const cities = getBoard(game.state.config)
       .filter(isCityTile)
       .map((tile) => tile.index);
@@ -3176,10 +3264,11 @@ describe("Authoritative private rooms", () => {
           .exec<{ v: string }>("SELECT v FROM meta WHERE k='rulesVersion'")
           .toArray()[0]?.v,
     );
-    expect(rules).toBe("14");
+    expect(rules).toBe("15");
     await evictDurableObject(stub);
     const resumed = await connect(game.credentials[0]);
     const welcome = await resumed.next("welcome");
+    expect(welcome.lobby.seats).toHaveLength(8);
     expect(welcome.lobby.resortFestivals).toBe(false);
     expect(welcome.lobby.festivalDistribution).toBe("spread");
     expect(welcome.snapshot?.config.festivalDistribution).toBe("spread");
@@ -3189,6 +3278,10 @@ describe("Authoritative private rooms", () => {
     expect(welcome.snapshot?.config.escapeCard).toBe(true);
     expect(welcome.snapshot?.config.sellBeyondDebt).toBe(true);
     expect(welcome.snapshot?.config.startLandingBonus).toBe(true);
+    expect(welcome.lobby.startExtraRoll).toBe(true);
+    expect(welcome.lobby.powerCutLaps).toBe(1);
+    expect(welcome.snapshot?.config.startExtraRoll).toBe(true);
+    expect(welcome.snapshot?.config.powerCutLaps).toBe(1);
     expect(welcome.snapshot?.festivalTiles).toEqual(game.state.festivalTiles);
     expect(welcome.snapshot?.startingTurnOrder).toEqual(
       game.state.startingTurnOrder,
@@ -3220,7 +3313,9 @@ describe("Authoritative private rooms", () => {
           .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
           .toArray()[0];
         const saved = JSON.parse(row.json) as GameState;
-        const { sellBeyondDebt: _extraSales, ...v13 } = saved.config;
+        const { sellBeyondDebt: _extraSales, ...v13 } = beforeVersion15(
+          saved.config,
+        );
         const { startLandingBonus: _bonus, ...v12 } = v13;
         const { festivalDistribution: _distribution, ...v11 } = v12;
         const { chanceRule: _chance, ...v9 } = v11;
@@ -3232,14 +3327,15 @@ describe("Authoritative private rooms", () => {
           buildAfterBuyout: _build,
           ...bare
         } = v8;
-        // Versions before 13 predate the Start landing marker; before 12 the
+        // Versions before 15 predate the extra-roll and Power Cut markers;
+        // versions before 13 predate the Start landing marker; before 12 the
         // festival-distribution marker; before 10 the
         // Chance marker; before 9 the Escape card; before 8 the resort and
         // buyout markers; before 7 the festival marker, and before 6 the World
         // Tour marker.
         const config =
           version === "14"
-            ? saved.config
+            ? beforeVersion15(saved.config)
             : version === "13"
               ? v13
               : version === "12"
@@ -3311,6 +3407,10 @@ describe("Authoritative private rooms", () => {
       expect(welcome.snapshot?.config.sellBeyondDebt).toBe(
         version === "14" ? true : undefined,
       );
+      expect(welcome.lobby.startExtraRoll).toBe(false);
+      expect(welcome.lobby.powerCutLaps).toBe(3);
+      expect(welcome.snapshot?.config).not.toHaveProperty("startExtraRoll");
+      expect(welcome.snapshot?.config).not.toHaveProperty("powerCutLaps");
       expect(welcome.lobby.startLandingBonus).toBe(Number(version) >= 13);
       expect(welcome.snapshot?.config.startLandingBonus).toBe(
         Number(version) >= 13 ? true : undefined,
@@ -3333,6 +3433,236 @@ describe("Authoritative private rooms", () => {
       expect(opened.pending.targets.includes(2)).toBe(ownReachable);
     },
   );
+
+  it.each([
+    { version: 14, laps: 3, again: false },
+    { version: 15, laps: 1, again: true },
+  ])(
+    "plays a version-$version match with its own Power Cut length and Start landing",
+    async ({ version, laps, again }) => {
+      const game = await startFour();
+      const active = game.state.activeSeat;
+      const rival = ((active + 1) % 4) as Seat;
+      const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
+      /** Puts the active player on World Tour, one flight from the target. */
+      const fly = (target: number) =>
+        runInDurableObject(stub, (_instance, durableState) => {
+          const sql = durableState.storage.sql;
+          const saved = JSON.parse(
+            sql
+              .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+              .toArray()[0].json,
+          ) as GameState;
+          sql.exec(
+            "UPDATE meta SET v=? WHERE k='rulesVersion'",
+            String(version),
+          );
+          sql.exec(
+            "UPDATE state SET json=? WHERE id=1",
+            JSON.stringify({
+              ...saved,
+              config:
+                version === 14 ? beforeVersion15(saved.config) : saved.config,
+              activeSeat: active,
+              deck: ["Power Cut"],
+              discard: [],
+              properties: saved.properties.map((property) =>
+                property.tile === 13
+                  ? { tile: 13, owner: rival, level: 1 }
+                  : property,
+              ),
+              players: saved.players.map((player) =>
+                player.seat === active
+                  ? { ...player, position: 24, travelPending: true }
+                  : player.seat === rival
+                    ? { ...player, properties: [13] }
+                    : player,
+              ),
+              pending: {
+                kind: "travel",
+                seat: active,
+                fee: 0,
+                targets: [target],
+                deadline: Date.now() + 60_000,
+              },
+              resolutionQueue: [],
+            }),
+          );
+        });
+      const travel = async (target: number) => {
+        await fly(target);
+        await evictDurableObject(stub);
+        const inbox = await connect(game.credentials[active]);
+        const welcome = await inbox.next("welcome");
+        if (!welcome.snapshot) throw new Error("Expected saved match snapshot");
+        inbox.send({
+          type: "intent",
+          id: `fly-${target}`,
+          atSeq: welcome.seq,
+          action: { type: "Travel", tile: target },
+        });
+        const batch = await inbox.next("events");
+        return {
+          inbox,
+          batch,
+          state: batch.events.reduce(applyEvent, welcome.snapshot),
+        };
+      };
+      const start = await travel(0);
+      expect(start.state.players[active].position).toBe(0);
+      expect(start.state.activeSeat === active).toBe(again);
+      expect(start.state.pending).toMatchObject(
+        again
+          ? { kind: "roll", seat: active, again: "start" }
+          : { kind: "roll" },
+      );
+      if (!again) expect(start.state.pending).not.toHaveProperty("again");
+      await closeInbox(start.inbox);
+      const card = await travel(12);
+      expect(card.state.pending).toMatchObject({
+        kind: "card-target",
+        card: "Power Cut",
+        targets: [13],
+      });
+      card.inbox.send({
+        type: "intent",
+        id: "cut",
+        atSeq: card.batch.toSeq,
+        action: { type: "ChooseTarget", tile: 13 },
+      });
+      expect((await card.inbox.next("events")).events).toContainEqual({
+        type: "PowerCut",
+        seat: active,
+        tile: 13,
+        untilLap: laps,
+      });
+    },
+  );
+
+  it("starts a preexisting version-14 lobby on its three-lap Power Cut, without a roll on Start", async () => {
+    const host = await create();
+    const stub = env.GAME_ROOM.getByName(host.roomCode);
+    await runInDurableObject(stub, (_instance, durableState) => {
+      const sql = durableState.storage.sql;
+      sql.exec("UPDATE meta SET v='14' WHERE k='rulesVersion'");
+      // The previous build saved its room settings without the Hotel option.
+      const room = JSON.parse(
+        sql
+          .exec<{ v: string }>("SELECT v FROM meta WHERE k='room'")
+          .toArray()[0].v,
+      ) as { config: { hotelsAllowed?: boolean } };
+      delete room.config.hotelsAllowed;
+      sql.exec("UPDATE meta SET v=? WHERE k='room'", JSON.stringify(room));
+    });
+    await evictDurableObject(stub);
+    const inbox = await connect(host);
+    expect((await inbox.next("welcome")).lobby).toMatchObject({
+      startExtraRoll: false,
+      powerCutLaps: 3,
+    });
+    expect(
+      await roomOp(inbox, "version-14-start", {
+        type: "start",
+        fillBots: true,
+      }),
+    ).toBe("ack");
+    const created = (await eventsWith(inbox, "GameCreated")).events.find(
+      (event) => event.type === "GameCreated",
+    );
+    if (created?.type !== "GameCreated")
+      throw new Error("GameCreated expected");
+    expect(created.state.config).toMatchObject({
+      startExtraRoll: false,
+      powerCutLaps: 3,
+    });
+    // Hotels stay possible there.
+    expect(created.state.config).not.toHaveProperty("hotelsAllowed");
+    await evictDurableObject(stub);
+    expect(
+      (await (await connect(host)).next("welcome")).snapshot,
+    ).not.toBeNull();
+  });
+
+  it("starts a match without Hotels when the leader turned them off", async () => {
+    const host = await create();
+    const stub = env.GAME_ROOM.getByName(host.roomCode);
+    const inbox = await connect(host);
+    const { lobby } = await inbox.next("welcome");
+    expect(lobby.config.hotelsAllowed).toBe(true);
+    expect(
+      await roomOp(inbox, "no-hotels", {
+        type: "settings",
+        config: { ...lobby.config, hotelsAllowed: false, hotelsDirectly: true },
+      }),
+    ).toBe("ack");
+    expect(
+      await roomOp(inbox, "no-hotels-start", {
+        type: "start",
+        fillBots: true,
+      }),
+    ).toBe("ack");
+    await eventsWith(inbox, "GameCreated");
+    await runInDurableObject(stub, (_instance, durableState) => {
+      const sql = durableState.storage.sql;
+      const saved = JSON.parse(
+        sql
+          .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+          .toArray()[0].json,
+      ) as GameState;
+      sql.exec(
+        "UPDATE state SET json=? WHERE id=1",
+        JSON.stringify({
+          ...saved,
+          activeSeat: host.seat,
+          players: saved.players.map((player) =>
+            player.seat === host.seat
+              ? { ...player, position: 24, laps: 1, travelPending: true }
+              : player,
+          ),
+          pending: {
+            kind: "travel",
+            seat: host.seat,
+            fee: 0,
+            targets: [26],
+            deadline: Date.now() + 60_000,
+          },
+          resolutionQueue: [],
+        }),
+      );
+    });
+    await evictDurableObject(stub);
+    const resumed = await connect(host);
+    const welcome = await resumed.next("welcome");
+    expect(welcome.lobby.config.hotelsAllowed).toBe(false);
+    expect(welcome.snapshot?.config.hotelsAllowed).toBe(false);
+    resumed.send({
+      type: "intent",
+      id: "fly-to-city",
+      atSeq: welcome.seq,
+      action: { type: "Travel", tile: 26 },
+    });
+    const landed = await resumed.next("events");
+    expect(landed.events).toContainEqual(
+      expect.objectContaining({
+        type: "DecisionOpened",
+        pending: expect.objectContaining({
+          kind: "buy",
+          tile: 26,
+          maxLevel: 3,
+        }),
+      }),
+    );
+    resumed.send({
+      type: "intent",
+      id: "buy-hotel",
+      atSeq: landed.toSeq,
+      action: { type: "Buy", level: 4 },
+    });
+    expect(await resumed.next("reject")).toMatchObject({
+      id: "buy-hotel",
+      reason: "illegal-action",
+    });
+  });
 
   it("keeps an unmarked version-8 saved deck without the Escape card after eviction", async () => {
     const host = await create();
@@ -3363,7 +3693,7 @@ describe("Authoritative private rooms", () => {
         chanceRule: _chance,
         startLandingBonus: _bonus,
         ...config
-      } = saved.config;
+      } = beforeVersion15(saved.config);
       durableState.storage.sql.exec(
         "UPDATE state SET json=? WHERE id=1",
         JSON.stringify({ ...saved, config }),
@@ -3530,7 +3860,7 @@ describe("Authoritative private rooms", () => {
         chanceRule: _chance,
         startLandingBonus: _bonus,
         ...oldConfig
-      } = saved.config;
+      } = beforeVersion15(saved.config);
       durableState.storage.sql.exec(
         "UPDATE meta SET v='3' WHERE k='rulesVersion'",
       );
@@ -3651,7 +3981,7 @@ describe("Authoritative private rooms", () => {
         chanceRule: _chance,
         startLandingBonus: _bonus,
         ...oldConfig
-      } = saved.config;
+      } = beforeVersion15(saved.config);
       durableState.storage.sql.exec(
         "UPDATE meta SET v='6' WHERE k='rulesVersion'",
       );
@@ -3830,7 +4160,7 @@ describe("Authoritative private rooms", () => {
         chanceRule: _chance,
         startLandingBonus: _bonus,
         ...oldConfig
-      } = saved.config;
+      } = beforeVersion15(saved.config);
       durableState.storage.sql.exec(
         "UPDATE meta SET v='2' WHERE k='rulesVersion'",
       );
@@ -3946,13 +4276,14 @@ describe("Authoritative private rooms", () => {
   it("rejects saved games with unsupported or inconsistent frozen rules versions", async () => {
     const game = await startFour();
     const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
-    for (const rulesVersion of [2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 999]) {
+    for (const rulesVersion of [2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 999]) {
       // Versions 2 and 3 cannot use this new match's reference markers, version 5
       // cannot carry its World Tour marker, version 6 cannot exclude resort
       // festivals, version 7 the version-8 markers, version 8 the Escape card,
       // version 9 the reworked Chance deck, versions 10-12 the Start landing
       // bonus, version 11 the spread marker, version 13 the open-ended
-      // sale marker, and 999 is unknown.
+      // sale marker, version 14 the extra roll on Start and the one-lap Power
+      // Cut, and 999 is unknown.
       await runInDurableObject(stub, (_instance, durableState) =>
         durableState.storage.sql.exec(
           "UPDATE meta SET v=? WHERE k='rulesVersion'",
@@ -3970,7 +4301,7 @@ describe("Authoritative private rooms", () => {
     // Restore to let normal socket close callbacks finish under the supported rules.
     await runInDurableObject(stub, (_instance, durableState) =>
       durableState.storage.sql.exec(
-        "UPDATE meta SET v='14' WHERE k='rulesVersion'",
+        "UPDATE meta SET v='15' WHERE k='rulesVersion'",
       ),
     );
   });
@@ -4219,21 +4550,16 @@ describe("Room leader, waiting room and shared screens", () => {
     expect((await leave(host)).status).toBe(200);
     expect(await closed).toEqual({ code: 1008, reason: "Left room" });
     const lobby = await lobbyOf(host.roomCode);
-    expect(lobby.hostSeat).toBe(0);
-    for (const inbox of [guestSocket, guestTab]) {
-      const shifted = await inbox.next("welcome");
-      expect(shifted.you).toEqual({ seat: 0, member: null });
-      expect(
-        shifted.lobby.seats.slice(0, 2).map((seat) => seat.online),
-      ).toEqual([true, true]);
-    }
+    expect(lobby.hostSeat).toBe(2);
+    const empty = [null, null, false];
     expect(
       lobby.seats.map((seat) => [seat.control, seat.controller, seat.online]),
     ).toEqual([
+      empty,
+      empty,
       ["human", null, true],
-      ["human", 0, true],
-      [null, null, false],
-      [null, null, false],
+      ["human", 2, true],
+      ...Array.from({ length: 4 }, () => empty),
     ]);
     expect(
       await runInDurableObject(stub, (_instance, durableState) => ({
@@ -4251,7 +4577,7 @@ describe("Room leader, waiting room and shared screens", () => {
           .toArray(),
       })),
     ).toEqual({
-      locals: [{ seat: 1, controller: 0 }],
+      locals: [{ seat: 3, controller: 2 }],
       commands: [],
       takeover: [],
       grace: [],
@@ -4265,7 +4591,7 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(
       await roomOp(guestTab, "guest-local", {
         type: "add-local",
-        seat: 2,
+        seat: 0,
         name: "Duplicate",
       }),
     ).toBe("duplicate");
@@ -4274,10 +4600,10 @@ describe("Room leader, waiting room and shared screens", () => {
     await evictDurableObject(stub);
     const resumed = await connect(guest);
     const welcome = await resumed.next("welcome");
-    expect(welcome.you).toEqual({ seat: 0, member: null });
-    expect(welcome.lobby.seats[1]).toMatchObject({
+    expect(welcome.you).toEqual({ seat: 2, member: null });
+    expect(welcome.lobby.seats[3]).toMatchObject({
       name: "Kim",
-      controller: 0,
+      controller: 2,
       online: true,
     });
     await expectRevoked(host);
@@ -4290,75 +4616,99 @@ describe("Room leader, waiting room and shared screens", () => {
     await expectRevoked(guest);
   });
 
-  it("compacts a removed local place and keeps the shifted device authorized for its local player", async () => {
-    const host = await create();
+  it("keeps lobby places where they are, then fills the empty corners when the match starts", async () => {
+    const host = await create(undefined, 3);
     const hostSocket = await connect(host);
     await hostSocket.next("welcome");
-    expect(
-      await roomOp(hostSocket, "first-local", {
-        type: "add-local",
-        seat: 2,
-        name: "Gap",
-      }),
-    ).toBe("seat-order");
-    expect(
-      await roomOp(hostSocket, "host-local", {
-        type: "add-local",
-        seat: 1,
-        name: "Sam",
-      }),
-    ).toBe("ack");
     const guest = await joinSeated(host.roomCode, "Bo");
+    expect(guest.seat).toBe(4);
     const guestSocket = await connect(guest);
     await guestSocket.next("welcome");
     expect(
       await roomOp(guestSocket, "guest-local", {
         type: "add-local",
-        seat: 3,
+        seat: 6,
         name: "Kim",
       }),
     ).toBe("ack");
     expect(
-      await roomOp(hostSocket, "remove-sam", { type: "remove-local", seat: 1 }),
+      await roomOp(hostSocket, "last-bot", { type: "add-bot", seat: 7 }),
     ).toBe("ack");
-    const shifted = await guestSocket.next("welcome");
-    expect(shifted.you).toEqual({ seat: 1, member: null });
+    for (const seat of [1, 2])
+      expect(
+        await roomOp(hostSocket, `drop-${seat}`, { type: "remove-bot", seat }),
+      ).toBe("ack");
+    // The leader may be one of those who move.
     expect(
-      shifted.lobby.seats.map((seat) => [seat.name, seat.controller]),
-    ).toEqual([
+      await roomOp(hostSocket, "hand-over", { type: "transfer-host", seat: 4 }),
+    ).toBe("ack");
+    const lobby = await lobbyOf(host.roomCode);
+    expect(lobby.seats.map((seat) => [seat.name, seat.controller])).toEqual([
       ["Alex", null],
+      ...openPlaces(2),
+      ["Atlas", null],
       ["Bo", null],
-      ["Kim", 1],
-      ["Place libre", null],
+      ...openPlaces(1),
+      ["Kim", 4],
+      ["Hugo", null],
     ]);
+    const pawns = lobby.seats.map((seat) => seat.pawn);
     expect(
-      await roomOp(guestSocket, "guest-local", {
-        type: "add-local",
-        seat: 3,
-        name: "Duplicate",
-      }),
-    ).toBe("duplicate");
-    expect(
-      await roomOp(hostSocket, "start-compacted", {
+      await roomOp(guestSocket, "start-gaps", {
         type: "start",
         fillBots: false,
       }),
     ).toBe("ack");
+    const moved = await guestSocket.next("welcome");
+    expect(moved.you).toEqual({ seat: 1, member: null });
+    expect(moved.lobby.hostSeat).toBe(1);
+    // Hugo stays: four corners are enough.
+    expect(
+      moved.lobby.seats.map((seat) => [seat.name, seat.controller]),
+    ).toEqual([
+      ["Alex", null],
+      ["Bo", null],
+      ["Kim", 1],
+      ["Atlas", null],
+      ...openPlaces(3),
+      ["Hugo", null],
+    ]);
+    // Nobody's figurine changes on the way, even one nobody chose.
+    expect(
+      (await lobbyOf(host.roomCode)).seats.map((seat) => seat.pawn),
+    ).toEqual([
+      pawns[0],
+      pawns[4],
+      pawns[6],
+      pawns[3],
+      null,
+      null,
+      null,
+      pawns[7],
+    ]);
     const started = await guestSocket.next("events");
     const created = started.events.find(
       (event) => event.type === "GameCreated",
     );
     if (created?.type !== "GameCreated")
       throw new Error("GameCreated expected");
+    expect(created.state.players.map((player) => player.seat)).toEqual([
+      0, 1, 2, 3, 7,
+    ]);
+    // Their earlier messages moved with them: none can be replayed.
+    for (const id of ["guest-local", "start-gaps"])
+      expect(
+        await roomOp(guestSocket, id, { type: "lock", locked: true }),
+      ).toBe("duplicate");
     const state = started.events.reduce(applyEvent, created.state);
     guestSocket.send({
       type: "intent",
-      id: "shifted-local-roll",
+      id: "moved-local-roll",
       atSeq: started.toSeq,
       seat: 2,
       action: { type: "Roll" },
     });
-    expect(await answer(guestSocket, "shifted-local-roll")).toBe(
+    expect(await answer(guestSocket, "moved-local-roll")).toBe(
       state.activeSeat === 2 ? "ack" : "not-your-turn",
     );
   });
@@ -4473,7 +4823,7 @@ describe("Room leader, waiting room and shared screens", () => {
             member,
           }),
         ).toBe("ack");
-      for (const seat of [1, 2, 3])
+      for (const seat of [1, 2, 3, 4, 5, 6, 7])
         expect(
           await roomOp(hostSocket, `fill-local-${seat}`, {
             type: "add-local",
@@ -4498,9 +4848,7 @@ describe("Room leader, waiting room and shared screens", () => {
       });
       expect(promoted.lobby.seats.map((seat) => seat.control)).toEqual([
         "human",
-        null,
-        null,
-        null,
+        ...Array.from({ length: 7 }, () => null),
       ]);
       expect(promoted.lobby.seats[0]).toMatchObject({
         name: "Next leader",
@@ -4522,7 +4870,7 @@ describe("Room leader, waiting room and shared screens", () => {
     },
   );
 
-  it("opens a lobby with the bots Play asks for and seats friends in their places", async () => {
+  it("seats friends in the open places, then instead of bots once the room is full", async () => {
     const host = await create(undefined, 3);
     const lobby = await lobbyOf(host.roomCode);
     expect(lobby).toMatchObject({ hostSeat: 0, locked: false, waiting: [] });
@@ -4531,12 +4879,16 @@ describe("Room leader, waiting room and shared screens", () => {
       ["Milo", "bot"],
       ["Nova", "bot"],
       ["Atlas", "bot"],
+      ...openPlaces(4),
     ]);
-    // Each friend takes the next bot's place, in seat order.
     for (const [name, seat] of [
-      ["Bo", 1],
-      ["Cam", 2],
-      ["Dee", 3],
+      ["Bo", 4],
+      ["Cam", 5],
+      ["Dee", 6],
+      ["Fay", 7],
+      ["Gil", 1],
+      ["Hana", 2],
+      ["Ivo", 3],
     ] as const)
       expect((await join(host.roomCode, name)).seat).toBe(seat);
     const full = await exports.default.fetch(
@@ -4554,12 +4906,502 @@ describe("Room leader, waiting room and shared screens", () => {
       ]),
     ).toEqual([
       ["Alex", "human"],
+      ["Gil", "human"],
+      ["Hana", "human"],
+      ["Ivo", "human"],
       ["Bo", "human"],
       ["Cam", "human"],
       ["Dee", "human"],
+      ["Fay", "human"],
     ]);
-    for (const bots of [4, -1, 1.5])
+    for (const bots of [8, -1, 1.5])
       expect((await createRoom({ name: "Alex", bots })).status).toBe(400);
+  });
+
+  it("keeps four places in a room opened before the table grew to eight", async () => {
+    const host = await create(undefined, 3);
+    const stub = env.GAME_ROOM.getByName(host.roomCode);
+    await runInDurableObject(stub, (_instance, durableState) => {
+      durableState.storage.sql.exec(
+        "UPDATE meta SET v='14' WHERE k='rulesVersion'",
+      );
+      // The previous build had no figurine column either.
+      durableState.storage.sql.exec("ALTER TABLE seats DROP COLUMN pawn");
+    });
+    await evictDurableObject(stub);
+    const hostSocket = await connect(host);
+    const welcome = await hostSocket.next("welcome");
+    expect(welcome.lobby.seats.map((seat) => seat.pawn)).toEqual([
+      "cap",
+      "beanie",
+      "wizard",
+      "top-hat",
+    ]);
+    for (const [name, seat] of [
+      ["Bo", 1],
+      ["Cam", 2],
+      ["Dee", 3],
+    ] as const)
+      expect((await join(host.roomCode, name)).seat).toBe(seat);
+    const fifth = await exports.default.fetch(
+      new Request(`${origin}/api/rooms/${host.roomCode}/join`, {
+        method: "POST",
+        body: JSON.stringify({ name: "Eve" }),
+      }),
+    );
+    expect(fifth.status).toBe(409);
+    expect(
+      await roomOp(hostSocket, "fifth-bot", { type: "add-bot", seat: 4 }),
+    ).toBe("unknown-seat");
+    expect(
+      await roomOp(hostSocket, "fifth-local", {
+        type: "add-local",
+        seat: 7,
+        name: "Eve",
+      }),
+    ).toBe("unknown-seat");
+    expect(
+      await roomOp(hostSocket, "old-room-pawn", {
+        type: "choose-pawn",
+        seat: 0,
+        pawn: "car",
+      }),
+    ).toBe("ack");
+    expect(
+      await roomOp(hostSocket, "old-room-start", {
+        type: "start",
+        fillBots: false,
+      }),
+    ).toBe("ack");
+    const lobby = await lobbyOf(host.roomCode);
+    expect(lobby.seats.map((seat) => seat.pawn)).toEqual([
+      "car",
+      "beanie",
+      "wizard",
+      "top-hat",
+    ]);
+  });
+
+  it("plays a full table of eight and completes a small one to four", async () => {
+    const host = await create(undefined, 6);
+    const bo = await join(host.roomCode, "Bo");
+    expect(bo.seat).toBe(7);
+    const hostSocket = await connect(host);
+    await hostSocket.next("welcome");
+    expect(
+      await roomOp(hostSocket, "start-eight", {
+        type: "start",
+        fillBots: false,
+      }),
+    ).toBe("ack");
+    const created = (await eventsWith(hostSocket, "GameCreated")).events.find(
+      (event) => event.type === "GameCreated",
+    );
+    if (created?.type !== "GameCreated") throw new Error("Game expected");
+    const { state } = created;
+    expect(state.players.map((player) => player.seat)).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7,
+    ]);
+    expect(new Set(state.players.map((player) => player.name)).size).toBe(8);
+    const starter = TABLE_ORDER.indexOf(state.activeSeat);
+    expect(state.turnOrder).toEqual([
+      ...TABLE_ORDER.slice(starter),
+      ...TABLE_ORDER.slice(0, starter),
+    ]);
+
+    const small = await create();
+    const smallSocket = await connect(small);
+    await smallSocket.next("welcome");
+    expect(
+      await roomOp(smallSocket, "fill", { type: "start", fillBots: true }),
+    ).toBe("ack");
+    expect(
+      (await lobbyOf(small.roomCode)).seats.map((seat) => seat.control),
+    ).toEqual(["human", "bot", "bot", "bot", null, null, null, null]);
+  });
+
+  it("lets each device choose different figurines and keeps them for the match", async () => {
+    const host = await create();
+    const bo = await join(host.roomCode, "Bo");
+    const hostSocket = await connect(host);
+    const boSocket = await connect(bo);
+    await hostSocket.next("welcome");
+    await boSocket.next("welcome");
+    for (const seat of [2, 3])
+      expect(
+        await roomOp(hostSocket, `bot-${seat}`, { type: "add-bot", seat }),
+      ).toBe("ack");
+    const pawns = async () =>
+      (await lobbyOf(host.roomCode)).seats.map((seat) => seat.pawn);
+    expect(await pawns()).toEqual([
+      "cap",
+      "beanie",
+      "wizard",
+      "top-hat",
+      null,
+      null,
+      null,
+      null,
+    ]);
+    const choose = (inbox: Inbox, id: string, seat: number, pawn: string) =>
+      roomOp(inbox, id, { type: "choose-pawn", seat, pawn });
+    expect(await choose(hostSocket, "dog", 0, "dog")).toBe("ack");
+    expect(await choose(boSocket, "same-dog", 1, "dog")).toBe("pawn-taken");
+    expect(await choose(boSocket, "not-mine", 0, "car")).toBe("not-your-seat");
+    // Even the leader leaves other people's and bots' figurines alone.
+    expect(await choose(hostSocket, "for-bo", 1, "car")).toBe("not-your-seat");
+    expect(
+      ClientMessageSchema.safeParse({
+        type: "lobby",
+        id: "unknown",
+        op: { type: "choose-pawn", seat: 0, pawn: "dragon" },
+      }).success,
+    ).toBe(false);
+    // A bot gives its figurine up and takes another one.
+    expect(await choose(boSocket, "from-bot", 1, "wizard")).toBe("ack");
+    const chosen = await pawns();
+    expect(chosen.slice(0, 2)).toEqual(["dog", "wizard"]);
+    expect(new Set(chosen.slice(0, 4)).size).toBe(4);
+    expect(
+      await roomOp(hostSocket, "sam", {
+        type: "add-local",
+        seat: 4,
+        name: "Sam",
+      }),
+    ).toBe("ack");
+    expect(await choose(hostSocket, "sam-car", 4, "car")).toBe("ack");
+
+    // The start seats Sam in the removed bot's corner, with the same figurine.
+    expect(
+      await roomOp(hostSocket, "drop-bot", { type: "remove-bot", seat: 2 }),
+    ).toBe("ack");
+    expect((await pawns())[4]).toBe("car");
+    expect(
+      await roomOp(hostSocket, "start", { type: "start", fillBots: false }),
+    ).toBe("ack");
+    const started = await pawns();
+    expect(started.slice(0, 2)).toEqual(["dog", "wizard"]);
+    expect(started[2]).toBe("car");
+    expect(started[4]).toBeNull();
+    expect(await choose(hostSocket, "late", 0, "boat")).toBe(
+      "game-already-started",
+    );
+    // The friend who takes the bot's place keeps the bot's figurine.
+    const late = await join(host.roomCode, "Late");
+    const lateSocket = await connect(late);
+    const { member } = (await lateSocket.next("welcome")).you;
+    expect(
+      await roomOp(hostSocket, "swap", {
+        type: "replace-bot",
+        member,
+        seat: 3,
+      }),
+    ).toBe("ack");
+    expect(await pawns()).toEqual(started);
+    await evictDurableObject(env.GAME_ROOM.getByName(host.roomCode));
+    expect(await pawns()).toEqual(started);
+  });
+
+  it("lets a friend ask for a bot's place and the leader accept or decline", async () => {
+    const host = await create();
+    const bo = await join(host.roomCode, "Bo");
+    const hostSocket = await connect(host);
+    const boSocket = await connect(bo);
+    await hostSocket.next("welcome");
+    await boSocket.next("welcome");
+    for (const seat of [2, 3])
+      expect(
+        await roomOp(hostSocket, `bot-${seat}`, { type: "add-bot", seat }),
+      ).toBe("ack");
+    const early = await roomOp(boSocket, "early", {
+      type: "claim-seat",
+      seat: 2,
+    });
+    expect(early).toBe("already-seated");
+    expect(
+      await roomOp(hostSocket, "start", { type: "start", fillBots: false }),
+    ).toBe("ack");
+    const waiting = async () =>
+      (await lobbyOf(host.roomCode)).waiting.map((entry) => [
+        entry.name,
+        entry.wants,
+      ]);
+    const cam = await join(host.roomCode, "Cam");
+    const dee = await join(host.roomCode, "Dee");
+    const camSocket = await connect(cam);
+    const deeSocket = await connect(dee);
+    const camMember = (await camSocket.next("welcome")).you.member;
+    const deeMember = (await deeSocket.next("welcome")).you.member;
+
+    // Only the place of a bot, or of a player who is gone, can be asked for,
+    // and only by someone without one.
+    const claim = (inbox: Inbox, id: string, seat: number | null) =>
+      roomOp(inbox, id, { type: "claim-seat", seat });
+    expect(await claim(camSocket, "human-seat", 1)).toBe("player-present");
+    expect(await claim(camSocket, "empty-seat", 6)).toBe("not-a-bot");
+    expect(await claim(boSocket, "seated", 2)).toBe("already-seated");
+    expect(await claim(camSocket, "cam-asks", 2)).toBe("ack");
+    expect(await claim(deeSocket, "dee-asks", 2)).toBe("ack");
+    expect(await waiting()).toEqual([
+      ["Cam", 2],
+      ["Dee", 2],
+    ]);
+    // A request gives nothing by itself, and nobody can accept their own.
+    camSocket.send({
+      type: "intent",
+      id: "too-soon",
+      atSeq: 1,
+      action: { type: "Roll" },
+      seat: 2,
+    });
+    expect(await answer(camSocket, "too-soon")).toBe("not-seated");
+    expect(
+      await roomOp(camSocket, "self-serve", {
+        type: "replace-bot",
+        member: camMember,
+        seat: 2,
+      }),
+    ).toBe("not-seated");
+    expect(
+      await roomOp(boSocket, "bo-declines", {
+        type: "decline-claim",
+        member: camMember,
+      }),
+    ).toBe("host-only");
+
+    // Requests survive hibernation; withdrawing and declining clear them.
+    await evictDurableObject(env.GAME_ROOM.getByName(host.roomCode));
+    expect(await waiting()).toEqual([
+      ["Cam", 2],
+      ["Dee", 2],
+    ]);
+    expect(await claim(camSocket, "cam-withdraws", null)).toBe("ack");
+    expect(
+      await roomOp(hostSocket, "decline", {
+        type: "decline-claim",
+        member: deeMember,
+      }),
+    ).toBe("ack");
+    expect(await waiting()).toEqual([
+      ["Cam", null],
+      ["Dee", null],
+    ]);
+
+    // Two people want the same bot: the leader picks one, the other can still
+    // ask for the bot that is left.
+    expect(await claim(camSocket, "cam-again", 2)).toBe("ack");
+    expect(await claim(deeSocket, "dee-again", 2)).toBe("ack");
+    expect(
+      await roomOp(hostSocket, "accept", {
+        type: "replace-bot",
+        member: deeMember,
+        seat: 2,
+      }),
+    ).toBe("ack");
+    expect((await deeSocket.next("welcome")).you).toEqual({
+      seat: 2,
+      member: null,
+    });
+    expect(await waiting()).toEqual([["Cam", null]]);
+    expect(
+      await roomOp(hostSocket, "accept-late", {
+        type: "replace-bot",
+        member: camMember,
+        seat: 2,
+      }),
+    ).toBe("player-present");
+    expect(await claim(camSocket, "cam-late", 2)).toBe("player-present");
+    expect(await claim(camSocket, "cam-other", 3)).toBe("ack");
+    // The newcomer's own token brings them back to the place they took.
+    await closeInbox(deeSocket);
+    const returned = await connect(dee);
+    const back = await returned.next("welcome");
+    expect(back.you).toEqual({ seat: 2, member: null });
+    expect(
+      back.snapshot?.players.find((player) => player.seat === 2),
+    ).toMatchObject({ name: "Dee", control: "human" });
+
+    // Leaving the room withdraws the request with the person.
+    expect((await leave(cam)).status).toBe(200);
+    expect(await waiting()).toEqual([]);
+    const claims = await runInDurableObject(
+      env.GAME_ROOM.getByName(host.roomCode),
+      (_instance, durableState) =>
+        durableState.storage.sql
+          .exec("SELECT k FROM meta WHERE k LIKE 'claim:%'")
+          .toArray(),
+    );
+    expect(claims).toEqual([]);
+  });
+
+  it("shows the others the city a seller looks at, and only what they may sell", async () => {
+    const { credentials, inboxes, state } = await startFour();
+    const [host, bo, cam] = inboxes;
+    const seat = 1 as const;
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    await runInDurableObject(stub, (_instance, durableState) => {
+      const sql = durableState.storage.sql;
+      const row = sql
+        .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+        .toArray()[0];
+      const saved = JSON.parse(row.json) as GameState;
+      sql.exec(
+        "UPDATE state SET json=? WHERE id=1",
+        JSON.stringify({
+          ...saved,
+          activeSeat: seat,
+          properties: saved.properties.map((property) =>
+            [1, 6].includes(property.tile)
+              ? { ...property, owner: seat, level: 1 }
+              : property,
+          ),
+          players: saved.players.map((player) =>
+            player.seat === seat
+              ? { ...player, cash: -50_000, properties: [1, 6] }
+              : player,
+          ),
+          pending: {
+            kind: "sell",
+            seat,
+            targets: [1, 6],
+            creditor: 0,
+            deadline: Date.now() + 60_000,
+          },
+        } satisfies GameState),
+      );
+    });
+    expect(state.players).toHaveLength(4);
+    // Somebody else's city, somebody else's turn and a made-up seat are dropped.
+    bo.send({ type: "consider", tile: 9 });
+    host.send({ type: "consider", tile: 1 });
+    host.send({ type: "consider", tile: 1, seat });
+    bo.send({ type: "consider", tile: 6 });
+    for (const inbox of [host, cam])
+      expect(await inbox.next("considering")).toEqual({
+        type: "considering",
+        seat,
+        tile: 6,
+      });
+    bo.send({ type: "consider", tile: null });
+    expect(await host.next("considering")).toMatchObject({ tile: null });
+    // A hint costs nothing: no event, no answer and nothing saved.
+    bo.send({ type: "ping", t: 7 });
+    await bo.next("pong");
+    expect(
+      bo.messages.filter((message) =>
+        ["considering", "ack", "reject"].includes(message.type),
+      ),
+    ).toEqual([]);
+  });
+
+  it("keeps a bot's place closed to someone the leader has not let in", async () => {
+    const host = await create(undefined, 1);
+    const hostSocket = await connect(host);
+    await hostSocket.next("welcome");
+    await roomOp(hostSocket, "lock", { type: "lock", locked: true });
+    await roomOp(hostSocket, "start", { type: "start", fillBots: false });
+    const bo = await join(host.roomCode, "Bo");
+    const boSocket = await connect(bo);
+    const member = (await boSocket.next("welcome")).you.member;
+    expect(
+      await roomOp(boSocket, "knock", { type: "claim-seat", seat: 1 }),
+    ).toBe("not-admitted");
+    expect(
+      await roomOp(hostSocket, "force", {
+        type: "replace-bot",
+        member,
+        seat: 1,
+      }),
+    ).toBe("member-not-found");
+    expect(await roomOp(hostSocket, "admit", { type: "admit", member })).toBe(
+      "ack",
+    );
+    expect(await roomOp(boSocket, "ask", { type: "claim-seat", seat: 1 })).toBe(
+      "ack",
+    );
+    // Back in the lobby the request is gone: Bo has an open place of their own.
+    expect(
+      await roomOp(hostSocket, "return", { type: "return-to-lobby" }),
+    ).toBe("ack");
+    const lobby = await lobbyOf(host.roomCode);
+    expect(lobby.waiting).toEqual([]);
+    expect(lobby.seats.map((seat) => [seat.name, seat.control])).toEqual([
+      ["Alex", "human"],
+      ["Milo", "bot"],
+      ["Bo", "human"],
+      ...openPlaces(5),
+    ]);
+  });
+
+  it("hands a bot's place to a friend sharing the leader's screen, on the bot's own turn", async () => {
+    const host = await create(undefined, 1);
+    const hostSocket = await connect(host);
+    await hostSocket.next("welcome");
+    await roomOp(hostSocket, "start", { type: "start", fillBots: false });
+    await eventsWith(hostSocket, "GameCreated");
+    const stub = env.GAME_ROOM.getByName(host.roomCode);
+    // Put the bot in the middle of its turn, about to play.
+    await runInDurableObject(stub, (_instance, durableState) => {
+      const row = durableState.storage.sql
+        .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+        .one();
+      const state = JSON.parse(row.json) as GameState;
+      durableState.storage.sql.exec(
+        "UPDATE state SET json=? WHERE id=1",
+        JSON.stringify({
+          ...state,
+          activeSeat: 1,
+          turnOrder: [1, 0],
+          roundSeatsRemaining: [1, 0],
+          pending: { kind: "roll", seat: 1, deadline: Date.now() + 2_000 },
+        }),
+      );
+    });
+    await evictDurableObject(stub);
+    const before = Date.now();
+    expect(
+      await roomOp(hostSocket, "local-human", {
+        type: "replace-bot-local",
+        seat: 0,
+        name: "Sam",
+      }),
+    ).toBe("player-present");
+    expect(
+      await roomOp(hostSocket, "local", {
+        type: "replace-bot-local",
+        seat: 1,
+        name: "Sam",
+      }),
+    ).toBe("ack");
+    const handed = await eventsWith(hostSocket, "PlayerControlChanged");
+    expect(handed.events.map((event) => event.type)).toEqual([
+      "PlayerControlChanged",
+      "DecisionOpened",
+    ]);
+    const timers = await runInDurableObject(stub, (_instance, durableState) =>
+      durableState.storage.sql
+        .exec<{ kind: string; fire_at: number }>(
+          "SELECT kind,fire_at FROM timers WHERE kind IN ('bot','decision')",
+        )
+        .toArray(),
+    );
+    // The bot no longer plays this turn: Sam gets a whole decision window.
+    expect(timers.map((timer) => timer.kind)).toEqual(["decision"]);
+    expect(timers[0].fire_at).toBeGreaterThanOrEqual(before + 30_000);
+    expect((await lobbyOf(host.roomCode)).seats[1]).toMatchObject({
+      name: "Sam",
+      control: "human",
+      controller: 0,
+      online: true,
+    });
+    hostSocket.send({
+      type: "intent",
+      id: "sam-rolls",
+      atSeq: handed.toSeq,
+      action: { type: "Roll" },
+      seat: 1,
+    });
+    expect(await answer(hostSocket, "sam-rolls")).toBe("ack");
   });
 
   it("gives a room saved before the waiting room its new tables when it wakes", async () => {
@@ -4655,7 +5497,13 @@ describe("Room leader, waiting room and shared screens", () => {
     let lobby = await lobbyOf(host.roomCode);
     expect(lobby.locked).toBe(true);
     expect(lobby.waiting).toEqual([
-      { id: expect.any(String), name: "Bo", approved: false, online: false },
+      {
+        id: expect.any(String),
+        name: "Bo",
+        approved: false,
+        online: false,
+        wants: null,
+      },
     ]);
     const boSocket = await connect(bo);
     const waiting = await boSocket.next("welcome");
@@ -4672,7 +5520,7 @@ describe("Room leader, waiting room and shared screens", () => {
         member: lobby.waiting[0].id,
       }),
     ).toBe("ack");
-    // The open place comes before a bot's place.
+    // An open place comes before a bot's.
     expect((await boSocket.next("welcome")).you).toEqual({
       seat: 3,
       member: null,
@@ -4701,16 +5549,12 @@ describe("Room leader, waiting room and shared screens", () => {
       }),
     ).toBe("ack");
     expect(await closed).toBe(4003);
-    const refused = await exports.default.fetch(
-      new Request(`${origin}/ws/room/${cam.roomCode}`, {
-        headers: {
-          Upgrade: "websocket",
-          Origin: origin,
-          "Sec-WebSocket-Protocol": `polytour, seat.${cam.token}`,
-        },
-      }),
-    );
-    expect(refused.status).toBe(401);
+    expect((await leave(cam)).status).toBe(401);
+    // A page that missed it hears the same answer when it connects again.
+    expect(await waitForClose(await connect(cam))).toEqual({
+      code: 4003,
+      reason: "Not admitted",
+    });
 
     // Opening the door admits whoever still waited at it.
     const dee = await join(host.roomCode, "Dee");
@@ -4719,14 +5563,16 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(
       await roomOp(hostSocket, "unlock", { type: "lock", locked: false }),
     ).toBe("ack");
-    expect((await deeSocket.next("welcome")).you.seat).toBe(1);
+    expect((await deeSocket.next("welcome")).you.seat).toBe(4);
     lobby = await lobbyOf(host.roomCode);
     expect(lobby.locked).toBe(false);
     expect(lobby.seats.map((seat) => [seat.name, seat.control])).toEqual([
       ["Alex", "human"],
-      ["Dee", "human"],
+      ["Milo", "bot"],
       ["Nova", "bot"],
       ["Bo", "human"],
+      ["Dee", "human"],
+      ...openPlaces(3),
     ]);
   });
 
@@ -4760,7 +5606,7 @@ describe("Room leader, waiting room and shared screens", () => {
     const nextSocket = await connect(next);
     await nextSocket.next("welcome");
 
-    // Only the leader hands out a place, and only a bot's place.
+    // Only the leader hands out a place, and never one whose player is there.
     expect(
       await roomOp(boSocket, "bo-replace", {
         type: "replace-bot",
@@ -4774,7 +5620,7 @@ describe("Room leader, waiting room and shared screens", () => {
         member,
         seat: 1,
       }),
-    ).toBe("not-a-bot");
+    ).toBe("player-present");
     expect(
       await roomOp(hostSocket, "nobody", {
         type: "replace-bot",
@@ -4811,7 +5657,7 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(lobby.waiting.map((entry) => entry.name)).toEqual(["Next"]);
 
     // Back to the lobby: the match is discarded, places and bots remain, and
-    // whoever waited takes the next bot's place.
+    // whoever waited takes the next open place.
     expect(
       await roomOp(boSocket, "bo-return", { type: "return-to-lobby" }),
     ).toBe("host-only");
@@ -4824,7 +5670,7 @@ describe("Room leader, waiting room and shared screens", () => {
       expect(back.lobby.status).toBe("lobby");
     }
     expect((await nextSocket.next("welcome")).you).toEqual({
-      seat: 3,
+      seat: 4,
       member: null,
     });
     lobby = await lobbyOf(host.roomCode);
@@ -4834,7 +5680,9 @@ describe("Room leader, waiting room and shared screens", () => {
       ["Alex", "human"],
       ["Bo", "human"],
       ["Late", "human"],
+      ["Atlas", "bot"],
       ["Next", "human"],
+      ...openPlaces(3),
     ]);
     const storage = await runInDurableObject(
       env.GAME_ROOM.getByName(host.roomCode),
@@ -4860,7 +5708,7 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(
       created?.type === "GameCreated" &&
         created.state.players.map((player) => player.name),
-    ).toEqual(["Alex", "Bo", "Late", "Next"]);
+    ).toEqual(["Alex", "Bo", "Late", "Atlas", "Next"]);
   });
 
   it("seats a player who shares a device and lets only that device act for them", async () => {
@@ -4877,6 +5725,7 @@ describe("Room leader, waiting room and shared screens", () => {
     expect((await lobbyOf(host.roomCode)).seats[1]).toEqual({
       seat: 1,
       name: "Sam",
+      pawn: "beanie",
       control: "human",
       online: true,
       controller: 0,
@@ -4958,7 +5807,7 @@ describe("Room leader, waiting room and shared screens", () => {
       false,
       false,
       true,
-      false,
+      ...Array.from({ length: 5 }, () => false),
     ]);
     const timers = await runInDurableObject(
       env.GAME_ROOM.getByName(host.roomCode),

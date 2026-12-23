@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import type { PublicState } from "../../shared/engine/index.js";
+import { ECONOMY } from "../../shared/board/index.js";
+import type { PublicState, Seat } from "../../shared/engine/index.js";
 import { legalActions } from "../../shared/engine/index.js";
 import type {
   RoomConfig,
@@ -11,16 +12,35 @@ import { translate as t } from "../i18n.js";
 import type { useRoom } from "../net/room.js";
 import type { PingState } from "../net/use-cloudflare-ping.js";
 import { updateSettings, useSettings } from "../settings/store.js";
+import {
+  GiveSeat,
+  LeaderNews,
+  type SeatGift,
+  StillHere,
+  useSignOfLife,
+} from "./AbsentPlayers.js";
 import ActionButton from "./ActionButton.js";
 import BoardFallback from "./BoardFallback.js";
 import { BoardScene, SceneBoundary, SceneLoading } from "./BoardPreview.js";
+import {
+  isAbsent,
+  ReplacePlayers,
+  replaceablePlayers,
+  type SeatOffer,
+  SeatRequests,
+  TakeBotSeat,
+} from "./BotTakeover.js";
 import { boardPickActions, boardPickKey, isBoardPick } from "./board-pick.js";
 import CardMoment from "./CardMoment.js";
+import ChampionshipChip from "./Championship.js";
 import CityCard from "./CityCard.js";
 import DecisionPanel from "./DecisionPanel.js";
+import DecisionWatch from "./DecisionWatch.js";
 import { eventText } from "./game-log.js";
 import Icon from "./Icon.js";
+import MatchNews from "./MatchNews.js";
 import MatchResults from "./MatchResults.js";
+import type { MatchClockState } from "./match-clock.js";
 import NetworkStatus from "./NetworkStatus.js";
 import PauseMenu, { type SettingsTab } from "./PauseMenu.js";
 import PlayerHud from "./PlayerHud.js";
@@ -33,9 +53,10 @@ import {
   WaitingNotice,
   WaitingRoom,
 } from "./RoomPeople.js";
-import RuinBanner from "./RuinBanner.js";
 import Scoreboard from "./Scoreboard.js";
 import SoundToggle from "./SoundToggle.js";
+import { sellsTogether, toggleSale } from "./sale-selection.js";
+import { useSeatPawns } from "./seat-pawns.js";
 import { loadBoardSpots } from "./useBoardFocus.js";
 import { useMoneyMoves } from "./useMoneyMoves.js";
 import "./MatchView.css";
@@ -62,8 +83,9 @@ export default function MatchView({
   copyRoom,
   onLeave,
   onHelp,
-  debug,
+  badges,
   cloudflarePing,
+  onDebugActiveChange,
 }: {
   game: PublicState;
   credentials: RoomCredentials;
@@ -80,8 +102,10 @@ export default function MatchView({
   copyRoom: () => Promise<void>;
   onLeave: () => void;
   onHelp: () => void;
-  debug: boolean;
+  /** Shows the network badge and the frame monitor over the board. */
+  badges: boolean;
   cloudflarePing: PingState;
+  onDebugActiveChange: (active: boolean) => void;
 }) {
   const {
     boardZoom: zoom,
@@ -104,7 +128,7 @@ export default function MatchView({
   const [saleSelection, setSaleSelection] = useState<{
     gameId: string;
     pending: PublicState["pending"];
-    tile: number;
+    tiles: readonly number[];
   } | null>(null);
   const moves = useMoneyMoves();
   const overlayTrigger = useRef<HTMLButtonElement | null>(null);
@@ -129,6 +153,15 @@ export default function MatchView({
     authoritative.pause?.kind === "paused"
       ? authoritative.pause.startedAt
       : null;
+  const matchFinished = authoritative.status === "finished";
+  const clock = useMemo<MatchClockState>(
+    () => ({
+      deadline: authoritative.matchDeadline,
+      finished: matchFinished,
+      pausedAt,
+    }),
+    [authoritative.matchDeadline, matchFinished, pausedAt],
+  );
   const pauseBlocked =
     room.pending ||
     room.leaving ||
@@ -199,13 +232,120 @@ export default function MatchView({
     ? authoritativeSeat
     : own;
   const sharedScreen = mySeats.length > 1;
+  const pawns = useSeatPawns();
+  const seats = game.players.map((player) => player.seat);
+  // More than the standard table: two smaller sets share a corner.
+  const crowded = seats.length > ECONOMY.standardPlayers;
   const leader = own !== null && own === room.lobby?.hostSeat;
   const leaderName = room.lobby?.seats.find(
     (entry) => entry.seat === room.lobby?.hostSeat,
   )?.name;
-  const askingToJoin = leader
-    ? (room.lobby?.waiting.filter((member) => !member.approved).length ?? 0)
+  // People at the door of a locked room, and people who want a place.
+  const requests = leader
+    ? (room.lobby?.waiting.filter(
+        (member) => !member.approved || member.wants !== null,
+      ).length ?? 0)
     : 0;
+  const replaceable = replaceablePlayers(authoritative, room.lobby);
+  const absent = replaceable.filter((player) => player.control === "human");
+  const member = room.you?.member ?? null;
+  const admitted = room.lobby?.waiting.some(
+    (entry) => entry.id === member && entry.approved,
+  );
+  // Someone who waits without having chosen a place, while one could be theirs.
+  const waiting =
+    room.lobby?.waiting.filter((entry) => entry.approved && entry.online) ?? [];
+  const undecided = waiting.filter((entry) => entry.wants === null);
+  const offer: SeatOffer | null =
+    leader && absent.length && undecided.length
+      ? { waiting: undecided.map((entry) => entry.name), absent }
+      : null;
+  const offerKey = `${absent.map(({ seat }) => seat)}/${undecided.map(({ id }) => id)}`;
+  const [laterOffer, setLaterOffer] = useState<string | null>(null);
+  const [gift, setGift] = useState<SeatGift | null>(null);
+  // Only the leader of a running match gives a place, and only one still in play.
+  if (
+    gift &&
+    (!leader ||
+      !authoritative.players.some(
+        (player) =>
+          player.seat === gift.seat &&
+          !player.bankrupt &&
+          authoritative.status === "active",
+      ))
+  )
+    setGift(null);
+  // A bot's place changes hands at once; a person's place asks first.
+  const give = (member: string | null, name: string, seat: Seat) => {
+    if (isAbsent(room.lobby, seat))
+      setGift({
+        seat,
+        name:
+          room.lobby?.seats.find((entry) => entry.seat === seat)?.name ?? "",
+        to: { name, member },
+      });
+    else if (member === null) room.replaceBotLocally(seat, name);
+    else room.replaceBot(member, seat);
+  };
+  const giveToMember = (id: string, seat: Seat) =>
+    give(
+      id,
+      room.lobby?.waiting.find((entry) => entry.id === id)?.name ?? "",
+      seat,
+    );
+  /** Straight to the question when someone waits, else how to invite them. */
+  const replaceAbsent = (
+    seat: Seat,
+    name: string,
+    trigger: HTMLButtonElement,
+  ) => {
+    if (waiting.length)
+      setGift({
+        seat,
+        name,
+        to:
+          waiting.length === 1
+            ? { name: waiting[0].name, member: waiting[0].id }
+            : null,
+      });
+    else showTool("room", trigger);
+  };
+  const doubted = room.lobby?.seats.find((entry) => entry.seat === own);
+  useSignOfLife((doubted?.missed ?? 0) > 0, room.here);
+  // Only a place that can still change hands is worth asking about.
+  const thoughtGone = mySeats.some((seat) => isAbsent(room.lobby, seat));
+  const askStillHere =
+    room.connection === "online" &&
+    authoritative.status === "active" &&
+    pauseSeats.length > 0 &&
+    (thoughtGone || (doubted?.missed ?? 0) > 0);
+  const seatRequests = leader &&
+    room.lobby &&
+    (room.lobby.waiting.some((entry) => entry.wants !== null) ||
+      (offer && laterOffer !== offerKey)) && (
+      <SeatRequests
+        lobby={room.lobby}
+        pawns={pawns}
+        offer={laterOffer === offerKey ? null : offer}
+        disabled={room.connection !== "online"}
+        pending={room.pending}
+        onAccept={giveToMember}
+        onDecline={room.declineClaim}
+        onOffer={(current, trigger) => {
+          if (current.absent.length === 1)
+            replaceAbsent(
+              current.absent[0].seat,
+              current.absent[0].name,
+              trigger,
+            );
+          else {
+            setPauseOpen(false);
+            showTool("room", trigger);
+          }
+        }}
+        onLater={() => setLaterOffer(offerKey)}
+      />
+    );
   const ownPlayer = game.players.find((player) => player.seat === controlSeat);
   const salePending =
     controlSeat !== null &&
@@ -234,11 +374,10 @@ export default function MatchView({
     !busy &&
     room.connection === "online" &&
     saleSelection?.gameId === authoritative.gameId &&
-    saleSelection.pending === salePending &&
-    saleTargets.includes(saleSelection.tile)
-      ? saleSelection.tile
-      : null;
-  const decisionSelected = salePending ? saleSelected : selected;
+    saleSelection.pending === salePending
+      ? saleSelection.tiles.filter((tile) => saleTargets.includes(tile))
+      : [];
+  const decisionSelected = salePending ? null : selected;
   // Travel, festival and card choices are answered by clicking the board.
   const decisionState = serverState ?? game;
   const picking =
@@ -273,6 +412,61 @@ export default function MatchView({
     pickTargets.includes(pick.tile)
       ? pick.tile
       : null;
+  // The others follow the city this screen's player is looking at: in a sale,
+  // the latest one still selected.
+  const looking = salePending ? (saleSelected.at(-1) ?? null) : picked;
+  const sentLook = useRef<string | null>(null);
+  const { consider } = room;
+  useEffect(() => {
+    if (controlSeat === null || (!salePending && !picking)) {
+      sentLook.current = null;
+      return;
+    }
+    // A pause only hides the sale: the choice is there again when it ends.
+    if (pausedAt !== null) return;
+    const look = `${controlSeat}:${looking}`;
+    if (sentLook.current === look) return;
+    // Nothing to say before the first look of a decision.
+    if (sentLook.current === null && looking === null) return;
+    // Browsing the list with the keyboard only shares where it settles.
+    const timer = setTimeout(() => {
+      sentLook.current = look;
+      consider(looking, controlSeat);
+    }, 90);
+    return () => clearTimeout(timer);
+  });
+  const pending = authoritative.pending;
+  // Bots answer in a moment: only their sales, often several, are worth a bar.
+  const watchedPending =
+    pending !== null &&
+    authoritative.status === "active" &&
+    pausedAt === null &&
+    !busy &&
+    !mySeats.includes(pending.seat) &&
+    (pending.kind === "sell" ||
+      (isBoardPick(authoritative) &&
+        authoritative.players.some(
+          (player) =>
+            player.seat === pending.seat && player.control === "human",
+        )))
+      ? pending
+      : null;
+  const watchedTile =
+    watchedPending && room.considering?.seat === watchedPending.seat
+      ? room.considering.tile
+      : null;
+  const watch = useMemo(() => {
+    if (!watchedPending) return null;
+    const targets =
+      watchedPending.kind === "sell"
+        ? legalActions(authoritative, watchedPending.seat).flatMap((action) =>
+            action.type === "Sell" ? [action.tile] : [],
+          )
+        : watchedTile === null
+          ? []
+          : [watchedTile];
+    return { seat: watchedPending.seat, targets, tile: watchedTile };
+  }, [watchedPending, watchedTile, authoritative]);
   const diceToolLabel =
     config.randomnessMode === "drand"
       ? t("Dés et preuve", "Dice and proof")
@@ -307,7 +501,7 @@ export default function MatchView({
       setSaleSelection({
         gameId: authoritative.gameId,
         pending: salePending,
-        tile,
+        tiles: toggleSale(saleSelected, tile, sellsTogether(authoritative)),
       });
       setInspectorOpen(false);
       setTool(null);
@@ -327,17 +521,24 @@ export default function MatchView({
     if (pickTargets) choosePick(tile);
     else inspectTile(tile);
   }
-  useEffect(() => {
-    setSaleSelection((previous) =>
-      previous &&
-      (previous.gameId !== authoritative.gameId ||
-        previous.pending !== salePending ||
-        room.connection !== "online" ||
-        busy)
-        ? null
-        : previous,
+  // A pause that ends reopens the same sale, only with a later deadline.
+  const saleResumed =
+    salePending !== null &&
+    history.some(
+      (event) => event.type === "GameResumed" && event.pending === salePending,
     );
-  }, [authoritative.gameId, salePending, room.connection, busy]);
+  // Other events, such as a pause vote, leave the seller's choice alone.
+  useEffect(() => {
+    setSaleSelection((previous) => {
+      if (
+        previous?.gameId !== authoritative.gameId ||
+        room.connection !== "online"
+      )
+        return null;
+      if (previous.pending === salePending) return previous;
+      return saleResumed ? { ...previous, pending: salePending } : null;
+    });
+  }, [authoritative.gameId, salePending, saleResumed, room.connection]);
   useEffect(() => {
     setPick((previous) =>
       previous &&
@@ -400,12 +601,15 @@ export default function MatchView({
           <Suspense fallback={null}>
             <BoardScene
               state={game}
+              pawns={pawns}
+              ownSeat={own}
               selected={decisionSelected}
               onSelect={selectOnBoard}
               targets={pickTargets}
               picked={picked}
               pickKey={pickKey}
               pickSeat={controlSeat ?? undefined}
+              watch={watch}
               zoom={zoom}
               onZoom={(next) => updateSettings({ boardZoom: next })}
               viewResetKey={viewResetKey}
@@ -414,6 +618,7 @@ export default function MatchView({
               onWebGlAvailableChange={setBoardZoomAvailable}
               graphics={graphics}
               saleSeat={salePending ? salePending.seat : undefined}
+              saleSelected={saleSelected}
               saleBlocked={saleBlocked}
             />
           </Suspense>
@@ -462,13 +667,30 @@ export default function MatchView({
             initial={false}
             animate={{ opacity: 1 }}
           >
-            {own === null && (
-              <div className="spectator-note">
-                <WaitingNotice
+            {own === null &&
+              (admitted && room.lobby && member !== null ? (
+                <TakeBotSeat
                   lobby={room.lobby}
-                  member={room.you?.member ?? null}
+                  member={member}
+                  state={authoritative}
+                  pawns={pawns}
+                  disabled={room.connection !== "online" || room.leaving}
+                  pending={room.pending}
+                  obscured={tool !== null || inspectorOpen}
+                  onClaim={room.claimSeat}
                 />
-              </div>
+              ) : (
+                <div className="spectator-note">
+                  <WaitingNotice lobby={room.lobby} member={member} />
+                </div>
+              ))}
+            {watchedPending && (
+              <DecisionWatch
+                state={authoritative}
+                pending={watchedPending}
+                tile={watchedTile}
+                pawns={pawns}
+              />
             )}
             <DecisionPanel
               place={answerRef}
@@ -493,6 +715,7 @@ export default function MatchView({
               randomness={room.randomness}
               obscured={pauseOpen || pausedAt !== null}
               selected={decisionSelected}
+              saleTiles={saleSelected}
               onSelect={salePending ? inspectTile : onSelect}
               picked={picked}
               onPick={choosePick}
@@ -501,17 +724,23 @@ export default function MatchView({
         )}
       </AnimatePresence>
 
-      <RuinBanner />
       <CardMoment obscured={pauseOpen} seats={mySeats} />
 
       <Scoreboard
         game={game}
-        deadline={authoritative.matchDeadline}
-        finished={authoritative.status === "finished"}
+        clock={clock}
         ended={ended}
-        pausedAt={pausedAt}
         connection={room.connection}
         onPauseMenu={() => openPauseMenu()}
+        championship={
+          !ended && (
+            <ChampionshipChip
+              state={game}
+              disabled={pickTargets !== null || salePending !== null}
+              onInspect={inspectTile}
+            />
+          )
+        }
       >
         <SoundToggle compact />
         {/* These four are about the board, which the podium hides. */}
@@ -578,10 +807,10 @@ export default function MatchView({
           type="button"
           className="game-tool-button"
           aria-label={
-            askingToJoin
+            requests
               ? t(
-                  `Inviter des joueurs · ${askingToJoin} demande${askingToJoin > 1 ? "s" : ""} d’entrée`,
-                  `Invite players · ${askingToJoin} asking to join`,
+                  `Inviter des joueurs · ${requests} demande${requests > 1 ? "s" : ""}`,
+                  `Invite players · ${requests} request${requests > 1 ? "s" : ""}`,
                 )
               : t("Inviter des joueurs", "Invite players")
           }
@@ -590,9 +819,9 @@ export default function MatchView({
           onClick={(event) => showTool("room", event.currentTarget)}
         >
           <Icon name="people" size={24} />
-          {askingToJoin > 0 && (
+          {requests > 0 && (
             <span className="tool-badge" aria-hidden="true">
-              {askingToJoin}
+              {requests}
             </span>
           )}
         </button>
@@ -618,26 +847,54 @@ export default function MatchView({
         </button>
       </Scoreboard>
 
+      <div className="match-alerts">
+        {askStillHere && <StillHere absent={thoughtGone} onHere={room.here} />}
+        {!pauseOpen && tool !== "room" && seatRequests}
+        <LeaderNews lobby={room.lobby} own={own} pawns={pawns} />
+        <MatchNews own={own} pawns={pawns} />
+      </div>
+
       <section
         className="player-roster"
+        data-crowded={crowded}
         aria-label={t("Joueurs de la partie", "Players")}
       >
-        {game.players.map((player) => (
-          <PlayerHud
-            key={player.seat}
-            player={player}
-            game={game}
-            active={decidingSeat === player.seat && game.status === "active"}
-            own={player.seat === own}
-            onDevice={mySeats.includes(player.seat)}
-            online={
-              room.lobby?.seats.find((entry) => entry.seat === player.seat)
-                ?.online ?? false
-            }
-            pausedAt={pausedAt}
-            moves={moves}
-          />
-        ))}
+        {game.players.map((player) => {
+          const onDevice = mySeats.includes(player.seat);
+          const gone = absent.some((entry) => entry.seat === player.seat);
+          return (
+            <PlayerHud
+              key={player.seat}
+              player={player}
+              game={game}
+              seats={seats}
+              active={decidingSeat === player.seat && game.status === "active"}
+              own={player.seat === own}
+              onDevice={onDevice}
+              online={
+                room.lobby?.seats.find((entry) => entry.seat === player.seat)
+                  ?.online ?? false
+              }
+              gone={gone}
+              swap={
+                !leader || onDevice
+                  ? null
+                  : gone
+                    ? "absent"
+                    : replaceable.some((entry) => entry.seat === player.seat)
+                      ? "bot"
+                      : null
+              }
+              swapOpen={tool === "room"}
+              onSwap={(button) => {
+                if (gone) replaceAbsent(player.seat, player.name, button);
+                else showTool("room", button);
+              }}
+              pausedAt={pausedAt}
+              moves={moves}
+            />
+          );
+        })}
       </section>
 
       <AnimatePresence>
@@ -763,23 +1020,25 @@ export default function MatchView({
                 <div className="room-tool-people">
                   <WaitingRoom
                     lobby={room.lobby}
-                    // The match knows the real bots: a seat a bot only covers
-                    // for an absent person stays theirs.
-                    bots={
-                      authoritative.status === "active"
-                        ? authoritative.players.filter(
-                            (player) =>
-                              player.control === "bot" && !player.bankrupt,
-                          )
-                        : []
-                    }
+                    places={replaceable}
                     leader={leader}
                     disabled={room.connection !== "online"}
                     pending={room.pending}
                     onAdmit={room.admit}
                     onDeny={room.deny}
-                    onReplaceBot={room.replaceBot}
+                    onReplaceBot={giveToMember}
+                    onDeclineClaim={room.declineClaim}
                   />
+                  {leader && (
+                    <ReplacePlayers
+                      state={authoritative}
+                      lobby={room.lobby}
+                      pawns={pawns}
+                      disabled={room.connection !== "online"}
+                      pending={room.pending}
+                      onLocal={(seat, name) => give(null, name, seat)}
+                    />
+                  )}
                   {room.lobby && (
                     <RoomLeaderPicker
                       lobby={room.lobby}
@@ -796,7 +1055,7 @@ export default function MatchView({
         )}
       </AnimatePresence>
 
-      {debug && (
+      {badges && (
         <NetworkStatus
           className="match-network"
           ping={cloudflarePing}
@@ -807,6 +1066,7 @@ export default function MatchView({
         <PauseMenu
           initialSettingsTab={pauseSettingsTab}
           rules={{ config, disabled: true, onChange: () => {} }}
+          requests={seatRequests}
           willPause={menuPauses}
           returnFocus={overlayTrigger}
           game={authoritative}
@@ -836,12 +1096,11 @@ export default function MatchView({
           zoomAvailable={boardZoomAvailable}
           streamer={streamer}
           onStreamerChange={onStreamerChange}
-          debugAvailable={debug}
           connection={room.connection}
           ping={cloudflarePing}
           roomDebug={room.roomDebug}
           ownSeat={own}
-          onDebugActiveChange={room.setDebugActive}
+          onDebugActiveChange={onDebugActiveChange}
           bank={{
             received: authoritative.bankReceived,
             paidOut: authoritative.bankPaidOut,
@@ -849,7 +1108,23 @@ export default function MatchView({
           }}
         />
       )}
-      {debug && (
+      {gift && leader && room.lobby && (
+        <GiveSeat
+          gift={gift}
+          lobby={room.lobby}
+          pawns={pawns}
+          disabled={room.connection !== "online"}
+          pending={room.pending}
+          onPick={setGift}
+          onGive={({ seat, to }) => {
+            setGift(null);
+            if (to?.member) room.replaceBot(to.member, seat);
+            else if (to) room.replaceBotLocally(seat, to.name);
+          }}
+          onCancel={() => setGift(null)}
+        />
+      )}
+      {badges && (
         <div id="frame-monitor" className="frame-monitor">
           {t(
             "Scène au repos · rendu à la demande",

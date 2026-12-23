@@ -58,6 +58,30 @@ function sameOrigin(request: Request, required = false): boolean {
     origin === new URL(request.url).origin || (!required && origin === null)
   );
 }
+const RATE_LIMITED = [
+  { error: "rate-limited" },
+  429,
+  { "Retry-After": "60", "Cache-Control": "no-store" },
+] as const;
+/**
+ * Joining and looking up a room, counted for that room and for everybody at
+ * this Cloudflare location. An address shared by a LAN party has no quota of
+ * its own, and cookies or headers change nothing. Connections and departures of
+ * people already in a room are not counted.
+ */
+async function mayReachRoom(env: Env, code: string): Promise<boolean> {
+  try {
+    const [room, location] = await Promise.all([
+      env.ROOM_ENTRY_RATE_LIMIT.limit({ key: code }),
+      env.ROOM_SEARCH_RATE_LIMIT.limit({ key: "room-search" }),
+    ]);
+    return room.success && location.success;
+  } catch (error) {
+    // Friends can still join when only the counter is out of order.
+    console.error("Room entry limiter failed", error);
+    return true;
+  }
+}
 async function readJson(request: Request): Promise<unknown> {
   if (Number(request.headers.get("Content-Length") ?? 0) > 4096) return null;
   const reader = request.body?.getReader();
@@ -104,19 +128,16 @@ app.get("/api/version", (context) =>
   context.json({ version: APP_VERSION }, 200, { "Cache-Control": "no-store" }),
 );
 app.post("/api/rooms", async (context) => {
+  // Only the game's own pages count towards the creation budget.
+  if (!sameOrigin(context.req.raw))
+    return context.json({ error: "origin-rejected" }, 403);
   // Aggregate edge shedding happens before reading a body or reaching storage.
   // Use a fixed key: a LAN party shares no IP-specific quota, and attacker-chosen
   // cookies/headers cannot bypass this gate by inventing fresh identities.
   const edge = await context.env.ROOM_CREATION_RATE_LIMIT.limit({
     key: "room-creation",
   });
-  if (!edge.success)
-    return context.json({ error: "rate-limited" }, 429, {
-      "Retry-After": "60",
-      "Cache-Control": "no-store",
-    });
-  if (!sameOrigin(context.req.raw))
-    return context.json({ error: "origin-rejected" }, 403);
+  if (!edge.success) return context.json(...RATE_LIMITED);
   const parsed = CreateRoomSchema.safeParse(await readJson(context.req.raw));
   if (!parsed.success) return context.json({ error: "invalid-room" }, 400);
   const admission =
@@ -146,9 +167,11 @@ app.post("/api/rooms/:roomCode/join", async (context) => {
   if (!sameOrigin(context.req.raw))
     return context.json({ error: "origin-rejected" }, 403);
   const code = RoomCodeSchema.safeParse(context.req.param("roomCode"));
+  if (!code.success) return context.json({ error: "invalid-room" }, 400);
+  if (!(await mayReachRoom(context.env, code.data)))
+    return context.json(...RATE_LIMITED);
   const parsed = JoinRoomSchema.safeParse(await readJson(context.req.raw));
-  if (!code.success || !parsed.success)
-    return context.json({ error: "invalid-room" }, 400);
+  if (!parsed.success) return context.json({ error: "invalid-room" }, 400);
   const result = await context.env.GAME_ROOM.getByName(code.data).join(
     parsed.data.name,
   );
@@ -166,17 +189,20 @@ app.post("/api/rooms/:roomCode/leave", async (context) => {
     ?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
   if (!token) return context.json({ error: "unauthorized" }, 401);
   const result = await context.env.GAME_ROOM.getByName(code.data).leave(token);
-  return context.json(
-    result,
-    "error" in result ? (result.error === "room-not-found" ? 404 : 401) : 200,
-    { "Cache-Control": "no-store" },
-  );
+  // An unknown room and an unknown token get the same answer.
+  return "error" in result
+    ? context.json({ error: "unauthorized" }, 401, {
+        "Cache-Control": "no-store",
+      })
+    : context.json(result, 200, { "Cache-Control": "no-store" });
 });
 app.get("/api/rooms/:roomCode", async (context) => {
   if (context.req.header("Upgrade"))
     return context.json({ error: "invalid-route" }, 400);
   const code = RoomCodeSchema.safeParse(context.req.param("roomCode"));
   if (!code.success) return context.json({ error: "invalid-room" }, 400);
+  if (!(await mayReachRoom(context.env, code.data)))
+    return context.json(...RATE_LIMITED);
   return context.env.GAME_ROOM.getByName(code.data).fetch(context.req.raw);
 });
 app.get("/ws/room/:roomCode", async (context) => {

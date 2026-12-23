@@ -1,4 +1,4 @@
-import type { EconomyRule } from "../../src/shared/board/index.js";
+import { ECONOMY, type EconomyRule } from "../../src/shared/board/index.js";
 import {
   type BotDifficulty,
   botAction,
@@ -23,20 +23,38 @@ const players = option("--players", 4);
 const roundLimit = option("--rounds", 20);
 if (!Number.isInteger(roundLimit) || roundLimit < 1 || roundLimit > 200)
   throw new RangeError("--rounds must be an integer from 1 to 200");
-if (!Number.isInteger(players) || players < 2 || players > 4)
-  throw new RangeError("--players must be an integer from 2 to 4");
+if (
+  !Number.isInteger(players) ||
+  players < ECONOMY.minimumPlayers ||
+  players > ECONOMY.maximumPlayers
+)
+  throw new RangeError(
+    `--players must be an integer from ${ECONOMY.minimumPlayers} to ${ECONOMY.maximumPlayers}`,
+  );
+/** Time each decision takes on top of the animations: about 6 s for people. */
+const thinkingSeconds = option("--thinking", 0);
+if (!(thinkingSeconds >= 0 && thinkingSeconds <= 60))
+  throw new RangeError("--thinking must be from 0 to 60 seconds");
+/** 0 keeps the simulator's round limit alone. */
+const minutes = option("--minutes", 0);
+if (!Number.isInteger(minutes) || minutes < 0)
+  throw new RangeError("--minutes must be a non-negative integer");
 const rulesIndex = process.argv.indexOf("--rules");
 const rules = (
   rulesIndex < 0 ? "reference" : process.argv[rulesIndex + 1]
 ) as EconomyRule;
 if (rules !== "reference" && rules !== "prototype")
   throw new RangeError("--rules must be reference or prototype");
+/** Plays rooms whose leader turned Hotels off: cities stop at three houses. */
+const hotelsAllowed = !process.argv.includes("--no-hotels");
 const config = {
   ...SIM_CONFIG,
+  hotelsAllowed,
   economyRule: rules,
   boardRule: rules === "reference" ? ("country" as const) : ("legacy" as const),
   sellBackPercent: rules === "reference" ? (100 as const) : (50 as const),
   roundLimit,
+  timeLimitMinutes: minutes === 0 ? undefined : minutes,
 };
 const levelsIndex = process.argv.indexOf("--levels");
 const difficultyIndex = process.argv.indexOf("--difficulty");
@@ -68,12 +86,24 @@ const results = Array.from({ length: games }, (_, index) =>
       );
     },
     simSeats(players),
+    thinkingSeconds * 1_000,
   ),
 );
 const rounds = results.map((result) => result.rounds).sort((a, b) => a - b);
+const decisions = results
+  .map((result) => result.decisions)
+  .sort((a, b) => a - b);
+const durations = results.map((result) => result.minutes).sort((a, b) => a - b);
+const firstBankruptcies = results
+  .flatMap((result) => result.bankruptcyRounds.slice(0, 1))
+  .sort((a, b) => a - b);
+const average = (values: readonly number[]) =>
+  Math.round(
+    (values.reduce((sum, value) => sum + value, 0) / values.length) * 10,
+  ) / 10;
 const count: Record<string, number> = {};
-const seatWins = [0, 0, 0, 0];
-const turnPositionWins = [0, 0, 0, 0];
+const seatWins = Array.from({ length: players }, () => 0);
+const turnPositionWins = Array.from({ length: players }, () => 0);
 const difficultyWins: Record<BotDifficulty, number> = {
   easy: 0,
   medium: 0,
@@ -96,10 +126,23 @@ const report = {
   seedStart,
   economyRule: rules,
   boardRule: config.boardRule,
+  hotelsAllowed,
   levels,
   difficultyWins,
   difficultySeats,
   config: `${players} bots (levels rotate across seats), ${roundLimit}-round limit, 3 seeded festivals; ${rules === "reference" ? "reference grid and fees" : "captured costs + provisional rents"}`,
+  medianDecisions: decisions[Math.floor((games - 1) * 0.5)],
+  bankruptPerGame: average(
+    results.map((result) => result.bankruptcyRounds.length),
+  ),
+  /** Rounds the first eliminated player got, among games with an elimination. */
+  medianFirstBankruptcyRound:
+    firstBankruptcies[Math.floor((firstBankruptcies.length - 1) * 0.5)],
+  freePropertiesAfterThreeRounds: average(
+    results.map((result) => result.freeAfterThreeRounds),
+  ),
+  medianMinutes: Math.round(durations[Math.floor((games - 1) * 0.5)]),
+  p90Minutes: Math.round(durations[Math.floor((games - 1) * 0.9)]),
   medianRounds: rounds[Math.floor((games - 1) * 0.5)],
   p90Rounds: rounds[Math.floor((games - 1) * 0.9)],
   wins: count,

@@ -1,6 +1,18 @@
 import { expect, type Page } from "@playwright/test";
 import { LOT_TOP, tilePoint } from "../src/client/scene/board-layout.js";
 
+/** A sideways drag past the halfway mark, so the board turns to its next side. */
+export const QUARTER_DRAG = 400;
+
+/** A released board eases onto a quarter turn, slowly on a software renderer. */
+export async function expectQuarterTurn(page: Page) {
+  await expect(page.locator(".canvas-layer")).toHaveAttribute(
+    "data-board-yaw",
+    String(Math.PI / 2),
+    { timeout: 30_000 },
+  );
+}
+
 /** Project a board-local point through the mounted view and camera. */
 export async function boardScreenPoint(
   page: Page,
@@ -86,4 +98,81 @@ export async function clickBoardSpace(page: Page, tile: number) {
   const [x, z] = tilePoint(tile, 0, -0.35);
   const point = await boardScreenPoint(page, { x, y: LOT_TOP + 0.003, z });
   await page.mouse.click(point.x, point.y);
+}
+
+/**
+ * What the mounted board draws under a named object: whether it is a see-through
+ * pawn, whether it looks drawn, and the rectangle its meshes cover on screen. Null
+ * when it is missing.
+ */
+export function drawnObject(page: Page, name: string) {
+  return page.evaluate(async (name) => {
+    const modulePath = performance
+      .getEntriesByType("resource")
+      .find((entry) => entry.name.includes("/@react-three_fiber.js"))?.name;
+    if (!modulePath) throw new Error("Expected the loaded R3F module");
+    const { _roots } = (await import(
+      modulePath
+    )) as typeof import("@react-three/fiber");
+    const canvas = document.querySelector<HTMLCanvasElement>(
+      ".canvas-layer canvas",
+    );
+    const state = canvas && _roots.get(canvas)?.store.getState();
+    const object = state?.scene.getObjectByName(name);
+    if (!canvas || !state || !object) return null;
+    const rect = canvas.getBoundingClientRect();
+    const box = {
+      left: Number.POSITIVE_INFINITY,
+      right: Number.NEGATIVE_INFINITY,
+      top: Number.POSITIVE_INFINITY,
+      bottom: Number.NEGATIVE_INFINITY,
+    };
+    const opacities: number[] = [];
+    let ink = false;
+    let shaded = true;
+    object.updateWorldMatrix(true, true);
+    const point = state.camera.position.clone();
+    object.traverse((child) => {
+      const mesh = child as import("three").Mesh;
+      if (!mesh.isMesh) return;
+      const material = mesh.material as import("three").MeshToonMaterial;
+      if (material.colorWrite) opacities.push(material.opacity);
+      // Only lit materials can glow.
+      if (material.emissive)
+        shaded &&= !!material.isMeshToonMaterial && !!material.gradientMap;
+      ink ||=
+        mesh.visible &&
+        material.visible &&
+        // THREE.BackSide, in INK of scene/models.ts.
+        material.side === 1 &&
+        material.color.getHexString() === "173b45";
+      const position = mesh.geometry.getAttribute("position");
+      for (let vertex = 0; vertex < position.count; vertex++) {
+        point
+          .set(
+            position.getX(vertex),
+            position.getY(vertex),
+            position.getZ(vertex),
+          )
+          .applyMatrix4(mesh.matrixWorld)
+          .project(state.camera);
+        const x = rect.x + ((point.x + 1) * rect.width) / 2;
+        const y = rect.y + ((1 - point.y) * rect.height) / 2;
+        box.left = Math.min(box.left, x);
+        box.right = Math.max(box.right, x);
+        box.top = Math.min(box.top, y);
+        box.bottom = Math.max(box.bottom, y);
+      }
+    });
+    return {
+      ...box,
+      seeThrough: object.userData.seeThrough === true,
+      /** Its thinnest visible surface: 1 for a solid object. */
+      opacity: Math.min(...opacities),
+      /** Whether an ink line shows around it. */
+      ink,
+      /** Whether all its lit surfaces take the flat shades of scene/toon.ts. */
+      shaded,
+    };
+  }, name);
 }

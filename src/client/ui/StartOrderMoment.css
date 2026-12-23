@@ -43,40 +43,34 @@
   border: var(--outline);
   border-radius: 50%;
 }
-.start-order-sectors::after {
-  content: "";
+/* One line from the hub to the rim between two players. */
+.start-order-sectors > i {
   position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(var(--nuit) 0 0) 50% / var(--line-w) 100% no-repeat,
-    linear-gradient(var(--nuit) 0 0) 50% / 100% var(--line-w) no-repeat;
+  bottom: 50%;
+  left: calc(50% - var(--line-w) / 2);
+  width: var(--line-w);
+  height: 50%;
+  background: var(--nuit);
+  transform-origin: 50% 100%;
 }
 .start-order-face {
+  --face: 7.8em;
   position: absolute;
-  width: 7.8em;
-  height: 8.7em;
+  top: calc(50% + var(--y) * 8.4em - var(--face) * 0.56);
+  left: calc(50% + var(--x) * 8.4em - var(--face) / 2);
+  width: var(--face);
+  height: calc(var(--face) * 1.12);
   transition:
     opacity var(--medium) var(--ease-out),
     transform var(--slow) var(--ease-spring);
 }
+.start-order-stage[data-crowded="true"] .start-order-face {
+  --face: 6em;
+  top: calc(50% + var(--y) * 9.2em - var(--face) * 0.56);
+  left: calc(50% + var(--x) * 9.2em - var(--face) / 2);
+}
 .start-order-face .avatar-pawn {
   overflow: visible;
-}
-.start-order-face[data-seat="0"] {
-  left: 4.5em;
-  bottom: 4.1em;
-}
-.start-order-face[data-seat="1"] {
-  left: 4.5em;
-  top: 3.6em;
-}
-.start-order-face[data-seat="2"] {
-  right: 4.5em;
-  top: 3.6em;
-}
-.start-order-face[data-seat="3"] {
-  right: 4.5em;
-  bottom: 4.1em;
 }
 .start-order-face[data-out="true"] {
   opacity: 0.35;
@@ -115,8 +109,9 @@
   box-shadow: inset 0 -0.6em 0 var(--surface-deep);
 }
 
-/* Name ribbons at the four corners, where each player sits on the board. */
+/* Name ribbons at the corners, where each player sits on the screen. */
 .start-order-player {
+  --step: calc(var(--corner-rank, 0) * 3.7em);
   position: absolute;
   display: flex;
   align-items: center;
@@ -124,27 +119,36 @@
   padding: 0.35em 1em 0.55em 0.4em;
   border: var(--outline);
   border-radius: 0.8em;
-  background: var(--starter-color);
-  color: #ffffff;
+  background: var(--player-color);
+  color: var(--player-ink);
+}
+.start-order-player[data-side="left"] {
+  left: -3em;
+}
+.start-order-player[data-side="right"] {
+  right: -3em;
+}
+.start-order-player[data-edge="top"] {
+  top: calc(1.4em + var(--step));
+}
+.start-order-player[data-edge="bottom"] {
+  bottom: calc(0.4em + var(--step));
+}
+.start-order-player:is(
+  [data-side="left"][data-edge="top"],
+  [data-side="right"][data-edge="bottom"]
+) {
   rotate: -3deg;
 }
-.start-order-player[data-seat="0"] {
-  left: -3em;
-  bottom: 0.4em;
+.start-order-player:is(
+  [data-side="left"][data-edge="bottom"],
+  [data-side="right"][data-edge="top"]
+) {
   rotate: 3deg;
 }
-.start-order-player[data-seat="1"] {
-  left: -3em;
-  top: 1.4em;
-}
-.start-order-player[data-seat="2"] {
-  right: -3em;
-  top: 1.4em;
-  rotate: 3deg;
-}
-.start-order-player[data-seat="3"] {
-  right: -3em;
-  bottom: 0.4em;
+.start-order-stage[data-crowded="true"] .start-order-player {
+  max-width: 13em;
+  padding-block: 0.15em 0.3em;
 }
 .start-order-player strong {
   min-width: 0;
@@ -174,7 +178,7 @@
   line-height: 1;
 }
 .start-order-number:empty {
-  background: color-mix(in srgb, #ffffff 35%, var(--starter-color));
+  background: color-mix(in srgb, #ffffff 35%, var(--player-color));
 }
 
 .start-order-sequence {
@@ -229,6 +233,22 @@
   text-align: center;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+}
+/* Two rows of four faces for a big table. */
+.start-order-sequence[data-crowded="true"] {
+  display: grid;
+  grid-template-columns: repeat(4, 8.4em);
+  gap: 1em 1.9em;
+}
+.start-order-sequence[data-crowded="true"] .player-avatar {
+  width: 4.4em;
+  height: 4.4em;
+}
+.start-order-sequence[data-crowded="true"] li + li::before {
+  top: 1.8em;
+}
+.start-order-sequence[data-crowded="true"] li:nth-child(5)::before {
+  content: none;
 }
 .start-order-player[data-first="true"] .start-order-number {
   background: var(--yellow);

@@ -1,12 +1,11 @@
-/* Flat fills in one night outline, like the figurines. --roof is the owner's
-   colour and --accent the colour of the country, set by the drawing. */
-:is(.city-art, .space-art) {
+/* Flat fills without an outline, so the board's own buildings sit in the picture.
+   --roof is the owner's colour and --accent the colour of the country, set by
+   the drawing. */
+.city-art {
   display: block;
   width: 100%;
   height: auto;
   overflow: visible;
-  stroke: var(--nuit);
-  stroke-width: 4;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
@@ -14,72 +13,55 @@
   fill: var(--accent);
 }
 .iso-edge-shade {
-  fill: color-mix(in srgb, var(--accent) 72%, var(--nuit));
+  fill: color-mix(in srgb, var(--accent) 78%, var(--nuit));
 }
 .iso-grass {
-  fill: #8bdc62;
+  fill: #9fd873;
 }
-.iso-sand,
-.iso-sand-shade,
-.iso-sand-top {
-  fill: #ffdf94;
+.iso-sand {
+  fill: #ffe2a3;
 }
 .iso-sea {
-  fill: #4fc6f2;
+  fill: #6fd0f0;
 }
-.iso-paving {
-  fill: #ffffff;
-}
-.iso-tarmac {
-  fill: #8d86a8;
-}
-:is(.iso-wall, .iso-wall-top) {
+.iso-wall {
   fill: #ffffff;
 }
 .iso-wall-shade {
   fill: #cfc5f4;
 }
-:is(.iso-roof, .iso-roof-top) {
+.iso-roof {
   fill: var(--roof);
 }
 .iso-roof-shade {
-  fill: color-mix(in srgb, var(--roof) 70%, var(--nuit));
-}
-:is(.iso-gold, .iso-gold-top) {
-  fill: var(--yellow);
-}
-.iso-gold-shade {
-  fill: var(--yellow-lip);
+  fill: color-mix(in srgb, var(--roof) 74%, var(--nuit));
 }
 .iso-glass {
-  fill: #6fd2f7;
-  stroke-width: 2.6;
+  fill: #6fc4e8;
 }
 .iso-door {
   fill: var(--yellow);
-  stroke-width: 2.6;
 }
 .iso-wood {
-  fill: #b9733c;
-  stroke-width: 3;
+  fill: #a9713f;
 }
 .iso-leaf {
-  fill: #2fae5c;
-  stroke-width: 3.4;
+  fill: #3fa95a;
 }
 .iso-shine {
   fill: none;
-  stroke: #ffffff;
-  stroke-width: 3;
+  stroke: #8fd98a;
+  stroke-width: 4;
 }
 .iso-line {
   fill: none;
+  stroke: #7a5a3a;
   stroke-width: 3;
 }
 .iso-plot {
-  fill: #6ec548;
+  fill: #83c558;
   stroke: #ffffff;
-  stroke-width: 3.4;
+  stroke-width: 3;
   stroke-dasharray: 9 8;
 }
 .iso-path {

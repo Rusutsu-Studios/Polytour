@@ -4,7 +4,8 @@ The PC game should feel like a **premium toy diorama**: a chunky, softly lit 3D 
 filling the play viewport, pieces with weight and bounce, money that *flies*. A
 sunburst sky, a small living town in the center and a pale track support
 the original geometry.
-Four compact player HUDs sit at the corners; only the current decision opens a
+Compact player HUDs sit at the corners, two per corner from five players on; only the
+current decision opens a
 contextual action panel. Journal, proof, instructions and inspection tools stay
 closed until requested. Every event the
 server sends should have a satisfying, readable animation.
@@ -14,9 +15,10 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
 
 ## Art direction
 
-- **Style:** stylized low-poly with soft gradients, baked ambient occlusion, rounded
-  bevels. Think "collectible toy", not realism. Each country gets a distinct color
-  and a signature landmark model.
+- **Style:** stylized low-poly, drawn like an illustration: flat colors in three
+  shades, with a thin ink line around the pieces that matter, and rounded bevels.
+  Think "collectible toy", not realism. Each country gets a distinct color and a
+  signature landmark model.
 - **Camera:** fixed isometric framing with an orthographic camera for the PC
   board, aimed from the Start corner: Start sits at the front and play leaves it
   to the left, clockwise on screen. Default view keeps all corners visible
@@ -42,21 +44,43 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   touch and trackpad pinches cannot magnify the page while locked. The two reset
   buttons remain usable. Lobby previews use only Video controls.
   The accessible flat-board fallback keeps camera controls unavailable.
-  Gestures apply immediately. Reset buttons and the 0 shortcut ease zoom,
+  Gestures apply immediately. Orbit is free while the button is held. On
+  release, yaw eases over 0.35 seconds to the nearest quarter turn, where the
+  four sides look equally long, and the chosen tilt, zoom and pan stay. A new
+  grab takes over from the settle; zooming does not stop it. Reduced motion
+  settles at once. Reset buttons and the 0 shortcut ease zoom,
   orientation and pan back to the default view over 0.55 seconds. Reduced
-  motion resets immediately, and a new gesture interrupts the reset.
+  motion resets immediately, and a new gesture interrupts the reset, which
+  still leaves the board on a quarter turn.
   The Director never writes this preference or the user's board transform.
   Framing and sale quotes share the same local transform and projection, and so
   does the marker over the space of a decision. A tray that would cover that space
   slides the whole board stage up in CSS; the camera is left alone. View changes never cancel an event animation, advance the
   event queue, change a shared rule or send a server intent.
-- **Lighting:** one warm key light with soft shadows (or baked + `ContactShadows`),
-  cool fill, environment map for subtle reflections on coins and landmarks.
+- **Lighting:** one ambient light and one warm sun with soft shadows, both set in
+  `client/scene/toon.ts`. There is no hemisphere or fill light and no environment
+  map, so shades stay flat. Only the golden cup and the glass of the landmarks
+  shine, with painted glossy matcaps.
 - **Post:** ACES/AgX tone mapping, *selective* bloom (coins, landmarks, UI glows only),
   light vignette, SMAA. Bloom and shadows are the first things to drop on low tiers.
-- **Player identity:** 4 colors chosen to be color-blind distinguishable, used on
-  pawns, roofs, ownership flags, rents and corner HUDs. Color is the only player
-  marker: no per-player symbols or icons.
+- **Player identity:** one color per seat, used on pawns, roofs, ownership flags,
+  price strips and corner HUDs. Color is the only player marker: no per-player
+  symbols or icons. An owned lot prints its rent in ivory on a strip in its
+  owner's color; a free lot prints its price in ink on concrete, so taken and
+  free lots differ before anything is read. `readability.test.ts` keeps rents at
+  least 20 px tall at 1280x720 and their contrast at 4.5 or more on every color.
+- **Whose turn:** the medallion in turn grows inside its yellow clock ring, with a
+  short label beside it saying what its player is doing. The label hides when a
+  lower-center panel already says it. The pawn in turn stands on a gold disc under an arrow
+  in its color, and the resting dice take that color too. It is also the only
+  solid pawn, with anyone who must decide during that turn (`pawn-look.ts`). Your own card is
+  tinted and your own pawn carries a "You" sign, above the arrow when both stand
+  on one space.
+- **Busy tables:** above four players two banknote reserves share each edge of the
+  board, and every portrait shows how many properties its player owns.
+- **Player colors:** red, blue, yellow and green, then mint, black, orange and pink.
+  Light colors carry dark text (`PLAYER_INKS`), and colored text on ivory uses
+  `PLAYER_TEXTS`.
 - **UI:** corner medallions whose ring is the turn clock, amounts in fixed-width
   figures, and one action area at the bottom center. See [DESIGN.md](../DESIGN.md).
   Avoid permanent sidebars, oversized card grids and glass overlays that cover the
@@ -83,6 +107,9 @@ flowchart LR
   `shared/board/timing.ts` budgets. The server includes those motion budgets in
   decision deadlines, including the chance card's reading hold, so a decision
   clock never runs during an animation. Continue and Escape can end the card early.
+- A presenter plays beside the scene. When everyone must read something *before* the
+  scene moves, its optional `announce` runs first and the event waits for it: the
+  notice of three doubles closes, then the pawn drops onto the Island.
 - **Bot pacing:** a bot acts only after the events that opened its decision have
   played at 1×, plus a short pause (`BOT_TIMING`: 0.7 s before a roll, 1.4 s
   before a choice). The engine's `botDecisionAt` derives that moment from the
@@ -106,18 +133,24 @@ flowchart LR
   keep tile name, owner, price and rent beside the available actions.
 - **Forced sales** keep the board interactive. Eligible owned properties receive
   white faces, outlines and keyboard-accessible proceeds buttons projected onto
-  their lots. Other lot faces and edges are dimmed during the choice. These
-  temporary materials restore the ordinary board as soon as the sale ends.
-  Clicking a lot or its quote selects it; the compact lower-center panel shows
-  the debt, the chosen property's proceeds and the balance after settlement.
-  No property is selected automatically, and a separate confirmation sends the
-  sale intent. A new decision or reconnect snapshot clears the selection.
+  their buildings, clear of every rent. Other lot faces and edges are dimmed during
+  the choice. These temporary materials restore the ordinary board as soon as the
+  sale ends.
+  Clicking a lot or its quote adds it to the selection and a second click removes
+  it; each chosen lot carries a pin. The compact lower-center panel shows the debt,
+  the proceeds of the whole selection and the balance after settlement; a long list
+  of names stays on one line, so the panel never grows over the quotes.
+  No property is selected automatically, and one separate confirmation sells the
+  selection, whose properties then leave the board one after the other.
+  Matches whose sale closes with the debt keep one choice at a time.
+  A new decision, reconnect snapshot or lost connection clears the selection;
+  a pause, its vote or another player's change of control does not.
 
 ## Signature moments
 
 | Event | Animation | Budget |
 | --- | --- | --- |
-| `GameCreated` | The opening wheel places names in their HUD corners, spins onto the server-selected starter for 3.6 seconds, then stamps the starter in place of the question and holds it over the clockwise order for 3.4 seconds. Name badges show their colours while spinning and receive order numbers at the reveal. Reconnect snapshots snap without replaying it. Start playing or Escape skips; reduced motion shows the result without spinning. | 7.0 s |
+| `GameCreated` | The opening wheel places names on ribbons in their corners, spins onto the server-selected starter for 2 seconds, then stamps the starter in place of the question and holds it over the clockwise order for 2.5 seconds. Name badges show their colours while spinning and receive order numbers at the reveal. Reconnect snapshots snap without replaying it. Nobody can skip it, because the server waits for the whole wheel before the first move; reduced motion shows the result for the same 4.5 seconds without spinning. | 4.5 s |
 | `DiceRolled` | Dice thrown from the player's side, tumble, bounce, settle on the server's values; camera micro-shake on impact; values pop above dice. Doubles: gold flash + "DOUBLE!" stamp. | 1.2 s |
 | `PawnMoved` | Pawn hops tile-to-tile on an arc with squash & stretch (anticipation → hop → land squash). Each tile gives a small "press" and a soft tick sound whose pitch climbs. Camera follows with damped lerp. Teleports: pawn spins up into a light beam, lands with a ring shockwave. | 0.28 s / tile |
 | `SalaryPaid` | Start tile flares; coins arc into the player's corner HUD; counter rolls up. | 0.8 s |
@@ -126,12 +159,12 @@ flowchart LR
 | Landmark | Slow-mo: camera pushes in, landmark rises, beam of light, confetti in owner color, choir hit. The most expensive moment - earn it. | 2.0 s |
 | `RentPaid` | Coins burst from the payer's pawn, stream along a bezier to the owner's corner HUD. Coin count scales (log) with amount. Big rents: screen-edge red flash, heavier coin sound, both counters tick. | 1.0–1.6 s |
 | `BoughtOut` | Owner's flag tears away, buyer's color sweeps into the tile; "SOLD!" stamp; the old owner's corner HUD reacts. | 1.2 s |
-| `ChampionshipHosted` | Stadium lights sweep the board, spotlight locks on the host city, multiplier badge (×2, ×3…) slams onto it and stays floating. | 1.5 s |
+| `ChampionshipChanged` | The cup flies from the stadium (or its previous city) and lands on the host city: the stadium's gold cup turns slowly on a slim pole in its garland, in a soft light, above a small ×2, ×3… tag that stays. A top-bar chip names the city and its rent multiplier for the whole championship. | 1.6 s |
 | `CardDrawn` | A tilted band of rays opens across the window, the card pops onto it (or drops, for a bad one), its title is stamped and it holds for reading. | 0.9 s, then the hold |
-| `SentToIsland` | Pawn launched in an arc onto the Island corner; waves ripple; pawn gets a small life-ring. | 1.0 s |
+| `SentToIsland` | Pawn launched in an arc onto the Island corner; waves ripple; pawn gets a small life-ring. After three doubles in a row, a painted scene on the band for everyone gives the reason first, then the pawn leaves. | 1.0 s, after 4.0 s of reading for three doubles |
 | `MonopolyThreat` | Missing tiles pulse with a warning glow + a tense sting. | 1.0 s |
-| `PlayerBankrupt` | Player's buildings crumble into particles, tiles fade to neutral, a red board drops from behind the clock with the player's dizzy figurine and the debt they could not pay, and the corner HUD marks bankruptcy while preserving player identity. | 1.8 s, red board 2.8 s |
-| `GameOver` | A podium takes the window: each player on a step in their colour, the winner larger with the cup, and the final standings beside it. One button shows the finished board again. | 4-6 s |
+| `PlayerBankrupt` | A painted scene on the band for everyone names the player, says that their creditor is paid in full with the bank covering what was missing, and how many properties are free again; the corner HUD marks bankruptcy while preserving player identity. | 5.0 s |
+| `GameOver` | A podium takes the window: each player on a step in their colour, the winner larger with the cup, the painted champion in their colour, and the final standings beside it. One button shows the finished board again. | 4-6 s |
 
 Rule of thumb: an ordinary turn (roll → move 7 tiles → pay rent) should read in
 **≈ 4–5 s** at 1× (1.2 s dice + 7 × 0.28 s hops + 1.0–1.6 s rent ≈ 4.2–4.8 s).
@@ -158,10 +191,49 @@ instances the buildings of the lots and of the town: each kind has a body in its
 colours and a trim (roof, awning, flag) multiplied by the owner's colour, drawn
 only while that kind stands on the board.
 
+- **Drawn look:** toys are shaded like an illustration, in flat steps, not like
+  plastic. `client/scene/toon.ts` holds the board's two lights and the three shades
+  a face can take by its turn to the sun: roofs, walls toward the sun, walls away
+  from it. Give every new toy `meshToonMaterial` with `gradientMap={SHADES}`; tiles,
+  lawn and the board's edge stay `meshStandardMaterial`, because they are flat prints.
+  The ambient light reaches every side alike: a hemisphere light would put a gradient
+  back into each step. It is set so that printed tiles look as bright as they did before.
+- **Ink line:** what matters in play has a thin line in the ink of the printed signs:
+  the pawn in turn, all that stands on a lot, and the models of the three landmark
+  corners. The town, its rides and trees, the dice and the money have none, so they
+  stay quiet behind the lots. `client/scene/ink.ts` makes the line from the model
+  itself: a copy a little larger, of which only the far faces show. Parts too slight
+  for a line, such as window panes, poles and the piers of Milan's front, are left
+  out, and the line lies a little behind its toy, so it follows the large shapes and
+  not every detail. It costs one draw call per kind of model and casts no shadow.
+  Potato PC leaves it out, and builds it only once the player chooses better graphics.
 - **Levels:** a waving flag on a round stone for bare land, one to three gabled
-  houses, then a grand hotel with two wings, an awning and a golden finial.
-  Saved rooms keep their stepped landmark under a golden spire. A bought beach
-  gets a hut under the owner's colour beside its parasol.
+  houses, then the city's own Hotel. Saved rooms on the first board, which has
+  other cities, keep one grand hotel with two wings, an awning and a golden finial.
+  Rooms with the prototype economy keep their stepped landmark under a golden
+  spire. A bought beach gets a bungalow on stilts over a small lagoon, under a
+  roof in its owner's colour, beside its parasol.
+- **City Hotels:** each of the twenty cities has a building of its own in
+  `client/scene/hotels/`, one file per city: original low-poly shapes, without a
+  building's name or logo anywhere in the product. `plinth.ts` gives them all the
+  same base in the owner's colour, which says "Hotel", and each building adds at
+  least one large part in that colour. `cities.ts` ties cities to tiles without
+  three.js, so the interface can read it. `HotelBatch.tsx` holds them all in one
+  batched mesh: one draw call for every Hotel on the board and one for their shadows.
+  A second batched mesh holds their ink lines, in one more. In each, a spare triangle
+  without any area compiles the mesh's shaders with the board's first two frames, so
+  the first Hotel of a match does not wait for them as it grows. It takes two because
+  three.js compiles the shader of the shadows again once it knows the lights.
+- **Pictures:** the city card and the purchase window show the same models: houses,
+  Hotels, the grand hotel and landmark of older rooms, and the bungalow.
+  `hotels/HotelImage.tsx` draws a model once per owner's colour with the small
+  rasteriser of `hotels/picture.ts`, with the lights and shades of `toon.ts` and the
+  line of `ink.ts`, into an image inside `ui/CityIllustration.tsx`. A change to those
+  two files reaches the board and the cards together; the colours match WebGL exactly.
+  It loads lazily, because it brings three.js along: a few seconds into a match, or
+  with the first card opened before that. A plain drawn building stays in its place
+  meanwhile, and for good if loading fails. Never import it, or `hotels/index.ts`,
+  statically from `ui/`.
 - **All sides:** every building has windows on four sides because the player can turn
   the board. The front door faces the default camera.
 - **Pawns:** one figurine per seat with its own hat. The hat always covers the
@@ -169,19 +241,62 @@ only while that kind stands on the board.
   the same four hats as inline SVG for the HUD, the lobby, the moments and the
   podium, with a mood (calm, joy, sad, shock, asleep, dizzy): change a hat in both
   places.
+- **Waiting pawns:** `Pawn.tsx` draws the player in turn as one solid mesh inside one
+  ink line. That mesh marks its pixels in the stencil and the line keeps out of them,
+  so no line crosses a face; the base has none, or ink would spill on the tile. The
+  others keep a solid base; their figure is drawn in three passes: its depth
+  alone, a pale rim around the whole figure, then its colours at half strength.
+  The first pass keeps the parts inside the figure out of sight, and a stencil
+  keeps the rim outside it. All that is solid about the pawns (the figure in turn,
+  the bases, the gold disc) is drawn after those first passes, so a waiting figure
+  cuts out what stands behind it: only the board shows through, and the colours of
+  two players never mix. Potato PC leaves the rim out and draws the colours a
+  little stronger. The look follows `viewState`, so it changes when the Director
+  passes the turn, never before. Each pawn builds the shapes of both looks once, so
+  passing the turn only swaps them.
+- **Places on a space:** `pawnSpot` gives each seat one fixed place on the pavement
+  of every lot, so an arriving pawn never pushes another aside. On screen a figure
+  rises toward the upper left of its lot by about its own height, so the places lie
+  to the right: the base stays inside the lines and most of the figure is drawn over
+  its own space, or the pawn would seem to stand on the next one. At a table of up
+  to four, three seats share the front row, before the price; the fourth stands
+  behind them, over the middle of it. Four pawns on one lot all stay in view; eight
+  leave some with little more than a hat. `board-layout.test.ts` holds these rules.
 - **Limits:** `models.test.ts` keeps each model on its plot and under the height that
   the framing and the town's visibility tests assume, and bounds triangle counts.
   Small details use few segments: software rendering pays for every triangle.
-- **Light:** the hemisphere light leans to the right, so walls away from the sun
-  stay warm without the per-pixel cost of a second lamp.
+  `hotels/hotels.test.ts` holds the city Hotels to the rules of `hotels/measure.ts`:
+  900 triangles each and 14,000 for all twenty, at most 0.79 high, clear of the
+  festival garland behind, at least 30% of the visible building in the owner's
+  colour, and no more board hidden than behind the grand hotel. Judge a model with
+  `pnpm exec tsx tools/hotels/sheet.ts <city>`, which draws it on all four sides, at
+  real size and in the owners' colours, and prints these figures.
+- **Light:** the lights stay put while the board turns under them, so a building has
+  its bright roof, its sunny wall on the left and its shaded wall on the right on
+  every side of the board.
+
+### Championship host
+
+`ChampionshipMarker.tsx` marks the host city without touching its lot: the
+ground, the houses, the owner's color and the rent stay as they are, and nothing
+outlines it, because an outline means a selected space. A host without a festival
+flies a gold garland. The pole is taller over a shield. On the two front lots
+before the left and right corners, the cup moves to the garland's far mast, and
+beside the corner it also stands lower, since another side's rents are right behind it (`clearSide`). The
+last two lots at either end of the two back sides use the far mast too: turning
+the board can bring their corner to the top, right under the match toolbar.
+`readability.test.ts` checks that the cup and its tag hide no rent, and that the
+whole cup stays below the toolbar at five window sizes and all four sides,
+whichever lot hosts. Reduced motion and Low graphics keep it still.
 
 ## Current town in the center
 
 `client/scene/town-layout.ts` holds the town's geometry and
-`client/scene/Downtown.tsx` draws it. Each city and resort has one plot in the
+`client/scene/Downtown.tsx` draws it, 1.1 times larger than its own units
+(`TOWN_SCALE`); the dice are drawn at board scale. Each city and resort has one plot in the
 street facing its side, in play order. The plot mirrors `viewState`: an empty
 outline while unsold, then the lot's level under the owner's color (a pool and parasol
-for a resort). Buildings stand on a pale slab, so the printed country outline is
+for a resort). Above four players the town's roofs turn neutral. Buildings stand on a pale slab, so the printed country outline is
 the only coloured edge around a plot. Buildings and trees are instanced. The two near
 streets have no trees in front of them, so what is built there stays visible.
 
@@ -195,27 +310,38 @@ streets have no trees in front of them, so what is built there stays visible.
   bobbing horses, a boat sails the pond, the helicopter hops off its pad every
   18 s and the four fountains pulse. Motion reads only the frame clock and
   never game state. Low graphics, reduced motion and the lobby previews keep it still.
+- **Dice and total:** the dice and the roll button keep their place on screen while
+  the board turns under them (`facingPlayer`). `client/scene/dice-total.ts` places
+  the total above the gap between the dice for each tilt of the board.
+- **Park strips:** the grass between the streets and the lots carries loose groups of
+  low trees and flower beds (`FLOWER_BEDS`), so the middle stays open and alive.
 - **Readability:** the plaza keeps the dice clear. An object may be no taller
   than its distance to the lawn edge behind it (`visibilityCap`), and the
-  tallest building (0.68) stays under a die's top face. `town-layout.test.ts`
+  tallest building (0.68, drawn 0.748) stays under a die's top face. `town-layout.test.ts`
   projects every envelope through the camera against pawn spots, lot prints,
-  the board road and the dice, and checks plots, trees and roads never overlap.
-- **Cost:** a developed four-player board takes 172 draw calls including the shadow
-  pass, against 294 before its models were baked (see
-  [PERFORMANCE.md](PERFORMANCE.md#baked-models---22-december-2026)). Ambient
+  and the dice, and checks plots, trees and roads never overlap.
+- **Names:** `client/scene/board-branding.ts` prints the logo and, smaller, the
+  studio credit on the board's thick outer side. They alternate around the board, so
+  every quarter turn shows one of each beside the front corner. They show at every
+  graphics level and keep their wording in every language.
+- **Cost:** a developed four-player board takes 180 draw calls on High including the
+  shadow pass, against 294 before its models were baked (see
+  [PERFORMANCE.md](PERFORMANCE.md#drawn-look---23-december-2026)). Ambient
   life keeps the match canvas rendering at 30 fps between game animations
   instead of idling; Low graphics, reduced motion and lobby previews stay fully on demand.
 
 ## Current dice feedback
 
-The dice take the roller's color, shake briefly on the roller's side of the
-board, then fly high across the town, tumbling, and bounce to the server's values
-on the central plaza. A small scoreboard then pops up with their total (gold for a
-double) and holds long enough to read before the pawn sets off. The shake, throw
-and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s,
+The resting dice take the color of the player in turn; a total stays above them
+only while it belongs to that player. A roll shakes them briefly on the roller's side of
+the board, then they fly high across the town, tumbling, and bounce to the
+server's values on the central plaza. A small scoreboard then pops up over the gap
+between them with their total (gold for a double) and holds long enough to read
+before the pawn sets off. The shake, throw and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s,
 stretching in the air and squashing on landing within that hop, and
-bounce on the last; a corner they only pass counts as a hop but is turned on the
-road, never climbed. World Tour and card moves walk the same clockwise road, past
+bounce on the last; they land on every space they pass, corners included, each
+seat always on its own place (`pawnSpot`). World Tour and card moves walk the same
+clockwise way, past
 Start when their route crosses it; a move longer than twelve tiles hops faster and
 lower so no walk takes more than 3.6 s, the longest dice walk. Reduced motion and
 state recovery snap straight to the result.
@@ -237,9 +363,14 @@ keeps the decision title and live countdown and restores the selected option.
 Inspecting a space opens a portrait card beside a white sheet over the board. It shows the
 owner, the rent due there now, and the buyout price or purchase price. A table
 gives the cost and rent of every building level, with the current one marked. A
-city's festival or full-country bonus adds its own column. Resorts list their
+city's festival or monopoly bonus adds its own column. Resorts list their
 rent by how many resorts the owner holds. Every figure comes from the shared
 engine (`propertyRentAt`, `rentBoost`, `buyoutPrice`), never from UI arithmetic.
+A space nobody can buy (`SpaceCard.tsx`) shows its picture from the board, one
+line and two or three large figures instead of a paragraph: the championship adds
+its ladder of multipliers with the current one lit, Taxes the amount this player
+would pay now (`taxDue`), and a Chance space how many good and bad cards the
+full deck holds. Add a figure or a picture there before adding a sentence.
 The portrait keeps one size and the sheet is as tall as its rule. The card describes only the clicked space;
 close it and select another space on the board to inspect that space.
 Escape, the close button or a backdrop click closes it; it drops away in 160 ms
@@ -253,7 +384,7 @@ with a single burst of 24 flat confetti. The reading time runs out along the lip
 the Continue button.
 The same event for another player is a note beside their medallion
 (`ui/EventNote.tsx`), held for the same time, that leaves the board in view.
-A drawn card shows only its title, its drawing and one short line; How to
+A drawn card shows only its title, its picture and one short line; How to
 play holds the detailed rules. Card effects land on the board: Earthquake
 (`PropertyDowngraded`, 2 s) shakes the hit city, sinks it into dust under a red
 ring and raises what still stands; Power Cut flashes a dark ring and leaves the
@@ -268,34 +399,55 @@ bot action. A `MoneyTransferred` event with reason `Tax` opens a matching
 six-second payment moment for every observer: the exact amount is the title, above the
 reason, beside the payer's name.
 Its hold runs alongside the money animation and ends before the next event.
-A `PurchaseUnaffordable` event opens a four-second notice for every observer: on the
-buyer's own screen the city in its owner's colour with its price on a tag, the buyer's
-sad figurine, the owner's laughing one for a buyout, and a title above the price and
-their cash; elsewhere a note with the city, its price and one sentence.
+A `PurchaseUnaffordable` event opens a four-second notice: on the buyer's own screen a
+painted scene in the players' colours, in a frame on the band, with the price and their
+cash; elsewhere a note with the city, its price and one sentence. `PlayerBankrupt` and
+three doubles in a row use the same frame, for everyone. See [CARD_ART.md](CARD_ART.md).
 Every piece leaves inside its event's reserved time, in 160 ms at most, so the queue and the
 decision clock never wait for an exit.
 The starting order opens once the board is drawn, after 2.5 seconds at the latest, and
-always ends within the seven seconds the engine reserves for it: a late board shortens
+always ends within the 4.5 seconds the engine reserves for it: a late board shortens
 the spin, never the time to read the answer.
-`PlayerBankrupt` drops a red board from behind the match clock for 2.8 seconds
-(`ui/RuinBanner.tsx`), with the debt and who is owed. It never holds the queue and lets clicks through; the
-bankruptcy that ends the match is told by the podium instead.
 Reduced motion keeps a static moment and its instructions, without confetti, turning
 rays or a reading clock. Card art is documented in [CARD_ART.md](CARD_ART.md).
 
-Four capped banknote reserves and coin piles sit just outside the track. Bundles
-of printed notes, their straps in the owner's colour and star-stamped coins are three
-instanced meshes; the HUD's coin icon carries the same star. Salary, rent, transfers,
-purchases, building, buyouts and sales animate a pooled bundle along the actual
-payer/recipient path, using the existing 200 ms money or 450 ms property budget.
-Cancelled timelines cannot hide a later effect. At the same time each payer and
-receiver gets the amount on a tag at their medallion, and their cash counts to its new
-value within 450 ms (`ui/useMoneyMoves.ts`); a salary counts when the pawn crosses
-Start. A recovered view shows no tag. Static reserves follow view
-state; the DOM HUD remains the exact cash display. Salaries, taxes, fees and card
-payments fly to and from a small bank printed on Start's right-hand side, clear
-of the pawns' inner quarter, so system money has a visible home. Purchase,
-building and sale money flies between the player and that lot instead.
+While somebody else decides, everyone can follow them. For a forced sale (people
+and bots), a World Tour flight, a championship host or a card target (people only),
+a bar takes the place of the decision panel: who decides, why, what they still owe
+and the space they look at, with its sale price: the latest one still chosen when a
+seller selects several. On the board their sellable cities
+are outlined and a large pin in their colour stands on that space. The look is an
+ephemeral hint (`considering`), sent 90 ms after the selection settles; it is not a
+game event and never enters the Director. `PropertySold` then floats the amount over
+the lot, sinks its buildings and rings it in the seller's colour.
+
+Short news that needs no reading time (a person taking a bot's place, a championship
+starting, moving or ending) slides in as a banner above the board for 4.5 seconds
+without blocking the queue (`client/ui/MatchNews.tsx`).
+
+Each player's money sits just outside the track, at every table size: coins
+worth 1 000, bundles of ten 5 000 notes, silver bars worth 100 000 and gold bars
+worth 500 000. `cash-pile.ts` lists these pieces in one fixed order, pocket money
+first, and a pile shows as many of them as its player can pay for. A rich player
+therefore always keeps six coins, four bundles and three silver bars, no piece ever
+moves, and a pile never shows more than the exact cash, except one coin for the last
+few hundred; it is full at about 5.4 M. Seen from the default camera, coins lie in front of the silver and the taller
+gold stands behind it. The DOM HUD remains the exact cash display and its coin icon
+carries the coins' star. Notes, their straps in the owner's colour, coins and bars
+are four instanced meshes; both metals tint the same bar.
+
+Salary, rent, transfers, purchases, building, buyouts and sales fly a few bundles
+along the actual payer/recipient path within `DECISION_TIMING.moneyAnimation`. The
+same flight changes the piles: spent pieces leave, the last ones first, as the money
+sets off, and earned ones drop into place as it lands. The Director draws both;
+outside a flight the piles follow view state. Cancelled timelines cannot hide a
+later effect. Salaries, taxes, fees and card payments fly to and from a small bank
+printed on Start's right-hand side, clear of the pawns' inner quarter, so system
+money has a visible home. Purchase, building and sale money flies between the player
+and that lot instead.
+At the same time each payer and receiver gets the amount on a tag at their medallion,
+and their cash counts to its new value (`ui/useMoneyMoves.ts`); a salary counts when the
+pawn crosses Start. A recovered view shows no tag.
 
 ## Dice: deterministic result, physical feel
 
@@ -358,10 +510,16 @@ Rules that keep it quiet:
 
 - One main sound at a time. The next one takes over after the current one has been
   heard for 600 ms; only the latest one waits. Nothing interrupts the final crowd.
+- The traveller hears their own plane to its end (1.8 s): the salary of a flight past
+  Start waits for it. Any sound that would come more than 1.2 s after its moment is
+  dropped instead, as that salary is with reduced motion.
+- A sound whose file is not there yet is skipped, except one's own plane, which may
+  still start within 1.2 s.
 - The same action within 1.5 s makes no second sound.
 - Knocks are about 13 dB below the dice and stop under any main sound.
 - Other players' actions play at 60% of the volume of one's own.
-- Nothing plays while the view catches up, and recovery cancels what was pending.
+- Nothing plays while the view catches up, except the plane of a flight paid for on
+  this screen, and recovery cancels what was pending.
 - Muting or hiding the tab stops the current sound and everything planned after it.
 
 Music: one piece in the lobby, a shuffled playlist of five in a match, 3 s
@@ -396,8 +554,8 @@ that allow commercial use and redistribution.
   match the same panel is under Pause > Settings > Video. Potato PC
   uses DPR 0.75, no live shadows or ambient motion, and omits the central town,
   cash reserves, beach parasols and corner models. It retains corner labels,
-  property buildings, flags, shields, kept cards, dice and pawns. While the
-  reduced-motion answer is System, Potato PC also reduces motion, so game events
+  property buildings, flags, shields, kept cards, dice and pawns.
+  While the reduced-motion answer is System, Potato PC also reduces motion, so game events
   jump to their result; choosing Off in Accessibility plays them in full. No
   graphics tier ever changes the saved motion answer. Switching tiers keeps the
   Canvas and WebGL context.

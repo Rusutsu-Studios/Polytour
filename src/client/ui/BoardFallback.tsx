@@ -46,14 +46,14 @@ export default function BoardFallback({
   state: PublicState | null;
   onSelect: (tile: number) => void;
   saleTargets?: readonly number[];
-  saleSelected?: number | null;
+  saleSelected?: readonly number[];
   saleBlocked?: boolean;
   targets?: readonly number[] | null;
   picked?: number | null;
   config?: GameConfig;
 }) {
   const choices = targets ?? saleTargets;
-  const chosen = targets != null ? picked : saleSelected;
+  const chosen = targets != null ? [picked] : saleSelected;
   const boardConfig = state?.config ?? config;
   return (
     <section
@@ -88,7 +88,9 @@ export default function BoardFallback({
             data-sale={saleTargets?.includes(tile.index) || undefined}
             data-pick={targets?.includes(tile.index) || undefined}
             aria-pressed={
-              choices?.includes(tile.index) ? chosen === tile.index : undefined
+              choices?.includes(tile.index)
+                ? Boolean(chosen?.includes(tile.index))
+                : undefined
             }
             aria-label={
               state && saleTargets?.includes(tile.index)

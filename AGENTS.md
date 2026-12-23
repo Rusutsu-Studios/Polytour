@@ -6,18 +6,18 @@ reads it directly, and Claude Code reads it through the `@AGENTS.md` import in
 CI fails if the import is missing.
 
 Polytour is a web-first, real-time multiplayer property-trading board game in the
-spirit of Business Tour / Modoo Marble (2–4 player rooms, configurable 20/60/120-minute
+spirit of Business Tour / Modoo Marble (2–8 player rooms, configurable 20/60/120-minute
 limits or unlimited duration). The current target is desktop browsers with mouse and keyboard; mobile
 support is optional. It runs entirely on Cloudflare: a Worker serves the SPA and API, and
 one Durable Object per match runs the authoritative game. The visual bar is high:
 a stylized 3D board with juicy, choreographed animations.
 
-> **Status: first playable prototype.** Shared rules, 2–4 player private rooms
+> **Status: first playable prototype.** Shared rules, 2–8 player private rooms
 > with a transferable leader, a waiting room and players sharing one screen,
 > server bots, persistence/reconnection, a Three.js board, and immediate server
 > Web Crypto dice exist. Drand remains for saved-room compatibility only in the UI.
 > The default is 2 M cash, 400 k salary, 3 festivals, line/triple wins (four-beach win optional, off) and
-> 120 minutes. New rooms (rules version 14) use the reference economy: its rent
+> 120 minutes. New rooms (rules version 15) use the reference economy: its rent
 > grid laid side by side on the board, additive rent modifiers up to ×10, a paid
 > championship, a retained island Escape card, a reworked 36-card Chance deck (half bad
 > cards), Hotels that cannot be bought out and no Landmark. Festivals are
@@ -37,6 +37,15 @@ a stylized 3D board with juicy, choreographed animations.
 > From version 14 a forced sale stays open once the debt is settled, so the seller
 > may keep selling and ends the phase by declining; rooms through version 13
 > close it at zero.
+> From version 15 a pawn that stops on Start, by dice or by card, rolls once more,
+> and a Power Cut lasts one lap; rooms through version 14 give no roll there and
+> keep three laps. A room option turns Hotels off, so cities stop at three houses;
+> rooms saved without it keep Hotels.
+> From version 15 a room has eight places; rooms through version 14 keep the four
+> they were created with. Clockwise order follows `TABLE_ORDER` in
+> [src/shared/board/seats.ts](src/shared/board/seats.ts), and pawns are cosmetic.
+> A new lobby holds only its creator: bots are added one by one. During a match the
+> leader can give a bot's place, or the place of a player who is gone, to someone else.
 > Two houses
 > before a first completed lap, three after; the Hotel follows on a later
 > visit to a three-house city. Direct
@@ -93,6 +102,7 @@ src/
 public/assets # Compressed glTF, KTX2 textures, audio, fonts
 tools/sim/    # Headless bot-vs-bot simulator for balancing
 tools/audio/  # Builds public/assets/audio: same loudness, Opus, credits
+tools/hotels/ # Draws city Hotels into a PNG in .local/hotels, with their figures
 tools/ci/     # CI checks: bundle budgets, wrangler.jsonc guard (run with Node, no build step)
 e2e/          # Playwright tests against the production build
 test/         # Worker/DO integration tests (workerd)
@@ -121,8 +131,9 @@ pnpm test:version  # focused changelog/release-tooling tests
 pnpm check:fragments # normal PRs: validate changelog.d/; --base <git-ref> checks committed PR notes
 pnpm release:prepare # release only: fold changelog.d/ fragments into CHANGELOG.md and bump the version
 pnpm version:bump patch # release only: low-level manual bump; normally use release:prepare
-pnpm sim -- --games 1000 # deterministic bot simulations (--players 2|3|4, default 4;
-                    # --rules reference|prototype, default reference; --rounds N, default 20)
+pnpm sim -- --games 1000 # deterministic bot simulations (--players 2 to 8, default 4;
+                    # --rules reference|prototype, default reference; --rounds N, default 20;
+                    # --no-hotels plays rooms without Hotels)
 pnpm check:drand    # live future-round verification; local proof evidence
 pnpm verify:dice path/to/proof.json # independent beacon/dice verification
 ```
@@ -174,8 +185,10 @@ verification commands exist; local browser/proof evidence stays gitignored.
   Cloudflare location), then the existing Matchmaker named `room-admission`:
   burst 60, refill 1/second, at most 1,000 admissions per UTC day in one persisted
   record. Never derive allocation keys from IPs, cookies or request headers.
-  These gates cover creation attempts only; joins, reconnects and moves keep their
-  existing path. Rejections return 429 with `Retry-After` and `no-store`; gate
+  These gates cover creation attempts only. Joining and looking up a room use
+  `ROOM_ENTRY_RATE_LIMIT` (per valid room code) and `ROOM_SEARCH_RATE_LIMIT` (one
+  fixed key per location); reconnects, departures and moves have no edge limit.
+  Rejections return 429 with `Retry-After` and `no-store`; creation gate
   failures return 503. Health routes answer in the Worker without a DO lookup.
   Shared budgets constrain allocation but can be exhausted by abusive callers;
   they do not guarantee DDoS resistance or fair admission among players.
@@ -240,8 +253,8 @@ every branch, PR head, commit message, PR body, and review or issue comment.
 
 ## Client & animation rules
 
-- The board owns the desktop viewport. Four compact player HUDs frame it at the
-  corners; the current choice sits near the lower center. Keep history, fairness
+- The board owns the desktop viewport. Compact player HUDs frame it at the
+  corners, two per corner from five players on; the current choice sits near the lower center. Keep history, fairness
   proofs and help behind secondary controls, and show city details on inspection.
 - Validate 1280×720, 1440×900 and 1920×1080 desktop layouts. The e2e layout
   checks also cover 2560×1440 and 3840×2160 (`e2e/desktop-sizes.ts`). Mobile is

@@ -9,7 +9,6 @@ import DiceExplanation from "./DiceExplanation.js";
 import Icon from "./Icon.js";
 import LuckCardHelp from "./LuckCardHelp.js";
 import SpaceArt from "./SpaceArt.js";
-import Trophy from "./Trophy.js";
 import "./Help.css";
 
 export default function Help({
@@ -41,8 +40,8 @@ export default function Help({
           <h2 id="help-heading">{t("Comment jouer", "How to play")}</h2>
           <p>
             {t(
-              "Une partie de 2 à 4 joueurs, avec des amis ou des bots.",
-              "Two to four players, with friends or bots.",
+              "Une partie de 2 à 8 joueurs, avec des amis ou des bots.",
+              "Two to eight players, with friends or bots.",
             )}
           </p>
         </div>
@@ -81,6 +80,11 @@ export default function Help({
                   "Deux dés vous déplacent. Un double vous offre un nouveau lancer si cette option est activée\u00a0; trois doubles vous envoient sur l’île.",
                   "Move using two dice. Doubles grant another roll when that rule is enabled; three doubles send you to the island.",
                 )}
+                {config.startExtraRoll === true &&
+                  t(
+                    " S’arrêter sur le départ vous fait aussi rejouer.",
+                    " Landing on Start also lets you roll again.",
+                  )}
               </span>
             </li>
             <li>
@@ -88,9 +92,14 @@ export default function Help({
               <b>{t("Achetez et construisez", "Buy and build")}</b>
               <span>
                 {t(
-                  "Choisissez un terrain ou un bâtiment. Vos visiteurs paient le loyer\u00a0; les monopoles, les festivals et le championnat l’augmentent.",
-                  "Choose land or a building. Other players pay rent when they land there; complete countries, festivals and the championship increase the rent.",
+                  "Choisissez un terrain ou un bâtiment. Vos visiteurs paient le loyer\u00a0; les monopoles (toutes les villes d’un pays), les festivals et le championnat l’augmentent.",
+                  "Choose land or a building. Other players pay rent when they land there; monopolies (every city of a country), festivals and the championship increase the rent.",
                 )}
+                {config.hotelsAllowed === false &&
+                  t(
+                    " Cette salle se joue sans hôtels : trois maisons au plus par ville.",
+                    " This room plays without Hotels: three houses at most per city.",
+                  )}
               </span>
             </li>
             <li>
@@ -104,12 +113,12 @@ export default function Help({
               </span>
             </li>
             <li>
-              <Trophy />
+              <SpaceArt kind="championship" />
               <b>{t("Visez la victoire", "Winning the game")}</b>
               <span>
                 {t(
                   "Dernier joueur debout, trois monopoles, une ligne complète ou les quatre plages\u00a0: plusieurs routes mènent à la victoire selon les réglages. À la fin du temps, la fortune totale départage les joueurs.",
-                  "Win by being the last player standing, owning three complete countries, a whole side or all four beaches, depending on the room settings. When time runs out, highest net worth wins.",
+                  "Win by being the last player standing, holding three monopolies, owning a whole side or all four beaches, depending on the room settings. When time runs out, highest net worth wins.",
                 )}
               </span>
             </li>

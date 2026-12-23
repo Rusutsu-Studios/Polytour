@@ -6,7 +6,7 @@ import type {
 } from "../../shared/engine/index.js";
 import { getProperty } from "../../shared/engine/index.js";
 import { ofName, translate as t } from "../i18n.js";
-import { levelName, money, PLAYER_COLORS, tileName } from "./board-display.js";
+import { levelName, money, PLAYER_TEXTS, tileName } from "./board-display.js";
 import { cardName } from "./chance-display.js";
 import Icon, { type IconName } from "./Icon.js";
 
@@ -19,7 +19,7 @@ export function eventText(
     <strong
       className="journal-player"
       data-seat={seat}
-      style={{ color: PLAYER_COLORS[seat] }}
+      style={{ color: PLAYER_TEXTS[seat] }}
     >
       {state.players.find((player) => player.seat === seat)?.name ??
         t("Un joueur", "A player")}
@@ -50,6 +50,20 @@ export function eventText(
           )}
         </>,
       );
+    case "DecisionOpened":
+      // Doubles and the Roll Again card already have their own line.
+      return event.pending.kind === "roll" && event.pending.again === "start"
+        ? entry(
+            "dice",
+            <>
+              {name(event.pending.seat)}{" "}
+              {t(
+                "s’arrête sur le départ et rejoue",
+                "lands on Start and rolls again",
+              )}
+            </>,
+          )
+        : null;
     case "PropertyBought":
       return entry(
         "buy",
@@ -214,6 +228,22 @@ export function eventText(
           {name(event.seat)} {t("fait faillite", "goes bankrupt")}
         </>,
       );
+    case "PlayerControlChanged":
+      return event.control === "human"
+        ? entry(
+            "people",
+            <>
+              {name(event.seat)}{" "}
+              {t("prend une place en cours de partie", "takes a seat mid-game")}
+            </>,
+          )
+        : entry(
+            "bot",
+            <>
+              {name(event.seat)}{" "}
+              {t("est maintenant un bot", "is now played by a bot")}
+            </>,
+          );
     case "SentToIsland":
       return entry(
         "pin",

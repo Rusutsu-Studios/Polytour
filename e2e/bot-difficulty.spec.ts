@@ -5,6 +5,7 @@ import type {
   ServerMessage,
 } from "../src/shared/protocol/index.js";
 import { chooseLanguage } from "./language.js";
+import { addBots } from "./lobby.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -166,6 +167,7 @@ for (const locale of ["fr", "en"] as const) {
     await page.getByLabel(words.name).fill(`Difficulty ${locale}`);
     await page.getByRole("button", { name: words.play, exact: true }).click();
     await expect.poll(() => room.lobby()?.config.botDifficulty).toBe("easy");
+    await addBots(page, 3);
     await expect(page.locator(".lobby-seat.bot .seat-status")).toHaveText([
       `Bot · ${words.easy}`,
       `Bot · ${words.easy}`,
@@ -273,7 +275,9 @@ for (const locale of ["fr", "en"] as const) {
       page.getByRole("button", { name: words.start }).click(),
     );
     await expect.poll(() => room.state()?.config.botDifficulty).toBe("hard");
-    await expect(page.locator(".player-name-row > span")).toContainText([
+    await expect(
+      page.locator(".player-name-row > :is(span, button)"),
+    ).toContainText([
       locale === "fr" ? "Vous" : "You",
       `Bot · ${words.medium}`,
       `Bot · ${words.hard}`,
@@ -290,6 +294,10 @@ for (const locale of ["fr", "en"] as const) {
     await expect(
       page.locator(".player-roster .seat-bot-difficulty"),
     ).toHaveCount(0);
+    // The opening wheel owns the keyboard until it closes by itself.
+    await expect(page.locator(".start-order-dialog[open]")).toHaveCount(0, {
+      timeout: 10_000,
+    });
     // Escape minimizes any purchase offered while the board catches up.
     await page.keyboard.press("Escape");
     const rulesTrigger = page.getByRole("button", {
@@ -311,14 +319,24 @@ for (const locale of ["fr", "en"] as const) {
     ]) {
       await page.setViewportSize(viewport);
       await frozen.scrollIntoViewIfNeeded();
-      for (const card of await page.locator(".player-card").all())
-        await expectContained(card, viewport.width, viewport.height);
+      // The property count and the turn label sit on the card's edge on purpose:
+      // the name row and cash must fit inside, those two only on the screen.
+      const bodies = page.locator(".player-card-body");
+      await expect(bodies).toHaveCount(4);
+      for (const body of await bodies.all())
+        await expectContained(body, viewport.width, viewport.height);
+      for (const edge of await page
+        .locator(".player-card, .player-lots, .player-turn")
+        .all())
+        await expect(edge).toBeInViewport({ ratio: 0.99 });
       await page.screenshot({
         path: `.local/verification/bot-difficulty-match-${locale}-${viewport.width}.png`,
       });
     }
     await page.reload();
-    await expect(page.locator(".player-name-row > span")).toContainText([
+    await expect(
+      page.locator(".player-name-row > :is(span, button)"),
+    ).toContainText([
       locale === "fr" ? "Vous" : "You",
       `Bot · ${words.medium}`,
       `Bot · ${words.hard}`,
@@ -337,7 +355,7 @@ test("a guest can read each bot level but cannot cycle it", async ({
   await chooseLanguage(page, "en");
   await page.getByLabel("Player name").fill("Difficulty leader");
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  await expect(page.locator(".seat-bot-difficulty")).toHaveCount(3);
+  await addBots(page, 2);
   const roomCode = hostRoom.lobby()?.roomCode;
   if (!roomCode) throw new Error("Expected the created room code");
   const context = await browser.newContext({

@@ -110,8 +110,15 @@
   font-size: 32px;
   line-height: 1;
 }
-span.match-clock {
+/* The infinity sign is small in its own font. */
+.match-clock[role="img"] {
   font-size: 46px;
+}
+.match-clock[data-long] {
+  font-size: 26px;
+}
+.match-clock[data-paused] {
+  background: var(--surface-soft);
 }
 .match-clock[data-last-minutes] {
   background: var(--yellow);

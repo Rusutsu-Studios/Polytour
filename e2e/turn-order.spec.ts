@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { DECISION_TIMING } from "../src/shared/board/index.js";
 import { applyEvent, type PublicState } from "../src/shared/engine/index.js";
 import type {
   RoomCredentials,
@@ -113,6 +114,8 @@ for (const size of SIZES) {
           '.board-stage :is(.canvas-layer[data-scene-ready="true"], .flat-board)',
         ),
       ).toHaveCount(1);
+      // The wheel closes by itself: nothing on it can leave a player waiting.
+      await expect(dialog.getByRole("button")).toHaveCount(0);
       const state = observed.created();
       if (!state) throw new Error("Expected authoritative GameCreated");
       const seats = state.players.map((player) => player.seat);
@@ -139,8 +142,7 @@ for (const size of SIZES) {
           .locator(".start-order-player .start-order-number")
           .all())
           await expect(badge).toHaveText("");
-        // Selection lasts a second longer; badges stay blank while it spins.
-        await page.clock.runFor(3000);
+        await page.clock.runFor(DECISION_TIMING.startSpinAnimation - 600);
         await expect(dialog).toHaveAttribute("data-revealed", "false");
         await page.screenshot({
           path: `.local/verification/start-order-${size.width}-fr-spinning.png`,
@@ -181,22 +183,22 @@ for (const size of SIZES) {
       await page.screenshot({
         path: `.local/verification/start-order-${size.width}-${english ? "en-reduced" : "fr"}.png`,
       });
-      if (size.players === 4 && !reducedMotion) {
-        // Hold the revealed result, then finish within the seven seconds the
-        // server reserved: waiting for the board never adds to them.
-        await page.clock.runFor(6800 - ((await now()) - startedAt));
-        await expect(dialog).toBeVisible();
-        await expect(dialog).toHaveAttribute("data-revealed", "true");
-        await expect(dialog.locator(".start-order-sequence")).toBeVisible();
-        await expect(dialog.locator(".start-order-result")).toContainText(
-          NAMES[state.activeSeat],
-        );
-        await expect(page.locator(".roll-button")).not.toBeVisible();
-        await page.clock.runFor(7050 - ((await now()) - startedAt));
-      } else {
-        // Native keyboard dismissal finishes the Director moment and returns focus.
-        await page.keyboard.press("Escape");
-      }
+      // Escape does not skip it either. Chrome lets a page refuse only the first
+      // press in a row, so press twice.
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      // Waiting for the board never adds to the time the server reserved.
+      await page.clock.runFor(
+        DECISION_TIMING.startAnimation - 250 - ((await now()) - startedAt),
+      );
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toHaveAttribute("data-revealed", "true");
+      await expect(dialog.locator(".start-order-sequence")).toBeVisible();
+      await expect(dialog.locator(".start-order-result")).toContainText(
+        NAMES[state.activeSeat],
+      );
+      await expect(page.locator(".roll-button")).not.toBeVisible();
+      await page.clock.runFor(400);
       await expect(dialog).toHaveCount(0);
       const roll = page.getByRole("button", {
         name: english ? "Roll the dice" : "Lancer les dés",
@@ -258,6 +260,20 @@ test("friends see the same starter, then keep the board order after a real roll 
         sessionStorage.setItem("polytour-room-v1", JSON.stringify(credentials));
         localStorage.setItem("polytour.locale", "fr");
         localStorage.setItem("polytour.lowGraphics", "true");
+        // Two boards starting at once can outlast the wheel on a slow machine:
+        // the page itself notes whom its wheel named.
+        new MutationObserver(() => {
+          const wheel = document.querySelector(".start-order-dialog[open]");
+          if (wheel)
+            document.documentElement.setAttribute(
+              "data-wheel-named",
+              wheel.getAttribute("data-starter") ?? "",
+            );
+        }).observe(document, {
+          attributeFilter: ["open"],
+          childList: true,
+          subtree: true,
+        });
       }, session);
       await participant.goto("/");
       await expect(participant.locator(".lobby-seat.filled.human")).toHaveCount(
@@ -267,14 +283,15 @@ test("friends see the same starter, then keep the board order after a real roll 
     await page
       .getByRole("button", { name: "Démarrer la partie", exact: true })
       .click();
-    await expect(page.locator(".start-order-dialog[open]")).toBeVisible();
-    await expect(guest.locator(".start-order-dialog[open]")).toBeVisible();
+    await expect.poll(() => hostState.created()).toBeTruthy();
     const first = hostState.created();
     if (!first) throw new Error("Expected live starting state");
-    await expect(guest.locator(".start-order-dialog[open]")).toHaveAttribute(
-      "data-starter",
-      String(first.activeSeat),
-    );
+    for (const participant of [page, guest])
+      await expect(participant.locator("html")).toHaveAttribute(
+        "data-wheel-named",
+        String(first.activeSeat),
+        { timeout: 15_000 },
+      );
     expect(guestState.created()?.startingTurnOrder).toEqual(
       first.startingTurnOrder,
     );
@@ -303,6 +320,7 @@ test("friends see the same starter, then keep the board order after a real roll 
     await guest.reload();
     await expect(guest.locator(".player-card")).toHaveCount(2);
     await expect(guest.locator(".start-order-dialog[open]")).toHaveCount(0);
+    await expect(guest.locator("html")).not.toHaveAttribute("data-wheel-named");
     expect(guestState.current()?.startingTurnOrder).toEqual(
       first.startingTurnOrder,
     );

@@ -1,7 +1,9 @@
+import type { CSSProperties } from "react";
 import {
   ECONOMY,
   getBoard,
   getTileLandPrice,
+  type PawnId,
 } from "../../shared/board/index.js";
 import {
   boardRule,
@@ -12,12 +14,69 @@ import {
 } from "../../shared/engine/index.js";
 import { getLocale, translate } from "../i18n.js";
 
+/**
+ * One colour per place: red, blue, yellow and green for the first four, then
+ * mint, black, orange and pink. They differ in lightness as well as in hue, also
+ * for people who confuse red with green, so half of them carry dark text.
+ */
 export const PLAYER_COLORS = [
-  "#be3d24",
-  "#236cce",
-  "#8151b5",
-  "#26764c",
+  "#d4141c",
+  "#2a5de8",
+  "#ffd91a",
+  "#137c46",
+  "#70e6cf",
+  "#21252d",
+  "#f7861f",
+  "#f67ac8",
 ] as const;
+const LIGHT_INK = "#fffaf0";
+const DARK_INK = "#173b45";
+/** Text and marks printed on a player's colour. */
+export const PLAYER_INKS = [
+  LIGHT_INK,
+  LIGHT_INK,
+  DARK_INK,
+  LIGHT_INK,
+  DARK_INK,
+  LIGHT_INK,
+  DARK_INK,
+  DARK_INK,
+] as const;
+/** The same colours as text on ivory: the light ones are too pale to read. */
+export const PLAYER_TEXTS = [
+  "#c4121a",
+  "#2454d6",
+  "#7d5f00",
+  "#117040",
+  "#0a7265",
+  "#21252d",
+  "#ab4700",
+  "#b3267c",
+] as const;
+/** A player's colours for the styles of an element and everything inside it. */
+export const playerStyle = (seat: Seat) =>
+  ({
+    "--player-color": PLAYER_COLORS[seat],
+    "--player-ink": PLAYER_INKS[seat],
+    "--player-text": PLAYER_TEXTS[seat],
+  }) as CSSProperties;
+const PAWN_NAMES: Readonly<Record<PawnId, readonly [string, string]>> = {
+  cap: ["Casquette", "Cap"],
+  beanie: ["Bonnet", "Beanie"],
+  wizard: ["Magicien", "Wizard"],
+  "top-hat": ["Haut-de-forme", "Top hat"],
+  dog: ["Chien", "Dog"],
+  car: ["Voiture", "Car"],
+  cat: ["Chat", "Cat"],
+  rocket: ["Fusée", "Rocket"],
+  duck: ["Canard", "Duck"],
+  robot: ["Robot", "Robot"],
+  boat: ["Bateau", "Boat"],
+  dino: ["Dinosaure", "Dinosaur"],
+};
+export function pawnName(pawn: PawnId) {
+  return translate(...PAWN_NAMES[pawn]);
+}
 // Six vivid hues spread around the wheel and two muted concrete tones, so
 // groups stay apart even as the light tints printed on the board. Look-alike
 // pairs (orange and yellow, blue and teal) sit on different sides, yellow

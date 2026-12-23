@@ -10,7 +10,8 @@ preview, room lobby and match, and synchronizes across open tabs.
 Potato PC uses DPR 0.75 and Low's disabled shadows and ambient animation. It
 removes the central town, cash reserves, beach parasols and the three corner
 models. Corner names, property levels and ownership, festival and championship
-markers, shields, kept cards, dice, pawns and legal board selection remain.
+markers, shields, kept cards, dice, pawns and legal board
+selection remain.
 Switching preserves the Canvas, WebGL context, zoom and camera framing. While
 the reduced-motion answer is System, Potato PC also reduces motion. An explicit
 On or Off wins, and no graphics tier changes the saved answer. Game rules and
@@ -157,6 +158,44 @@ drew bursts of four frames in turn, each followed by a pixel readback. Fresh pag
 measured one after the other varied by more than this difference, so they cannot
 settle it. With the D3D11 GPU of the same desktop PC both versions took about 2-3 ms,
 too short to rank them. No older or integrated GPU was measured.
+
+## See-through pawns - 23 December 2026
+
+A waiting pawn takes four draws instead of one: its solid base, the depth of its
+figure, its pale rim and its colours. Potato PC leaves the rim out. Only the base
+casts a shadow, so on High each waiting pawn adds three draw calls to the two of a
+solid one: nine with four players, 21 with eight. The rim's shape is a copy of the
+figure with shared corners, made once per pawn. The inner road and its 1024 x 1024
+texture are gone. These are counts, not measured frame times: no comparison was
+timed for this change.
+
+## Drawn look - 23 December 2026
+
+Toys are shaded in three flat steps (`meshToonMaterial`), under one ambient light and
+one sun instead of three lights. An ink line around the pawn in turn, the buildings on
+the lots and the corner models adds one draw per kind of model, one for all the city
+Hotels and none for shadows. Same boards at 1440 x 900, DPR 1, compared with `e6ea9c2`,
+shadow pass included:
+
+| | Before | After |
+| --- | ---: | ---: |
+| High, four players, every building level | 170 calls, 94,230 triangles | 180 calls, 104,838 triangles |
+| High, eight players, a Hotel in every city | 159 calls, 126,314 triangles | 167 calls, 143,163 triangles |
+| Low, four players, every building level | 120 calls, 58,758 triangles | 130 calls, 69,366 triangles |
+| Potato PC, four players, every building level | 69 calls, 23,702 triangles | 69 calls, 23,702 triangles |
+
+Potato PC leaves the lines out. On High, three runs of each version in turn, each on a
+fresh page with 40 frames read back, gave a median SwiftShader frame of 83.6-97.1 ms
+before and 79.9-90.0 ms after with four players, and 80.7-97.4 ms before and
+83.9-92.7 ms after with eight. One version varies by more than the two differ, so this
+shows no large cost and ranks neither.
+
+A pawn's line takes 1 to 10 ms to build on the test PC, so each pawn keeps the shapes
+of both its looks. With eight players on High, a production build and the processor
+slowed four times, the longest frame while the turn passes had a median of 71-76 ms
+in three runs of 12 turns, against 115-131 ms when every turn built the two pawns
+again. This ran on the physical GPU of one PC. In SwiftShader, drawing takes most of
+the frame and the two overlap: 99-122 ms against 110-117 ms.
 
 ## Further work worth considering
 

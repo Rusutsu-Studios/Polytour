@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { clickBoardSpace } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { chooseLanguage } from "./language.js";
+import { addBots } from "./lobby.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -244,7 +245,7 @@ test("English local match switches language without rejoining or changing game s
   await chooseLanguage(page, "en");
   await page.getByLabel("Player name").fill("English player");
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  await expect(page.locator(".lobby-seats")).toContainText("Atlas");
+  await addBots(page, 3);
   await page.getByRole("button", { name: "Start game" }).click();
   await expect(page.locator(".player-card")).toHaveCount(4);
   // Bots before this seat play their turns at a readable pace first.

@@ -1,6 +1,5 @@
 import { type BoardRule, getBoard } from "../../shared/board/index.js";
 import {
-  LAWN_HALF,
   sideFrame,
   tileCenter,
   tileRotation,
@@ -8,7 +7,9 @@ import {
   type Vec2,
 } from "./board-layout.js";
 
-// The town that fills the middle of the board, in world units.
+// The town that fills the middle of the board. Everything here is measured in
+// the town's own units: the scene and the lawn's print draw it TOWN_SCALE times
+// larger, with a strip of plain grass around it.
 //
 // A paved plaza stays free for the dice. A roundabout circles it and four
 // avenues run from it to the corners, each ending in a turning circle. Facing
@@ -16,9 +17,17 @@ import {
 // resort of that side, in play order. A plot shows what its owner has built,
 // so the middle of the board grows with the game.
 //
-// Readability comes first: nothing in the town may hide the board road, a lot
-// or the dice. Anything standing at a point may be at most `visibilityCap`
-// tall there; the layout tests check every envelope below against the camera.
+// Readability comes first: nothing in the town may hide a lot, a pawn or the
+// dice. Anything standing at a point may be at most `visibilityCap` tall there;
+// the layout tests check every envelope below against the camera.
+
+/** Half the side of the square the town is laid out in. */
+export const TOWN_HALF = 2.88;
+/**
+ * Its size on the board. Larger, and its tallest building would rise above the
+ * top face of the dice.
+ */
+export const TOWN_SCALE = 1.1;
 
 export const PLAZA_RADIUS = 1.34;
 /** Center line of the one-way roundabout around the plaza. */
@@ -34,17 +43,17 @@ export const TURNING_CIRCLE_PAVED = 0.25;
 
 export const PLOT_WIDTH = 0.36;
 export const PLOT_DEPTH = 0.4;
-/** Distance from the lawn edge to the middle of each street of plots. */
+/** Distance from the town's edge to the middle of each street of plots. */
 export const PLOT_INSET = 0.94;
 /** The tallest building of the town: a landmark with its spire. */
 export const TOWN_MAX_HEIGHT = 0.68;
-/** Clearance kept between a shadowed strip of ground and the board road. */
-const ROAD_CLEARANCE = 0.03;
+/** Clearance kept between a shadowed strip of ground and the town's edge. */
+const EDGE_CLEARANCE = 0.03;
 
-/** Ground point `inset` in from a side's lawn edge, `along` its play axis. */
+/** Ground point `inset` in from the town's edge on a side, `along` its play axis. */
 export function lawnPoint(side: number, along: number, inset: number): Vec2 {
   const frame = sideFrame(side);
-  const out = LAWN_HALF - inset;
+  const out = TOWN_HALF - inset;
   return [
     frame.along[0] * along - frame.inward[0] * out,
     frame.along[1] * along - frame.inward[1] * out,
@@ -116,13 +125,13 @@ export function townPlot(tile: number, rule: BoardRule = "country") {
 }
 
 /**
- * How tall something may stand on a square footprint without hiding the
- * board road behind it. Seen from the camera, a height h hides √2·h of
- * ground behind it, so h may not exceed the distance to the lawn edge
- * measured along both back axes.
+ * How tall something may stand on a square footprint without hiding anything
+ * beyond the town. Seen from the camera, a height h hides √2·h of ground behind
+ * it, so h may not exceed the distance to the town's edge measured along both
+ * back axes.
  */
 export function visibilityCap(x: number, z: number, radius: number) {
-  return Math.min(x, z) - radius + LAWN_HALF - ROAD_CLEARANCE;
+  return Math.min(x, z) - radius + TOWN_HALF - EDGE_CLEARANCE;
 }
 
 export type TownFeature = {
@@ -166,6 +175,15 @@ export const FOUNTAINS: readonly TownFeature[] = [0, 1, 2, 3].map((corner) => ({
   height: 0.2,
 }));
 
+/** Where the dice rest on the plaza, square to the board, and their width. */
+export const DICE_REST: readonly Vec2[] = [
+  [-0.56, 0.56],
+  [0.56, -0.56],
+];
+export const DIE_WIDTH = 0.75;
+/** Side of the scoreboard with the dice total, in board units. */
+export const TOTAL_SIZE = 0.7;
+
 /** A tree, sized to stay under the visibility cap where it grows. */
 export type TownTree = { readonly position: Vec2; readonly height: number };
 export const TREE_RADIUS = 0.11;
@@ -179,6 +197,16 @@ function tree(position: Vec2): TownTree {
   };
 }
 
+/** From the town's edge to the trees of the park strips, whose crowns stay low. */
+const STRIP_INSET = 0.4;
+/** Their places along each side: loose groups, away from the ends' attractions. */
+const STRIP_TREES: readonly (readonly number[])[] = [
+  [-0.98, 0.28],
+  [-0.92, -0.48, 0.48, 0.92],
+  [-0.92, -0.48, 0.48, 0.92],
+  [-0.9, -0.62, 0.52],
+];
+
 export const TOWN_TREES: readonly TownTree[] = [
   // Avenue rows: one pair before the plots, one pair beyond them.
   ...[0, 1, 2, 3].flatMap((corner) =>
@@ -186,12 +214,10 @@ export const TOWN_TREES: readonly TownTree[] = [
       [-1, 1].map((left) => tree(avenuePoint(corner, distance, left * 0.32))),
     ),
   ),
-  // Park strips behind the two far streets. On the near sides the same strip
-  // lies in front of the plots, so it stays clear and shows what is built.
-  ...[1, 2].flatMap((side) =>
-    [-0.92, -0.48, 0.48, 0.92].map((along) =>
-      tree(lawnPoint(side, along, 0.4)),
-    ),
+  // Park strips between the streets and the lots. On the near sides they lie in
+  // front of the plots: few trees grow there, too low to reach what is built.
+  ...STRIP_TREES.flatMap((row, side) =>
+    row.map((along) => tree(lawnPoint(side, along, STRIP_INSET))),
   ),
 ].filter(
   (candidate) =>
@@ -205,6 +231,53 @@ export const TOWN_TREES: readonly TownTree[] = [
         feature.radius + TREE_RADIUS + 0.02,
     ),
 );
+
+/** Low flowers over a leafy patch of the park strips. */
+export type FlowerBed = {
+  readonly position: Vec2;
+  /** Half extents of the patch: along its side, then across the strip. */
+  readonly size: Vec2;
+  readonly rotation: number;
+  readonly colors: readonly string[];
+};
+/** Top of the blossoms above the lawn. */
+export const FLOWER_HEIGHT = 0.07;
+
+const WHITE = "#fffaf0";
+const PINK = "#ff9db0";
+const YELLOW = "#ffd75e";
+const LILAC = "#c8adf2";
+
+export const FLOWER_BEDS: readonly FlowerBed[] = (
+  [
+    [0, 0.92, 0.36, 0.27, [PINK, WHITE]],
+    [0, -0.36, 0.34, 0.34, [YELLOW, WHITE]],
+    [1, 0.7, 0.19, 0.2, [YELLOW, WHITE]],
+    [1, -0.7, 0.19, 0.2, [PINK, WHITE]],
+    [2, 0.7, 0.19, 0.2, [LILAC, WHITE]],
+    [2, -0.7, 0.19, 0.2, [YELLOW, WHITE]],
+    [3, -0.12, 0.34, 0.34, [LILAC, WHITE]],
+    [3, 1, 0.36, 0.25, [PINK, YELLOW]],
+  ] as const
+).map(([side, along, inset, half, colors]) => ({
+  position: lawnPoint(side, along, inset),
+  size: [half, half * 0.48],
+  rotation: sideFrame(side).rotation,
+  colors,
+}));
+
+/** A bed's blossoms, spread evenly but never in rows, as the seeds of a sunflower. */
+export function blossoms({ position, size, rotation }: FlowerBed): Vec2[] {
+  const count = Math.round(size[0] * 48);
+  const [cos, sin] = [Math.cos(rotation), Math.sin(rotation)];
+  return Array.from({ length: count }, (_, index) => {
+    const reach = Math.sqrt((index + 0.5) / count) * 0.92;
+    const angle = index * 2.4 + position[0] * 3;
+    const x = Math.cos(angle) * reach * size[0];
+    const z = Math.sin(angle) * reach * size[1];
+    return [position[0] + x * cos + z * sin, position[1] - x * sin + z * cos];
+  });
+}
 
 /**
  * The cars' closed circuit, sampled every `spacing` units: in along an

@@ -156,19 +156,6 @@
   bottom: auto;
   border-width: var(--line-w) 0 0 var(--line-w);
 }
-.player-turn i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--nuit);
-  animation: turn-dot 1.1s ease-in-out infinite;
-}
-.player-turn i:nth-child(2) {
-  animation-delay: 0.14s;
-}
-.player-turn i:nth-child(3) {
-  animation-delay: 0.28s;
-}
 /* A band or the preview of a held card never slices the bubble, and a note
    beside a medallion replaces it. */
 body:has(.show-dialog[open]) .player-turn,
@@ -193,36 +180,20 @@ body:has(.show-dialog[open]) .player-turn,
     transform: translateX(-50%) translateY(8px) scale(0.5);
   }
 }
-@keyframes turn-dot {
-  0%,
-  60%,
-  100% {
-    transform: none;
-  }
-  30% {
-    transform: translateY(-4px);
-  }
-}
-
 .player-card-body {
   position: relative;
   min-width: 0;
-  display: grid;
-  grid-template-columns: auto auto auto 1fr;
-  justify-items: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   margin-left: -20px;
 }
 .player-card[data-corner$="right"] .player-card-body {
-  grid-template-columns: 1fr auto auto auto;
-  justify-items: end;
+  align-items: flex-end;
   margin: 0 -20px 0 0;
 }
-/* Its children place themselves on the ribbon and on the capsule's edge. */
-.player-name-row {
-  display: contents;
-}
-.player-name-row strong {
-  grid-area: 1 / 1 / auto / -1;
+.player-name {
+  position: relative;
   z-index: 1;
   /* Stops short of the scoreboard in the narrowest desktop window. */
   max-width: clamp(150px, 50 * var(--uvw) - 410px, 260px);
@@ -231,7 +202,7 @@ body:has(.show-dialog[open]) .player-turn,
   border: var(--outline);
   border-radius: 12px;
   background: var(--player-color);
-  color: #ffffff;
+  color: var(--player-ink);
   font-family: var(--font-display);
   font-weight: 400;
   font-size: 18px;
@@ -242,15 +213,14 @@ body:has(.show-dialog[open]) .player-turn,
   transform: rotate(-1.6deg);
 }
 /* Beside the tray, which stands between the two bottom players. */
-.player-card[data-corner^="bottom"] .player-name-row strong {
+.player-card[data-corner^="bottom"] .player-name {
   max-width: clamp(172px, 50 * var(--uvw) - 540px, 260px);
 }
-.player-card[data-corner$="right"] .player-name-row strong {
+.player-card[data-corner$="right"] .player-name {
   margin: 0 22px -5px 4px;
   transform: rotate(1.6deg);
 }
 .player-cash {
-  grid-area: 2 / 1 / auto / -1;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -332,57 +302,105 @@ body:has(.show-dialog[open]) .player-turn,
 }
 
 /* Tags hanging from the capsule. */
-.player-name-row > span[data-status] {
-  grid-area: 3 / 1;
+.player-tags {
+  position: relative;
   z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
   margin: -9px 0 0 36px;
+}
+.player-card[data-corner$="right"] .player-tags {
+  flex-direction: row-reverse;
+  margin: -9px 36px 0 0;
+}
+.player-tags > :is(span:not(.held-hand), button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 1px 9px 3px;
   border: var(--outline-s);
   border-radius: 9px;
   background: var(--surface);
+  color: var(--nuit);
   font-size: var(--text-s);
   font-weight: 800;
   line-height: 1.25;
   white-space: nowrap;
 }
-.player-card[data-corner$="right"] .player-name-row > span[data-status] {
-  grid-column: 4;
-  margin: -9px 36px 0 0;
+.player-tags > .player-lots {
+  --icon-tone: var(--yellow);
+  padding-inline: 5px 8px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 16px;
+  line-height: 1.1;
 }
-.player-name-row > span[data-status="own"] {
+.player-tags > span[data-status="own"] {
   background: var(--yellow);
 }
-.player-name-row > span[data-status="bot"] {
+.player-tags > :is(span[data-status="bot"], .bot-swap) {
   background: var(--surface-soft);
 }
-.player-name-row > span[data-status="bankrupt"] {
+.player-tags > :is(span[data-status="bankrupt"], span[data-status="absent"]) {
   background: var(--red-text);
   color: #ffffff;
 }
-.player-card .held-hand {
-  grid-area: 3 / 2;
-  z-index: 1;
-  margin: -11px 0 0 10px;
+.player-tags > .bot-swap {
+  cursor: pointer;
 }
-.player-card[data-corner$="right"] .held-hand {
-  grid-column: 3;
-  margin: -11px 10px 0 0;
+.player-tags > .absent-swap {
+  background: var(--yellow);
 }
-.player-held-cards {
-  grid-area: 3 / 3;
-  z-index: 1;
-  margin: -8px 0 0 5px;
-  padding: 1px 7px 3px;
-  border: var(--outline-s);
-  border-radius: 9px;
+.player-tags > .bot-swap:is(:hover, [aria-expanded="true"]) {
+  background: var(--yellow-high);
+}
+.player-tags > .player-held-cards {
+  padding-inline: 7px;
   background: var(--yellow);
   font-family: var(--font-display);
+  font-weight: 400;
   font-size: 15px;
-  line-height: 1.2;
 }
-.player-card[data-corner$="right"] .player-held-cards {
-  grid-column: 2;
-  margin: -8px 5px 0 0;
+/* Somebody away sleeps in a paler medallion until they are back. */
+.player-card[data-absent] .player-medallion {
+  filter: saturate(0.45);
+}
+
+/* Two players share a corner: smaller sets, one above the other. */
+.player-roster[data-crowded="true"] {
+  .player-card {
+    --medallion: 74px;
+    --hang: 98px;
+  }
+  .player-card[data-own] {
+    --medallion: 80px;
+  }
+  .player-name {
+    max-width: clamp(130px, 50 * var(--uvw) - 420px, 200px);
+    font-size: 16px;
+  }
+  .player-cash {
+    min-width: 160px;
+    height: 44px;
+    font-size: calc(23px * min(1, 9 / var(--glyphs, 9)));
+  }
+  /* Beside the money instead of between the two medallions. */
+  .player-turn,
+  .player-card[data-corner] .player-turn {
+    top: 50%;
+    bottom: auto;
+    left: calc(100% + 172px);
+    translate: 0 -50%;
+    transform: rotate(-3deg);
+  }
+  .player-card[data-corner$="right"] .player-turn {
+    right: calc(100% + 172px);
+    left: auto;
+  }
+  .player-turn::before {
+    display: none;
+  }
 }
 
 /* Out of the game: the colour is gone and the medallion lies dark. */
@@ -404,7 +422,7 @@ body:has(.show-dialog[open]) .player-turn,
 .player-card.bankrupt .coin-symbol {
   filter: grayscale(1);
 }
-.player-card.bankrupt .player-name-row strong {
+.player-card.bankrupt .player-name {
   background: #6d6690;
 }
 
@@ -426,7 +444,7 @@ body:has(.show-dialog[open]) .player-turn,
 }
 
 @media (max-width: 1360px) {
-  .player-name-row strong {
+  .player-name {
     font-size: 17px;
   }
 }
@@ -436,7 +454,7 @@ body:has(.show-dialog[open]) .player-turn,
     --medallion: 72px;
     --edge: 8px;
   }
-  .player-card[data-corner] .player-name-row strong {
+  .player-card[data-corner] .player-name {
     max-width: 150px;
     font-size: 16px;
   }
@@ -455,7 +473,7 @@ body:has(.show-dialog[open]) .player-turn,
   .player-card[data-corner^="top"] {
     top: 112px;
   }
-  .player-card[data-corner] .player-name-row strong {
+  .player-card[data-corner] .player-name {
     max-width: 112px;
     margin-inline: 14px 0;
     padding-inline: 7px;
@@ -470,7 +488,7 @@ body:has(.show-dialog[open]) .player-turn,
   .player-card[data-corner$="right"] .player-cash {
     padding: 0 24px 3px 8px;
   }
-  .player-name-row > span[data-status] {
+  .player-tags > :is(span[data-status], .player-lots) {
     display: none;
   }
   .player-turn {

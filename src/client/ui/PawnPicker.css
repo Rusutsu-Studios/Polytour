@@ -1,0 +1,106 @@
+.pawn-picker {
+  width: min(700px, calc(100 * var(--uvw) - 32px));
+  max-height: calc(100 * var(--uvh) - 32px);
+  padding: 0;
+  overflow: auto;
+  border: var(--outline);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
+  color: var(--nuit);
+  zoom: var(--ui-zoom);
+}
+.pawn-picker[open] {
+  animation: picker-in var(--medium) var(--ease-spring) both;
+}
+@keyframes picker-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+.pawn-picker-body {
+  padding: 20px 24px 32px;
+}
+.pawn-picker header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.pawn-picker h2 {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--title-l);
+  line-height: 1.1;
+  text-overflow: ellipsis;
+}
+.pawn-picker ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pawn-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 10px 6px 11px;
+  border: var(--line-w) solid transparent;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--player-color) 16%, #ffffff);
+  color: var(--nuit);
+  transition:
+    transform var(--fast) var(--ease-out),
+    background-color var(--fast) var(--ease-out);
+}
+.pawn-choice .player-avatar {
+  width: 92px;
+  height: 100px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.pawn-choice-name {
+  margin-top: 6px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1.1;
+}
+.pawn-choice:hover:not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--player-color) 32%, #ffffff);
+  transform: translateY(-3px);
+}
+.pawn-choice[aria-pressed="true"] {
+  border-color: var(--nuit);
+  background: var(--yellow);
+}
+.pawn-choice[aria-disabled="true"]:not([data-brief]) {
+  background: var(--surface-soft);
+  cursor: default;
+}
+.pawn-choice[aria-disabled="true"]:not([data-brief]) .player-avatar {
+  opacity: 0.4;
+}
+.pawn-choice-holder {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  translate: -50% 0;
+  max-width: calc(100% - 12px);
+  padding: 2px 9px 3px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--nuit);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -31,6 +31,20 @@ export {
 } from "./economy.js";
 export { FESTIVAL_TUNING } from "./festivals.js";
 export {
+  assignPawns,
+  DEFAULT_PAWNS,
+  PAWNS,
+  type PawnHolder,
+  type PawnId,
+} from "./pawns.js";
+export {
+  SEAT_PLACES,
+  SEATS,
+  type Seat,
+  type SeatPlace,
+  TABLE_ORDER,
+} from "./seats.js";
+export {
   BOT_TIMING,
   CHANCE_AMOUNTS,
   CHANCE_DECK_COPIES,

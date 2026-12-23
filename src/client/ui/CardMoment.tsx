@@ -19,11 +19,18 @@ import {
 } from "../director/director.js";
 import { translate, useLocale } from "../i18n.js";
 import { money } from "./board-display.js";
+import { preloadCardArt } from "./CardArt.js";
+import { preloadBuildings } from "./CityIllustration.js";
 import { cardReach, describeCardNews } from "./card-news.js";
 import { type CardDraw, describeCard } from "./chance-display.js";
 import DrawnCard from "./DrawnCard.js";
 import EventNote from "./EventNote.js";
-import PurchaseNotice, { PurchaseNote } from "./Notice.js";
+import PurchaseNotice, {
+  BankruptcyNotice,
+  DoublesNote,
+  DoublesNotice,
+  PurchaseNote,
+} from "./Notice.js";
 import Show, {
   ShowContinue,
   ShowDialog,
@@ -31,25 +38,54 @@ import Show, {
   ShowPlayer,
   ShowTitle,
 } from "./Show.js";
-import SpaceArt from "./SpaceArt.js";
 import { LEAVE_MS } from "./useLeaving.js";
 import "./PriceLabel.css";
-import "./CardMoment.css";
 
 type TaxPayment = Extract<GameEvent, { type: "MoneyTransferred" }>;
 type Unaffordable = Extract<GameEvent, { type: "PurchaseUnaffordable" }>;
+type Bankruptcy = Extract<GameEvent, { type: "PlayerBankrupt" }>;
+type IslandTrip = Extract<GameEvent, { type: "SentToIsland" }>;
+type MomentEvent =
+  | CardDraw
+  | TaxPayment
+  | Unaffordable
+  | Bankruptcy
+  | IslandTrip;
 type Moment = {
   /** Two moments in a row are two pieces, even for the same card. */
   id: number;
-  event: CardDraw | TaxPayment | Unaffordable;
+  event: MomentEvent;
   context: AnimationContext;
   readingMs: number;
 };
 
 /**
+ * The engine reserves this reading time before the next decision. Catch-up
+ * never compresses a card below six seconds, nor the shorter notices at all.
+ */
+function readingTime(event: MomentEvent, playbackRate: number) {
+  switch (event.type) {
+    case "CardDrawn":
+      return Math.max(
+        DECISION_TIMING.taxAnimation,
+        DECISION_TIMING.cardAnimation / playbackRate,
+      );
+    case "PurchaseUnaffordable":
+      return DECISION_TIMING.noticeAnimation;
+    case "PlayerBankrupt":
+      return DECISION_TIMING.bankruptcyAnimation;
+    case "SentToIsland":
+      return DECISION_TIMING.tripleDoubleAnimation;
+    case "MoneyTransferred":
+      return DECISION_TIMING.taxAnimation;
+  }
+}
+
+/**
  * One bounded reading moment in the Director queue, before the card's effects.
  * What concerns a player of this screen takes the stage; the same event for
- * somebody else is a note beside their medallion, for the same time.
+ * somebody else is a note beside their medallion, for the same time. Somebody
+ * leaving the match is news for the whole table.
  */
 export default function CardMoment({
   obscured = false,
@@ -64,6 +100,14 @@ export default function CardMoment({
   const restoreFocus = useRef<HTMLElement | null>(null);
   const needsFocus = useRef(false);
   const { reducedMotion, busy } = useDirector();
+  // Once the board has had the network for itself.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      preloadCardArt();
+      preloadBuildings();
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, []);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let resolve: (() => void) | undefined;
@@ -81,48 +125,42 @@ export default function CardMoment({
       done?.();
     };
     finish.current = complete;
+    const show = (event: MomentEvent, context: AnimationContext) => {
+      complete();
+      restoreFocus.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      needsFocus.current = false;
+      const readingMs = readingTime(event, context.playbackRate);
+      played += 1;
+      const id = played;
+      return new Promise<void>((done) => {
+        resolve = done;
+        setMoment({ id, event, context, readingMs });
+        // It leaves within its own time, so the queue never waits for it.
+        const leaveMs = context.reducedMotion ? 0 : LEAVE_MS;
+        timer = setTimeout(() => {
+          setMoment(null);
+          timer = setTimeout(complete, leaveMs);
+        }, readingMs - leaveMs);
+      });
+    };
     return director.registerPresenter({
-      animate(event, context) {
-        if (
-          event.type !== "CardDrawn" &&
-          event.type !== "PurchaseUnaffordable" &&
-          !(
-            event.type === "MoneyTransferred" &&
-            event.reason === "Tax" &&
-            event.from !== null
-          )
-        )
-          return Promise.resolve();
-        complete();
-        restoreFocus.current =
-          document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null;
-        needsFocus.current = false;
-        // The engine reserves this reading time before the next decision.
-        // Catch-up never compresses a reading moment below six seconds.
-        const readingMs =
-          event.type === "CardDrawn"
-            ? Math.max(
-                DECISION_TIMING.taxAnimation,
-                DECISION_TIMING.cardAnimation / context.playbackRate,
-              )
-            : event.type === "PurchaseUnaffordable"
-              ? DECISION_TIMING.noticeAnimation
-              : DECISION_TIMING.taxAnimation;
-        played += 1;
-        const id = played;
-        return new Promise<void>((done) => {
-          resolve = done;
-          setMoment({ id, event, context, readingMs });
-          // It leaves within its own time, so the queue never waits for it.
-          const leaveMs = context.reducedMotion ? 0 : LEAVE_MS;
-          timer = setTimeout(() => {
-            setMoment(null);
-            timer = setTimeout(complete, leaveMs);
-          }, readingMs - leaveMs);
-        });
-      },
+      // Read why first, then watch the pawn leave.
+      announce: (event, context) =>
+        event.type === "SentToIsland" && event.reason === "triple-double"
+          ? show(event, context)
+          : null,
+      animate: (event, context) =>
+        event.type === "CardDrawn" ||
+        event.type === "PurchaseUnaffordable" ||
+        event.type === "PlayerBankrupt" ||
+        (event.type === "MoneyTransferred" &&
+          event.reason === "Tax" &&
+          event.from !== null)
+          ? show(event, context)
+          : Promise.resolve(),
       cancel: complete,
       snap: complete,
     });
@@ -187,25 +225,31 @@ function MomentPiece({
 }) {
   const { t } = useLocale();
   const state = context.next;
+  const note = { readingMs, reducedMotion, onDone };
+  // On a shared screen "you" is nobody.
+  const stage = (seat: Seat) => ({
+    ...note,
+    obscured,
+    own: seats.length === 1 && seats[0] === seat,
+  });
   if (event.type === "PurchaseUnaffordable")
     return seats.includes(event.seat) ? (
-      <PurchaseNotice
-        event={event}
-        state={state}
-        // On a shared screen "you" is nobody.
-        own={seats.length === 1}
-        obscured={obscured}
-        readingMs={readingMs}
-        reducedMotion={reducedMotion}
-        onDone={onDone}
-      />
+      <PurchaseNotice event={event} state={state} {...stage(event.seat)} />
     ) : (
-      <PurchaseNote
+      <PurchaseNote event={event} state={state} {...note} />
+    );
+  if (event.type === "SentToIsland")
+    return seats.includes(event.seat) ? (
+      <DoublesNotice event={event} state={state} {...stage(event.seat)} />
+    ) : (
+      <DoublesNote event={event} state={state} {...note} />
+    );
+  if (event.type === "PlayerBankrupt")
+    return (
+      <BankruptcyNotice
         event={event}
-        state={state}
-        readingMs={readingMs}
-        reducedMotion={reducedMotion}
-        onDone={onDone}
+        previous={context.previous ?? state}
+        {...stage(event.seat)}
       />
     );
 
@@ -221,11 +265,7 @@ function MomentPiece({
   const card = drawn && describeCard(drawn, state);
   const title = card?.title ?? t("Paiement des impôts", "Tax payment");
   const bad = drawn ? BAD_CHANCE_CARDS.includes(drawn.card) : true;
-  const art = drawn ? (
-    <DrawnCard card={drawn.card} roll={drawn.roll} />
-  ) : (
-    <SpaceArt kind="tax" className="chance-art tax-art" />
-  );
+  const art = <DrawnCard card={drawn?.card ?? "Taxes"} roll={drawn?.roll} />;
   if (!mine && !reach)
     return (
       <EventNote

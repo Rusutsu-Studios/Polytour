@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Friends who want to play a property board game for two to four players in a PC browser with a mouse and keyboard. A player can also start alone with three server-controlled bots. Desktop is the product priority: 1280×720 is the minimum layout target, with 1440×900 and 1920×1080 as the main evaluation sizes. Mobile support is best effort and may become a separate future adaptation; it is not a release gate for this prototype.
+Friends who want to play a property board game for two to four players in a PC browser with a mouse and keyboard. A player can also start alone and add server-controlled bots. Desktop is the product priority: 1280×720 is the minimum layout target, with 1440×900 and 1920×1080 as the main evaluation sizes. Mobile support is best effort and may become a separate future adaptation; it is not a release gate for this prototype.
 
 ## Product Purpose
 
@@ -20,12 +20,12 @@ The user asks for a property game without paid advantages and with honest random
 
 ## Operating Context
 
-The existing architecture specifies a Cloudflare Worker, one authoritative Durable Object per room, deterministic shared rules, and events driving animation. A room has four seats and starts with two to four players. Play opens the lobby with three bots; a friend entering the code takes a bot's place, and any seated player can seat someone sharing their screen. The room leader (its creator until they pass the role on) adds or removes bots, starts, locks the room so newcomers wait for approval, hands a bot's place to someone who arrived mid-game, and brings everyone back to the lobby for another game. Reconnection restores the player's seat from a credential stored in the current browser session. During a match, the board occupies the desktop viewport and up to four compact player HUDs frame its corners. Contextual decisions appear when needed; journal, proof, instructions, room information and tile details are closed by default.
+The existing architecture specifies a Cloudflare Worker, one authoritative Durable Object per room, deterministic shared rules, and events driving animation. A room has four seats and starts with two to four players. Play opens the lobby with its creator alone; a friend entering the code takes an open place, or a bot's once the room is full, and any seated player can seat someone sharing their screen. The room leader (its creator until they pass the role on) adds or removes bots, starts, locks the room so newcomers wait for approval, hands a bot's place to someone who arrived mid-game, and brings everyone back to the lobby for another game. Reconnection restores the player's seat from a credential stored in the current browser session. During a match, the board occupies the desktop viewport and up to four compact player HUDs frame its corners. Contextual decisions appear when needed; journal, proof, instructions, room information and tile details are closed by default.
 
 ## Capabilities and Constraints
 
 - The first playable slice uses a 32-tile board, purchase and development choices, rent, island, travel, championship, cards, and bankruptcy rules implemented in the shared engine. A pending payment decision belongs to its actual debtor, even during another player's turn.
-- The user confirmed a default 2,000,000 starting cash, 400,000 start salary, three initial festivals, line and triple-collection victories enabled, and an adjustable 20/60/120-minute match duration. Cash, salary, festival count, decision duration, direct hotel purchase, doubles, bot building, and gift bankruptcy are room settings. New matches automatically use server Web Crypto.
+- The user confirmed a default 2,000,000 starting cash, 400,000 start salary, three initial festivals, line and triple-monopoly victories enabled, and an adjustable 20/60/120-minute match duration. Cash, salary, festival count, decision duration, direct hotel purchase, doubles, bot building, and gift bankruptcy are room settings. New matches automatically use server Web Crypto.
 - Cheap-end captured costs are 60,000 land, three 50,000 houses, and a 150,000 hotel; Tokyo costs are 400,000 land, three 200,000 houses, and a 500,000 hotel. Intermediate cities, rents, taxes, and card effects are provisional tuning, not an exact-parity claim.
 - New rooms limit an initial purchase to three houses. A hotel requires a later landing on an owned three-house city and a completed lap, unless the host explicitly enables direct hotels. Existing rooms keep their frozen earlier rule. Construction choices show the total cost or additional payment and the rent from the shared engine's candidate-state calculation.
 - No payments, paid dice, paid boosts, or account progression belong in the first match.

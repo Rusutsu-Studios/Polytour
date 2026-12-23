@@ -7,6 +7,7 @@ import {
   SOUNDS,
 } from "../src/client/audio/catalogue.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { addBots } from "./lobby.js";
 
 type AudioWindow = Window & { polytourMedia: HTMLMediaElement[] };
 
@@ -65,7 +66,7 @@ test("waits for a first click, changes music with the match and remembers the mu
   await expect.poll(audible).toEqual([elevator]);
   await page.locator("#player-name").fill("Ada");
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
-  await expect(page.locator(".lobby-seats")).toContainText("Atlas");
+  await addBots(page, 1);
   expect(await audible()).toEqual([elevator]);
 
   await page.getByRole("button", { name: "Démarrer la partie" }).click();
@@ -79,7 +80,7 @@ test("waits for a first click, changes music with the match and remembers the mu
     })
     .toBe(true);
 
-  await page.keyboard.press("Escape");
+  await expect(page.locator(".start-order-dialog[open]")).toHaveCount(0);
   const mute = page.locator(".game-tools .sound-toggle");
   await expect(mute).toHaveAttribute("aria-pressed", "false");
   await mute.dispatchEvent("click");

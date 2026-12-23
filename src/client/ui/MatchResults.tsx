@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { ECONOMY } from "../../shared/board/index.js";
 import type {
   PlayerState,
   PublicState,
@@ -13,7 +14,7 @@ import type {
 } from "../../shared/engine/index.js";
 import { translate as t } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
-import { money, PLAYER_COLORS } from "./board-display.js";
+import { money, playerStyle } from "./board-display.js";
 import CoinIcon from "./CoinIcon.js";
 import Icon from "./Icon.js";
 import { catchFocus } from "./keyboard-focus.js";
@@ -21,7 +22,8 @@ import PawnPortrait from "./PawnPortrait.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import { ReturnToLobby } from "./RoomPeople.js";
 import { Confetti } from "./Show.js";
-import Trophy from "./Trophy.js";
+import { useSeatPawns } from "./seat-pawns.js";
+import VictoryArt from "./VictoryArt.js";
 import "./MatchResults.css";
 
 function victoryReason(kind: WinKind) {
@@ -31,14 +33,17 @@ function victoryReason(kind: WinKind) {
       "All other players went bankrupt.",
     ),
     "triple-monopoly": t(
-      "Trois monopoles réunis.",
-      "Three complete countries.",
+      "Trois monopoles : toutes les villes de trois pays.",
+      "Three monopolies: every city of three countries.",
     ),
     "line-monopoly": t(
-      "Une ligne entière du plateau conquise.",
+      "Une ligne entière du plateau.",
       "Every property on one side of the board.",
     ),
-    "resort-monopoly": t("Les quatre plages réunies.", "All four beaches."),
+    "resort-monopoly": t(
+      "Toutes les destinations de vacances réunies.",
+      "All four beaches.",
+    ),
     "round-limit": t(
       "La plus grande fortune à la fin des manches.",
       "Highest net worth at the round limit.",
@@ -100,6 +105,7 @@ export default function MatchResults({
   leaving: boolean;
   reducedMotion: boolean;
 }) {
+  const pawns = useSeatPawns();
   const heading = useRef<HTMLHeadingElement>(null);
   const swap = useRef<HTMLButtonElement>(null);
   // The ceremony plays once: back from the board, everyone already stands.
@@ -116,6 +122,9 @@ export default function MatchResults({
     if (seen) catchFocus(swap.current);
   }, [board]);
   const { standings } = result;
+  // A big table keeps three steps: the sheet beside them ranks everyone.
+  const crowded = standings.length > ECONOMY.standardPlayers;
+  const steps = crowded ? 3 : standings.length;
   const ranks = podiumRanks(standings);
   const player = (seat: number) => players.find((entry) => entry.seat === seat);
   const winner = player(result.winner);
@@ -139,6 +148,20 @@ export default function MatchResults({
       <div className="end-sky" aria-hidden="true">
         <i className="show-rays" />
       </div>
+      {/* The champion, in the winner's colour. */}
+      <motion.div
+        className="end-champion"
+        initial={still ? false : { opacity: 0, scale: 0.8, rotate: -12 }}
+        animate={{ opacity: 1, scale: 1, rotate: -4 }}
+        transition={{
+          delay: 0.55,
+          type: "spring",
+          stiffness: 220,
+          damping: 18,
+        }}
+      >
+        <VictoryArt seat={result.winner} />
+      </motion.div>
       <div className="end-title">
         <p className="victory-call">{t("Victoire !", "Victory!")}</p>
         <motion.h2
@@ -158,11 +181,8 @@ export default function MatchResults({
         </motion.h2>
         <p className="victory-reason">{victoryReason(result.kind)}</p>
       </div>
-      <div
-        className="podium"
-        style={{ "--steps": standings.length } as CSSProperties}
-      >
-        {podiumOrder(standings.length).map((place) => {
+      <div className="podium" style={{ "--steps": steps } as CSSProperties}>
+        {podiumOrder(steps).map((place) => {
           const { seat, netWorth } = standings[place];
           const rank = ranks[place];
           const first = place === 0;
@@ -171,11 +191,11 @@ export default function MatchResults({
               key={seat}
               className="podium-place"
               data-rank={rank}
-              style={{ "--player-color": PLAYER_COLORS[seat] } as CSSProperties}
+              style={playerStyle(seat)}
               initial={still ? false : { y: "38em" }}
               animate={{ y: 0 }}
               transition={{
-                delay: 0.1 + (standings.length - 1 - place) * 0.12,
+                delay: 0.1 + (steps - 1 - place) * 0.12,
                 type: "spring",
                 stiffness: 260,
                 damping: 22,
@@ -183,16 +203,11 @@ export default function MatchResults({
             >
               <span className="podium-pawn" aria-hidden="true">
                 <PawnPortrait
-                  seat={seat}
+                  pawn={pawns[seat]}
                   mood={
                     first ? "joy" : player(seat)?.bankrupt ? "dizzy" : "calm"
                   }
                 />
-                {first && (
-                  <i className="winner-trophy">
-                    <Trophy />
-                  </i>
-                )}
                 {first && !still && <Confetti />}
               </span>
               <div className="podium-step">
@@ -229,7 +244,7 @@ export default function MatchResults({
           <h3>{t("Classement final", "Final standings")}</h3>
           <span>{t("Argent + propriétés", "Cash + properties")}</span>
         </div>
-        <ol className="standings">
+        <ol className="standings" data-crowded={crowded}>
           {standings.map((standing, index) => {
             const entry = player(standing.seat);
             const count = entry?.properties.length ?? 0;
@@ -237,11 +252,7 @@ export default function MatchResults({
               <li
                 key={standing.seat}
                 data-winner={standing.seat === result.winner}
-                style={
-                  {
-                    "--player-color": PLAYER_COLORS[standing.seat],
-                  } as CSSProperties
-                }
+                style={playerStyle(standing.seat)}
               >
                 <span className="standing-rank">{ranks[index]}</span>
                 <PlayerAvatar seat={standing.seat} />

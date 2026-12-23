@@ -3,6 +3,21 @@
   width: auto;
   bottom: 10px;
 }
+/* Why the same player rolls once more, stuck on the button. */
+.roll-again {
+  position: relative;
+  z-index: 1;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto -9px;
+  padding: 5px 15px 7px;
+  background: var(--mint);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 20px;
+  rotate: -2deg;
+  pointer-events: none;
+}
 .decision-actions .roll-button {
   --depth: 9px;
   --hover: var(--yellow-high);

@@ -1,14 +1,12 @@
 import { z } from "zod";
 import type { RoomCredentials } from "../../shared/protocol/index.js";
-import { RoomCodeSchema } from "../../shared/protocol/index.js";
+import { RoomCodeSchema, SeatSchema } from "../../shared/protocol/index.js";
 import { translate } from "../i18n.js";
 
 export const RoomCredentialsSchema = z.object({
   roomCode: RoomCodeSchema,
   // Null for someone placed in the waiting list rather than a seat.
-  seat: z
-    .union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])
-    .nullable(),
+  seat: SeatSchema.nullable(),
   token: z.string().min(1),
 });
 

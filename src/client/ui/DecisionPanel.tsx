@@ -3,7 +3,9 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { getBoard, ruleEconomy } from "../../shared/board/index.js";
 import {
   type Action,
+  boardRule,
   economyRule,
+  isLegalAction,
   legalActions,
   type PublicState,
   type Seat,
@@ -11,6 +13,7 @@ import {
 import type { RandomnessStatus } from "../../shared/protocol/index.js";
 import { useDirector } from "../director/director.js";
 import { ofName, useLocale } from "../i18n.js";
+import { hotelCity } from "../scene/hotels/cities.js";
 import ActionButton from "./ActionButton.js";
 import { money, PLAYER_COLORS, tileColor, tileName } from "./board-display.js";
 import { boardPickActions } from "./board-pick.js";
@@ -23,6 +26,7 @@ import {
   actionLabel,
   cardTargetCopy,
   decisionCopy,
+  rollAgainCopy,
   settledSale,
 } from "./decision-copy.js";
 import { buildShortfall } from "./decision-shortfall.js";
@@ -31,6 +35,7 @@ import PickStrip from "./PickStrip.js";
 import RollDice from "./RollDice.js";
 import SaleStrip from "./SaleStrip.js";
 import SpaceArt from "./SpaceArt.js";
+import { saleAction } from "./sale-selection.js";
 import { useLasting } from "./useLasting.js";
 import "./DecisionPanel.css";
 import "./RollButton.css";
@@ -49,6 +54,8 @@ export type DecisionPanelProps = {
   blocked: boolean;
   randomness: RandomnessStatus | null;
   selected: number | null;
+  /** The properties chosen so far in a forced sale, in the order of the clicks. */
+  saleTiles: readonly number[];
   onSelect: (tile: number) => void;
   obscured?: boolean;
   picked: number | null;
@@ -68,7 +75,7 @@ export default function DecisionPanel({
   act,
   blocked,
   randomness,
-  selected,
+  saleTiles,
   onSelect,
   obscured = false,
   picked,
@@ -195,6 +202,8 @@ export default function DecisionPanel({
       `Déplacer le championnat coûte ${fee}, le renouveler est gratuit. Chaque édition ajoute ×1 au loyer de la ville hôte.`,
       `Moving the championship costs ${fee}; renewing it is free. Each edition adds ×1 to the host city’s rent.`,
     );
+  } else if (pending?.kind === "roll" && pending.again) {
+    title = rollAgainCopy(pending.again);
   } else if (shortfall) {
     title = t("Travaux hors budget", "Can’t afford to build");
     description = t(
@@ -219,21 +228,13 @@ export default function DecisionPanel({
     catchFocus(waiting?.querySelector<HTMLElement>(ANSWER) ?? waiting, waiting);
   });
   function confirm(action: Action | undefined) {
-    if (
-      action &&
-      !blocked &&
-      actions.some((each) => actionKey(each) === actionKey(action))
-    )
+    if (action && !blocked && ownTurn && isLegalAction(state, seat, action))
       act(action);
   }
 
   // Clicking a property on the board puts it up for sale.
   const selling = ownTurn && pending?.kind === "sell" && !busy && !rngBusy;
-  const sale = selling
-    ? actions.find(
-        (action) => action.type === "Sell" && action.tile === selected,
-      )
-    : undefined;
+  const sale = selling ? saleAction(saleTiles) : undefined;
   const pickPending =
     ownTurn &&
     !busy &&
@@ -299,15 +300,21 @@ export default function DecisionPanel({
   );
   // The rolling player's clock is the ring around their medallion.
   const rolling = !pending || pending.kind === "roll";
+  const again = pending?.kind === "roll" ? pending.again : undefined;
   const answering = (
     <section
       className="decision-panel decision-compact"
       data-kind={pending?.kind ?? "roll"}
+      data-again={again}
       data-own="true"
       data-busy="false"
       aria-labelledby="decision-heading"
     >
-      <h2 id="decision-heading" className="sr-only">
+      {/* Rolling once more is good news: said right where they roll. */}
+      <h2
+        id="decision-heading"
+        className={again ? "roll-again toy-tag" : "sr-only"}
+      >
         {statusTitle}
       </h2>
       {rolling && pending && (
@@ -363,6 +370,7 @@ export default function DecisionPanel({
                         ?.owner ?? seat
                     ]
                   }
+                  city={hotelCity(trayTile, boardRule(state.config))}
                   accent={tileColor(trayTile, state.config)}
                   resort={getBoard(state.config)[trayTile].kind === "resort"}
                 />
@@ -418,6 +426,7 @@ export default function DecisionPanel({
             settled={settledSale(state)}
             countdown={countdown}
             decline={decline}
+            tiles={saleTiles}
             selected={sale}
             blocked={blocked}
             unavailableReason={unavailableReason}

@@ -4,6 +4,7 @@ import { getBoard } from "../../shared/board/index.js";
 import {
   type Action,
   actionCost,
+  boardRule,
   championshipCost,
   getProperty,
   nextChampionship,
@@ -13,6 +14,7 @@ import {
   travelSalary,
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
+import { hotelCity } from "../scene/hotels/cities.js";
 import ActionButton from "./ActionButton.js";
 import { money, PLAYER_COLORS, tileColor, tileName } from "./board-display.js";
 import type { BoardPickAction } from "./board-pick.js";
@@ -267,6 +269,7 @@ function PickedArt({
     <CityIllustration
       level={property?.level ?? 0}
       color={PLAYER_COLORS[property?.owner ?? seat]}
+      city={hotelCity(tile, boardRule(state.config))}
       accent={tileColor(tile, state.config)}
       resort={space.kind === "resort"}
       flag={property?.owner != null}

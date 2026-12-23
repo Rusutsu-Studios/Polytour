@@ -7,12 +7,17 @@ export default function NetworkError({
   message,
   offline,
   leaving,
+  dismissed,
+  onHome,
   onReconnect,
   onDismiss,
 }: {
   message: string;
   offline: boolean;
   leaving: boolean;
+  /** The leader took this player out: there is no room to come back to. */
+  dismissed: boolean;
+  onHome: () => void;
   onReconnect: () => void;
   onDismiss: () => void;
 }) {
@@ -23,24 +28,29 @@ export default function NetworkError({
         <ActionButton
           type="button"
           className="text-button"
-          onClick={onReconnect}
+          onClick={dismissed ? onHome : onReconnect}
           disabled={leaving}
           disabledReason={t(
             "Vous quittez la salle. Veuillez patienter.",
             "You are leaving the room. Please wait.",
           )}
         >
-          {t("Reconnecter", "Reconnect")}
+          {dismissed
+            ? t("Retour à l’accueil", "Back to the home screen")
+            : t("Reconnecter", "Reconnect")}
         </ActionButton>
       )}
-      <button
-        type="button"
-        className="icon-button"
-        aria-label={t("Fermer le message", "Dismiss message")}
-        onClick={onDismiss}
-      >
-        <Icon name="close" size={18} />
-      </button>
+      {/* Without this message, the room behind it looks alive. */}
+      {!dismissed && (
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={t("Fermer le message", "Dismiss message")}
+          onClick={onDismiss}
+        >
+          <Icon name="close" size={18} />
+        </button>
+      )}
     </div>
   );
 }

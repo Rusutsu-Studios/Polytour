@@ -28,6 +28,7 @@ import {
   PAUSE_TIMING,
   ruleEconomy,
   startLandingSalary,
+  TABLE_ORDER,
 } from "../board/index.js";
 import { selectInitialFestivals } from "./festivals.js";
 import { applyEvent, toPublic } from "./reducer.js";
@@ -39,6 +40,7 @@ import type {
   ChanceCard,
   CreateGameResult,
   EngineContext,
+  ExtraRollReason,
   GameConfig,
   GameEvent,
   GameState,
@@ -69,6 +71,7 @@ export const DEFAULT_GAME_CONFIG = {
   lineMonopoly: true,
   tripleMonopoly: true,
   resortMonopoly: false,
+  hotelsAllowed: true,
   hotelsDirectly: false,
   hotelPurchaseRule: "staged-hotels",
   economyRule: "reference",
@@ -77,8 +80,10 @@ export const DEFAULT_GAME_CONFIG = {
   fourResortRent: true,
   buildAfterBuyout: true,
   startLandingBonus: true,
+  startExtraRoll: true,
   escapeCard: true,
   chanceRule: "reworked",
+  powerCutLaps: CHANCE_AMOUNTS.powerCutLaps,
   turnOrderRule: "clockwise",
   sellBackPercent: 100,
   sellBeyondDebt: true,
@@ -105,6 +110,24 @@ export function worldTourRule(
 /** Saves before rules version 10 keep the original card set. */
 export function chanceRule(config: Pick<GameConfig, "chanceRule">): ChanceRule {
   return config.chanceRule ?? "original";
+}
+/** Saves before rules version 15 keep the original three-lap Power Cut. */
+export function powerCutLaps(config: Pick<GameConfig, "powerCutLaps">): 1 | 3 {
+  return config.powerCutLaps ?? CHANCE_AMOUNTS.originalPowerCutLaps;
+}
+/** The highest level a city can ever reach under the match's rules. */
+export function cityTopLevel(
+  config: Pick<GameConfig, "economyRule" | "hotelsAllowed">,
+): BuildLevel {
+  return config.hotelsAllowed === false
+    ? 3
+    : ruleEconomy(config.economyRule ?? "prototype").topLevel;
+}
+/** Hotels at once, unless the room has no Hotels at all. */
+export function directHotels(
+  config: Pick<GameConfig, "hotelsAllowed" | "hotelsDirectly">,
+): boolean {
+  return config.hotelsDirectly === true && config.hotelsAllowed !== false;
 }
 /**
  * The salary an arrival on Start pays: the bonus rate from rules version 11,
@@ -199,6 +222,17 @@ export function propertyInvestedValue(
     );
   if (tile && isResortTile(tile)) return ECONOMY.resortPrice;
   return 0;
+}
+/** What landing on Taxes costs this player right now. */
+export function taxDue(state: PublicState, seat: Seat): number {
+  const invested = getPlayer(state, seat).properties.reduce(
+    (sum, tile) => sum + propertyInvestedValue(state, tile),
+    0,
+  );
+  return Math.max(
+    rules(state).minimumTax,
+    Math.ceil((invested * ECONOMY.taxPercent) / 100),
+  );
 }
 export function netWorth(state: PublicState, seat: Seat | PlayerState): number {
   const player = typeof seat === "number" ? getPlayer(state, seat) : seat;
@@ -392,13 +426,14 @@ export function maxBuildLevel(
   if (getTile(tileIndex, state.config)?.kind === "resort") return 0;
   const level = getProperty(state, tileIndex)?.level ?? 0;
   if (!purchasing && level === 4) return rules(state).topLevel;
-  if (state.config.hotelsDirectly === true) return 4;
+  if (directHotels(state.config)) return 4;
   // Reference rooms allow two houses before a first completed lap, then three.
   const lapped = getPlayer(state, seat).laps > 0;
   const houses = lapped ? 3 : rules(state).firstLapHouseCap;
   if (
-    state.config.hotelPurchaseRule === "staged-hotels" &&
-    (purchasing || level < 3)
+    state.config.hotelsAllowed === false ||
+    (state.config.hotelPurchaseRule === "staged-hotels" &&
+      (purchasing || level < 3))
   )
     return houses;
   return lapped ? 4 : houses;
@@ -658,6 +693,32 @@ function sameAction(a: Action, b: Action): boolean {
     (!("card" in a) || ("card" in b && a.card === b.card))
   );
 }
+/**
+ * Whether a seat may take this action now. `legalActions` lists every single
+ * choice; a grouped sale is checked against its single sales instead, because
+ * its combinations are too many to list. It needs a room that lets a sale go
+ * beyond the debt: elsewhere the phase must close the moment cash reaches zero.
+ */
+export function isLegalAction(
+  state: PublicState,
+  seat: Seat,
+  action: Action,
+): boolean {
+  const actions = legalActions(state, seat);
+  if (action.type !== "SellMany")
+    return actions.some((candidate) => sameAction(candidate, action));
+  const { tiles } = action;
+  return (
+    state.config.sellBeyondDebt === true &&
+    tiles.length >= 2 &&
+    new Set(tiles).size === tiles.length &&
+    tiles.every((tile) =>
+      actions.some(
+        (candidate) => candidate.type === "Sell" && candidate.tile === tile,
+      ),
+    )
+  );
+}
 function rankStandings(state: PublicState, winner?: Seat): Standing[] {
   const rank = (seat: Seat) => state.startingTurnOrder.indexOf(seat);
   const living = state.players
@@ -730,8 +791,15 @@ function animationBudget(events: readonly GameEvent[]): number {
         );
       }
       case "SentToIsland":
+        return (
+          total +
+          DECISION_TIMING.islandAnimation +
+          (event.reason === "triple-double"
+            ? DECISION_TIMING.tripleDoubleAnimation
+            : 0)
+        );
       case "PlayerBankrupt":
-        return total + DECISION_TIMING.islandAnimation;
+        return total + DECISION_TIMING.bankruptcyAnimation;
       case "CardDrawn":
         return total + DECISION_TIMING.cardAnimation;
       case "SalaryPaid":
@@ -760,6 +828,8 @@ function animationBudget(events: readonly GameEvent[]): number {
         return total + DECISION_TIMING.noticeAnimation;
       case "PropertyDowngraded":
         return total + DECISION_TIMING.wreckAnimation;
+      case "ChampionshipChanged":
+        return total + (event.host ? DECISION_TIMING.championshipAnimation : 0);
       case "PropertiesSwapped":
       case "PowerCut":
       case "ShieldRaised":
@@ -946,7 +1016,7 @@ function resolver(
   const travelTargets = (player: PlayerState): number[] => {
     return worldTourTargets(state, player.seat);
   };
-  const startDecision = () => {
+  const startDecision = (again?: ExtraRollReason) => {
     const player = getPlayer(state, state.activeSeat);
     if (player.onIsland)
       open({
@@ -961,7 +1031,12 @@ function resolver(
         fee: ECONOMY.worldTourFee,
         targets: travelTargets(player),
       });
-    else open({ kind: "roll", seat: player.seat });
+    else
+      open({
+        kind: "roll",
+        seat: player.seat,
+        ...(again === undefined ? {} : { again }),
+      });
   };
   const endTurn = () => {
     if (checkWins()) return;
@@ -972,7 +1047,7 @@ function resolver(
     ) {
       secrets({ extraRoll: false });
       emit({ type: "TurnPhaseChanged", phase: "roll" });
-      startDecision();
+      startDecision(extraRollReason(state));
       return;
     }
     let remaining = state.roundSeatsRemaining.filter(
@@ -1100,8 +1175,8 @@ function resolver(
   /** Own cities a free level can still raise: Contractor and Patron. */
   const upgradeTargets = (seat: Seat) => {
     const cap =
-      getPlayer(state, seat).laps > 0 || state.config.hotelsDirectly === true
-        ? 4
+      getPlayer(state, seat).laps > 0 || directHotels(state.config)
+        ? Math.min(4, cityTopLevel(state.config))
         : rules(state).firstLapHouseCap;
     return eligibleOwnCities(seat)
       .filter((property) => property.level < cap)
@@ -1434,17 +1509,7 @@ function resolver(
           kind: "payment",
           from: seat,
           to: null,
-          amount: Math.max(
-            rules(state).minimumTax,
-            Math.ceil(
-              (player.properties.reduce(
-                (sum, index) => sum + propertyInvestedValue(state, index),
-                0,
-              ) *
-                ECONOMY.taxPercent) /
-                100,
-            ),
-          ),
+          amount: taxDue(state, seat),
           reason: "Tax",
         });
         break;
@@ -1452,6 +1517,9 @@ function resolver(
         chance(seat);
         break;
       case "start":
+        // One extra roll at most: a double on the same move adds nothing.
+        if (state.config.startExtraRoll === true && seat === state.activeSeat)
+          secrets({ extraRoll: true });
         break;
     }
   };
@@ -1593,10 +1661,15 @@ function resolver(
         }
         break;
       case "Sell":
+      case "SellMany":
         if (pending.kind === "sell") {
-          const amount = propertyRefund(state, action.tile);
-          clearHost([action.tile]);
-          emit({ type: "PropertySold", seat, tile: action.tile, amount });
+          const tiles = action.type === "Sell" ? [action.tile] : action.tiles;
+          for (const tile of tiles) {
+            const amount = propertyRefund(state, tile);
+            clearHost([tile]);
+            emit({ type: "PropertySold", seat, tile, amount });
+          }
+          // Once for the whole group, so it opens a single next decision.
           insolvency(seat, pending.creditor);
           // A settled seller keeps the phase until they decline it.
           if (state.pending === null) {
@@ -1639,7 +1712,7 @@ function resolver(
               tile: action.tile,
               untilLap:
                 getPlayer(state, property.owner).laps +
-                CHANCE_AMOUNTS.powerCutLaps,
+                powerCutLaps(state.config),
             });
           else if (pending.card === "Forced Sale" && property.owner !== null) {
             // A Hotel loses its top level instead of the whole city.
@@ -1761,6 +1834,18 @@ function resolver(
     drain();
   };
   return { act, startDecision, result: () => ({ state, events }) };
+}
+/** Read when the extra roll opens, from where the pawn stopped and why. */
+function extraRollReason(state: PublicState): ExtraRollReason {
+  const position = getPlayer(state, state.activeSeat).position;
+  const kind = getTile(position, state.config)?.kind;
+  if (kind === "start" && state.config.startExtraRoll === true) return "start";
+  // The Roll Again card leaves its drawer on the Chance space.
+  return kind === "chance" &&
+    state.lastCard?.seat === state.activeSeat &&
+    state.lastCard.card === "Roll Again"
+    ? "card"
+    : "double";
 }
 function landPrice(state: PublicState, tileIndex: number): number {
   const tile = getTile(tileIndex, state.config);
@@ -1968,11 +2053,7 @@ function applyActionWithContext(
         message: "Dice must be two integers from 1 to 6",
       },
     };
-  if (
-    !legalActions(state, seat).some((candidate) =>
-      sameAction(candidate, action),
-    )
-  )
+  if (!isLegalAction(state, seat, action))
     return {
       ok: false,
       error: {
@@ -2011,7 +2092,7 @@ function nextRentIncrease(state: PublicState, tileIndex: number): number {
   const rule = economyRule(state.config);
   return getTile(tileIndex, state.config)?.kind === "city" &&
     property &&
-    property.level < 4
+    property.level < Math.min(4, cityTopLevel(state.config))
     ? getTileBaseRent(
         tileIndex,
         (property.level + 1) as BuildLevel,
@@ -2183,12 +2264,15 @@ export function applyTimeout(
 /**
  * Hands a seat to another controller during a match, as when someone who
  * joined late takes a server bot's place. The seat keeps its cash, cities,
- * position, cards and turn; only its name and control change.
+ * position, cards and turn; only its name and control change. A person who
+ * takes over in the middle of the bot's choice gets that decision's whole
+ * window, counted from now (or from the resume, if the game is paused).
  */
 export function changeControl(
   state: GameState,
   seat: Seat,
   control: "human" | "bot",
+  now: number,
   name?: string,
 ): ApplyActionResult {
   if (state.status !== "active")
@@ -2216,10 +2300,21 @@ export function changeControl(
     control,
     ...(name === undefined ? {} : { name }),
   };
+  const events: GameEvent[] = [event];
+  const pending = state.pending;
+  if (control === "human" && pending?.seat === seat) {
+    const clock = state.pause?.kind === "paused" ? state.pause.startedAt : now;
+    const deadline = clock + decisionWindow(state.config, pending.kind);
+    if (deadline > pending.deadline)
+      events.push({
+        type: "DecisionOpened",
+        pending: { ...pending, deadline },
+      });
+  }
   return {
     ok: true,
-    state: { ...state, ...applyEvent(toPublic(state), event) },
-    events: [event],
+    state: { ...state, ...events.reduce(applyEvent, toPublic(state)) },
+    events,
   };
 }
 function acquiredState(
@@ -2616,6 +2711,22 @@ export function createGame(
   )
     throw new RangeError("Start landing bonus rule must be a boolean");
   if (
+    config.startExtraRoll !== undefined &&
+    typeof config.startExtraRoll !== "boolean"
+  )
+    throw new RangeError("Start extra roll rule must be a boolean");
+  if (
+    config.powerCutLaps !== undefined &&
+    config.powerCutLaps !== CHANCE_AMOUNTS.powerCutLaps &&
+    config.powerCutLaps !== CHANCE_AMOUNTS.originalPowerCutLaps
+  )
+    throw new RangeError("Power Cut must last one or three laps");
+  if (
+    config.hotelsAllowed !== undefined &&
+    typeof config.hotelsAllowed !== "boolean"
+  )
+    throw new RangeError("Hotel option must be a boolean");
+  if (
     config.chanceRule !== undefined &&
     !["reworked", "original"].includes(config.chanceRule)
   )
@@ -2672,7 +2783,9 @@ export function createGame(
     ) ||
     new Set(tableSeats).size !== tableSeats.length
   )
-    throw new RangeError("Every player needs a unique table seat from 0 to 3");
+    throw new RangeError(
+      `Every player needs a unique table seat from 0 to ${ECONOMY.maximumPlayers - 1}`,
+    );
   const players: PlayerState[] = seats
     .map((seat, index) => ({
       playerId: seat.playerId,
@@ -2698,14 +2811,13 @@ export function createGame(
     .sort((a, b) => a.seat - b.seat);
   const occupiedSeats = players.map((player) => player.seat);
   const order = shuffle(occupiedSeats, seed);
-  const startingIndex = occupiedSeats.indexOf(order.items[0]);
+  // Four places read 0, 1, 2, 3 around the table; the others sit in between.
+  const table = TABLE_ORDER.filter((seat) => occupiedSeats.includes(seat));
+  const startingIndex = table.indexOf(order.items[0]);
   const turnOrder =
     turnOrderRule === "shuffled"
       ? order.items
-      : [
-          ...occupiedSeats.slice(startingIndex),
-          ...occupiedSeats.slice(0, startingIndex),
-        ];
+      : [...table.slice(startingIndex), ...table.slice(0, startingIndex)];
   const deck = shuffle(
     chanceDeck({
       chanceRule: chances,
@@ -2737,7 +2849,9 @@ export function createGame(
       buildAfterBuyout: config.buildAfterBuyout ?? true,
       escapeCard: config.escapeCard ?? true,
       startLandingBonus: config.startLandingBonus ?? true,
+      startExtraRoll: config.startExtraRoll ?? true,
       chanceRule: chances,
+      powerCutLaps: config.powerCutLaps ?? CHANCE_AMOUNTS.powerCutLaps,
       turnOrderRule,
       sellBackPercent: config.sellBackPercent ?? economy.sellBackPercent,
       sellBeyondDebt: config.sellBeyondDebt ?? true,

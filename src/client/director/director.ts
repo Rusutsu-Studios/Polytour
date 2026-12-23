@@ -22,6 +22,11 @@ export type AnimationContext = {
   reducedMotion: boolean;
 };
 export type SceneAnimator = {
+  /** A moment everyone reads before the event itself plays; null for most. */
+  announce?: (
+    event: GameEvent,
+    context: AnimationContext,
+  ) => Promise<void> | null;
   animate: (event: GameEvent, context: AnimationContext) => Promise<void>;
   snap: (state: PublicState | null) => void;
   cancel: () => void;
@@ -161,6 +166,11 @@ class Director {
           reducedMotion: this.value.reducedMotion,
           salary: salary && { event: salary, settle },
         };
+        for (const presenter of this.presenters) {
+          const announcement = presenter.announce?.(event, context);
+          if (announcement) await announcement;
+        }
+        if (generation !== this.generation) return;
         await Promise.all([
           this.animator?.animate(event, context),
           ...Array.from(this.presenters, (presenter) =>

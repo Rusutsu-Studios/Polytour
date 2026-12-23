@@ -148,7 +148,6 @@ for (const locale of ["fr", "en"] as const) {
     await expect(easy).toBeChecked();
     await page.getByLabel(words.player).fill(`Setting help ${locale}`);
     await page.getByRole("button", { name: words.play, exact: true }).click();
-    await expect(page.locator(".lobby-seat.bot")).toHaveCount(3);
     await page.locator(".settings-trigger").click();
     const dialog = page.locator(".pause-dialog");
     await expect(
@@ -205,6 +204,33 @@ for (const locale of ["fr", "en"] as const) {
     }
   });
 }
+
+test("turning Hotels off also turns direct Hotels off and says why", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Votre nom de joueur").fill("No hotels");
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await page.locator(".settings-trigger").click();
+  const dialog = page.locator(".pause-dialog");
+  const box = (name: string) =>
+    dialog.getByRole("checkbox", { name, exact: true });
+  const allowed = box("Hôtels autorisés");
+  const direct = box("Hôtels directement achetables");
+  await expect(allowed).toBeChecked();
+  await direct.check();
+  await allowed.uncheck();
+  await expect(direct).toBeDisabled();
+  await expect(direct).not.toBeChecked();
+  await direct.locator("..").hover();
+  await expect(page.locator("#disabled-action-hint")).toContainText(
+    "Autorisez d’abord les hôtels.",
+  );
+  await page.keyboard.press("Escape");
+  await allowed.check();
+  await expect(direct).toBeEnabled();
+  await expect(direct).toBeChecked();
+});
 
 test("help stays under the pointer after its page scrolled, and leaves with its setting", async ({
   page,

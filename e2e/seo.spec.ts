@@ -6,9 +6,9 @@ const SOCIAL_IMAGE_URL = `${CANONICAL_URL}social-card.png`;
 const FR_TITLE = "Polytour - Jeu de plateau multijoueur en ligne";
 const EN_TITLE = "Polytour - Online Multiplayer Board Game";
 const FR_DESCRIPTION =
-  "Jouez à Polytour, un jeu de plateau immobilier pour 2 à 4 joueurs. Achetez des villes, construisez et jouez entre amis ou contre des bots dans votre navigateur.";
+  "Jouez à Polytour, un jeu de plateau immobilier pour 2 à 8 joueurs. Achetez des villes, construisez et jouez entre amis ou contre des bots dans votre navigateur.";
 const EN_DESCRIPTION =
-  "Play Polytour, a property-trading board game for 2-4 players. Buy cities, build and play with friends or bots in your browser.";
+  "Play Polytour, a property-trading board game for 2-8 players. Buy cities, build and play with friends or bots in your browser.";
 
 function expectPng(bytes: Buffer, width: number, height: number) {
   expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
@@ -142,7 +142,7 @@ test.describe("crawlable production HTML", () => {
       image: SOCIAL_IMAGE_URL,
       numberOfPlayers: { minValue: 2, maxValue: 4 },
     });
-    expect(structuredData.description).toContain("2 à 4 joueurs");
+    expect(structuredData.description).toContain("2 à 8 joueurs");
     expect(structuredData["@type"]).toEqual(
       expect.arrayContaining(["VideoGame", "WebApplication"]),
     );
@@ -152,7 +152,7 @@ test.describe("crawlable production HTML", () => {
     await expect(
       page.getByRole("heading", { name: "Polytour", exact: true }),
     ).toBeVisible();
-    await expect(page.locator("#root")).toContainText("2 à 4 joueurs");
+    await expect(page.locator("#root")).toContainText("2 à 8 joueurs");
     const notice = page.locator("noscript p");
     await expect(notice).toBeVisible();
     await expect(notice).toHaveText(

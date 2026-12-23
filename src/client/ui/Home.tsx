@@ -51,7 +51,7 @@ export default function Home({
             )}
           </p>
           <span className="toy-tag welcome-seats">
-            {t("4 places · amis ou bots", "4 seats · friends or bots")}
+            {t("2 à 8 joueurs · amis ou bots", "2-8 players · friends or bots")}
           </span>
         </div>
         <div className="welcome-form">

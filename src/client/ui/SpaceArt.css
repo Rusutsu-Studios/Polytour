@@ -1,68 +1,30 @@
-.space-check {
-  fill: #ffffff;
-  stroke: none;
+/* Pictures, not drawings: the board's own models and the painted subjects of
+   the cards. Both are cut out, so they stand on whatever holds them. */
+.space-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
 }
-.space-check[data-dark="true"] {
-  fill: var(--nuit);
+/* The Surprise space is a deck: three cards fanned out. */
+.space-fan {
+  position: relative;
+  aspect-ratio: 6 / 5;
 }
-.space-arrow-side {
-  fill: #1d7f42;
+.space-fan .card-art {
+  position: absolute;
+  left: 28%;
+  top: 14%;
+  width: 44%;
+  border: var(--outline-s);
+  border-radius: 14%;
+  box-shadow: 0 0 0 3px #ffffff;
 }
-:is(.iso-violet, .iso-violet-top) {
-  fill: #8a70f5;
+.space-fan .card-art:nth-child(1) {
+  translate: -50% 12%;
+  rotate: -14deg;
 }
-.iso-violet-shade {
-  fill: var(--violet-deep);
-}
-.space-sunshade {
-  fill: var(--pink);
-}
-.space-handle {
-  stroke: var(--nuit);
-  stroke-width: 9;
-}
-.space-star,
-.space-ports {
-  stroke-width: 3;
-}
-.space-runway {
-  stroke-dasharray: 14 12;
-}
-:is(.space-plane-tail, .space-wing) {
-  fill: var(--pink);
-}
-.space-belly {
-  fill: #cfc5f4;
-  stroke: none;
-}
-.space-ports {
-  fill: none;
-  stroke-width: 9;
-}
-.space-card-back {
-  fill: var(--violet);
-}
-.space-mark {
-  fill: #ffffff;
-  stroke: var(--nuit);
-  stroke-width: 7;
-  paint-order: stroke fill;
-  font-family: var(--font-display);
-  font-size: 92px;
-}
-.space-pips {
-  fill: none;
-  stroke-width: 15;
-}
-.space-pips[data-pair] {
-  stroke: var(--pink-deep);
-}
-.space-smoke {
-  fill: #ffffff;
-}
-.space-hull {
-  fill: var(--violet);
-}
-.space-waves {
-  fill: #4fc6f2;
+.space-fan .card-art:nth-child(2) {
+  translate: 50% 12%;
+  rotate: 14deg;
 }

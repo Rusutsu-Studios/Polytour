@@ -17,6 +17,47 @@ describe("Game duration settings", () => {
   });
 });
 
+describe("Hotel settings", () => {
+  it("allows Hotels by default and accepts turning them off", () => {
+    expect(RoomConfigSchema.parse({}).hotelsAllowed).toBe(true);
+    expect(RoomConfigSchema.parse({ hotelsAllowed: false }).hotelsAllowed).toBe(
+      false,
+    );
+    expect(RoomConfigSchema.safeParse({ hotelsAllowed: "no" }).success).toBe(
+      false,
+    );
+  });
+  it("refuses frozen rule markers as room settings", () => {
+    for (const marker of [{ startExtraRoll: true }, { powerCutLaps: 1 }])
+      expect(RoomConfigSchema.safeParse(marker).success).toBe(false);
+  });
+});
+
+describe("Grouped sale intents", () => {
+  it("accepts two properties or more and nothing beside them", () => {
+    const parse = (tiles: unknown, extra = {}) =>
+      ActionSchema.safeParse({ type: "SellMany", tiles, ...extra }).success;
+    expect(ActionSchema.parse({ type: "SellMany", tiles: [11, 1] })).toEqual({
+      type: "SellMany",
+      tiles: [11, 1],
+    });
+    expect(parse(Array.from({ length: 32 }, (_, tile) => tile))).toBe(true);
+    for (const tiles of [
+      [],
+      [1],
+      [1, 32],
+      [1, -1],
+      [1, 2.5],
+      [1, "2"],
+      Array.from({ length: 33 }, (_, tile) => tile % 32),
+      undefined,
+    ])
+      expect(parse(tiles)).toBe(false);
+    expect(parse([1, 2], { amount: 1_000_000 })).toBe(false);
+    expect(parse([1, 2], { tile: 1 })).toBe(false);
+  });
+});
+
 describe("Escape card intents", () => {
   it("accepts an island escape intent without trusting client card or fee data", () => {
     expect(ActionSchema.parse({ type: "UseEscapeCard" })).toEqual({

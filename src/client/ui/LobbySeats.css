@@ -80,7 +80,7 @@
   gap: 7px;
   min-height: 36px;
   margin-top: 8px;
-  color: #ffffff;
+  color: var(--player-ink);
   font-size: 16px;
   font-weight: 800;
 }
@@ -88,7 +88,7 @@ span.seat-status::before {
   content: "";
   width: 13px;
   height: 13px;
-  border: 2px solid #ffffff;
+  border: 2px solid currentColor;
   border-radius: 50%;
   background: var(--mint);
 }
@@ -138,6 +138,18 @@ span.seat-status[data-online="false"]::before {
   padding: 3px 10px 6px;
   font-size: 15px;
 }
+/* The player's own cards let them change their figurine. */
+.seat-pawn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-height: 34px;
+  padding: 3px 10px 6px;
+  font-size: 15px;
+}
+.lobby-seat.filled:has(.seat-remove) .seat-pawn {
+  top: 32px;
+}
 
 /* A free place is only the outline of a card. */
 .lobby-seat.empty {
@@ -162,7 +174,7 @@ span.seat-status[data-online="false"]::before {
   border: var(--outline);
   border-radius: 50%;
   background: var(--player-color);
-  color: #ffffff;
+  color: var(--player-ink);
 }
 .seat-open > strong {
   font-family: var(--font-display);
@@ -200,8 +212,53 @@ span.seat-status[data-online="false"]::before {
 .seat-local-form .button {
   min-height: 48px;
 }
+/* Eight places: two rows of smaller cards. */
+.lobby-seats[data-crowded="true"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 14px;
+}
+.lobby-seats[data-crowded="true"] .lobby-seat {
+  --card-height: clamp(176px, 25 * var(--uvh), 276px);
+  border-radius: 22px;
+}
+.lobby-seats[data-crowded="true"] .lobby-seat.filled {
+  padding-bottom: 12px;
+}
+.lobby-seats[data-crowded="true"] .player-avatar {
+  padding-top: 14px;
+}
+.lobby-seats[data-crowded="true"] .seat-name {
+  padding: 4px 10px 6px;
+  font-size: 18px;
+}
+.lobby-seats[data-crowded="true"] .seat-name > span {
+  -webkit-line-clamp: 1;
+}
+.lobby-seats[data-crowded="true"] .seat-status {
+  min-height: 32px;
+  margin-top: 5px;
+}
+.lobby-seats[data-crowded="true"] .seat-plus {
+  display: none;
+}
+.lobby-seats[data-crowded="true"] .seat-local-form {
+  padding: 8px 10px;
+  gap: 5px;
+}
+.lobby-seats[data-crowded="true"] .seat-local-form input {
+  min-height: 42px;
+}
+.lobby-seats[data-crowded="true"] .seat-local-form > div {
+  grid-template-columns: 1fr 1fr;
+}
+.lobby-seats[data-crowded="true"] .seat-local-form :is(.button, .text-button) {
+  min-height: 42px;
+  padding: 4px 6px 8px;
+  font-size: 15px;
+}
 @media (max-width: 460px) {
-  .lobby-seats {
+  .lobby-seats,
+  .lobby-seats[data-crowded="true"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .lobby-seat {

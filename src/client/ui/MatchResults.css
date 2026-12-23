@@ -20,8 +20,9 @@
   --outline: var(--line-w) solid var(--nuit);
   --outline-s: var(--line-w-s) solid var(--nuit);
   --sheet: 33em;
+  --step: 12em;
   /* From the right edge to the middle of the first step, one before the last. */
-  --winner: calc(var(--sheet) + 4em + 21em);
+  --winner: calc(var(--sheet) + 4em + 1.5 * var(--step));
   position: absolute;
   inset: 0;
   overflow: clip;
@@ -86,22 +87,37 @@
   text-wrap: balance;
 }
 
+/* The painted champion, printed and pinned under the name. */
+.end-champion {
+  position: absolute;
+  bottom: -1.6em;
+  left: 4.4em;
+  width: 23.5em;
+  padding: 0.7em;
+  border: var(--outline);
+  border-radius: 1.6em;
+  background: #ffffff;
+}
+.victory-art {
+  display: block;
+  width: 100%;
+  border-radius: 1em;
+}
+
 .podium {
   position: absolute;
   right: calc(var(--sheet) + 4em);
   bottom: 0;
   left: 4em;
   display: grid;
-  grid-template-columns: repeat(var(--steps), minmax(0, 14em));
+  grid-template-columns: repeat(var(--steps), minmax(0, var(--step)));
   justify-content: end;
   align-items: end;
 }
+/* With two players the winner stands last. */
 .end-stage:not(:has(.podium > :nth-child(3))) {
-  --winner: calc(var(--sheet) + 9em + 7em);
-}
-/* With two players the winner stands last: leave the trophy its room. */
-.podium:not(:has(> :nth-child(3))) {
-  right: calc(var(--sheet) + 9em);
+  --step: 14em;
+  --winner: calc(var(--sheet) + 4em + 0.5 * var(--step));
 }
 .podium-place {
   display: grid;
@@ -154,9 +170,6 @@
 .podium-place[data-rank="3"] .podium-step {
   --height: 15.5em;
 }
-.podium-place[data-rank="4"] .podium-step {
-  --height: 13em;
-}
 .podium-place[data-rank="1"] {
   z-index: 1;
 }
@@ -166,7 +179,7 @@
 .podium-name {
   max-width: calc(100% - 0.8em);
   overflow: hidden;
-  color: #ffffff;
+  color: var(--player-ink);
   font-family: var(--font-display);
   font-weight: 400;
   font-size: 1.7em;
@@ -188,7 +201,7 @@
 }
 .podium-rank {
   order: 3;
-  color: #ffffff;
+  color: var(--player-ink);
   font-family: var(--font-display);
   font-weight: 400;
   font-size: 4.6em;
@@ -200,13 +213,6 @@
 }
 .podium-place[data-rank="1"] .podium-wealth {
   font-size: 1.9em;
-}
-.winner-trophy {
-  position: absolute;
-  right: -3.4em;
-  bottom: -0.4em;
-  width: 8.4em;
-  rotate: 8deg;
 }
 .end-sheet {
   position: absolute;
@@ -299,6 +305,24 @@
 .standings li[data-winner="true"] + li {
   border-top-color: transparent;
 }
+/* A big table: shorter rows, so the buttons stay in view. */
+.standings[data-crowded="true"] {
+  li {
+    min-height: 3.9em;
+    padding-block: 0.25em;
+  }
+  .player-avatar {
+    width: 3.2em;
+    height: 3.2em;
+  }
+  b {
+    font-size: 1.3em;
+    -webkit-line-clamp: 1;
+  }
+  strong {
+    font-size: 1.6em;
+  }
+}
 .end-actions {
   display: grid;
   gap: 0.9em;
@@ -347,6 +371,7 @@
     position: fixed;
   }
   .end-title,
+  .end-champion,
   .podium,
   .end-sheet {
     position: relative;
@@ -356,6 +381,10 @@
   }
   .end-title {
     margin-top: 12.5em;
+  }
+  .end-champion {
+    width: 20em;
+    margin: 2em auto;
   }
   .podium {
     grid-template-columns: repeat(var(--steps), minmax(0, 1fr));

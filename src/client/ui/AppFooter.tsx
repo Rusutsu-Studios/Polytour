@@ -15,7 +15,9 @@ export default function AppFooter({
   return (
     <footer className="lobby-footer">
       <span className="lobby-credit">
-        <span>{t("Crée par Poli & GJJS", "Made by Poli & GJJS")}</span>
+        <span>{t("Un jeu Rusutsu Studios", "A Rusutsu Studios game")}</span>
+        <span aria-hidden="true">-</span>
+        <span>{t("Créé par Poli & GJJS", "Made by Poli & GJJS")}</span>
         {ping && (
           <>
             <span aria-hidden="true">-</span>

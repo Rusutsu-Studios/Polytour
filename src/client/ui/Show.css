@@ -60,7 +60,7 @@
   position: absolute;
   z-index: -1;
   inset-block: min(50% - 17.5em, -1.8em);
-  left: calc(50% - 18.5em - 56vw);
+  left: calc(50% - var(--words, 18.5em) - 56vw);
   width: 112vw;
   overflow: clip;
   border-block: calc(var(--line-w) * 1.4) solid var(--nuit);
@@ -164,6 +164,7 @@
   border: var(--outline);
   border-radius: 0.55em;
   background: var(--player-color);
+  color: var(--player-ink);
   font-family: var(--font-display);
   font-weight: 400;
   font-size: 1.2em;

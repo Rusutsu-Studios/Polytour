@@ -85,6 +85,12 @@
   font-weight: 700;
   line-height: 1.2;
 }
+.strip-name .sale-names {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .strip-hint {
   flex: 1;
   font-size: 16px;

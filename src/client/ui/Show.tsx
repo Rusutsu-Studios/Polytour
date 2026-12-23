@@ -8,7 +8,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import type { Seat } from "../../shared/engine/index.js";
-import { PLAYER_COLORS } from "./board-display.js";
+import { playerStyle } from "./board-display.js";
 import Icon from "./Icon.js";
 import type { Mood } from "./PawnPortrait.js";
 import PlayerAvatar from "./PlayerAvatar.js";
@@ -62,7 +62,8 @@ export function ShowDialog({
 }: Omit<ComponentPropsWithoutRef<"dialog">, "onKeyDown" | "onCancel"> & {
   /** Another modal took over: this one waits closed. */
   obscured?: boolean;
-  onDone: () => void;
+  /** Null when nobody may cut it short: it closes with its own time. */
+  onDone: (() => void) | null;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useModal(dialog, !obscured);
@@ -71,12 +72,14 @@ export function ShowDialog({
       {...attributes}
       ref={dialog}
       className={`show-dialog ${className ?? ""}`}
+      // onCancel covers browsers without closedby.
+      closedby={onDone ? undefined : "none"}
       onKeyDown={(event) => {
         if (event.key === "Escape") event.stopPropagation();
       }}
       onCancel={(event) => {
         event.preventDefault();
-        onDone();
+        onDone?.();
       }}
     >
       {children}
@@ -248,10 +251,7 @@ export function ShowPlayer({
   children: ReactNode;
 }) {
   return (
-    <header
-      className="show-player"
-      style={{ "--player-color": PLAYER_COLORS[seat] } as CSSProperties}
-    >
+    <header className="show-player" style={playerStyle(seat)}>
       <PlayerAvatar seat={seat} mood={mood} />
       <strong>{name}</strong>
       <span>{children}</span>

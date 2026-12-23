@@ -1,8 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CHANCE_AMOUNTS } from "../shared/board/index.js";
 import type { GameConfig } from "../shared/engine/index.js";
-import { resortFestivals } from "../shared/engine/index.js";
+import { powerCutLaps, resortFestivals } from "../shared/engine/index.js";
 import type { RoomConfig, RoomCredentials } from "../shared/protocol/index.js";
-import { RoomCodeSchema, RoomConfigSchema } from "../shared/protocol/index.js";
+import {
+  nameToSend,
+  RoomCodeSchema,
+  RoomConfigSchema,
+} from "../shared/protocol/index.js";
 import { useGameAudio } from "./audio/useGameAudio.js";
 import { BOARD_ZOOM } from "./board-view.js";
 import { director, useDirector } from "./director/director.js";
@@ -15,6 +20,7 @@ import {
 } from "./net/room.js";
 import { useCloudflarePing } from "./net/use-cloudflare-ping.js";
 import { updateSettings } from "./settings/store.js";
+import { SeatGiven } from "./ui/AbsentPlayers.js";
 import AppFooter from "./ui/AppFooter.js";
 import AppHeader from "./ui/AppHeader.js";
 import BoardPreview from "./ui/BoardPreview.js";
@@ -27,6 +33,8 @@ import NetworkError from "./ui/NetworkError.js";
 import PauseMenu, { type SettingsTab } from "./ui/PauseMenu.js";
 import { deviceSeats } from "./ui/RoomPeople.js";
 import StartOrderMoment from "./ui/StartOrderMoment.js";
+import { SeatPawns } from "./ui/seat-pawns.js";
+import { seatedPawns, seatPawns } from "./ui/table.js";
 
 const DEFAULT_CONFIG = RoomConfigSchema.parse({});
 
@@ -104,13 +112,29 @@ function App() {
     updateSettings({ boardZoom: BOARD_ZOOM.default });
     setViewResetKey((key) => key + 1);
   }
-  const debug =
+  // Everyone has the Debug tab; the small badges stay for development and ?debug.
+  const badges =
     import.meta.env.DEV ||
     new URLSearchParams(window.location.search).has("debug");
   const { serverState, viewState, reducedMotion } = useDirector();
   const room = useRoom(credentials);
   useGameAudio(deviceSeats(room.lobby, room.you?.seat ?? null));
-  const cloudflarePing = useCloudflarePing(debug, room.connection);
+  // Measuring costs requests, so it only runs while somebody can read it.
+  const [debugOpen, setDebugOpen] = useState(false);
+  const { setDebugActive } = room;
+  const changeDebugOpen = useCallback(
+    (open: boolean) => {
+      setDebugOpen(open);
+      setDebugActive(open);
+    },
+    [setDebugActive],
+  );
+  const cloudflarePing = useCloudflarePing(
+    badges || debugOpen,
+    room.connection,
+  );
+  const pawns = useMemo(() => seatPawns(room.lobby), [room.lobby]);
+  const tablePawns = useMemo(() => seatedPawns(room.lobby), [room.lobby]);
   const serverConfigKey = room.lobby ? JSON.stringify(room.lobby.config) : null;
   const activePosition = viewState?.players.find(
     (player) => player.seat === viewState.activeSeat,
@@ -123,11 +147,11 @@ function App() {
     serverConfigKey !== null && JSON.stringify(config) !== serverConfigKey;
   // Rules closed while offline cannot be sent yet; they follow the reconnection.
   const rulesWaiting = useRef(false);
-  // Play opens a lobby with three bots; a code joins a friend's room instead.
-  async function enter(join = false) {
+  // Play opens an empty lobby; a code joins a friend's room instead.
+  async function enter(join = false, target = invitationCode ?? joinCode) {
     if (entering.current) return;
-    const cleanName = name.trim();
-    const code = (invitationCode ?? joinCode).trim().toUpperCase();
+    const cleanName = nameToSend(name);
+    const code = target.trim().toUpperCase();
     if (!cleanName) {
       setFormError({
         from: "play",
@@ -158,7 +182,6 @@ function App() {
         cleanName,
         join ? config : { ...config, randomnessMode: "secure" },
         join ? code : undefined,
-        join ? 0 : 3,
       );
       try {
         localStorage.setItem("polytour-name", cleanName);
@@ -203,6 +226,14 @@ function App() {
     window.history.replaceState(null, "", window.location.pathname);
     return true;
   }
+  // A player whose place was given away comes back like anyone with the code:
+  // they watch the match and may ask for another place.
+  async function rejoin() {
+    if (!credentials) return;
+    const code = credentials.roomCode;
+    if (nameToSend(name)) return enter(true, code);
+    if (await leave()) setInvitationCode(code);
+  }
   async function copyRoom() {
     if (!credentials) return;
     try {
@@ -237,6 +268,10 @@ function App() {
     startLandingBonus: room.lobby
       ? room.lobby.startLandingBonus === true
       : true,
+    startExtraRoll: room.lobby ? room.lobby.startExtraRoll === true : true,
+    powerCutLaps: room.lobby
+      ? powerCutLaps(room.lobby)
+      : CHANCE_AMOUNTS.powerCutLaps,
   };
   const you = room.you?.seat ?? null;
   const leader = you !== null && you === room.lobby?.hostSeat;
@@ -250,174 +285,188 @@ function App() {
   const preview = (
     <BoardPreview
       config={previewConfig}
+      pawns={credentials ? tablePawns : undefined}
       viewResetKey={viewResetKey}
       onSelect={setSelected}
       onAvailable={setPreviewZoomAvailable}
     />
   );
   return (
-    <main
-      className={isGame ? "game-shell" : "lobby-shell"}
-      data-reduced-motion={reducedMotion}
-    >
-      <StartOrderMoment />
-      {!isGame && (
-        <AppHeader
-          streamer={streamer}
-          onStreamerChange={credentials ? undefined : changeStreamer}
-          settingsOpen={homeSettingsTab !== null}
-          onSettings={() => setHomeSettingsTab("video")}
-          onHelp={() => setHelpOpen(true)}
-          onLeave={
-            credentials || invitationCode !== null
-              ? () => void leave()
-              : undefined
-          }
-          leaving={room.leaving}
-          leaveDisabled={loading || room.leaving}
-        />
-      )}
-      {!credentials ? (
-        invitationCode !== null ? (
-          <section className="welcome-grid invitation-entry">
-            <InvitationEntry
+    <SeatPawns value={pawns}>
+      <main
+        className={isGame ? "game-shell" : "lobby-shell"}
+        data-reduced-motion={reducedMotion}
+      >
+        <StartOrderMoment />
+        {!isGame && (
+          <AppHeader
+            streamer={streamer}
+            onStreamerChange={credentials ? undefined : changeStreamer}
+            settingsOpen={homeSettingsTab !== null}
+            onSettings={() => setHomeSettingsTab("video")}
+            onHelp={() => setHelpOpen(true)}
+            onLeave={
+              credentials || invitationCode !== null
+                ? () => void leave()
+                : undefined
+            }
+            leaving={room.leaving}
+            leaveDisabled={loading || room.leaving}
+          />
+        )}
+        {!credentials ? (
+          invitationCode !== null ? (
+            <section className="welcome-grid invitation-entry">
+              <InvitationEntry
+                name={name}
+                onName={setName}
+                onJoin={() => void enter(true)}
+                loading={loading}
+                error={formError?.message ?? null}
+                invalid={invalidInvitation}
+              />
+              <div className="welcome-world">
+                <div className="welcome-board-preview">{preview}</div>
+              </div>
+            </section>
+          ) : (
+            <Home
               name={name}
               onName={setName}
+              code={joinCode}
+              onCode={setJoinCode}
+              config={config}
+              onConfig={setConfig}
+              onPlay={() => void enter()}
               onJoin={() => void enter(true)}
               loading={loading}
-              error={formError?.message ?? null}
-              invalid={invalidInvitation}
-            />
-            <div className="welcome-world">
-              <div className="welcome-board-preview">{preview}</div>
-            </div>
-          </section>
-        ) : (
-          <Home
-            name={name}
-            onName={setName}
-            code={joinCode}
-            onCode={setJoinCode}
+              playError={formError?.from === "play" ? formError.message : null}
+              joinError={formError?.from === "join" ? formError.message : null}
+              streamer={streamer}
+            >
+              {preview}
+            </Home>
+          )
+        ) : !game ? (
+          <Lobby
+            room={room}
             config={config}
-            onConfig={setConfig}
-            onPlay={() => void enter()}
-            onJoin={() => void enter(true)}
-            loading={loading}
-            playError={formError?.from === "play" ? formError.message : null}
-            joinError={formError?.from === "join" ? formError.message : null}
+            code={credentials.roomCode}
             streamer={streamer}
+            copied={copied}
+            onCopy={() => void copyRoom()}
+            settingsDirty={settingsDirty}
+            rulesOpen={homeSettingsTab === "rules"}
+            onRules={() => setHomeSettingsTab("rules")}
           >
             {preview}
-          </Home>
-        )
-      ) : !game ? (
-        <Lobby
-          room={room}
-          config={config}
-          code={credentials.roomCode}
-          streamer={streamer}
-          copied={copied}
-          onCopy={() => void copyRoom()}
-          settingsDirty={settingsDirty}
-          rulesOpen={homeSettingsTab === "rules"}
-          onRules={() => setHomeSettingsTab("rules")}
-        >
-          {preview}
-        </Lobby>
-      ) : (
-        <MatchView
-          game={game}
-          credentials={credentials}
-          room={room}
-          config={config}
-          selected={selected ?? activePosition ?? null}
-          onSelect={setSelected}
-          viewResetKey={viewResetKey}
-          onViewReset={resetBoardView}
-          streamer={streamer}
-          onStreamerChange={changeStreamer}
-          copied={copied}
-          copyRoom={copyRoom}
-          onLeave={() => void leave()}
-          onHelp={() => setHelpOpen(true)}
-          debug={debug}
-          cloudflarePing={cloudflarePing}
+          </Lobby>
+        ) : (
+          <MatchView
+            game={game}
+            credentials={credentials}
+            room={room}
+            config={config}
+            selected={selected ?? activePosition ?? null}
+            onSelect={setSelected}
+            viewResetKey={viewResetKey}
+            onViewReset={resetBoardView}
+            streamer={streamer}
+            onStreamerChange={changeStreamer}
+            copied={copied}
+            copyRoom={copyRoom}
+            onLeave={() => void leave()}
+            onHelp={() => setHelpOpen(true)}
+            badges={badges}
+            cloudflarePing={cloudflarePing}
+            onDebugActiveChange={changeDebugOpen}
+          />
+        )}
+        {credentials && !game && (
+          <div className="lobby-connection" role="status">
+            <span className="connection-dot" data-state={room.connection} />
+            {room.connection === "online"
+              ? t("Salle connectée", "Room connected")
+              : t("Connexion à votre salle…", "Connecting to your room…")}
+          </div>
+        )}
+        {room.error && (
+          <NetworkError
+            message={room.error}
+            offline={room.connection !== "online"}
+            leaving={room.leaving}
+            dismissed={room.dismissed}
+            onHome={() => void leave()}
+            onReconnect={room.reconnect}
+            onDismiss={room.clearError}
+          />
+        )}
+        {room.replacedBy !== null && (
+          <SeatGiven
+            newcomer={room.replacedBy}
+            busy={loading || room.leaving}
+            error={formError?.message ?? null}
+            onRejoin={() => void rejoin()}
+            onHome={() => void leave()}
+          />
+        )}
+        <Help
+          open={helpOpen}
+          onClose={() => setHelpOpen(false)}
+          mode={config.randomnessMode}
+          config={game?.config ?? previewConfig}
         />
-      )}
-      {credentials && !game && (
-        <div className="lobby-connection" role="status">
-          <span className="connection-dot" data-state={room.connection} />
-          {room.connection === "online"
-            ? t("Salle connectée", "Room connected")
-            : t("Connexion à votre salle…", "Connecting to your room…")}
-        </div>
-      )}
-      {room.error && (
-        <NetworkError
-          message={room.error}
-          offline={room.connection !== "online"}
-          leaving={room.leaving}
-          onReconnect={room.reconnect}
-          onDismiss={room.clearError}
-        />
-      )}
-      <Help
-        open={helpOpen}
-        onClose={() => setHelpOpen(false)}
-        mode={config.randomnessMode}
-        config={game?.config ?? previewConfig}
-      />
-      {!isGame && homeSettingsTab !== null && (
-        <PauseMenu
-          game={null}
-          initialSettingsTab={homeSettingsTab}
-          mySeats={[]}
-          blocked={false}
-          solo={false}
-          onRequestPause={() => {}}
-          onVote={() => {}}
-          onResume={() => {}}
-          error={null}
-          onClose={() => {
-            rulesWaiting.current = leader && roomOffline && settingsDirty;
-            setHomeSettingsTab(null);
-          }}
-          onLeave={() => {}}
-          onViewReset={resetBoardView}
-          zoomAvailable={previewZoomAvailable}
-          streamer={streamer}
-          onStreamerChange={changeStreamer}
-          debugAvailable={debug}
-          connection={room.connection}
-          ping={cloudflarePing}
-          roomDebug={credentials ? room.roomDebug : null}
-          ownSeat={room.you?.seat ?? null}
-          onDebugActiveChange={room.setDebugActive}
-          bank={null}
-          rules={
-            room.lobby
-              ? {
-                  config,
-                  disabled: !leader || roomOffline,
-                  onChange: setConfig,
-                  save: leader
-                    ? {
-                        dirty: settingsDirty,
-                        onSave: () => room.settings(config),
-                      }
-                    : undefined,
-                }
-              : null
-          }
-        />
-      )}
-      {!isGame && (
-        <AppFooter
-          ping={debug ? cloudflarePing : null}
-          onNetwork={() => setHomeSettingsTab("debug")}
-        />
-      )}
-    </main>
+        {!isGame && homeSettingsTab !== null && (
+          <PauseMenu
+            game={null}
+            initialSettingsTab={homeSettingsTab}
+            mySeats={[]}
+            blocked={false}
+            solo={false}
+            onRequestPause={() => {}}
+            onVote={() => {}}
+            onResume={() => {}}
+            error={null}
+            onClose={() => {
+              rulesWaiting.current = leader && roomOffline && settingsDirty;
+              setHomeSettingsTab(null);
+            }}
+            onLeave={() => {}}
+            onViewReset={resetBoardView}
+            zoomAvailable={previewZoomAvailable}
+            streamer={streamer}
+            onStreamerChange={changeStreamer}
+            connection={room.connection}
+            ping={cloudflarePing}
+            roomDebug={credentials ? room.roomDebug : null}
+            ownSeat={room.you?.seat ?? null}
+            onDebugActiveChange={changeDebugOpen}
+            bank={null}
+            rules={
+              room.lobby
+                ? {
+                    config,
+                    disabled: !leader || roomOffline,
+                    onChange: setConfig,
+                    save: leader
+                      ? {
+                          dirty: settingsDirty,
+                          onSave: () => room.settings(config),
+                        }
+                      : undefined,
+                  }
+                : null
+            }
+          />
+        )}
+        {!isGame && (
+          <AppFooter
+            ping={badges ? cloudflarePing : null}
+            onNetwork={() => setHomeSettingsTab("debug")}
+          />
+        )}
+      </main>
+    </SeatPawns>
   );
 }
 export default App;

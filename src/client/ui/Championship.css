@@ -1,0 +1,44 @@
+/* The championship hangs under the clock: a city and what the event does to
+   its rent. */
+.championship-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 290px;
+  padding: 4px 11px 6px 9px;
+  border: var(--outline-s);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--nuit);
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1.15;
+  white-space: nowrap;
+  --icon-tone: var(--yellow);
+}
+.championship-chip:hover:not(:disabled) {
+  background: var(--yellow-soft);
+}
+.championship-chip:disabled {
+  cursor: default;
+}
+.championship-city {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.championship-chip[data-empty] {
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
+  --icon-tone: var(--off);
+}
+.championship-multiplier {
+  color: var(--violet);
+}
+@media (max-width: 1050px) {
+  .championship-chip[data-empty] .championship-city,
+  .championship-word {
+    display: none;
+  }
+}

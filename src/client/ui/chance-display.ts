@@ -7,10 +7,13 @@ import {
   arrivalSalary,
   type ChanceCard,
   chanceRule,
+  cityTopLevel,
+  directHotels,
   economyRule,
   type GameConfig,
   type GameEvent,
   type PublicState,
+  powerCutLaps,
   worldTourRule,
 } from "../../shared/engine/index.js";
 import { translate as t } from "../i18n.js";
@@ -80,6 +83,7 @@ export function describeChanceCardDetails(
   config: GameConfig,
 ): readonly string[] {
   const rules = ruleEconomy(economyRule(config));
+  const hotels = config.hotelsAllowed !== false;
   const sale = config.sellBackPercent ?? rules.sellBackPercent;
   const shielded = t(
     "Un bouclier sur la propriété choisie bloque l’attaque et se brise.",
@@ -102,10 +106,15 @@ export function describeChanceCardDetails(
   switch (card) {
     case "Grand Tour":
       return [
-        t(
-          "Le trajet suit le plateau dans le sens du jeu et compte un tour complet. Il ne donne pas de lancer supplémentaire sur un double.",
-          "Move clockwise and complete a lap. This move does not grant another roll for doubles.",
-        ),
+        config.startExtraRoll === true
+          ? t(
+              "Le trajet suit le plateau dans le sens du jeu et compte un tour complet. Vous rejouez une seule fois, même après un double.",
+              "Move clockwise and complete a lap. You roll again only once, even after doubles.",
+            )
+          : t(
+              "Le trajet suit le plateau dans le sens du jeu et compte un tour complet. Il ne donne pas de lancer supplémentaire sur un double.",
+              "Move clockwise and complete a lap. This move does not grant another roll for doubles.",
+            ),
       ];
     case "Stranded":
       return [
@@ -204,8 +213,8 @@ export function describeChanceCardDetails(
     case "Earthquake":
       return [
         t(
-          "Choisissez une ville adverse construite, hôtels compris. Les terrains nus et les plages sont exclus. Le niveau retiré n’est pas remboursé.",
-          "Choose an opponent’s built city, including Hotels. Bare land and beaches are excluded. The removed level is not refunded.",
+          `Choisissez une ville adverse construite${hotels ? ", hôtels compris" : ""}. Les terrains nus et les plages sont exclus. Le niveau retiré n’est pas remboursé.`,
+          `Choose an opponent’s built city${hotels ? ", including Hotels" : ""}. Bare land and beaches are excluded. The removed level is not refunded.`,
         ),
         shielded,
         noTarget,
@@ -213,8 +222,8 @@ export function describeChanceCardDetails(
     case "Forced Sale":
       return [
         t(
-          `Choisissez une propriété adverse, plages comprises. Son propriétaire la revend à la banque pour ${sale} % de sa valeur. Un hôtel perd seulement son dernier niveau, remboursé de la même façon.`,
-          `Choose an opponent’s property, beaches included. Its owner sells it to the bank for ${sale}% of its value. A Hotel only loses its top level, refunded the same way.`,
+          `Choisissez une propriété adverse, plages comprises. Son propriétaire la revend à la banque pour ${sale} % de sa valeur.${hotels ? " Un hôtel perd seulement son dernier niveau, remboursé de la même façon." : ""}`,
+          `Choose an opponent’s property, beaches included. Its owner sells it to the bank for ${sale}% of its value.${hotels ? " A Hotel only loses its top level, refunded the same way." : ""}`,
         ),
         shielded,
         noTarget,
@@ -246,8 +255,8 @@ export function describeChanceCardDetails(
     case "Gift":
       return [
         t(
-          "Choisissez une de vos villes, hors hôtels et plages. Elle revient avec ses bâtiments à l’adversaire qui a le moins de cash ; en cas d’égalité, le premier dans l’ordre des tours.",
-          "Choose one of your cities, except Hotels and beaches. It goes with its buildings to the opponent with the least cash; if tied, the first in turn order.",
+          `Choisissez une de vos villes, hors ${hotels ? "hôtels et " : ""}plages. Elle revient avec ses bâtiments à l’adversaire qui a le moins de cash ; en cas d’égalité, le premier dans l’ordre des tours.`,
+          `Choose one of your cities, except ${hotels ? "Hotels and " : ""}beaches. It goes with its buildings to the opponent with the least cash; if tied, the first in turn order.`,
         ),
         noTarget,
       ];
@@ -282,37 +291,57 @@ export function describeChanceCardDetails(
           "Crossing Start backwards pays no salary and does not count a lap. This move does not grant another roll for doubles.",
         ),
       ];
-    case "Tailwind":
+    case "Tailwind": {
+      // Of the cards that move a drawn number of spaces, only this one can
+      // stop on Start.
+      const startRoll =
+        config.startExtraRoll === true
+          ? t(
+              " S’il s’arrête exactement sur le départ, vous rejouez.",
+              " If it stops exactly on Start, you roll again.",
+            )
+          : "";
       return [
         t(
-          `Un dé décide du nombre de cases, de 1 à 6. Franchir le départ rapporte ${money(config.startSalary)} et compte un tour. Ce déplacement ne donne pas de lancer supplémentaire sur un double.`,
-          `A die decides how many spaces, from 1 to 6. Passing Start pays ${money(config.startSalary)} and counts a lap. This move does not grant another roll for doubles.`,
+          `Un dé décide du nombre de cases, de 1 à 6. Franchir le départ rapporte ${money(config.startSalary)} et compte un tour. Ce déplacement ne donne pas de lancer supplémentaire sur un double.${startRoll}`,
+          `A die decides how many spaces, from 1 to 6. Passing Start pays ${money(config.startSalary)} and counts a lap. This move does not grant another roll for doubles.${startRoll}`,
         ),
       ];
+    }
     case "Power Cut":
       return [
         t(
-          `Choisissez une ville adverse, hôtels compris. Elle ne rapporte aucun loyer tant que son propriétaire n’a pas franchi le départ ${CHANCE_AMOUNTS.powerCutLaps} fois. Un nouveau propriétaire rétablit le courant ; les plages sont exclues.`,
-          `Choose an opponent’s city, Hotels included. It earns no rent until its owner has passed Start ${CHANCE_AMOUNTS.powerCutLaps} times. A new owner restores the power; beaches are excluded.`,
+          `Choisissez une ville adverse${hotels ? ", hôtels compris" : ""}. Elle ne rapporte aucun loyer ${powerCutLaps(config) === 1 ? "jusqu’au prochain passage de son propriétaire par le départ" : `tant que son propriétaire n’a pas franchi le départ ${powerCutLaps(config)} fois`}. Un nouveau propriétaire rétablit le courant ; les plages sont exclues.`,
+          `Choose an opponent’s city${hotels ? ", Hotels included" : ""}. It earns no rent until its owner ${powerCutLaps(config) === 1 ? "next passes Start" : `has passed Start ${powerCutLaps(config)} times`}. A new owner restores the power; beaches are excluded.`,
         ),
         shielded,
         noTarget,
       ];
     case "Contractor":
       return [
-        config.hotelsDirectly === true
+        directHotels(config)
           ? t(
               "Le réglage hôtels directs autorise cette carte à construire jusqu’à l’hôtel, même avant votre premier tour complet.",
               "The direct Hotels setting lets this card build up to a Hotel, even before your first completed lap.",
             )
+          : hotels
+            ? t(
+                `Avant votre premier tour complet, la limite est de ${rules.firstLapHouseCap} maisons. Après un tour complet, cette carte peut offrir l’hôtel sans attendre un retour sur la ville.`,
+                `Before your first completed lap, the limit is ${rules.firstLapHouseCap} houses. After a lap, this card can grant a Hotel without waiting to revisit the city.`,
+              )
+            : t(
+                `Avant votre premier tour complet, la limite est de ${rules.firstLapHouseCap} maisons. Ensuite, elle est de ${cityTopLevel(config)} maisons.`,
+                `Before your first completed lap, the limit is ${rules.firstLapHouseCap} houses. After it, the limit is ${cityTopLevel(config)} houses.`,
+              ),
+        hotels
+          ? t(
+              "Les plages, les hôtels et les monuments ne sont pas des cibles éligibles.",
+              "Beaches, Hotels and Landmarks are not eligible targets.",
+            )
           : t(
-              `Avant votre premier tour complet, la limite est de ${rules.firstLapHouseCap} maisons. Après un tour complet, cette carte peut offrir l’hôtel sans attendre un retour sur la ville.`,
-              `Before your first completed lap, the limit is ${rules.firstLapHouseCap} houses. After a lap, this card can grant a Hotel without waiting to revisit the city.`,
+              "Les plages et les villes déjà au maximum ne sont pas des cibles éligibles.",
+              "Beaches and cities already at the limit are not eligible targets.",
             ),
-        t(
-          "Les plages, les hôtels et les monuments ne sont pas des cibles éligibles.",
-          "Beaches, Hotels and Landmarks are not eligible targets.",
-        ),
         noTarget,
       ];
     case "Rescue Boat":
@@ -398,19 +427,26 @@ export function describeChanceCard(
   const rules = ruleEconomy(economyRule(config));
   // Landmarks guard prototype rooms; Hotels guard reference rooms from transfers.
   const reference = rules.topLevel === 4;
+  const hotels = config.hotelsAllowed !== false;
   switch (card) {
     case "Grand Tour":
       return {
         ...base,
         tone: "travel",
         badge: t("Retour au départ", "Back to Start"),
-        short: t(
-          "Allez au Départ et touchez votre salaire.",
-          "Go to Start and collect your salary.",
-        ),
+        short:
+          config.startExtraRoll === true
+            ? t(
+                "Allez au Départ, touchez votre salaire et rejouez.",
+                "Go to Start, collect your salary and roll again.",
+              )
+            : t(
+                "Allez au Départ et touchez votre salaire.",
+                "Go to Start and collect your salary.",
+              ),
         text: t(
-          `Rejoignez le Départ. Vous vous y arrêtez, donc le salaire versé est de ${money(arrivalSalary(config))}.`,
-          `Move to Start. You land on it, so the salary paid is ${money(arrivalSalary(config))}.`,
+          `Rejoignez le Départ. Vous vous y arrêtez, donc le salaire versé est de ${money(arrivalSalary(config))}${config.startExtraRoll === true ? " et vous rejouez" : ""}.`,
+          `Move to Start. You land on it, so the salary paid is ${money(arrivalSalary(config))}${config.startExtraRoll === true ? " and you roll again" : ""}.`,
         ),
       };
     case "Stranded":
@@ -558,8 +594,8 @@ export function describeChanceCard(
         ),
         text: reference
           ? t(
-              "Choisissez une ville adverse construite pour lui retirer un niveau, hôtels compris.",
-              "Choose an opponent’s built city to remove one building level, Hotels included.",
+              `Choisissez une ville adverse construite pour lui retirer un niveau${hotels ? ", hôtels compris" : ""}.`,
+              `Choose an opponent’s built city to remove one building level${hotels ? ", Hotels included" : ""}.`,
             )
           : t(
               "Si une ville adverse est éligible, choisissez-la pour retirer un niveau de construction. Les monuments sont protégés.",
@@ -577,8 +613,8 @@ export function describeChanceCard(
         ),
         text: reference
           ? t(
-              "Votre ville éligible la moins chère peut être échangée contre une ville adverse de prix égal ou inférieur, hors hôtels.",
-              "Swap your cheapest eligible city for an opponent’s city of equal or lower land price. Hotels are excluded.",
+              `Votre ville éligible la moins chère peut être échangée contre une ville adverse de prix égal ou inférieur${hotels ? ", hors hôtels" : ""}.`,
+              `Swap your cheapest eligible city for an opponent’s city of equal or lower land price.${hotels ? " Hotels are excluded." : ""}`,
             )
           : t(
               "Votre ville éligible la moins chère peut être échangée contre une ville adverse de prix égal ou inférieur, hors monuments.",
@@ -622,8 +658,8 @@ export function describeChanceCard(
           "Force an opponent to sell a property.",
         ),
         text: t(
-          "Choisissez une propriété adverse : elle retourne à la banque et son propriétaire est remboursé. Un hôtel perd seulement un niveau.",
-          "Choose an opponent’s property: it returns to the bank and its owner is refunded. A Hotel only loses one level.",
+          `Choisissez une propriété adverse : elle retourne à la banque et son propriétaire est remboursé.${hotels ? " Un hôtel perd seulement un niveau." : ""}`,
+          `Choose an opponent’s property: it returns to the bank and its owner is refunded.${hotels ? " A Hotel only loses one level." : ""}`,
         ),
       };
     case "Shield":
@@ -695,23 +731,25 @@ export function describeChanceCard(
           "After this card, you roll the dice again.",
         ),
       };
-    case "Power Cut":
+    case "Power Cut": {
+      const laps = powerCutLaps(config);
       return {
         ...base,
         tone: "cost",
         badge: t(
-          `Aucun loyer pendant ${CHANCE_AMOUNTS.powerCutLaps} tours`,
-          `No rent for ${CHANCE_AMOUNTS.powerCutLaps} laps`,
+          `Aucun loyer pendant ${laps} tour${laps === 1 ? "" : "s"}`,
+          `No rent for ${laps} lap${laps === 1 ? "" : "s"}`,
         ),
         short: t(
           "Coupez le courant d’une ville adverse.",
           "Cut the power of an opponent’s city.",
         ),
         text: t(
-          `Choisissez une ville adverse : elle ne rapporte plus de loyer pendant ${CHANCE_AMOUNTS.powerCutLaps} tours de son propriétaire.`,
-          `Choose an opponent’s city: it earns no rent for its owner’s next ${CHANCE_AMOUNTS.powerCutLaps} laps.`,
+          `Choisissez une ville adverse : elle ne rapporte plus de loyer pendant ${laps === 1 ? "un tour" : `${laps} tours`} de son propriétaire.`,
+          `Choose an opponent’s city: it earns no rent for its owner’s next ${laps === 1 ? "lap" : `${laps} laps`}.`,
         ),
       };
+    }
     case "Contractor":
       return {
         ...base,

@@ -274,6 +274,42 @@ describe("room debug server envelopes", () => {
       ),
     ).toThrow();
   });
+  it("carries the Start roll, Power Cut and Hotel rules of a room", () => {
+    const rules = { startExtraRoll: true, powerCutLaps: 1 };
+    const created = createGame(
+      { ...DEFAULT_GAME_CONFIG, hotelsAllowed: false },
+      [
+        { playerId: "ada", name: "Ada", control: "human" },
+        { playerId: "bea", name: "Bea", control: "human" },
+      ],
+      7,
+      { now: 0 },
+    ).state;
+    const pending = {
+      kind: "roll",
+      seat: created.activeSeat,
+      deadline: 30_000,
+      again: "start",
+    };
+    const message = {
+      ...welcome,
+      lobby: { ...welcome.lobby, ...rules },
+      snapshot: { ...created, pending },
+    };
+    expect(parseServerMessage(JSON.stringify(message))).toMatchObject({
+      lobby: rules,
+      snapshot: { config: { ...rules, hotelsAllowed: false }, pending },
+    });
+    for (const wrong of [{ startExtraRoll: "yes" }, { powerCutLaps: 2 }])
+      expect(() =>
+        parseServerMessage(
+          JSON.stringify({
+            ...message,
+            lobby: { ...message.lobby, ...wrong },
+          }),
+        ),
+      ).toThrow();
+  });
   it("validates pause and resume events before they reach the reducer", () => {
     const events = [
       {
@@ -417,7 +453,7 @@ describe("room debug server envelopes", () => {
       parseServerMessage(
         JSON.stringify({
           type: "room-diagnostics",
-          value: { ...diagnostics, peers: Array(5).fill(diagnostics.peers[0]) },
+          value: { ...diagnostics, peers: Array(9).fill(diagnostics.peers[0]) },
         }),
       ),
     ).toThrow();

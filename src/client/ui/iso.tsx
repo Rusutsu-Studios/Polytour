@@ -26,43 +26,6 @@ export function onRight(a: number, b: number, z: number, w: number, h: number) {
   return points([a, b, z], [a, b - w, z], [a, b - w, z + h], [a, b, z + h]);
 }
 
-export function Box({
-  a,
-  b,
-  z = 0,
-  w,
-  d,
-  h,
-  tone = "wall",
-}: {
-  a: number;
-  b: number;
-  z?: number;
-  w: number;
-  d: number;
-  h: number;
-  /** Names the pair of classes that colour its lit and shaded sides. */
-  tone?: string;
-}) {
-  const [a1, b1, z1] = [a + w, b + d, z + h];
-  return (
-    <>
-      <polygon
-        className={`iso-${tone}`}
-        points={points([a, b1, z], [a1, b1, z], [a1, b1, z1], [a, b1, z1])}
-      />
-      <polygon
-        className={`iso-${tone}-shade`}
-        points={points([a1, b1, z], [a1, b, z], [a1, b, z1], [a1, b1, z1])}
-      />
-      <polygon
-        className={`iso-${tone}-top`}
-        points={points([a, b, z1], [a1, b, z1], [a1, b1, z1], [a, b1, z1])}
-      />
-    </>
-  );
-}
-
 export function Tree({
   a,
   b,
@@ -116,7 +79,7 @@ export function Lot({
   ground = "grass",
   children,
 }: {
-  ground?: "grass" | "sand" | "sea" | "paving" | "tarmac";
+  ground?: "grass" | "sand";
   children: ReactNode;
 }) {
   const depth = -17;

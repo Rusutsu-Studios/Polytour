@@ -30,10 +30,10 @@
   --ray: #d63029;
 }
 .event-note[data-corner^="top"] {
-  top: 130px;
+  top: calc(130px + var(--stack, 0) * 98px);
 }
 .event-note[data-corner^="bottom"] {
-  bottom: 142px;
+  bottom: calc(142px + var(--stack, 0) * 98px);
   transform-origin: var(--tail) 100%;
 }
 .event-note[data-corner$="left"] {

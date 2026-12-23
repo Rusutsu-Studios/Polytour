@@ -3,13 +3,14 @@ import { type CSSProperties, useRef } from "react";
 import { getBoard } from "../../shared/board/index.js";
 import {
   type Action,
+  boardRule,
   getProperty,
   legalActions,
   type PublicState,
-  propertyRefund,
   type Seat,
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
+import { hotelCity } from "../scene/hotels/cities.js";
 import ActionButton from "./ActionButton.js";
 import {
   levelName,
@@ -23,6 +24,11 @@ import DecisionTimer from "./DecisionTimer.js";
 import { confirmLabel } from "./decision-copy.js";
 import Icon from "./Icon.js";
 import PriceLabel from "./PriceLabel.js";
+import {
+  type SaleAction,
+  saleRefund,
+  sellsTogether,
+} from "./sale-selection.js";
 import { TRAY_MOTION } from "./tray-motion.js";
 import { useBoardFocus } from "./useBoardFocus.js";
 import { useLasting } from "./useLasting.js";
@@ -41,6 +47,7 @@ export default function SaleStrip({
   settled,
   countdown,
   decline,
+  tiles,
   selected,
   blocked,
   unavailableReason,
@@ -54,7 +61,9 @@ export default function SaleStrip({
   settled: boolean;
   countdown: number;
   decline: Action | undefined;
-  selected: Action | undefined;
+  /** What is chosen so far, in the order of the clicks. */
+  tiles: readonly number[];
+  selected: SaleAction | undefined;
   blocked: boolean;
   unavailableReason: string;
   reducedMotion: boolean;
@@ -73,9 +82,10 @@ export default function SaleStrip({
     !leaving,
   );
   const cash = state.players.find((player) => player.seat === seat)?.cash ?? 0;
-  const tile = selected?.type === "Sell" ? selected.tile : null;
+  const tile = tiles.at(-1) ?? null;
+  const several = tiles.length > 1;
   const property = tile === null ? undefined : getProperty(state, tile);
-  const refund = tile === null ? null : propertyRefund(state, tile);
+  const refund = tile === null ? null : saleRefund(state, tiles);
   const after = refund === null ? null : cash + refund;
   const covered =
     cash >= 0 ? 100 : Math.min(100, Math.round(((refund ?? 0) / -cash) * 100));
@@ -111,6 +121,7 @@ export default function SaleStrip({
           className="strip-art"
           key={tile ?? "none"}
           data-empty={tile === null}
+          data-several={several}
           aria-hidden="true"
         >
           {tile === null ? (
@@ -119,6 +130,7 @@ export default function SaleStrip({
             <CityIllustration
               level={property?.level ?? 0}
               color={PLAYER_COLORS[seat]}
+              city={hotelCity(tile, boardRule(state.config))}
               accent={tileColor(tile, state.config)}
               resort={getBoard(state.config)[tile].kind === "resort"}
               flag
@@ -132,19 +144,28 @@ export default function SaleStrip({
           aria-live="polite"
         >
           <strong>
-            {tile === null
-              ? t("Choisissez une ville", "Choose a city")
-              : tileName(tile, state.config)}
+            {several
+              ? t(`${tiles.length} propriétés`, `${tiles.length} properties`)
+              : tile === null
+                ? t("Choisissez une ville", "Choose a city")
+                : tileName(tile, state.config)}
           </strong>
-          <span>
-            {property
-              ? levelName(property.level)
-              : settled
-                ? t("Dette réglée.", "Debt settled.")
-                : t(
-                    "Cliquez une ville en surbrillance",
-                    "Click a highlighted city",
-                  )}
+          <span className={several ? "sale-names" : undefined}>
+            {several
+              ? tiles.map((each) => tileName(each, state.config)).join(", ")
+              : property
+                ? levelName(property.level)
+                : settled
+                  ? t("Dette réglée.", "Debt settled.")
+                  : sellsTogether(state)
+                    ? t(
+                        "Cliquez une ou plusieurs villes en surbrillance",
+                        "Click one or more highlighted cities",
+                      )
+                    : t(
+                        "Cliquez une ville en surbrillance",
+                        "Click a highlighted city",
+                      )}
           </span>
         </div>
         <div className="sale-accounts">

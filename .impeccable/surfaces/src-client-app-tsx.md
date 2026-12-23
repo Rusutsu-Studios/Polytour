@@ -14,7 +14,7 @@ BoardScene.tsx. Experience: the board is the play surface.
 
 ## Audience, task and constraints
 
-Four friends on PC, or one human with three server bots. Roll, buy, build and finish
+Four friends on PC, or one human with server bots. Roll, buy, build and finish
 a match using mouse and keyboard. Preserve authoritative rules, credentials,
 reconnect, the Director, illustrated decisions and hidden detail tools.
 
@@ -23,7 +23,8 @@ reconnect, the Director, illustrated decisions and hidden detail tools.
 The user explicitly pinned the familiar property-board composition and then asked
 for a clearer, less raised board: thin physical edge, shallow long rectangular
 tiles, simple small buildings in their outer band, readable printed city names and
-amounts, and pawns along an inner lane with an exact tile marker. Four compact
+amounts, and pawns on a pale pavement at the front of each space, solid only for
+the player in turn, with an exact tile marker. Up to eight compact
 corner medallions frame the board on a sunburst sky. The current action sits at
 bottom center. Every control is a chunky toy piece with a thick outline and a lip;
 DESIGN.md holds the system. A decision rises from the bottom as a tray and dims the

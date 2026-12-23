@@ -7,13 +7,14 @@ import {
   useRef,
 } from "react";
 import { createPortal } from "react-dom";
-import { getBoard, ruleEconomy } from "../../shared/board/index.js";
+import { getBoard } from "../../shared/board/index.js";
 import type { BuildLevel } from "../../shared/board/types.js";
 import {
   type Action,
   actionCost,
+  boardRule,
   buyoutPriceAt,
-  economyRule,
+  cityTopLevel,
   getProperty,
   maxBuildLevel,
   type PublicState,
@@ -22,6 +23,7 @@ import {
   type Seat,
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
+import { hotelCity } from "../scene/hotels/cities.js";
 import ActionButton from "./ActionButton.js";
 import {
   levelName,
@@ -71,8 +73,8 @@ function ruleCap(state: PublicState, pending: TrayPending, seat: Seat): number {
 }
 
 /**
- * Every level up to the hotel; the ones this player cannot take now stay on
- * the table, locked, so the hotel reads as "not yet".
+ * Every level the room allows, up to the hotel; the ones this player cannot
+ * take now stay on the table, locked, so they read as "not yet".
  */
 function levelSteps(
   state: PublicState,
@@ -87,7 +89,7 @@ function levelSteps(
       ? 0
       : (getProperty(state, pending.tile)?.level ?? 0) + 1;
   const last = Math.min(
-    ruleEconomy(economyRule(state.config)).topLevel,
+    cityTopLevel(state.config),
     Math.max(4, ruleCap(state, pending, seat)),
   );
   const steps: { action: ConstructionAction; legal: boolean }[] = [];
@@ -175,6 +177,7 @@ export default function DecisionTray({
     [tile ?? player?.position ?? 0],
     !leaving,
   );
+  const city = tile === null ? null : hotelCity(tile, boardRule(state.config));
   const property = tile === null ? undefined : getProperty(state, tile);
   const owner =
     property?.owner != null
@@ -424,6 +427,7 @@ export default function DecisionTray({
                 color={
                   PLAYER_COLORS[construction ? seat : (owner?.seat ?? seat)]
                 }
+                city={city}
                 accent={tileColor(tile, state.config)}
                 resort={resort}
                 flag
@@ -535,6 +539,7 @@ export default function DecisionTray({
                           <CityIllustration
                             level={action.level}
                             color={PLAYER_COLORS[seat]}
+                            city={city}
                             accent={
                               tile === null
                                 ? undefined

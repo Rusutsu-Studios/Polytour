@@ -1,0 +1,146 @@
+import { type ReactNode, useId } from "react";
+import type { Seat } from "../../shared/engine/index.js";
+import { PLAYER_COLORS } from "./board-display.js";
+import { tintMatrix } from "./tint.js";
+import "./NoticePicture.css";
+
+type Tint = { readonly layer: string; readonly seat: Seat };
+
+/**
+ * Generated scenes (docs/CARD_ART.md): `buy-<seat>` and
+ * `buyout-<buyer seat>-<owner seat>` for a purchase, `bankrupt` and `doubles`
+ * for everyone.
+ */
+const SCENES = import.meta.glob<string>("./notice/*.webp", {
+  eager: true,
+  import: "default",
+});
+/** The seats whose own colour is painted; the clothes of the others are tinted. */
+const PAINTED_SEATS: readonly Seat[] = [0, 1, 3];
+/** The picture for these players, and the clothes to tint over it. */
+function castScene(buyer: Seat, owner: Seat | null) {
+  const own = PAINTED_SEATS.includes(buyer);
+  if (owner === null)
+    return own
+      ? { scene: `buy-${buyer}`, tints: [] }
+      : { scene: "buy-1", tints: [{ layer: "tint-buy", seat: buyer }] };
+  const tints: Tint[] = [];
+  if (!own) tints.push({ layer: "tint-buyer", seat: buyer });
+  if (!PAINTED_SEATS.includes(owner))
+    tints.push({ layer: "tint-owner", seat: owner });
+  // A tinted player wears any painted colour but the other player's.
+  const buyerScene = own ? buyer : owner === 1 ? 0 : 1;
+  const ownerScene = PAINTED_SEATS.includes(owner)
+    ? owner
+    : buyerScene === 0
+      ? 1
+      : 0;
+  return { scene: `buyout-${buyerScene}-${ownerScene}`, tints };
+}
+/**
+ * Where each kind of scene holds its blank price sign: centre and width in the
+ * 800 x 470 picture.
+ */
+const SIGNS = {
+  buy: { x: 532, y: 257, width: 236 },
+  buyout: { x: 530, y: 265, width: 231 },
+} as const;
+
+/** A painted scene, framed like a photo handed around the table. */
+function Picture({
+  scene,
+  tints,
+  children,
+}: {
+  scene: string;
+  tints: readonly Tint[];
+  children?: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div className="notice-picture" aria-hidden="true">
+      <svg viewBox="0 0 800 470" aria-hidden="true" focusable="false">
+        <defs>
+          {tints.map(({ layer, seat }) => (
+            <filter
+              key={layer}
+              id={`${id}${layer}`}
+              x="0"
+              y="0"
+              width="1"
+              height="1"
+              colorInterpolationFilters="sRGB"
+            >
+              <feColorMatrix values={tintMatrix(PLAYER_COLORS[seat])} />
+            </filter>
+          ))}
+        </defs>
+        <image
+          href={SCENES[`./notice/${scene}.webp`]}
+          width="800"
+          height="470"
+          preserveAspectRatio="xMidYMid slice"
+        />
+        {tints.map(({ layer }) => (
+          <image
+            key={layer}
+            href={SCENES[`./notice/${layer}.webp`]}
+            width="800"
+            height="470"
+            preserveAspectRatio="xMidYMid slice"
+            filter={`url(#${id}${layer})`}
+          />
+        ))}
+        {children}
+      </svg>
+    </div>
+  );
+}
+
+/** A purchase out of reach, with the real price written on its blank sign. */
+export function PurchasePicture({
+  buyer,
+  owner,
+  price,
+}: {
+  buyer: Seat;
+  /** Whose city it is, in a buyout. */
+  owner: Seat | null;
+  price: string;
+}) {
+  const { scene, tints } = castScene(buyer, owner);
+  const sign = SIGNS[scene.startsWith("buyout") ? "buyout" : "buy"];
+  return (
+    <Picture scene={scene} tints={tints}>
+      <text
+        className="notice-price"
+        x={sign.x}
+        y={sign.y}
+        textAnchor="middle"
+        dominantBaseline="central"
+        // About 0.6 em per character keeps "1,16 M" inside the sign too.
+        fontSize={Math.min(sign.width / 3.6, (sign.width * 1.4) / price.length)}
+      >
+        {price}
+      </text>
+    </Picture>
+  );
+}
+
+/** The one seat whose colour the royal blue scenes already wear. */
+const BLUE_SEAT: Seat = 1;
+/** A scene painted once, in royal blue, and tinted for every other player. */
+export function SoloPicture({
+  scene,
+  seat,
+}: {
+  scene: "bankrupt" | "doubles";
+  seat: Seat;
+}) {
+  return (
+    <Picture
+      scene={scene}
+      tints={seat === BLUE_SEAT ? [] : [{ layer: `tint-${scene}`, seat }]}
+    />
+  );
+}

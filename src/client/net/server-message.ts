@@ -1,20 +1,26 @@
 import { z } from "zod";
+import { SEATS } from "../../shared/board/index.js";
 import type { GameEvent, PublicState } from "../../shared/engine/index.js";
 import type { ServerMessage } from "../../shared/protocol/index.js";
-import { RoomConfigSchema } from "../../shared/protocol/index.js";
+import {
+  PawnSchema,
+  RoomConfigSchema,
+  SeatSchema,
+} from "../../shared/protocol/index.js";
 import { RoomDiagnosticsSchema } from "../../shared/protocol/room-diagnostics.js";
 
-const seat = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
+const seat = SeatSchema;
 const botDifficulty = z.enum(["easy", "medium", "hard"]);
 const tile = z.number().int().min(0).max(31);
 const integer = z.number().int();
+const powerCutLaps = z.union([z.literal(1), z.literal(3)]);
 const pause = z
   .discriminatedUnion("kind", [
     z.object({
       kind: z.literal("vote"),
       requestedBy: seat,
-      requiredSeats: z.array(seat).min(2).max(4),
-      acceptedSeats: z.array(seat).min(1).max(4),
+      requiredSeats: z.array(seat).min(2).max(SEATS.length),
+      acceptedSeats: z.array(seat).min(1).max(SEATS.length),
       deadline: integer.nonnegative(),
     }),
     z.object({
@@ -54,6 +60,9 @@ const publicState = z.object({
       resortFestivals: z.boolean().optional(),
       escapeCard: z.boolean().optional(),
       startLandingBonus: z.boolean().optional(),
+      startExtraRoll: z.boolean().optional(),
+      powerCutLaps: powerCutLaps.optional(),
+      hotelsAllowed: z.boolean().optional(),
       botDifficulty: botDifficulty.optional(),
       turnOrderRule: z.enum(["clockwise", "shuffled"]).optional(),
       festivalDistribution: z.enum(["spread", "random"]).optional(),
@@ -199,6 +208,7 @@ const lobby = z.object({
         name: z.string(),
         approved: z.boolean(),
         online: z.boolean(),
+        wants: seat.nullable().default(null),
       }),
     )
     .default([]),
@@ -216,7 +226,9 @@ const lobby = z.object({
   buildAfterBuyout: z.boolean().default(true),
   escapeCard: z.boolean().optional(),
   startLandingBonus: z.boolean().optional(),
+  startExtraRoll: z.boolean().optional(),
   chanceRule: z.enum(["reworked", "original"]).default("reworked"),
+  powerCutLaps: powerCutLaps.optional(),
   turnOrderRule: z.enum(["clockwise", "shuffled"]).optional(),
   festivalDistribution: z.enum(["spread", "random"]).optional(),
   resortFestivals: z.boolean().optional(),
@@ -227,11 +239,15 @@ const lobby = z.object({
         name: z.string(),
         control: z.enum(["human", "bot"]).nullable(),
         botDifficulty: botDifficulty.optional(),
+        pawn: PawnSchema.nullable().default(null),
         online: z.boolean(),
         controller: seat.nullable().default(null),
+        absent: z.boolean().optional(),
+        missed: integer.nonnegative().optional(),
       }),
     )
-    .length(4),
+    // Rooms opened before the table grew to eight places keep their four.
+    .refine((seats) => seats.length === SEATS.length || seats.length === 4),
 });
 const commitment = z.object({
   mode: z.enum(["secure", "drand"]),
@@ -289,6 +305,7 @@ const envelope = z.discriminatedUnion("type", [
     status: z.enum(["online", "away", "bot"]),
   }),
   randomness.extend({ type: z.literal("randomness") }),
+  z.object({ type: z.literal("considering"), seat, tile: tile.nullable() }),
   z.object({ type: z.literal("pong"), t: z.number(), serverNow: z.number() }),
   z.object({
     type: z.literal("room-diagnostics"),

@@ -26,18 +26,15 @@
 - The board takes more room in the lobby, and connection messages no longer cover it
   during a match.
 - Who starts, your Chance cards, your taxes and your purchases out of reach take the
-  whole screen for a moment, with a large drawing and a stamped title. All twenty-five
-  Chance cards are redrawn.
+  whole screen for a moment, with a large painted picture and a stamped title.
 - Another player's card, tax or purchase out of reach is now told in a small note beside
   their portrait, so you keep the board in view. A card that hits you still takes the
   whole screen.
 - Rent, purchases and gains show as a large amount on the portraits of the players who
   pay and receive.
-- A red board announces a bankruptcy while the match goes on, and says which debt
-  could not be paid.
-- Matches end on a podium: every player stands on a step in their color, the winner
-  holds the cup, and the final standings show cash and properties. A button brings the
-  finished board back into view.
+- Matches end on a podium: the best players stand on a step in their color beside a
+  picture of the champion, and the final standings show everyone's cash and properties.
+  A button brings the finished board back into view.
 - With the keyboard, the game now takes you to your next choice when a decision closes,
   and high contrast mode clearly shows what is selected.
 - A room code that does not work is explained next to the code you typed.

@@ -5,8 +5,6 @@
 - Player portraits show the same hat as their pawn, in the corners of the match, in
   the lobby and on the end screen, so you can match a player to a pawn at a glance.
 - Pawns stretch as they hop and squash as they land.
-- Hotels are now grand buildings with two wings, an awning and a golden finial, and
-  a bought beach gets a hut on a wooden deck, with a roof in its owner's colour.
 
 ### Changed
 

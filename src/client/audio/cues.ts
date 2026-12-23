@@ -10,6 +10,8 @@ export type Cue = {
   readonly at: number;
   /** False when somebody else acted: the sound is then quieter. */
   readonly own: boolean;
+  /** Worth hearing to its end: the next sound waits, or is dropped. */
+  readonly whole?: boolean;
 };
 export type EventCues = {
   readonly main?: Cue;
@@ -46,21 +48,28 @@ function spaced(times: readonly number[]): number[] {
   return kept;
 }
 
-/** A World Tour departure closes the option, then moves the pawn, undiced. */
-function departs(seat: Seat, upcoming: readonly GameEvent[]) {
+/**
+ * Who leaves on a World Tour with this event, if anybody: a departure closes
+ * the option, then moves the pawn without a roll.
+ */
+function departing(event: GameEvent, upcoming: readonly GameEvent[]) {
+  if (event.type !== "TravelOptionChanged" || event.available) return null;
   const next = upcoming.find(
     ({ type }) =>
       type === "PlayerMoved" ||
       type === "DiceRolled" ||
       type === "TurnAdvanced",
   );
-  return next?.type === "PlayerMoved" && next.seat === seat;
+  return next?.type === "PlayerMoved" && next.seat === event.seat
+    ? event.seat
+    : null;
 }
 
 /**
  * What an event sounds like on this screen. At most one main sound each, and
- * nothing at all while the view is catching up. Money earned is only heard by
- * the player who earns it; events left out here are silent on purpose.
+ * nothing at all while the view is catching up, except the flight somebody here
+ * just paid for. Money earned is only heard by the player who earns it; events
+ * left out here are silent on purpose.
  */
 export function cuesFor(
   event: GameEvent,
@@ -75,9 +84,11 @@ export function cuesFor(
   >,
   localSeats: readonly Seat[],
 ): EventCues {
-  if (context.playbackRate > 1) return SILENT;
   const still = context.reducedMotion;
   const local = (seat: Seat) => localSeats.includes(seat);
+  const traveller = departing(event, context.upcoming);
+  const flight = traveller !== null && local(traveller);
+  if (context.playbackRate > 1 && !flight) return SILENT;
   const main = (sound: SoundId, at = 0, own = true): EventCues => ({
     main: { sound, at: still ? 0 : at, own },
     steps: [],
@@ -111,9 +122,12 @@ export function cuesFor(
     case "SalaryPaid":
       return local(event.seat) ? main("salary") : SILENT;
     case "TravelOptionChanged":
-      return !event.available && departs(event.seat, context.upcoming)
-        ? main("travel", 0, local(event.seat))
-        : SILENT;
+      return traveller === null
+        ? SILENT
+        : {
+            main: { sound: "travel", at: 0, own: flight, whole: flight },
+            steps: [],
+          };
     case "PropertyBought":
       return main("buy", 0, local(event.seat));
     case "PropertySold":

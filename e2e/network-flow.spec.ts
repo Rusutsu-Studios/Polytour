@@ -1,5 +1,6 @@
 import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
 import {
+  OPENED_ELSEWHERE_CODE,
   PROTOCOL_VERSION,
   RoomConfigSchema,
 } from "../src/shared/protocol/index.js";
@@ -286,6 +287,9 @@ test("does not retry a room that rejects its socket session", async ({
   );
   await page.clock.runFor(60_000);
   expect(attempts).toBe(1);
+  // Only this connection was refused: the place is still there to go back to.
+  await page.getByRole("button", { name: "Reconnecter" }).click();
+  await expect.poll(() => attempts).toBe(2);
 });
 
 test("confirms leaving before clearing the lobby, even with a pending socket command", async ({
@@ -459,8 +463,38 @@ test("explains a departure from another tab and does not reconnect it", async ({
   await expect(page.getByRole("alert")).toContainText(
     "Vous avez quitté cette salle depuis un autre onglet",
   );
+  await expect(page.getByRole("alert").getByRole("button")).toHaveText([
+    "Retour à l’accueil",
+  ]);
   await page.clock.runFor(60_000);
   expect(sockets).toHaveLength(1);
+});
+
+test("says that the game goes on in another window and comes back on request", async ({
+  page,
+}) => {
+  await pauseTimers(page);
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket("**/ws/room/**", (ws) => {
+    sockets.push(ws);
+    ws.onMessage(() => ws.send(welcome()));
+  });
+  await enterMockRoom(page);
+  const dot = page.locator(".connection-dot");
+  await expect(dot).toHaveAttribute("data-state", "online");
+  await sockets[0].close({
+    code: OPENED_ELSEWHERE_CODE,
+    reason: "Opened elsewhere",
+  });
+  await expect(page.getByRole("alert")).toContainText(
+    "La partie continue dans une autre fenêtre",
+  );
+  await page.clock.runFor(60_000);
+  expect(sockets).toHaveLength(1);
+  await page.getByRole("button", { name: "Reconnecter" }).click();
+  await expect(dot).toHaveAttribute("data-state", "online");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(sockets).toHaveLength(2);
 });
 
 test("requires refresh for a previous protocol and never enables stale game actions", async ({

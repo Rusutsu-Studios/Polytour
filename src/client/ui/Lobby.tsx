@@ -63,6 +63,7 @@ export default function Lobby({
   )?.name;
   const seated =
     lobby?.seats.filter((seat) => seat.control !== null).length ?? 0;
+  const places = lobby?.seats.length ?? ECONOMY.maximumPlayers;
   return (
     <section className="room-lobby">
       <div className="room-lobby-main">
@@ -71,8 +72,8 @@ export default function Lobby({
             <h1>{t("Joueurs", "Players")}</h1>
             <p className="lobby-intro">
               {t(
-                "Partagez le code : vos amis prennent la place des bots.",
-                "Share the code: friends take the bots’ seats.",
+                "Avec ce code, un ami prend une place libre, ou celle d’un bot si la salle est pleine. Une personne à côté de vous peut jouer sur ce PC.",
+                "With this code, a friend takes an open seat, or a bot’s seat if the room is full. Someone next to you can play on this PC.",
               )}
             </p>
           </div>
@@ -104,7 +105,9 @@ export default function Lobby({
           onBotDifficulty={room.botDifficulty}
           onAddLocal={room.addLocal}
           onRemoveLocal={room.removeLocal}
+          onRemovePlayer={room.removePlayer}
           onTransferHost={room.transferHost}
+          onPawn={room.choosePawn}
         />
         <div className="lobby-launch">
           {leader && (
@@ -187,18 +190,22 @@ export default function Lobby({
               disabled={offline}
               onChange={room.lock}
             />
-            <p className="lobby-count" role="status">
+            <p
+              className="lobby-count"
+              role="status"
+              data-missing={seated < ECONOMY.minimumPlayers || undefined}
+            >
               {seated < ECONOMY.minimumPlayers
                 ? t(
                     "Il faut au moins 2 joueurs : ajoutez un bot ou invitez un ami.",
                     "At least 2 players are needed: add a bot or invite a friend.",
                   )
-                : seated < ECONOMY.maximumPlayers
+                : seated < places
                   ? t(
                       `Partie à ${seated} joueurs. Les places libres resteront vides.`,
                       `${seated}-player game. Open seats will stay empty.`,
                     )
-                  : t("Partie à 4 joueurs.", "4-player game.")}
+                  : t(`Partie à ${seated} joueurs.`, `${seated}-player game.`)}
             </p>
           </div>
         )}
@@ -212,6 +219,7 @@ export default function Lobby({
           onAdmit={room.admit}
           onDeny={room.deny}
           onReplaceBot={room.replaceBot}
+          onDeclineClaim={room.declineClaim}
         />
       </div>
       <div className="room-preview">{children}</div>

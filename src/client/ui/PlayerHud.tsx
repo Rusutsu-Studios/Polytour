@@ -1,6 +1,7 @@
 import { AnimatePresence, animate, motion } from "motion/react";
 import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
+import { ECONOMY } from "../../shared/board/index.js";
 import type {
   PlayerState,
   PublicState,
@@ -9,29 +10,54 @@ import type {
 import { netWorth } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
 import { translate as t } from "../i18n.js";
-import { fullMoney, money, PLAYER_COLORS } from "./board-display.js";
+import { fullMoney, money, playerStyle } from "./board-display.js";
 import { botDifficultyName } from "./bot-display.js";
 import CoinIcon from "./CoinIcon.js";
 import { cardName } from "./chance-display.js";
 import Digits from "./Digits.js";
 import HeldCardHand from "./HeldCardHand.js";
+import Icon from "./Icon.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import TurnRing from "./TurnRing.js";
+import { cardPlace } from "./table.js";
 import { useLeaving } from "./useLeaving.js";
 import type { MoneyMoves } from "./useMoneyMoves.js";
 import "./PriceLabel.css";
 import "./PlayerHud.css";
 
-/** Screen corners in turn order, clockwise from your own; more seats stack. */
-const CORNERS = [
-  "bottom-left",
-  "top-left",
-  "top-right",
-  "bottom-right",
-] as const;
 /** Where a player stands on every screen: their own set and their news. */
-export function seatCorner(seat: Seat) {
-  return CORNERS[seat % CORNERS.length] ?? CORNERS[0];
+export function seatCorner(seat: Seat, seats: readonly Seat[]) {
+  const { side, edge, rank } = cardPlace(seat, seats);
+  return { corner: `${edge}-${side}`, rank } as const;
+}
+
+/** Two words over the active player: what everybody is waiting for. */
+function turnLabel(pending: PublicState["pending"], mine: boolean) {
+  if (mine) return t("À vous !", "Your turn!");
+  switch (pending?.kind) {
+    case undefined:
+      return t("Joue", "Playing");
+    case "roll":
+      return t("Lance les dés", "Rolling");
+    case "island":
+      return t("Sur l’île", "On the island");
+    case "travel":
+      return t("Voyage", "Travelling");
+    case "buy":
+      return t("Achète ?", "Buying?");
+    case "build":
+      return t("Construit ?", "Building?");
+    case "buyout":
+      return t("Rachète ?", "Buying out?");
+    case "rent-card":
+      return t("Doit un loyer", "Owes rent");
+    case "host":
+      return t("Choisit", "Choosing");
+    case "card-target":
+      return t("Joue une carte", "Plays a card");
+    case "sell":
+      return t("Vend", "Selling");
+  }
 }
 
 /** The count fits inside the 650 ms the bills take to fly. */
@@ -127,15 +153,22 @@ function useMoneyTag(cash: number, { quiet, playbackRate }: MoneyMoves) {
 export default function PlayerHud({
   player,
   game,
+  seats,
   active,
   own,
   onDevice,
   online,
+  gone,
+  swap,
+  swapOpen,
+  onSwap,
   pausedAt,
   moves,
 }: {
   player: PlayerState;
   game: PublicState;
+  /** Everyone at the table: two players may share a corner. */
+  seats: readonly Seat[];
   /** This player decides now. */
   active: boolean;
   /** The seat this browser joined with. */
@@ -143,6 +176,12 @@ export default function PlayerHud({
   /** Played on this screen: your seat and the local players sharing it. */
   onDevice: boolean;
   online: boolean;
+  /** A bot plays for this person, who has been away for too long. */
+  gone: boolean;
+  /** The leader can give this place to somebody: an absent person's or a bot's. */
+  swap: "absent" | "bot" | null;
+  swapOpen: boolean;
+  onSwap: (button: HTMLButtonElement) => void;
   pausedAt: number | null;
   /** The money the current event moves. */
   moves: MoneyMoves;
@@ -150,7 +189,9 @@ export default function PlayerHud({
   const cash = moves.cash.get(player.seat) ?? player.cash;
   const tag = useMoneyTag(cash, moves);
   const held = player.heldCards.length;
-  const corner = seatCorner(player.seat);
+  const { corner, rank } = seatCorner(player.seat, seats);
+  const crowded = seats.length > ECONOMY.standardPlayers;
+  const botLabel = `Bot · ${botDifficultyName(player.botDifficulty ?? game.config.botDifficulty)}`;
   const status = own
     ? t("Vous", "You")
     : player.bankrupt
@@ -158,22 +199,26 @@ export default function PlayerHud({
       : onDevice
         ? t("Ce PC", "This PC")
         : player.control === "bot"
-          ? `Bot · ${botDifficultyName(player.botDifficulty ?? game.config.botDifficulty)}`
-          : online
-            ? null
-            : t("Absent", "Away");
+          ? crowded
+            ? "Bot"
+            : botLabel
+          : gone
+            ? t("Absent", "Away")
+            : online
+              ? null
+              : t("Hors ligne", "Offline");
+  const lots = t(
+    `${player.properties.length} propriété${player.properties.length > 1 ? "s" : ""}`,
+    `${player.properties.length} ${player.properties.length === 1 ? "property" : "properties"}`,
+  );
   return (
     <article
       data-seat={player.seat}
       data-corner={corner}
       data-own={own || undefined}
+      data-absent={gone || undefined}
       className={`player-card ${active ? "active" : ""} ${player.bankrupt ? "bankrupt" : ""}`}
-      style={
-        {
-          "--player-color": PLAYER_COLORS[player.seat],
-          "--stack": Math.floor(player.seat / CORNERS.length),
-        } as CSSProperties
-      }
+      style={{ ...playerStyle(player.seat), "--stack": rank } as CSSProperties}
     >
       <div className="player-medallion">
         <TurnRing
@@ -185,7 +230,15 @@ export default function PlayerHud({
         />
         <PlayerAvatar
           seat={player.seat}
-          mood={player.bankrupt ? "dizzy" : player.cash < 0 ? "sad" : "calm"}
+          mood={
+            player.bankrupt
+              ? "dizzy"
+              : gone
+                ? "asleep"
+                : player.cash < 0
+                  ? "sad"
+                  : "calm"
+          }
         />
         {active && (
           <span
@@ -193,21 +246,86 @@ export default function PlayerHud({
             data-yours={onDevice || undefined}
             aria-hidden="true"
           >
-            {onDevice ? (
-              t("À vous !", "Your turn!")
-            ) : (
-              <>
-                <i />
-                <i />
-                <i />
-              </>
-            )}
+            {turnLabel(game.pending, onDevice)}
           </span>
         )}
       </div>
       <div className="player-card-body">
-        <div className="player-name-row">
-          <strong title={player.name}>{player.name}</strong>
+        <strong className="player-name" title={player.name}>
+          {player.name}
+        </strong>
+        <div
+          className="player-cash"
+          style={{ "--glyphs": fullMoney(cash).length } as CSSProperties}
+          title={t(
+            `Fortune ${money(netWorth(game, player.seat))} · ${lots}`,
+            `Net worth ${money(netWorth(game, player.seat))} · ${lots}`,
+          )}
+        >
+          <CoinIcon />
+          <MoneyCounter value={cash} playbackRate={moves.playbackRate} />
+        </div>
+        <div className="player-tags">
+          {!player.bankrupt && (
+            <span
+              className="player-lots"
+              role="img"
+              aria-label={lots}
+              title={lots}
+            >
+              <Icon name="build" size={17} />
+              {player.properties.length}
+            </span>
+          )}
+          {swap === "bot" ? (
+            <button
+              type="button"
+              className="bot-swap"
+              aria-expanded={swapOpen}
+              aria-label={t(
+                `${botLabel}. Remplacer ${player.name} par un ami`,
+                `${botLabel}. Replace ${player.name} with a friend`,
+              )}
+              title={t("Remplacer par un ami", "Replace with a friend")}
+              onClick={(event) => onSwap(event.currentTarget)}
+            >
+              {status}
+            </button>
+          ) : (
+            status && (
+              <span
+                data-status={
+                  own
+                    ? "own"
+                    : player.bankrupt
+                      ? "bankrupt"
+                      : gone
+                        ? "absent"
+                        : player.control
+                }
+                title={player.control === "bot" ? botLabel : undefined}
+              >
+                {status}
+              </span>
+            )
+          )}
+          {swap === "absent" && (
+            <button
+              type="button"
+              className="bot-swap absent-swap"
+              aria-label={t(
+                `${player.name} est absent. Remplacer ${player.name}`,
+                `${player.name} is away. Replace ${player.name}`,
+              )}
+              title={t(
+                "Donner sa place à quelqu’un d’autre",
+                "Give this seat to someone else",
+              )}
+              onClick={(event) => onSwap(event.currentTarget)}
+            >
+              {t("Remplacer", "Replace")}
+            </button>
+          )}
           {held > 0 && (
             <HeldCardHand
               cards={player.heldCards}
@@ -215,44 +333,20 @@ export default function PlayerHud({
               below={corner.startsWith("top")}
             />
           )}
-          {status && (
+          {held > 0 && (
             <span
-              data-status={
-                player.bankrupt && !own
-                  ? "bankrupt"
-                  : own
-                    ? "own"
-                    : player.control
-              }
+              className="player-held-cards"
+              role="img"
+              title={player.heldCards.map(cardName).join(" · ")}
+              aria-label={t(
+                `${held} carte${held > 1 ? "s" : ""}`,
+                `${held} card${held === 1 ? "" : "s"}`,
+              )}
             >
-              {status}
+              ×{held}
             </span>
           )}
         </div>
-        <div
-          className="player-cash"
-          style={{ "--glyphs": fullMoney(cash).length } as CSSProperties}
-          title={t(
-            `Fortune ${money(netWorth(game, player.seat))} · ${player.properties.length} propriété${player.properties.length > 1 ? "s" : ""}`,
-            `Net worth ${money(netWorth(game, player.seat))} · ${player.properties.length} ${player.properties.length === 1 ? "property" : "properties"}`,
-          )}
-        >
-          <CoinIcon />
-          <MoneyCounter value={cash} playbackRate={moves.playbackRate} />
-        </div>
-        {held > 0 && (
-          <span
-            className="player-held-cards"
-            role="img"
-            title={player.heldCards.map(cardName).join(" · ")}
-            aria-label={t(
-              `${held} carte${held > 1 ? "s" : ""}`,
-              `${held} card${held === 1 ? "" : "s"}`,
-            )}
-          >
-            ×{held}
-          </span>
-        )}
       </div>
       <AnimatePresence>
         {tag && <MoneyTag key={tag.id} amount={tag.amount} />}

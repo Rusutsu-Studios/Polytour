@@ -11,6 +11,12 @@ function allowedAdmissionBindings() {
     ROOM_CREATION_RATE_LIMIT: {
       limit: vi.fn().mockResolvedValue({ success: true }),
     },
+    ROOM_ENTRY_RATE_LIMIT: {
+      limit: vi.fn().mockResolvedValue({ success: true }),
+    },
+    ROOM_SEARCH_RATE_LIMIT: {
+      limit: vi.fn().mockResolvedValue({ success: true }),
+    },
     MATCHMAKER: {
       getByName: vi.fn().mockReturnValue({
         admitRoomCreation: vi.fn().mockResolvedValue({ success: true }),
@@ -165,6 +171,24 @@ describe("Room creation admission and allocation-free health", () => {
       expect(name).toBe("room-admission");
   });
 
+  it("answers another site before it counts anything", async () => {
+    const admission = allowedAdmissionBindings();
+    const response = await request(
+      { ...admission, GAME_ROOM: {} } as unknown as Env,
+      "/api/rooms",
+      {
+        headers: {
+          Origin: "https://elsewhere.test",
+          "Content-Type": "application/json",
+        },
+      },
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "origin-rejected" });
+    expect(admission.ROOM_CREATION_RATE_LIMIT.limit).not.toHaveBeenCalled();
+    expect(admission.MATCHMAKER.getByName).not.toHaveBeenCalled();
+  });
+
   it("rejects at the edge before parsing a body or looking up any DO", async () => {
     const admission = allowedAdmissionBindings();
     admission.ROOM_CREATION_RATE_LIMIT.limit.mockResolvedValue({
@@ -316,5 +340,114 @@ describe("Room creation admission and allocation-free health", () => {
     expect(join).toHaveBeenCalledOnce();
     expect(admission.ROOM_CREATION_RATE_LIMIT.limit).not.toHaveBeenCalled();
     expect(admission.MATCHMAKER.getByName).not.toHaveBeenCalled();
+  });
+});
+
+describe("Joining and looking up a room", () => {
+  const entries = [
+    { path: "/api/rooms/ABC234/join", method: "POST" },
+    { path: "/api/rooms/ABC234", method: "GET" },
+  ];
+  async function reach(
+    bindings: Record<string, unknown>,
+    { path, method }: { path: string; method: string },
+    headers: Record<string, string> = {},
+  ) {
+    const room = {
+      join: vi.fn().mockResolvedValue({ roomCode: "ABC234" }),
+      leave: vi.fn().mockResolvedValue({ ok: true }),
+      fetch: vi.fn(async () => Response.json({ status: "lobby" })),
+    };
+    const getByName = vi.fn().mockReturnValue(room);
+    const context = createExecutionContext();
+    const response = await worker.fetch(
+      new Request(`https://example.test${path}`, {
+        method,
+        headers: { "Content-Type": "application/json", ...headers },
+        body: method === "POST" ? JSON.stringify({ name: "Alex" }) : undefined,
+      }),
+      { ...bindings, GAME_ROOM: { getByName } } as unknown as Env,
+      context,
+    );
+    await waitOnExecutionContext(context);
+    return { response, getByName };
+  }
+
+  it.each(entries)(
+    "counts $method $path for the room and the location, whoever asks",
+    async (entry) => {
+      const bindings = allowedAdmissionBindings();
+      for (const browser of ["one", "two"]) {
+        const { response } = await reach(bindings, entry, {
+          Cookie: `browser=${browser}`,
+          "CF-Connecting-IP": `192.0.2.${browser.length}`,
+        });
+        expect(response.status).toBe(200);
+      }
+      expect(bindings.ROOM_ENTRY_RATE_LIMIT.limit.mock.calls).toEqual([
+        [{ key: "ABC234" }],
+        [{ key: "ABC234" }],
+      ]);
+      expect(bindings.ROOM_SEARCH_RATE_LIMIT.limit.mock.calls).toEqual([
+        [{ key: "room-search" }],
+        [{ key: "room-search" }],
+      ]);
+      expect(bindings.ROOM_CREATION_RATE_LIMIT.limit).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(
+    entries.flatMap((entry) =>
+      (["ROOM_ENTRY_RATE_LIMIT", "ROOM_SEARCH_RATE_LIMIT"] as const).map(
+        (full) => ({ ...entry, full }),
+      ),
+    ),
+  )(
+    "asks to come back later when $full is used up for $method",
+    async ({ full, ...entry }) => {
+      const bindings = allowedAdmissionBindings();
+      bindings[full].limit.mockResolvedValue({ success: false });
+      const { response, getByName } = await reach(bindings, entry);
+      expect(response.status).toBe(429);
+      expect(response.headers.get("Retry-After")).toBe("60");
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(await response.json()).toEqual({ error: "rate-limited" });
+      expect(getByName).not.toHaveBeenCalled();
+    },
+  );
+
+  it("lets friends in while a counter is out of order, and opens none for a wrong code", async () => {
+    const bindings = allowedAdmissionBindings();
+    const wrong = await reach(bindings, {
+      path: "/api/rooms/not-a-code/join",
+      method: "POST",
+    });
+    expect(wrong.response.status).toBe(400);
+    expect(bindings.ROOM_ENTRY_RATE_LIMIT.limit).not.toHaveBeenCalled();
+    expect(bindings.ROOM_SEARCH_RATE_LIMIT.limit).not.toHaveBeenCalled();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      bindings.ROOM_ENTRY_RATE_LIMIT.limit.mockRejectedValue(new Error("down"));
+      expect((await reach(bindings, entries[0])).response.status).toBe(200);
+      expect(logged).toHaveBeenCalledOnce();
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
+  it("never counts connections and departures", async () => {
+    const bindings = allowedAdmissionBindings();
+    await reach(bindings, { path: "/ws/room/ABC234", method: "GET" });
+    const { response } = await reach(
+      bindings,
+      { path: "/api/rooms/ABC234/leave", method: "POST" },
+      {
+        Origin: "https://example.test",
+        Authorization: `Bearer ${"a".repeat(64)}`,
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(bindings.ROOM_ENTRY_RATE_LIMIT.limit).not.toHaveBeenCalled();
+    expect(bindings.ROOM_SEARCH_RATE_LIMIT.limit).not.toHaveBeenCalled();
   });
 });

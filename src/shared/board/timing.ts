@@ -7,9 +7,9 @@ export const DECISION_TIMING = {
   roll: 10_000,
   choice: 15_000,
   sell: 30_000,
-  /** Opening wheel: 3.6 seconds of selection, then 3.4 seconds for the result. */
-  startAnimation: 7_000,
-  startSpinAnimation: 3_600,
+  /** Opening wheel: 2 seconds of selection, then 2.5 seconds for the result. */
+  startAnimation: 4_500,
+  startSpinAnimation: 2_000,
   diceAnimation: 1_700,
   stepAnimation: 300,
   /** The longest walk (twelve hops): longer moves hop faster to fit it. */
@@ -21,9 +21,15 @@ export const DECISION_TIMING = {
   noticeAnimation: 4_000,
   moneyAnimation: 650,
   propertyAnimation: 1_100,
+  /** A player leaves the game: everyone sees who, and what comes back for sale. */
+  bankruptcyAnimation: 5_000,
   /** Earthquake: the city shakes, its top building sinks, the rest settle. */
   wreckAnimation: 2_000,
   islandAnimation: 700,
+  /** Everyone reads why a third double sends the player to the Island first. */
+  tripleDoubleAnimation: 4_000,
+  /** The championship's cup flies to its host city and lands there. */
+  championshipAnimation: 1_600,
 } as const;
 
 /** Server bots act only after the 1× presentation, then pause like a player. */
@@ -49,7 +55,9 @@ export const CHANCE_AMOUNTS = {
   /** Original rule only; reworked rooms roll a die for Detour and Tailwind. */
   detourSteps: 3,
   /** Start passes the owner makes before a cut city earns rent again. */
-  powerCutLaps: 3,
+  powerCutLaps: 1,
+  /** The same count in rooms opened before rules version 15. */
+  originalPowerCutLaps: 3,
   /** A full country, a festival and a newly hosted championship each double rent. */
   countryMultiplier: 2,
   initialHostMultiplier: 2,

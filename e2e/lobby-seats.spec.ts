@@ -1,0 +1,265 @@
+import { expect, type Page, test } from "@playwright/test";
+import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { chooseLanguage } from "./language.js";
+import { addBots } from "./lobby.js";
+
+test.use({ reducedMotion: "reduce" });
+
+/** Where each place stands on screen; nothing may move when one changes. */
+const places = (page: Page) =>
+  page
+    .locator(".lobby-seat")
+    .evaluateAll((cards) =>
+      cards.map((card) =>
+        (({ x, y, width, height }) =>
+          [x, y, width, height].map(Math.round).join(" "))(
+          card.getBoundingClientRect(),
+        ),
+      ),
+    );
+
+test("Play opens eight places with only their creator, and any of them takes a bot", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+  await page.getByLabel("Votre nom de joueur").fill("Alice");
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  const cards = page.locator(".lobby-seat");
+  const start = page.getByRole("button", { name: "Démarrer la partie" });
+  await expect(cards).toHaveCount(8);
+  await expect(cards.first()).toContainText("Alice");
+  await expect(page.locator(".lobby-seat.filled")).toHaveCount(1);
+  for (let place = 2; place <= 8; place++) {
+    const card = cards.nth(place - 1);
+    await expect(card).toContainText("Place libre");
+    for (const name of [
+      `Ajouter un bot à la place ${place}`,
+      `Ajouter un joueur sur ce PC à la place ${place}`,
+    ])
+      await expect(
+        card.getByRole("button", { name, exact: true }),
+      ).toBeEnabled();
+  }
+
+  // One player is not enough, and the lobby says what to do about it.
+  await expect(start).toBeDisabled();
+  await expect(page.locator(".lobby-count")).toHaveText(
+    "Il faut au moins 2 joueurs : ajoutez un bot ou invitez un ami.",
+  );
+  await start.focus();
+  await expect(page.locator("#disabled-action-hint")).toContainText(
+    "il faut au moins 2 joueurs",
+  );
+
+  // The last place takes the bot itself; no other card changes or moves.
+  const before = await places(page);
+  await page
+    .getByRole("button", { name: "Ajouter un bot à la place 8" })
+    .press("Enter");
+  await expect(cards.last()).toHaveClass(/\bbot\b/);
+  await expect(page.locator(".lobby-seat.filled")).toHaveCount(2);
+  expect(await places(page)).toEqual(before);
+  await expect(start).toBeEnabled();
+  await expect(page.locator(".lobby-count")).toContainText(
+    "Partie à 2 joueurs",
+  );
+  // The keyboard stays on that card, both ways.
+  await expect(cards.last().locator(".seat-bot-difficulty")).toBeFocused();
+  await cards
+    .last()
+    .getByRole("button", { name: /^Retirer le bot/ })
+    .press("Enter");
+  const addLast = page.getByRole("button", {
+    name: "Ajouter un bot à la place 8",
+  });
+  await expect(addLast).toBeFocused();
+  await expect(start).toBeDisabled();
+  expect(await places(page)).toEqual(before);
+
+  // A friend beside them is named inside the card they chose.
+  const local = page.getByRole("button", {
+    name: "Ajouter un joueur sur ce PC à la place 6",
+  });
+  await local.press("Enter");
+  const name = cards.nth(5).getByLabel("Joueur sur ce PC");
+  await expect(name).toBeFocused();
+  expect(await places(page)).toEqual(before);
+  await name.press("Escape");
+  await expect(local).toBeFocused();
+  await local.press("Enter");
+  await name.fill("Bea");
+  await name.press("Enter");
+  await expect(cards.nth(5)).toContainText("Bea");
+  await expect(
+    cards.nth(5).getByRole("button", { name: /^Changer le pion de Bea/ }),
+  ).toBeFocused();
+  await addLast.click();
+  await expect(cards.last()).toHaveClass(/\bbot\b/);
+  const pawn = (scope: string) =>
+    page.locator(`${scope} [data-pawn]`).first().getAttribute("data-pawn");
+  const beaPawn = await pawn('.lobby-seat[data-seat="5"]');
+
+  // The match gives everyone a corner, with the pawn they had in the lobby.
+  await start.click();
+  await expect(page.locator(".player-card")).toHaveCount(3);
+  await expect(page.locator('.player-card[data-seat="1"]')).toContainText(
+    "Bea",
+  );
+  await expect(page.locator('.player-card[data-seat="2"]')).toContainText(
+    "Hugo",
+  );
+  expect(await pawn('.player-card[data-seat="1"]')).toBe(beaPawn);
+  expect(errors).toEqual([]);
+});
+
+test("the leader takes a friend out of the lobby after a question", async ({
+  page: alice,
+  browser,
+}) => {
+  const errors: string[] = [];
+  const context = await browser.newContext({ reducedMotion: "reduce" });
+  const bo = await context.newPage();
+  for (const page of [alice, bo])
+    page.on("pageerror", (error) => errors.push(error.message));
+  try {
+    await alice.setViewportSize({ width: 1280, height: 720 });
+    await alice.goto("/");
+    await alice.getByLabel("Votre nom de joueur").fill("Alice");
+    await alice.getByRole("button", { name: "Jouer", exact: true }).click();
+    const code = (
+      await alice.locator(".room-code-block strong").textContent()
+    )?.trim();
+    await bo.goto(`/?room=${code}`);
+    // Nobody could tell who this is.
+    await bo.getByLabel("Votre nom de joueur").fill("\u200b");
+    await bo.getByRole("button", { name: "Rejoindre" }).click();
+    await expect(bo.getByRole("alert")).toBeVisible();
+    await bo.getByLabel("Votre nom de joueur").fill("Bo");
+    await bo.getByRole("button", { name: "Rejoindre" }).click();
+    await expect(bo.locator(".lobby-seat.filled")).toHaveCount(2);
+    await bo
+      .getByRole("button", { name: "Ajouter un joueur sur ce PC à la place 3" })
+      .click();
+    const local = bo.getByLabel("Joueur sur ce PC", { exact: true });
+    await local.fill("Zoé");
+    await local.press("Enter");
+
+    // Only the leader can take out somebody with their own device.
+    const cards = alice.locator(".lobby-seat");
+    await expect(cards.nth(2)).toContainText("Zoé");
+    await expect(bo.getByRole("button", { name: "Retirer Alice" })).toHaveCount(
+      0,
+    );
+    await expect(
+      alice.getByRole("button", { name: "Retirer Alice" }),
+    ).toHaveCount(0);
+    const before = await places(alice);
+    const remove = alice.getByRole("button", {
+      name: "Retirer Bo",
+      exact: true,
+    });
+    const question = alice.locator(".seat-question");
+    await remove.press("Enter");
+    await expect(question.getByRole("heading")).toHaveText(
+      "Retirer Bo de la salle ?",
+    );
+    await expect(question).toContainText("Zoé");
+    await expect(
+      question.getByRole("button", { name: "Garder Bo" }),
+    ).toBeFocused();
+    await alice.keyboard.press("Enter");
+    await expect(question).toHaveCount(0);
+    await expect(remove).toBeFocused();
+    await expect(cards.nth(1)).toContainText("Bo");
+
+    await remove.click();
+    await question.getByRole("button", { name: "Retirer Bo" }).click();
+    for (const place of [2, 3])
+      await expect(cards.nth(place - 1)).toContainText("Place libre");
+    await expect(question).toHaveCount(0);
+    await expect(
+      alice.getByRole("button", { name: "Ajouter un bot à la place 2" }),
+    ).toBeFocused();
+    await expect(
+      alice.locator(".room-lock").getByRole("checkbox"),
+    ).toBeChecked();
+    expect(await places(alice)).toEqual(before);
+
+    // Bo learns why. Coming back to that place can never work, so the notice
+    // stays and only leads home; a reload leads to the invitation.
+    const notice = bo.locator(".network-error");
+    const home = notice.getByRole("button");
+    await expect(notice).toContainText(
+      "Le chef de salle vous a retiré de la salle.",
+    );
+    await expect(home).toHaveText(["Retour à l’accueil"]);
+    await bo.reload();
+    await bo.getByRole("button", { name: "Rejoindre" }).click();
+    await expect(bo.locator(".waiting-notice")).toContainText(
+      "Alice doit accepter votre entrée.",
+    );
+    // The leader answers no: that is just as final.
+    await alice.getByRole("button", { name: "Refuser Bo" }).click();
+    await expect(notice).toContainText(
+      "Le chef de salle n’a pas accepté votre entrée.",
+    );
+    await expect(home).toHaveText(["Retour à l’accueil"]);
+    await home.click();
+    await expect(notice).toHaveCount(0);
+    await expect(
+      bo.getByRole("button", { name: "Jouer", exact: true }),
+    ).toBeVisible();
+  } finally {
+    await context.close();
+  }
+  expect(errors).toEqual([]);
+});
+
+test("the code, eight places and the start button share every desktop screen", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Votre nom de joueur").fill("W".repeat(24));
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await expect(page.locator(".lobby-seat.filled")).toHaveCount(1);
+  for (const bots of [0, 7]) {
+    await addBots(page, bots);
+    for (const locale of ["en", "fr"] as const) {
+      await chooseLanguage(page, locale);
+      for (const size of DESKTOP_SIZES) {
+        await page.setViewportSize(size);
+        await page.evaluate(() => scrollTo(0, 0));
+        for (const part of [".room-code-block", ".lobby-seats"])
+          await expect(page.locator(part)).toBeInViewport({ ratio: 1 });
+        await expect(
+          page.locator(".room-lobby-main > .welcome-play"),
+        ).toBeInViewport({ ratio: 1 });
+        const cut = await page.locator(".lobby-seat").evaluateAll((cards) =>
+          cards.flatMap((card) => {
+            const box = card.getBoundingClientRect();
+            return [...card.querySelectorAll("button")]
+              .filter((button) => {
+                const inner = button.getBoundingClientRect();
+                return (
+                  inner.left < box.left ||
+                  inner.right > box.right ||
+                  inner.top < box.top ||
+                  inner.bottom > box.bottom
+                );
+              })
+              .map((button) => button.getAttribute("aria-label"));
+          }),
+        );
+        expect(cut).toEqual([]);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth - innerWidth,
+          ),
+        ).toBeLessThanOrEqual(0);
+      }
+    }
+  }
+});

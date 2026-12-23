@@ -160,6 +160,7 @@ async function decisionRoom(
                       ?.control ?? null,
                   controller: null,
                   online: true,
+                  pawn: null,
                 })),
               },
             } satisfies ServerMessage),
@@ -408,17 +409,56 @@ for (const scenario of [
     }
     await page.keyboard.press("Escape");
     await clickBoardSpace(page, 8);
-    const rule = page.locator(".city-card .tile-rule");
-    await expect(rule).toContainText(scenario.fee);
+    const card = page.locator(".city-card .space-card");
+    await expect(card).toContainText(scenario.fee);
     if (scenario.escapeCard) {
-      await expect(rule).toContainText("use your escape card");
-      await expect(rule).toContainText("3 failed rolls");
+      await expect(card).toContainText("Escape card");
+      await expect(card).toContainText("3 failed rolls");
     } else {
-      await expect(rule).not.toContainText("carte d’évasion");
-      await expect(rule).toContainText("2 lancers ratés");
+      await expect(card).not.toContainText("Carte d’évasion");
+      await expect(card).toContainText("2 lancers ratés");
     }
   });
 }
+
+test("special spaces show a picture and their figures", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => localStorage.setItem("polytour.locale", "en"));
+  await decisionRoom(page, 2_000_000, (state) => ({
+    ...state,
+    championshipHost: { tile: 1, multiplier: 3 },
+  }));
+  await page.keyboard.press("Escape");
+  const card = page.locator(".city-card");
+  for (const [tile, figures] of [
+    [0, ["+400 k", "+600 k", "Roll again"]],
+    [16, ["50 k", "Free", "Now:"]],
+    [20, ["good cards", "bad cards"]],
+    [24, ["50 k", "Free"]],
+    [30, ["10%", "For you right now:"]],
+  ] as const) {
+    await clickBoardSpace(page, tile);
+    await expect(card).toHaveAttribute("data-space", `${tile}`);
+    for (const figure of figures) await expect(card).toContainText(figure);
+    if (tile === 16)
+      await expect(card.locator('[aria-current="step"]')).toHaveText("×3");
+    const picture = card.locator("img.space-art");
+    if (tile === 20)
+      await expect(card.locator(".space-fan svg")).toHaveCount(3);
+    else
+      await expect
+        .poll(() =>
+          picture.evaluate((image: HTMLImageElement) => image.naturalWidth),
+        )
+        .toBeGreaterThan(0);
+    // Nothing is cut off or needs scrolling at the smallest desktop size.
+    expect(
+      await card.evaluate((node) => node.scrollHeight - node.clientHeight),
+    ).toBeLessThanOrEqual(0);
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+  }
+});
 
 test("a drawn escape card explains its use and becomes available on the Island", async ({
   page,
@@ -591,6 +631,10 @@ for (const size of DESKTOP_SIZES.slice(0, 3)) {
     await expect(
       dialog.locator('.construction-choice[data-locked="true"]'),
     ).toHaveCount(3);
+    // The Hotel is this city's own building, drawn from its 3D model.
+    await expect(
+      dialog.locator(".construction-choice").last().locator("svg image"),
+    ).toHaveAttribute("href", /^data:image\/png/);
     await dialog.locator(".construction-choice").first().focus();
     await page.keyboard.press("Enter");
     const hint = page.getByRole("tooltip");
@@ -926,10 +970,10 @@ for (const locale of ["fr", "en"] as const) {
     for (const icon of await rows.locator("svg").all())
       await expect(icon).toHaveAttribute("aria-hidden", "true");
     for (const [seat, color] of [
-      [0, "rgb(190, 61, 36)"],
-      [1, "rgb(35, 108, 206)"],
-      [2, "rgb(129, 81, 181)"],
-      [3, "rgb(38, 118, 76)"],
+      [0, "rgb(196, 18, 26)"],
+      [1, "rgb(36, 84, 214)"],
+      [2, "rgb(125, 95, 0)"],
+      [3, "rgb(17, 112, 64)"],
     ] as const) {
       const players = rows.locator(`.journal-player[data-seat="${seat}"]`);
       await expect(players.first()).toHaveText(names[seat]);
@@ -1312,6 +1356,97 @@ for (const size of DESKTOP_SIZES) {
     });
     await page.clock.runFor(3100);
     await expect(note).toHaveCount(0);
+  });
+}
+
+for (const size of DESKTOP_SIZES) {
+  test(`everyone reads why a third double leads to the Island at ${size.width}x${size.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    // A frozen clock keeps the four-second hold open for slow 4K screenshots.
+    const clockTime = Date.now();
+    await page.clock.install({ time: clockTime - 60 * 60_000 });
+    await page.clock.pauseAt(clockTime);
+    const room = await decisionRoom(page, 2_000_000, (state) => ({
+      ...state,
+      lastRoll: { seat: 0, dice: [4, 4] },
+    }));
+    await page.keyboard.press("Escape");
+    await page.clock.runFor(1500);
+    const notice = page.locator('.notice-dialog[data-moment="doubles"][open]');
+    const title = page.locator("#notice-title");
+    const text = page.locator("#notice-description");
+    const fits = async () => {
+      const box = await notice.boundingBox();
+      expect(box).not.toBeNull();
+      if (!box) return;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    };
+    const nextTurn = (activeSeat: 0 | 1): GameEvent[] => [
+      { type: "TurnAdvanced", activeSeat, round: 1, roundSeatsRemaining: [] },
+      {
+        type: "DecisionOpened",
+        pending: {
+          kind: "roll",
+          seat: activeSeat,
+          deadline: clockTime + 60_000,
+        },
+      },
+    ];
+    room.send([
+      { type: "DecisionClosed" },
+      { type: "SentToIsland", seat: 1, reason: "triple-double" },
+      ...nextTurn(0),
+    ]);
+    await expect(notice).toBeVisible();
+    await expect(title).toHaveText(
+      "Trois doubles de suite : Atlas part sur l’Île paisible",
+    );
+    // The picture is painted in Atlas’s blue: every other player tints it.
+    const layers = notice.locator("image");
+    await expect(layers).toHaveCount(1);
+    await expect(text).toHaveText(
+      "Le troisième double ne fait pas avancer et termine le tour.",
+    );
+    await fits();
+    await page.screenshot({
+      path: `.local/verification/notice-doubles-other-${size.width}x${size.height}.png`,
+    });
+    // The turn only goes on once the reason has been read.
+    const roll = page.locator(".decision-compact .roll-button");
+    await expect(roll).toHaveCount(0);
+    await page.clock.runFor(4_100);
+    await expect(page.locator(".notice-dialog")).toHaveCount(0);
+    await expect(roll).toBeVisible();
+    room.send([
+      { type: "DecisionClosed" },
+      { type: "SentToIsland", seat: 0, reason: "triple-double" },
+      ...nextTurn(1),
+    ]);
+    await expect(title).toHaveText(
+      "Trois doubles de suite : direction l’Île paisible",
+    );
+    await expect(layers).toHaveCount(2);
+    await expect(text).toHaveText(
+      "Votre tour s’arrête. Au prochain, un double ou 200 k pour repartir.",
+    );
+    await fits();
+    await page.screenshot({
+      path: `.local/verification/notice-doubles-own-${size.width}x${size.height}.png`,
+    });
+    await expect(
+      page.getByRole("button", { name: "Continuer", exact: true }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".notice-dialog")).toHaveCount(0);
+    // Any other way to the Island speaks for itself.
+    room.send([{ type: "SentToIsland", seat: 0, reason: "card" }]);
+    await page.clock.runFor(200);
+    await expect(page.locator(".notice-dialog")).toHaveCount(0);
   });
 }
 

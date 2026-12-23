@@ -1,7 +1,10 @@
 import type { CSSProperties } from "react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { BotDifficulty } from "../../shared/engine/index.js";
-import type { RoomConfig } from "../../shared/protocol/index.js";
+import {
+  LONGEST_MATCH_MINUTES,
+  type RoomConfig,
+} from "../../shared/protocol/index.js";
 import { useLocale } from "../i18n.js";
 import { money } from "./board-display.js";
 import { botDifficultyName } from "./bot-display.js";
@@ -19,13 +22,14 @@ const TOGGLES = [
   [
     "tripleMonopoly",
     "Victoire par trois monopoles",
-    "Win with three complete countries",
+    "Win with three monopolies",
   ],
   [
     "resortMonopoly",
     "Victoire par les quatre plages",
     "Win with all four beaches",
   ],
+  ["hotelsAllowed", "Hôtels autorisés", "Allow hotels"],
   ["hotelsDirectly", "Hôtels directement achetables", "Buy hotels directly"],
   ["extraRollOnDouble", "Rejouer après un double", "Roll again on doubles"],
   [
@@ -179,7 +183,7 @@ function botDifficultyHelp(
       : difficulty === "hard"
         ? t(
             "Vise les monopoles, bloque vos victoires et garde une réserve pour les loyers.",
-            "Targets complete countries, blocks your wins and keeps cash for rent.",
+            "Targets monopolies, blocks your wins and keeps cash for rent.",
           )
         : t(
             config.botCanBuild
@@ -315,6 +319,7 @@ function TimeSetting({
   choices,
   min,
   max,
+  longest = max,
   suffix,
   unlimitedLabel,
   disabled,
@@ -325,6 +330,8 @@ function TimeSetting({
   choices: readonly (number | null)[];
   min: number;
   max: number;
+  /** The highest value the box takes, when the slider stops before it. */
+  longest?: number;
   suffix: string;
   unlimitedLabel?: string;
   disabled: boolean;
@@ -339,6 +346,8 @@ function TimeSetting({
     if (!editing.current) setDraft(String(value ?? ""));
   }, [value, disabled]);
   const finiteMax = unlimitedLabel ? Math.max(max, value ?? max) : max;
+  // A room saved with a longer match keeps it until somebody changes it.
+  const boxMax = Math.max(longest, finiteMax);
   const sliderMax = finiteMax + (unlimitedLabel ? 1 : 0);
   const sliderValue = value ?? sliderMax;
   const commit = () => {
@@ -347,7 +356,7 @@ function TimeSetting({
     const entered = Math.round(Number(draft));
     const next =
       draft.trim() !== "" && Number.isSafeInteger(entered)
-        ? Math.max(min, unlimitedLabel ? entered : Math.min(max, entered))
+        ? Math.max(min, Math.min(boxMax, entered))
         : value;
     setDraft(String(next ?? ""));
     if (next !== value) onChange(next);
@@ -389,7 +398,7 @@ function TimeSetting({
           <input
             type="number"
             min={min}
-            max={unlimitedLabel ? undefined : max}
+            max={boxMax}
             step={1}
             value={draft}
             placeholder={value === null ? "∞" : undefined}
@@ -414,7 +423,7 @@ function TimeSetting({
                 text !== "" &&
                 Number.isSafeInteger(entered) &&
                 entered >= min &&
-                (unlimitedLabel || entered <= max)
+                entered <= boxMax
               )
                 onChange(entered);
             }}
@@ -513,6 +522,7 @@ export function RoomSettings({
           choices={[20, 60, 120, null]}
           min={15}
           max={120}
+          longest={LONGEST_MATCH_MINUTES}
           suffix="min"
           unlimitedLabel={t("Durée illimitée", "Unlimited duration")}
           disabled={disabled}
@@ -539,22 +549,33 @@ export function RoomSettings({
       <fieldset className="room-settings-rules">
         <legend>{t("Règles personnalisées", "Custom rules")}</legend>
         <div className="room-settings-toggles">
-          {TOGGLES.map(([key, fr, en]) => (
-            <div key={key}>
-              <label className="room-setting-toggle">
-                <input
-                  type="checkbox"
-                  className="toy-switch"
-                  disabled={disabled}
-                  checked={config[key]}
-                  onChange={(event) =>
-                    update({ [key]: event.currentTarget.checked })
-                  }
-                />
-                <span>{t(fr, en)}</span>
-              </label>
-            </div>
-          ))}
+          {TOGGLES.map(([key, fr, en]) => {
+            // Without Hotels there is nothing to buy directly.
+            const idle = key === "hotelsDirectly" && !config.hotelsAllowed;
+            return (
+              <div
+                key={key}
+                data-disabled-reason={
+                  idle && !disabled
+                    ? t("Autorisez d’abord les hôtels.", "Allow hotels first.")
+                    : undefined
+                }
+              >
+                <label className="room-setting-toggle">
+                  <input
+                    type="checkbox"
+                    className="toy-switch"
+                    disabled={disabled || idle}
+                    checked={config[key] && !idle}
+                    onChange={(event) =>
+                      update({ [key]: event.currentTarget.checked })
+                    }
+                  />
+                  <span>{t(fr, en)}</span>
+                </label>
+              </div>
+            );
+          })}
         </div>
       </fieldset>
       {config.randomnessMode === "drand" && (
@@ -601,7 +622,7 @@ export function RoomSettings({
             <li>
               {t(
                 "Posséder trois monopoles : toutes les villes de trois pays.",
-                "Own three complete countries: every city in each of them.",
+                "Own three monopolies: every city of three countries.",
               )}
             </li>
           )}

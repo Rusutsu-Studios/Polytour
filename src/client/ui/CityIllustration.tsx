@@ -1,7 +1,65 @@
-import type { CSSProperties } from "react";
+import {
+  Component,
+  type ComponentType,
+  type CSSProperties,
+  lazy,
+  type ReactNode,
+  Suspense,
+} from "react";
 import type { BuildLevel } from "../../shared/board/types.js";
-import { Box, Lot, onLeft, onRight, Palm, points, spot, Tree } from "./iso.js";
+import type { HotelCity } from "../scene/hotels/cities.js";
+import type { HotelImageProps } from "../scene/hotels/HotelImage.js";
+
+import { Lot, onLeft, onRight, Palm, points, spot, Tree } from "./iso.js";
 import "./iso.css";
+
+// Lazy: these pictures are drawn from the 3D models, and three.js must stay out
+// of the lobby.
+let loaded: ComponentType<HotelImageProps> | null = null;
+const load = async () => {
+  const file = await import("../scene/hotels/HotelImage.js");
+  loaded = file.default;
+  return file;
+};
+const LazyImage = lazy(load);
+
+/** Fetches what draws the buildings, so that the first card shows them at once. */
+export function preloadBuildings() {
+  // Without the file, every card keeps its own drawing.
+  load().catch(() => {});
+}
+
+class PictureBoundary extends Component<
+  { children: ReactNode; fallback: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+/**
+ * A building as it stands on the board. The drawing given as children takes its
+ * place while it loads, and for good when it cannot: a tab left open across an
+ * update no longer finds the file.
+ */
+function BoardBuilding({
+  children,
+  ...image
+}: HotelImageProps & { children: ReactNode }) {
+  const HotelImage = loaded ?? LazyImage;
+  return (
+    <PictureBoundary fallback={children}>
+      <Suspense fallback={children}>
+        <HotelImage {...image} />
+      </Suspense>
+    </PictureBoundary>
+  );
+}
 
 /** A gabled house: its ridge follows `a`, its gable faces the lower right. */
 function House({ a, b, size = 1 }: { a: number; b: number; size?: number }) {
@@ -63,57 +121,56 @@ function House({ a, b, size = 1 }: { a: number; b: number; size?: number }) {
   );
 }
 
-/** The hotel towers over the houses, with a canopy and a star on its roof. */
-function Hotel({ landmark }: { landmark: boolean }) {
-  const [a, b, w, d, h] = [-24, -24, 46, 46, 88];
-  const [x, y] = spot([0, 0, h + 12]);
+/** A tower of three floors; the real Hotel arrives with the 3D models. */
+function Tower() {
+  const [a, b, w, d, h] = [-24, -24, 46, 46, 74];
   return (
     <>
-      <Box a={a} b={b} w={w} d={d} h={h} />
-      {[12, 36, 60].map((z) => (
+      <polygon
+        className="iso-wall"
+        points={points(
+          [a, b + d, 0],
+          [a + w, b + d, 0],
+          [a + w, b + d, h],
+          [a, b + d, h],
+        )}
+      />
+      <polygon
+        className="iso-wall-shade"
+        points={points(
+          [a + w, b + d, 0],
+          [a + w, b, 0],
+          [a + w, b, h],
+          [a + w, b + d, h],
+        )}
+      />
+      <polygon
+        className="iso-roof"
+        points={points(
+          [a, b, h],
+          [a + w, b, h],
+          [a + w, b + d, h],
+          [a, b + d, h],
+        )}
+      />
+      {[10, 32, 54].map((z) => (
         <g key={z}>
-          {(z === 12 ? [] : [5, 18, 31]).map((offset) => (
+          {[5, 18, 31].map((offset) => (
             <polygon
               key={offset}
               className="iso-glass"
-              points={onLeft(b + d, a + offset, z, 9, 15)}
+              points={onLeft(b + d, a + offset, z, 9, 13)}
             />
           ))}
           {[41, 28, 15].map((offset) => (
             <polygon
               key={offset}
               className="iso-glass"
-              points={onRight(a + w, b + offset, z, 9, 15)}
+              points={onRight(a + w, b + offset, z, 9, 13)}
             />
           ))}
         </g>
       ))}
-      <Box
-        a={a - 4}
-        b={b - 4}
-        z={h}
-        w={w + 8}
-        d={d + 8}
-        h={10}
-        tone={landmark ? "gold" : "roof"}
-      />
-      <polygon className="iso-door" points={onLeft(b + d, a + 14, 0, 18, 19)} />
-      <polygon
-        className="iso-roof"
-        points={points(
-          [a + 8, b + d, 27],
-          [a + 38, b + d, 27],
-          [a + 38, b + d + 11, 19],
-          [a + 8, b + d + 11, 19],
-        )}
-      />
-      <g transform={`translate(${x} ${y - 20})`}>
-        <path className="iso-line" d="M0 20V8" />
-        <path
-          className="iso-gold"
-          d="m0-22 6.4 13 14.4 2-10.4 10.2 2.4 14.2L0 10.7l-12.8 6.7 2.4-14.2L-20.8-7l14.4-2z"
-        />
-      </g>
     </>
   );
 }
@@ -141,8 +198,8 @@ function Flag({ beach }: { beach: boolean }) {
   );
 }
 
-function Beach() {
-  const [x, y] = spot([-26, 34, 0]);
+function Beach({ color }: { color: string }) {
+  const [x, y] = spot([6, 26, 0]);
   return (
     <>
       <path
@@ -154,33 +211,42 @@ function Beach() {
         d={`M${spot([44, -34, 0])}q-12-6-20-2t-18-2M${spot([10, -42, 0])}q-10-5-17-1t-15-2`}
       />
       <Palm a={-46} b={-20} size={1.2} />
-      <polygon
-        className="iso-roof"
-        points={points([0, 14, 0], [32, 14, 0], [32, 33, 0], [0, 33, 0])}
-      />
-      <polygon
-        className="iso-white"
-        points={points([11, 14, 0], [21, 14, 0], [21, 33, 0], [11, 33, 0])}
-      />
-      <g transform={`translate(${x} ${y})`}>
-        <path className="iso-line" d="M0 0-5-58" />
-        <path
+      <BoardBuilding of="hut" color={color} x={x} y={y} scale={190}>
+        <polygon
           className="iso-roof"
-          d="M-48-40C-42-72-14-82 4-76c18 4 34 22 34 44-10-8-20-9-28-4-9-8-22-9-31-3-8-5-18-6-27-1z"
+          points={points([0, 14, 0], [32, 14, 0], [32, 33, 0], [0, 33, 0])}
         />
-        <path
+        <polygon
           className="iso-white"
-          d="M-21-39c0-18 8-32 19-38 8 8 13 23 12 41-9-8-22-9-31-3z"
+          points={points([11, 14, 0], [21, 14, 0], [21, 33, 0], [11, 33, 0])}
         />
-      </g>
+      </BoardBuilding>
     </>
   );
 }
 
-/** A lot of the board as a toy to hold: its ground, its buildings, its flag. */
+/** Where one, two and three houses stand on the lot, and how large. */
+const HOUSES = [
+  [{ x: 120, y: 140, scale: 1 }],
+  [
+    { x: 87, y: 130, scale: 0.76 },
+    { x: 150, y: 148, scale: 0.76 },
+  ],
+  [
+    { x: 134, y: 106, scale: 0.64 },
+    { x: 78, y: 134, scale: 0.64 },
+    { x: 142, y: 158, scale: 0.64 },
+  ],
+] as const;
+
+/**
+ * A lot of the board as a toy to hold: its ground, its buildings, its flag. The
+ * buildings are the board's own models; the drawings only stand in for them.
+ */
 export default function CityIllustration({
   level,
   color,
+  city = null,
   accent = "#5fb56c",
   resort = false,
   flag = false,
@@ -188,6 +254,8 @@ export default function CityIllustration({
   level: BuildLevel;
   /** The owner's colour, on roofs and flag. */
   color: string;
+  /** The city whose own Hotel to show, from `hotelCity`; null for the grand one. */
+  city?: HotelCity | null;
   /** The country's colour, around the ground. */
   accent?: string;
   resort?: boolean;
@@ -197,14 +265,14 @@ export default function CityIllustration({
   return (
     <svg
       className="city-art"
-      viewBox={level >= 4 && !resort ? "6 -26 228 244" : "6 30 228 188"}
+      viewBox="6 26 228 192"
       style={{ "--roof": color, "--accent": accent } as CSSProperties}
       aria-hidden="true"
       focusable="false"
     >
       <Lot ground={resort ? "sand" : "grass"}>
         {resort ? (
-          <Beach />
+          <Beach color={color} />
         ) : level === 0 ? (
           <>
             <Tree a={-42} b={-30} size={1.15} />
@@ -219,27 +287,32 @@ export default function CityIllustration({
             />
             <Sign />
           </>
-        ) : level === 1 ? (
+        ) : level <= 3 ? (
           <>
-            <Tree a={-42} b={2} size={1.15} />
-            <House a={-22} b={-22} size={1.4} />
-          </>
-        ) : level === 2 ? (
-          <>
-            <Tree a={-40} b={-40} />
-            <House a={0} b={-44} size={1.12} />
-            <House a={-42} b={6} size={1.12} />
-          </>
-        ) : level === 3 ? (
-          <>
-            <House a={-34} b={-46} size={1.04} />
-            <House a={8} b={-22} size={1.04} />
-            <House a={-44} b={12} size={1.04} />
+            {level < 3 && <Tree a={-44} b={-40} />}
+            {/* Every house is one picture, drawn once and made smaller here. */}
+            {HOUSES[level - 1].map(({ x, y, scale }) => (
+              <g key={x} transform={`translate(${x} ${y}) scale(${scale})`}>
+                <BoardBuilding of="house" color={color} x={0} y={2} scale={193}>
+                  <g transform="translate(-120 -140)">
+                    <House a={-22} b={-22} size={1.4} />
+                  </g>
+                </BoardBuilding>
+              </g>
+            ))}
           </>
         ) : (
           <>
-            <Tree a={-42} b={18} size={1.05} />
-            <Hotel landmark={level === 5} />
+            <Tree a={-46} b={24} size={0.9} />
+            <BoardBuilding
+              of={level === 5 ? "landmark" : (city ?? "hotel")}
+              color={color}
+              x={120}
+              y={142}
+              scale={138}
+            >
+              <Tower />
+            </BoardBuilding>
           </>
         )}
         {flag && <Flag beach={resort} />}
