@@ -38,3 +38,5 @@
   players.
 - On the home page of a small laptop, the buttons at the top no longer cover the stadium,
   the choice of the middle stands clear of the board, and the page no longer scrolls.
+- Large titles and the winner's name no longer show a scrap of colour inside a letter,
+  and a long name takes all the free room of the final standings.

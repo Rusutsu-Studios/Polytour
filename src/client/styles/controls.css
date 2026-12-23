@@ -365,6 +365,31 @@ input::placeholder {
     -0.087em 0.098em var(--edge),
     -0.09em 0.075em var(--edge);
 }
+/* The line closes over the opening of a C or the middle of an O and leaves a
+   scrap of the background in there. A dark copy behind the letters fills it: it
+   is blurred, and #ink (index.html) keeps what is at least half covered. Along
+   an edge that stops at the line itself; in a pocket it covers everything. Words
+   and lines stand a little apart, or it would join them. */
+.stroked[data-lettering] {
+  position: relative;
+  isolation: isolate;
+  line-height: 1.12;
+  word-spacing: 0.1em;
+}
+.stroked[data-lettering]::before {
+  content: attr(data-lettering) / "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  color: var(--nuit);
+  filter: blur(0.07em) url("#ink");
+  pointer-events: none;
+}
+@media (forced-colors: active) {
+  .stroked[data-lettering]::before {
+    display: none;
+  }
+}
 
 /* The violet plate at the head of a large sheet, with its title and close. */
 .toy-plate {

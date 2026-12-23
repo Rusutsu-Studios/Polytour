@@ -90,6 +90,14 @@
         <noscript><p>Activez JavaScript pour ouvrir le jeu et rejoindre une partie.</p></noscript>
       </main>
     </div>
+    <!-- Hardens a blurred copy of the large lettering: see .stroked in controls.css. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <filter id="ink" x="-0.2" y="-0.4" width="1.4" height="1.8" color-interpolation-filters="sRGB">
+        <feComponentTransfer>
+          <feFuncA type="linear" slope="20" intercept="-10" />
+        </feComponentTransfer>
+      </filter>
+    </svg>
     <script type="module" src="/src/client/main.tsx"></script>
   </body>
 </html>

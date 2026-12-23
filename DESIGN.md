@@ -133,6 +133,8 @@ same hand. Judge it at a device pixel ratio of 1, enlarged without smoothing.
   view cut it: a picture cropped with `slice` or `object-fit: cover` loses its smoothing.
   What becomes a knot of lines when small, like the fan of cards, shows one part alone.
 - **Large lettering** is lined by `.stroked`, a ring of copies: a text stroke grows spikes.
+  A title or a name also carries its text in `data-lettering`, which fills the scraps of
+  background the ring leaves inside a C or an O.
 
 Later on 2 October 2026 the user found the middle of the board empty and asked
 for a living center that builds up during the match, like the familiar mobile

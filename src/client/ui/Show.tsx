@@ -183,6 +183,7 @@ export function ShowTitle({
       id={id}
       className={`show-title stroked ${className}`}
       data-size={size}
+      data-lettering={children}
       style={{ "--word": word } as CSSProperties}
       initial={reducedMotion ? false : { opacity: 0, scale: 1.25 }}
       animate={{ opacity: 1, scale: 1 }}

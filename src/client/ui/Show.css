@@ -127,11 +127,12 @@
 }
 
 .show-title {
+  /* Its leading only parts its own lines. */
+  margin-block: -0.06em;
   color: #ffffff;
   font-family: var(--font-display);
   font-weight: 400;
   font-size: min(7em, 74em / var(--word));
-  line-height: 1;
   overflow-wrap: anywhere;
   text-wrap: balance;
   rotate: var(--tilt);
@@ -139,7 +140,6 @@
 }
 .show-title[data-size="sentence"] {
   font-size: min(4.3em, 74em / var(--word));
-  line-height: 1.06;
 }
 .show-title[data-size="amount"] {
   font-size: 9em;
