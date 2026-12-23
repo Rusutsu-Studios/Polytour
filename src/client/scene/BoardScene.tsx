@@ -898,9 +898,11 @@ function FestivalMarkers({ state }: { state: PublicState | null }) {
       mesh.computeBoundingSphere();
     }
   }, [festivals, transform, color]);
+  // A garland casts no shadow: a few shadow map pixels wide, it would only
+  // scatter grey specks on the pale road.
   return (
     <>
-      <instancedMesh ref={masts} args={[undefined, undefined, 48]} castShadow>
+      <instancedMesh ref={masts} args={[undefined, undefined, 48]}>
         <cylinderGeometry args={[0.012, 0.014, 1, 6]} />
         <meshStandardMaterial color="#b98a3e" roughness={0.8} />
       </instancedMesh>
@@ -911,7 +913,6 @@ function FestivalMarkers({ state }: { state: PublicState | null }) {
       <instancedMesh
         ref={flags}
         args={[pennant, undefined, 24 * BUNTING_FLAGS]}
-        castShadow
       >
         <meshBasicMaterial side={THREE.DoubleSide} toneMapped={false} />
       </instancedMesh>

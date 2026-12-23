@@ -970,6 +970,26 @@ function trayOutline(
   context.roundRect(-half, -half, half * 2, half * 2, corner);
 }
 
+/**
+ * Prints a soft contact shadow along the current path, `width` across: enough
+ * strokes to show no step when the player zooms in, few enough for each to keep
+ * its color, since the canvas rounds very faint ones.
+ */
+function strokeShadow(
+  context: Context,
+  color: string,
+  width: number,
+  alpha: number,
+) {
+  const steps = 6;
+  context.strokeStyle = color;
+  context.globalAlpha = alpha;
+  for (let step = 1; step <= steps; step++) {
+    context.lineWidth = (width * step) / steps;
+    context.stroke();
+  }
+}
+
 /** The tray's lining: soft felt with short fibers and one line of stitches. */
 function paintFelt(context: Context, next: () => number) {
   context.save();
@@ -994,20 +1014,17 @@ function paintFelt(context: Context, next: () => number) {
     context.lineTo(x + Math.cos(angle) * 0.06, y + Math.sin(angle) * 0.06);
     context.stroke();
   }
-  context.strokeStyle = FELT_SHADE;
-  context.globalAlpha = 0.1;
-  for (const width of [0.08, 0.18, 0.32]) {
-    context.lineWidth = width;
-    trayOutline(context, TRAY_RIM_WIDTH);
-    context.stroke();
-  }
+  trayOutline(context, TRAY_RIM_WIDTH);
+  strokeShadow(context, FELT_SHADE, 0.34, 0.052);
 
   const inset = 0.3;
   const corner = 0.32;
   // A whole number of stitches, so the seam closes without a short one.
   const seam = 8 * (TRAY_HALF - inset - corner) + 2 * Math.PI * corner;
   const stitch = seam / Math.round(seam / 0.17);
+  // The seam sinks a little into the felt.
   trayOutline(context, inset, corner);
+  context.strokeStyle = FELT_SHADE;
   context.globalAlpha = 0.16;
   context.lineWidth = 0.055;
   context.stroke();
@@ -1035,19 +1052,11 @@ export function centerTexture() {
     }
     // Soft contact shadows of the lots and the rim, printed so that the relief
     // also reads on the graphics tiers without shadows.
-    context.strokeStyle = WOOD_GRAIN;
-    context.globalAlpha = 0.12;
-    for (const width of [0.05, 0.12, 0.2]) {
-      context.lineWidth = width;
-      context.strokeRect(
-        -INNER_HALF,
-        -INNER_HALF,
-        INNER_HALF * 2,
-        INNER_HALF * 2,
-      );
-      trayOutline(context, 0);
-      context.stroke();
-    }
+    context.beginPath();
+    context.rect(-INNER_HALF, -INNER_HALF, INNER_HALF * 2, INNER_HALF * 2);
+    strokeShadow(context, WOOD_GRAIN, 0.22, 0.062);
+    trayOutline(context, 0);
+    strokeShadow(context, WOOD_GRAIN, 0.22, 0.062);
     paintFelt(context, next);
   });
 }
