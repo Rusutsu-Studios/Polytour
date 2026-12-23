@@ -78,10 +78,12 @@ test("the home page keeps the town by default and remembers another board center
   });
   const town = picker.getByRole("radio", { name: "Ville 3D", exact: true });
   const map = picker.getByRole("radio", { name: "Carte", exact: true });
-  await expect(picker.getByRole("radio")).toHaveCount(5);
+  await expect(picker.getByRole("radio")).toHaveCount(6);
   await expect(town).toBeChecked();
   await expect(board).toHaveAttribute("data-board-center", "town");
   await town.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(board).toHaveAttribute("data-board-center", "garden");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await expect(map).toBeFocused();
