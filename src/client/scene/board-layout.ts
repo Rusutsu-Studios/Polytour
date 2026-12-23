@@ -318,6 +318,25 @@ export function pawnSpot(seat: Seat, index: number, crowded = false): Vec2 {
 }
 
 /**
+ * Whether the word "You" stands over the head of a pawn instead of before its
+ * feet: on Start, where no price stands behind it, once somebody waits in front.
+ */
+export function namedAbove(
+  seat: Seat,
+  index: number,
+  neighbours: readonly Seat[],
+  crowded = false,
+): boolean {
+  if (index !== 0) return false;
+  const [x, z] = pawnSpot(seat, index, crowded);
+  return neighbours.some((other) => {
+    const [ox, oz] = pawnSpot(other, index, crowded);
+    // Towards the camera, and close enough to its middle to be covered.
+    return ox + oz - (x + z) > 0.2 && Math.abs(ox - oz - (x - z)) < 0.6;
+  });
+}
+
+/**
  * The board edge nearest each place's corner of the screen, and which way its
  * reserve moves along that edge once another player shares it.
  */

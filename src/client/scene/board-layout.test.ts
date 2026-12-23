@@ -19,6 +19,7 @@ import {
   LOT_WIDTH,
   NAME_BAND,
   NAME_GAP,
+  namedAbove,
   PAWN_BAND,
   PRICE_BAND,
   pawnBandZ,
@@ -311,6 +312,17 @@ describe("board layout", () => {
       for (const [index, column] of columns.slice(1).entries())
         expect(column - columns[index], `on ${tile}`).toBeGreaterThan(0.11);
     }
+  });
+
+  it("names a pawn over its head only behind somebody on Start", () => {
+    const table = SEATS.slice(0, 4);
+    // The first player starts in the back row, the fourth one in front.
+    expect(namedAbove(0, 0, table)).toBe(true);
+    expect(namedAbove(0, 0, [0])).toBe(false);
+    expect(namedAbove(3, 0, table)).toBe(false);
+    // Everywhere else a price stands behind the head.
+    for (let tile = 1; tile < BOARD_SIZE; tile += 1)
+      expect(namedAbove(0, tile, table)).toBe(false);
   });
 
   it("stands pawns at the same place before the price on every side", () => {

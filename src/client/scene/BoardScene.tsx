@@ -80,6 +80,7 @@ import {
   LOT_GAP,
   LOT_TOP,
   LOT_WIDTH,
+  namedAbove,
   RIM_HALF,
   reserveAnchor,
   reserveSpot,
@@ -124,7 +125,7 @@ import { Landmarks } from "./Landmarks.js";
 import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
 import { LOT_MODELS, lotModels, parasolGeometry } from "./models.js";
 import { outlineGeometry } from "./outline.js";
-import { Pawn, pawnPosition } from "./Pawn.js";
+import { type NamePlace, Pawn, pawnPosition } from "./Pawn.js";
 import PickPin from "./PickPin.js";
 import { isSolid } from "./pawn-look.js";
 import { AMBIENT, SHADES, SUN } from "./toon.js";
@@ -1204,6 +1205,8 @@ function SceneContent(props: BoardProps) {
   const crowded = isCrowded(
     preview ? Math.max(-1, ...seated) + 1 : seated.length,
   );
+  const positionOf = (seat: Seat) =>
+    state?.players.find((player) => player.seat === seat)?.position ?? 0;
   // Whoever decides now, even during somebody else's turn.
   const playing =
     !preview && state?.status === "active"
@@ -1211,6 +1214,13 @@ function SceneContent(props: BoardProps) {
           (player) => player.seat === (state.pending?.seat ?? state.activeSeat),
         )
       : undefined;
+  const namePlaceOf = (seat: Seat): NamePlace => {
+    const place = positionOf(seat);
+    const neighbours = seated.filter((other) => positionOf(other) === place);
+    if (!namedAbove(seat, place, neighbours, crowded)) return "feet";
+    const beside = playing?.seat !== seat && playing?.position === place;
+    return beside ? "high" : "head";
+  };
   // A tray about the space of the player on this screen hangs its marker there.
   const pending = state?.pending;
   const marked =
@@ -2394,6 +2404,7 @@ function SceneContent(props: BoardProps) {
               props.seatsHere[0] === seat
             }
             signed={seat !== marked}
+            namePlace={namePlaceOf(seat)}
             crowded={crowded}
             potato={potato}
             solid={isSolid(state, seat, preview)}
