@@ -15,6 +15,8 @@ test.describe("production app shell", () => {
     const version = page
       .locator(".lobby-footer")
       .getByText(`v${packageMetadata.version}`, { exact: true });
+    const credit = page.locator(".lobby-credit");
+    await expect(credit).toContainText("Un jeu Rusutsu Studios");
     for (const viewport of [
       { width: 1280, height: 720 },
       { width: 1440, height: 900 },
@@ -31,6 +33,7 @@ test.describe("production app shell", () => {
     }
     await chooseLanguage(page, "en");
     await expect(version).toHaveText(`v${packageMetadata.version}`);
+    await expect(credit).toContainText("A Rusutsu Studios game");
   });
 
   test("loads the playable lobby and serves client routes", async ({

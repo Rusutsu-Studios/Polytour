@@ -257,6 +257,9 @@ streets have no trees in front of them, so what is built there stays visible.
   tallest building (0.68) stays under a die's top face. `town-layout.test.ts`
   projects every envelope through the camera against pawn spots, lot prints,
   the board road and the dice, and checks plots, trees and roads never overlap.
+- **Names:** `client/scene/board-branding.ts` prints the logo and the studio credit
+  into the lawn texture, on the two grass strips nearest the camera. They cost no
+  draw call, show at every graphics level and keep their wording in every language.
 - **Cost:** a developed four-player board takes 172 draw calls including the shadow
   pass, against 294 before its models were baked (see
   [PERFORMANCE.md](PERFORMANCE.md#baked-models---22-december-2026)). Ambient

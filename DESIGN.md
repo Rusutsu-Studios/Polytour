@@ -98,6 +98,9 @@ carousel, a sailing pond, a helicopter and four fountains add ambient motion
 during a match; lobby previews stay still.
 Nothing in the town may hide a pawn, a lot, the board road or a die at rest;
 layout tests project every town envelope through the camera to prove it.
+The Polytour logo is printed on the front-left grass strip and a smaller Rusutsu
+Studios credit on the front-right one. Both are flat print, so nothing stands in
+front of the town's near streets.
 
 Drawn cards have a separate illustrated reading moment, using three original
 painted image families with individual effect text. Four small banknote reserves,
