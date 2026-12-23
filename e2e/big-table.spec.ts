@@ -505,9 +505,18 @@ test("a seller shares the city they look at before confirming", async ({
   await expect(page.locator(".decision-watch")).toHaveCount(0);
   const looks = () => table.sent.filter(({ type }) => type === "consider");
   expect(looks()).toEqual([]);
-  await page.locator(".sale-tile-quote").first().click();
-  await expect.poll(() => looks().length).toBe(1);
-  expect([1, 6]).toContain(looks()[0].tile);
+  // The others follow the latest city still chosen, one at a time.
+  const quote = (tile: number) =>
+    page.locator(`.sale-tile-quote[data-tile="${tile}"]`);
+  const looked = () => looks().map(({ tile }) => tile);
+  await quote(1).click();
+  await expect.poll(looked).toEqual([1]);
+  await quote(6).click();
+  await expect.poll(looked).toEqual([1, 6]);
+  await quote(6).click();
+  await expect.poll(looked).toEqual([1, 6, 1]);
+  await quote(1).click();
+  await expect.poll(looked).toEqual([1, 6, 1, null]);
 });
 
 test("a room opened with four places never offers more", async ({ page }) => {

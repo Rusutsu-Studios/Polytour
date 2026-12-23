@@ -128,10 +128,14 @@ flowchart LR
   white faces, outlines and keyboard-accessible proceeds buttons projected onto
   their lots. Other lot faces and edges are dimmed during the choice. These
   temporary materials restore the ordinary board as soon as the sale ends.
-  Clicking a lot or its quote selects it; the compact lower-center panel shows
-  the debt, the chosen property's proceeds and the balance after settlement.
-  No property is selected automatically, and a separate confirmation sends the
-  sale intent. A new decision or reconnect snapshot clears the selection.
+  Clicking a lot or its quote adds it to the selection and a second click removes
+  it; each chosen lot carries a pin. The compact lower-center panel shows the debt,
+  the proceeds of the whole selection and the balance after settlement; a long list
+  of names stays on one line, so the panel never grows over the quotes.
+  No property is selected automatically, and one separate confirmation sells the
+  selection, whose properties then leave the board one after the other.
+  Matches whose sale closes with the debt keep one choice at a time.
+  A new decision, reconnect snapshot or lost connection clears the selection.
 
 ## Signature moments
 
@@ -327,7 +331,8 @@ with the price written on its sign, and a parchment banner naming the player
 While somebody else decides, everyone can follow them. For a forced sale (people
 and bots), a World Tour flight, a championship host or a card target (people only),
 a bar takes the place of the decision panel: who decides, why, what they still owe
-and the space they look at, with its sale price. On the board their sellable cities
+and the space they look at, with its sale price: the latest one still chosen when a
+seller selects several. On the board their sellable cities
 are outlined and a large pin in their colour stands on that space. The look is an
 ephemeral hint (`considering`), sent 90 ms after the selection settles; it is not a
 game event and never enters the Director. `PropertySold` then floats the amount over

@@ -127,6 +127,7 @@ import {
   pawnGeometry,
 } from "./models.js";
 import { outlineGeometry } from "./outline.js";
+import PickPin from "./PickPin.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -163,6 +164,8 @@ type BoardProps = {
   /** Where the roll button sits on screen, in canvas pixels. */
   onRollAnchor?: (point: { x: number; y: number }) => void;
   saleSeat?: Seat;
+  /** The properties chosen so far in this seat's forced sale. */
+  saleSelected?: readonly number[];
   saleBlocked?: boolean;
   /** Everyone's figurine; also the people a lobby preview stands on Start. */
   pawns?: PawnChoice;
@@ -716,7 +719,7 @@ function unitFrameGeometry(inset: number) {
   return new THREE.ShapeGeometry(shape);
 }
 
-/** Legal spaces glow in the chooser's colour; the clicked one carries a pin. */
+/** Legal spaces glow in the chooser's colour; each clicked one carries a pin. */
 function PickHighlights({
   targets,
   picked,
@@ -725,7 +728,7 @@ function PickHighlights({
   lowGraphics = false,
 }: {
   targets: readonly number[];
-  picked: number | null;
+  picked: readonly number[];
   color: string;
   /** Someone else is choosing: their pin stands out over their own roofs. */
   watched?: boolean;
@@ -736,7 +739,6 @@ function PickHighlights({
   const { invalidate } = useThree();
   const frames = useRef<THREE.InstancedMesh>(null);
   const fills = useRef<THREE.InstancedMesh>(null);
-  const pin = useRef<THREE.Group>(null);
   const transform = useMemo(() => new THREE.Object3D(), []);
   const frame = useMemo(() => unitFrameGeometry(0.47), []);
   const fillMaterial = useMemo(
@@ -785,14 +787,9 @@ function PickHighlights({
     fillMaterial.opacity = staticHighlights
       ? 0.14
       : 0.06 + 0.13 * (0.5 + 0.5 * Math.sin(time * 4));
-    if (pin.current) {
-      pin.current.position.y = staticHighlights ? 0 : Math.sin(time * 3) * 0.06;
-      pin.current.rotation.y = staticHighlights ? 0 : time * 1.4;
-    }
     // The board renders on demand; keep frames coming only while choosing.
     if (!staticHighlights) frameState.invalidate();
   });
-  const [pinX, pinZ] = picked === null ? [0, 0] : tileCenter(picked);
   return (
     <>
       <instancedMesh
@@ -811,46 +808,15 @@ function PickHighlights({
       >
         <meshBasicMaterial color={color} toneMapped={false} />
       </instancedMesh>
-      {picked !== null && (
-        <group position={[pinX, LOT_TOP, pinZ]} scale={watched ? 1.75 : 1}>
-          {watched && (
-            <mesh
-              position={[0, 0.0032, 0]}
-              rotation={[-Math.PI / 2, 0, 0]}
-              renderOrder={1}
-            >
-              <circleGeometry args={[0.36, 36]} />
-              <meshBasicMaterial
-                color={color}
-                transparent
-                opacity={0.5}
-                depthWrite={false}
-                toneMapped={false}
-              />
-            </mesh>
-          )}
-          <group ref={pin}>
-            <group position={[0, 0.82, 0]}>
-              <mesh
-                position={[0, -0.17, 0]}
-                rotation={[Math.PI, 0, 0]}
-                castShadow
-              >
-                <coneGeometry args={[0.105, 0.32, 16]} />
-                <meshStandardMaterial color={color} roughness={0.55} />
-              </mesh>
-              <mesh castShadow>
-                <sphereGeometry args={[0.15, 18, 14]} />
-                <meshStandardMaterial color={color} roughness={0.55} />
-              </mesh>
-              <mesh>
-                <torusGeometry args={[0.152, 0.026, 8, 24]} />
-                <meshStandardMaterial color="#fffaf0" roughness={0.6} />
-              </mesh>
-            </group>
-          </group>
-        </group>
-      )}
+      {picked.map((tile) => (
+        <PickPin
+          key={tile}
+          tile={tile}
+          color={color}
+          watched={watched}
+          still={staticHighlights}
+        />
+      ))}
     </>
   );
 }
@@ -1361,7 +1327,11 @@ function SceneContent(props: BoardProps) {
   const boardConfig = state?.config ?? props.config;
   const rule = boardConfig ? boardRule(boardConfig) : "country";
   const chosen =
-    props.saleSeat !== undefined ? props.selected : (props.picked ?? null);
+    props.saleSeat !== undefined
+      ? (props.saleSelected ?? [])
+      : props.picked == null
+        ? []
+        : [props.picked];
   const { camera, invalidate, size, gl, viewport } = useThree();
   const ambient = useAmbientMotion({
     state,
@@ -2465,9 +2435,7 @@ function SceneContent(props: BoardProps) {
           <PickHighlights
             key={props.pickKey}
             targets={props.targets}
-            picked={
-              chosen != null && props.targets.includes(chosen) ? chosen : null
-            }
+            picked={chosen.filter((tile) => props.targets?.includes(tile))}
             color={PLAYER_COLORS[props.pickSeat ?? state?.pending?.seat ?? 0]}
             lowGraphics={lowGraphics}
           />
@@ -2475,7 +2443,7 @@ function SceneContent(props: BoardProps) {
         {!preview && !props.targets && props.watch && (
           <PickHighlights
             targets={props.watch.targets}
-            picked={props.watch.tile}
+            picked={props.watch.tile === null ? [] : [props.watch.tile]}
             watched
             color={PLAYER_COLORS[props.watch.seat]}
             lowGraphics={lowGraphics}
@@ -2620,7 +2588,7 @@ function FrameMonitor() {
 // The projection uses the scene's fixed camera and framing, including user zoom.
 function SaleLabels({
   state,
-  selected,
+  saleSelected,
   onSelect,
   saleSeat,
   saleBlocked,
@@ -2661,7 +2629,7 @@ function SaleLabels({
           .applyQuaternion(rotation)
           .project(camera);
         const amount = money(propertyRefund(state, tile));
-        const chosen = tile === selected;
+        const chosen = saleSelected?.includes(tile) ?? false;
         return (
           <button
             key={tile}

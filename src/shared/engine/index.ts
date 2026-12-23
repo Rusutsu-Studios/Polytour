@@ -30,6 +30,7 @@ export {
   expirePauseVote,
   getPlayer,
   getProperty,
+  isLegalAction,
   legalActions,
   maxBuildLevel,
   netWorth,

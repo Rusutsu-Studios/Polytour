@@ -118,6 +118,7 @@ import { QuickSettings } from "./ui/RoomSettings.js";
 import SoundToggle from "./ui/SoundToggle.js";
 import StartOrderMoment from "./ui/StartOrderMoment.js";
 import StreamerToggle from "./ui/StreamerToggle.js";
+import { sellsTogether, toggleSale } from "./ui/sale-selection.js";
 import { cardPlace, seatedPawns, seatPawns } from "./ui/table.js";
 import "./App.css";
 
@@ -329,14 +330,14 @@ function BoardFallback({
   state: PublicState | null;
   onSelect: (tile: number) => void;
   saleTargets?: readonly number[];
-  saleSelected?: number | null;
+  saleSelected?: readonly number[];
   saleBlocked?: boolean;
   targets?: readonly number[] | null;
   picked?: number | null;
   config?: GameConfig;
 }) {
   const choices = targets ?? saleTargets;
-  const chosen = targets != null ? picked : saleSelected;
+  const chosen = targets != null ? [picked] : saleSelected;
   const boardConfig = state?.config ?? config;
   return (
     <section
@@ -362,7 +363,9 @@ function BoardFallback({
             data-sale={saleTargets?.includes(tile.index) || undefined}
             data-pick={targets?.includes(tile.index) || undefined}
             aria-pressed={
-              choices?.includes(tile.index) ? chosen === tile.index : undefined
+              choices?.includes(tile.index)
+                ? Boolean(chosen?.includes(tile.index))
+                : undefined
             }
             aria-label={
               state && saleTargets?.includes(tile.index)
@@ -1184,7 +1187,7 @@ function MatchView({
   const [saleSelection, setSaleSelection] = useState<{
     gameId: string;
     pending: PublicState["pending"];
-    tile: number;
+    tiles: readonly number[];
   } | null>(null);
   const overlayTrigger = useRef<HTMLButtonElement | null>(null);
   const toolRef = useRef<HTMLElement | null>(null);
@@ -1413,11 +1416,10 @@ function MatchView({
     !busy &&
     room.connection === "online" &&
     saleSelection?.gameId === authoritative.gameId &&
-    saleSelection.pending === salePending &&
-    saleTargets.includes(saleSelection.tile)
-      ? saleSelection.tile
-      : null;
-  const decisionSelected = salePending ? saleSelected : selected;
+    saleSelection.pending === salePending
+      ? saleSelection.tiles.filter((tile) => saleTargets.includes(tile))
+      : [];
+  const decisionSelected = salePending ? null : selected;
   // Travel, festival and card choices are answered by clicking the board.
   const decisionState = serverState ?? game;
   const picking =
@@ -1452,8 +1454,9 @@ function MatchView({
     pickTargets.includes(pick.tile)
       ? pick.tile
       : null;
-  // The others follow the city this screen's player is looking at.
-  const looking = salePending ? saleSelected : picked;
+  // The others follow the city this screen's player is looking at: in a sale,
+  // the latest one still selected.
+  const looking = salePending ? (saleSelected.at(-1) ?? null) : picked;
   const sentLook = useRef<string | null>(null);
   const { consider } = room;
   useEffect(() => {
@@ -1546,7 +1549,7 @@ function MatchView({
       setSaleSelection({
         gameId: authoritative.gameId,
         pending: salePending,
-        tile,
+        tiles: toggleSale(saleSelected, tile, sellsTogether(authoritative)),
       });
       setInspectorOpen(false);
       setTool(null);
@@ -1659,6 +1662,7 @@ function MatchView({
               graphics={graphics}
               onRollAnchor={setRollAnchor}
               saleSeat={salePending ? salePending.seat : undefined}
+              saleSelected={saleSelected}
               saleBlocked={saleBlocked}
             />
           </Suspense>
@@ -2094,6 +2098,7 @@ function MatchView({
               randomness={room.randomness}
               obscured={pauseOpen || pausedAt !== null}
               selected={decisionSelected}
+              saleTiles={saleSelected}
               onSelect={salePending ? inspectTile : onSelect}
               picked={picked}
               onPick={choosePick}

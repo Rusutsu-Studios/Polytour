@@ -26,6 +26,7 @@ import {
   botDecisionAt,
   CHANCE_CARDS,
   decisionWindow,
+  propertyRefund,
   propertyRent,
   toPublic,
 } from "../src/shared/engine/index.js";
@@ -247,6 +248,52 @@ async function startFour(): Promise<{
 function beforeVersion15(config: GameConfig): GameConfig {
   const { startExtraRoll: _roll, powerCutLaps: _laps, ...older } = config;
   return older;
+}
+/** A saved room whose active player owes 1 and must sell some of `owned`. */
+async function startSale(version: number, owned: readonly number[]) {
+  const game = await startFour();
+  const active = game.state.activeSeat;
+  const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
+  await runInDurableObject(stub, (_instance, durableState) => {
+    const sql = durableState.storage.sql;
+    const saved = JSON.parse(
+      sql
+        .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+        .toArray()[0].json,
+    ) as GameState;
+    const { sellBeyondDebt: _extraSales, ...oldConfig } = beforeVersion15(
+      saved.config,
+    );
+    sql.exec("UPDATE meta SET v=? WHERE k='rulesVersion'", String(version));
+    sql.exec(
+      "UPDATE state SET json=? WHERE id=1",
+      JSON.stringify({
+        ...saved,
+        config: version === 14 ? beforeVersion15(saved.config) : oldConfig,
+        phase: "resolve",
+        players: saved.players.map((player) =>
+          player.seat === active
+            ? { ...player, cash: -1, properties: owned }
+            : player,
+        ),
+        properties: saved.properties.map((property) =>
+          owned.includes(property.tile)
+            ? { ...property, owner: active }
+            : property,
+        ),
+        pending: {
+          kind: "sell",
+          seat: active,
+          targets: owned,
+          creditor: null,
+          deadline: Date.now() + 120_000,
+        },
+        resolutionQueue: [{ kind: "finish" }],
+      }),
+    );
+  });
+  await evictDurableObject(stub);
+  return { game, active, stub };
 }
 async function closeInbox(inbox: Inbox): Promise<void> {
   const closed = new Promise<void>((resolve) =>
@@ -3087,48 +3134,7 @@ describe("Authoritative private rooms", () => {
   it.each([13, 14])(
     "keeps version-%i forced-sale behavior after eviction",
     async (version) => {
-      const game = await startFour();
-      const active = game.state.activeSeat;
-      const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
-      await runInDurableObject(stub, (_instance, durableState) => {
-        const sql = durableState.storage.sql;
-        const saved = JSON.parse(
-          sql
-            .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
-            .toArray()[0].json,
-        ) as GameState;
-        const { sellBeyondDebt: _extraSales, ...oldConfig } = beforeVersion15(
-          saved.config,
-        );
-        sql.exec("UPDATE meta SET v=? WHERE k='rulesVersion'", String(version));
-        sql.exec(
-          "UPDATE state SET json=? WHERE id=1",
-          JSON.stringify({
-            ...saved,
-            config: version === 14 ? beforeVersion15(saved.config) : oldConfig,
-            phase: "resolve",
-            players: saved.players.map((player) =>
-              player.seat === active
-                ? { ...player, cash: -1, properties: [1, 2] }
-                : player,
-            ),
-            properties: saved.properties.map((property) =>
-              [1, 2].includes(property.tile)
-                ? { ...property, owner: active }
-                : property,
-            ),
-            pending: {
-              kind: "sell",
-              seat: active,
-              targets: [1, 2],
-              creditor: null,
-              deadline: Date.now() + 120_000,
-            },
-            resolutionQueue: [{ kind: "finish" }],
-          }),
-        );
-      });
-      await evictDurableObject(stub);
+      const { game, active, stub } = await startSale(version, [1, 2]);
       const inbox = await connect(game.credentials[active]);
       const welcome = await inbox.next("welcome");
       if (!welcome.snapshot) throw new Error("Expected saved match snapshot");
@@ -3164,6 +3170,75 @@ describe("Authoritative private rooms", () => {
       }
     },
   );
+  it("sells a group of properties in one step, for everyone and after eviction", async () => {
+    const { game, active, stub } = await startSale(14, [1, 2, 3]);
+    const seller = await connect(game.credentials[active]);
+    const other = await connect(game.credentials[(active + 1) % 4]);
+    const welcome = await seller.next("welcome");
+    await other.next("welcome");
+    if (!welcome.snapshot) throw new Error("Expected saved match snapshot");
+    const refund = propertyRefund(welcome.snapshot, 3);
+    const intent = {
+      type: "intent",
+      id: "sell-group",
+      action: { type: "SellMany", tiles: [3, 1] },
+    };
+    seller.send({ ...intent, atSeq: welcome.seq });
+    expect(await seller.next("ack")).toMatchObject({ id: "sell-group" });
+    const sold = await seller.next("events");
+    expect(sold.events).toMatchObject([
+      { type: "DecisionClosed" },
+      { type: "PropertySold", seat: active, tile: 3, amount: refund },
+      { type: "PropertySold", seat: active, tile: 1 },
+      { type: "DecisionOpened", pending: { kind: "sell", targets: [2] } },
+    ]);
+    expect((await other.next("events")).events).toEqual(sold.events);
+    const settled = sold.events.reduce(applyEvent, welcome.snapshot);
+    await Promise.all([closeInbox(seller), closeInbox(other)]);
+    await evictDurableObject(stub);
+    const resumed = await connect(game.credentials[active]);
+    const recovered = await resumed.next("welcome");
+    expect(recovered.snapshot).toEqual(settled);
+    // The same command again, as after a lost answer, sells nothing more.
+    resumed.send({ ...intent, atSeq: recovered.seq });
+    expect(await resumed.next("reject")).toMatchObject({
+      id: "sell-group",
+      reason: "duplicate",
+    });
+    // Neither does a group holding a property that is already gone.
+    resumed.send({ ...intent, id: "sell-gone", atSeq: recovered.seq });
+    expect(await resumed.next("reject")).toMatchObject({
+      id: "sell-gone",
+      reason: "illegal-action",
+    });
+    expect(resumed.received.some(({ type }) => type === "events")).toBe(false);
+  });
+  it("refuses a group in a room whose sale closes with the debt", async () => {
+    const { game, active } = await startSale(13, [1, 2, 3]);
+    const inbox = await connect(game.credentials[active]);
+    const welcome = await inbox.next("welcome");
+    if (!welcome.snapshot) throw new Error("Expected saved match snapshot");
+    inbox.send({
+      type: "intent",
+      id: "sell-group",
+      atSeq: welcome.seq,
+      action: { type: "SellMany", tiles: [1, 2] },
+    });
+    expect(await inbox.next("reject")).toMatchObject({
+      id: "sell-group",
+      reason: "illegal-action",
+    });
+    inbox.send({
+      type: "intent",
+      id: "sell-one",
+      atSeq: welcome.seq,
+      action: { type: "Sell", tile: 1 },
+    });
+    const sold = await inbox.next("events");
+    const settled = sold.events.reduce(applyEvent, welcome.snapshot);
+    expect(settled.players[active].properties).toEqual([2, 3]);
+    expect(settled.pending?.kind).not.toBe("sell");
+  });
 
   it("freezes new rooms on rules version 15 with eight places, open-ended sales, both Start rewards, the one-lap Power Cut and the current economy", async () => {
     const game = await startFour();

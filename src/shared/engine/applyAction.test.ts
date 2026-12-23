@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { BuildLevel } from "../board/index.js";
 import { BOT_TIMING, DECISION_TIMING } from "../board/index.js";
@@ -32,6 +33,7 @@ import {
   getPlayer,
   getProperty,
   getTileInvestedValue,
+  isLegalAction,
   legalActions,
   maxBuildLevel,
   netWorth,
@@ -867,6 +869,196 @@ describe("dice, Island, laps and World Tour", () => {
         seat,
       ),
     ).toEqual([1, ...targets]);
+  });
+});
+/** Lands on a rival's city, 44 k short, while owning 1 (60 k), 5 (200 k) and 6 (100 k). */
+function indebted(config: GameConfig = CONFIG): GameState {
+  let state = newGame(4, config);
+  const seat = state.activeSeat;
+  state = grant(state, 4, other(state), 1);
+  for (const tile of [1, 5, 6]) state = grant(state, tile, seat);
+  return land(setPlayer(state, seat, { cash: 10_000 }), 4).state;
+}
+/** Everything but the clock, which a group and single sales spend differently. */
+function timeless(state: GameState) {
+  return { ...state, pending: { ...state.pending, deadline: 0 } };
+}
+
+describe("grouped forced sales", () => {
+  it("sells every chosen property in order with one decision, then resumes the landing", () => {
+    const debtor = indebted();
+    const seat = debtor.activeSeat;
+    expect(debtor.pending).toMatchObject({ kind: "sell", targets: [1, 5, 6] });
+    const sold = act(debtor, { type: "SellMany", tiles: [6, 1, 5] });
+    expect(
+      sold.events.flatMap((event) =>
+        event.type === "PropertySold" ? [[event.tile, event.amount]] : [],
+      ),
+    ).toEqual([
+      [6, 100_000],
+      [1, 60_000],
+      [5, 200_000],
+    ]);
+    expect(
+      sold.events.filter((event) => event.type === "DecisionClosed"),
+    ).toHaveLength(1);
+    expect(getPlayer(sold.state, seat)).toMatchObject({
+      cash: -44_000 + 360_000,
+      properties: [],
+      bankrupt: false,
+    });
+    for (const tile of [1, 5, 6])
+      expect(propertyOwner(sold.state, tile)).toBeNull();
+    // Nothing left to sell, so the match resumes: the city landed on is now
+    // within reach.
+    expect(sold.state.pending?.kind).toBe("buyout");
+  });
+  it("sells the whole selection even when its first property already settles the debt", () => {
+    const debtor = indebted();
+    const seat = debtor.activeSeat;
+    const sold = act(debtor, { type: "SellMany", tiles: [5, 1] });
+    expect(getPlayer(sold.state, seat)).toMatchObject({
+      cash: -44_000 + 260_000,
+      properties: [6],
+    });
+    expect(
+      sold.events.filter((event) => event.type === "DecisionOpened"),
+    ).toHaveLength(1);
+    expect(legalActions(sold.state, seat)).toEqual([
+      { type: "Decline" },
+      { type: "Sell", tile: 6 },
+    ]);
+    // The next clock waits for both properties to leave the board.
+    expect(sold.state.pending?.deadline).toBe(
+      1 +
+        decisionWindow(sold.state.config, "sell") +
+        2 *
+          (DECISION_TIMING.moneyAnimation + DECISION_TIMING.propertyAnimation),
+    );
+  });
+  it("asks again when the selection does not cover the debt", () => {
+    const state = indebted();
+    const seat = state.activeSeat;
+    const debtor = setPlayer(state, seat, { cash: -300_000 });
+    const sold = act(debtor, { type: "SellMany", tiles: [1, 6] });
+    expect(getPlayer(sold.state, seat)).toMatchObject({
+      cash: -140_000,
+      bankrupt: false,
+    });
+    expect(legalActions(sold.state, seat)).toEqual([{ type: "Sell", tile: 5 }]);
+  });
+  it("clears a prototype championship host sold within a group", () => {
+    const state = indebted();
+    const debtor: GameState = {
+      ...state,
+      championshipHost: { tile: 6, multiplier: 2 },
+    };
+    const sold = act(debtor, { type: "SellMany", tiles: [1, 6] });
+    expect(sold.state.championshipHost).toBeNull();
+    expect(sold.events).toContainEqual({
+      type: "ChampionshipChanged",
+      host: null,
+    });
+  });
+  it("leaves the same match as the same single sales in the same order", () => {
+    fc.assert(
+      fc.property(
+        fc.shuffledSubarray([1, 5, 6, 7, 9, 11], { minLength: 2 }),
+        fc.array(fc.integer({ min: 0, max: 3 }), {
+          minLength: 6,
+          maxLength: 6,
+        }),
+        fc.integer({ min: 1, max: 300_000 }),
+        (tiles, levels, debt) => {
+          let state = newGame();
+          const seat = state.activeSeat;
+          for (const [index, tile] of [1, 5, 6, 7, 9, 11].entries())
+            state = grant(
+              state,
+              tile,
+              seat,
+              tile === 5 || tile === 9 ? 0 : (levels[index] as BuildLevel),
+            );
+          state = setPlayer(state, seat, { cash: -debt });
+          state = {
+            ...state,
+            pending: {
+              kind: "sell",
+              seat,
+              targets: getPlayer(state, seat).properties,
+              creditor: null,
+              deadline: 10_000,
+            },
+            resolutionQueue: [{ kind: "finish" }],
+          };
+          const single = tiles.reduce(
+            (current, tile) => act(current, { type: "Sell", tile }).state,
+            state,
+          );
+          const grouped = act(state, { type: "SellMany", tiles }).state;
+          expect(timeless(grouped)).toEqual(timeless(single));
+        },
+      ),
+      { numRuns: 60, seed: 20261224 },
+    );
+  });
+  it("refuses a bad selection as a whole", () => {
+    const debtor = indebted();
+    const seat = debtor.activeSeat;
+    const before = JSON.stringify(debtor);
+    const refused = (state: GameState, tiles: readonly number[]) =>
+      applyAction(state, seat, { type: "SellMany", tiles }, { now: 1 });
+    // A repeated property, somebody else's, a free one, one alone and none.
+    for (const tiles of [[1, 1], [1, 4], [1, 7], [1], []])
+      expect(refused(debtor, tiles)).toMatchObject({
+        ok: false,
+        error: { code: "illegal-action" },
+      });
+    expect(JSON.stringify(debtor)).toBe(before);
+    expect(
+      applyAction(
+        debtor,
+        other(debtor),
+        { type: "SellMany", tiles: [1, 6] },
+        { now: 1 },
+      ),
+    ).toMatchObject({ ok: false, error: { code: "not-active-seat" } });
+    expect(
+      refused(
+        { ...debtor, pending: { kind: "roll", seat, deadline: 10_000 } },
+        [1, 6],
+      ),
+    ).toMatchObject({ ok: false, error: { code: "illegal-action" } });
+  });
+  it("stays out of matches whose sale must close at zero", () => {
+    const { sellBeyondDebt: _marker, ...frozenConfig } = indebted().config;
+    const debtor: GameState = { ...indebted(), config: frozenConfig };
+    const seat = debtor.activeSeat;
+    expect(
+      applyAction(
+        debtor,
+        seat,
+        { type: "SellMany", tiles: [1, 6] },
+        { now: 1 },
+      ),
+    ).toMatchObject({ ok: false, error: { code: "illegal-action" } });
+    const sold = act(debtor, { type: "Sell", tile: 1 }).state;
+    expect(getPlayer(sold, seat).properties).toEqual([5, 6]);
+    expect(sold.pending?.kind).toBe("roll");
+  });
+  it("is accepted without being listed among the single choices", () => {
+    const debtor = indebted();
+    const seat = debtor.activeSeat;
+    expect(legalActions(debtor, seat).map((action) => action.type)).toEqual([
+      "Sell",
+      "Sell",
+      "Sell",
+    ]);
+    expect(
+      isLegalAction(debtor, seat, { type: "SellMany", tiles: [1, 6] }),
+    ).toBe(true);
+    expect(isLegalAction(debtor, seat, { type: "Sell", tile: 6 })).toBe(true);
+    expect(isLegalAction(debtor, seat, { type: "Decline" })).toBe(false);
   });
 });
 describe("forced sales and bankruptcy", () => {
