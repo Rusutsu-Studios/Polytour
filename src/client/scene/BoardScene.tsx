@@ -2434,7 +2434,6 @@ function SceneContent(props: BoardProps) {
             signed={seat !== marked}
             namePlace={namePlaceOf(seat)}
             crowded={crowded}
-            potato={potato}
             solid={starterHidden || isSolid(state, seat, preview)}
             active={seat === playing?.seat}
             groupRef={(group) => {
@@ -2713,8 +2712,6 @@ export default function BoardScene(props: BoardProps) {
         gl={{
           antialias: true,
           alpha: true,
-          // The line around a pawn keeps out of its own figure.
-          stencil: true,
           toneMapping: THREE.NeutralToneMapping,
         }}
         onCreated={({ camera }) => {

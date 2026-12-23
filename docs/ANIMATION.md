@@ -208,7 +208,7 @@ only while that kind stands on the board.
 - **No outline:** nothing on the board has a line drawn around it, and neither have
   the pictures of buildings and corners in the interface. On a full board, dark lines
   turned small buildings into noise. Shapes stand apart by their colours, their three
-  shades and their shadows; the pale rim of a waiting pawn is the one exception.
+  shades and their shadows. A waiting pawn has no line either.
 - **Levels:** a waving flag on a round stone for bare land, one to three gabled
   houses, then the city's own Hotel. A house is ivory on a pale step, under one thick
   roof in its owner's colour. That roof is low enough for the camera to see both of its
@@ -249,20 +249,15 @@ only while that kind stands on the board.
   the same four hats as inline SVG for the HUD, the lobby, the moments and the
   podium, with a mood (calm, joy, sad, shock, asleep, dizzy): change a hat in both
   places.
-- **Waiting pawns:** `Pawn.tsx` draws the player in turn as one solid mesh. The
-  others keep a solid base; their figure is drawn in three passes: its depth
-  alone, a pale rim around the whole figure at just over half strength, then its
-  colours. `fadeFigure` gives these their strength: over half at the feet,
-  over the pavement, and about a seventh from the waist up, so every price behind a
-  figure stays readable.
-  The first pass keeps the parts inside the figure out of sight, and a stencil
-  keeps the rim outside it. All that is solid about the pawns (the figure in turn,
-  the bases, the gold disc) is drawn after those first passes, so a waiting figure
-  cuts out what stands behind it: only the board shows through, and the colours of
-  two players never mix. Potato PC leaves the rim out and draws the colours a
-  little stronger. The look follows `viewState`, so it changes when the Director
-  passes the turn, never before. Each pawn builds the shapes of both looks once, so
-  passing the turn only swaps them.
+- **Waiting pawns:** `Pawn.tsx` draws the player in turn solid. The others are the
+  same figure at half strength, evenly from the hat to the base and with no line around
+  it: a solid base under a faint body looked like two objects. Every price behind a pawn
+  stays readable. A waiting pawn takes two passes, its depth alone and then its colours,
+  which keeps the parts inside the figure out of sight. All that is solid about the
+  pawns (the figure in turn, the gold disc) is drawn between them, so a waiting pawn cuts
+  out what stands behind it: only the board shows through, and the colours of two
+  players never mix. The look follows `viewState`, so it changes when the Director
+  passes the turn, never before.
 - **Places on a space:** `pawnSpot` gives each seat one fixed place on the pavement
   of every lot, so an arriving pawn never pushes another aside. On screen a figure
   rises toward the upper left of its lot by about its own height, so the places lie

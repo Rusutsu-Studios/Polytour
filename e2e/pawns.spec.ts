@@ -52,6 +52,8 @@ const solidPawns = async (page: Page) => {
     if (!pawn) throw new Error(`Expected the pawn of seat ${seat}`);
     // What the scene says about a pawn is what its materials draw.
     expect(pawn.opacity < 1).toBe(pawn.seeThrough);
+    // Its base is as see-through as its hat.
+    expect(pawn.even).toBe(true);
     return !pawn.seeThrough;
   });
 };
