@@ -7,6 +7,7 @@ import {
   LOT_DEPTH,
   LOT_WIDTH,
 } from "./board-layout.js";
+import { BUNGALOW_LIMITS } from "./hotels/bungalow.js";
 import type { Model } from "./ModelBatch.js";
 import {
   coinGeometry,
@@ -55,6 +56,14 @@ describe("board models", () => {
       );
       expect(box.min.y, kind).toBeCloseTo(0, 5);
       expect(box.max.y, kind).toBeLessThan(LOT_ENVELOPE);
+      if (kind !== "hut") continue;
+      // The bungalow leaves the parasol its room and stays a low, light model.
+      expect(reach, kind).toBeLessThanOrEqual(BUNGALOW_LIMITS.reach);
+      expect(depth, kind).toBeLessThanOrEqual(BUNGALOW_LIMITS.depth);
+      expect(box.max.y, kind).toBeLessThanOrEqual(BUNGALOW_LIMITS.top);
+      expect(triangles(model.body) + triangles(model.trim)).toBeLessThanOrEqual(
+        BUNGALOW_LIMITS.triangles,
+      );
     }
   });
 

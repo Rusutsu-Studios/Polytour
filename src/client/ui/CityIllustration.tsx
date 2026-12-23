@@ -1,4 +1,42 @@
+import { Component, lazy, type ReactNode, Suspense } from "react";
 import type { BuildLevel } from "../../shared/board/types.js";
+import type { HotelCity } from "../scene/hotels/cities.js";
+import type { HotelImageProps } from "../scene/hotels/HotelImage.js";
+
+// Lazy: these pictures are drawn from the 3D models, and three.js must stay out
+// of the lobby.
+const HotelImage = lazy(() => import("../scene/hotels/HotelImage.js"));
+
+class PictureBoundary extends Component<
+  { children: ReactNode; fallback: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+/**
+ * A building as it stands on the board. The drawing given as children takes its
+ * place while it loads, and for good when it cannot: a tab left open across an
+ * update no longer finds the file.
+ */
+function BoardBuilding({
+  children,
+  ...image
+}: HotelImageProps & { children: ReactNode }) {
+  return (
+    <PictureBoundary fallback={children}>
+      <Suspense fallback={children}>
+        <HotelImage {...image} />
+      </Suspense>
+    </PictureBoundary>
+  );
+}
 
 function IsoBuilding({
   x,
@@ -88,15 +126,28 @@ function IsoBuilding({
 export default function CityIllustration({
   level,
   color,
+  city = null,
   resort = false,
   flag = false,
 }: {
   level: BuildLevel;
   color: string;
+  /** The city whose own Hotel to show, from `hotelCity`; null for the tower. */
+  city?: HotelCity | null;
   resort?: boolean;
   /** An owned or chosen lot flies a flag in the player's color. */
   flag?: boolean;
 }) {
+  const tower = (
+    <IsoBuilding
+      x={128}
+      y={29}
+      scale={0.98}
+      color={color}
+      tower
+      landmark={level === 5}
+    />
+  );
   return (
     <svg
       className="city-art"
@@ -133,13 +184,21 @@ export default function CityIllustration({
       />
       {resort ? (
         <>
-          <ellipse cx="190" cy="168" rx="45" ry="18" fill="#63bdcf" />
-          <ellipse cx="188" cy="166" rx="35" ry="12" fill="#9fe2e2" />
-          <IsoBuilding x={86} y={83} scale={0.7} color={color} />
+          <BoardBuilding
+            of="bungalow"
+            color={color}
+            x={150}
+            y={150}
+            scale={250}
+          >
+            <ellipse cx="190" cy="168" rx="45" ry="18" fill="#63bdcf" />
+            <ellipse cx="188" cy="166" rx="35" ry="12" fill="#9fe2e2" />
+            <IsoBuilding x={86} y={83} scale={0.7} color={color} />
+            <path d="M206 156v-31" stroke="#906430" strokeWidth="3" />
+            <path d="m183 130 22-20 24 20Z" fill={color} />
+          </BoardBuilding>
           <path d="M232 153v-46" stroke="#a48048" strokeWidth="5" />
           <path d="m231 108-35-14 26-2 7-29 13 27 27 3-36 15" fill="#478b50" />
-          <path d="M206 156v-31" stroke="#906430" strokeWidth="3" />
-          <path d="m183 130 22-20 24 20Z" fill={color} />
         </>
       ) : level === 0 ? (
         <>
@@ -165,15 +224,12 @@ export default function CityIllustration({
           <IsoBuilding x={82} y={78} scale={0.7} color={color} />
           <IsoBuilding x={162} y={109} scale={0.7} color={color} />
         </>
+      ) : level === 4 && city ? (
+        <BoardBuilding of={city} color={color} x={170} y={148} scale={170}>
+          {tower}
+        </BoardBuilding>
       ) : (
-        <IsoBuilding
-          x={128}
-          y={29}
-          scale={0.98}
-          color={color}
-          tower
-          landmark={level === 5}
-        />
+        tower
       )}
       <path d="M69 159v-32" stroke="#526c46" strokeWidth="5" />
       <path d="m68 106 17 26-17 9-17-9Z" fill="#64974e" />

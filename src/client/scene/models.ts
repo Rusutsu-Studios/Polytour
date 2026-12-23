@@ -3,33 +3,38 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import type { PawnId } from "../../shared/board/index.js";
 import { bake, type Part } from "./bake.js";
 import { STAR, type Vec3 } from "./board-layout.js";
-import type { Model } from "./ModelBatch.js";
+import { bungalow } from "./hotels/bungalow.js";
+import type { Model } from "./model.js";
 
 // The board's toys: buildings, pawns, plants and town rides. Every model stands
 // on y = 0 with its front toward local +z, keeps few large parts so a full
 // board stays calm, and has a facade on all four sides because the player can
 // turn the board. `models.test.ts` checks the room each one may take.
 
-const IVORY = "#fffaf4";
-const SHADE = "#eadfce";
-const STONE = "#efe6d6";
-const GLASS = "#3d6584";
-const WOOD = "#8b5a3c";
-const PLANK = "#d9ab70";
-const GOLD = "#f4c24f";
-const CORAL = "#ef6a55";
-const SKIN = "#f7c88b";
-const INK = "#173b45";
+export const IVORY = "#fffaf4";
+export const SHADE = "#eadfce";
+export const STONE = "#efe6d6";
+export const GLASS = "#3d6584";
+export const WOOD = "#8b5a3c";
+export const PLANK = "#d9ab70";
+export const GOLD = "#f4c24f";
+export const CORAL = "#ef6a55";
+export const SKIN = "#f7c88b";
+export const INK = "#173b45";
 
-const box = (width: number, height: number, depth: number) =>
+export const box = (width: number, height: number, depth: number) =>
   new THREE.BoxGeometry(width, height, depth);
-const tube = (top: number, bottom: number, height: number, segments = 12) =>
-  new THREE.CylinderGeometry(top, bottom, height, segments);
-const ball = (radius: number, detail = 14) =>
+export const tube = (
+  top: number,
+  bottom: number,
+  height: number,
+  segments = 12,
+) => new THREE.CylinderGeometry(top, bottom, height, segments);
+export const ball = (radius: number, detail = 14) =>
   new THREE.SphereGeometry(radius, detail, Math.ceil(detail * 0.7));
 
 /** A unit triangular prism, base on y = 0 and centered on z. */
-function prism() {
+export function prism() {
   const triangle = new THREE.Shape();
   triangle.moveTo(-0.5, 0);
   triangle.lineTo(0.5, 0);
@@ -43,7 +48,12 @@ function prism() {
 }
 
 /** A four-sided roof on y = 0 whose top edges are `top` times its base. */
-function hipRoof(width: number, height: number, depth: number, top: number) {
+export function hipRoof(
+  width: number,
+  height: number,
+  depth: number,
+  top: number,
+) {
   const roof = new THREE.CylinderGeometry(
     top * Math.SQRT1_2,
     Math.SQRT1_2,
@@ -74,7 +84,7 @@ type Wall = {
 };
 
 /** Flat panes on all four walls of a block. */
-function panes(wall: Wall): Part[] {
+export function panes(wall: Wall): Part[] {
   const { x = 0, width, depth, rows, front, side, pane, door } = wall;
   const parts: Part[] = [];
   const add = (position: Vec3, turn: number) =>
@@ -99,7 +109,7 @@ function panes(wall: Wall): Part[] {
 }
 
 /** A walled block standing on `y`, shaded softly toward the ground. */
-function block(
+export function block(
   width: number,
   height: number,
   depth: number,
@@ -226,7 +236,7 @@ const smallHouse = () =>
   });
 
 /** A solid flag rippling away from its pole along +x. */
-function flag(width: number, height: number) {
+export function flag(width: number, height: number) {
   const cloth = new THREE.BoxGeometry(width, height, 0.012, 8, 1, 1).translate(
     width / 2,
     0,
@@ -424,55 +434,6 @@ function landmark(): Model {
   return { body: bake(body), trim: bake(trim) };
 }
 
-/** The bungalow of a bought beach: a wooden deck under a wide thatch. */
-function beachHut(): Model {
-  return {
-    body: bake([
-      {
-        geometry: box(0.4, 0.028, 0.34),
-        color: PLANK,
-        fade: "#a97a48",
-        position: [0, 0.014, 0],
-      },
-      ...[-1, 1].flatMap((x) =>
-        [-1, 1].map(
-          (z): Part => ({
-            geometry: tube(0.01, 0.012, 0.15, 6),
-            color: "#a97a48",
-            position: [x * 0.165, 0.1, z * 0.135],
-          }),
-        ),
-      ),
-      block(0.26, 0.15, 0.2, 0.028),
-      ...panes({
-        width: 0.26,
-        depth: 0.2,
-        rows: [0.112],
-        front: [-0.26, 0.26],
-        side: [0],
-        pane: [0.052, 0.05],
-      }),
-      {
-        geometry: box(0.054, 0.095, 0.012),
-        color: WOOD,
-        position: [0, 0.075, 0.104],
-      },
-    ]),
-    trim: bake([
-      {
-        geometry: hipRoof(0.42, 0.085, 0.36, 0.56),
-        color: "#ffffff",
-        position: [0, 0.17, 0],
-      },
-      {
-        geometry: hipRoof(0.27, 0.085, 0.23, 0.16),
-        color: "#ececec",
-        position: [0, 0.243, 0],
-      },
-    ]),
-  };
-}
-
 export const LOT_MODELS = {
   claim: 32,
   house: 96,
@@ -487,7 +448,7 @@ export function lotModels(): Record<keyof typeof LOT_MODELS, Model> {
     house: smallHouse(),
     hotel: hotel(),
     landmark: landmark(),
-    hut: beachHut(),
+    hut: bungalow(),
   };
 }
 
