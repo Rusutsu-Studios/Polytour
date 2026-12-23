@@ -373,7 +373,7 @@ for (const viewport of DESKTOP_SIZES.slice(0, 3)) {
     await expect(badge).toHaveAccessibleName("Débogage réseau");
     await expect(badge).toHaveText(/^FRA · \d+ ms$/);
     await expect(page.locator(".lobby-credit")).toContainText(
-      "Crée par Poli & GJJS",
+      "Créé par Poli & GJJS",
     );
     await freezeClock(page);
     const beforeOpening = probes;

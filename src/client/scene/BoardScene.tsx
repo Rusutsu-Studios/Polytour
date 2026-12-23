@@ -57,6 +57,7 @@ import {
   boardScreenHit,
   boardViewRotation,
   DEFAULT_BOARD_ORIENTATION,
+  facingPlayer,
   frameBoard,
   initializeBoardCamera,
 } from "./board-framing.js";
@@ -161,6 +162,8 @@ type BoardProps = {
   interactiveZoom?: boolean;
   viewLocked?: boolean;
   rotation?: THREE.Quaternion;
+  /** The part of the rotation around the board's own axis. */
+  yaw?: number;
   onBoardHitTest?: (test: BoardHitTest) => void;
   onWebGlAvailableChange?: (available: boolean) => void;
   pan?: BoardPan;
@@ -212,7 +215,8 @@ const DIE_REST: readonly [number, number, number][] = [
   [-0.56, DIE_REST_Y, 0.56],
   [0.56, DIE_REST_Y, -0.56],
 ];
-// The roll button lies on the lawn between the resting dice and Start.
+// The roll button lies on the plaza in front of the resting dice. Both keep
+// their place on screen while the board turns under them.
 const ROLL_SPOT: readonly [number, number, number] = [1.05, LAWN_TOP, 1.05];
 const DICE_DEFAULT_COLOR = "#d9473a";
 // The dice take the roller's color, brighter than the pawn so pips stay crisp.
@@ -1330,6 +1334,9 @@ function SceneContent(props: BoardProps) {
   const potato = props.graphics === "potato";
   const lowGraphics = (props.graphics ?? "high") !== "high";
   const rotation = props.rotation ?? DEFAULT_BOARD_ROTATION;
+  const yaw = props.yaw ?? 0;
+  const yawRef = useRef(yaw);
+  yawRef.current = yaw;
   const boardConfig = state?.config ?? props.config;
   const rule = boardConfig ? boardRule(boardConfig) : "country";
   const chosen =
@@ -1413,7 +1420,7 @@ function SceneContent(props: BoardProps) {
         rotation,
       );
     if (onRollAnchor) {
-      const spot = new THREE.Vector3(...ROLL_SPOT)
+      const spot = new THREE.Vector3(...facingPlayer(ROLL_SPOT, yaw))
         .applyQuaternion(rotation)
         .project(camera);
       onRollAnchor({
@@ -1430,6 +1437,7 @@ function SceneContent(props: BoardProps) {
     zoom,
     pan,
     rotation,
+    yaw,
     preview,
     invalidate,
     onRollAnchor,
@@ -1887,7 +1895,12 @@ function SceneContent(props: BoardProps) {
           // The roller shakes the dice on their side of the board, throws
           // them high across the lawn, lets them settle, then shows the total
           // over the clock tower between them.
-          const { inward } = seatFrame(event.seat);
+          // The dice live in a group that faces the player, not the board.
+          const [boardX, boardZ] = seatFrame(event.seat).inward;
+          const [inwardX, , inwardZ] = facingPlayer(
+            [boardX, 0, boardZ],
+            -yawRef.current,
+          );
           const budget = DECISION_TIMING.diceAnimation / 1000;
           const shake = 0.22;
           const throwTime = budget * 0.62;
@@ -1902,8 +1915,8 @@ function SceneContent(props: BoardProps) {
               const rest = DIE_REST[index];
               const target = diceRotation(event.dice[index]);
               const start = shake + index * 0.07;
-              const fromX = rest[0] - inward[0] * 2.6;
-              const fromZ = rest[2] - inward[1] * 2.6;
+              const fromX = rest[0] - inwardX * 2.6;
+              const fromZ = rest[2] - inwardZ * 2.6;
               timeline.set(
                 die.position,
                 { x: fromX, y: DIE_REST_Y + 0.55, z: fromZ },
@@ -2508,19 +2521,21 @@ function SceneContent(props: BoardProps) {
             }}
           />
         ))}
-        {DIE_REST.map((position, index) => (
-          <Die
-            key={position.join(",")}
-            position={position}
-            geometry={dieGeometry}
-            groupRef={(group) => {
-              dice.current[index] = group;
-            }}
-            materialRef={(material) => {
-              diceMaterials.current[index] = material;
-            }}
-          />
-        ))}
+        <group name="dice" rotation={[0, -yaw, 0]}>
+          {DIE_REST.map((position, index) => (
+            <Die
+              key={position.join(",")}
+              position={position}
+              geometry={dieGeometry}
+              groupRef={(group) => {
+                dice.current[index] = group;
+              }}
+              materialRef={(material) => {
+                diceMaterials.current[index] = material;
+              }}
+            />
+          ))}
+        </group>
         <sprite
           ref={score}
           visible={false}
@@ -2726,6 +2741,7 @@ export default function BoardScene(props: BoardProps) {
     zoom,
     pan,
     rotation,
+    yaw: orientation.yaw,
     onBoardHitTest: setHitTest,
     targets: choiceTargets(props),
   };

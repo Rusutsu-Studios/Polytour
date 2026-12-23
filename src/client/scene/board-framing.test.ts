@@ -6,6 +6,7 @@ import {
   boardScreenHit,
   boardViewRotation,
   DEFAULT_BOARD_ORIENTATION,
+  facingPlayer,
   frameBoard,
   initializeBoardCamera,
   nearestDiagonalYaw,
@@ -64,6 +65,25 @@ describe("player board framing", () => {
     expect(camera.zoom).toBe(1.347);
     frameBoard(camera, 1440, 900, false, 1.346);
     expect(camera.zoom).toBe(1.346);
+  });
+  it("keeps a point that faces the player in place while the board turns", () => {
+    const die = [-0.56, 0.4, 0.56] as const;
+    for (const pitch of [-0.2, 0, 0.3]) {
+      const still = new THREE.Vector3(...die).applyQuaternion(
+        boardViewRotation({ yaw: 0, pitch }),
+      );
+      for (const yaw of [-Math.PI, -Math.PI / 2, 0.4, Math.PI / 2]) {
+        const seen = new THREE.Vector3(
+          ...facingPlayer(die, yaw),
+        ).applyQuaternion(boardViewRotation({ yaw, pitch }));
+        expect(seen.distanceTo(still)).toBeCloseTo(0);
+      }
+    }
+    // Turning back by the same angle returns the original point.
+    const [x, y, z] = facingPlayer(facingPlayer(die, 0.7), -0.7);
+    expect([x, y, z].map((value) => Number(value.toFixed(6)))).toEqual([
+      ...die,
+    ]);
   });
   it("turns gently and bounds pitch without accumulating full turns", () => {
     const gentle = rotateBoardOrientation(DEFAULT_BOARD_ORIENTATION, 120, 60);

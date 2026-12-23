@@ -259,7 +259,9 @@ streets have no trees in front of them, so what is built there stays visible.
   board does not render every second, and screen readers find a timer. The sign's
   lower edge keeps its height on the tower, so it never drops over the dice. The
   hands of the four dials turn once a minute. Lobby previews show the tower without
-  digits, and the top bar shows the timer while there is no 3D board.
+  digits, and the top bar shows the timer while there is no 3D board. The dice and the
+  roll button keep their place on screen while the board turns under them
+  (`facingPlayer`), so the tower never hides a die.
 - **Readability:** the plaza keeps the dice clear. An object may be no taller
   than its distance to the lawn edge behind it (`visibilityCap`), and the
   tallest building (0.68) stays under a die's top face. Only the clock tower (1.98)

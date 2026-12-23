@@ -9,3 +9,5 @@
 - The time left in the match now stands on a small clock tower in the middle of
   the board, between the dice, instead of in the top bar. The digits grow with
   the board, and the dice total appears above the tower's roof.
+- When you turn the board, the dice and the Roll button stay in front of you, on
+  either side of the clock tower.
