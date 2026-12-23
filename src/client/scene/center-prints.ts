@@ -20,7 +20,7 @@ import {
 // flat inks are used, with no grain, no shading and no drawn relief, so the lots,
 // pawns and dice are the only volumes left.
 
-export type FlatCenter = Exclude<BoardCenter, "town">;
+export type FlatCenter = Exclude<BoardCenter, "town" | "garden">;
 type Context = CanvasRenderingContext2D;
 type Print = {
   middle: string;

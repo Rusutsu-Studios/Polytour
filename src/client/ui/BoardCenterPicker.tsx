@@ -14,6 +14,7 @@ const MIDDLES: Record<BoardCenter, ReactNode> = {
       <path d="M22 20v-3l2-1 2 1v3l-2 1z" fill="#4fa564" />
     </>
   ),
+  garden: <path d="m14 16 18-10 18 10-18 10z" fill="#9bc855" />,
   classic: (
     <>
       <path d="m14 16 18-10 18 10-18 10z" fill="#fcf7ea" />
@@ -66,6 +67,7 @@ export default function BoardCenterPicker() {
   const name = useId();
   const labels: Record<BoardCenter, string> = {
     town: t("Ville 3D", "3D town"),
+    garden: t("Jardin", "Garden"),
     classic: t("Classique", "Classic"),
     map: t("Carte", "Map"),
     mat: t("Tapis", "Mat"),

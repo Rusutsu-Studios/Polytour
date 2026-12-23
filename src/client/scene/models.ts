@@ -726,6 +726,28 @@ export function flowersGeometry() {
   );
 }
 
+/** Room a tree of the garden takes: half the width of its crown, and its height. */
+export const GARDEN_TREE = { radius: 0.21, height: 0.46 } as const;
+
+/** A low garden tree: a round crown of three puffs on a short trunk. */
+export function gardenTreeGeometry() {
+  const leaves = (position: Vec3, radius: number, color: string): Part => ({
+    geometry: new THREE.IcosahedronGeometry(radius, 2),
+    color,
+    position,
+  });
+  return bake([
+    {
+      geometry: tube(0.022, 0.034, 0.16, 7),
+      color: WOOD,
+      position: [0, 0.08, 0],
+    },
+    leaves([0.03, 0.27, -0.02], 0.16, "#7cbb4e"),
+    leaves([-0.08, 0.2, 0.06], 0.11, "#6fae48"),
+    leaves([0.02, 0.37, 0.02], 0.09, "#8ac75a"),
+  ]);
+}
+
 /** Coral and ivory canvas on a thin pole: it says "beach" on every shore. */
 export function parasolGeometry() {
   return bake([

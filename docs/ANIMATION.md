@@ -289,14 +289,20 @@ whichever lot hosts. Reduced motion and Low graphics keep it still.
 ## Choice of board center
 
 `client/board-center.ts` lists what can fill the middle of the board: the 3D
-`town` (default) or a flat print (`classic`, `map`, `mat`, `sky`). It is the
+`town` (default), a mown `garden`, or a flat print (`classic`, `map`, `mat`,
+`sky`). It is the
 `boardCenter` browser preference, picked on the home page, and never reaches the
 server: each player sees their own.
 
 - `client/scene/BoardCenter.tsx` draws the ground inside the lots. A flat print is
   one 2048 px texture from `client/scene/center-prints.ts`, unlit like the lots,
   under a clear layer that carries the shadows of the pawns and the dice.
-  `Downtown` is only mounted for the town.
+  `Downtown` is only mounted for the town, and `GardenTrees` for the garden.
+- The garden is one print (`garden-print.ts`): grass mown in frames that follow the
+  lots, a chalk ring round the dice, stepping stones to the four corners and
+  flowers. Eight low trees stand on it (`garden-layout.ts`), placed the same on each
+  quarter; `garden-layout.test.ts` proves they hide no lot and no pawn from any side.
+  Potato PC leaves the trees out.
 - Pawns, dice and score keep the same places on every center. Tests keep the
   resting dice clear of the printed name, and the dice and the score clear of the
   map's countries.

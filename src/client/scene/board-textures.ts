@@ -212,7 +212,7 @@ export const FESTIVAL_COLORS = [
 ] as const;
 
 /** Seeded noise, so a lot repaints identically whenever its print changes. */
-function noise(seed: number) {
+export function noise(seed: number) {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;

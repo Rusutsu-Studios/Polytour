@@ -1,15 +1,17 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
+import type * as THREE from "three";
 import type { BoardRule } from "../../shared/board/index.js";
 import type { BoardCenter as Center } from "../board-center.js";
 import { LAWN_HALF, LAWN_TOP } from "./board-layout.js";
 import { lawnTexture } from "./board-textures.js";
 import { centerPrint, type FlatCenter } from "./center-prints.js";
+import { gardenTexture } from "./garden-print.js";
 
 type Props = { boardRule: BoardRule };
 
-/** The park the 3D town stands on. */
-function TownGround({ boardRule }: Props) {
-  const lawn = useMemo(() => lawnTexture(boardRule), [boardRule]);
+/** Grass in the light of the scene: the park under the 3D town, or the garden. */
+function Grass({ print }: { print: () => THREE.Texture }) {
+  const lawn = useMemo(print, [print]);
   useEffect(() => () => lawn.dispose(), [lawn]);
   return (
     <mesh
@@ -52,9 +54,8 @@ function FlatPrint({ center, boardRule }: Props & { center: FlatCenter }) {
 
 /** What is printed inside the lots, where the dice land. */
 export function BoardCenter({ center, boardRule }: Props & { center: Center }) {
-  return center === "town" ? (
-    <TownGround boardRule={boardRule} />
-  ) : (
-    <FlatPrint center={center} boardRule={boardRule} />
-  );
+  const park = useCallback(() => lawnTexture(boardRule), [boardRule]);
+  if (center === "town") return <Grass print={park} />;
+  if (center === "garden") return <Grass print={gardenTexture} />;
+  return <FlatPrint center={center} boardRule={boardRule} />;
 }

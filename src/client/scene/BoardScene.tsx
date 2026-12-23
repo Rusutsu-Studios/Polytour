@@ -116,6 +116,7 @@ import ChampionshipMarker, {
 } from "./ChampionshipMarker.js";
 import { Downtown, type DowntownHandle } from "./Downtown.js";
 import { diceTotalSpot } from "./dice-total.js";
+import { GardenTrees } from "./GardenTrees.js";
 import { hotelCity } from "./hotels/cities.js";
 import { HotelBatch, type HotelBatchHandle } from "./hotels/HotelBatch.js";
 import { Landmarks } from "./Landmarks.js";
@@ -2326,6 +2327,7 @@ function SceneContent(props: BoardProps) {
             handle={downtown}
           />
         )}
+        {!potato && center === "garden" && <GardenTrees />}
         {!potato && <ResortProps boardRule={rule} />}
         <FestivalMarkers state={state} />
         {!preview && <ShieldMarkers state={state} />}
