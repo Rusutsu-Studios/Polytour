@@ -1659,6 +1659,35 @@ export function pawnFigureGeometry(pawn: PawnId, color: string) {
   return bake(pawnFigure(pawn, color));
 }
 
+/** A waiting figure fades between these two heights, before scaling. */
+const FADE = { from: 0.05, to: 0.4 } as const;
+/** What is left of its strength above them, where it stands before a price. */
+export const FADED = 0.25;
+
+/**
+ * Gives a figure its strength at each height: whole at its feet, over the
+ * pavement, and faint from the waist up, over the price behind it.
+ */
+export function fadeFigure(figure: THREE.BufferGeometry) {
+  const position = figure.getAttribute("position");
+  const color = figure.getAttribute("color");
+  const faded = new Float32Array(color.count * 4);
+  for (let corner = 0; corner < color.count; corner++) {
+    const height = (position.getY(corner) - FADE.from) / (FADE.to - FADE.from);
+    faded.set(
+      [
+        color.getX(corner),
+        color.getY(corner),
+        color.getZ(corner),
+        THREE.MathUtils.lerp(1, FADED, THREE.MathUtils.clamp(height, 0, 1)),
+      ],
+      corner * 4,
+    );
+  }
+  figure.setAttribute("color", new THREE.BufferAttribute(faded, 4));
+  return figure;
+}
+
 /** Highest point of the head, which every hat must cover. */
 export const HEAD_TOP = HEAD.y + HEAD.radius;
 

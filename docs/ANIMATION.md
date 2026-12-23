@@ -236,7 +236,10 @@ only while that kind stands on the board.
   a hat in both places.
 - **Waiting pawns:** `Pawn.tsx` draws the player in turn as one solid mesh. The
   others keep a solid base; their figure is drawn in three passes: its depth
-  alone, a pale rim around the whole figure, then its colours at half strength.
+  alone, a pale rim around the whole figure at under half strength, then its
+  colours. `fadeFigure` gives these their strength: just under half at the feet,
+  over the pavement, and about a tenth from the waist up, so every price behind a
+  figure stays readable.
   The first pass keeps the parts inside the figure out of sight, and a stencil
   keeps the rim outside it. All that is solid about the pawns (the figure in turn,
   the bases, the gold disc) is drawn after those first passes, so a waiting figure
