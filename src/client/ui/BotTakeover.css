@@ -38,38 +38,59 @@
 .take-seat ul {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(226px, 1fr));
-  gap: 12px;
+  gap: 14px 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+/* The same card as in the lobby, lying down: the place's colour, and the
+   figurine on its lit part. */
 .take-seat-choice {
-  display: flex;
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
   width: 100%;
-  padding: 8px 12px 8px 8px;
-  border: var(--line-w) solid transparent;
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--player-color) 16%, #ffffff);
+  min-height: 108px;
+  padding: 0;
+  border: var(--outline);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: inset 0 -6px 0 var(--surface-deep);
   color: var(--nuit);
   text-align: left;
+  overflow: hidden;
   transition:
     transform var(--fast) var(--ease-out),
     background-color var(--fast) var(--ease-out);
 }
 .take-seat-choice:hover:not([aria-disabled="true"]) {
-  border-color: var(--nuit);
-  background: color-mix(in srgb, var(--player-color) 32%, #ffffff);
-  transform: translateY(-2px);
+  background: color-mix(in srgb, var(--player-color) 14%, #ffffff);
+  transform: translateY(-3px);
+}
+.take-seat-choice:active:not([aria-disabled="true"]) {
+  transform: translateY(2px);
 }
 .take-seat-choice .player-avatar {
-  flex-shrink: 0;
-  width: 72px;
-  height: 76px;
+  align-self: stretch;
+  width: auto;
+  height: auto;
+  padding: 10px 6px 0;
   border: 0;
   border-radius: 0;
-  background: none;
+  background: radial-gradient(
+    ellipse 90% 66% at 50% 56%,
+    color-mix(in srgb, var(--player-color) 20%, #ffffff) 30%,
+    color-mix(in srgb, var(--player-color) 55%, #ffffff) 78%,
+    var(--player-color)
+  );
+}
+.take-seat-facts .take-seat-status {
+  color: var(--nuit-soft);
+}
+.take-seat-facts .take-seat-rival {
+  color: var(--violet-deep);
+  line-height: 1.25;
+  white-space: normal;
 }
 .take-seat-facts {
   flex: 1;
@@ -94,6 +115,9 @@
 .take-seat-facts small {
   font-size: 15px;
   font-weight: 700;
+}
+.take-seat-choice .take-seat-facts {
+  padding: 8px 10px 14px 13px;
 }
 /* One line about people: it stands where the decision would be, or over the
    board for the leader. */
@@ -186,6 +210,23 @@
 }
 .replace-bots li[data-absent] {
   background: var(--yellow-soft);
+}
+.replace-bots .take-seat-facts small {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.replace-bots .take-seat-facts small > b {
+  color: var(--red-text);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 900;
+}
+.take-seat-lots {
+  --icon-tone: var(--yellow);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
 }
 .replace-bots .player-avatar {
   flex-shrink: 0;

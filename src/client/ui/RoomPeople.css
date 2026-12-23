@@ -51,6 +51,33 @@
   gap: 7px;
   font-size: 16px;
 }
+/* The places to give away: a face and a name each, two by two. */
+.waiting-question {
+  flex-basis: 100%;
+  margin-top: -2px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.waiting-actions:has(> .waiting-place) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+}
+.waiting-actions .waiting-place {
+  justify-content: flex-start;
+  padding: 3px 10px 7px 5px;
+}
+.waiting-place .player-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.waiting-place > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .waiting-notice {
   display: flex;
   align-items: center;

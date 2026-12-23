@@ -310,13 +310,18 @@ export function TakeBotSeat({
                 <span className="take-seat-facts">
                   <strong>{player.name}</strong>
                   <b>{cash}</b>
-                  <small>
-                    {rival
-                      ? t(`Demandé par ${rival.name}`, `${rival.name} asked`)
-                      : player.control === "bot"
-                        ? `${properties} · ${status}`
-                        : properties}
-                  </small>
+                  {rival ? (
+                    <small className="take-seat-rival">
+                      {t(`Demandé par ${rival.name}`, `${rival.name} asked`)}
+                    </small>
+                  ) : (
+                    <>
+                      <small>{properties}</small>
+                      <small className="take-seat-status">
+                        {player.control === "bot" ? `Bot · ${status}` : status}
+                      </small>
+                    </>
+                  )}
                 </span>
               </ActionButton>
             </li>
@@ -574,9 +579,16 @@ export function ReplacePlayers({
                   <span className="take-seat-facts">
                     <strong>{player.name}</strong>
                     <small>
-                      {player.control === "human"
-                        ? `${status} · ${cash} · ${properties}`
-                        : `${cash} · ${properties}`}
+                      {player.control === "human" && <b>{status}</b>}
+                      {cash}
+                      <span
+                        className="take-seat-lots"
+                        role="img"
+                        aria-label={properties}
+                      >
+                        <Icon name="build" size={17} />
+                        {player.properties.length}
+                      </span>
                     </small>
                   </span>
                   <ActionButton

@@ -850,7 +850,9 @@ export default function MatchView({
       </Scoreboard>
 
       <div className="match-alerts">
-        {askStillHere && <StillHere absent={thoughtGone} onHere={room.here} />}
+        {askStillHere && own !== null && (
+          <StillHere seat={own} absent={thoughtGone} onHere={room.here} />
+        )}
         {!pauseOpen && tool !== "room" && seatRequests}
         <LeaderNews lobby={room.lobby} own={own} pawns={pawns} />
         <MatchNews own={own} pawns={pawns} />

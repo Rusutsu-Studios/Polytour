@@ -45,7 +45,7 @@ export function RoomLeaderPicker({
               // Only a lobby can wait for its leader to connect.
               (lobby.status === "lobby" || entry.online);
             const status = current
-              ? t("Chef de salle", "Room leader")
+              ? t("Chef", "Leader")
               : entry.control === "bot"
                 ? t("Bot", "Bot")
                 : entry.controller !== null && !entry.absent
@@ -176,6 +176,14 @@ export function WaitingRoom({
                 {!member.online && t(" · absent", " · away")}
               </small>
             </span>
+            {leader &&
+              member.approved &&
+              member.wants === null &&
+              places.length > 0 && (
+                <span className="waiting-question">
+                  {t("Lui donner la place de :", "Give them the seat of:")}
+                </span>
+              )}
             {leader && (
               <span className="waiting-actions">
                 {!member.approved ? (
@@ -212,11 +220,11 @@ export function WaitingRoom({
                     {(member.wants === null
                       ? places
                       : places.filter(({ seat }) => seat === member.wants)
-                    ).map(({ seat, name, control }) => (
+                    ).map(({ seat, name }) => (
                       <ActionButton
                         type="button"
                         key={seat}
-                        className={`button ${member.wants === null ? "secondary" : "primary"}`}
+                        className={`button ${member.wants === null ? "secondary waiting-place" : "primary"}`}
                         disabled={disabled}
                         waiting={pending}
                         aria-label={t(
@@ -225,15 +233,14 @@ export function WaitingRoom({
                         )}
                         onClick={() => onReplaceBot(member.id, seat)}
                       >
-                        {member.wants === null && (
-                          <Icon
-                            name={control === "bot" ? "bot" : "people"}
-                            size={18}
-                          />
+                        {member.wants === null ? (
+                          <>
+                            <PlayerAvatar seat={seat} />
+                            <span>{name}</span>
+                          </>
+                        ) : (
+                          t("Accepter", "Accept")
                         )}
-                        {member.wants === null
-                          ? t(`Place ${ofName(name)}`, `${name}’s seat`)
-                          : t("Accepter", "Accept")}
                       </ActionButton>
                     ))}
                     {member.wants !== null && (
