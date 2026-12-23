@@ -312,11 +312,12 @@ export function fullMoney(value: number) {
     maximumFractionDigits: 0,
   }).format(value);
 }
+/** Compact amount (1,2 M, 80 k). The unit never starts a line on its own. */
 export function money(value: number) {
   const locale = getLocale() === "fr" ? "fr-CH" : "en-GB";
   if (Math.abs(value) >= 1_000_000)
-    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value / 1_000_000)} M`;
+    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value / 1_000_000)}\u00a0M`;
   if (Math.abs(value) >= 1000)
-    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value / 1000)} k`;
+    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value / 1000)}\u00a0k`;
   return new Intl.NumberFormat(locale).format(value);
 }

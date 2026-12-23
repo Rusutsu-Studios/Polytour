@@ -1188,7 +1188,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   await expect(page.locator(".decision-panel")).toContainText("Lyon");
   await expect(page.locator(".construction-choice")).toHaveCount(5);
   await expect(
-    page.getByRole("button", { name: /^Terrain · 60 k/ }),
+    page.getByRole("button", { name: /^Terrain · 60\sk/ }),
   ).toContainText("Loyer 24 k");
   const popupBounds = await page
     .locator(".decision-popup")
@@ -1296,7 +1296,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
     page.locator(".construction-choice[data-locked='true']"),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: /^Hôtel · 1,5 M/ }),
+    page.getByRole("button", { name: /^Hôtel · 1,5\sM/ }),
   ).toContainText("Loyer 1,12 M");
   const constructionOverflow = await page
     .locator(".construction-choice")

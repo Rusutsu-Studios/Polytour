@@ -24,8 +24,10 @@ describe("luck-card descriptions without a draw", () => {
       const config = { ...DEFAULT_GAME_CONFIG, startSalary: 760_000 };
       // Grand Tour lands on Start, so it collects 150% of the configured salary.
       const description = describeChanceCard("Grand Tour", config);
-      expect(description.text).toContain(locale === "fr" ? "1,14 M" : "1.14 M");
-      expect(description.text).not.toContain("400 k");
+      expect(description.text).toContain(
+        locale === "fr" ? "1,14\u00a0M" : "1.14\u00a0M",
+      );
+      expect(description.text).not.toContain("400\u00a0k");
     },
   );
 
@@ -39,7 +41,7 @@ describe("luck-card descriptions without a draw", () => {
         startLandingBonus: false,
       };
       const description = describeChanceCard("Grand Tour", config);
-      expect(description.text).toContain("760 k");
+      expect(description.text).toContain("760\u00a0k");
     },
   );
 
@@ -72,10 +74,10 @@ describe("luck-card descriptions without a draw", () => {
       );
       expect(
         describeChanceCard("Stadium Call", DEFAULT_GAME_CONFIG).text,
-      ).toContain("50 k");
+      ).toContain("50\u00a0k");
       expect(
         describeChanceCard("Stadium Call", savedConfig).text,
-      ).not.toContain("50 k");
+      ).not.toContain("50\u00a0k");
     },
   );
 
@@ -129,13 +131,13 @@ describe("luck-card descriptions without a draw", () => {
       for (const { config, fee, failures, escapeCard } of [
         {
           config: DEFAULT_GAME_CONFIG,
-          fee: "200 k",
+          fee: "200\u00a0k",
           failures: 3,
           escapeCard: true,
         },
         {
           config: { ...DEFAULT_GAME_CONFIG, escapeCard: false },
-          fee: "200 k",
+          fee: "200\u00a0k",
           failures: 3,
           escapeCard: false,
         },
@@ -145,7 +147,7 @@ describe("luck-card descriptions without a draw", () => {
             economyRule: undefined,
             escapeCard: undefined,
           },
-          fee: "100 k",
+          fee: "100\u00a0k",
           failures: 2,
           escapeCard: false,
         },

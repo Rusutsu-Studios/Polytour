@@ -343,7 +343,7 @@ test("off-turn debtor selects highlighted cities on the board before confirming 
   await expect(quote(page, 25)).toBeFocused();
   await page.keyboard.press("Space");
   await expect(quote(page, 25)).toHaveAttribute("aria-pressed", "true");
-  await expect(confirm).toContainText(/Vendre les 3 · 1[.,]57 M/);
+  await expect(confirm).toContainText(/Vendre les 3 · 1[.,]57\sM/);
 
   // The panel is at its widest with several properties chosen.
   for (const size of [
@@ -558,7 +558,7 @@ test.describe("standard animation playback", () => {
     expect(room.intents).toHaveLength(0);
 
     for (const tile of [1, 25, 11]) await quote(page, tile).click();
-    await expect(confirm).toContainText(/Vendre les 3 · 1[.,]57 M/);
+    await expect(confirm).toContainText(/Vendre les 3 · 1[.,]57\sM/);
     await quote(page, 25).click();
     await expect(quote(page, 25)).toHaveAttribute("aria-pressed", "false");
     await expect(confirm).toContainText("Vendre les 2 · 870 k");
@@ -616,7 +616,7 @@ test.describe("standard animation playback", () => {
       await page.keyboard.press("Escape");
       await expect(menu).toHaveCount(0);
       await expect(chosenQuotes(page)).toHaveCount(3);
-      await expect(confirm).toContainText(/Vendre les 3 · 1[.,]57 M/);
+      await expect(confirm).toContainText(/Vendre les 3 · 1[.,]57\sM/);
       await confirm.click();
       await expect.poll(() => room.intents.length).toBe(1);
       expect(room.intents[0].action).toEqual({

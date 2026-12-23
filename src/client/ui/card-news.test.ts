@@ -74,7 +74,7 @@ describe("somebody else's card", () => {
   it("speaks to the player it reaches", () => {
     const told = (card: ChanceCard) =>
       describeCardNews(draw(0, card), room, true);
-    expect(told("Birthday")).toBe("Vous offrez 50 k à Ada.");
+    expect(told("Birthday")).toBe("Vous offrez 50\u00a0k à Ada.");
     expect(told("Rescue Boat")).toBe("Ada vous ramène de l’île.");
     expect(told("Gift")).toBe("Ada vous offre une ville.");
   });
