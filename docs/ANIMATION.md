@@ -2,7 +2,7 @@
 
 The PC game should feel like a **premium toy diorama**: a chunky, softly lit 3D board
 filling the play viewport, pieces with weight and bounce, money that *flies*. A
-sky-blue surround, a calm printed center and an ivory track support the original
+sky-blue surround, an open middle and an ivory track support the original
 geometry.
 Four compact player HUDs sit at the corners; only the current decision opens a
 contextual action panel. Journal, proof, instructions and inspection tools stay
@@ -174,18 +174,27 @@ only while that kind stands on the board.
 
 ## Current center of the board
 
-`client/scene/BoardCenter.tsx` draws everything inside the lots: the road the pawns
-walk on and the middle where the dice land. Its art is painted once by
-`client/scene/board-textures.ts`. The middle holds no building, vehicle or other
-decoration in 3D (user decision, 23 December 2026): the lots alone show what is
-built, and the dice are the only objects standing there.
+The board is an open frame (user decision, 23 December 2026: too much information
+stood in the middle). `client/scene/BoardFrame.tsx` builds it as one baked
+geometry: the two-tone edge, the pale ivory road the pawns walk on and, inside it,
+a round-cornered hole through which the sky-blue table shows. Faint joints cut the
+road into one slab per lot. While a player chooses on the board, the frame darkens
+with the lots that cannot be chosen. Nothing is printed or built in the opening:
+the lots alone show what is built, and the dice are the only objects standing
+there.
+
+The dice, their total and the roll button lie on the table (`TABLE_TOP`), lower
+than the lots. Two soft shades are painted by `client/scene/board-textures.ts` and
+stay on in every graphics tier: one at the foot of the frame's inner walls, one
+under the resting dice. The second fades out during a throw and returns as the
+dice land.
 
 ## Current dice feedback
 
 The dice take the roller's color, shake briefly on the roller's side of the
-board, then fly high across the board, tumbling, and bounce to the server's values
-in the middle of the board. A small scoreboard then pops up with their total (gold for a
-double) and holds long enough to read before the pawn sets off. The shake, throw
+board, then fly high over the frame, tumbling, and bounce to the server's values
+on the table in the open middle. A small scoreboard then pops up with their total
+(gold for a double) and holds long enough to read before the pawn sets off. The shake, throw
 and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s,
 stretching in the air and squashing on landing within that hop, and
 bounce on the last; a corner they only pass counts as a hop but is turned on the

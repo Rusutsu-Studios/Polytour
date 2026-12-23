@@ -47,7 +47,7 @@ import {
 } from "../ui/board-display.js";
 import "./BoardScene.css";
 import { useAmbientMotion } from "./ambient.js";
-import { BoardCenter } from "./BoardCenter.js";
+import { BoardFrame } from "./BoardFrame.js";
 import {
   type BoardOrientation,
   type BoardPan,
@@ -59,13 +59,13 @@ import {
 } from "./board-framing.js";
 import {
   BOARD_BOTTOM,
-  BOARD_HALF,
   BOARD_TOP,
   buildingBandZ,
   CAMERA_OFFSET,
+  DIE_EDGE,
+  DIE_SPOTS,
   faceRotation,
   isCorner,
-  LAWN_TOP,
   LOT_DEPTH,
   LOT_GAP,
   LOT_TOP,
@@ -77,6 +77,7 @@ import {
   screenTop,
   sideFrame,
   startBankPoint,
+  TABLE_TOP,
   tileCenter,
   tilePoint,
   tileRotation,
@@ -86,6 +87,8 @@ import {
 import {
   boardAmount,
   cornerTexture,
+  DICE_SHADE_SIZE,
+  diceShadeTexture,
   FESTIVAL_COLORS,
   gainTexture,
   heldCardTexture,
@@ -155,23 +158,24 @@ function choiceTargets(props: BoardProps): readonly number[] | null {
 }
 
 // THESIS: a printed property board seen from its Start corner, like the classic tabletop.
-// OWN-WORLD: ivory lots with colored plots, big printed prices, a mown lawn, toy buildings.
+// OWN-WORLD: ivory lots with colored plots, big printed prices, an open middle, toy buildings.
 // STORY: roll, travel left from Start, buy, build, collect; the server owns every rule.
 // FIRST VIEWPORT: a diamond board between four corner players, the choice below it.
-// FORM: large corners (a printed Start, three landmarks), seven deep lots per side, a road.
+// FORM: large corners (a printed Start, three landmarks), seven deep lots per side, a pale path.
 
 const PAWN_SCALE = 0.85;
 // The pawn base sits this far below the pawn group's origin.
 const PAWN_LIFT = 0.03 * PAWN_SCALE;
 const DIE_SIZE = 0.6;
-const DIE_SCALE = 1.25;
-const DIE_REST_Y = LAWN_TOP + (DIE_SIZE * DIE_SCALE) / 2;
-const DIE_REST: readonly [number, number, number][] = [
-  [-0.56, DIE_REST_Y, 0.56],
-  [0.56, DIE_REST_Y, -0.56],
-];
-// The roll button lies on the lawn between the resting dice and Start.
-const ROLL_SPOT: readonly [number, number, number] = [1.05, LAWN_TOP, 1.05];
+const DIE_SCALE = DIE_EDGE / DIE_SIZE;
+const DIE_REST_Y = TABLE_TOP + DIE_EDGE / 2;
+const DIE_REST = DIE_SPOTS.map(([x, z]) => [x, DIE_REST_Y, z] as const);
+// A throw starts in the roller's hand, above the lots, and climbs from there;
+// only its fall depends on how low the table lies.
+const DIE_HAND_Y = LOT_TOP + 0.88;
+const DIE_PEAK_Y = LOT_TOP + 2.4;
+// The roll button lies on the table between the resting dice and Start.
+const ROLL_SPOT: readonly [number, number, number] = [1.05, TABLE_TOP, 1.05];
 const DICE_DEFAULT_COLOR = "#d9473a";
 // The dice take the roller's color, brighter than the pawn so pips stay crisp.
 const DICE_COLORS = ["#e0533b", "#3a87e2", "#9564d3", "#2f9b5f"] as const;
@@ -192,39 +196,6 @@ function pawnPosition(seat: Seat, tile: number): [number, number, number] {
 function passingPosition(seat: Seat, tile: number): [number, number, number] {
   const [x, z] = passingSpot(seat, tile);
   return [x, ROAD_TOP + PAWN_LIFT, z];
-}
-
-function BoardBase({ onRendered }: { onRendered: () => void }) {
-  // A two-tone edge: a darker base under a lighter rim that frames the lots.
-  const lower = BOARD_HALF * 2 + 0.16;
-  const upper = BOARD_HALF * 2 + 0.08;
-  const seam = 0.1;
-  return (
-    <group>
-      <mesh position={[0, BOARD_BOTTOM - 0.002, 0]} receiveShadow>
-        <boxGeometry args={[200, 0.002, 200]} />
-        <shadowMaterial opacity={0.13} />
-      </mesh>
-      <mesh
-        position={[0, (BOARD_BOTTOM + seam) / 2, 0]}
-        receiveShadow
-        castShadow
-      >
-        <boxGeometry args={[lower, seam - BOARD_BOTTOM, lower]} />
-        <meshStandardMaterial color="#a597ad" roughness={1} />
-      </mesh>
-      <mesh
-        position={[0, (seam + BOARD_TOP) / 2, 0]}
-        receiveShadow
-        castShadow
-        onAfterRender={onRendered}
-      >
-        <boxGeometry args={[upper, BOARD_TOP - seam, upper]} />
-        <meshStandardMaterial color="#e9e3ed" roughness={1} />
-      </mesh>
-      <BoardCenter />
-    </group>
-  );
 }
 
 function TileFace({
@@ -1051,6 +1022,27 @@ function Die({
   );
 }
 
+/** The soft contact shade under both dice at rest. */
+function DiceShade({
+  materialRef,
+}: {
+  materialRef: RefObject<THREE.MeshBasicMaterial | null>;
+}) {
+  const texture = useDisposable(diceShadeTexture);
+  return (
+    <mesh position={[0, TABLE_TOP + 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[DICE_SHADE_SIZE, DICE_SHADE_SIZE]} />
+      <meshBasicMaterial
+        ref={materialRef}
+        map={texture}
+        transparent
+        depthWrite={false}
+        toneMapped={false}
+      />
+    </mesh>
+  );
+}
+
 function Pawn({
   seat,
   active,
@@ -1346,6 +1338,7 @@ function SceneContent(props: BoardProps) {
   const pawns = useRef<(THREE.Group | null)[]>([]);
   const dice = useRef<(THREE.Group | null)[]>([]);
   const diceMaterials = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
+  const diceShade = useRef<THREE.MeshBasicMaterial>(null);
   const score = useRef<THREE.Sprite>(null);
   const scoreTextures = useRef(new Map<string, THREE.Texture>());
   const timelines = useRef(new Map<gsap.core.Timeline, () => void>());
@@ -1507,6 +1500,7 @@ function SceneContent(props: BoardProps) {
         die.rotation.set(rotation[0], rotation[1], rotation[2]);
         die.position.set(...DIE_REST[index]);
       }
+      if (diceShade.current) diceShade.current.opacity = 1;
       paintDice(next?.lastRoll?.seat ?? null);
       showScore(next?.lastRoll ?? null);
       towns.current?.draw(next, null);
@@ -1776,7 +1770,8 @@ function SceneContent(props: BoardProps) {
               upcoming.type === "PlayerMoved" && upcoming.seat === event.seat,
           );
           // The roller shakes the dice on their side of the board, throws
-          // them high across the lawn, lets them settle, then shows the total.
+          // them high into the open board, lets them settle on the table, then
+          // shows the total.
           const { inward } = sideFrame(event.seat);
           const budget = DECISION_TIMING.diceAnimation / 1000;
           const shake = 0.22;
@@ -1796,7 +1791,7 @@ function SceneContent(props: BoardProps) {
               const fromZ = rest[2] - inward[1] * 2.6;
               timeline.set(
                 die.position,
-                { x: fromX, y: DIE_REST_Y + 0.55, z: fromZ },
+                { x: fromX, y: DIE_HAND_Y, z: fromZ },
                 0,
               );
               timeline.set(die.rotation, { x: 0.3, y: index, z: -0.2 }, 0);
@@ -1827,7 +1822,7 @@ function SceneContent(props: BoardProps) {
                 {
                   keyframes: [
                     {
-                      y: DIE_REST_Y + 2.1,
+                      y: DIE_PEAK_Y,
                       duration: throwTime * 0.3,
                       ease: "power2.out",
                     },
@@ -1850,6 +1845,15 @@ function SceneContent(props: BoardProps) {
                   ease: "power3.out",
                 },
                 start,
+              );
+            }
+            // The shade waits on the table for the dice to land.
+            if (diceShade.current) {
+              timeline.set(diceShade.current, { opacity: 0 }, 0);
+              timeline.to(
+                diceShade.current,
+                { opacity: 1, duration: throwTime * 0.45, ease: "power1.in" },
+                shake + throwTime * 0.55,
               );
             }
             if (arrival?.type === "PlayerMoved")
@@ -2267,7 +2271,8 @@ function SceneContent(props: BoardProps) {
         shadow-radius={3}
       />
       <group name="board-user-view" quaternion={rotation}>
-        <BoardBase
+        <BoardFrame
+          dimmed={props.targets != null}
           onRendered={() => {
             if (rendered.current) return;
             rendered.current = true;
@@ -2329,6 +2334,7 @@ function SceneContent(props: BoardProps) {
             }}
           />
         ))}
+        <DiceShade materialRef={diceShade} />
         {DIE_REST.map((position, index) => (
           <Die
             key={position.join(",")}

@@ -5,11 +5,13 @@ import type { Locale } from "../i18n.js";
 import { PLAYER_COLORS, tileColor, tileName } from "../ui/board-display.js";
 import {
   BUILDING_BAND,
-  INNER_HALF,
+  DIE_EDGE,
+  DIE_SPOTS,
   LOT_DEPTH,
   LOT_WIDTH,
+  OPENING_HALF,
+  OPENING_RADIUS,
   PRICE_BAND,
-  ROAD_WIDTH,
   STAR,
   START_BANK_PRINT,
   screenTop,
@@ -60,10 +62,6 @@ const mixB = new THREE.Color();
 export function mix(color: string, other: string, amount: number) {
   return `#${mixA.set(color).lerp(mixB.set(other), amount).getHexString()}`;
 }
-/** Road markings stay close to the asphalt so they never compete with the tiles. */
-const ASPHALT = "#86929a";
-const ROAD_PAINT = mix(ASPHALT, "#eef1ea", 0.9);
-const ROAD_CURB = mix(ASPHALT, "#dfe4dc", 0.55);
 
 /** Board prints use the compact amounts of a printed board: 350K, 1,2M. */
 export function boardAmount(value: number, locale: Locale) {
@@ -910,36 +908,63 @@ export function cornerTexture(
   });
 }
 
-/** The plain ground inside the road, where the dice land. */
-export function centerTexture() {
+/** Prints the blurred shadow of an outline, never the outline itself. */
+function printShade(
+  context: Context,
+  outline: Path2D,
+  color: string,
+  blur: number,
+) {
+  // Shadow offsets ignore the transform, so the outline can stay off the canvas.
+  const away = context.canvas.width * 4;
+  context.save();
+  context.shadowColor = color;
+  context.shadowBlur = blur;
+  context.shadowOffsetX = away;
+  context.translate(-away, 0);
+  context.fill(outline, "evenodd");
+  context.restore();
+}
+
+/** Side of the shade around the opening. Its edge stays hidden under the road. */
+export const OPENING_SHADE_SIZE = OPENING_HALF * 2 + 0.2;
+
+/**
+ * The soft shade at the foot of the inner walls. It is printed, so the opening
+ * keeps its depth when shadows are off. The rest stays clear: the table is the
+ * sky behind the canvas.
+ */
+export function openingShadeTexture() {
   const size = 1024;
+  const unit = size / OPENING_SHADE_SIZE;
   return canvasTexture(size, size, (context) => {
-    context.fillStyle = "#9fcb59";
-    context.fillRect(0, 0, size, size);
+    const corner = size / 2 - OPENING_HALF * unit;
+    const side = OPENING_HALF * 2 * unit;
+    const wall = new Path2D();
+    wall.rect(-size, -size, size * 3, size * 3);
+    wall.roundRect(corner, corner, side, side, OPENING_RADIUS * unit);
+    printShade(context, wall, "#0f4a6a99", 0.6 * unit);
   });
 }
 
-/** Asphalt ring with curbs and a dashed center line; the lawn covers its middle. */
-export function roadTexture() {
-  const size = 1024;
-  const unit = size / (INNER_HALF * 2);
-  const road = ROAD_WIDTH * unit;
+/** Side of the shade under the two resting dice. */
+export const DICE_SHADE_SIZE = 3;
+
+/** Seats the resting dice on the table, also when shadows are off. */
+export function diceShadeTexture() {
+  const size = 256;
+  const unit = size / DICE_SHADE_SIZE;
   return canvasTexture(size, size, (context) => {
-    context.fillStyle = ASPHALT;
-    context.fillRect(0, 0, size, size);
-    context.strokeStyle = ROAD_PAINT;
-    context.lineWidth = 4;
-    context.setLineDash([22, 18]);
-    context.strokeRect(road / 2, road / 2, size - road, size - road);
-    context.setLineDash([]);
-    context.strokeStyle = ROAD_CURB;
-    context.lineWidth = 5;
-    context.strokeRect(
-      road - 3,
-      road - 3,
-      size - road * 2 + 6,
-      size - road * 2 + 6,
-    );
+    const edge = DIE_EDGE * unit;
+    const dice = new Path2D();
+    for (const [x, z] of DIE_SPOTS)
+      dice.rect(
+        size / 2 + x * unit - edge / 2,
+        size / 2 + z * unit - edge / 2,
+        edge,
+        edge,
+      );
+    printShade(context, dice, "#0f4a6a80", 0.3 * unit);
   });
 }
 

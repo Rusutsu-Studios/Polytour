@@ -19,7 +19,19 @@ export const BOARD_HALF = LOT_DEPTH + (LOTS_PER_SIDE / 2) * LOT_WIDTH;
 /** Half the side of the square enclosed by the lots. */
 export const INNER_HALF = BOARD_HALF - LOT_DEPTH;
 export const ROAD_WIDTH = 0.62;
-export const LAWN_HALF = INNER_HALF - ROAD_WIDTH;
+/**
+ * Half the side of the open middle, inside the road the pawns walk on. The
+ * small margin keeps the whole base of a pawn on the road.
+ */
+export const OPENING_HALF = INNER_HALF - ROAD_WIDTH - 0.05;
+/** The opening has round corners, like a dice tray. */
+export const OPENING_RADIUS = 0.8;
+/** Edge of a die, and where the two dice come to rest on the table. */
+export const DIE_EDGE = 0.75;
+export const DIE_SPOTS: readonly Vec2[] = [
+  [-0.56, 0.56],
+  [0.56, -0.56],
+];
 // A lot is printed in two parts, like the reference boards: the city ground
 // at the screen-top end, with its buildings and name, and the price strip at
 // the screen-bottom end.
@@ -30,9 +42,10 @@ export const PRICE_BAND = 0.56;
 export const LOT_GAP = 0.045;
 
 export const BOARD_BOTTOM = -0.14;
+/** The board lies on the table, which shows through its middle. */
+export const TABLE_TOP = BOARD_BOTTOM;
 export const BOARD_TOP = 0.24;
 export const ROAD_TOP = 0.252;
-export const LAWN_TOP = 0.258;
 export const LOT_TOP = 0.3;
 export const GROUND_Y = -0.3;
 
