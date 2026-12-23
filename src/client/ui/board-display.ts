@@ -53,12 +53,24 @@ export const PLAYER_TEXTS = [
   "#ab4700",
   "#b3267c",
 ] as const;
+/** The same colours in the shade, for painted figurines and lips. */
+export const PLAYER_SHADES = [
+  "#8f0a1e",
+  "#1a35a8",
+  "#e39200",
+  "#0b5233",
+  "#27a295",
+  "#0d0f16",
+  "#c94f04",
+  "#c93d98",
+] as const;
 /** A player's colours for the styles of an element and everything inside it. */
 export const playerStyle = (seat: Seat) =>
   ({
     "--player-color": PLAYER_COLORS[seat],
     "--player-ink": PLAYER_INKS[seat],
     "--player-text": PLAYER_TEXTS[seat],
+    "--player-shade": PLAYER_SHADES[seat],
   }) as CSSProperties;
 const PAWN_NAMES: Readonly<Record<PawnId, readonly [string, string]>> = {
   cap: ["Casquette", "Cap"],

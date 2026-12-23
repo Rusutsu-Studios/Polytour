@@ -12,78 +12,109 @@
   overflow: hidden;
 }
 
-/* The figurine, drawn like every other piece: flat fills in a night outline. */
+/* The figurine, painted like the cards and the scenes of the notices: rounded
+   parts lit from the upper left, each with a thin edge in its own darker tone
+   and never a dark outline. */
 .avatar-pawn {
+  --avatar-lit: color-mix(in srgb, var(--player-color) 52%, #ffffff);
+  --avatar-dim: var(--player-shade);
   display: block;
   width: 100%;
   height: 100%;
 }
-:is(.avatar-tone, .avatar-shade, .avatar-white, .avatar-skin) {
-  stroke: var(--nuit);
-  stroke-width: 3.4;
+.avatar-lit {
+  stop-color: var(--avatar-lit);
+}
+.avatar-own {
+  stop-color: var(--player-color);
+}
+.avatar-dim {
+  stop-color: var(--avatar-dim);
+}
+.avatar-edge,
+.avatar-pale,
+.avatar-warm,
+.avatar-thin {
+  stroke: var(--avatar-dim);
+  stroke-width: 1.4;
   stroke-linejoin: round;
 }
-.avatar-tone {
-  fill: var(--player-color);
+.avatar-pale {
+  stroke: #a99cd0;
 }
-.avatar-shade {
-  fill: color-mix(in srgb, var(--player-color) 68%, var(--nuit));
+.avatar-warm {
+  stroke: #d27f48;
 }
-.avatar-light {
-  fill: color-mix(in srgb, var(--player-color) 62%, #ffffff);
+.avatar-thin {
+  stroke: #c27400;
+  stroke-width: 1.1;
 }
-.avatar-white {
+.avatar-gloss {
   fill: #ffffff;
+  opacity: 0.55;
 }
-.avatar-skin {
-  fill: #ffcf96;
+.avatar-eye,
+.avatar-nostril {
+  fill: #35203f;
 }
-.avatar-cheek-shade {
-  fill: #e88f5c;
-  opacity: 0.32;
+.avatar-nostril {
+  opacity: 0.55;
 }
-.avatar-cheek {
-  fill: #ff9a86;
-}
-.avatar-eye {
-  fill: var(--nuit);
+/* A soft light around the eyes: they stay readable in a dark coat. */
+.avatar-socket {
+  fill: var(--avatar-lit);
+  opacity: 0.5;
 }
 .avatar-glint {
   fill: #ffffff;
 }
 .avatar-stare {
   fill: #ffffff;
-  stroke: var(--nuit);
-  stroke-width: 2.4;
+  stroke: #35203f;
+  stroke-width: 1.6;
 }
 .avatar-mouth {
-  fill: #a3304a;
-  stroke: var(--nuit);
-  stroke-width: 2.6;
-  stroke-linejoin: round;
+  fill: #a02a44;
 }
 .avatar-tear {
-  fill: var(--sky);
-  stroke: var(--nuit);
-  stroke-width: 2;
+  fill: #58c4f6;
+  stroke: #2286c9;
+  stroke-width: 1.2;
 }
 .avatar-smile,
+.avatar-lid,
 .avatar-seam,
-.avatar-fold {
+.avatar-fold,
+.avatar-stripe,
+.avatar-whisker {
   fill: none;
-  stroke-width: 2.6;
+  stroke-width: 2.4;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .avatar-smile {
-  stroke: var(--nuit);
+  stroke: #83323f;
+}
+.avatar-lid {
+  stroke: #35203f;
+  stroke-width: 3;
 }
 .avatar-seam {
-  stroke: color-mix(in srgb, var(--player-color) 68%, var(--nuit));
-  stroke-width: 2;
+  stroke: var(--avatar-dim);
+  stroke-width: 1.6;
+  opacity: 0.6;
 }
 .avatar-fold {
-  stroke: #b9a9f5;
-  stroke-width: 2.4;
+  stroke: #bfb4e0;
+  stroke-width: 1.8;
+}
+.avatar-stripe {
+  stroke: var(--avatar-dim);
+  stroke-width: 4.4;
+}
+.avatar-whisker {
+  stroke: #ffffff;
+  stroke-width: 1.8;
 }
 /* The robot's face is a lit screen. */
 .avatar-screen {
@@ -92,6 +123,6 @@
 .avatar-screen-line {
   fill: none;
   stroke: #8df0dd;
-  stroke-width: 3;
+  stroke-width: 3.4;
   stroke-linecap: round;
 }
