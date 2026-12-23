@@ -114,6 +114,7 @@ export default function DecisionTray({
   reducedMotion,
   decisionKey,
   obscured,
+  question,
   onChoose,
   onConfirm,
   onDecline,
@@ -133,6 +134,8 @@ export default function DecisionTray({
   decisionKey: string;
   /** A menu took over: it keeps the focus when this tray closes. */
   obscured: RefObject<boolean>;
+  /** What the room asks you meanwhile. */
+  question: ReactNode;
   onChoose: (action: Action) => void;
   onConfirm: () => void;
   onDecline: (action: Action) => void;
@@ -388,11 +391,18 @@ export default function DecisionTray({
         initial={reducedMotion ? false : TRAY_MOTION.initial}
       >
         <div className="tray-piece decision-sheet">
-          <div
-            className="tray-ribbon decision-popup-ribbon"
-            data-tone={shortfall ? "loss" : undefined}
-          >
-            {pending.kind === "island" ? headline(title) : <span>{title}</span>}
+          <div className="tray-head decision-head">
+            <div
+              className="tray-ribbon decision-popup-ribbon"
+              data-tone={shortfall ? "loss" : undefined}
+            >
+              {pending.kind === "island" ? (
+                headline(title)
+              ) : (
+                <span>{title}</span>
+              )}
+            </div>
+            {question}
           </div>
           <div className="decision-corner">
             <DecisionTimer seconds={countdown} />

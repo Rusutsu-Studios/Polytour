@@ -33,10 +33,9 @@
   margin: 0 -18px -14px;
   padding: 17px 16px 12px calc(var(--art) + 6px);
 }
-.decision-popup-ribbon {
-  position: absolute;
-  z-index: 2;
+.decision-head {
   top: -31px;
+  right: 142px;
   left: calc(var(--art) - 8px);
 }
 .decision-corner {
@@ -410,8 +409,10 @@
     .decision-art {
     display: none;
   }
-  .decision-popup-ribbon {
+  .decision-head {
     top: -26px;
+  }
+  .decision-popup-ribbon {
     padding: 4px 15px 8px;
     font-size: 19px;
   }
@@ -523,9 +524,10 @@
     margin-inline: 0;
     padding: 30px 14px 14px calc(var(--art) + 6px);
   }
-  .decision-popup-ribbon {
+  .decision-head {
     left: 10px;
-    max-width: calc(100% - 150px);
+  }
+  .decision-popup-ribbon {
     padding-inline: 13px;
     font-size: 19px;
   }

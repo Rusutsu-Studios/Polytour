@@ -1,5 +1,11 @@
 import { AnimatePresence } from "motion/react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { getBoard, ruleEconomy } from "../../shared/board/index.js";
 import {
   type Action,
@@ -61,6 +67,8 @@ export type DecisionPanelProps = {
   onPick: (tile: number) => void;
   /** Holds the focus of a keyboard player between two answers. */
   place: RefObject<HTMLElement | null>;
+  /** What the room asks you while you decide: it stands beside the title. */
+  question: ReactNode;
 };
 
 /**
@@ -80,6 +88,7 @@ export default function DecisionPanel({
   picked,
   onPick,
   place,
+  question,
 }: DecisionPanelProps) {
   const { t } = useLocale();
   const { busy, reducedMotion, viewState } = useDirector();
@@ -403,6 +412,7 @@ export default function DecisionPanel({
             reducedMotion={reducedMotion}
             decisionKey={decisionKey}
             obscured={obscuredRef}
+            question={question}
             onChoose={(action) => {
               setSelection({
                 decision: decisionKey,
@@ -429,6 +439,7 @@ export default function DecisionPanel({
             blocked={blocked}
             unavailableReason={unavailableReason}
             reducedMotion={reducedMotion}
+            question={question}
             onConfirm={() => confirm(sale)}
             act={act}
           />
@@ -448,6 +459,7 @@ export default function DecisionPanel({
             blocked={blocked}
             unavailableReason={unavailableReason}
             reducedMotion={reducedMotion}
+            question={question}
             onPick={onPick}
             act={act}
           />

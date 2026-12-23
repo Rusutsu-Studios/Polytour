@@ -12,20 +12,19 @@
   gap: 9px;
   padding: 19px 9px 15px;
 }
-.strip-ribbon {
-  position: absolute;
-  z-index: 2;
+.strip-head {
   /* It rides the line of the tray and stays clear of the piece under it. */
   top: -29px;
+  right: 98px;
   left: 132px;
-  max-width: calc(100% - 240px);
+}
+/* With a question, both stand left of the money at the front of the board. */
+.decision-strip .strip-head:has(> [role="alert"]) {
+  left: 12px;
+}
+.strip-ribbon {
   padding: 5px 16px 9px;
   font-size: 20px;
-}
-.strip-ribbon h2 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-wrap: nowrap;
 }
 .decision-strip > .tray-timer {
   position: absolute;
@@ -218,6 +217,22 @@
   );
 }
 
+/* Once the debt is settled a second button stands in the tray: the accounts go
+   under the name. */
+.decision-sale[data-settled="true"] {
+  .strip-piece {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 1px 10px;
+  }
+  .strip-name {
+    flex: 1 1 100%;
+  }
+  .sale-ledger > div {
+    display: flex;
+  }
+}
+
 /* A second line of names would push the board, and its tags, under the bar. */
 @media (max-height: 800px) {
   .strip-name .sale-names {
@@ -240,7 +255,7 @@
   .strip-art {
     width: 106px;
   }
-  .strip-ribbon {
+  .strip-head {
     left: 108px;
   }
   .strip-piece:has([data-empty="true"]) {
@@ -278,15 +293,46 @@
     font-size: 19px;
   }
 }
+/* In a low window the board slides up until its top tags touch the bar: a sale
+   gives it a line back, and its gauge goes beside the name. */
+@media (min-width: 1240px) and (max-width: 1380px) and (max-height: 800px) {
+  .sale-gauge {
+    position: absolute;
+    top: 11px;
+    right: 11px;
+    width: 130px;
+    min-width: 0;
+  }
+  .sale-ledger {
+    gap: 12px;
+  }
+  /* The drawing stands out over the lower piece, as it does when it is wide. */
+  .decision-sale .strip-piece:has([data-empty="false"]) {
+    padding-left: 142px;
+  }
+  .decision-sale .strip-art[data-empty="false"] {
+    width: 130px;
+  }
+  .decision-sale .strip-head {
+    left: 132px;
+  }
+  .decision-strip .sale-confirm {
+    width: 160px;
+  }
+  .decision-sale .strip-side .button {
+    max-width: 118px;
+  }
+}
 @media (max-width: 1000px) {
   .decision-strip {
     width: calc(100 * var(--uvw) - 20px);
   }
 }
 @media (max-width: 640px) {
-  .strip-ribbon {
+  .strip-head {
     left: 12px;
-    max-width: calc(100% - 110px);
+  }
+  .strip-ribbon {
     padding-inline: 12px;
     font-size: 18px;
   }

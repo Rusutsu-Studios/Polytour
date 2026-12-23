@@ -5,6 +5,7 @@ import {
   LOT_TOP,
   reserveSpot,
   tilePoint,
+  tileSize,
 } from "../src/client/scene/board-layout.js";
 import { PILE, pileSize } from "../src/client/scene/cash-pile.js";
 import type { PublicState } from "../src/shared/engine/index.js";
@@ -95,24 +96,37 @@ function projectBoardPoint(
   }, world);
 }
 
-/** A piece of the interface covers neither the board nor the money beside it. */
+/**
+ * A piece of the interface covers neither the board nor the money beside it. A
+ * tray already covers the front of the board: then only `spaces` count.
+ */
 export async function expectClearOfBoard(
   page: Page,
   piece: Locator,
   players: PublicState["players"],
+  spaces?: readonly number[],
 ) {
   const seats = players.map((player) => player.seat);
   const spots = [
-    // The rim of the board, a point every quarter of a space.
-    ...Array.from({ length: 161 }, (_, step) => {
-      const along = BASE_HALF * (step / 80 - 1);
-      return [
-        [along, LOT_TOP, -BASE_HALF],
-        [along, LOT_TOP, BASE_HALF],
-        [-BASE_HALF, LOT_TOP, along],
-        [BASE_HALF, LOT_TOP, along],
-      ];
-    }).flat(),
+    ...(spaces?.flatMap((tile) => {
+      const [width, depth] = tileSize(tile);
+      return [-0.5, -0.25, 0, 0.25, 0.5].flatMap((across) =>
+        [-0.5, 0, 0.5].map((along) => {
+          const [x, z] = tilePoint(tile, along * width, across * depth);
+          return [x, LOT_TOP, z];
+        }),
+      );
+    }) ??
+      // The rim of the board, a point every quarter of a space.
+      Array.from({ length: 161 }, (_, step) => {
+        const along = BASE_HALF * (step / 80 - 1);
+        return [
+          [along, LOT_TOP, -BASE_HALF],
+          [along, LOT_TOP, BASE_HALF],
+          [-BASE_HALF, LOT_TOP, along],
+          [BASE_HALF, LOT_TOP, along],
+        ];
+      }).flat()),
     ...players.flatMap(({ seat, cash }) =>
       PILE.slice(0, pileSize(cash)).map(({ x, y, z }) =>
         reserveSpot(seat, seats, x, z, GROUND_Y + y),

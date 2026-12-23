@@ -79,6 +79,12 @@
   border: 0;
   background: none;
 }
+/* The spaces of a low window stand closer than the lines of two tags. */
+@media (max-height: 700px) {
+  .sale-tile-quote {
+    min-height: 1.6em;
+  }
+}
 .sale-tile-quote:focus-visible {
   outline: 4px solid var(--violet-deep);
   outline-offset: 2px;
