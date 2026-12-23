@@ -1154,7 +1154,7 @@ function MatchView({
   const [menuPauses, setMenuPauses] = useState(true);
   const soloObservedPause = useRef(game.pause?.kind === "paused");
   const [tool, setTool] = useState<GameTool>(null);
-  const [clockOnBoard, setClockOnBoard] = useState(true);
+  const [ledgeShown, setLedgeShown] = useState(true);
   const [rollAnchor, setRollAnchor] = useState<{
     x: number;
     y: number;
@@ -1407,8 +1407,7 @@ function MatchView({
   const decisionSelected = salePending ? null : selected;
   // Travel, festival and card choices are answered by clicking the board.
   const decisionState = serverState ?? game;
-  const picking =
-    pausedAt === null &&
+  const ownPick =
     !busy &&
     controlSeat !== null &&
     (room.randomness === null || room.randomness.status === "resolved") &&
@@ -1416,6 +1415,7 @@ function MatchView({
     decisionState.pending?.seat === controlSeat &&
     !ownPlayer?.bankrupt &&
     isBoardPick(decisionState);
+  const picking = ownPick && pausedAt === null;
   const pickTargets = useMemo(
     () =>
       picking && controlSeat !== null
@@ -1426,6 +1426,9 @@ function MatchView({
     [picking, decisionState, controlSeat],
   );
   const pickKey = boardPickKey(decisionState);
+  // The panel of these choices sits over the board's front corner.
+  const ledgeCovered = ownPick || (salePending !== null && !busy);
+  const clockOnLedge = boardZoomAvailable && !ledgeCovered;
   const [pick, setPick] = useState<{
     key: string;
     tile: number;
@@ -1658,8 +1661,8 @@ function MatchView({
               saleSeat={salePending ? salePending.seat : undefined}
               saleSelected={saleSelected}
               saleBlocked={saleBlocked}
-              clock={boardZoomAvailable ? clock : undefined}
-              onClockShown={setClockOnBoard}
+              clock={clockOnLedge ? clock : undefined}
+              onClockShown={setLedgeShown}
             />
           </Suspense>
         </SceneBoundary>
@@ -1680,9 +1683,7 @@ function MatchView({
               </span>
             )}
           {/* The board's front corner carries it, unless that is out of view. */}
-          {!(boardZoomAvailable && clockOnBoard) && (
-            <MatchClock clock={clock} />
-          )}
+          {!(clockOnLedge && ledgeShown) && <MatchClock clock={clock} />}
           {pausedAt !== null && (
             <button
               type="button"

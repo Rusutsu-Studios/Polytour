@@ -7,17 +7,17 @@ import {
   type WebSocketRoute,
 } from "@playwright/test";
 import {
+  BOARD_EDGE,
   BOARD_HALF,
+  BOARD_SEAM,
   facingPlayer,
   LAWN_TOP,
   LOT_TOP,
   tilePoint,
 } from "../src/client/scene/board-layout.js";
 import {
-  CLOCK_TOWER,
   DICE_REST,
   DIE_WIDTH,
-  SIGN_ROOM,
   TOTAL_SIZE,
 } from "../src/client/scene/town-layout.js";
 import { DECISION_TIMING } from "../src/shared/board/index.js";
@@ -1971,31 +1971,29 @@ for (const viewport of DESKTOP_SIZES) {
   });
 }
 
-test("the match timer stands on the clock tower, clear of the rest of the screen", async ({
+test("the match timer stands on the board's front corner, clear of the rest of the screen", async ({
   page,
 }) => {
   await enterMatch(page, { realClock: true });
-  const timer = page.getByRole("timer", {
+  const board = page.locator(".canvas-layer");
+  const timer = board.getByRole("timer", {
     name: "Temps de partie restant",
     exact: true,
   });
-  for (const viewport of DESKTOP_SIZES) {
-    await page.setViewportSize(viewport);
-    const foot = await boardScreenPoint(page, {
-      x: 0,
-      y: LAWN_TOP + CLOCK_TOWER.sign,
-      z: 0,
-    });
+  const barTimer = page.locator(".match-topbar .match-clock");
+  const expectOnCorner = async () => {
+    const yaw = Number(await board.getAttribute("data-board-yaw"));
+    const [x, y, z] = facingPlayer([BOARD_EDGE, BOARD_SEAM, BOARD_EDGE], yaw);
+    const corner = await boardScreenPoint(page, { x, y, z });
     await expect(timer).toBeVisible();
     await expect(page.locator(".match-clock")).toHaveCount(1);
-    await expect(page.locator(".match-topbar .match-clock")).toHaveCount(0);
-    const { sign, fontSize, others } = await timer.evaluate((element) => {
+    const { time, fontSize, others } = await timer.evaluate((element) => {
       const box = (target: Element) => {
         const { left, right, top, bottom } = target.getBoundingClientRect();
         return { left, right, top, bottom };
       };
       return {
-        sign: box(element),
+        time: box(element),
         fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
         others: [
           ...document.querySelectorAll(
@@ -2005,25 +2003,59 @@ test("the match timer stands on the clock tower, clear of the rest of the screen
       };
     });
     expect(fontSize).toBeGreaterThanOrEqual(18);
-    expect(Math.abs((sign.left + sign.right) / 2 - foot.x)).toBeLessThan(3);
-    expect(Math.abs(sign.bottom - foot.y)).toBeLessThan(3);
+    // Centered just under the corner that points at the player.
+    expect(Math.abs((time.left + time.right) / 2 - corner.x)).toBeLessThan(3);
+    expect(time.top).toBeGreaterThan(corner.y - 1);
+    expect(time.top).toBeLessThan(corner.y + fontSize);
     expect(others.length).toBeGreaterThanOrEqual(7);
     for (const other of others)
       expect(
-        sign.right <= other.left ||
-          other.right <= sign.left ||
-          sign.bottom <= other.top ||
-          other.bottom <= sign.top,
+        time.right <= other.left ||
+          other.right <= time.left ||
+          time.bottom <= other.top ||
+          other.bottom <= time.top,
       ).toBe(true);
+  };
+  for (const viewport of DESKTOP_SIZES) {
+    await page.setViewportSize(viewport);
+    await expectOnCorner();
   }
   await page.setViewportSize(DESKTOP_SIZES[0]);
   await chooseLanguage(page, "en");
   await expect(
-    page.getByRole("timer", { name: "Time remaining", exact: true }),
+    board.getByRole("timer", { name: "Time remaining", exact: true }),
   ).toBeVisible();
+  await chooseLanguage(page, "fr");
+
+  // It moves to the next corner when the board turns.
+  await dragBoard(
+    page,
+    await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),
+    QUARTER_DRAG,
+    0,
+  );
+  await expectQuarterTurn(page);
+  await expectOnCorner();
+
+  // A close view leaves the corner outside the screen: the top bar takes over.
+  const zoomTo = async (key: "Home" | "End") => {
+    await openSettings(page);
+    await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
+    await page
+      .getByRole("slider", { name: "Zoom du plateau", exact: true })
+      .press(key);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  };
+  await zoomTo("End");
+  await expect(barTimer).toBeVisible();
+  await expect(page.locator(".match-clock")).toHaveCount(1);
+  await zoomTo("Home");
+  await expect(timer).toBeVisible();
+  await expect(barTimer).toHaveCount(0);
 });
 
-test("the timer, the dice total and the dice stay apart at every board angle", async ({
+test("the dice total stays over the dice at every board angle", async ({
   page,
 }) => {
   await enterMatch(page, {
@@ -2031,11 +2063,7 @@ test("the timer, the dice total and the dice stay apart at every board angle", a
     lastRoll: { seat: 0, dice: [6, 4] },
   });
   const board = page.locator(".canvas-layer");
-  const timer = page.getByRole("timer", {
-    name: "Temps de partie restant",
-    exact: true,
-  });
-  /** The scoreboard's size on the board and its lower edge on the page. */
+  /** The scoreboard's size on the board and its lower half on the page. */
   const totalOnPage = () =>
     page.evaluate(async () => {
       const modulePath = performance
@@ -2061,9 +2089,13 @@ test("the timer, the dice total and the dice stay apart at every board angle", a
       const rect = canvas.getBoundingClientRect();
       const scale = (rect.height * camera.zoom) / (camera.top - camera.bottom);
       const middle = rect.y + ((1 - spot.y) * rect.height) / 2;
+      const half = (sprite.scale.y * scale) / 2;
+      const x = rect.x + ((spot.x + 1) * rect.width) / 2;
       return {
         size: sprite.scale.y,
-        bottom: middle + (sprite.scale.y * scale) / 2,
+        left: x - half,
+        right: x + half,
+        bottom: middle + half,
       };
     });
   const views = [
@@ -2074,7 +2106,7 @@ test("the timer, the dice total and the dice stay apart at every board angle", a
     // Past half a quarter turn, the board settles on the next side.
     { name: "overhead-turned", yaw: 400, pitch: 180, grabs: 4 },
   ];
-  // The smallest screen is the tightest; tower-labels.test.ts covers the others.
+  // The smallest screen is the tightest; dice-total.test.ts covers every angle.
   await page.setViewportSize(DESKTOP_SIZES[0]);
   for (const view of views) {
     await page
@@ -2118,40 +2150,22 @@ test("the timer, the dice total and the dice stay apart at every board angle", a
         );
       }
     const total = await totalOnPage();
-    const { sign, fontSize } = await timer.evaluate((element) => {
-      const { left, right, top, bottom } = element.getBoundingClientRect();
-      return {
-        sign: { left, right, top, bottom },
-        fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
-      };
-    });
     expect(total.size).toBe(TOTAL_SIZE);
-    expect(
-      sign.top - total.bottom,
-      `${view.name}: gap under the total`,
-    ).toBeGreaterThan(2);
-    // The room that the layout reserves really holds the sign.
-    expect(sign.bottom - sign.top).toBeLessThanOrEqual(
-      SIGN_ROOM.height * fontSize + 0.5,
-    );
-    expect(sign.right - sign.left).toBeLessThanOrEqual(
-      SIGN_ROOM.half * 2 * fontSize + 0.5,
-    );
-    // No point on the edges of a die's top face lies behind the sign.
+    // No point on the edges of a die's top face lies behind the total.
     for (let index = 0; index < faces.length; index++) {
       const from = faces[index];
       const to = faces[index - (index % 4) + ((index + 1) % 4)];
       for (let step = 0; step <= 20; step++) {
         const x = from.x + ((to.x - from.x) * step) / 20;
         const y = from.y + ((to.y - from.y) * step) / 20;
-        if (x > sign.left && x < sign.right)
-          expect(y, `${view.name}: die under the sign`).toBeGreaterThan(
-            sign.bottom - 0.5,
+        if (x > total.left && x < total.right)
+          expect(y, `${view.name}: die under the total`).toBeGreaterThan(
+            total.bottom,
           );
       }
     }
     await page.screenshot({
-      path: `.local/verification/board-labels-${view.name}.png`,
+      path: `.local/verification/dice-total-${view.name}.png`,
     });
   }
 });
@@ -2174,7 +2188,7 @@ test("the accessible flat board keeps camera controls inert", async ({
     );
   });
   await enterMatch(page, { flatBoard: true });
-  // Without the clock tower, the timer stays in the top bar.
+  // Without the 3D board, the timer stays in the top bar.
   await expect(
     page.locator(".match-topbar").getByRole("timer", {
       name: "Temps de partie restant",

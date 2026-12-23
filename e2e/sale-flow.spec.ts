@@ -99,6 +99,12 @@ function saleGame(allProperties = false, reference = false): GameState {
   };
 }
 
+/** The panel of a sale or a board choice covers the front corner of the board. */
+async function expectTimeInTopBar(page: Page) {
+  await expect(page.locator(".match-topbar .match-clock")).toBeVisible();
+  await expect(page.locator(".match-clock")).toHaveCount(1);
+}
+
 async function enterSaleRoom(
   page: Page,
   allProperties = false,
@@ -778,6 +784,7 @@ test("country travel and championship pick the same legal targets on the board a
     // Go back to the sale, so each size starts with a new decision.
     room.snapshot(base);
     await expect(quote(page, 3)).toBeVisible();
+    await expectTimeInTopBar(page);
     room.snapshot({
       ...state,
       pending: {
@@ -790,6 +797,7 @@ test("country travel and championship pick the same legal targets on the board a
     });
     const destination = page.getByLabel("Destination", { exact: true });
     await expect(destination.locator("option:not([disabled])")).toHaveCount(2);
+    await expectTimeInTopBar(page);
     await clickBoardSpace(page, 3);
     await expect(destination).toHaveValue("3");
     await expect(page.locator(".decision-confirm")).toContainText("Paris");
@@ -841,6 +849,9 @@ test("country travel and championship pick the same legal targets on the board a
   await expect.poll(() => room.intents.length).toBe(1);
   room.commit(0);
   expect(room.state().championshipHost?.tile).toBe(3);
+  // Once the choice is made, the time is back on the board's front corner.
+  await expect(page.locator(".canvas-layer .match-clock")).toBeVisible();
+  await expect(page.locator(".match-clock")).toHaveCount(1);
   expect(room.errors).toEqual([]);
 });
 

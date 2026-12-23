@@ -7,7 +7,8 @@ import {
 import { LAWN_TOP, type Vec2 } from "./board-layout.js";
 import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./town-layout.js";
 
-const TOTAL_GAP = 0.06;
+/** Free space kept between the total and the dice below it, on screen. */
+export const TOTAL_GAP = 0.06;
 
 const { matrixWorld } = initializeBoardCamera(new THREE.OrthographicCamera());
 const SCREEN_RIGHT = new THREE.Vector3().setFromMatrixColumn(matrixWorld, 0);

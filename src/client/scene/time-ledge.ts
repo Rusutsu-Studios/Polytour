@@ -2,7 +2,9 @@ import * as THREE from "three";
 import {
   BOARD_ELEVATION,
   type BoardOrientation,
+  type BoardPan,
   boardViewRotation,
+  frameBoard,
   initializeBoardCamera,
   nearestDiagonalYaw,
 } from "./board-framing.js";
@@ -137,4 +139,55 @@ export function ledgePrint(
       up.dot(SCREEN_UP),
     ],
   };
+}
+
+export type LedgeView = {
+  readonly width: number;
+  readonly height: number;
+  readonly zoom: number;
+  readonly pan: BoardPan;
+  readonly orientation: BoardOrientation;
+  /** The size of the ledge, from `ledgeScale`. */
+  readonly scale: number;
+  /** The zoom of the page's HUD, which sets the bands around the board. */
+  readonly ui: number;
+};
+
+/**
+ * Where the digits lie on the page, in pixels from the board's own canvas. Null
+ * when a close or overhead view leaves the front corner outside the screen.
+ */
+export function ledgeOnPage({
+  width,
+  height,
+  zoom,
+  pan,
+  orientation,
+  scale,
+  ui,
+}: LedgeView) {
+  if (!width || !height) return null;
+  const camera = initializeBoardCamera(new THREE.OrthographicCamera());
+  const rotation = boardViewRotation(orientation);
+  const { unitsPerPixel } = frameBoard(
+    camera,
+    width,
+    height,
+    false,
+    zoom,
+    pan,
+    ui,
+    rotation,
+  );
+  const { spot, letter, matrix } = ledgePrint(orientation, scale);
+  const point = spot.applyQuaternion(rotation).project(camera);
+  const left = ((point.x + 1) * width) / 2;
+  const top = ((1 - point.y) * height) / 2;
+  const fontSize = letter / unitsPerPixel;
+  if (
+    Math.abs(left - width / 2) > width / 2 - fontSize * 2 ||
+    Math.abs(top - height / 2) > height / 2 - fontSize / 2
+  )
+    return null;
+  return { left, top, fontSize, matrix };
 }

@@ -1,121 +1,80 @@
+import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import {
-  BRANDED_SIDES,
-  type BrandPrint,
-  LOGO_PRINT,
-  STUDIO_PRINT,
+  NAME_HEIGHT,
+  NAME_LENGTH,
+  namePlace,
+  SIDE_NAMES,
 } from "./board-branding.js";
-import type { Vec2 } from "./board-layout.js";
-import {
-  AVENUE_HALF_WIDTH,
-  avenuePoint,
-  CAROUSEL,
-  cornerDirection,
-  FERRIS_WHEEL,
-  HELIPAD,
-  PLOT_DEPTH,
-  PLOT_WIDTH,
-  POND,
-  RING_HALF_WIDTH,
-  RING_RADIUS,
-  TOWN_HALF,
-  TOWN_TREES,
-  TREE_RADIUS,
-  TURNING_CIRCLE,
-  TURNING_CIRCLE_PAVED,
-  townPlots,
-} from "./town-layout.js";
+import { boardViewRotation, initializeBoardCamera } from "./board-framing.js";
+import { BOARD_BOTTOM, BOARD_EDGE, BOARD_SEAM } from "./board-layout.js";
 
-type Area = { name: string; center: Vec2; halfX: number; halfZ: number };
+const { matrixWorldInverse } = initializeBoardCamera(
+  new THREE.OrthographicCamera(),
+);
 
-const PRINTS: readonly (readonly [string, BrandPrint])[] = [
-  ["logo", LOGO_PRINT],
-  ["studio credit", STUDIO_PRINT],
-];
-
-function printArea(name: string, print: BrandPrint): Area {
-  const alongX = Math.abs(Math.cos(print.rotation)) > 0.5;
+/** The corners of a side's name, as BoardNames.tsx lays it on the board. */
+function nameCorners(side: number) {
+  const { position, rotation } = namePlace(side);
+  const turn = new THREE.Quaternion().setFromAxisAngle(
+    new THREE.Vector3(0, 1, 0),
+    rotation,
+  );
+  const corner = (x: number, y: number) =>
+    new THREE.Vector3((x * NAME_LENGTH) / 2, (y * NAME_HEIGHT) / 2, 0)
+      .applyQuaternion(turn)
+      .add(new THREE.Vector3(...position));
   return {
-    name,
-    center: print.position,
-    halfX: (alongX ? print.length : print.height) / 2,
-    halfZ: (alongX ? print.height : print.length) / 2,
+    topLeft: corner(-1, 1),
+    topRight: corner(1, 1),
+    bottomLeft: corner(-1, -1),
+    bottomRight: corner(1, -1),
+    outward: new THREE.Vector3(0, 0, 1).applyQuaternion(turn),
   };
 }
 
-function overlap(a: Area, b: Area) {
-  return (
-    Math.abs(a.center[0] - b.center[0]) < a.halfX + b.halfX &&
-    Math.abs(a.center[1] - b.center[1]) < a.halfZ + b.halfZ
-  );
-}
-
-const square = (name: string, center: Vec2, half: number): Area => ({
-  name,
-  center,
-  halfX: half,
-  halfZ: half,
-});
-
-describe.each(["country", "legacy"] as const)("%s board prints", (rule) => {
-  const occupied: Area[] = [
-    // Each plot with the pavement of its street around it.
-    ...townPlots(rule).map((plot) => {
-      const along = PLOT_WIDTH / 2 + 0.09;
-      const depth = PLOT_DEPTH / 2 + 0.07;
-      const alongX = plot.side % 2 === 0;
-      return {
-        name: `plot ${plot.tile}`,
-        center: plot.position,
-        halfX: alongX ? along : depth,
-        halfZ: alongX ? depth : along,
-      };
-    }),
-    ...Object.entries({ FERRIS_WHEEL, CAROUSEL, POND, HELIPAD }).map(
-      ([name, feature]) => square(name, feature.position, feature.radius),
-    ),
-    ...TOWN_TREES.map((tree) => square("tree", tree.position, TREE_RADIUS)),
-    ...[0, 1, 2, 3].map((corner) =>
-      square(
-        `turning circle ${corner}`,
-        avenuePoint(corner, TURNING_CIRCLE, 0),
-        TURNING_CIRCLE_PAVED + 0.05,
-      ),
-    ),
-    square("roundabout", [0, 0], RING_RADIUS + RING_HALF_WIDTH + 0.05),
-  ];
-
-  it.each(PRINTS)("keeps the %s on free grass", (name, print) => {
-    const area = printArea(name, print);
-    expect(Math.abs(area.center[0]) + area.halfX).toBeLessThan(TOWN_HALF);
-    expect(Math.abs(area.center[1]) + area.halfZ).toBeLessThan(TOWN_HALF);
-    for (const other of occupied)
-      expect(overlap(area, other), other.name).toBe(false);
-    for (let corner = 0; corner < 4; corner++) {
-      const [cx, cz] = cornerDirection(corner);
-      for (const dx of [-1, 1])
-        for (const dz of [-1, 1]) {
-          const x = area.center[0] + dx * area.halfX;
-          const z = area.center[1] + dz * area.halfZ;
-          if (x * cx + z * cz > 0)
-            expect(
-              Math.abs(x * cz - z * cx),
-              `avenue ${corner}`,
-            ).toBeGreaterThan(AVENUE_HALF_WIDTH + 0.05);
-        }
+describe("the names on the board's side", () => {
+  it("stay on the thick base, below the lip and the lots", () => {
+    for (const side of SIDE_NAMES.keys()) {
+      const { outward: _, ...corners } = nameCorners(side);
+      for (const { x, y, z } of Object.values(corners)) {
+        expect(y).toBeGreaterThan(BOARD_BOTTOM - 1e-6);
+        expect(y).toBeLessThan(BOARD_SEAM + 1e-6);
+        const [along, out] = [Math.abs(x), Math.abs(z)].sort((a, b) => a - b);
+        // Just in front of the base, clear of the ledge at its corners.
+        expect(out).toBeGreaterThan(BOARD_EDGE);
+        expect(out).toBeLessThan(BOARD_EDGE + 0.01);
+        expect(along).toBeLessThan(BOARD_EDGE / 2);
+      }
     }
   });
-});
 
-describe("board prints", () => {
-  it("lie on the two sides nearest the camera", () => {
-    expect(BRANDED_SIDES).toEqual([0, 3]);
-    expect(LOGO_PRINT.position[1]).toBeGreaterThan(2);
-    expect(STUDIO_PRINT.position[0]).toBeGreaterThan(2);
-  });
-
-  it("keep the studio credit smaller than the logo", () => {
-    expect(STUDIO_PRINT.height).toBeLessThan(LOGO_PRINT.height);
-    expect(STUDIO_PRINT.length).toBeLessThanOrEqual(LOGO_PRINT.length);
-  });
+  it.each([0, 1, 2, 3])(
+    "show one of each, upright, after %i quarter turns",
+    (quarters) => {
+      const view = new THREE.Matrix4()
+        .makeRotationFromQuaternion(
+          boardViewRotation({ yaw: (quarters * Math.PI) / 2, pitch: 0 }),
+        )
+        .premultiply(matrixWorldInverse);
+      const visible = SIDE_NAMES.map((name, side) => ({
+        name,
+        ...nameCorners(side),
+      })).filter(({ outward }) => outward.transformDirection(view).z > 0.01);
+      expect(visible.map(({ name }) => name).sort()).toEqual([
+        "logo",
+        "studio",
+      ]);
+      const middles = visible.map(({ topLeft, bottomLeft, bottomRight }) => {
+        for (const corner of [topLeft, bottomLeft, bottomRight])
+          corner.applyMatrix4(view);
+        expect(bottomRight.x).toBeGreaterThan(bottomLeft.x);
+        expect(topLeft.x).toBeCloseTo(bottomLeft.x, 5);
+        expect(topLeft.y).toBeGreaterThan(bottomLeft.y);
+        return (bottomLeft.x + bottomRight.x) / 2;
+      });
+      // One on each side of the front corner.
+      expect(middles[0] * middles[1]).toBeLessThan(0);
+    },
+  );
 });
