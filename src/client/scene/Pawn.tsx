@@ -30,10 +30,10 @@ const DISC = 0.28;
 /** Width of the pale rim around a waiting pawn, before scaling. */
 const RIM = 0.014;
 /** Strength of its rim and of its feet: every price reads through the rest. */
-const RIM_STRENGTH = 0.45;
-const SEE_THROUGH = 0.45;
+const RIM_STRENGTH = 0.6;
+const SEE_THROUGH = 0.6;
 /** Without its rim, a waiting pawn needs a little more substance. */
-const RIMLESS_SEE_THROUGH = 0.6;
+const RIMLESS_SEE_THROUGH = 0.7;
 /**
  * Drawing order of the pawns. First the shape of every waiting figure, without
  * colour; then all that is solid, cut out where a waiting figure stands before
