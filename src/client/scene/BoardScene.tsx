@@ -58,8 +58,9 @@ import {
   initializeBoardCamera,
 } from "./board-framing.js";
 import {
+  BASE_HALF,
   BOARD_BOTTOM,
-  BOARD_HALF,
+  BOARD_SEAM,
   BOARD_TOP,
   buildingBandZ,
   CAMERA_OFFSET,
@@ -74,6 +75,7 @@ import {
   LOT_WIDTH,
   passingSpot,
   pawnSpot,
+  RIM_HALF,
   ROAD_TOP,
   ROLL_POINT,
   reserveAnchor,
@@ -86,6 +88,7 @@ import {
   tileSize,
   visibleFaces,
 } from "./board-layout.js";
+import { boardSideGeometry, boardSideTexture } from "./board-side.js";
 import {
   boardAmount,
   cornerTexture,
@@ -217,9 +220,10 @@ function BoardBase({
   center: ClientSettings["boardCenter"];
 }) {
   // A two-tone edge: a darker base under a lighter rim that frames the lots.
-  const lower = BOARD_HALF * 2 + 0.16;
-  const upper = BOARD_HALF * 2 + 0.08;
-  const seam = 0.1;
+  const lower = BASE_HALF * 2;
+  const upper = RIM_HALF * 2;
+  const name = useDisposable(boardSideTexture);
+  const nameFaces = useDisposable(boardSideGeometry);
   return (
     <group>
       <mesh position={[0, BOARD_BOTTOM - 0.002, 0]} receiveShadow>
@@ -227,20 +231,23 @@ function BoardBase({
         <shadowMaterial opacity={0.13} />
       </mesh>
       <mesh
-        position={[0, (BOARD_BOTTOM + seam) / 2, 0]}
+        position={[0, (BOARD_BOTTOM + BOARD_SEAM) / 2, 0]}
         receiveShadow
         castShadow
       >
-        <boxGeometry args={[lower, seam - BOARD_BOTTOM, lower]} />
+        <boxGeometry args={[lower, BOARD_SEAM - BOARD_BOTTOM, lower]} />
         <meshStandardMaterial color="#a597ad" roughness={1} />
       </mesh>
+      <mesh geometry={nameFaces}>
+        <meshBasicMaterial map={name} transparent toneMapped={false} />
+      </mesh>
       <mesh
-        position={[0, (seam + BOARD_TOP) / 2, 0]}
+        position={[0, (BOARD_SEAM + BOARD_TOP) / 2, 0]}
         receiveShadow
         castShadow
         onAfterRender={onRendered}
       >
-        <boxGeometry args={[upper, BOARD_TOP - seam, upper]} />
+        <boxGeometry args={[upper, BOARD_TOP - BOARD_SEAM, upper]} />
         <meshStandardMaterial color="#e9e3ed" roughness={1} />
       </mesh>
       <BoardCenter center={center} boardRule={boardRule} />

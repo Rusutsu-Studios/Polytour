@@ -30,7 +30,13 @@ export const PRICE_BAND = 0.56;
 export const LOT_GAP = 0.045;
 
 export const BOARD_BOTTOM = -0.14;
+/** Where the thick base ends and the lighter rim around the lots begins. */
+export const BOARD_SEAM = 0.15;
 export const BOARD_TOP = 0.24;
+/** Half the side of the base, whose four outer faces carry the studio's name. */
+export const BASE_HALF = BOARD_HALF + 0.08;
+/** Half the side of the rim, set back a little on the base. */
+export const RIM_HALF = BOARD_HALF + 0.04;
 export const ROAD_TOP = 0.252;
 export const LAWN_TOP = 0.258;
 export const LOT_TOP = 0.3;

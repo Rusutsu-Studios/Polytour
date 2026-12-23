@@ -109,6 +109,10 @@ only: no object, no relief, no grain, no drawn shading. Its middle never carries
 a rule, a price or an ownership mark. The picker shows five thumbnails in the
 empty corner under the home board and changes this player's screen only.
 
+The studio's name runs along the thick outer side of the board, once per side,
+in the heavy lettering of the prices and widely spaced. It is printed in pale
+ink on the mauve edge, never on the lots, so it stays out of the way of the game.
+
 Drawn cards have a separate illustrated reading moment, using three original
 painted image families with individual effect text. Four small banknote reserves,
 star-stamped gold coins and owner-coloured straps sit outside the board track; quantities are
