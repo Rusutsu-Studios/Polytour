@@ -444,6 +444,10 @@ export function useRoom(credentials: RoomCredentials | null) {
             }
             break;
           case "presence":
+            // A screen that leaves or comes back has nothing chosen yet.
+            setConsidering((current) =>
+              current?.seat === message.seat ? null : current,
+            );
             setLobby((current) =>
               current
                 ? {
