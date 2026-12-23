@@ -20,6 +20,8 @@
   /* Room for the leaning ribbon, inside the box. */
   padding-right: 8px;
   pointer-events: auto;
+  /* It steps aside for the note of its neighbour: see EventNote.css. */
+  transition: translate var(--medium) var(--ease-out);
 }
 .player-card[data-own] {
   --medallion: 104px;

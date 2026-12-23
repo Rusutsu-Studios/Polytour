@@ -230,6 +230,7 @@ export default function PlayerHud({
       data-absent={gone || undefined}
       className={`player-card ${active ? "active" : ""} ${player.bankrupt ? "bankrupt" : ""}`}
       style={{ ...playerStyle(player.seat), "--stack": rank } as CSSProperties}
+      data-rank={rank}
     >
       <div className="player-medallion">
         <TurnRing
