@@ -320,11 +320,16 @@ async function freezeClock(page: Page) {
     const now = await page.evaluate(() => Date.now());
     try {
       await page.clock.pauseAt(now + 1000);
-      return;
+      break;
     } catch (error) {
       if (attempt >= 4) throw error;
     }
   }
+  // The jump may have started a network check. Requests leave in order, so the
+  // test has counted it by the time this later one is answered.
+  await page.evaluate(async () => {
+    await (await fetch("/favicon.svg", { cache: "no-store" })).text();
+  });
 }
 
 async function completeProbe(page: Page, trigger: () => Promise<unknown>) {
