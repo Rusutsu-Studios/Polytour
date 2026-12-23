@@ -20,10 +20,14 @@ colors:
   mint-text: "#0b7a56"
   red: "#e8352e"
   red-text: "#c21f19"
-  player-red: "#be3d24"
-  player-blue: "#236cce"
-  player-violet: "#8151b5"
-  player-green: "#26764c"
+  player-red: "#d4141c"
+  player-blue: "#2a5de8"
+  player-yellow: "#ffd91a"
+  player-green: "#137c46"
+  player-mint: "#70e6cf"
+  player-black: "#21252d"
+  player-orange: "#f7861f"
+  player-pink: "#f67ac8"
 typography:
   display:
     fontFamily: "Lilita One"
@@ -124,9 +128,9 @@ during a match; lobby previews stay still.
 Nothing in the town may hide a pawn, a lot or a die at rest;
 layout tests project every town envelope through the camera to prove it.
 
-Four small reserves of star-stamped gold coins, notes in owner-coloured straps, silver
-bars and gold bars sit outside the board track; quantities are illustrative and capped,
-while the figures on screen remain exact.
+One small reserve per player, of star-stamped gold coins, notes in owner-coloured straps,
+silver bars and gold bars, sits outside the board track; quantities are illustrative and
+capped, while the figures on screen remain exact.
 
 On 23 December 2026 the user found the middle too busy for a property board game,
 which traditionally has nothing in 3D there, and asked for flat alternatives
@@ -138,12 +142,15 @@ only: no object, no relief, no grain, no drawn shading. Its middle never carries
 a rule, a price or an ownership mark. The same day the user also chose the open lawn
 as a middle: Garden, mown grass with a chalk ring round the dice, stepping stones to
 the corners, flowers and eight low trees that never hide a lot or a pawn. The picker
-is a row of six small tiles under the home board and changes this player's screen only.
+is a row of six cards under the home board, and one row of the Video settings. Each
+card is a picture of the real board with that middle, never a symbol of it. It changes
+this player's screen only.
 
 The thick outer side of the board carries the game's logo and the studio's name,
-which alternate, so every view shows one of each. The studio's name is in heavy,
-widely spaced letters. Both are printed in pale ink on the mauve edge, never on the
-lots, so they stay out of the way of the game.
+which alternate, so every view shows one of each. Both use the same heavy, widely
+spaced letters at the same size: the studio's name runs over most of its side and ends
+with a ringed R, the logo starts with its four squares. They are printed in pale ink on
+the mauve edge, never on the lots, so they stay out of the way of the game.
 
 ## Colors
 
@@ -213,14 +220,31 @@ capsule, and status and held cards are tags hanging from it. Right seats mirror
 left seats. One piece at the top centre holds the match clock with the tools on both
 sides. The current action stands at the bottom centre, under the Start corner.
 
+From five players on, two sets share a corner, a little smaller: the bubble then follows
+the name, like the word that says somebody is away, and what a player wins or loses
+lands on their own row. Nothing of a set may cover the board, a pile of money, the tray
+or the other set.
+
+**The top bar and the board share the height.** Tags about the match (the championship,
+the round, a pause, a lost connection) hang from the two ends of the bar, never from its
+middle, where the stadium stands. Why a player rolls again hangs on the left end of the
+roll button, never above it, where the Start corner stands.
+
 **Board framing.** A fixed isometric orthographic camera looks from the Start
 corner, which sits at the front of the screen; play leaves it to the left, clockwise
-(user decision, 2 October 2026). All four corners stay visible, and the framing
-reserves the zoomed bands of the interface. The WebGL canvases never zoom.
+(user decision, 2 October 2026). All four corners stay visible, and the board takes all
+the height left between the clock and the roll button, at every size of the interface. The WebGL canvases never zoom.
 
 **The home** is one white console with a violet plate, beside the board, with a
 single large Play button. **The lobby** shows characters as cards side by side, the
-room code as a ticket to copy, and the start button always in view.
+room code as a ticket to copy, and the start button always in view. Each card is lit
+behind its figurine, so a figurine stands out on its own colour. The lock stands beside
+the code it guards. Eight cards, the start button and every line of the page fit a
+1280 by 720 window without scrolling.
+
+**A place to take** is the same character card lying down: the figurine on its lit
+colour, then the name, the cash, the properties and who holds the place. The leader
+gives places away by picking a face.
 
 The board has a two-tone physical edge and slightly raised lot faces. Each lot is printed in three parts, as on the reference boards (issues #57 and #38); only beaches are a single piece of sand. The city ground takes the end nearest the top of the screen (the inner end on the two front sides, the outer end on the two back sides): small original buildings stand at its top and the city name sits below them. The price strip comes next and shows only the amount: the purchase price in ink, or once the lot is sold the rent in the owner's color. A crisp dark seam and the strip's lit edge separate the two. The end nearest the bottom of the screen is a pale pavement, the same on every lot and never in an owner's color, so any pawn stands out on it. No other label repeats ownership or development, because the buildings already show both. Buildings never hide the name or the amount below them. Pawns stand on that pavement, in front of the price, and hop from one to the next; on the corners they stand on the free inner quarter, beside the landmark. No road runs inside the lots: the lawn reaches them, and the board uses the room. Only the player in turn, and anyone who must decide during that turn, is a solid figure; the others wait as see-through figures with a solid base and a thin ivory rim, so the rent behind them stays readable and the pawn that matters is found at once. Gabled houses, one famous building per city on a base in its owner's color and, in older rooms, a restrained landmark distinguish development without tall towers. Every object appears once: a beach has one parasol, a town plot one coloured outline, and no tree stands in front of the town's near streets. Reduce vegetation and corner scenery to recognizable small silhouettes: a palm island, an open-air festival arena and an airport with its tower and airliner. Start is printed flat, with a checkered line, an arrow toward the first lot and the room's salary, so nothing tall stands at the front of the board. The center is a low town around a paved plaza that stays available to the dice, which take the roller's color. The strips of grass around it carry a few low trees and flower beds and are otherwise left open. The dice total appears on a small scoreboard above the gap between the dice, clear of both however the player turns or tilts the board. The logo and the studio's name are printed on the thick outer side of the board, never on the lawn. Town heights follow a visibility rule: an object may be no taller than its distance to the lawn edge behind it, so the back lots and pawns always stay in view; the tallest town building (0.75 units) stands lower than a die's top face. Lot buildings remain the authoritative development display; the town plots echo them.
 
@@ -291,9 +315,10 @@ that can only strike your city, is your event: it takes the stage, in the colour
 for you, and says what it does to you (`card-news.ts`). On a shared screen, both apply
 to every player of that screen. A spectator only ever sees notes.
 
-- **Who starts** is a toy wheel with one face per seat, names on ribbons in the
-  corners where the players sit. The answer is stamped in the place of the question,
-  over the order of play in medallions. It opens once the board is drawn, gives the
+- **Who starts** is a toy wheel with one medallion per seat, names on ribbons in the
+  corners where the players sit; the place in the order lands on the end of each
+  ribbon. The answer is stamped in the place of the question, over the order of play in
+  medallions. It opens once the board is drawn, gives the
   time that took back from its spin, and closes by itself: nothing on it can leave a
   player waiting.
 - **A card** is the same drawn card everywhere (`DrawnCard.tsx`): on the stage, in the
@@ -311,11 +336,12 @@ to every player of that screen. A spectator only ever sees notes.
   8 seconds, taxes for 6 and a purchase out of reach for 4; Continue and Escape end a
   hold. The Director shows a moment before the choice that follows it.
 - **Money** hangs on the medallion it leaves or reaches: a large leaning tag, red for a
-  payment and green for a gain, while the bills fly. The capsule counts at the same
-  time and stops before the next decision or moment opens.
+  payment and green for a gain, while the bills fly. At a big table it is smaller and
+  covers only the tags of its own player. The capsule counts at the same time and stops
+  before the next decision or moment opens.
 - Figurines act: `PawnPortrait` takes a `mood` (calm, joy, sad, shock, asleep, dizzy).
 
-The pause icon opens a compact menu with Continue, Settings and Leave. A solo match pauses immediately; closing the menu or continuing resumes it. Multiplayer keeps running until every human agrees to a request in this menu. The vote names each human and their answer, including people sharing a screen, and expires after 30 seconds. One request is allowed per room every five minutes. An accepted pause freezes turns and clocks, and Resume game is available to any human; dismissing the multiplayer menu keeps the match paused with a toolbar status that reopens it. Personal settings share one panel between the lobby gear and the pause subpage. The settings sheet keeps one size: a rail lists the categories with an icon each and holds the language, and the page beside it scrolls. Each setting is one row, its name on the left and its control on the right: a segmented choice, a switch or a slider. Video contains graphics, persisted board size, the view lock, default view and fullscreen, and fits without scrolling. Accessibility holds streamer mode and offers System, On and Off for reduced motion. One versioned browser preference record migrates the previous language, graphics and motion choices, and synchronizes open tabs. A category appears only once it has something to set. Audio holds the mute switch, one volume for the music and one for the sound effects, and the credits. Debug is always available. Only while it is open does the app measure the HTTP round trip to a same-origin static Cloudflare asset, every five seconds while visible and online. Debug shows the host and Cloudflare entry point (code, location and region). In development or with ?debug, a tiny bottom-right indicator such as `AMS · 42 ms` shares this stream and keeps refreshing outside Debug. Local execution and unavailable entry-point metadata are explicit. The separate sliders icon displays the fixed room rules; the invitation icon displays the room code.
+The pause icon opens a compact menu with Continue, Settings and Leave. A solo match pauses immediately; closing the menu or continuing resumes it. Multiplayer keeps running until every human agrees to a request in this menu. The vote names each human and their answer, including people sharing a screen, and expires after 30 seconds. One request is allowed per room every five minutes. An accepted pause freezes turns and clocks, and Resume game is available to any human; dismissing the multiplayer menu keeps the match paused with a toolbar status that reopens it. Personal settings share one panel between the lobby gear and the pause subpage. The settings sheet keeps one size: a rail lists the categories with an icon each and holds the language, and the page beside it scrolls. Each setting is one row, its name on the left and its control on the right: a segmented choice, a switch or a slider. Video contains graphics, the middle of the board, persisted board size, the view lock, default view and fullscreen, and fits without scrolling. Accessibility holds streamer mode and offers System, On and Off for reduced motion. One versioned browser preference record migrates the previous language, graphics and motion choices, and synchronizes open tabs. A category appears only once it has something to set. Audio holds the mute switch, one volume for the music and one for the sound effects, and the credits. Debug is always available. Only while it is open does the app measure the HTTP round trip to a same-origin static Cloudflare asset, every five seconds while visible and online. Debug shows the host and Cloudflare entry point (code, location and region). In development or with ?debug, a tiny bottom-right indicator such as `AMS · 42 ms` shares this stream and keeps refreshing outside Debug. Local execution and unavailable entry-point metadata are explicit. The separate sliders icon displays the fixed room rules; the invitation icon displays the room code.
 
 The expanded Debug sheet keeps actual transport measurements separate: static Cloudflare HTTP and room WebSocket round trips. Connected players' ingress POPs and regions converge toward one GameRoom containing SQLite. Jurisdiction and physical DO host/DC placeholder rows are omitted, and no precise Worker-to-DO latency is inferred from subtracting these different measurements. A small timestamped RTT chart breaks gaps and includes readable summary values; room-diagnostic traffic stops as soon as the view closes or becomes hidden. The static HUD probe continues while the visible match is connected and its indicator is on screen (development or ?debug).
 
@@ -354,7 +380,7 @@ returns with one button to come back to the podium.
   and the people on the right.
 - **Messages.** An error is a red piece at the right edge, clear of the board, with its
   way out as a button. On the home it is a bubble pointing at the field it is about, the
-  name or the room code. A lost connection hangs as a tag under the match clock. A reason
+  name or the room code. A lost connection hangs as a tag from the end of the top bar. A reason
   why something is unavailable is a small white note with a coloured title.
 - **Waiting** shows two hopping dice where the board will be. **404** is a roundabout
   between two fours. Without WebGL, the board becomes a flat ring of spaces with the
@@ -396,20 +422,21 @@ drawn; a paler or darker side gives them their thickness, not a contour.
 
 ## The board
 
-- **Track.** A two-tone edge and slightly raised lots. Each lot is printed in two
-  parts: the city ground with its buildings and a small name, then a strip with a large
-  price, which becomes the rent in the owner's colour once sold. A beach is one piece
-  of sand. No other label repeats ownership or development.
-- **Buildings** never hide the name or the amount below them. Gabled houses, a hotel
-  with two wings and a golden finial, and a flag on bare land distinguish the levels
-  without tall towers.
-- **Pawns** walk on a road just inside the lots and stand on the free inner quarter of
-  the corners.
+- **Track.** A two-tone edge and slightly raised lots. Each lot is printed in three
+  parts: the city ground with its buildings and a small name, a strip with a large
+  price, which becomes the rent in the owner's colour once sold, then a pale pavement.
+  A beach is one piece of sand. No other label repeats ownership or development.
+- **Buildings** never hide the name or the amount below them. A flag on bare land, one to
+  three gabled houses, then a famous building of that city as its Hotel distinguish the
+  levels without tall towers.
+- **Pawns** stand on the pavement in front of the price, and on the free inner quarter of
+  the corners. No road runs inside the lots.
 - **Corners** are recognizable silhouettes: a palm island, a festival arena, an airport.
   Start is printed flat, so nothing tall stands at the front.
 - **Centre.** A small town builds up with the match around a paved plaza where the dice
-  land. An object is no taller than its distance to the lawn edge behind it, so pawns,
-  lots, the road and the dice always stay in view; layout tests prove it.
+  land, or a flat print the player prefers. An object is no taller than its distance to
+  the lawn edge behind it, so pawns, lots and the dice always stay in view; layout tests
+  prove it.
 - **Money.** A reserve of banknotes lies beside the board edge nearest each HUD. It is
   illustrative and capped; the HUD is exact.
 - A festival city hangs a garland between two masts; a championship host adds two
@@ -453,7 +480,7 @@ shared screen, the sentence names the player.
 - Do keep the whole board dominant at every desktop size.
 - Do keep the corner players and the required action visible together.
 - Do keep one yellow action per screen.
-- Do support two, three and four players; nothing assumes four.
+- Do support two to eight players; nothing assumes four.
 - Do preserve mouse and keyboard access, distinct player colours and reduced motion.
 - Do use original drawings and the confirmed France-to-world geography.
 - Don't write in uppercase with letter spacing, and don't put a pill on everything.

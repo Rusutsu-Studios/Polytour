@@ -310,6 +310,115 @@ test("the player in turn and your own card stand out among eight", async ({
   }
 });
 
+test("a decision and a rent leave every card of a full table readable", async ({
+  page,
+}) => {
+  // The longest names a player can take, in the corners beside the tray.
+  const name = "Wilhelmina-Alexandra W";
+  const table = await tableOfEight(page, (state) => {
+    const owned = owning(state, 6);
+    return {
+      ...owned,
+      players: owned.players.map((player) => ({
+        ...player,
+        name,
+        heldCards: ["Guardian Angel", "Coupon", "Escape"],
+      })),
+    };
+  });
+  const box = (selector: string) =>
+    page.locator(selector).evaluateAll((elements) =>
+      elements.map((element) => {
+        const { left, right, top, bottom } = element.getBoundingClientRect();
+        return { left, right, top, bottom };
+      }),
+    );
+  type Box = Awaited<ReturnType<typeof box>>[number];
+  const apart = (a: Box, b: Box) =>
+    a.right <= b.left ||
+    b.right <= a.left ||
+    a.bottom <= b.top ||
+    b.bottom <= a.top;
+
+  table.events([
+    { type: "DecisionClosed" },
+    {
+      type: "DecisionOpened",
+      pending: {
+        kind: "buy",
+        seat: 0,
+        tile: 3,
+        maxLevel: 2,
+        deadline: Date.now() + 60_000,
+      },
+    },
+  ]);
+  await expect(page.locator(".decision-popup[open]")).toBeVisible();
+  // The neighbour in the same corner is away, which adds a word to their name.
+  const lobby = lobbyOf(
+    EIGHT.map((_, seat) => ({ name, control: seat % 2 ? "bot" : "human" })),
+    "playing",
+  );
+  table.message({
+    type: "lobby",
+    lobby: {
+      ...lobby,
+      seats: lobby.seats.map((seat) =>
+        seat.seat === 4 ? { ...seat, online: false, absent: true } : seat,
+      ),
+    },
+  });
+  await expect(page.locator('.player-card[data-seat="4"]')).toContainText(
+    "Absent",
+  );
+  for (const size of DESKTOP_SIZES) {
+    await page.setViewportSize(size);
+    await expect(async () => {
+      const trays = await box(
+        ".decision-popup[open], .decision-popup[open] .tray-piece",
+      );
+      const pieces = [
+        ...(await box(".player-card")),
+        ...(await box(".player-turn")),
+        ...(await box(".held-mini")),
+      ];
+      expect(pieces).toHaveLength(34);
+      for (const piece of pieces)
+        for (const tray of trays) expect(apart(tray, piece)).toBe(true);
+    }).toPass({ timeout: 5_000 });
+  }
+
+  // Seats 0 and 4 share a corner, and one pays the other.
+  await page.setViewportSize(DESKTOP_SIZES[0]);
+  table.events([
+    { type: "DecisionClosed" },
+    { type: "RentPaid", seat: 0, owner: 4, tile: 1, amount: 240_000 },
+  ]);
+  const read = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll(".player-card")].flatMap((card) => {
+        const tag = card.querySelector(".money-tag")?.getBoundingClientRect();
+        if (!tag) return [];
+        const others = [...document.querySelectorAll(".player-card")]
+          .filter((other) => other !== card)
+          .flatMap((other) => [
+            ...other.querySelectorAll(".player-name, .player-cash"),
+          ])
+          .map((part) => part.getBoundingClientRect());
+        return others.map(
+          (part) =>
+            tag.right <= part.left ||
+            part.right <= tag.left ||
+            tag.bottom <= part.top ||
+            part.bottom <= tag.top,
+        );
+      }),
+    );
+  // Two tags, each against the name and the cash of the seven others.
+  await expect.poll(async () => (await read()).length).toBe(28);
+  expect(await read()).not.toContain(false);
+});
+
 test("everyone follows a sale, then sees who goes bankrupt", async ({
   page,
 }) => {

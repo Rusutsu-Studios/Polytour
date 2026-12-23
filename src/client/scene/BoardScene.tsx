@@ -1069,8 +1069,11 @@ const CASH_TRANSFER_BUNDLES = 3;
 function HeldCards({ state, card }: { state: PublicState; card: KeepCard }) {
   const cards = useRef<THREE.InstancedMesh>(null);
   const transform = useMemo(() => new THREE.Object3D(), []);
-  const texture = useMemo(() => heldCardTexture(card), [card]);
   const { invalidate } = useThree();
+  const texture = useMemo(
+    () => heldCardTexture(card, invalidate),
+    [card, invalidate],
+  );
   useEffect(() => () => texture.dispose(), [texture]);
   useEffect(() => {
     const mesh = cards.current;
@@ -1090,7 +1093,10 @@ function HeldCards({ state, card }: { state: PublicState; card: KeepCard }) {
           BOARD_BOTTOM + 0.008 + slot * 0.006,
         ),
       );
-      transform.rotation.set(0, rotation + (slot ? -0.16 : 0.07), 0);
+      const turn = rotation + (slot ? -0.16 : 0.07);
+      // Each picture stands upright for the default camera, like the coins.
+      const upright = Math.sin(turn) + Math.cos(turn) >= 0;
+      transform.rotation.set(0, upright ? turn : turn + Math.PI, 0);
       transform.updateMatrix();
       mesh.setMatrixAt(count++, transform.matrix);
     }

@@ -237,6 +237,14 @@ test("the code, eight places and the start button share every desktop screen", a
         await expect(
           page.locator(".lobby-launch > .welcome-play"),
         ).toBeInViewport({ ratio: 1 });
+        for (const part of [".room-lock", ".lobby-count", ".settings-trigger"])
+          await expect(page.locator(part)).toBeInViewport({ ratio: 1 });
+        // Nothing of the lobby hides below the window either.
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollHeight - innerHeight,
+          ),
+        ).toBeLessThanOrEqual(0);
         const cut = await page.locator(".lobby-seat").evaluateAll((cards) =>
           cards.flatMap((card) => {
             const box = card.getBoundingClientRect();

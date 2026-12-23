@@ -145,6 +145,10 @@
   left: auto;
   justify-items: end;
 }
+/* The bar covers the top of the first tag. */
+.match-notes > :first-child:not(:empty) {
+  padding-top: 7px;
+}
 .match-paused {
   background: var(--yellow);
   transform: rotate(-1.5deg);

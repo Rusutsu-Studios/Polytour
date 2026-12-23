@@ -227,6 +227,33 @@ for (const locale of ["fr", "en"] as const) {
         }),
         ["Camille", "Atlas", "Noémie", "Bo"],
       );
+      // The tray opens beside the bottom corners and hides none of their cards.
+      await expect(page.locator(".decision-popup[open]")).toBeVisible();
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const boxes = (selector: string) =>
+              [...document.querySelectorAll(selector)]
+                .map((element) => element.getBoundingClientRect())
+                .filter((box) => box.width > 0);
+            const trays = boxes(
+              ".decision-popup-inner, .decision-popup .tray-piece",
+            );
+            return boxes(
+              ".player-medallion, .player-name, .player-cash, .player-turn, .player-tags > *, .held-mini",
+            ).filter((piece) =>
+              trays.some(
+                (tray) =>
+                  piece.right > tray.left &&
+                  tray.right > piece.left &&
+                  piece.bottom > tray.top &&
+                  tray.bottom > piece.top,
+              ),
+            ).length;
+          }),
+        )
+        .toBe(0);
+      await expect(page.locator(".held-mini")).toHaveCount(12);
       await page.keyboard.press("Escape");
       await expect(page.locator("main")).toHaveAttribute(
         "data-reduced-motion",
@@ -633,10 +660,14 @@ for (const size of DESKTOP_SIZES.slice(0, 3)) {
     await expect(
       dialog.locator('.construction-choice[data-locked="true"]'),
     ).toHaveCount(3);
-    // The Hotel is this city's own building, drawn from its 3D model.
-    await expect(
-      dialog.locator(".construction-choice").last().locator("svg image"),
-    ).toHaveAttribute("href", /^data:image\/png/);
+    // The Hotel is this city's own building, drawn from its 3D model over the
+    // ground of its space and its shadow.
+    const lot = dialog
+      .locator(".construction-choice")
+      .last()
+      .locator("svg image");
+    await expect(lot).toHaveCount(3);
+    await expect(lot.last()).toHaveAttribute("href", /^data:image\/png/);
     await dialog.locator(".construction-choice").first().focus();
     await page.keyboard.press("Enter");
     const hint = page.getByRole("tooltip");

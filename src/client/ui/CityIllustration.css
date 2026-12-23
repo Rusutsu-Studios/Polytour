@@ -5,6 +5,9 @@
   width: 100%;
   height: auto;
   overflow: visible;
+  /* Its images arrive late: under a still mouse they would count as a move, and
+     close the explanation that a keyboard player is reading. */
+  pointer-events: none;
 }
 /* The block shows its country's colour before the picture arrives. */
 .lot-top {

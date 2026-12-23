@@ -11,7 +11,8 @@
 - During a match, players sit in the corners as round portraits. The ring around a
   portrait is that player's turn clock, and a bubble shows whose turn it is.
 - The clock and the tools now form one piece at the top of the screen, and the roll
-  button stands at the bottom, clear of the board.
+  button stands at the bottom. The board is larger: it takes all the room between them,
+  and nothing covers its corners any more.
 - Decisions rise from the bottom of the board like a hand of cards: the city stands
   out of its title, each building level is a card to pick with its price and rent, and
   the confirm button shows the price when there is one. The space you are deciding on

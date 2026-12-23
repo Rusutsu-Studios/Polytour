@@ -112,6 +112,8 @@
 /* Whose turn it is: the figurine says it, from above in the bottom corners
    and from below in the top ones, so no face is covered. */
 .player-turn {
+  /* A little off centre, so the longest words stay inside the window. */
+  --tail: 43%;
   position: absolute;
   z-index: 3;
   left: 50%;
@@ -130,7 +132,7 @@
   font-size: 17px;
   line-height: 1;
   white-space: nowrap;
-  transform: translateX(-50%) rotate(-3deg);
+  transform: translateX(calc(-1 * var(--tail))) rotate(-3deg);
   animation: turn-in var(--slow) var(--ease-spring) both;
 }
 .player-turn::before {
@@ -139,7 +141,7 @@
   /* Under the words, over the bubble's own edge. */
   z-index: -1;
   bottom: -9px;
-  left: calc(50% - 7px);
+  left: calc(var(--tail) - 7px);
   width: 14px;
   height: 14px;
   border: var(--outline);
@@ -150,6 +152,9 @@
 .player-card[data-corner^="top"] .player-turn {
   top: calc(100% + 3px);
   bottom: auto;
+}
+.player-card[data-corner$="right"] .player-turn {
+  --tail: 57%;
 }
 .player-card[data-corner^="top"] .player-turn::before {
   top: -9px;
@@ -165,7 +170,7 @@
 @keyframes turn-in {
   from {
     opacity: 0;
-    transform: translateX(-50%) translateY(8px) scale(0.5);
+    transform: translateX(calc(-1 * var(--tail))) translateY(8px) scale(0.5);
   }
 }
 .player-card-body {
@@ -383,6 +388,42 @@
   background: #6d6690;
 }
 
+/* The tray of a decision opens right beside the bottom corners. The bubble says
+   whose turn it is and every card is drawn: the words leave them the room. */
+@media (max-width: 1640px) {
+  body:has(:is(.decision-popup[open], .decision-strip))
+    .player-card[data-corner^="bottom"]
+    .player-tags
+    > :is(span[data-status="own"], span[data-status="bot"], .player-held-cards),
+  /* Behind an open tray nothing can be pressed: replacing somebody can wait. */
+    body:has(.decision-popup[open])
+    .player-card[data-corner^="bottom"]
+    .player-tags
+    > .bot-swap {
+    display: none;
+  }
+}
+@media (max-width: 1520px) {
+  .player-card[data-corner] .player-cash {
+    min-width: 172px;
+    padding-inline: 30px 12px;
+    font-size: calc(25px * min(1, 9 / var(--glyphs, 9)));
+  }
+  .player-card[data-corner$="right"] .player-cash {
+    padding-inline: 12px 30px;
+  }
+}
+@media (max-width: 1360px) {
+  .player-card[data-corner] .player-cash {
+    gap: 5px;
+    padding-inline: 30px 9px;
+    font-size: calc(24px * min(1, 9 / var(--glyphs, 9)));
+  }
+  .player-card[data-corner$="right"] .player-cash {
+    padding-inline: 9px 30px;
+  }
+}
+
 /* Two players share a corner: smaller sets, one above the other. */
 .player-roster[data-crowded="true"] {
   .player-card {
@@ -449,11 +490,34 @@
   .player-card .player-head > .player-name:not(:last-child) {
     margin-inline: 22px 4px;
   }
+  /* What they win or lose lands on their own row, never on their neighbour. */
+  .player-card[data-corner] .money-tag {
+    top: auto;
+    bottom: -8px;
+    left: calc(var(--hang) - 4px);
+    font-size: 20px;
+    rotate: -1.5deg;
+  }
+  .player-card[data-corner$="right"] .money-tag {
+    right: calc(var(--hang) - 4px);
+    left: auto;
+    rotate: 1.5deg;
+  }
+  /* Held cards stand taller than the other tags, and so does their row. */
+  .player-card[data-corner]:has(.held-mini) .money-tag {
+    bottom: -5px;
+  }
   .player-card[data-corner$="right"]
     .player-head
     > .player-name:not(:last-child) {
     margin-inline: 4px 22px;
   }
+}
+/* The tray of a decision starts right beside the bottom corners. */
+.player-roster[data-crowded="true"]
+  .player-card[data-corner^="bottom"]:is(.active, [data-absent])
+  .player-name {
+  max-width: 112px;
 }
 /* A larger window gives the eight of them more of the sky. */
 @media (min-width: 1400px) and (min-height: 860px) {
@@ -465,19 +529,20 @@
     .player-card[data-own] {
       --medallion: 92px;
     }
-    .player-card.active .player-medallion {
-      transform: scale(1.14);
-    }
     .player-name {
       font-size: 18px;
+    }
+    .player-card[data-corner^="bottom"] .player-name {
+      max-width: 190px;
+    }
+    .player-card[data-corner^="bottom"]:is(.active, [data-absent])
+      .player-name {
+      max-width: 102px;
     }
     .player-cash {
       min-width: 176px;
       height: 48px;
       font-size: calc(25px * min(1, 9 / var(--glyphs, 9)));
-    }
-    .player-turn {
-      font-size: 16px;
     }
   }
 }
