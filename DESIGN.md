@@ -173,7 +173,7 @@ canvas never zooms. Inside a zoomed layer, divide viewport units by `--ui-zoom`.
 **Home and lobby** share one shell: a white panel on the left (480 px on the home page,
 780 px in the lobby, 448 and 720 px on a small screen) and the live board on the water
 beside it. It is one and the same board (`ui/ShellBoard.tsx`): entering a room, it slides
-to its new place while the panel opens, and it is never out of sight. The name of the game
+to its new place while the panel opens, and it is never out of sight or cut by the window. The name of the game
 sits on the panel, personal tools over the water, credits at the foot. The 404 page and
 the first paint in `index.html` use the same two parts.
 

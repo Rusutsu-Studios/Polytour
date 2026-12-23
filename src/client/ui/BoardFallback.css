@@ -5,9 +5,8 @@
   container-type: inline-size;
   zoom: var(--ui-zoom);
 }
-/* The preview runs past the window; the ring has to stay inside it. */
 .welcome-board-preview .flat-board {
-  inset: 8px calc(19.4% + 28px) 56px 32px;
+  inset: 8px 32px 56px;
 }
 .game-shell .flat-board {
   inset: 96px 84px 84px;

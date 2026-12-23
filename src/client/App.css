@@ -46,11 +46,10 @@
 .shell-world > * > * {
   height: 100%;
 }
-/* Beside the home panel the board runs past the window: the world is larger
-   than the page. It starts below the header so no building meets a link. */
+/* The whole board stands beside the home panel, below the header so no building
+   meets a link. */
 .shell-world > .welcome-board-preview {
   top: calc(56px * var(--ui-zoom));
-  right: calc((100vw - var(--panel-edge)) * -0.24);
 }
 /* While the board slides to its new place, the last picture stands in the frame
    until the next one is drawn. The board is as wide as either frame. */
