@@ -6,7 +6,7 @@ import { STAR, type Vec3 } from "./board-layout.js";
 import { bungalow } from "./hotels/bungalow.js";
 import type { Model } from "./model.js";
 
-// The board's toys: buildings, pawns, plants and town rides. Every model stands
+// The board's toys: buildings, pawns, plants and money. Every model stands
 // on y = 0 with its front toward local +z, keeps few large parts so a full
 // board stays calm, and has a facade on all four sides because the player can
 // turn the board. `models.test.ts` checks the room each one may take.

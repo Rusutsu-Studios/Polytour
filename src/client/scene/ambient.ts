@@ -7,10 +7,10 @@ import { useDirector } from "../director/director.js";
 const AMBIENT_FRAME_MS = 1000 / 30;
 
 /**
- * Whether the board's idle life plays: the town's traffic and rides, the
- * stadium's trophy and the airport. It only plays during a match; lobby
- * previews, low graphics, reduced motion and hidden tabs keep the board still,
- * so an idle page never keeps rendering. While it plays, this one driver keeps
+ * Whether the board's idle life plays: the stadium's trophy, the airport and the
+ * championship cup. It only plays during a match; lobby previews, low graphics,
+ * reduced motion and hidden tabs keep the board still, so an idle page never
+ * keeps rendering. While it plays, this one driver keeps
  * the demand-rendered canvas ticking for every ambient component.
  */
 export function useAmbientMotion({

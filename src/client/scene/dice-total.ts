@@ -12,7 +12,7 @@ import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./lawn-layout.js";
 // above the dice down onto them, so its height is set on screen for each angle.
 
 /** Room between the total and the dice below it, in board units. */
-const GAP = 0.1;
+export const TOTAL_GAP = 0.1;
 
 const { matrixWorld } = initializeBoardCamera(new THREE.OrthographicCamera());
 const SCREEN_RIGHT = new THREE.Vector3().setFromMatrixColumn(matrixWorld, 0);
@@ -58,7 +58,7 @@ function diceTop(tilt: THREE.Quaternion) {
 export function diceTotalSpot(orientation: BoardOrientation) {
   const height =
     diceTop(boardViewRotation({ ...orientation, yaw: 0 })) +
-    GAP +
+    TOTAL_GAP +
     TOTAL_SIZE / 2;
   const up = SCREEN_UP.clone().applyQuaternion(
     boardViewRotation(orientation).invert(),

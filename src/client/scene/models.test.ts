@@ -18,7 +18,6 @@ import type { Model } from "./ModelBatch.js";
 import {
   barGeometry,
   coinGeometry,
-  crownGeometry,
   HATS,
   HEAD_TOP,
   hatParts,
@@ -29,10 +28,9 @@ import {
   pawnFigureGeometry,
   pawnGeometry,
   strapGeometry,
-  TOWN_LEVELS,
-  townModels,
+  TREE,
+  treeGeometry,
 } from "./models.js";
-import { PLOT_DEPTH, PLOT_WIDTH, TOWN_MAX_HEIGHT } from "./town-layout.js";
 
 /** The camera framing reserves this height above every ordinary lot. */
 const LOT_ENVELOPE = 0.8;
@@ -74,27 +72,6 @@ describe("board models", () => {
         BUNGALOW_LIMITS.triangles,
       );
     }
-  });
-
-  it("keeps every town building inside the envelope the layout tests project", () => {
-    const models = townModels();
-    for (const [kind, model] of Object.entries(models)) {
-      const box = bounds(model);
-      expect(Math.max(-box.min.x, box.max.x), kind).toBeLessThanOrEqual(
-        PLOT_WIDTH / 2 + 0.02,
-      );
-      expect(Math.max(-box.min.z, box.max.z), kind).toBeLessThanOrEqual(
-        PLOT_DEPTH / 2 + 0.02,
-      );
-      expect(box.min.y, kind).toBeGreaterThanOrEqual(-1e-6);
-      expect(box.max.y, kind).toBeLessThanOrEqual(TOWN_MAX_HEIGHT);
-    }
-    // Each level stands taller than the one before it, from the first house.
-    const heights = TOWN_LEVELS.slice(1).map(
-      (kind) => bounds(models[kind]).max.y,
-    );
-    for (let level = 1; level < heights.length; level++)
-      expect(heights[level]).toBeGreaterThan(heights[level - 1]);
   });
 
   it("covers the whole top of every pawn's head with its hat", () => {
@@ -240,16 +217,14 @@ describe("board models", () => {
     expect(pile).toBeLessThanOrEqual(1_500);
   });
 
-  it("keeps tree crowns inside the radius the layout reserves", () => {
-    const crown = crownGeometry();
-    const position = crown.getAttribute("position");
-    for (let vertex = 0; vertex < position.count; vertex++)
-      expect(
-        Math.max(
-          Math.abs(position.getX(vertex)),
-          Math.abs(position.getZ(vertex)),
-        ),
-      ).toBeLessThanOrEqual(1);
-    expect(triangles(crown)).toBeLessThanOrEqual(240);
+  it("keeps a tree inside the room the lawn's layout reserves", () => {
+    const tree = treeGeometry();
+    tree.computeBoundingBox();
+    const box = tree.boundingBox as THREE.Box3;
+    for (const side of [box.max.x, -box.min.x, box.max.z, -box.min.z])
+      expect(side).toBeLessThanOrEqual(TREE.radius);
+    expect(box.min.y).toBeCloseTo(0, 5);
+    expect(box.max.y).toBeLessThanOrEqual(TREE.height);
+    expect(triangles(tree)).toBeLessThanOrEqual(600);
   });
 });
