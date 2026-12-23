@@ -155,7 +155,8 @@
 
 /* The console of the home page: value and slider share one line. */
 .room-settings--quick .room-settings-main {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* The three levels of the bots keep the same air at both ends. */
+  grid-template-columns: minmax(0, 1fr) minmax(min-content, 1fr);
   gap: clamp(8px, 1.6 * var(--uvh), 18px) 26px;
 }
 .room-settings--quick .room-setting {

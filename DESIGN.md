@@ -133,6 +133,8 @@ same hand. Judge it at a device pixel ratio of 1, enlarged without smoothing.
   view cut it: a picture cropped with `slice` or `object-fit: cover` loses its smoothing.
   What becomes a knot of lines when small, like the fan of cards, shows one part alone.
 - **Large lettering** is lined by `.stroked`, a ring of copies: a text stroke grows spikes.
+  A title or a name also carries its text in `data-lettering`, which fills the scraps of
+  background the ring leaves inside a C or an O.
 
 Later on 2 October 2026 the user found the middle of the board empty and asked
 for a living center that builds up during the match, like the familiar mobile
@@ -162,7 +164,8 @@ only: no object, no relief, no grain, no drawn shading. Its middle never carries
 a rule, a price or an ownership mark. The same day the user also chose the open lawn
 as a middle: Garden, mown grass with a chalk ring round the dice, stepping stones to
 the corners, flowers and eight low trees that never hide a lot or a pawn. The picker
-is a row of six cards under the home board, and one row of the Video settings. Each
+is a row of six cards under the home board, its caption before them on the sky, and one
+row of the Video settings. Each
 card is a picture of the real board with that middle, never a symbol of it. It changes
 this player's screen only.
 
@@ -262,11 +265,13 @@ corner, which sits at the front of the screen; play leaves it to the left, clock
 the height left between the clock and the roll button, at every size of the interface. The WebGL canvases never zoom.
 
 **The home** is one white console with a violet plate, beside the board, with a
-single large Play button. **The lobby** shows characters as cards side by side, the
+single large Play button. The header, the board, the six middles and the footer each
+have their own room, down to a 1366 by 650 window, and the page does not scroll.
+**The lobby** shows characters as cards side by side, the
 room code as a ticket to copy, and the start button always in view. Each card is lit
 behind its figurine, so a figurine stands out on its own colour. The lock stands beside
 the code it guards. Eight cards, the start button and every line of the page fit a
-1280 by 720 window without scrolling.
+1366 by 650 window without scrolling.
 
 **A place to take** is the same character card lying down: the figurine on its lit
 colour, then the name, the cash, the properties and who holds the place. The leader

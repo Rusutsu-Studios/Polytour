@@ -53,30 +53,40 @@
   cursor: inherit;
 }
 
-/* Under the board of the home page, which moves up to leave them their room. */
-.welcome-world:has(.board-center-picker) {
-  --tile: clamp(94px, 13 * var(--uvh), 132px);
-}
-.welcome-world:has(.board-center-picker) .welcome-board-preview {
-  height: calc(100% - (var(--tile) * 0.625 + 36px) * var(--ui-zoom));
-}
+/* Under the board of the home page. The caption stands before the row, on the
+   sky: above it, it would take its height from the board. The row grows with the
+   window, as far as the sky beside the console holds it with air at both ends. */
 .board-center-picker {
-  position: absolute;
-  z-index: 1;
-  bottom: 42px;
-  left: 50%;
-  translate: -50% 0;
+  --caption: 78px;
+  --gap: 10px;
+  --row: calc((100vw - var(--world-left)) / var(--ui-zoom) - 72px);
+  --tile: min(
+    clamp(84px, 13 * var(--uvh), 132px),
+    (var(--row) - var(--caption) - 14px - 5 * var(--gap)) /
+    6
+  );
+  position: relative;
+  align-self: center;
   min-width: 0;
-  margin: 0;
-  padding: 0;
+  margin: 0 0 2px;
+  padding: 0 0 0 calc(var(--caption) + 14px);
   border: 0;
   zoom: var(--ui-zoom);
 }
 .board-center-picker legend {
-  margin: 0 auto 6px;
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: var(--caption);
   padding: 0;
   font-weight: 800;
   font-size: 15px;
+  line-height: 1.25;
+  text-align: right;
+  translate: 0 -50%;
+}
+.board-center-picker .center-tiles {
+  gap: var(--gap);
 }
 /* The chosen one is picked up from the row. */
 .board-center-picker .center-tile:has(input:checked) {
@@ -103,30 +113,24 @@
   padding: 1px 0 6px;
 }
 
-/* On a narrow window the board stands lower: the tiles keep their picture. */
-@media (max-width: 1050px) {
-  .welcome-world:has(.board-center-picker) {
-    --tile: 74px;
+/* On a narrow window the tiles keep their picture, and the caption goes above. */
+@media (max-width: 1150px) {
+  .board-center-picker {
+    --gap: 5px;
+    --tile: min(74px, (var(--row) - 5 * var(--gap)) / 6);
+    padding: 0;
   }
-  .board-center-picker .center-tiles {
-    gap: 5px;
+  .board-center-picker legend {
+    position: static;
+    width: auto;
+    margin: 0 auto 6px;
+    translate: none;
   }
   .board-center-picker .center-tile {
     font-size: 13px;
   }
 }
-@media (max-width: 900px) {
-  .welcome-world {
-    position: relative;
-  }
-  .board-center-picker {
-    bottom: 0;
-  }
-}
 @media (max-width: 460px) {
-  .welcome-world:has(.board-center-picker) {
-    --tile: calc(100vw / 6 - 12px);
-  }
   .board-center-picker .center-tile span {
     position: absolute;
     width: 1px;

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { chooseLanguage } from "./language.js";
 import { addBots } from "./lobby.js";
 
 test.use({ reducedMotion: "no-preference" });
@@ -172,6 +173,96 @@ test("the home page offers no middle for a board drawn without WebGL", async ({
   await page.goto("/");
   await expect(page.locator(".flat-board")).toBeVisible();
   await expect(page.locator(".board-center-picker")).toHaveCount(0);
+});
+
+test("header, board, caption and choices each have their room in a browser window", async ({
+  page,
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(
+    page.locator(".welcome-board-preview .canvas-layer"),
+  ).toHaveAttribute("data-scene-ready", "true");
+  for (const locale of ["en", "fr"] as const) {
+    await chooseLanguage(page, locale);
+    // What the tabs and the address bar leave of a desktop screen, then the
+    // narrowest windows, where the width limits the board and the choices.
+    for (const viewport of [
+      { width: 1920, height: 945 },
+      { width: 1536, height: 730 },
+      { width: 1366, height: 650 },
+      { width: 1280, height: 720 },
+      { width: 1280, height: 900 },
+      { width: 1280, height: 1024 },
+    ]) {
+      await page.setViewportSize(viewport);
+      // The canvas follows the window a moment later.
+      await expect
+        .poll(() =>
+          page.locator(".welcome-board-preview").evaluate((frame) => {
+            const canvas = frame.querySelector("canvas");
+            return canvas
+              ? Math.abs(canvas.clientHeight - frame.clientHeight)
+              : Number.POSITIVE_INFINITY;
+          }),
+        )
+        .toBeLessThanOrEqual(1);
+      const room = await page.evaluate(() => {
+        const box = (selector: string) => {
+          const element = document.querySelector(selector);
+          if (!element) throw new Error(`${selector} missing`);
+          return element.getBoundingClientRect();
+        };
+        const canvas = box(".welcome-board-preview canvas");
+        // The framing keeps this much of the canvas free round the board.
+        const stadium = canvas.top + canvas.height * 0.03;
+        const corner = canvas.left + canvas.width * 0.03;
+        const levels = document.querySelector(
+          ".room-settings--quick .toy-segments",
+        );
+        if (!levels) throw new Error("Bot levels missing");
+        const caption = box(".board-center-picker legend");
+        const tiles = box(".board-center-picker .center-tiles");
+        const panel = box(".welcome-copy");
+        const logo = box(".topbar .brand");
+        const hats = [...document.querySelectorAll(".player-crew svg")].map(
+          (figure) => figure.getBoundingClientRect(),
+        );
+        return {
+          scroll: document.documentElement.scrollHeight - innerHeight,
+          header: stadium - box(".topbar-right").bottom,
+          caption: caption.top - canvas.bottom,
+          panel: caption.left - panel.right,
+          corner: corner - panel.right,
+          edge: innerWidth - tiles.right,
+          levels: levels.scrollWidth - levels.clientWidth,
+          choices: Math.min(
+            tiles.top - canvas.bottom,
+            tiles.left - caption.right,
+          ),
+          footer:
+            box(".lobby-footer").top - Math.max(tiles.bottom, panel.bottom),
+          hats: Math.min(...hats.map((hat) => hat.top - logo.bottom)),
+          board: canvas.height / innerHeight,
+        };
+      });
+      const where = `${locale} ${viewport.width}x${viewport.height}`;
+      expect(room.scroll, `${where} scrolls`).toBeLessThanOrEqual(0);
+      expect(room.header, `${where} header`).toBeGreaterThan(8);
+      expect(room.caption, `${where} caption`).toBeGreaterThan(0);
+      expect(room.panel, `${where} panel`).toBeGreaterThan(20);
+      expect(room.corner, `${where} corner`).toBeGreaterThan(8);
+      expect(room.edge, `${where} edge`).toBeGreaterThan(20);
+      expect(room.levels, `${where} levels`).toBeLessThanOrEqual(0);
+      expect(room.choices, `${where} choices`).toBeGreaterThanOrEqual(0);
+      expect(room.footer, `${where} footer`).toBeGreaterThanOrEqual(0);
+      expect(room.hats, `${where} hats`).toBeGreaterThan(0);
+      expect(room.board, `${where} board`).toBeGreaterThan(0.68);
+      await page.screenshot({
+        path: `.local/verification/home-window-${testInfo.project.name}-${locale}-${viewport.width}x${viewport.height}.png`,
+      });
+    }
+  }
 });
 
 test("legacy preferences migrate intact and shared settings update another open tab", async ({

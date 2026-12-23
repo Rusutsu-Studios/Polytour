@@ -184,6 +184,7 @@ export default function MatchResults({
           ref={heading}
           id="winner-heading"
           className="stroked"
+          data-lettering={winner?.name}
           tabIndex={-1}
           style={{ "--letters": winner?.name.length ?? 1 } as CSSProperties}
           initial={still ? false : { opacity: 0, scale: 1.7 }}

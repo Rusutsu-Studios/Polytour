@@ -181,6 +181,8 @@
 
 /* One line per level, with its own little toy; the city's line is raised. */
 .city-card-table {
+  --cell: 10px;
+  --toy: 58px;
   width: 100%;
   border-spacing: 0 3px;
 }
@@ -192,13 +194,20 @@
   text-align: left;
 }
 .city-card-table :is(th, td) {
-  padding: 3px 10px 5px;
+  padding: 3px var(--cell) 5px;
   text-align: right;
   white-space: nowrap;
 }
-.city-card-table :is(th, td):first-child {
-  padding-left: 8px;
+/* Every line keeps the room of the outline of the raised one, so their words and
+   amounts share the same columns. */
+.city-card-table tr > :first-child {
+  padding-left: calc(8px - var(--line-w));
+  border-left: var(--line-w) solid transparent;
   text-align: left;
+}
+.city-card-table tr > :last-child {
+  padding-right: calc(var(--cell) - var(--line-w));
+  border-right: var(--line-w) solid transparent;
 }
 .city-card-table thead th {
   color: var(--nuit-soft);
@@ -215,8 +224,14 @@
   font-size: 19px;
 }
 .city-card-table tbody .city-art {
-  width: 58px;
-  margin-block: -6px;
+  width: var(--toy);
+  /* Clear of the outline of the raised line, under the lot as over the roofs. */
+  margin-block: -8px -4px;
+}
+/* A tower stands inside its line like a house, and its lot on the same level. */
+.city-card-table tbody .city-art[data-level="4"] {
+  width: calc(var(--toy) * 0.8);
+  margin: 0 calc(var(--toy) * 0.1) -5px;
 }
 .city-card-table td {
   font-size: 17px;
@@ -268,6 +283,8 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
+  /* Its amount ends the column of rents above. */
+  padding-right: 10px;
   font-size: 16px;
   font-weight: 800;
 }
@@ -312,11 +329,12 @@
   .city-card-base {
     display: none;
   }
-  .city-card-table :is(th, td) {
-    padding-inline: 5px;
+  .city-card-table {
+    --cell: 5px;
+    --toy: 44px;
   }
-  .city-card-table tbody .city-art {
-    width: 44px;
+  .city-card-buyout {
+    padding-right: 5px;
   }
   .city-sheet .city-card-close {
     position: fixed;

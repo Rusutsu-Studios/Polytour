@@ -126,12 +126,11 @@
   rotate: -4deg;
 }
 .end-title h2 {
-  margin: 0.02em 0 0.16em;
+  margin: -0.04em 0 0.1em;
   color: #ffffff;
   /* A short name fills the space beside the winner; a long one takes two lines. */
   max-width: calc(33em / 4.2);
   font-size: clamp(4.2em, 62em / var(--letters), 8.4em);
-  line-height: 1;
   overflow-wrap: anywhere;
   rotate: -4deg;
   transform-origin: 20% 50%;
@@ -324,7 +323,10 @@
   gap: 0.8em;
   min-height: 6.1em;
   padding: 0.5em 0.8em;
-  border-top: 2px solid var(--surface-soft);
+  /* Every row keeps the room of the winner's outline, so the columns stay in line. */
+  border: solid transparent;
+  border-width: 2px var(--line-w-s) 0;
+  border-top-color: var(--surface-soft);
 }
 .standing-rank {
   flex: none;
@@ -379,9 +381,12 @@
     width: 3.2em;
     height: 3.2em;
   }
+  /* One line, up to the amount: a clamp would drop a whole word. */
   b {
+    display: block;
     font-size: 1.3em;
-    -webkit-line-clamp: 1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   strong {
     font-size: 1.6em;

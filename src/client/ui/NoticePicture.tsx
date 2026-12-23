@@ -65,7 +65,7 @@ const SIGNS = {
 const VIEWS = {
   purchase: { full: "0 0 800 470", close: "100 74 312 312" },
   bankrupt: { full: "0 0 800 488", close: "168 63 366 366" },
-  doubles: { full: "60 76 671 394", close: "92 76 394 394" },
+  doubles: { full: "60 76 671 394", close: "73 30 440 440" },
 } as const;
 /**
  * Where a scene lies on the stage: the purchases are a little wider than it.

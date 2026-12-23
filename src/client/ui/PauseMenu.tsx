@@ -93,6 +93,9 @@ export default function PauseMenu({
   const [page, setPage] = useState<Page>(
     !game || initialSettingsTab ? "settings" : "menu",
   );
+  // Settings opened from a tool of the match close like any other tool: the way
+  // back to the menu only exists once the menu has been on screen.
+  const [direct, setDirect] = useState(page === "settings");
   const [now, setNow] = useState(Date.now());
   const paused = game?.pause?.kind === "paused";
   const vote = game?.pause?.kind === "vote" ? game.pause : null;
@@ -206,6 +209,7 @@ export default function PauseMenu({
   const showVote = () => {
     flushRules();
     returnTo.current = "vote";
+    setDirect(false);
     setPage("menu");
   };
   // Leaders send their rule changes once, whichever way the panel closes.
@@ -230,7 +234,7 @@ export default function PauseMenu({
   };
   const dismiss = () => {
     flushRules();
-    if (!game || page === "menu") onClose();
+    if (!game || direct || page === "menu") onClose();
     else backToMenu();
   };
   const title =
@@ -280,7 +284,7 @@ export default function PauseMenu({
         transition={{ duration: reducedMotion ? 0 : 0.2, ease: "easeOut" }}
       >
         <header className="pause-dialog-header">
-          {game && page !== "menu" && (
+          {game && !direct && page !== "menu" && (
             <button
               type="button"
               className="icon-button pause-back"

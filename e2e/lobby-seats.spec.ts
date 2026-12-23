@@ -229,7 +229,8 @@ test("the code, eight places and the start button share every desktop screen", a
     await addBots(page, bots);
     for (const locale of ["en", "fr"] as const) {
       await chooseLanguage(page, locale);
-      for (const size of DESKTOP_SIZES) {
+      // The smallest is a small laptop's browser window.
+      for (const size of [{ width: 1366, height: 650 }, ...DESKTOP_SIZES]) {
         await page.setViewportSize(size);
         await page.evaluate(() => scrollTo(0, 0));
         for (const part of [".room-code-block", ".lobby-seats"])
@@ -239,6 +240,27 @@ test("the code, eight places and the start button share every desktop screen", a
         ).toBeInViewport({ ratio: 1 });
         for (const part of [".room-lock", ".lobby-count", ".settings-trigger"])
           await expect(page.locator(part)).toBeInViewport({ ratio: 1 });
+        // The tab hangs between the cards and the title, on neither.
+        const tab = await page
+          .locator(".settings-trigger")
+          .evaluate((piece) => {
+            const tag = piece
+              .querySelector(".toy-tag")
+              ?.getBoundingClientRect();
+            const cards = document.querySelector(".lobby-seats");
+            const words = document.createRange();
+            const title = piece.querySelector(".settings-trigger-title");
+            if (!tag || !cards || !title?.firstChild)
+              throw new Error("Rules button expected");
+            words.selectNode(title.firstChild);
+            const text = words.getBoundingClientRect();
+            return {
+              title: Math.max(text.top - tag.bottom, tag.left - text.right),
+              cards: tag.top - cards.getBoundingClientRect().bottom,
+            };
+          });
+        expect(tab.title).toBeGreaterThan(1);
+        expect(tab.cards).toBeGreaterThan(2);
         // Nothing of the lobby hides below the window either.
         expect(
           await page.evaluate(
