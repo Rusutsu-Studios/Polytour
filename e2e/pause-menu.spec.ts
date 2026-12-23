@@ -2638,6 +2638,16 @@ test("center map eases the whole view home", async ({ page }) => {
     "data-reduced-motion",
     "false",
   );
+  // The move must show its middle even when the renderer takes a third of a
+  // second per frame: each frame then advances it by one small step.
+  await page.evaluate(async () => {
+    const modulePath = performance
+      .getEntriesByType("resource")
+      .find((entry) => /\/gsap\.js/.test(entry.name))?.name;
+    if (!modulePath) throw new Error("Expected the loaded GSAP module");
+    const { gsap } = (await import(modulePath)) as typeof import("gsap");
+    gsap.ticker.lagSmoothing(40, 40);
+  });
   for (const viewport of DESKTOP_SIZES.slice(0, 3)) {
     await page.setViewportSize(viewport);
     await board.focus();
@@ -2667,8 +2677,8 @@ test("center map eases the whole view home", async ({ page }) => {
         new Promise<number[][]>((resolve) => {
           const frames: number[][] = [];
           const started = performance.now();
-          // GSAP advances 33 ms per frame once frames take over 500 ms, so a
-          // slow software renderer can need many seconds for this 0.55 s move.
+          // At 40 ms per frame, a slow software renderer can need many seconds
+          // for this 0.55 s move.
           const sample = () => {
             const data = (element as HTMLElement).dataset;
             frames.push(

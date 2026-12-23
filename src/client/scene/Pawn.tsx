@@ -53,18 +53,18 @@ export function pawnPosition(seat: Seat, tile: number, crowded: boolean): Vec3 {
 /** Over a pawn: an arrow for the player in turn, "You" for this screen's own. */
 function PawnSign({
   text,
-  color,
+  seat,
   playing,
   y,
 }: {
   text: string | null;
-  color: string;
+  seat: Seat;
   playing: boolean;
   y: number;
 }) {
   const texture = useMemo(
-    () => pawnSignTexture(text, color, playing),
-    [text, color, playing],
+    () => pawnSignTexture(text, seat, playing),
+    [text, seat, playing],
   );
   useEffect(() => () => texture.dispose(), [texture]);
   // "You" stays small while its player waits: it stands over a neighbour's name.
@@ -254,7 +254,7 @@ export function Pawn({
       {(active || own) && (
         <PawnSign
           text={own ? t("Vous", "You") : null}
-          color={color}
+          seat={seat}
           playing={active}
           y={
             Math.max(PAWN_HEAD * scale, SIGN_HEIGHT) + (lifted ? SIGN_LIFT : 0)
