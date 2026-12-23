@@ -985,8 +985,8 @@ export function centerTexture(boardRule: BoardRule) {
     // Rooms saved on the first board visit other countries: no route for them.
     if (boardRule !== "country") return;
     context.strokeStyle = ROUTE_INK;
-    context.lineWidth = 4.5;
-    context.setLineDash([0.1, 11]);
+    context.lineWidth = 6;
+    context.setLineDash([0.1, 15]);
     for (const [from, bend, to] of ROUTE) {
       context.beginPath();
       context.moveTo(...place(from));
@@ -997,8 +997,8 @@ export function centerTexture(boardRule: BoardRule) {
       if (tile.kind !== "city" || tile.city !== 1) continue;
       const stop = place(COUNTRY_STOPS[tile.country]);
       for (const [radius, color] of [
-        [15, PAPER],
-        [11, tileColor(tile.index, { boardRule })],
+        [16, PAPER],
+        [12, tileColor(tile.index, { boardRule })],
       ] as const) {
         context.fillStyle = color;
         context.beginPath();

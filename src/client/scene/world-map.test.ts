@@ -66,7 +66,7 @@ function middleOfTheMatch(width: number, height: number) {
     // Back from the upright map to the ground it is printed on.
     const right = x * MAP_HALF;
     const down = y * MAP_HALF * Math.sqrt(3);
-    const size = 0.11 / unitsPerPixel;
+    const size = 0.12 / unitsPerPixel;
     return around(pixel([right + down, MAP_TOP, down - right]), size, size);
   };
   return { dice, score, button, stop };
