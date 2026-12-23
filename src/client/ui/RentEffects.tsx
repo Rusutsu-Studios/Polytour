@@ -19,7 +19,7 @@ export default function RentEffects({
   const { t } = useLocale();
   if (effects.length === 0) return null;
   const names: Record<RentEffect["source"], string> = {
-    country: t("Monopole", "Complete country"),
+    country: t("Monopole", "Monopoly"),
     festival: t("Festival", "Festival"),
     championship: t("Championnat", "Championship"),
     combined: t("Total", "Total"),
