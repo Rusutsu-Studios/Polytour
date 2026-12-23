@@ -549,20 +549,25 @@ test("room lobby board fills its preview across desktop sizes", async ({
       page.getByRole("button", { name: "Démarrer la partie", exact: true }),
     ).toBeEnabled();
     const alignment = await page.evaluate(() => {
-      const left = (selector: string) => {
+      const edges = (selector: string) => {
         const element = document.querySelector(selector);
         if (!element) throw new Error(`${selector} missing`);
         const style = getComputedStyle(element);
         const zoom = Number.parseFloat(style.zoom) || 1;
-        return (
-          element.getBoundingClientRect().x +
-          Number.parseFloat(style.paddingLeft) * zoom
-        );
+        const { left, right } = element.getBoundingClientRect();
+        return {
+          left: left + Number.parseFloat(style.paddingLeft) * zoom,
+          right: right - Number.parseFloat(style.paddingRight) * zoom,
+        };
       };
-      const brand = left(".topbar .brand");
-      return [".room-lobby", ".lobby-connection", ".lobby-footer"].map(
-        (selector) => Math.abs(left(selector) - brand),
-      );
+      const footer = edges(".lobby-footer");
+      const brand = edges(".topbar .brand");
+      return [
+        edges(".room-lobby").left - brand.left,
+        footer.left - brand.left,
+        // The connection stands under the board, over the end of the footer.
+        edges(".lobby-connection").right - footer.right,
+      ].map(Math.abs);
     });
     for (const offset of alignment) expect(offset).toBeLessThan(2);
     await page.screenshot({
