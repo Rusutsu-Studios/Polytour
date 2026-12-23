@@ -23,8 +23,7 @@
   list-style: none;
 }
 .luck-card-button {
-  --moves: 10px;
-  --sways: -8px;
+  --moves: 8px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -39,11 +38,8 @@
   cursor: pointer;
   transition: transform var(--fast) var(--ease-out);
 }
-.luck-card-list li:nth-child(odd) .luck-card-button:hover {
-  transform: translateY(-5px) rotate(-2deg);
-}
-.luck-card-list li:nth-child(even) .luck-card-button:hover {
-  transform: translateY(-5px) rotate(2deg);
+.luck-card-button:hover {
+  transform: translateY(-5px);
 }
 .luck-card-button:active {
   transform: translateY(2px);

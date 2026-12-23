@@ -3,9 +3,9 @@
 .take-seat {
   position: fixed;
   z-index: 7;
-  top: 50%;
-  left: 50%;
-  translate: -50% -50%;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
   width: min(780px, calc(100 * var(--uvw) - 40px));
   max-height: calc(100 * var(--uvh) - 40px);
   padding: 20px 24px 32px;
@@ -45,20 +45,23 @@
 }
 /* The same card as in the lobby, lying down: the place's colour, and the
    figurine on its lit part. */
-.take-seat-choice {
+.take-seat li {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
+}
+.take-seat-choice {
+  --card-radius: 22px;
+  display: grid;
+  grid-template-columns: 95px minmax(0, 1fr);
   align-items: center;
   width: 100%;
   min-height: 108px;
   padding: 0;
   border: var(--outline);
-  border-radius: 22px;
+  border-radius: var(--card-radius);
   background: var(--surface);
   box-shadow: inset 0 -6px 0 var(--surface-deep);
   color: var(--nuit);
   text-align: left;
-  overflow: hidden;
   transition:
     transform var(--fast) var(--ease-out),
     background-color var(--fast) var(--ease-out);
@@ -75,14 +78,23 @@
   width: auto;
   height: auto;
   padding: 10px 6px 0;
-  border: 0;
-  border-radius: 0;
+  border-width: 0 var(--line-w) 0 0;
+  border-radius: calc(var(--card-radius) - var(--line-w)) 0 0
+    calc(var(--card-radius) - var(--line-w));
   background: radial-gradient(
     ellipse 90% 66% at 50% 56%,
     color-mix(in srgb, var(--player-color) 20%, #ffffff) 30%,
     color-mix(in srgb, var(--player-color) 55%, #ffffff) 78%,
     var(--player-color)
   );
+}
+/* The lip of the card runs under the figurine too, in its own colour. */
+.take-seat-choice .player-avatar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 -6px 0 var(--player-shade);
 }
 .take-seat-facts .take-seat-status {
   color: var(--nuit-soft);

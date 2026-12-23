@@ -36,8 +36,7 @@
       color-mix(in srgb, var(--player-color) 84%, #ffffff) 15.2deg 29.8deg,
       var(--player-color) 30deg
     );
-  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0
-    color-mix(in srgb, var(--player-color) 62%, var(--nuit));
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--player-shade);
   animation: seat-in var(--slow) var(--ease-spring) both;
 }
 @keyframes seat-in {
@@ -141,11 +140,11 @@ span.seat-status[data-here]::before {
   transform: rotate(-5deg);
   --icon-tone: #ffffff;
 }
-/* What the leader can do hangs on the card's upper edge. */
+/* What the leader can do stands in the card's upper corners. */
 .seat-remove {
   position: absolute;
-  top: -13px;
-  right: -9px;
+  top: var(--air);
+  right: var(--air);
   width: 38px;
   height: 38px;
 }
@@ -154,8 +153,8 @@ span.seat-status[data-here]::before {
 }
 .seat-promote {
   position: absolute;
-  top: -13px;
-  left: -9px;
+  top: var(--air);
+  left: var(--air);
   width: 38px;
   height: 38px;
 }
@@ -231,7 +230,7 @@ span.seat-status[data-here]::before {
 /* Eight places: two rows of smaller cards. */
 .lobby-seats[data-crowded="true"] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px 14px;
+  gap: 13px 14px;
 }
 .lobby-seats[data-crowded="true"] .lobby-seat {
   --card-height: clamp(166px, 22.5 * var(--uvh), 276px);
@@ -240,12 +239,14 @@ span.seat-status[data-here]::before {
 .lobby-seats[data-crowded="true"] .lobby-seat.filled {
   padding-bottom: 12px;
 }
+/* On a small card the face stays clear of the ribbon. */
 .lobby-seats[data-crowded="true"] .player-avatar {
-  margin-bottom: -9px;
-  padding-top: 6px;
+  margin-bottom: -4px;
+  padding-top: 5px;
 }
 .lobby-seats[data-crowded="true"] .seat-name {
-  padding: 4px 10px 6px;
+  margin-top: -5px;
+  padding: 3px 10px 5px;
   font-size: 18px;
 }
 .lobby-seats[data-crowded="true"] .seat-name > span {
