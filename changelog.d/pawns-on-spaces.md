@@ -15,7 +15,5 @@
 
 ### Fixed
 
-- The championship cup and its multiplier are no longer hidden behind the buttons
-  at the top of the screen, whichever way the board is turned.
 - The names of the corners no longer cover the rents beside them when the board is
   turned.
