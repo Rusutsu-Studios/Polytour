@@ -169,6 +169,27 @@ figure with shared corners, made once per pawn. The inner road and its 1024 x 10
 texture are gone. These are counts, not measured frame times: no comparison was
 timed for this change.
 
+## Drawn look - 23 December 2026
+
+Toys are shaded in three flat steps (`meshToonMaterial`), under one ambient light and
+one sun instead of three lights. An ink line around the pawn in turn, the buildings on
+the lots and the corner models adds one draw per kind of model, one for all the city
+Hotels and none for shadows. Same boards at 1440 x 900, DPR 1, compared with `e6ea9c2`,
+shadow pass included:
+
+| | Before | After |
+| --- | ---: | ---: |
+| High, four players, every building level | 170 calls, 94,230 triangles | 180 calls, 105,878 triangles |
+| High, eight players, a Hotel in every city | 159 calls, 126,314 triangles | 167 calls, 144,103 triangles |
+| Low, four players, every building level | 120 calls, 58,758 triangles | 130 calls, 70,406 triangles |
+| Potato PC, four players, every building level | 69 calls, 23,702 triangles | 69 calls, 23,702 triangles |
+
+Potato PC leaves the lines out. On High, three runs of each version in turn, each on a
+fresh page with 40 frames read back, gave a median SwiftShader frame of 83.6-97.1 ms
+before and 79.9-90.0 ms after with four players, and 80.7-97.4 ms before and
+83.9-92.7 ms after with eight. One version varies by more than the two differ, so this
+shows no large cost and ranks neither. No physical GPU was measured.
+
 ## Further work worth considering
 
 Test High and Low on a physical older integrated-GPU PC with an ordinary roll
