@@ -40,7 +40,11 @@ import type {
   RoomConfig,
   RoomCredentials,
 } from "../shared/protocol/index.js";
-import { RoomCodeSchema, RoomConfigSchema } from "../shared/protocol/index.js";
+import {
+  nameToSend,
+  RoomCodeSchema,
+  RoomConfigSchema,
+} from "../shared/protocol/index.js";
 import { useGameAudio } from "./audio/useGameAudio.js";
 import { BOARD_ZOOM } from "./board-view.js";
 import { director, useDirector } from "./director/director.js";
@@ -102,7 +106,9 @@ import HeldCardHand from "./ui/HeldCardHand.js";
 import Icon from "./ui/Icon.js";
 import InvitationEntry from "./ui/InvitationEntry.js";
 import LuckCardHelp from "./ui/LuckCardHelp.js";
+import MatchClock from "./ui/MatchClock.js";
 import MatchNews from "./ui/MatchNews.js";
+import type { MatchClockState } from "./ui/match-clock.js";
 import PauseMenu, { type SettingsTab } from "./ui/PauseMenu.js";
 import {
   deviceSeats,
@@ -120,6 +126,7 @@ import StartOrderMoment from "./ui/StartOrderMoment.js";
 import StreamerToggle from "./ui/StreamerToggle.js";
 import { sellsTogether, toggleSale } from "./ui/sale-selection.js";
 import { cardPlace, seatedPawns, seatPawns } from "./ui/table.js";
+import VictoryArt from "./ui/VictoryArt.js";
 import "./App.css";
 
 const BoardScene = lazy(() => import("./scene/BoardScene.js"));
@@ -185,12 +192,12 @@ function victoryReason(kind: WinKind) {
       "Three monopolies: every city of three countries.",
     ),
     "line-monopoly": t(
-      "Une ligne entière du plateau à votre nom.",
-      "You own every property on one side of the board.",
+      "Une ligne entière du plateau.",
+      "Every property on one side of the board.",
     ),
     "resort-monopoly": t(
       "Toutes les destinations de vacances réunies.",
-      "You own all four beaches.",
+      "All four beaches.",
     ),
     "round-limit": t(
       "La plus grande fortune à la fin des manches.",
@@ -234,85 +241,86 @@ function MatchResults({
       ?.netWorth ?? 0;
   return (
     <>
+      {/* The champion wears the winner's colour; the podium, their pawn. */}
       <div
-        className="winner-portrait"
+        className="victory-scene"
         style={
           { "--player-color": PLAYER_COLORS[result.winner] } as CSSProperties
         }
       >
+        <VictoryArt seat={result.winner} />
         <PlayerAvatar seat={result.winner} pawn={pawns[result.winner]} />
-        <span className="winner-trophy" aria-hidden="true">
-          <Icon name="trophy" size={31} />
-        </span>
       </div>
-      <p className="victory-call">{t("Victoire !", "Victory!")}</p>
-      <h2 id="winner-heading">
-        {winner?.name}
-        <span>{t("remporte la partie", "wins the game")}</span>
-      </h2>
-      <p className="victory-reason">{victoryReason(result.kind)}</p>
-      <div className="winner-wealth">
-        <span>{t("Fortune finale", "Final net worth")}</span>
-        <strong>{money(winnerWealth)}</strong>
-      </div>
-      <div className="standings-label">
-        <span>{t("Classement final", "Final standings")}</span>
-        <span>{t("Argent + propriétés", "Cash + properties")}</span>
-      </div>
-      <ol className="standings">
-        {result.standings.map((standing, index) => (
-          <li
-            key={standing.seat}
-            data-winner={standing.seat === result.winner}
-            style={
-              {
-                "--player-color": PLAYER_COLORS[standing.seat],
-              } as CSSProperties
-            }
-          >
-            <span className="standing-rank">{index + 1}</span>
-            <span className="standing-color" aria-hidden="true" />
-            <b>
-              {players.find((player) => player.seat === standing.seat)?.name}
-            </b>
-            <strong>{money(standing.netWorth)}</strong>
-          </li>
-        ))}
-      </ol>
-      {leader ? (
-        <ReturnToLobby
-          finished
-          disabled={disabled || leaving}
-          onConfirm={onLobby}
-        />
-      ) : (
-        <p className="results-leader-note">
-          {t(
-            `${leaderName ?? "Le chef de salle"} peut ramener tout le monde au salon pour une autre partie.`,
-            `${leaderName ?? "The room leader"} can bring everyone back to the lobby for another game.`,
-          )}
-        </p>
-      )}
-      <ActionButton
-        type="button"
-        className="button secondary"
-        onClick={onLeave}
-        disabled={leaving}
-        disabledReason={t(
-          "Vous quittez la salle. Veuillez patienter.",
-          "You are leaving the room. Please wait.",
+      <div className="match-end-copy">
+        <p className="victory-call">{t("Victoire !", "Victory!")}</p>
+        <h2 id="winner-heading">
+          {winner?.name}
+          <span>{t("remporte la partie", "wins the game")}</span>
+        </h2>
+        <p className="victory-reason">{victoryReason(result.kind)}</p>
+        <div className="winner-wealth">
+          <span>{t("Fortune finale", "Final net worth")}</span>
+          <strong>{money(winnerWealth)}</strong>
+        </div>
+        <div className="standings-label">
+          <span>{t("Classement final", "Final standings")}</span>
+          <span>{t("Argent + propriétés", "Cash + properties")}</span>
+        </div>
+        <ol className="standings">
+          {result.standings.map((standing, index) => (
+            <li
+              key={standing.seat}
+              data-winner={standing.seat === result.winner}
+              style={
+                {
+                  "--player-color": PLAYER_COLORS[standing.seat],
+                } as CSSProperties
+              }
+            >
+              <span className="standing-rank">{index + 1}</span>
+              <span className="standing-color" aria-hidden="true" />
+              <b>
+                {players.find((player) => player.seat === standing.seat)?.name}
+              </b>
+              <strong>{money(standing.netWorth)}</strong>
+            </li>
+          ))}
+        </ol>
+        {leader ? (
+          <ReturnToLobby
+            finished
+            disabled={disabled || leaving}
+            onConfirm={onLobby}
+          />
+        ) : (
+          <p className="results-leader-note">
+            {t(
+              `${leaderName ?? "Le chef de salle"} peut ramener tout le monde au salon pour une autre partie.`,
+              `${leaderName ?? "The room leader"} can bring everyone back to the lobby for another game.`,
+            )}
+          </p>
         )}
-      >
-        {t("Quitter la salle", "Leave the room")}
-      </ActionButton>
-      <button
-        type="button"
-        className="text-button"
-        onClick={(event) => onJournal(event.currentTarget)}
-      >
-        {t("Voir le journal de la partie", "View game log")}
-        <Icon name="journal" size={16} />
-      </button>
+        <ActionButton
+          type="button"
+          className="button secondary"
+          onClick={onLeave}
+          disabled={leaving}
+          disabledReason={t(
+            "Vous quittez la salle. Veuillez patienter.",
+            "You are leaving the room. Please wait.",
+          )}
+        >
+          {t("Quitter la salle", "Leave the room")}
+        </ActionButton>
+        <button
+          type="button"
+          className="text-button"
+          onClick={(event) => onJournal(event.currentTarget)}
+        >
+          {t("Voir le journal de la partie", "View game log")}
+          <Icon name="journal" size={16} />
+        </button>
+      </div>
     </>
   );
 }
@@ -989,39 +997,6 @@ function Help({
   );
 }
 
-function MatchClock({
-  deadline,
-  finished,
-  pausedAt,
-}: {
-  deadline: number | null;
-  finished: boolean;
-  pausedAt: number | null;
-}) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (finished || deadline === null || pausedAt !== null) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [deadline, finished, pausedAt]);
-  if (deadline === null) return null;
-  const seconds = finished
-    ? 0
-    : Math.max(0, Math.ceil((deadline - (pausedAt ?? now)) / 1000));
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const text = `${hours ? `${hours}:` : ""}${hours ? String(minutes).padStart(2, "0") : minutes}:${String(seconds % 60).padStart(2, "0")}`;
-  return (
-    <time
-      className="match-clock"
-      dateTime={`PT${seconds}S`}
-      title={t("Temps de partie restant", "Time remaining")}
-    >
-      {text}
-    </time>
-  );
-}
-
 // The deciding player's remaining time, as a bar under their name. The engine's
 // deadline also holds the animations that open the decision, so the bar waits
 // at full until the player's own window starts, then drains in real time.
@@ -1207,6 +1182,15 @@ function MatchView({
     authoritative.pause?.kind === "paused"
       ? authoritative.pause.startedAt
       : null;
+  const matchFinished = authoritative.status === "finished";
+  const clock = useMemo<MatchClockState>(
+    () => ({
+      deadline: authoritative.matchDeadline,
+      finished: matchFinished,
+      pausedAt,
+    }),
+    [authoritative.matchDeadline, matchFinished, pausedAt],
+  );
   const pauseBlocked =
     room.pending ||
     room.leaving ||
@@ -1664,6 +1648,7 @@ function MatchView({
               saleSeat={salePending ? salePending.seat : undefined}
               saleSelected={saleSelected}
               saleBlocked={saleBlocked}
+              clock={boardZoomAvailable ? clock : undefined}
             />
           </Suspense>
         </SceneBoundary>
@@ -1683,21 +1668,8 @@ function MatchView({
                 )}
               </span>
             )}
-          {game.config.timeLimitMinutes === null && (
-            <span
-              className="match-clock"
-              role="img"
-              aria-label={t("Durée illimitée", "Unlimited duration")}
-              title={t("Durée illimitée", "Unlimited duration")}
-            >
-              ∞
-            </span>
-          )}
-          <MatchClock
-            deadline={authoritative.matchDeadline}
-            finished={authoritative.status === "finished"}
-            pausedAt={pausedAt}
-          />
+          {/* The clock tower on the board shows it once the 3D board is up. */}
+          {!boardZoomAvailable && <MatchClock clock={clock} />}
           {pausedAt !== null && (
             <button
               type="button"
@@ -2452,7 +2424,7 @@ function App() {
   // Play opens an empty lobby; a code joins a friend's room instead.
   async function enter(join = false, target = invitationCode ?? joinCode) {
     if (entering.current) return;
-    const cleanName = name.trim();
+    const cleanName = nameToSend(name);
     const code = target.trim().toUpperCase();
     if (!cleanName) {
       setFormError(
@@ -2528,7 +2500,7 @@ function App() {
   async function rejoin() {
     if (!credentials) return;
     const code = credentials.roomCode;
-    if (name.trim()) return enter(true, code);
+    if (nameToSend(name)) return enter(true, code);
     if (await leave()) setInvitationCode(code);
   }
   async function copyRoom() {
@@ -2830,6 +2802,7 @@ function App() {
               onBotDifficulty={room.botDifficulty}
               onAddLocal={room.addLocal}
               onRemoveLocal={room.removeLocal}
+              onRemovePlayer={room.removePlayer}
               onTransferHost={room.transferHost}
               onPawn={room.choosePawn}
             />

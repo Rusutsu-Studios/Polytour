@@ -41,6 +41,9 @@
   shows a large picture and the few figures that matter instead of a paragraph. The
   Championship shows how high its multiplier has climbed, and Taxes what you would pay
   right now.
+- All twenty-five Chance cards and the tax payment have a new painted picture.
+- The end of a match shows the champion on a podium, in the winner's colour and with
+  their pawn, beside the final standings.
 - In new rooms, a Power Cut lasts one lap instead of three.
 - A country owned by one player is now called a monopoly everywhere, and every city's
   card says that it doubles the rent.

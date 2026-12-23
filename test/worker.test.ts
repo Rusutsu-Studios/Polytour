@@ -96,11 +96,11 @@ async function create(
   if (credentials.seat === null) throw new Error("Creator seat expected");
   return { ...credentials, seat: credentials.seat };
 }
-async function lobbyOf(code: string): Promise<LobbyState> {
-  const response = await exports.default.fetch(
-    new Request(`${origin}/api/rooms/${code}`),
+/** The room's own view: over HTTP it only tells its phase and its lock. */
+function lobbyOf(code: string): Promise<LobbyState> {
+  return runInDurableObject(env.GAME_ROOM.getByName(code), (instance) =>
+    (instance as unknown as { lobby(): LobbyState }).lobby(),
   );
-  return (await response.json<{ lobby: LobbyState }>()).lobby;
 }
 /** The empty end of an eight-place lobby, as [name, control or controller]. */
 const openPlaces = (count: number) =>
@@ -163,13 +163,6 @@ async function joinSeated(
   const credentials = await join(code, name);
   if (credentials.seat === null) throw new Error("Seated player expected");
   return { ...credentials, seat: credentials.seat };
-}
-async function readLobby(code: string): Promise<LobbyState> {
-  const response = await exports.default.fetch(
-    new Request(`${origin}/api/rooms/${code}`),
-  );
-  expect(response.status).toBe(200);
-  return (await response.json<{ lobby: LobbyState }>()).lobby;
 }
 function waitForClose(inbox: Inbox): Promise<{ code: number; reason: string }> {
   return new Promise((resolve) =>
@@ -620,8 +613,8 @@ describe("Authoritative private rooms", () => {
         headers: { Origin: origin, Upgrade: "websocket" },
       }),
     );
-    expect(upgrade.status).toBe(404);
-    expect(await upgrade.json()).toEqual({ error: "room-not-found" });
+    expect(upgrade.status).toBe(401);
+    expect(await upgrade.json()).toEqual({ error: "unauthorized" });
     await runInDurableObject(stub, async (instance, durableState) => {
       const room = instance as unknown as { alarm(): Promise<void> };
       await room.alarm();
@@ -674,14 +667,9 @@ describe("Authoritative private rooms", () => {
       if (presence.seat === guest.seat && presence.status === "away") break;
     }
     expect(await readTimers()).toEqual(before);
-    const response = await exports.default.fetch(
-      new Request(`${origin}/api/rooms/${host.roomCode}`),
-    );
-    const body = await response.json<{
-      lobby: { seats: { online: boolean }[] };
-    }>();
-    expect(body.lobby.seats[host.seat].online).toBe(true);
-    expect(body.lobby.seats[guest.seat].online).toBe(false);
+    const { seats } = await lobbyOf(host.roomCode);
+    expect(seats[host.seat].online).toBe(true);
+    expect(seats[guest.seat].online).toBe(false);
   });
 
   it("explicitly leaves the lobby and persists host authority on an online remaining human", async () => {
@@ -698,7 +686,7 @@ describe("Authoritative private rooms", () => {
     expect(await response.json()).toEqual({ ok: true });
     expect(await closed).toEqual({ code: 1008, reason: "Left room" });
     // The others keep their places; the leader's stays open.
-    const left = await readLobby(host.roomCode);
+    const left = await lobbyOf(host.roomCode);
     expect(left.hostSeat).toBe(2);
     expect(left.seats.map((seat) => [seat.name, seat.control])).toEqual([
       ...openPlaces(1),
@@ -741,9 +729,7 @@ describe("Authoritative private rooms", () => {
       },
     });
     expect((await resumed.next("ack")).id).toBe("new-host-settings");
-    expect((await readLobby(host.roomCode)).config.startingCash).toBe(
-      3_000_000,
-    );
+    expect((await lobbyOf(host.roomCode)).config.startingCash).toBe(3_000_000);
     for (const type of ["add-bot", "remove-bot"] as const) {
       resumed.send({ type: "lobby", id: type, op: { type, seat: 0 } });
       expect((await resumed.next("ack")).id).toBe(type);
@@ -778,7 +764,7 @@ describe("Authoritative private rooms", () => {
     const lastGuestInbox = await connect(lastGuest);
     await lastGuestInbox.next("welcome");
     await closeInbox(hostInbox);
-    const disconnected = await readLobby(host.roomCode);
+    const disconnected = await lobbyOf(host.roomCode);
     expect(disconnected.hostSeat).toBe(host.seat);
     expect(disconnected.seats[host.seat]).toMatchObject({
       control: "human",
@@ -790,7 +776,7 @@ describe("Authoritative private rooms", () => {
     const closed = waitForClose(guestInbox);
     expect((await leave(guest)).status).toBe(200);
     await closed;
-    const departed = await readLobby(host.roomCode);
+    const departed = await lobbyOf(host.roomCode);
     expect(departed.hostSeat).toBe(host.seat);
     expect(departed.seats[guest.seat].control).toBeNull();
     expect(departed.seats[lastGuest.seat]).toMatchObject({
@@ -861,7 +847,7 @@ describe("Authoritative private rooms", () => {
       return messages.filter((message) => message.type === "presence").length;
     });
     expect(stalePresence).toBe(0);
-    const reused = await readLobby(host.roomCode);
+    const reused = await lobbyOf(host.roomCode);
     expect(reused.hostSeat).toBe(guest.seat);
     expect(reused.seats[replacement.seat]).toMatchObject({
       name: "Replacement",
@@ -903,7 +889,7 @@ describe("Authoritative private rooms", () => {
     const closed = waitForClose(hostInbox);
     expect((await leave(host)).status).toBe(200);
     await closed;
-    expect((await readLobby(host.roomCode)).hostSeat).toBe(guest.seat);
+    expect((await lobbyOf(host.roomCode)).hostSeat).toBe(guest.seat);
   });
 
   it("makes the next human host after everyone leaves even when bots occupy earlier seats", async () => {
@@ -927,7 +913,7 @@ describe("Authoritative private rooms", () => {
     const closed = waitForClose(guestInbox);
     expect((await leave(guest)).status).toBe(200);
     await closed;
-    expect((await readLobby(host.roomCode)).locked).toBe(false);
+    expect((await lobbyOf(host.roomCode)).locked).toBe(false);
     const stub = env.GAME_ROOM.getByName(host.roomCode);
     await evictDurableObject(stub);
     const replacement = await join(host.roomCode, "Replacement");
@@ -989,8 +975,8 @@ describe("Authoritative private rooms", () => {
       expect(await readStored()).toEqual(before);
     }
     const missing = await leave({ ...host, roomCode: "ZZYYYY" });
-    expect(missing.status).toBe(404);
-    expect(await missing.json()).toEqual({ error: "room-not-found" });
+    expect(missing.status).toBe(401);
+    expect(await missing.json()).toEqual({ error: "unauthorized" });
   });
 
   it.each(["active", "finished"] as const)(
@@ -1068,7 +1054,7 @@ describe("Authoritative private rooms", () => {
         }
       }
       expect(await readStored()).toEqual(before);
-      const lobby = await readLobby(host.roomCode);
+      const lobby = await lobbyOf(host.roomCode);
       expect(lobby.hostSeat).toBe(host.seat);
       expect(lobby.seats[host.seat]).toMatchObject({
         control: "human",
@@ -2065,7 +2051,7 @@ describe("Authoritative private rooms", () => {
         headers: { Upgrade: "websocket", Origin: origin },
       }),
     );
-    expect(missing.status).toBe(404);
+    expect(missing.status).toBe(401);
     const host = await create();
     const badOrigin = await exports.default.fetch(
       new Request(`${origin}/ws/room/${host.roomCode}`, {
@@ -3126,7 +3112,7 @@ describe("Authoritative private rooms", () => {
         id: "invalid",
         reason: "malformed",
       });
-      const lobby = await readLobby(host.roomCode);
+      const lobby = await lobbyOf(host.roomCode);
       expect(lobby.config).toEqual(welcome.lobby.config);
       expect(lobby.festivalDistribution).toBe("spread");
     },

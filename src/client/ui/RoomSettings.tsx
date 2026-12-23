@@ -1,7 +1,10 @@
 import type { CSSProperties } from "react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { BotDifficulty } from "../../shared/engine/index.js";
-import type { RoomConfig } from "../../shared/protocol/index.js";
+import {
+  LONGEST_MATCH_MINUTES,
+  type RoomConfig,
+} from "../../shared/protocol/index.js";
 import { useLocale } from "../i18n.js";
 import { money } from "./board-display.js";
 import { botDifficultyName } from "./bot-display.js";
@@ -316,6 +319,7 @@ function TimeSetting({
   choices,
   min,
   max,
+  longest = max,
   suffix,
   unlimitedLabel,
   disabled,
@@ -326,6 +330,8 @@ function TimeSetting({
   choices: readonly (number | null)[];
   min: number;
   max: number;
+  /** The highest value the box takes, when the slider stops before it. */
+  longest?: number;
   suffix: string;
   unlimitedLabel?: string;
   disabled: boolean;
@@ -340,6 +346,8 @@ function TimeSetting({
     if (!editing.current) setDraft(String(value ?? ""));
   }, [value, disabled]);
   const finiteMax = unlimitedLabel ? Math.max(max, value ?? max) : max;
+  // A room saved with a longer match keeps it until somebody changes it.
+  const boxMax = Math.max(longest, finiteMax);
   const sliderMax = finiteMax + (unlimitedLabel ? 1 : 0);
   const sliderValue = value ?? sliderMax;
   const commit = () => {
@@ -348,7 +356,7 @@ function TimeSetting({
     const entered = Math.round(Number(draft));
     const next =
       draft.trim() !== "" && Number.isSafeInteger(entered)
-        ? Math.max(min, unlimitedLabel ? entered : Math.min(max, entered))
+        ? Math.max(min, Math.min(boxMax, entered))
         : value;
     setDraft(String(next ?? ""));
     if (next !== value) onChange(next);
@@ -390,7 +398,7 @@ function TimeSetting({
           <input
             type="number"
             min={min}
-            max={unlimitedLabel ? undefined : max}
+            max={boxMax}
             step={1}
             value={draft}
             placeholder={value === null ? "∞" : undefined}
@@ -415,7 +423,7 @@ function TimeSetting({
                 text !== "" &&
                 Number.isSafeInteger(entered) &&
                 entered >= min &&
-                (unlimitedLabel || entered <= max)
+                entered <= boxMax
               )
                 onChange(entered);
             }}
@@ -511,6 +519,7 @@ export function RoomSettings({
           choices={[20, 60, 120, null]}
           min={15}
           max={120}
+          longest={LONGEST_MATCH_MINUTES}
           suffix="min"
           unlimitedLabel={t("Durée illimitée", "Unlimited duration")}
           disabled={disabled}

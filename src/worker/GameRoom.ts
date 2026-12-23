@@ -39,10 +39,12 @@ import type {
 } from "../shared/protocol/index.js";
 import {
   ClientMessageSchema,
+  LONGEST_MATCH_MINUTES,
   MISSED_DECISIONS_LIMIT,
   NOT_ADMITTED_CODE,
   OPENED_ELSEWHERE_CODE,
   PROTOCOL_VERSION,
+  REMOVED_REASON,
   RoomConfigSchema,
   SEAT_GIVEN_CODE,
 } from "../shared/protocol/index.js";
@@ -55,6 +57,11 @@ import {
 import type { WorkerDiagnostics } from "../shared/protocol/worker-diagnostics.js";
 import type { DiceCommitment, DiceProof } from "../shared/randomness/types.js";
 import { createEngineContext } from "./chance-randomness.js";
+import {
+  type Allowances,
+  allowChange,
+  allowSoloPause,
+} from "./change-allowance.js";
 import { prepareDice, resolveDice } from "./randomness.js";
 import {
   CURRENT_STATE_VERSION,
@@ -128,6 +135,14 @@ const MAX_WAITING = 8;
 const LOBBY_LIFETIME = 7_200_000;
 /** How long a device may stay disconnected before the room plays without it. */
 const RECONNECT_GRACE = 60_000;
+/** Someone who waits for a place has this long to open their connection. */
+const ARRIVAL_GRACE = 10_000;
+/** A match without an end in sight is kept this long once everyone has left. */
+const ABANDONED_LIFETIME = 7 * 86_400_000;
+/** How often one connection, or one person, may have past events sent again. */
+const REPLAY_INTERVAL = 5_000;
+/** The last dice proof is looked for in this many events, not in all of them. */
+const PROOF_LOOKBACK = 200;
 /**
  * 2-3 are original production rooms; 5 combines the board and reference rules;
  * 6 lets World Tour reach the traveller's own properties as well as free ones;
@@ -202,6 +217,18 @@ function newMemberId(): string {
     byte.toString(16).padStart(2, "0"),
   ).join("");
 }
+/**
+ * New settings stop at one day. A room saved with a longer match keeps it while
+ * its leader changes something else.
+ */
+function withinADay(config: RoomConfig, saved?: RoomConfig): RoomConfig {
+  const minutes = config.timeLimitMinutes;
+  return minutes === null ||
+    minutes <= LONGEST_MATCH_MINUTES ||
+    minutes === saved?.timeLimitMinutes
+    ? config
+    : { ...config, timeLimitMinutes: LONGEST_MATCH_MINUTES };
+}
 async function hashToken(token: string): Promise<string> {
   const digest = await crypto.subtle.digest(
     "SHA-256",
@@ -215,6 +242,8 @@ async function hashToken(token: string): Promise<string> {
 export class GameRoom extends DurableObject<Env> {
   private deletingRoom = false;
   private schemaReady = false;
+  /** When each person last had events sent again. Only worth a few seconds. */
+  private readonly replayedAt = new Map<string, number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -318,8 +347,9 @@ export class GameRoom extends DurableObject<Env> {
     return row ? (JSON.parse(row.v) as T) : null;
   }
   private writeMeta(key: string, value: unknown): void {
+    // A REPLACE would delete and reinsert the row, and count as both.
     this.ctx.storage.sql.exec(
-      "INSERT OR REPLACE INTO meta(k,v) VALUES(?,?)",
+      "INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
       key,
       JSON.stringify(value),
     );
@@ -479,7 +509,11 @@ export class GameRoom extends DurableObject<Env> {
   /** A member's row and any request for a place go together. */
   private forgetMember(id: string): void {
     this.ctx.storage.sql.exec("DELETE FROM members WHERE id=?", id);
-    this.ctx.storage.sql.exec("DELETE FROM meta WHERE k=?", `claim:${id}`);
+    this.ctx.storage.sql.exec(
+      "DELETE FROM meta WHERE k IN (?,?)",
+      `claim:${id}`,
+      `arriving:${id}`,
+    );
   }
   /** The place a waiting person asks for, while it can still change hands. */
   private claimOf(id: string, saved: { state: GameState } | null): Seat | null {
@@ -740,7 +774,7 @@ export class GameRoom extends DurableObject<Env> {
         this.initializeSchema();
         this.writeMeta("room", {
           roomCode,
-          config: RoomConfigSchema.parse(config),
+          config: withinADay(RoomConfigSchema.parse(config)),
           createdAt: Date.now(),
         } satisfies RoomMeta);
         this.writeMeta("stateVersion", CURRENT_STATE_VERSION);
@@ -803,17 +837,71 @@ export class GameRoom extends DurableObject<Env> {
       this.broadcast({ type: "lobby", lobby: this.lobby() });
       return { roomCode: room.roomCode, seat, token };
     }
-    if (this.members().length >= MAX_WAITING) return { error: "room-full" };
-    this.ctx.storage.sql.exec(
-      "INSERT INTO members(id,name,token_hash,approved,joined_at) VALUES(?,?,?,?,?)",
-      newMemberId(),
-      name,
-      tokenHash,
-      locked ? 0 : 1,
-      Date.now(),
-    );
+    const members = this.members();
+    const now = Date.now();
+    // Someone who asked for a place and never opened the room gives way.
+    const missing =
+      members.length < MAX_WAITING
+        ? undefined
+        : members.find(
+            (member) =>
+              member.joined_at <= now - ARRIVAL_GRACE &&
+              this.readMeta<boolean>(`arriving:${member.id}`) === true,
+          );
+    if (members.length >= MAX_WAITING && !missing)
+      return { error: "room-full" };
+    const id = newMemberId();
+    this.ctx.storage.transactionSync(() => {
+      if (missing) this.forgetMember(missing.id);
+      this.ctx.storage.sql.exec(
+        "INSERT INTO members(id,name,token_hash,approved,joined_at) VALUES(?,?,?,?,?)",
+        id,
+        name,
+        tokenHash,
+        locked ? 0 : 1,
+        now,
+      );
+      // Until their first connection. Members saved without it had one.
+      this.writeMeta(`arriving:${id}`, true);
+    });
     this.broadcast({ type: "lobby", lobby: this.lobby() });
     return { roomCode: room.roomCode, seat: null, token };
+  }
+
+  /** Every socket, closing ones too, whose attachment fits. */
+  private connectionsOf(test: (attachment: Attachment) => boolean) {
+    // Promotion changes attachments but leaves connection-time tags unchanged.
+    return this.ctx.getWebSockets().filter((socket) => {
+      const attachment = socket.deserializeAttachment() as Attachment | null;
+      return attachment !== null && test(attachment);
+    });
+  }
+  private dismiss(
+    connections: readonly WebSocket[],
+    code: number,
+    reason: string,
+  ): void {
+    for (const socket of connections) {
+      const attachment = socket.deserializeAttachment() as Attachment;
+      // Late callbacks must not mark a new occupant of the seat as absent.
+      socket.serializeAttachment({ ...attachment, departing: true });
+      socket.close(code, reason);
+    }
+  }
+  /** Empties lobby places, with everything the room kept about them. */
+  private releaseSeats(seats: readonly Seat[]): void {
+    const sql = this.ctx.storage.sql;
+    for (const seat of seats) {
+      sql.exec("DELETE FROM seats WHERE seat=?", seat);
+      sql.exec("DELETE FROM local_seats WHERE seat=?", seat);
+      sql.exec("DELETE FROM commands WHERE seat=?", seat);
+      sql.exec("DELETE FROM timers WHERE kind=?", `grace:${seat}`);
+      sql.exec(
+        "DELETE FROM meta WHERE k IN (?,?)",
+        `takeover:${seat}`,
+        `missed:${seat}`,
+      );
+    }
   }
 
   /** An explicit departure releases lobby places; a dropped socket does not. */
@@ -831,16 +919,9 @@ export class GameRoom extends DurableObject<Env> {
       ? undefined
       : this.members().find((candidate) => candidate.token_hash === tokenHash);
     if (!entry && !member) return { error: "unauthorized" };
-    // Promotion changes attachments but leaves connection-time tags unchanged.
-    const connections = this.ctx.getWebSockets().filter((socket) => {
-      const attachment = socket.deserializeAttachment() as Attachment | null;
-      return (
-        attachment !== null &&
-        (entry
-          ? attachment.seat === entry.seat
-          : attachment.member === member?.id)
-      );
-    });
+    const connections = this.connectionsOf((attachment) =>
+      entry ? attachment.seat === entry.seat : attachment.member === member?.id,
+    );
     const saved = this.readState();
     const seats = entry ? this.controlledSeats(entry.seat) : [];
     if (member) {
@@ -857,23 +938,7 @@ export class GameRoom extends DurableObject<Env> {
           (candidate) => this.seatSockets(candidate.seat).length > 0,
         ) ?? humans[0];
       this.ctx.storage.transactionSync(() => {
-        for (const seat of seats) {
-          this.ctx.storage.sql.exec("DELETE FROM seats WHERE seat=?", seat);
-          this.ctx.storage.sql.exec(
-            "DELETE FROM local_seats WHERE seat=?",
-            seat,
-          );
-          this.ctx.storage.sql.exec("DELETE FROM commands WHERE seat=?", seat);
-          this.ctx.storage.sql.exec(
-            "DELETE FROM timers WHERE kind=?",
-            `grace:${seat}`,
-          );
-          this.ctx.storage.sql.exec(
-            "DELETE FROM meta WHERE k IN (?,?)",
-            `takeover:${seat}`,
-            `missed:${seat}`,
-          );
-        }
+        this.releaseSeats(seats);
         if (seats.includes(this.hostSeat()))
           this.writeMeta("host", nextHost?.seat ?? 0);
         // A locked room cannot wait for approval from a leader who has left.
@@ -885,12 +950,7 @@ export class GameRoom extends DurableObject<Env> {
         }
       });
     } else this.startGrace(saved.state, seats);
-    for (const socket of connections) {
-      const attachment = socket.deserializeAttachment() as Attachment;
-      // Late callbacks must not mark a new occupant of the seat as absent.
-      socket.serializeAttachment({ ...attachment, departing: true });
-      socket.close(1008, "Left room");
-    }
+    this.dismiss(connections, 1008, "Left room");
     if (!saved) this.seatWaitingMembers();
     this.broadcast({ type: "lobby", lobby: this.lobby() });
     if (entry && saved) {
@@ -1020,8 +1080,13 @@ export class GameRoom extends DurableObject<Env> {
     const url = new URL(request.url);
     if (url.pathname.endsWith("/health"))
       return Response.json({ kind: "game-room", status: "ok" });
+    const upgrade =
+      request.headers.get("Upgrade")?.toLowerCase() === "websocket";
     if (this.deletingRoom || !this.readMeta("room"))
-      return Response.json({ error: "room-not-found" }, { status: 404 });
+      // A connection gets the same answer for an unknown room and token.
+      return upgrade
+        ? Response.json({ error: "unauthorized" }, { status: 401 })
+        : Response.json({ error: "room-not-found" }, { status: 404 });
     try {
       this.readState();
     } catch {
@@ -1030,8 +1095,14 @@ export class GameRoom extends DurableObject<Env> {
         { status: 409 },
       );
     }
-    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
-      return Response.json({ lobby: this.lobby() });
+    if (!upgrade) {
+      // Who is inside is for the people in the room; they get it on connecting.
+      const { status, locked } = this.lobby();
+      return Response.json(
+        { status, locked },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
     if (request.headers.get("Origin") !== url.origin)
       return Response.json({ error: "origin-rejected" }, { status: 403 });
     const token = request.headers
@@ -1059,6 +1130,11 @@ export class GameRoom extends DurableObject<Env> {
       ? this.socketsWhere((attachment) => attachment.seat === entry.seat)
       : this.memberSockets(member?.id ?? "");
     this.makeRoom(existing);
+    if (member)
+      this.ctx.storage.sql.exec(
+        "DELETE FROM meta WHERE k=?",
+        `arriving:${member.id}`,
+      );
     const pair = new WebSocketPair();
     // Tags name the socket at connection time for inspection only. A waiting
     // member's socket can take a seat later, so the room reads attachments.
@@ -1198,7 +1274,6 @@ export class GameRoom extends DurableObject<Env> {
   private roomDiagnostics(attachment: Attachment): RoomDiagnostics {
     const peers = new Map<Seat, RoomDiagnostics["peers"][number]>();
     const ownPoint = attachment.workerDiagnostics?.cloudflare;
-    // Seated devices only: someone waiting for a place has no seat to show.
     if (attachment.seat !== null)
       peers.set(attachment.seat, {
         seat: attachment.seat,
@@ -1206,7 +1281,9 @@ export class GameRoom extends DurableObject<Env> {
         location: ownPoint?.location ?? null,
         region: ownPoint?.region ?? null,
       });
-    for (const socket of this.openSockets()) {
+    // Players see each other's entry points. Someone without a place has none
+    // to show, and sees only their own route.
+    for (const socket of attachment.seat === null ? [] : this.openSockets()) {
       const peer = socket.deserializeAttachment() as Attachment | null;
       if (!peer?.synced || peer.seat === null || peers.has(peer.seat)) continue;
       const point = peer.workerDiagnostics?.cloudflare;
@@ -1385,12 +1462,22 @@ export class GameRoom extends DurableObject<Env> {
       this.send(socket, { type: "ack", id: message.id });
       return;
     }
+    // Grace takeover is metadata only: disconnected humans still vote.
+    const pauseSeats = saved.state.players
+      .filter((player) => player.control === "human" && !player.bankrupt)
+      .map((player) => player.seat);
+    // A vote has its own cooldown. Someone alone needs none until they open and
+    // close the menu without end; resuming is never refused.
+    const solo =
+      message.action.type === "RequestPause" && pauseSeats.length === 1;
+    const allowances = solo
+      ? allowSoloPause(this.readMeta<Allowances>("allowances"), now)
+      : null;
+    if (solo && !allowances)
+      return this.reject(socket, message.id, "rate-limited");
     const result = applyAction(saved.state, seat, message.action, {
       ...createEngineContext(now),
-      // Grace takeover is metadata only: disconnected humans still vote.
-      pauseSeats: saved.state.players
-        .filter((player) => player.control === "human" && !player.bankrupt)
-        .map((player) => player.seat),
+      pauseSeats,
     });
     if (!result.ok)
       return this.reject(
@@ -1399,7 +1486,14 @@ export class GameRoom extends DurableObject<Env> {
         result.error.code,
         result.error.message,
       );
-    this.persist(result.state, result.events, { seat, id: message.id });
+    this.persist(
+      result.state,
+      result.events,
+      { seat, id: message.id },
+      undefined,
+      false,
+      allowances ? () => this.writeMeta("allowances", allowances) : undefined,
+    );
     // Everybody has just agreed to this break: it says nothing about who is there.
     if (
       result.state.pause?.kind === "paused" &&
@@ -1417,15 +1511,18 @@ export class GameRoom extends DurableObject<Env> {
     attachment: Attachment,
     lastSeq: number | null,
   ): void {
+    const arriving = !attachment.synced;
     // An admitted person coming back to an open lobby place takes it now.
     let current = attachment;
-    if (current.member && this.seatWaitingMembers())
-      current = socket.deserializeAttachment() as Attachment;
+    const seated = Boolean(current.member) && this.seatWaitingMembers();
+    if (seated) current = socket.deserializeAttachment() as Attachment;
     // The first person back in a match takes the lead from a leader who is gone.
-    this.passLeadership();
+    const led = this.passLeadership();
     this.welcome(socket, current, lastSeq);
-    this.broadcast({ type: "lobby", lobby: this.lobby() });
-    if (current.seat === null) return;
+    // Asking for the state again is no news for the others.
+    if (arriving || seated || led)
+      this.broadcast({ type: "lobby", lobby: this.lobby() });
+    if (current.seat === null || !(arriving || seated)) return;
     for (const seat of this.controlledSeats(current.seat))
       this.broadcast({ type: "presence", seat, status: "online" });
   }
@@ -1441,11 +1538,13 @@ export class GameRoom extends DurableObject<Env> {
       saved !== null &&
       lastSeq !== null &&
       lastSeq <= seq &&
-      seq - lastSeq <= 500;
+      seq - lastSeq <= 500 &&
+      (lastSeq === seq || this.mayReplay(attachment));
     const pending = this.readMeta<PendingDice>("pendingDice");
     const lastProof = this.ctx.storage.sql
       .exec<{ proof: string }>(
-        "SELECT proof FROM events WHERE proof IS NOT NULL ORDER BY seq DESC LIMIT 1",
+        "SELECT proof FROM events WHERE seq>? AND proof IS NOT NULL ORDER BY seq DESC LIMIT 1",
+        seq - PROOF_LOOKBACK,
       )
       .toArray()[0];
     this.send(socket, {
@@ -1491,6 +1590,20 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
+  /**
+   * Sending events again reads each of them. One person gets that every few
+   * seconds, whatever the number of connections; a snapshot answers in between.
+   */
+  private mayReplay(attachment: Attachment): boolean {
+    const person = attachment.member ?? `${attachment.seat}`;
+    const now = Date.now();
+    for (const [other, at] of this.replayedAt)
+      if (now - at >= REPLAY_INTERVAL) this.replayedAt.delete(other);
+    if (this.replayedAt.has(person)) return false;
+    this.replayedAt.set(person, now);
+    return true;
+  }
+
   private commandUsed(seat: Seat, id: string): boolean {
     return (
       this.ctx.storage.sql
@@ -1526,12 +1639,19 @@ export class GameRoom extends DurableObject<Env> {
     const op = message.op;
     const saved = this.readState();
     const leader = seat === this.hostSeat();
+    const own = this.seats().find((entry) => entry.seat === seat);
+    const allowances = this.allowances(own?.token_hash, leader);
+    // Nothing below writes before `done`, so a refused operation costs nothing.
+    if (!allowances) return this.reject(socket, message.id, "rate-limited");
     const done = (writes: () => void) => {
       this.ctx.storage.transactionSync(() => {
         writes();
+        this.writeMeta("allowances", allowances);
         this.rememberCommand(seat, message.id);
       });
     };
+    // The room already is as asked: nothing to store or to tell the others.
+    const unchanged = () => this.send(socket, { type: "ack", id: message.id });
     // The new lobby goes out before the ack, so a screen that waited for its
     // answer already shows the result when its controls unlock.
     const finish = () => {
@@ -1592,6 +1712,8 @@ export class GameRoom extends DurableObject<Env> {
         )
       )
         return this.reject(socket, message.id, "pawn-taken");
+      if (seats.find((entry) => entry.seat === op.seat)?.pawn === op.pawn)
+        return unchanged();
       done(() => {
         this.ensureSeatColumns();
         this.ctx.storage.sql.exec(
@@ -1622,7 +1744,35 @@ export class GameRoom extends DurableObject<Env> {
         done(() => this.writeMeta("host", op.seat));
         return finish();
       }
+      case "remove-player": {
+        // Someone with their own device. Bots and local players have their own
+        // operations, and a match ends in the lobby before anybody goes.
+        if (saved)
+          return this.reject(socket, message.id, "game-already-started");
+        const target = this.seats().find(
+          (candidate) => candidate.seat === op.seat,
+        );
+        if (
+          op.seat === seat ||
+          target?.control !== "human" ||
+          target.token_hash === null
+        )
+          return this.reject(socket, message.id, "not-removable");
+        const connections = this.connectionsOf(
+          (candidate) => candidate.seat === op.seat,
+        );
+        done(() => {
+          this.releaseSeats(this.controlledSeats(op.seat));
+          // They still have the code: from now on the leader lets people in.
+          this.writeMeta("locked", true);
+        });
+        this.dismiss(connections, NOT_ADMITTED_CODE, REMOVED_REASON);
+        this.seatWaitingMembers();
+        return finish();
+      }
       case "lock":
+        if (op.locked === (this.readMeta<boolean>("locked") === true))
+          return unchanged();
         done(() => {
           this.writeMeta("locked", op.locked);
           // Opening the door admits everyone who was waiting at it.
@@ -1636,6 +1786,7 @@ export class GameRoom extends DurableObject<Env> {
         const member = this.members().find((entry) => entry.id === op.member);
         if (!member) return this.reject(socket, message.id, "member-not-found");
         if (op.type === "admit") {
+          if (member.approved === 1) return unchanged();
           done(() =>
             this.ctx.storage.sql.exec(
               "UPDATE members SET approved=1 WHERE id=?",
@@ -1654,6 +1805,7 @@ export class GameRoom extends DurableObject<Env> {
       case "decline-claim":
         if (!this.members().some((entry) => entry.id === op.member))
           return this.reject(socket, message.id, "member-not-found");
+        if (this.readMeta(`claim:${op.member}`) === null) return unchanged();
         done(() =>
           this.ctx.storage.sql.exec(
             "DELETE FROM meta WHERE k=?",
@@ -1663,10 +1815,10 @@ export class GameRoom extends DurableObject<Env> {
         return finish();
       case "replace-bot":
       case "replace-bot-local":
-        return this.replaceBot(socket, seat, message.id, op);
+        return this.replaceBot(socket, seat, message.id, op, allowances);
       case "return-to-lobby":
         if (!saved) return this.reject(socket, message.id, "game-not-started");
-        return this.returnToLobby(socket, seat, message.id);
+        return this.returnToLobby(socket, seat, message.id, allowances);
       case "start":
       case "settings":
       case "add-bot":
@@ -1680,15 +1832,21 @@ export class GameRoom extends DurableObject<Env> {
     }
     if (saved) return this.reject(socket, message.id, "game-already-started");
     if (op.type === "settings") {
-      const config = op.config;
+      const config = withinADay(op.config, room.config);
+      if (
+        Object.entries(config).every(
+          ([key, value]) => room.config[key as keyof RoomConfig] === value,
+        )
+      )
+        return unchanged();
       done(() => this.writeMeta("room", { ...room, config }));
       return finish();
     }
     if (op.type === "bot-difficulty") {
-      if (
-        this.seats().find((entry) => entry.seat === op.seat)?.control !== "bot"
-      )
+      const bot = this.seats().find((entry) => entry.seat === op.seat);
+      if (bot?.control !== "bot")
         return this.reject(socket, message.id, "not-a-bot");
+      if (bot.botDifficulty === op.difficulty) return unchanged();
       done(() => {
         this.ensureSeatColumns();
         this.ctx.storage.sql.exec(
@@ -1818,13 +1976,33 @@ export class GameRoom extends DurableObject<Env> {
       this.ctx.storage.sql.exec("DELETE FROM timers WHERE kind='cleanup'");
     });
     // The leader sent this, and may just have moved to a corner.
-    this.persist(result.state, result.events, {
-      seat: this.hostSeat(),
-      id: message.id,
-    });
+    this.persist(
+      result.state,
+      result.events,
+      { seat: this.hostSeat(), id: message.id },
+      undefined,
+      false,
+      () => this.writeMeta("allowances", allowances),
+    );
     this.send(socket, { type: "ack", id: message.id });
     this.broadcast({ type: "lobby", lobby: this.lobby() });
     await this.scheduleAlarm();
+  }
+
+  /**
+   * What is left for this device and the room after one more stored change, or
+   * null when it has to wait. A device keeps its count in any place it takes.
+   */
+  private allowances(
+    tokenHash: string | null | undefined,
+    leads: boolean,
+  ): Allowances | null {
+    return allowChange(
+      this.readMeta<Allowances>("allowances"),
+      (tokenHash ?? "").slice(0, 12),
+      leads,
+      Date.now(),
+    );
   }
 
   /**
@@ -1844,12 +2022,9 @@ export class GameRoom extends DurableObject<Env> {
       (entry) => entry.id === attachment.member,
     );
     if (!member) return this.reject(socket, id, "not-seated");
-    if (seat === null)
-      this.ctx.storage.sql.exec(
-        "DELETE FROM meta WHERE k=?",
-        `claim:${member.id}`,
-      );
-    else {
+    const allowances = this.allowances(member.token_hash, false);
+    if (!allowances) return this.reject(socket, id, "rate-limited");
+    if (seat !== null) {
       if (member.approved !== 1) return this.reject(socket, id, "not-admitted");
       const saved = this.readState();
       if (!saved) return this.reject(socket, id, "game-not-started");
@@ -1857,8 +2032,17 @@ export class GameRoom extends DurableObject<Env> {
         return this.reject(socket, id, "game-over");
       const refusal = this.seatRefusal(seat, saved);
       if (refusal) return this.reject(socket, id, refusal);
-      this.writeMeta(`claim:${member.id}`, seat);
     }
+    const claim = `claim:${member.id}`;
+    // Asking twice for the same place changes nothing for anyone.
+    if (this.readMeta<Seat>(claim) === seat)
+      return this.send(socket, { type: "ack", id });
+    this.ctx.storage.transactionSync(() => {
+      if (seat === null)
+        this.ctx.storage.sql.exec("DELETE FROM meta WHERE k=?", claim);
+      else this.writeMeta(claim, seat);
+      this.writeMeta("allowances", allowances);
+    });
     this.broadcast({ type: "lobby", lobby: this.lobby() });
     this.send(socket, { type: "ack", id });
   }
@@ -1874,6 +2058,7 @@ export class GameRoom extends DurableObject<Env> {
     seat: Seat,
     id: string,
     op: { member: string; seat: Seat } | { name: string; seat: Seat },
+    allowances: Allowances,
   ): Promise<void> {
     const saved = this.readState();
     if (!saved) return this.reject(socket, id, "game-not-started");
@@ -1923,6 +2108,7 @@ export class GameRoom extends DurableObject<Env> {
         : [];
     this.persist(state, events, { seat, id }, undefined, false, () => {
       this.ensureSeatColumns();
+      this.writeMeta("allowances", allowances);
       if (former?.token_hash)
         this.writeMeta(`replaced:${former.token_hash}`, name);
       this.ctx.storage.sql.exec(
@@ -1991,8 +2177,10 @@ export class GameRoom extends DurableObject<Env> {
     socket: WebSocket,
     seat: Seat,
     id: string,
+    allowances: Allowances,
   ): Promise<void> {
     this.ctx.storage.transactionSync(() => {
+      this.writeMeta("allowances", allowances);
       this.ctx.storage.sql.exec("DELETE FROM state");
       this.ctx.storage.sql.exec("DELETE FROM events");
       this.ctx.storage.sql.exec("DELETE FROM commands");
@@ -2210,6 +2398,20 @@ export class GameRoom extends DurableObject<Env> {
         "INSERT OR IGNORE INTO timers(kind,fire_at) VALUES('cleanup',?)",
         Date.now() + 600_000,
       );
+    // Its own end cleans up a timed match. Any other one waits a week for its
+    // players, then goes.
+    const now = Date.now();
+    if (
+      state?.status === "active" &&
+      this.seatedSockets().length === 0 &&
+      (state.matchDeadline === null ||
+        state.matchDeadline > now + ABANDONED_LIFETIME)
+    )
+      this.ctx.storage.sql.exec(
+        "INSERT OR IGNORE INTO timers(kind,fire_at) VALUES('abandoned',?)",
+        now + ABANDONED_LIFETIME,
+      );
+    else this.ctx.storage.sql.exec("DELETE FROM timers WHERE kind='abandoned'");
     // An abandoned game must not become an unattended bot simulation.
     // Keep its state, grace timers and real-time end intact; reconnect restores
     // the remaining timers without extending any engine deadline.
@@ -2296,7 +2498,7 @@ export class GameRoom extends DurableObject<Env> {
     this.refreshTimers();
     const due = this.ctx.storage.sql
       .exec<{ kind: string; fire_at: number }>(
-        "SELECT kind,fire_at FROM timers WHERE fire_at<=? ORDER BY CASE kind WHEN 'cleanup' THEN 0 WHEN 'match-end' THEN 1 ELSE 2 END,fire_at",
+        "SELECT kind,fire_at FROM timers WHERE fire_at<=? ORDER BY CASE kind WHEN 'cleanup' THEN 0 WHEN 'abandoned' THEN 0 WHEN 'match-end' THEN 1 ELSE 2 END,fire_at",
         Date.now(),
       )
       .toArray();
@@ -2317,7 +2519,7 @@ export class GameRoom extends DurableObject<Env> {
         continue;
       }
       this.ctx.storage.sql.exec("DELETE FROM timers WHERE kind=?", timer.kind);
-      if (timer.kind === "cleanup") {
+      if (timer.kind === "cleanup" || timer.kind === "abandoned") {
         this.deletingRoom = true;
         for (const socket of this.ctx.getWebSockets())
           socket.close(1000, "Room expired");

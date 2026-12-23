@@ -8,9 +8,11 @@ import {
 } from "@playwright/test";
 import {
   BOARD_HALF,
+  LAWN_TOP,
   LOT_TOP,
   tilePoint,
 } from "../src/client/scene/board-layout.js";
+import { CLOCK_TOWER } from "../src/client/scene/town-layout.js";
 import { DECISION_TIMING } from "../src/shared/board/index.js";
 import {
   createGame,
@@ -37,6 +39,7 @@ import {
   QUARTER_DRAG,
 } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { chooseLanguage } from "./language.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -1954,6 +1957,58 @@ for (const viewport of DESKTOP_SIZES) {
   });
 }
 
+test("the match timer stands on the clock tower, clear of the rest of the screen", async ({
+  page,
+}) => {
+  await enterMatch(page, { realClock: true });
+  const timer = page.getByRole("timer", {
+    name: "Temps de partie restant",
+    exact: true,
+  });
+  for (const viewport of DESKTOP_SIZES) {
+    await page.setViewportSize(viewport);
+    const foot = await boardScreenPoint(page, {
+      x: 0,
+      y: LAWN_TOP + CLOCK_TOWER.sign,
+      z: 0,
+    });
+    await expect(timer).toBeVisible();
+    await expect(page.locator(".match-clock")).toHaveCount(1);
+    await expect(page.locator(".match-topbar .match-clock")).toHaveCount(0);
+    const { sign, fontSize, others } = await timer.evaluate((element) => {
+      const box = (target: Element) => {
+        const { left, right, top, bottom } = target.getBoundingClientRect();
+        return { left, right, top, bottom };
+      };
+      return {
+        sign: box(element),
+        fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
+        others: [
+          ...document.querySelectorAll(
+            ".match-topbar, .game-tools, .roll-button, .player-card",
+          ),
+        ].map(box),
+      };
+    });
+    expect(fontSize).toBeGreaterThanOrEqual(18);
+    expect(Math.abs((sign.left + sign.right) / 2 - foot.x)).toBeLessThan(3);
+    expect(Math.abs(sign.bottom - foot.y)).toBeLessThan(3);
+    expect(others.length).toBeGreaterThanOrEqual(7);
+    for (const other of others)
+      expect(
+        sign.right <= other.left ||
+          other.right <= sign.left ||
+          sign.bottom <= other.top ||
+          other.bottom <= sign.top,
+      ).toBe(true);
+  }
+  await page.setViewportSize(DESKTOP_SIZES[0]);
+  await chooseLanguage(page, "en");
+  await expect(
+    page.getByRole("timer", { name: "Time remaining", exact: true }),
+  ).toBeVisible();
+});
+
 test("the accessible flat board keeps camera controls inert", async ({
   page,
 }) => {
@@ -1972,6 +2027,14 @@ test("the accessible flat board keeps camera controls inert", async ({
     );
   });
   await enterMatch(page, { flatBoard: true });
+  // Without the clock tower, the timer stays in the top bar.
+  await expect(
+    page.locator(".match-topbar").getByRole("timer", {
+      name: "Temps de partie restant",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator(".match-clock")).toHaveCount(1);
   await openSettings(page);
   await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   for (const name of [

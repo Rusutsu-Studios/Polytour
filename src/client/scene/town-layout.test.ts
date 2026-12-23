@@ -16,6 +16,7 @@ import {
   AVENUE_HALF_WIDTH,
   AVENUE_START,
   CAROUSEL,
+  CLOCK_TOWER,
   cornerDirection,
   FERRIS_WHEEL,
   FOUNTAINS,
@@ -46,7 +47,11 @@ const DICE: readonly Vec2[] = [
   [0.56, -0.56],
 ];
 const DIE_HALF = 0.4;
-const DIE_HEIGHT = 0.75;
+/** The dice themselves, without that margin. */
+const DIE_SIZE = 0.75;
+/** Room for the widest sign, 2:00:00, in board units on screen. */
+const SIGN_HALF = 0.7;
+const SIGN_HEIGHT = 0.5;
 
 type Box = {
   center: Vec2;
@@ -184,6 +189,60 @@ function silhouette(box: Box): Silhouette {
     ]),
     outline: hull(corners(box).map(([x, y, z]) => screenPoint(x, y, z))),
   };
+}
+
+/**
+ * The clock tower from its round parts. A square box around them would be 1.41
+ * times wider on screen, over the dice on both sides.
+ */
+function towerSilhouettes(): Silhouette[] {
+  const { shaft, head, roof, height } = CLOCK_TOWER;
+  const [, signFoot] = screenPoint(0, LAWN_TOP + CLOCK_TOWER.sign, 0);
+  const part = (name: string, rings: readonly [number, number][]) => ({
+    name: `clock tower ${name}`,
+    nearness: nearness([
+      0,
+      LAWN_TOP + (rings[0][1] + rings[rings.length - 1][1]) / 2,
+      0,
+    ]),
+    outline: hull(
+      rings.flatMap(([radius, y]) =>
+        Array.from({ length: 24 }, (_, step) => {
+          const angle = (step / 12) * Math.PI;
+          return screenPoint(
+            Math.cos(angle) * radius,
+            LAWN_TOP + y,
+            Math.sin(angle) * radius,
+          );
+        }),
+      ),
+    ),
+  });
+  return [
+    part("shaft", [
+      [shaft.radius, 0],
+      [shaft.radius, shaft.height],
+    ]),
+    part("head", [
+      [head.radius, shaft.height],
+      [head.radius, head.top],
+    ]),
+    part("roof", [
+      [roof.radius, head.top],
+      [0, height],
+    ]),
+    // Page text over the scene: it covers whatever is behind it.
+    {
+      name: "clock sign",
+      nearness: Number.POSITIVE_INFINITY,
+      outline: hull(
+        [-SIGN_HALF, SIGN_HALF].flatMap((x): Vec2[] => [
+          [x, signFoot],
+          [x, signFoot + SIGN_HEIGHT],
+        ]),
+      ),
+    },
+  ];
 }
 
 /**
@@ -331,14 +390,17 @@ describe.each(["country", "legacy"] as const)("%s town layout", (rule) => {
 
   it("fits the drawn town on the lawn, under the top of the dice", () => {
     expect(TOWN_HALF * TOWN_SCALE).toBeLessThan(LAWN_HALF);
-    expect(TOWN_MAX_HEIGHT * TOWN_SCALE).toBeLessThan(DIE_HEIGHT);
+    expect(TOWN_MAX_HEIGHT * TOWN_SCALE).toBeLessThan(DIE_SIZE);
   });
 
   it("never hides a pawn, a lot or the dice", () => {
     // About 200,000 box/point pairs: one expect per pair took over a second,
     // so collect every hidden pair and assert once.
     const hidden: string[] = [];
-    for (const box of boxes.map((box) => silhouette(drawn(box))))
+    for (const box of [
+      ...boxes.map((box) => silhouette(drawn(box))),
+      ...towerSilhouettes(),
+    ])
       for (const point of PROTECTED_POINTS)
         if (hides(box, point)) hidden.push(`${box.name} hides ${point.name}`);
     expect(hidden).toEqual([]);
@@ -361,6 +423,36 @@ describe.each(["country", "legacy"] as const)("%s town layout", (rule) => {
       expect(onRing || onAvenueLane || onTurningCircle, `${x}, ${z}`).toBe(
         true,
       );
+    }
+  });
+});
+
+describe("clock tower", () => {
+  it("fits between the resting dice and carries its sign over their tops", () => {
+    // A die is square to the world axes, so on screen its nearest upright edge
+    // is a corner: that corner's distance from the middle of the board.
+    const gap = Math.min(
+      ...DICE.map(([x]) => (Math.abs(x) - DIE_SIZE / 2) * Math.SQRT2),
+    );
+    expect(CLOCK_TOWER.shaft.radius).toBeLessThan(gap);
+    expect(CLOCK_TOWER.shaft.height).toBeGreaterThan(DIE_SIZE);
+    // The sign is wider than the gap, so it hangs over the dice instead: at
+    // its corners, the top of a die is lower on screen.
+    const [, sign] = screenPoint(0, LAWN_TOP + CLOCK_TOWER.sign, 0);
+    for (const [x, z] of DICE) {
+      const back = screenPoint(
+        x - DIE_SIZE / 2,
+        LAWN_TOP + DIE_SIZE,
+        z - DIE_SIZE / 2,
+      );
+      const inner = screenPoint(
+        x - (Math.sign(x) * DIE_SIZE) / 2,
+        LAWN_TOP + DIE_SIZE,
+        z - (Math.sign(z) * DIE_SIZE) / 2,
+      );
+      const along =
+        (SIGN_HALF - Math.abs(inner[0])) / Math.abs(back[0] - inner[0]);
+      expect(sign).toBeGreaterThan(inner[1] + along * (back[1] - inner[1]));
     }
   });
 });

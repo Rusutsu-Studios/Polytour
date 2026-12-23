@@ -10,7 +10,8 @@ preview, room lobby and match, and synchronizes across open tabs.
 Potato PC uses DPR 0.75 and Low's disabled shadows and ambient animation. It
 removes the central town, cash reserves, beach parasols and the three corner
 models. Corner names, property levels and ownership, festival and championship
-markers, shields, kept cards, dice, pawns and legal board selection remain.
+markers, shields, kept cards, dice, pawns, the clock tower and legal board
+selection remain.
 Switching preserves the Canvas, WebGL context, zoom and camera framing. While
 the reduced-motion answer is System, Potato PC also reduces motion. An explicit
 On or Off wins, and no graphics tier changes the saved answer. Game rules and

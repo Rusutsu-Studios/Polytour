@@ -13,7 +13,7 @@ import type {
   PublicState,
   Seat,
 } from "../../shared/engine/index.js";
-import type { LobbyState } from "../../shared/protocol/index.js";
+import { type LobbyState, nameToSend } from "../../shared/protocol/index.js";
 import { useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import { money, PLAYER_COLORS } from "./board-display.js";
@@ -502,8 +502,8 @@ export function ReplacePlayers({
   const someAbsent = players.some((player) => player.control === "human");
   function submit(event: FormEvent, seat: Seat) {
     event.preventDefault();
-    if (disabled || !name.trim()) return;
-    onLocal(seat, name.trim());
+    if (disabled || !nameToSend(name)) return;
+    onLocal(seat, nameToSend(name));
     setNaming(null);
   }
   return (
@@ -562,7 +562,7 @@ export function ReplacePlayers({
                   <ActionButton
                     type="submit"
                     className="button primary"
-                    disabled={disabled || !name.trim()}
+                    disabled={disabled || !nameToSend(name)}
                     disabledReason={
                       disabled
                         ? t(

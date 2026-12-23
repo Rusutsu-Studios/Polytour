@@ -116,11 +116,11 @@ async function connect(credentials: RoomCredentials) {
   inbox.send({ type: "sync", lastSeq: null });
   return { inbox, welcome: await inbox.next("welcome") };
 }
-async function lobbyOf(code: string): Promise<LobbyState> {
-  const response = await exports.default.fetch(
-    new Request(`${origin}/api/rooms/${code}`),
+/** The room's own view: over HTTP it only tells its phase and its lock. */
+function lobbyOf(code: string): Promise<LobbyState> {
+  return runInDurableObject(env.GAME_ROOM.getByName(code), (instance) =>
+    (instance as unknown as { lobby(): LobbyState }).lobby(),
   );
-  return (await response.json<{ lobby: LobbyState }>()).lobby;
 }
 const absentSeats = async (code: string) =>
   (await lobbyOf(code)).seats
@@ -233,6 +233,18 @@ async function endGrace(code: string): Promise<void> {
   expect(await runDurableObjectAlarm(roomOf(code))).toBe(true);
 }
 
+/** Keeps the room from playing the turn of someone who is gone, however slow the test is. */
+async function holdBot(code: string): Promise<void> {
+  await runInDurableObject(roomOf(code), async (_instance, durable) => {
+    const later = Date.now() + 60_000;
+    durable.storage.sql.exec(
+      "UPDATE timers SET fire_at=? WHERE kind='bot'",
+      later,
+    );
+    await durable.storage.setAlarm(later);
+  });
+}
+
 /** A running match: the creator Alex, then these people, one device each. */
 async function match(
   names: readonly string[],
@@ -295,6 +307,7 @@ describe("A friend takes the place of a player who is gone", () => {
 
     await turnOf(code, 1, Date.now() + 5_000);
     await endGrace(code);
+    await holdBot(code);
     const told = await alex.lobby(({ seats }) => seats[1].absent === true);
     expect(told.seats[1]).toMatchObject({ name: "Bo", control: "human" });
     expect(told.hostSeat).toBe(0);

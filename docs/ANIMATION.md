@@ -155,7 +155,7 @@ flowchart LR
 | `SentToIsland` | Pawn launched in an arc onto the Island corner; waves ripple; pawn gets a small life-ring. After three doubles in a row, an illustrated notice for everyone gives the reason first, then the pawn leaves. | 1.0 s, after 4.0 s of reading for three doubles |
 | `MonopolyThreat` | Missing tiles pulse with a warning glow + a tense sting. | 1.0 s |
 | `PlayerBankrupt` | An illustrated notice for everyone names the player, says that their creditor is paid in full with the bank covering what was missing, and how many properties are free again; the corner HUD marks bankruptcy while preserving player identity. | 5.0 s |
-| `GameOver` | Winner's pawn and board remain visible; a compact standings overlay opens after the celebration. Expanded statistics are a separate optional view. | 4–6 s |
+| `GameOver` | Winner's pawn and board remain visible; the standings open after the celebration, beside a picture of the champion in the winner's colour. Expanded statistics are a separate optional view. | 4–6 s |
 
 Rule of thumb: an ordinary turn (roll → move 7 tiles → pay rent) should read in
 **≈ 4–5 s** at 1× (1.2 s dice + 7 × 0.28 s hops + 1.0–1.6 s rent ≈ 4.2–4.8 s).
@@ -252,9 +252,18 @@ streets have no trees in front of them, so what is built there stays visible.
   bobbing horses, a boat sails the pond, the helicopter hops off its pad every
   18 s and the four fountains pulse. Motion reads only the frame clock and
   never game state. Low graphics, reduced motion and the lobby previews keep it still.
+- **Clock tower:** `client/scene/ClockTower.tsx` stands at the center of the plaza,
+  between the resting dice, and carries the match timer. The digits are page text
+  that `client/scene/ClockSign.tsx` projects onto its head, as forced sales do with their
+  prices: they stay sharp and at least 18 px tall at every zoom and graphics level, the
+  board does not render every second, and screen readers find a timer. The sign's
+  lower edge keeps its height on the tower, so it never drops over the dice. The
+  hands of the four dials turn once a minute. Lobby previews show the tower without
+  digits, and the top bar shows the timer while there is no 3D board.
 - **Readability:** the plaza keeps the dice clear. An object may be no taller
   than its distance to the lawn edge behind it (`visibilityCap`), and the
-  tallest building (0.68) stays under a die's top face. `town-layout.test.ts`
+  tallest building (0.68) stays under a die's top face. Only the clock tower (1.98)
+  rises above the dice, narrower than the gap between them. `town-layout.test.ts`
   projects every envelope through the camera against pawn spots, lot prints,
   the board road and the dice, and checks plots, trees and roads never overlap.
 - **Names:** `client/scene/board-branding.ts` prints the logo and the studio credit
@@ -271,9 +280,9 @@ streets have no trees in front of them, so what is built there stays visible.
 The resting dice take the color of the player in turn; a total stays above them
 only while it belongs to that player. A roll shakes them briefly on the roller's side of
 the board, then they fly high across the town, tumbling, and bounce to the
-server's values on the central plaza. A small scoreboard then pops up with their total (gold for a
-double) and holds long enough to read before the pawn sets off. The shake, throw
-and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s,
+server's values on the central plaza. A small scoreboard then pops up over the clock
+tower's roof with their total (gold for a double) and holds long enough to read
+before the pawn sets off. The shake, throw and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s,
 stretching in the air and squashing on landing within that hop, and
 bounce on the last; a corner they only pass counts as a hop but is turned on the
 road, never climbed. World Tour and card moves walk the same clockwise road, past
@@ -311,7 +320,7 @@ close it and select another space on the board to inspect that space.
 Escape, the close button or a backdrop click closes it.
 
 The Director now has a separate DOM presenter alongside its scene animator.
-A drawn card shows only its title, its flat drawing and one short line; How to
+A drawn card shows only its title, its picture and one short line; How to
 play holds the detailed rules. Card effects land on the board: Earthquake
 (`PropertyDowngraded`, 2 s) shakes the hit city, sinks it into dust under a red
 ring and raises what still stands; Power Cut flashes a dark ring and leaves the
@@ -474,8 +483,8 @@ that allow commercial use and redistribution.
   match the same panel is under Pause > Settings > Video. Potato PC
   uses DPR 0.75, no live shadows or ambient motion, and omits the central town,
   cash reserves, beach parasols and corner models. It retains corner labels,
-  property buildings, flags, shields, kept cards, dice and pawns. While the
-  reduced-motion answer is System, Potato PC also reduces motion, so game events
+  property buildings, flags, shields, kept cards, dice, pawns and the clock tower.
+  While the reduced-motion answer is System, Potato PC also reduces motion, so game events
   jump to their result; choosing Off in Accessibility plays them in full. No
   graphics tier ever changes the saved motion answer. Switching tiers keeps the
   Canvas and WebGL context.

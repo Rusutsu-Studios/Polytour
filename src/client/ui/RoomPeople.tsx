@@ -2,8 +2,9 @@ import type { CSSProperties, FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { PawnId } from "../../shared/board/index.js";
 import type { BotDifficulty, Seat } from "../../shared/engine/index.js";
-import type { LobbyState } from "../../shared/protocol/index.js";
+import { type LobbyState, nameToSend } from "../../shared/protocol/index.js";
 import { useLocale } from "../i18n.js";
+import { Question } from "./AbsentPlayers.js";
 import ActionButton from "./ActionButton.js";
 import { PLAYER_COLORS, pawnName } from "./board-display.js";
 import { botDifficultyName, nextBotDifficulty } from "./bot-display.js";
@@ -83,8 +84,8 @@ export function RoomLeaderPicker({
                               "This player is already the room leader.",
                             )
                           : t(
-                              "Choisissez un joueur humain qui dispose de sa propre connexion.",
-                              "Choose a human player with their own connection.",
+                              "Choisissez un joueur humain connecté avec son propre appareil.",
+                              "Choose a human player who is connected with their own device.",
                             )
                   }
                   aria-pressed={current}
@@ -129,7 +130,7 @@ export function deviceSeats(lobby: LobbyState | null, seat: Seat | null) {
 // The table: one card per place, taken or open, and nobody ever moves to
 // another card. The leader seats a bot in any open place or sends it away; any
 // player can seat a friend who shares their screen, and chooses the figurine
-// of everyone who plays on it.
+// of everyone who plays on it. The leader can also take somebody out.
 export function LobbySeats({
   lobby,
   you,
@@ -141,6 +142,7 @@ export function LobbySeats({
   onBotDifficulty,
   onAddLocal,
   onRemoveLocal,
+  onRemovePlayer,
   onTransferHost,
   onPawn,
 }: {
@@ -154,13 +156,15 @@ export function LobbySeats({
   onBotDifficulty: (seat: Seat, difficulty: BotDifficulty) => void;
   onAddLocal: (seat: Seat, name: string) => void;
   onRemoveLocal: (seat: Seat) => void;
+  onRemovePlayer: (seat: Seat) => void;
   onTransferHost: (seat: Seat) => void;
   onPawn: (seat: Seat, pawn: PawnId) => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const [naming, setNaming] = useState<Seat | null>(null);
   const [localName, setLocalName] = useState("");
   const [choosing, setChoosing] = useState<Seat | null>(null);
+  const [removing, setRemoving] = useState<{ seat: Seat; name: string }>();
   const pawns = seatPawns(lobby);
   const mine = deviceSeats(lobby, you);
   // The room says how many places it has: eight, or four in an older one.
@@ -185,7 +189,7 @@ export function LobbySeats({
   }
   function addLocal(event: FormEvent, seat: Seat) {
     event.preventDefault();
-    const name = localName.trim();
+    const name = nameToSend(localName);
     if (!name || disabled) return;
     stayOn(seat);
     onAddLocal(seat, name);
@@ -197,6 +201,21 @@ export function LobbySeats({
     choosing !== null && mine.includes(choosing)
       ? players.find((entry) => entry.seat === choosing)
       : undefined;
+  // The question is about this person: it goes when they do.
+  if (
+    removing &&
+    !(
+      leader &&
+      players.some(
+        (entry) => entry.seat === removing.seat && entry.name === removing.name,
+      )
+    )
+  )
+    setRemoving(undefined);
+  // Friends on the same screen have no other device to play on.
+  const leaving = players
+    .filter((entry) => removing && entry.controller === removing.seat)
+    .map((entry) => entry.name);
   return (
     <>
       <ul className="lobby-seats" ref={table}>
@@ -236,7 +255,7 @@ export function LobbySeats({
                   <ActionButton
                     type="submit"
                     className="button primary"
-                    disabled={disabled || !localName.trim()}
+                    disabled={disabled || !nameToSend(localName)}
                     disabledReason={
                       disabled
                         ? t(
@@ -313,7 +332,10 @@ export function LobbySeats({
           const controllerName = players.find(
             (entry) => entry.seat === player.controller,
           )?.name;
+          const guest =
+            leader && player.control === "human" && !local && seat !== you;
           const removable =
+            guest ||
             (leader && player.control === "bot") ||
             (local && (leader || player.controller === you));
           const difficulty =
@@ -436,6 +458,7 @@ export function LobbySeats({
                 <ActionButton
                   type="button"
                   className="seat-remove"
+                  aria-haspopup={guest ? "dialog" : undefined}
                   disabled={disabled}
                   aria-label={
                     player.control === "bot"
@@ -446,6 +469,7 @@ export function LobbySeats({
                       : t(`Retirer ${player.name}`, `Remove ${player.name}`)
                   }
                   onClick={() => {
+                    if (guest) return setRemoving({ seat, name: player.name });
                     stayOn(seat);
                     if (player.control === "bot") onRemoveBot(seat);
                     else onRemoveLocal(seat);
@@ -477,6 +501,58 @@ export function LobbySeats({
           onChoose={(pawn) => onPawn(picking.seat, pawn)}
           onClose={() => setChoosing(null)}
         />
+      )}
+      {removing && (
+        <Question
+          title={t(
+            `Retirer ${removing.name} de la salle ?`,
+            `Remove ${removing.name} from the room?`,
+          )}
+          color={PLAYER_COLORS[removing.seat]}
+          onCancel={() => setRemoving(undefined)}
+        >
+          <div className="seat-question-text">
+            <PlayerAvatar seat={removing.seat} pawn={pawns[removing.seat]} />
+            <p>
+              {t(
+                "Sa place se libère et la salle se verrouille : vous accepterez ou refuserez chaque nouvel arrivant.",
+                "The seat opens up and the room gets locked: you then accept or decline each newcomer.",
+              )}
+            </p>
+          </div>
+          {leaving.length > 0 && (
+            <p className="seat-question-note">
+              <Icon name="screen" size={18} />
+              {t(
+                `Cela retire aussi ${new Intl.ListFormat(locale).format(leaving)}, sur le même écran.`,
+                `This also removes ${new Intl.ListFormat(locale).format(leaving)}, on the same screen.`,
+              )}
+            </p>
+          )}
+          <div className="seat-question-actions">
+            <ActionButton
+              type="button"
+              className="button primary"
+              disabled={disabled}
+              onClick={() => {
+                stayOn(removing.seat);
+                onRemovePlayer(removing.seat);
+                setRemoving(undefined);
+              }}
+            >
+              {t(`Retirer ${removing.name}`, `Remove ${removing.name}`)}
+            </ActionButton>
+            {/* A stray Enter must never send somebody away. */}
+            <button
+              type="button"
+              className="button secondary"
+              data-safe
+              onClick={() => setRemoving(undefined)}
+            >
+              {t(`Garder ${removing.name}`, `Keep ${removing.name}`)}
+            </button>
+          </div>
+        </Question>
       )}
     </>
   );
