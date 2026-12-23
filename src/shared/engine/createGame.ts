@@ -43,6 +43,7 @@ import type {
   ExtraRollReason,
   GameConfig,
   GameEvent,
+  GameResult,
   GameState,
   KeepCard,
   PendingDecision,
@@ -743,23 +744,64 @@ function rankStandings(state: PublicState, winner?: Seat): Standing[] {
     netWorth: netWorth(state, player),
   }));
 }
+function ownedCountries(state: PublicState, seat: Seat) {
+  return COUNTRY_IDS.filter((country) => ownsCountry(state, seat, country));
+}
+/** The properties of every side of the board that belongs whole to a seat. */
+function ownedLines(state: PublicState, seat: Seat): number[][] {
+  const properties = getBoard(state.config).filter(
+    (tile) => isCityTile(tile) || isResortTile(tile),
+  );
+  return [1, 2, 3, 4]
+    .map((side) =>
+      properties.filter((tile) => tile.side === side).map((tile) => tile.index),
+    )
+    .filter((line) =>
+      line.every((tile) => propertyOwner(state, tile) === seat),
+    );
+}
+/**
+ * The spaces that won the match: the cities of the winner's whole countries,
+ * the whole side or the beaches. The other wins come from no space at all.
+ */
+export function winningTiles(
+  state: PublicState,
+  { winner, kind }: Pick<GameResult, "winner" | "kind">,
+): number[] {
+  switch (kind) {
+    case "triple-monopoly":
+      return ownedCountries(state, winner).flatMap((country) =>
+        getCountryCityTiles(country, state.config).map((tile) => tile.index),
+      );
+    case "line-monopoly":
+      return ownedLines(state, winner).flat();
+    case "resort-monopoly":
+      return getBoard(state.config).flatMap((tile) =>
+        isResortTile(tile) && propertyOwner(state, tile.index) === winner
+          ? [tile.index]
+          : [],
+      );
+    case "last-standing":
+    case "round-limit":
+    case "time-limit":
+      return [];
+    default: {
+      const unknown: never = kind;
+      return unknown;
+    }
+  }
+}
 function instantWin(state: PublicState, seat: Seat): WinKind | null {
   if (getPlayer(state, seat).bankrupt) return null;
   if (state.players.filter((player) => !player.bankrupt).length === 1)
     return "last-standing";
   if (
     state.config.tripleMonopoly !== false &&
-    COUNTRY_IDS.filter((country) => ownsCountry(state, seat, country)).length >=
-      3
+    ownedCountries(state, seat).length >= 3
   )
     return "triple-monopoly";
-  for (let side = 1; state.config.lineMonopoly !== false && side <= 4; side++) {
-    const tiles = getBoard(state.config).filter(
-      (tile) => (isCityTile(tile) || isResortTile(tile)) && tile.side === side,
-    );
-    if (tiles.every((tile) => propertyOwner(state, tile.index) === seat))
-      return "line-monopoly";
-  }
+  if (state.config.lineMonopoly !== false && ownedLines(state, seat).length > 0)
+    return "line-monopoly";
   if (state.config.resortMonopoly !== false && resortCount(state, seat) === 4)
     return "resort-monopoly";
   return null;

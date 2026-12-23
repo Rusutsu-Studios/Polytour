@@ -94,6 +94,9 @@
   outline: 4px solid var(--violet);
   outline-offset: -4px;
 }
+.flat-board button[data-won="true"] {
+  background: var(--yellow);
+}
 .flat-board button[data-sale="true"] {
   outline: 4px solid var(--mint-lip);
   outline-offset: -4px;

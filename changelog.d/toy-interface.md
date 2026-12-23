@@ -35,7 +35,8 @@
   pay and receive.
 - Matches end on a podium: the best players stand on a step in their color beside a
   picture of the champion, and the final standings show everyone's cash and properties.
-  A button brings the finished board back into view.
+  A button folds the podium away: you see the finished board again, with the cities,
+  the side or the beaches that won the match lit up.
 - With the keyboard, the game now takes you to your next choice when a decision closes,
   and high contrast mode clearly shows what is selected.
 - A room code that does not work is explained next to the code you typed.

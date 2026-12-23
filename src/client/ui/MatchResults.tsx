@@ -14,7 +14,7 @@ import type {
 } from "../../shared/engine/index.js";
 import { translate as t } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
-import { money, playerStyle } from "./board-display.js";
+import { money, playerStyle, tileName } from "./board-display.js";
 import CoinIcon from "./CoinIcon.js";
 import Icon from "./Icon.js";
 import { catchFocus } from "./keyboard-focus.js";
@@ -73,6 +73,8 @@ const podiumOrder = (count: number) => (count > 2 ? [1, 0, 2] : [1, 0]);
 export default function MatchResults({
   players,
   result,
+  won,
+  config,
   board,
   onBoard,
   leader,
@@ -87,6 +89,9 @@ export default function MatchResults({
 }: {
   players: readonly PlayerState[];
   result: NonNullable<PublicState["result"]>;
+  /** The spaces that won the match, lit on the board. */
+  won: readonly number[];
+  config: PublicState["config"];
   /** The podium has made way for the finished board. */
   board: boolean;
   onBoard: (shown: boolean) => void;
@@ -131,15 +136,28 @@ export default function MatchResults({
     0;
   if (board)
     return (
-      <button
-        ref={swap}
-        type="button"
-        className="button primary end-return"
-        onClick={() => show(false)}
-      >
-        <Icon name="trophy" />
-        {t("Voir le podium", "Show the podium")}
-      </button>
+      <div className="end-return">
+        <PlayerAvatar seat={result.winner} mood="joy" />
+        <p>
+          <strong>{t(`${winner?.name} a gagné`, `${winner?.name} won`)}</strong>
+          <span>{victoryReason(result.kind)}</span>
+          {won.length > 0 && (
+            <span className="sr-only">
+              {t("Cases gagnantes : ", "Winning spaces: ")}
+              {won.map((tile) => tileName(tile, config)).join(", ")}
+            </span>
+          )}
+        </p>
+        <button
+          ref={swap}
+          type="button"
+          className="button primary"
+          onClick={() => show(false)}
+        >
+          <Icon name="trophy" />
+          {t("Voir le podium", "Show the podium")}
+        </button>
+      </div>
     );
   return (
     <div className="end-stage">
@@ -179,6 +197,26 @@ export default function MatchResults({
           </span>
         </motion.h2>
         <p className="victory-reason">{victoryReason(result.kind)}</p>
+      </div>
+      {/* The window of the podium folds away and leaves the finished board. */}
+      <div className="end-tools">
+        <button
+          type="button"
+          className="button secondary"
+          onClick={(event) => onJournal(event.currentTarget)}
+        >
+          <Icon name="journal" />
+          {t("Voir le journal", "View game log")}
+        </button>
+        <button
+          ref={swap}
+          type="button"
+          className="button secondary"
+          onClick={() => show(true)}
+        >
+          <Icon name="globe" />
+          {t("Voir le plateau", "Show the board")}
+        </button>
       </div>
       <div className="podium" style={{ "--steps": steps } as CSSProperties}>
         {podiumOrder(steps).map((place) => {
@@ -299,25 +337,6 @@ export default function MatchResults({
           >
             {t("Quitter la salle", "Leave the room")}
           </ActionButton>
-          <div className="end-links">
-            <button
-              type="button"
-              className="text-button"
-              onClick={(event) => onJournal(event.currentTarget)}
-            >
-              <Icon name="journal" size={18} />
-              {t("Voir le journal", "View game log")}
-            </button>
-            <button
-              ref={swap}
-              type="button"
-              className="text-button"
-              onClick={() => show(true)}
-            >
-              <Icon name="globe" size={18} />
-              {t("Voir le plateau", "Show the board")}
-            </button>
-          </div>
         </div>
       </motion.div>
     </div>

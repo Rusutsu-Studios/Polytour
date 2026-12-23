@@ -48,6 +48,7 @@ import {
   taxDue,
   toPublic,
   travelSalary,
+  winningTiles,
   worldTourTargets,
 } from "./index.js";
 
@@ -2056,7 +2057,27 @@ describe("wins, rankings and timeouts", () => {
       }).state;
       expect(bought.result).toMatchObject({ winner: seat, kind });
       expect(bought.result?.standings[0].seat).toBe(seat);
+      // The board shows afterwards exactly the spaces that won.
+      if (!bought.result) throw new Error("Expected a result");
+      expect(winningTiles(bought, bought.result).sort((a, b) => a - b)).toEqual(
+        [...tiles, last],
+      );
     }
+  });
+  it("names no winning space where none decided the match", () => {
+    let state = newGame(4, { ...CONFIG, boardRule: "country" });
+    const winner = state.activeSeat;
+    for (const tile of [1, 2, 3, 4, 14, 18, 25])
+      state = grant(state, tile, winner);
+    for (const kind of ["last-standing", "round-limit", "time-limit"] as const)
+      expect(winningTiles(state, { winner, kind })).toEqual([]);
+    // A property of somebody else, or outside the winning set, never counts.
+    expect(winningTiles(state, { winner, kind: "resort-monopoly" })).toEqual([
+      4, 14, 18, 25,
+    ]);
+    expect(
+      winningTiles(state, { winner: other(state), kind: "resort-monopoly" }),
+    ).toEqual([]);
   });
   it("leaves the four-resort win off by default but keeps it on saves without the option", () => {
     const own = (config: GameConfig) => {

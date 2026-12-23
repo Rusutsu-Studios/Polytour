@@ -159,6 +159,8 @@ type BoardProps = {
     readonly targets: readonly number[];
     readonly tile: number | null;
   } | null;
+  /** The spaces that won a finished match, while its board is looked at again. */
+  won?: readonly number[] | null;
   preview?: boolean;
   zoom?: number;
   onZoom?: (zoom: number) => void;
@@ -291,6 +293,9 @@ function BoardBase({
   );
 }
 
+/** The print of a space that steps back: the finished board stays pleasant to read. */
+const DIMMED = { choice: "#9d98a4", win: "#c6c1cf" } as const;
+
 function TileFace({
   index,
   amount,
@@ -311,7 +316,8 @@ function TileFace({
   salary: number;
   onSelect: (tile: number) => void;
   preview?: boolean;
-  dimmed: boolean;
+  /** Another space is meant: this one steps back, more for a choice. */
+  dimmed: "choice" | "win" | null;
   /** A Power Cut darkens the lot until its owner's power returns. */
   unpowered: boolean;
   pickable: boolean;
@@ -363,7 +369,7 @@ function TileFace({
       {/* Multiplying the print keeps one texture per tile while choices dim others. */}
       <meshBasicMaterial
         map={texture}
-        color={dimmed ? "#9d98a4" : unpowered ? "#7f8bab" : "#ffffff"}
+        color={dimmed ? DIMMED[dimmed] : unpowered ? "#7f8bab" : "#ffffff"}
         toneMapped={false}
       />
     </mesh>
@@ -376,10 +382,13 @@ function BoardTiles({
   selected,
   onSelect,
   targets,
+  won,
   preview,
   saleSeat,
   saleBlocked,
 }: BoardProps) {
+  // The other spaces step back, whether for a choice or for the winning ones.
+  const shown = targets ?? won ?? null;
   const boardConfig = state?.config ?? config;
   const rule = boardConfig ? boardRule(boardConfig) : "country";
   const board = getBoard(rule);
@@ -411,8 +420,14 @@ function BoardTiles({
       transforms.updateMatrix();
       mesh.current.setMatrixAt(tile.index, transforms.matrix);
       const owner = state ? getProperty(state, tile.index)?.owner : null;
-      if (targets != null)
-        color.set(targets.includes(tile.index) ? "#ffffff" : "#747983");
+      if (shown != null)
+        color.set(
+          shown.includes(tile.index)
+            ? "#ffffff"
+            : targets
+              ? "#747983"
+              : "#a9a6b4",
+        );
       else if (tile.index === selected) color.set("#ffd45e");
       else if (owner != null)
         color.set(PLAYER_COLORS[owner]).lerp(neutral, 0.35);
@@ -423,7 +438,7 @@ function BoardTiles({
     mesh.current.computeBoundingSphere();
     if (mesh.current.instanceColor)
       mesh.current.instanceColor.needsUpdate = true;
-  }, [state, selected, targets, transforms, color, neutral, board]);
+  }, [state, selected, targets, shown, transforms, color, neutral, board]);
   const salary = boardConfig?.startSalary ?? ECONOMY.startSalary;
   const pictures = useSyncExternalStore(onSurprisePictures, surprisePictures);
   return (
@@ -458,7 +473,13 @@ function BoardTiles({
             index={tile.index}
             owner={owner}
             salary={salary}
-            dimmed={Boolean(targets && !targets.includes(tile.index))}
+            dimmed={
+              !shown || shown.includes(tile.index)
+                ? null
+                : targets
+                  ? "choice"
+                  : "win"
+            }
             unpowered={Boolean(
               state && property && powerCutActive(state, property),
             )}
@@ -715,7 +736,7 @@ const PICKED = new THREE.Color("#ffc928");
 
 /**
  * Legal spaces glow in the chooser's colour; a clicked one carries a pin and a
- * yellow frame.
+ * yellow frame. The spaces that won a match all wear that frame.
  */
 function PickHighlights({
   state,
@@ -724,6 +745,7 @@ function PickHighlights({
   color,
   watched = false,
   tagged = false,
+  wide = false,
   lowGraphics = false,
 }: {
   state: PublicState | null;
@@ -732,8 +754,10 @@ function PickHighlights({
   color: string;
   /** Someone else is choosing: their pin stands out over their own roofs. */
   watched?: boolean;
-  /** A shop tag on each lot already says which ones are chosen. */
+  /** No pins: a shop tag on each lot tells which ones are chosen, or all are. */
   tagged?: boolean;
+  /** Thicker frames, for spaces shown without anything to choose. */
+  wide?: boolean;
   lowGraphics?: boolean;
 }) {
   const { reducedMotion } = useDirector();
@@ -742,7 +766,7 @@ function PickHighlights({
   const frames = useRef<THREE.InstancedMesh>(null);
   const fills = useRef<THREE.InstancedMesh>(null);
   const transform = useMemo(() => new THREE.Object3D(), []);
-  const frame = useMemo(() => unitFrameGeometry(0.47), []);
+  const frame = useMemo(() => unitFrameGeometry(wide ? 0.455 : 0.47), [wide]);
   const fillMaterial = useMemo(
     () =>
       new THREE.MeshBasicMaterial({
@@ -2390,6 +2414,19 @@ function SceneContent(props: BoardProps) {
             lowGraphics={lowGraphics}
           />
         )}
+        {props.won && (
+          <group name="winning-spaces">
+            <PickHighlights
+              state={state}
+              targets={props.won}
+              picked={props.won}
+              tagged
+              wide
+              color={PLAYER_COLORS[state?.result?.winner ?? 0]}
+              lowGraphics={lowGraphics}
+            />
+          </group>
+        )}
         <Towns
           state={state}
           config={boardConfig}
@@ -2422,27 +2459,30 @@ function SceneContent(props: BoardProps) {
           lowGraphics={lowGraphics}
           potato={potato}
         />
-        {seated.map((seat) => (
-          <Pawn
-            key={seat}
-            seat={seat}
-            pawn={props.pawns?.[seat] ?? DEFAULT_PAWNS[seat]}
-            own={
-              !preview &&
-              props.seatsHere?.length === 1 &&
-              props.seatsHere[0] === seat
-            }
-            signed={seat !== marked}
-            namePlace={namePlaceOf(seat)}
-            crowded={crowded}
-            solid={starterHidden || isSolid(state, seat, preview)}
-            hiding={hidesPrint(seat, positionOf(seat), crowded, yaw)}
-            active={seat === playing?.seat}
-            groupRef={(group) => {
-              pawns.current[seat] = group;
-            }}
-          />
-        ))}
+        {seated.map((seat) => {
+          const hiding = hidesPrint(seat, positionOf(seat), crowded, yaw);
+          return (
+            <Pawn
+              key={seat}
+              seat={seat}
+              pawn={props.pawns?.[seat] ?? DEFAULT_PAWNS[seat]}
+              own={
+                !preview &&
+                props.seatsHere?.length === 1 &&
+                props.seatsHere[0] === seat
+              }
+              signed={seat !== marked}
+              namePlace={namePlaceOf(seat)}
+              crowded={crowded}
+              solid={starterHidden || isSolid(state, seat, preview, hiding)}
+              hiding={hiding}
+              active={seat === playing?.seat}
+              groupRef={(group) => {
+                pawns.current[seat] = group;
+              }}
+            />
+          );
+        })}
         <group name="dice" rotation={[0, -yaw, 0]}>
           {DIE_REST.map((position, index) => (
             <Die

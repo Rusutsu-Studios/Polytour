@@ -383,8 +383,14 @@ The winner leads even when another player is richer. The match clock is gone, an
 top piece keeps only the tools that still answer something: sound, room, help, menu.
 
 The white sheet on the right gives the detail (cash, properties, total) and the two
-actions. The game log and "Show the board" are small links under them; the board
-returns with one button to come back to the podium.
+actions. Over it, in the corner where a window is folded away, stand the game log and
+"Show the board".
+
+The podium then folds into a small white strip under the finished board: the face of
+the winner, how they won, and one button back. The spaces that won wear the yellow
+frame of whatever is chosen and glow in the winner's colour, while the others step back a
+little, less than for a choice, since the whole board is there to be looked at. A match
+won because everybody else went bankrupt, or on the clock, lights nothing.
 
 ## Menus and tools
 

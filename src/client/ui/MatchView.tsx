@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ECONOMY } from "../../shared/board/index.js";
 import type { PublicState, Seat } from "../../shared/engine/index.js";
-import { legalActions } from "../../shared/engine/index.js";
+import { legalActions, winningTiles } from "../../shared/engine/index.js";
 import type {
   RoomConfig,
   RoomCredentials,
@@ -141,6 +141,12 @@ export default function MatchView({
   // Nothing is left to play: the podium stands over the board, or beside it.
   const ended = game.status === "finished" && game.result !== null && !busy;
   const podium = ended && !boardShown;
+  const won = useMemo(
+    () => (ended && game.result ? winningTiles(game, game.result) : []),
+    [ended, game],
+  );
+  // The spaces that won stand out on the finished board.
+  const lit = boardShown && won.length > 0 ? won : null;
   // This screen plays its own seat and any local players sharing it. Whoever
   // of them decides now is the seat it acts for; someone waiting acts for none.
   const own = room.you?.seat ?? null;
@@ -379,7 +385,9 @@ export default function MatchView({
     saleSelection.pending === salePending
       ? saleSelection.tiles.filter((tile) => saleTargets.includes(tile))
       : [];
-  const decisionSelected = salePending ? null : selected;
+  // On the finished board only a space being read is framed.
+  const decisionSelected =
+    salePending || (ended && !inspectorOpen) ? null : selected;
   // Travel, festival and card choices are answered by clicking the board.
   const decisionState = serverState ?? game;
   const picking =
@@ -597,6 +605,7 @@ export default function MatchView({
               saleTargets={salePending ? saleTargets : undefined}
               saleSelected={saleSelected}
               saleBlocked={saleBlocked}
+              won={lit}
             />
           }
         >
@@ -623,6 +632,7 @@ export default function MatchView({
               saleSeat={salePending ? salePending.seat : undefined}
               saleSelected={saleSelected}
               saleBlocked={saleBlocked}
+              won={lit}
             />
           </Suspense>
         </SceneBoundary>
@@ -645,6 +655,8 @@ export default function MatchView({
               reducedMotion={reducedMotion}
               players={game.players}
               result={game.result}
+              won={won}
+              config={game.config}
               board={boardShown}
               onBoard={setBoardShown}
               leader={leader}

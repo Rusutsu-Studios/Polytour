@@ -44,6 +44,7 @@ export default function BoardFallback({
   saleBlocked = false,
   targets,
   picked,
+  won,
   config,
 }: {
   state: PublicState | null;
@@ -53,6 +54,8 @@ export default function BoardFallback({
   saleBlocked?: boolean;
   targets?: readonly number[] | null;
   picked?: number | null;
+  /** The spaces that won a finished match. */
+  won?: readonly number[] | null;
   config?: GameConfig;
 }) {
   const choices = targets ?? saleTargets;
@@ -91,6 +94,7 @@ export default function BoardFallback({
             data-side={onSide(tile.index) || undefined}
             data-sale={saleTargets?.includes(tile.index) || undefined}
             data-pick={targets?.includes(tile.index) || undefined}
+            data-won={won?.includes(tile.index) || undefined}
             aria-pressed={
               choices?.includes(tile.index)
                 ? Boolean(chosen?.includes(tile.index))

@@ -31,6 +31,7 @@ export default defineConfig({
         "absent-player.spec.ts",
         "big-table.spec.ts",
         "board-room.spec.ts",
+        "match-end.spec.ts",
         "pawns.spec.ts",
         "lobby-seats.spec.ts",
         "ui-clarity.spec.ts",

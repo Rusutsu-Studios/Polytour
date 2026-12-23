@@ -1,5 +1,9 @@
 import { expect, type Page } from "@playwright/test";
-import { LOT_TOP, tilePoint } from "../src/client/scene/board-layout.js";
+import {
+  LOT_TOP,
+  tileCenter,
+  tilePoint,
+} from "../src/client/scene/board-layout.js";
 
 /** A sideways drag past the halfway mark, so the board turns to its next side. */
 export const QUARTER_DRAG = 400;
@@ -98,6 +102,36 @@ export async function clickBoardSpace(page: Page, tile: number) {
   const [x, z] = tilePoint(tile, 0, -0.35);
   const point = await boardScreenPoint(page, { x, y: LOT_TOP + 0.003, z });
   await page.mouse.click(point.x, point.y);
+}
+
+/** The spaces the mounted board frames under a named object, from its matrices. */
+export async function framedSpaces(page: Page, name: string) {
+  const places = await page.evaluate(async (name) => {
+    const modulePath = performance
+      .getEntriesByType("resource")
+      .find((entry) => entry.name.includes("/@react-three_fiber.js"))?.name;
+    if (!modulePath) throw new Error("Expected the loaded R3F module");
+    const { _roots } = (await import(
+      modulePath
+    )) as typeof import("@react-three/fiber");
+    const canvas = document.querySelector<HTMLCanvasElement>(
+      ".canvas-layer canvas",
+    );
+    const state = canvas && _roots.get(canvas)?.store.getState();
+    const frames = state?.scene.getObjectByName(name)?.children.at(-1) as
+      | import("three").InstancedMesh
+      | undefined;
+    return Array.from({ length: frames?.count ?? 0 }, (_, index) => {
+      const at = index * 16;
+      const { array } = (frames as import("three").InstancedMesh)
+        .instanceMatrix;
+      return [array[at + 12], array[at + 14]];
+    });
+  }, name);
+  return Array.from({ length: 32 }, (_, tile) => tile).filter((tile) => {
+    const [x, z] = tileCenter(tile);
+    return places.some(([left, down]) => Math.hypot(left - x, down - z) < 0.01);
+  });
 }
 
 /**

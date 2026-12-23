@@ -6,12 +6,53 @@
   inset: 0;
   pointer-events: none;
 }
+/* The podium folded away: who won and how, under the finished board. */
 .end-return {
   position: absolute;
-  bottom: 26px;
+  bottom: 10px;
   left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100 * var(--uvw) - 610px);
+  padding: 7px 8px 12px 10px;
+  border: var(--outline);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-s)) 0 var(--surface-deep);
   translate: -50% 0;
   pointer-events: auto;
+}
+.end-return .player-avatar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.end-return p {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+.end-return strong {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.end-return p > span:not(.sr-only) {
+  font-weight: 700;
+  font-size: var(--text-s);
+}
+.end-return .button {
+  --depth: var(--lip-s);
+  flex: none;
+  min-height: 44px;
+  padding: 4px 14px calc(4px + var(--depth));
+  border-radius: 14px;
+  font-size: 17px;
 }
 .end-stage {
   --stage: clamp(9.6px, min(1vw, 1.6svh), 44px);
@@ -40,6 +81,30 @@
 .end-sky .show-rays {
   top: calc(100% - 30em);
   left: calc(100% - var(--winner));
+}
+
+/* In the corner of the window, over the sheet: where a window is folded away. */
+.end-tools {
+  position: absolute;
+  z-index: 3;
+  top: 1.2em;
+  right: 3em;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8em;
+  width: var(--sheet);
+}
+.end-tools .button {
+  --depth: 0.33em;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0.5em 0.6em 0.83em;
+  border-radius: 0.8em;
+  font-size: 1.4em;
+}
+.end-tools svg {
+  width: 1.2em;
+  height: 1.2em;
 }
 
 .end-title {
@@ -352,17 +417,18 @@
   font-size: 1.15em;
   text-wrap: balance;
 }
-.end-links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 1em;
-}
-.end-links .text-button {
-  --depth: 0.2em;
-  min-height: 0;
-  padding: 0.35em 0.7em 0.6em;
-  font-size: 1.25em;
+/* Between the corners of a narrow window only the button fits. */
+@media (max-width: 1000px) {
+  .end-return {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .end-return .player-avatar,
+  .end-return p > :not(.sr-only) {
+    display: none;
+  }
 }
 
 /* The ceremony stacks and scrolls on a narrow window. */
@@ -378,6 +444,7 @@
     position: fixed;
   }
   .end-title,
+  .end-tools,
   .end-champion,
   .podium,
   .end-sheet {

@@ -51,6 +51,7 @@ export {
   taxDue,
   toPublic,
   travelSalary,
+  winningTiles,
   worldTourRule,
   worldTourTargets,
 } from "./createGame.js";
