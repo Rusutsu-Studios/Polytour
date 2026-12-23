@@ -67,7 +67,7 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   tinted and your own pawn carries a "You" sign, above the arrow when both stand
   on one space.
 - **Busy tables:** above four players the board drops what does not answer a
-  question: the banknote reserves, the kept cards beside them and the owner
+  question: the piles of money, the kept cards beside them and the owner
   colors of the central town's roofs. Every portrait shows how many properties
   its player owns.
 - **UI:** compact ivory corner HUDs with bold tabular numerals and a discreet
@@ -307,17 +307,26 @@ Reduced motion keeps a
 static card and its instructions. Card art and prompts are documented in
 [CARD_ART.md](CARD_ART.md).
 
-At tables of up to four, capped banknote reserves and coin piles sit just outside
-the track. Bundles
-of printed notes, their straps in the owner's colour and star-stamped coins are three
-instanced meshes; the HUD's coin icon carries the same star. Salary, rent, transfers,
-purchases, building, buyouts and sales animate a pooled bundle along the actual
-payer/recipient path, using the existing 200 ms money or 450 ms property budget.
-Cancelled timelines cannot hide a later effect. Static reserves follow view
-state; the DOM HUD remains the exact cash display. Salaries, taxes, fees and card
-payments fly to and from a small bank printed on Start's right-hand side, clear
-of the pawns' inner quarter, so system money has a visible home. Purchase,
-building and sale money flies between the player and that lot instead.
+At tables of up to four, each player's money sits just outside the track: coins
+worth 1 000, bundles of ten 5 000 notes, silver bars worth 100 000 and gold bars
+worth 500 000. `cash-pile.ts` lists these pieces in one fixed order, pocket money
+first, and a pile shows as many of them as its player can pay for. A rich player
+therefore always keeps six coins, four bundles and three silver bars, no piece ever
+moves, and a pile never shows more than the exact cash, except one coin for the last
+few hundred; it is full at about 5.4 M. Seen from the default camera, coins lie in front of the silver and the taller
+gold stands behind it. The DOM HUD remains the exact cash display and its coin icon
+carries the coins' star. Notes, their straps in the owner's colour, coins and bars
+are four instanced meshes; both metals tint the same bar.
+
+Salary, rent, transfers, purchases, building, buyouts and sales fly a few bundles
+along the actual payer/recipient path within `DECISION_TIMING.moneyAnimation`. The
+same flight changes the piles: spent pieces leave, the last ones first, as the money
+sets off, and earned ones drop into place as it lands. The Director draws both;
+outside a flight the piles follow view state. Cancelled timelines cannot hide a
+later effect. Salaries, taxes, fees and card payments fly to and from a small bank
+printed on Start's right-hand side, clear of the pawns' inner quarter, so system
+money has a visible home. Purchase, building and sale money flies between the player
+and that lot instead.
 
 ## Dice: deterministic result, physical feel
 

@@ -7,8 +7,14 @@ import {
   LOT_DEPTH,
   LOT_WIDTH,
 } from "./board-layout.js";
+import {
+  BAR_COLUMN_PITCH,
+  BAR_LAYER_PITCH,
+  PILE_CAPACITY,
+} from "./cash-pile.js";
 import type { Model } from "./ModelBatch.js";
 import {
+  barGeometry,
   coinGeometry,
   crownGeometry,
   HATS,
@@ -162,8 +168,23 @@ describe("board models", () => {
       expect(strap.boundingBox?.max[axis]).toBeGreaterThan(
         notes.boundingBox?.max[axis] ?? Number.POSITIVE_INFINITY,
       );
-    // Up to 24 coins lie on the table, each drawn again for its shadow.
-    expect(triangles(coinGeometry())).toBeLessThanOrEqual(110);
+  });
+
+  it("keeps a full pile of money light, its bars stacked without touching", () => {
+    const bar = barGeometry();
+    bar.computeBoundingBox();
+    const box = bar.boundingBox as THREE.Box3;
+    expect(box.min.y).toBeCloseTo(0, 5);
+    expect(box.max.y).toBeLessThan(BAR_LAYER_PITCH);
+    expect(box.max.x - box.min.x).toBeLessThan(BAR_COLUMN_PITCH);
+    expect(triangles(bar)).toBeLessThanOrEqual(30);
+    // Up to four piles lie on the table, each drawn again for its shadow.
+    const { coin, notes, silver, gold } = PILE_CAPACITY;
+    const pile =
+      coin * triangles(coinGeometry()) +
+      notes * (triangles(notesGeometry()) + triangles(strapGeometry())) +
+      (silver + gold) * triangles(bar);
+    expect(pile).toBeLessThanOrEqual(1_500);
   });
 
   it("keeps tree crowns inside the radius the layout reserves", () => {
