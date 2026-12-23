@@ -324,9 +324,9 @@ streets have no trees in front of them, so what is built there stays visible.
 - **Names:** `client/scene/board-branding.ts` prints the logo and the studio credit
   into the lawn texture, on the two grass strips nearest the camera. They cost no
   draw call, show at every graphics level and keep their wording in every language.
-- **Cost:** a developed four-player board takes 172 draw calls including the shadow
-  pass, against 294 before its models were baked (see
-  [PERFORMANCE.md](PERFORMANCE.md#baked-models---22-december-2026)). Ambient
+- **Cost:** a developed four-player board takes 180 draw calls on High including the
+  shadow pass, against 294 before its models were baked (see
+  [PERFORMANCE.md](PERFORMANCE.md#drawn-look---23-december-2026)). Ambient
   life keeps the match canvas rendering at 30 fps between game animations
   instead of idling; Low graphics, reduced motion and lobby previews stay fully on demand.
 
