@@ -23,6 +23,8 @@
 
 ### Fixed
 
+- When the leader turns you away, or the room has expired, the message leads back to the
+  home screen instead of offering to reconnect, which could never work.
 - Rooms stay smooth when someone repeats the same change many times in a row: after a long
   series the game asks to wait a few seconds.
 - On the results screen, the leader can no longer hand the room to someone who is offline,

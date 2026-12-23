@@ -2990,24 +2990,29 @@ function App() {
             <ActionButton
               type="button"
               className="text-button"
-              onClick={room.reconnect}
+              onClick={room.dismissed ? () => void leave() : room.reconnect}
               disabled={room.leaving}
               disabledReason={t(
                 "Vous quittez la salle. Veuillez patienter.",
                 "You are leaving the room. Please wait.",
               )}
             >
-              {t("Reconnecter", "Reconnect")}
+              {room.dismissed
+                ? t("Retour à l’accueil", "Back to the home screen")
+                : t("Reconnecter", "Reconnect")}
             </ActionButton>
           )}
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t("Fermer le message", "Dismiss message")}
-            onClick={room.clearError}
-          >
-            <Icon name="close" size={18} />
-          </button>
+          {/* Without this message, the room behind it looks alive. */}
+          {!room.dismissed && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={t("Fermer le message", "Dismiss message")}
+              onClick={room.clearError}
+            >
+              <Icon name="close" size={18} />
+            </button>
+          )}
         </div>
       )}
       {room.replacedBy !== null && (
