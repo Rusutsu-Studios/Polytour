@@ -404,7 +404,7 @@
   .decision-sheet {
     --art: 158px;
     min-height: 70px;
-    padding-block: 11px 8px;
+    padding-block: 14px 7px;
   }
   .decision-sheet:has(+ .decision-hand .decision-construction-steps) {
     --art: 18px;
@@ -452,7 +452,7 @@
   }
   .decision-hand {
     gap: 7px;
-    padding: 12px 8px 9px;
+    padding: 12px 8px 8px;
   }
   .choice-card {
     --art-floor: 48px;
