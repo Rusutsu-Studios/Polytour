@@ -50,3 +50,48 @@
   padding: 12px 20px;
   border-top: 1px solid var(--line);
 }
+/* The same sheet as a dialog: beside the home form, or where the match opens
+   its tools. */
+.side-sheet {
+  position: fixed;
+  inset: var(--gutter) var(--gutter) var(--gutter) auto;
+  width: min(520px, calc(100vw / var(--ui-zoom) - 2 * var(--gutter)));
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-panel);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-lift);
+  zoom: var(--ui-zoom);
+  transition:
+    translate var(--slow) var(--ease),
+    opacity var(--base) var(--ease);
+}
+.side-sheet::backdrop {
+  background: var(--scrim);
+}
+.side-sheet:not([open]) {
+  display: none;
+}
+:root:has(.game-shell) .side-sheet {
+  right: auto;
+  left: 74px;
+}
+@starting-style {
+  .side-sheet[open] {
+    opacity: 0;
+    translate: 32px 0;
+  }
+  :root:has(.game-shell) .side-sheet[open] {
+    translate: -32px 0;
+  }
+}
+@media (max-width: 900px) {
+  :root:has(.game-shell) .side-sheet {
+    left: var(--gutter);
+  }
+}

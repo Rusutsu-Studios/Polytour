@@ -166,7 +166,7 @@ export default function CityCard({
         <div className="place-controls">
           <button
             type="button"
-            className="icon-button city-card-close"
+            className="icon-button"
             aria-label={t("Fermer l’inspection", "Close inspection")}
             onClick={onClose}
           >

@@ -34,6 +34,7 @@ export function PlacePicture({
   color,
   close,
   className,
+  children,
 }: {
   state: PublicState;
   tile: number;
@@ -42,6 +43,8 @@ export function PlacePicture({
   color?: string;
   close?: boolean;
   className?: string;
+  /** What stands in front of the place, in the units of its picture. */
+  children?: ReactNode;
 }) {
   const { kind } = getBoard(state.config)[tile];
   const place: Place =
@@ -56,7 +59,9 @@ export function PlacePicture({
       flag={color !== undefined}
       close={close}
       className={className}
-    />
+    >
+      {children}
+    </PlaceScene>
   );
 }
 

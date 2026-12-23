@@ -2,10 +2,10 @@
 
 The PC game should feel like a **premium toy diorama**: a chunky, softly lit 3D board
 filling the play viewport, pieces with weight and bounce, money that *flies*. A
-sky-blue surround, a small living town in the center and an ivory track support
+pale water surround, a small living town in the center and a light track support
 the original geometry.
-Four compact player HUDs sit at the corners; only the current decision opens a
-contextual action panel. Journal, proof, instructions and inspection tools stay
+The players share one line at the top; only the current decision opens a
+sheet beside the board. Journal, proof, instructions and inspection tools stay
 closed until requested. Every event the
 server sends should have a satisfying, readable animation.
 
@@ -54,12 +54,13 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
 - **Post:** ACES/AgX tone mapping, *selective* bloom (coins, landmarks, UI glows only),
   light vignette, SMAA. Bloom and shadows are the first things to drop on low tiers.
 - **Player identity:** 4 colors chosen to be color-blind distinguishable, used on
-  pawns, roofs, ownership flags, rents and corner HUDs. Color is the only player
+  pawns, roofs, ownership flags, rents and the player line. Color is the only player
   marker: no per-player symbols or icons.
-- **UI:** compact ivory corner HUDs with bold tabular numerals and a discreet
-  action area near the bottom center. Avoid permanent sidebars, oversized card
-  grids and glass overlays that cover the board. Details open as dismissible
-  popovers or dialogs. Money changes remain readable without growing the HUD.
+- **UI:** white sheets at the edges of the board, one player line with bold tabular
+  numerals and the roll button alone at the bottom center; [DESIGN.md](../DESIGN.md)
+  is the reference. Avoid permanent sidebars, oversized card grids and glass
+  overlays that cover the board. Details open as dismissible sheets or dialogs.
+  Money changes remain readable without growing the player line.
 
 ## The Director (event → animation pipeline)
 
@@ -106,7 +107,7 @@ flowchart LR
   white faces, outlines and keyboard-accessible proceeds buttons projected onto
   their lots. Other lot faces and edges are dimmed during the choice. These
   temporary materials restore the ordinary board as soon as the sale ends.
-  Clicking a lot or its quote selects it; the compact lower-center panel shows
+  Clicking a lot or its quote selects it; the compact sheet in the bottom corner shows
   the debt, the chosen property's proceeds and the balance after settlement.
   No property is selected automatically, and a separate confirmation sends the
   sale intent. A new decision or reconnect snapshot clears the selection.
@@ -115,21 +116,21 @@ flowchart LR
 
 | Event | Animation | Budget |
 | --- | --- | --- |
-| `GameCreated` | The opening wheel places names in their HUD corners, spins onto the server-selected starter for 3.6 seconds, then holds the result and clockwise order for 3.4 seconds. Name badges show their colours while spinning and receive order numbers at the reveal. Reconnect snapshots snap without replaying it. Start playing or Escape skips; reduced motion shows the result without spinning. | 7.0 s |
+| `GameCreated` | A compass stands between the players' portraits; its needle spins onto the server-selected starter for 3.6 seconds, then the result and clockwise order hold for 3.4 seconds. Portraits receive their order numbers at the reveal. Reconnect snapshots snap without replaying it. Start playing or Escape skips; reduced motion shows the result without spinning. | 7.0 s |
 | `DiceRolled` | Dice thrown from the player's side, tumble, bounce, settle on the server's values; camera micro-shake on impact; values pop above dice. Doubles: gold flash + "DOUBLE!" stamp. | 1.2 s |
 | `PawnMoved` | Pawn hops tile-to-tile on an arc with squash & stretch (anticipation → hop → land squash). Each tile gives a small "press" and a soft tick sound whose pitch climbs. Camera follows with damped lerp. Teleports: pawn spins up into a light beam, lands with a ring shockwave. | 0.28 s / tile |
-| `SalaryPaid` | Start tile flares; coins arc into the player's corner HUD; counter rolls up. | 0.8 s |
+| `SalaryPaid` | Start tile flares; coins arc into the player's cell of the top line; counter rolls up. | 0.8 s |
 | `PropertyBought` | Ownership flag/tile border sweeps in the player's color; land plot "unfolds". | 0.7 s |
 | `PropertyUpgraded` | Building rises out of the tile with overshoot (elastic ease) and dust puff particles. | 0.9 s |
 | Landmark | Slow-mo: camera pushes in, landmark rises, beam of light, confetti in owner color, choir hit. The most expensive moment - earn it. | 2.0 s |
-| `RentPaid` | Coins burst from the payer's pawn, stream along a bezier to the owner's corner HUD. Coin count scales (log) with amount. Big rents: screen-edge red flash, heavier coin sound, both counters tick. | 1.0–1.6 s |
-| `BoughtOut` | Owner's flag tears away, buyer's color sweeps into the tile; "SOLD!" stamp; the old owner's corner HUD reacts. | 1.2 s |
+| `RentPaid` | Coins burst from the payer's pawn, stream along a bezier to the owner's cell of the top line. Coin count scales (log) with amount. Big rents: screen-edge red flash, heavier coin sound, both counters tick. | 1.0–1.6 s |
+| `BoughtOut` | Owner's flag tears away, buyer's color sweeps into the tile; "SOLD!" stamp; the old owner's cell reacts. | 1.2 s |
 | `ChampionshipHosted` | Stadium lights sweep the board, spotlight locks on the host city, multiplier badge (×2, ×3…) slams onto it and stays floating. | 1.5 s |
 | `CardDrawn` | Card flies out of the Chance deck, flips in 3D in front of the camera, holds for reading, then flies to its effect. | 1.4 s |
 | `SentToIsland` | Pawn launched in an arc onto the Island corner; waves ripple; pawn gets a small life-ring. | 1.0 s |
 | `MonopolyThreat` | Missing tiles pulse with a warning glow + a tense sting. | 1.0 s |
-| `PlayerBankrupt` | Player's buildings crumble into particles, tiles fade to neutral, corner HUD marks bankruptcy while preserving player identity. | 1.8 s |
-| `GameOver` | Winner's pawn and board remain visible; a compact standings overlay opens after the celebration. Expanded statistics are a separate optional view. | 4–6 s |
+| `PlayerBankrupt` | Player's buildings crumble into particles, tiles fade to neutral, the player line marks bankruptcy while preserving player identity. | 1.8 s |
+| `GameOver` | Winner's pawn and board remain visible; a results sheet opens after the celebration, with a podium of the players' pawns, one fall of confetti and the ranking. Expanded statistics are a separate optional view. | 4–6 s |
 
 Rule of thumb: an ordinary turn (roll → move 7 tiles → pay rent) should read in
 **≈ 4–5 s** at 1× (1.2 s dice + 7 × 0.28 s hops + 1.0–1.6 s rent ≈ 4.2–4.8 s).
@@ -164,8 +165,8 @@ only while that kind stands on the board.
   the board. The front door faces the default camera.
 - **Pawns:** one figurine per seat with its own hat. The hat always covers the
   top of the head and leaves the face open to the camera. `ui/PawnPortrait.tsx` draws
-  the same four hats as inline SVG for the HUD, the lobby and the end screen: change
-  a hat in both places.
+  the same four hats as inline SVG for the player line, the lobby, the moments and the
+  podium: change a hat in both places.
 - **Limits:** `models.test.ts` keeps each model on its plot and under the height that
   the framing and the town's visibility tests assume, and bounds triangle counts.
   Small details use few segments: software rendering pays for every triangle.
@@ -219,31 +220,32 @@ state recovery snap straight to the result.
 
 ## Current illustrated moments
 
-Purchase, development and buyout dialogs use original isometric previews and
-selectable stages, without explanatory sentences: the title, city, price, rent
-and remaining cash say it. Every level up to the hotel is a card; a level this
+Purchase, development and buyout sheets use original isometric pictures and one
+line per building level, without explanatory sentences: the title, city, price, rent
+and remaining cash say it. They dock opposite the space they are about, and the board
+slides aside so that space and the pawn stay visible. A level this
 player cannot take yet (the staged hotel, or one they cannot afford) stays
-visible, greyed out with a padlock, and its reason opens in a small ivory popup
-on hover or keyboard focus. Unavailable actions use the same popup for cash,
+visible, greyed out with a padlock, and its reason is written under it or opens in a
+small hint on hover or keyboard focus. Unavailable actions use the same hint for cash,
 connection, selection and setup requirements; they stay inert when activated. The dialogs
 preserve the authoritative decision deadline and submit only the confirmed legal
 action. Native dialogs protect keyboard focus; Escape minimizes a choice without
-spending money. The minimize button uses a horizontal line; the bottom tab
+spending money. The minimize button uses a horizontal line; the tab it leaves
 keeps the decision title and live countdown and restores the selected option.
 
-Inspecting a space opens a large title-deed dialog over the board. It shows the
+Inspecting a space opens the same sheet beside the board. It shows the
 owner, the rent due there now, and the buyout price or purchase price. A table
 gives the cost and rent of every building level, with the current one marked. A
 city's festival or full-country bonus adds its own column. Resorts list their
 rent by how many resorts the owner holds. Every figure comes from the shared
 engine (`propertyRentAt`, `rentBoost`, `buyoutPrice`), never from UI arithmetic.
-Every space opens at the same size. The card describes only the clicked space;
+The card describes only the clicked space;
 close it and select another space on the board to inspect that space.
-Escape, the close button or a backdrop click closes it.
+Escape, the close button or a click outside closes it.
 
 The Director now has a separate DOM presenter alongside its scene animator.
-A drawn card shows only its title, its flat drawing and one short line; How to
-play holds the detailed rules. Card effects land on the board: Earthquake
+A drawn card is a moment: a large isometric scene with the pawn of the player who
+drew it, its title and one short line; How to play holds the detailed rules. Card effects land on the board: Earthquake
 (`PropertyDowngraded`, 2 s) shakes the hit city, sinks it into dust under a red
 ring and raises what still stands; Power Cut flashes a dark ring and leaves the
 lot darkened while the power is off; Land Swap rings each city in its new
@@ -257,17 +259,16 @@ bot action. A `MoneyTransferred` event with reason `Tax` opens a matching
 six-second payment popup for every observer, naming the payer and exact amount.
 Its hold runs alongside the money animation and ends before the next event.
 A `PurchaseUnaffordable` event opens a four-second illustrated notice for every
-observer: a generated scene in the players' colours inside a cloud over the board,
-with the price written on its sign, and a parchment banner naming the player
-("you" on their own screen), the city, its price and their cash. See
-[CARD_ART.md](CARD_ART.md).
-Reduced motion keeps a
-static card and its instructions. Card art and prompts are documented in
-[CARD_ART.md](CARD_ART.md).
+observer: the city with its buildings, the price on a sign, the buyer's pawn and, for a
+buyout, the owner's, above one sentence naming the player ("you" on their own screen),
+the city, its price and their cash. All three share one card
+(`ui/MomentCard.tsx`): the reading time runs along the foot of the picture.
+Reduced motion keeps a static card and its instructions, without that line. The
+drawings are documented in [CARD_ART.md](CARD_ART.md).
 
 Four capped banknote reserves and coin piles sit just outside the track. Bundles
 of printed notes, their straps in the owner's colour and star-stamped coins are three
-instanced meshes; the HUD's coin icon carries the same star. Salary, rent, transfers,
+instanced meshes. Salary, rent, transfers,
 purchases, building, buyouts and sales animate a pooled bundle along the actual
 payer/recipient path, using the existing 200 ms money or 450 ms property budget.
 Cancelled timelines cannot hide a later effect. Static reserves follow view
@@ -398,9 +399,9 @@ that allow commercial use and redistribution.
 - `prefers-reduced-motion`: no camera shake, no slow-mo, camera cuts instead of
   sweeps, particles at 30%, but keep money flow animations (they carry information).
 - Every color-coded thing also has an icon or pattern.
-- All decisions reachable by keyboard; essential HUD text ≥ 14 px at 1280×720; numbers have
+- All decisions reachable by keyboard; names, prices and prompts ≥ 14 px and captions ≥ 13 px at 1280×720; numbers have
   sufficient contrast over the 3D scene (panel backgrounds, not raw text on the board).
-- Validate the whole board, corner HUDs, contextual choices and dismissible tools
+- Validate the whole board, the player line, contextual choices and dismissible tools
   at 1280×720, 1440×900 and 1920×1080. Preserve reduced motion and keyboard focus.
   Mobile remains best effort; physical phone FPS is not an acceptance criterion.
 

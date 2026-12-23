@@ -198,16 +198,6 @@ export function tileName(index: number, config?: BoardConfig): string {
 export function levelName(level: number): string {
   return translate(LEVEL_NAMES[level] ?? "", ENGLISH_LEVEL_NAMES[level] ?? "");
 }
-export const TILE_ICONS: Record<string, string> = {
-  start: "↗",
-  island: "☀",
-  championship: "★",
-  "world-tour": "✈",
-  chance: "?",
-  tax: "¤",
-  resort: "☂",
-  city: "⌂",
-};
 export function tileColor(index: number, config?: BoardConfig) {
   const tile = getBoard(config)[index];
   return tile.kind === "city"

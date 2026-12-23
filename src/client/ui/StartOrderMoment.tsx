@@ -3,15 +3,75 @@ import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DECISION_TIMING } from "../../shared/board/index.js";
-import type { PublicState } from "../../shared/engine/index.js";
+import type { PublicState, Seat } from "../../shared/engine/index.js";
 import { director, useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS } from "./board-display.js";
+import PlayerAvatar from "./PlayerAvatar.js";
+import "./MomentCard.css";
 import "./StartOrderMoment.css";
 
-const CORNERS = [3, 0, 1, 2] as const;
-// CSS rotation starts at twelve o'clock; each arrow lands in a HUD quadrant.
-const POINTER_ANGLES = [225, 315, 45, 135] as const;
+/** Players stand on both sides of the compass, clockwise from the lower left. */
+function banks(seats: readonly Seat[]) {
+  const half = Math.ceil(seats.length / 2);
+  return {
+    left: seats.slice(0, half).reverse(),
+    right: seats.slice(half),
+  };
+}
+
+/** Where the needle stops, in degrees from twelve o'clock. */
+function bearing(seats: readonly Seat[], seat: Seat) {
+  const { left, right } = banks(seats);
+  const bank = left.includes(seat) ? left : right;
+  const down =
+    ((bank.indexOf(seat) + 0.5) / bank.length - 0.5) * STAGE.height -
+    STAGE.name;
+  const across = bank === left ? -STAGE.reach : STAGE.reach;
+  return (Math.atan2(across, -down) * 180) / Math.PI;
+}
+/** The stage: its height, centre to portrait, and the lift a name gives it. */
+const STAGE = { height: 300, reach: 206, name: 14 };
+
+function Compass() {
+  const point = (length: number, width: number) => `M0 ${-length}V0H${-width}Z`;
+  return (
+    <svg
+      className="compass"
+      viewBox="-120 -120 240 240"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cy="5" r="112" fill="rgb(21 25 30 / 12%)" />
+      <circle r="112" fill="#dba535" />
+      <circle r="108" fill="#f3c04f" />
+      <circle r="97" fill="#fff" stroke="#dba535" strokeWidth="3" />
+      {Array.from({ length: 36 }, (_, tick) => (
+        <path
+          // biome-ignore lint/suspicious/noArrayIndexKey: the ticks of a dial.
+          key={tick}
+          d={tick % 9 ? "M0-90v6" : "M0-90v11"}
+          stroke={tick % 9 ? "#a9b6bd" : "#15191e"}
+          strokeWidth={tick % 9 ? 1.6 : 3}
+          transform={`rotate(${tick * 10})`}
+        />
+      ))}
+      {[45, 135, 225, 315, 0, 90, 180, 270].map((turn) => (
+        <g key={turn} transform={`rotate(${turn})`}>
+          <path
+            d={point(turn % 90 ? 46 : 72, turn % 90 ? 11 : 15)}
+            fill="#c4dde5"
+          />
+          <path
+            d={point(turn % 90 ? 46 : 72, turn % 90 ? 11 : 15)}
+            fill="#93bccb"
+            transform="scale(-1 1)"
+          />
+        </g>
+      ))}
+    </svg>
+  );
+}
 
 type StartMoment = {
   state: PublicState;
@@ -103,23 +163,50 @@ export default function StartOrderMoment() {
   const starter = state.players.find(
     (player) => player.seat === state.activeSeat,
   );
-  const angle = POINTER_ANGLES[state.activeSeat];
+  const seats = state.players.map((player) => player.seat);
+  const angle = bearing(seats, state.activeSeat);
   const order = state.startingTurnOrder
     .map((seat) => state.players.find((player) => player.seat === seat))
     .filter((player) => player !== undefined);
-  const sectors = [2, 3, 0, 1].map(
-    (seat, index) =>
-      `${state.players.some((player) => player.seat === seat) ? PLAYER_COLORS[seat] : "#dce3df"} ${index * 90}deg ${(index + 1) * 90}deg`,
+  const bank = (side: readonly Seat[]) => (
+    <div className="start-order-bank">
+      {side.map((seat) => {
+        const name = state.players.find((player) => player.seat === seat)?.name;
+        return (
+          <div
+            key={seat}
+            className="start-order-player"
+            data-seat={seat}
+            data-first={settled && seat === state.activeSeat}
+            style={{ "--starter-color": PLAYER_COLORS[seat] } as CSSProperties}
+          >
+            <span className="start-order-portrait">
+              <PlayerAvatar seat={seat} />
+              <span className="start-order-number" aria-hidden="true">
+                {settled ? state.startingTurnOrder.indexOf(seat) + 1 : null}
+              </span>
+            </span>
+            <strong title={name}>{name}</strong>
+          </div>
+        );
+      })}
+    </div>
   );
+  const { left, right } = banks(seats);
 
   return createPortal(
     <dialog
       ref={dialog}
-      className="start-order-dialog"
+      className="moment-dialog start-order-dialog"
       data-starter={state.activeSeat}
       data-revealed={settled}
       data-reduced-motion={reducedMotion}
       aria-labelledby="start-order-title"
+      style={
+        {
+          "--starter-color": PLAYER_COLORS[state.activeSeat],
+        } as CSSProperties
+      }
       onKeyDown={(event) => {
         if (event.key === "Escape") event.stopPropagation();
       }}
@@ -128,16 +215,21 @@ export default function StartOrderMoment() {
         finish.current();
       }}
     >
-      <article className="start-order-moment">
-        <h2 id="start-order-title">{t("Qui commence ?", "Who starts?")}</h2>
-        <div className="start-order-stage">
-          <div
-            className="start-order-wheel"
-            style={{ background: `conic-gradient(${sectors.join(", ")})` }}
-            aria-hidden="true"
-          >
-            <motion.div
-              className="start-order-pointer"
+      <motion.article
+        className="moment-card start-order-moment"
+        initial={reducedMotion ? false : { opacity: 0, y: 28, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.32, ease: [0.2, 0.75, 0.2, 1] }}
+      >
+        <div className="start-order-stage water">
+          {bank(left)}
+          <div className="start-order-compass">
+            <Compass />
+            <motion.svg
+              className="compass compass-needle"
+              viewBox="-120 -120 240 240"
+              aria-hidden="true"
+              focusable="false"
               initial={{ rotate: reducedMotion ? angle : 135 }}
               animate={{ rotate: reducedMotion ? angle : 1440 + angle }}
               transition={{
@@ -145,68 +237,59 @@ export default function StartOrderMoment() {
                 ease: [0.16, 1, 0.3, 1],
               }}
               onAnimationComplete={() => setSettled(true)}
-            />
-            <span className="start-order-hub" />
+            >
+              <path d="M0 86-13 0h26Z" fill="#7f8b93" />
+              <path d="M0 86V0h13Z" fill="#69757d" />
+              <path className="needle-head" d="M0-86-13 0h26Z" />
+              <path d="M0-86V0h13Z" fill="rgb(0 0 0 / 18%)" />
+              <circle r="9" fill="#fff" stroke="#15191e" strokeWidth="4" />
+            </motion.svg>
           </div>
-          {CORNERS.map((seat) => {
-            const player = state.players.find((entry) => entry.seat === seat);
-            if (!player) return null;
-            return (
-              <div
-                key={seat}
-                className="start-order-player"
-                data-seat={seat}
-                data-first={settled && seat === state.activeSeat}
-                style={
-                  { "--starter-color": PLAYER_COLORS[seat] } as CSSProperties
-                }
-              >
-                <span className="start-order-number" aria-hidden="true">
-                  {settled ? state.startingTurnOrder.indexOf(seat) + 1 : null}
-                </span>
-                <strong title={player.name}>{player.name}</strong>
-              </div>
-            );
-          })}
+          {bank(right)}
         </div>
-        <p className="start-order-result" role="status" aria-live="polite">
-          {settled
-            ? t(
-                `${starter?.name ?? "Le premier joueur"} commence !`,
-                `${starter?.name ?? "The first player"} starts!`,
-              )
-            : ""}
-        </p>
-        <ol
-          className="start-order-sequence"
-          aria-label={t("Ordre de jeu", "Turn order")}
-          data-revealed={settled}
-        >
-          {order.map((player, index) => (
-            <li key={player.seat} data-seat={player.seat} title={player.name}>
-              <span
-                className="start-order-number"
-                style={
-                  {
-                    "--starter-color": PLAYER_COLORS[player.seat],
-                  } as CSSProperties
-                }
-                aria-hidden="true"
-              >
-                {index + 1}
-              </span>
-              <span>{player.name}</span>
-            </li>
-          ))}
-        </ol>
-        <button
-          type="button"
-          className="button primary start-order-continue"
-          onClick={() => finish.current()}
-        >
-          {t("Commencer", "Start playing")}
-        </button>
-      </article>
+        <div className="moment-copy">
+          <h2 id="start-order-title">{t("Qui commence ?", "Who starts?")}</h2>
+          <p className="start-order-result" role="status" aria-live="polite">
+            {settled
+              ? t(
+                  `${starter?.name ?? "Le premier joueur"} commence\u00a0!`,
+                  `${starter?.name ?? "The first player"} starts!`,
+                )
+              : ""}
+          </p>
+        </div>
+        <footer>
+          <ol
+            className="start-order-sequence"
+            aria-label={t("Ordre de jeu", "Turn order")}
+            data-revealed={settled}
+          >
+            {order.map((player, index) => (
+              <li key={player.seat} data-seat={player.seat} title={player.name}>
+                <span
+                  className="start-order-number"
+                  style={
+                    {
+                      "--starter-color": PLAYER_COLORS[player.seat],
+                    } as CSSProperties
+                  }
+                  aria-hidden="true"
+                >
+                  {index + 1}
+                </span>
+                <span>{player.name}</span>
+              </li>
+            ))}
+          </ol>
+          <button
+            type="button"
+            className="button primary start-order-continue"
+            onClick={() => finish.current()}
+          >
+            {t("Commencer", "Start playing")}
+          </button>
+        </footer>
+      </motion.article>
     </dialog>,
     document.body,
   );

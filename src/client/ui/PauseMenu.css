@@ -2,12 +2,12 @@
 .pause-dialog {
   position: fixed;
   inset: 0;
-  width: min(440px, calc(100vw / var(--ui-zoom) - 32px));
+  width: min(420px, calc(100vw / var(--ui-zoom) - 32px));
   max-width: none;
   max-height: calc(100svh / var(--ui-zoom) - 48px);
   margin: auto;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--r-panel);
   color: var(--ink);
   background: var(--surface);
@@ -41,7 +41,7 @@
 }
 .pause-dialog-body {
   max-height: calc(100svh / var(--ui-zoom) - 114px);
-  padding: 20px 24px 24px;
+  padding: 20px 24px 14px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -49,61 +49,156 @@
   margin-bottom: 16px;
   color: var(--ink-2);
 }
-.pause-action {
-  min-height: 46px;
-}
-.pause-menu-actions,
-.pause-leave-confirmation {
+.pause-menu-actions {
   display: grid;
-  gap: 8px;
+}
+.pause-primary {
+  min-height: 52px;
+  margin-bottom: 8px;
+  font-size: var(--text-lg);
+}
+/* One entry of the menu; the hover ground reaches past its hairline. */
+.menu-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: calc(100% + 24px);
+  min-height: 56px;
+  margin: 0 -12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-control);
+  color: var(--ink);
+  background: none;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+  transition: background-color var(--fast);
+}
+/* It leads to another page of the same window. */
+.pause-menu-actions > .menu-row::after {
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border: solid var(--ink-2);
+  border-width: 2px 2px 0 0;
+  rotate: 45deg;
+  content: "";
+}
+.menu-row:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.menu-row:active:not(:disabled) {
+  background: var(--surface-3);
+}
+.menu-row:disabled {
+  color: #69747d;
+}
+.pause-menu-actions > * + .menu-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 12px auto;
+  border-top: 1px solid var(--line);
+}
+.pause-menu-actions > .pause-primary + .menu-row::before {
+  display: none;
+}
+.pause-leave:hover:not(:disabled) {
+  color: var(--loss);
+  background: var(--loss-tint);
+}
+.pause-request {
+  padding-bottom: 12px;
+}
+.pause-request .menu-row {
+  min-height: 44px;
+}
+/* The rule of the request lines up with its name. */
+.pause-request p {
+  padding-left: 36px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.pause-leave-confirmation {
+  padding-bottom: 10px;
 }
 .pause-leave-confirmation > p {
-  margin-bottom: 8px;
   font-size: 16px;
   text-wrap: pretty;
 }
-.pause-vote,
-.pause-request {
-  margin-bottom: 20px;
+.pause-leave-confirmation > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
 }
-.pause-vote p,
-.pause-request p {
-  margin: 4px 0 10px;
+.pause-leave-confirmation .button {
+  flex: 1;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+.pause-vote {
+  margin-bottom: 20px;
+  border-radius: var(--r-control);
+}
+.pause-vote > p {
   overflow-wrap: anywhere;
 }
+.pause-vote > p:first-child {
+  font-size: var(--text-lg);
+}
+.pause-vote > p + p {
+  margin-top: 4px;
+  color: var(--ink-2);
+}
 .pause-vote ul {
-  display: grid;
-  gap: 10px;
-  margin: 0;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
 .pause-vote li {
+  --avatar: 34px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px 12px;
+  min-height: 52px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
 }
-.pause-vote :where(li > span) {
+.pause-vote li > span {
+  font-weight: 600;
   overflow-wrap: anywhere;
+}
+.pause-vote li > strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.pause-vote li[data-accepted="true"] > strong {
+  color: var(--gain);
+  font-weight: 650;
 }
 .pause-vote-actions {
   display: flex;
-  grid-column: 1 / -1;
+  grid-column: 2 / -1;
   gap: 8px;
+  padding-bottom: 6px;
 }
-.pause-vote-actions .pause-action {
+.pause-vote-actions .button {
   flex: 1;
-}
-.pause-leave:not([aria-disabled="true"]):not(:disabled) {
-  color: var(--loss);
-}
-.pause-leave:not([aria-disabled="true"]):not(:disabled):hover {
-  color: var(--loss);
-  background: var(--loss-tint);
+  min-height: 40px;
 }
 .pause-error {
-  color: var(--loss);
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: var(--r-control);
+  color: #8f1d17;
+  background: var(--loss-tint);
   overflow-wrap: anywhere;
 }
 @media (max-width: 480px) {

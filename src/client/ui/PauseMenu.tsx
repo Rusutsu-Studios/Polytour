@@ -14,6 +14,7 @@ import { useLocale } from "../i18n.js";
 import type { RoomDebugState } from "../net/room-debug.js";
 import type { PingState } from "../net/use-cloudflare-ping.js";
 import Icon from "./Icon.js";
+import PlayerAvatar from "./PlayerAvatar.js";
 import type { RoomSettingsProps } from "./RoomSettings.js";
 import SettingsPanel, { type SettingsTab } from "./SettingsPanel.js";
 import "./PauseMenu.css";
@@ -57,11 +58,10 @@ export type PauseMenuProps = {
   returnFocus?: { current: HTMLElement | null };
 };
 
-// THESIS: A small pause sheet lets the player adjust their view and return to play.
-// OWN-WORLD: The same white sheet, hairlines and buttons as the rest of the map.
-// STORY: Continue first; settings stay one step away, and leaving is deliberate.
-// FIRST VIEWPORT: A quiet three-action menu; the settings sheet replaces it on request.
-// FORM: Native dialog focus protects settings and each human's pause consent.
+/**
+ * The menu of a match and its settings, in one native dialog: Continue first,
+ * settings one step away, and leaving only after a second answer.
+ */
 export default function PauseMenu({
   game,
   initialSettingsTab,
@@ -102,6 +102,11 @@ export default function PauseMenu({
       player.control === "human" &&
       !player.bankrupt &&
       mySeats.includes(player.seat),
+  );
+  const awaitingAnswer = Boolean(
+    vote?.requiredSeats.some(
+      (seat) => mySeats.includes(seat) && !vote.acceptedSeats.includes(seat),
+    ),
   );
   const canResume = paused && eligible.length > 0;
   const pauseNote = paused
@@ -258,7 +263,6 @@ export default function PauseMenu({
       }}
     >
       <motion.div
-        className="pause-dialog-frame"
         initial={reducedMotion ? false : { opacity: 0.85, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reducedMotion ? 0 : 0.2, ease: "easeOut" }}
@@ -279,7 +283,7 @@ export default function PauseMenu({
           </h2>
           <button
             type="button"
-            className="icon-button pause-close"
+            className="icon-button"
             aria-label={
               game
                 ? t("Revenir au plateau", "Back to the board")
@@ -306,7 +310,7 @@ export default function PauseMenu({
               <p role="status">{voteSummary}</p>
               <button
                 type="button"
-                className="button secondary pause-action pause-secondary"
+                className="button secondary small"
                 onClick={showVote}
               >
                 {t("Voir le vote", "See the vote")}
@@ -336,9 +340,11 @@ export default function PauseMenu({
                   );
                   const accepted = vote.acceptedSeats.includes(seat);
                   return (
-                    <li key={seat}>
+                    <li key={seat} data-accepted={accepted}>
+                      <PlayerAvatar seat={seat} />
                       <span>{player?.name}</span>
                       <strong>
+                        {accepted && <Icon name="check" size={18} />}
                         {accepted
                           ? t("D’accord", "Agreed")
                           : t("En attente", "Waiting")}
@@ -347,7 +353,7 @@ export default function PauseMenu({
                         <div className="pause-vote-actions">
                           <button
                             type="button"
-                            className="button primary pause-action pause-primary"
+                            className="button primary small"
                             disabled={blocked}
                             aria-label={t(
                               `Accepter la pause pour ${player?.name}`,
@@ -359,7 +365,7 @@ export default function PauseMenu({
                           </button>
                           <button
                             type="button"
-                            className="button secondary pause-action pause-secondary"
+                            className="button secondary small"
                             disabled={blocked}
                             aria-label={t(
                               `Refuser la pause pour ${player?.name}`,
@@ -377,41 +383,13 @@ export default function PauseMenu({
               </ul>
             </section>
           )}
-          {game &&
-            page === "menu" &&
-            !solo &&
-            !game.pause &&
-            game.status === "active" &&
-            eligible.length > 0 && (
-              <div className="pause-request">
-                <button
-                  type="button"
-                  className="button secondary pause-action pause-secondary"
-                  disabled={blocked || cooldown > 0}
-                  onClick={onRequestPause}
-                >
-                  <Icon name="pause" size={18} />
-                  {t("Demander une pause", "Request pause")}
-                </button>
-                <p>
-                  {cooldown > 0
-                    ? t(
-                        `Nouvelle demande dans ${countdown(cooldown)}.`,
-                        `Next request in ${countdown(cooldown)}.`,
-                      )
-                    : t(
-                        "Une demande toutes les 5 minutes pour la salle.",
-                        "One request every 5 minutes for the room.",
-                      )}
-                </p>
-              </div>
-            )}
           {game && page === "menu" && (
             <div className="pause-menu-actions">
               <button
                 ref={continueRef}
                 type="button"
-                className="button primary pause-action pause-primary"
+                // A pending answer is the one thing to do; Continue steps back.
+                className={`button ${awaitingAnswer ? "secondary" : "primary"} pause-primary`}
                 onClick={canResume ? onResume : onClose}
                 disabled={canResume && blocked}
               >
@@ -420,25 +398,52 @@ export default function PauseMenu({
                   : t("Continuer", "Continue")}
                 <Icon name="arrow" size={20} />
               </button>
+              {!solo &&
+                !game.pause &&
+                game.status === "active" &&
+                eligible.length > 0 && (
+                  <div className="pause-request">
+                    <button
+                      type="button"
+                      className="menu-row"
+                      disabled={blocked || cooldown > 0}
+                      onClick={onRequestPause}
+                    >
+                      <Icon name="pause" size={22} />
+                      <span>{t("Demander une pause", "Request pause")}</span>
+                    </button>
+                    <p>
+                      {cooldown > 0
+                        ? t(
+                            `Nouvelle demande dans ${countdown(cooldown)}.`,
+                            `Next request in ${countdown(cooldown)}.`,
+                          )
+                        : t(
+                            "Une demande toutes les 5 minutes pour la salle.",
+                            "One request every 5 minutes for the room.",
+                          )}
+                    </p>
+                  </div>
+                )}
               <button
                 ref={settingsRef}
                 type="button"
-                className="button secondary pause-action pause-secondary pause-settings"
+                className="menu-row"
                 aria-label={t("Réglages", "Settings")}
                 title={t("Réglages", "Settings")}
                 onClick={() => setPage("settings")}
               >
-                <Icon name="settings" size={20} />
+                <Icon name="settings" size={22} />
                 <span>{t("Réglages", "Settings")}</span>
               </button>
               <button
                 ref={leaveRef}
                 type="button"
-                className="button quiet pause-action pause-leave"
+                className="menu-row pause-leave"
                 onClick={() => setPage("confirm-leave")}
               >
-                <Icon name="exit" size={20} />
-                {t("Quitter", "Leave")}
+                <Icon name="exit" size={22} />
+                <span>{t("Quitter", "Leave")}</span>
               </button>
             </div>
           )}
@@ -450,22 +455,23 @@ export default function PauseMenu({
                   "You will return to the lobby. The game will continue for the other players.",
                 )}
               </p>
-              <button
-                ref={stayRef}
-                type="button"
-                className="button primary pause-action pause-primary"
-                onClick={backToMenu}
-              >
-                {t("Rester dans la partie", "Stay in the game")}
-              </button>
-              <button
-                type="button"
-                className="button quiet pause-action pause-leave"
-                onClick={onLeave}
-              >
-                <Icon name="exit" size={20} />
-                {t("Quitter la partie", "Leave the game")}
-              </button>
+              <div>
+                <button
+                  ref={stayRef}
+                  type="button"
+                  className="button secondary"
+                  onClick={backToMenu}
+                >
+                  {t("Rester dans la partie", "Stay in the game")}
+                </button>
+                <button
+                  type="button"
+                  className="button danger"
+                  onClick={onLeave}
+                >
+                  {t("Quitter la partie", "Leave the game")}
+                </button>
+              </div>
             </div>
           )}
           {page === "settings" && (

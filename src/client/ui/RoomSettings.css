@@ -145,8 +145,6 @@
 }
 .room-settings-fairness summary {
   color: var(--ink);
-  font-weight: 600;
-  cursor: pointer;
 }
 .room-settings-fairness p {
   max-width: 65ch;

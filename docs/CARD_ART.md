@@ -1,66 +1,50 @@
-# Original card art
+# Pictures of the interface
 
-Every Chance card has its own flat drawing in `src/client/ui/CardArt.tsx`:
-one subject (a flag, an island, a cracked house, a die and an arrow…) on one
-plain colour, readable as a 44-pixel thumbnail. The drawings are inline SVG, so
-they need no download and follow the card's die roll. They replaced three
-shared, detailed generated illustrations (#61).
+Every picture in the interface is inline SVG drawn from one kit of parts,
+`src/client/ui/iso-kit.tsx`. Nothing is downloaded, nothing is generated, and the
+pictures follow the state of the match: the owner's colour on a roof, the pawn of
+the player who drew the card, the roll of a card that moves a pawn.
 
-In game, a drawn card shows only its title, its drawing and one short line, in a
-gold frame for a good card and a wooden one for a bad card. How to play keeps the
-full description and rule notes for each card.
+No competitor artwork is shipped or used as a source. All geometry is original.
 
-No competitor artwork is shipped. Property previews and physical banknote
-stacks are original code-native geometry.
+## The kit
 
-## References used
+- **Projection:** 2:1 isometric, one unit of ground is 24 by 12 pixels.
+  `at(x, y, z)` turns ground coordinates into a point of the picture. The left and
+  right faces of a box are always the same two shades, so light comes from the upper
+  left everywhere.
+- **Parts:** `Box`, `Slab`, `Poly`, `House`, `Tree`, `Palm`, `Parasol`, `Flag`,
+  `Coins`, `Bills`, `Die`, `Car`, `Cup`, `Drum`, `Road` and `Town` (the pale blocks
+  behind a wide scene). `OnGround` and `OnWall` lay a flat drawing on a surface.
+- **Colours:** walls are white with cool grey shades. `--region` tints the ground,
+  `--owner` paints roofs and flags. Use a player's colour only for something that
+  player owns, or for the pawn itself.
+- **Pawns:** `PawnFigure` in `PawnPortrait.tsx` shares its hats and faces with the
+  portraits. It can rest, cheer or shrug, glad or sorry.
 
-- [Business Tour UI archive](https://interfaceingame.com/games/business-tour/):
-  reference for centered purchase decisions, dimmed board, illustrated stages,
-  visible price and remaining cash, and money surrounding the board.
-- [Hasbro Monopoly instructions](https://www.hasbro.com/common/instruct/Monopoly_Vintage.pdf):
-  reference for showing a drawn card and its instructions, and separating
-  property price, rent and bank payments. These are interaction references;
-  Polytour keeps its own engine rules and existing economy.
+## Where they are used
 
-The card presenter shares the event Director with the scene. A card stays
-visible for up to 2.6 seconds (850 ms when catching up) or until Continue/Escape.
-Effects then resume in event order. Automatic recovery, reconnect and snapshot replacement
-cancel the reading moment and reconcile to the server. The server's existing
-decision clock continues; the popup does not pause a match or change a rule.
+| Component | Scene |
+| --- | --- |
+| `PlaceScene` | A space on its sheet: a city at each building level, a beach, the corners, tax |
+| `CardArt` | One scene per Chance card; `wide` runs edge to edge in the moment, the default is the stamp of How to play |
+| `Notice` | The city somebody cannot afford, its price on a sign, the buyer and the owner |
+| `MatchResults` | The podium, one step per rank, for any number of players |
+| `NotFound` | A road that ends at the edge of the board |
 
-## Generated notice scenes
+A good card stands on green ground and a bad one on warm ground, so the picture says
+which it is before the words do. Every card also has a title and one short line.
 
-The "cannot afford" notice (#98) shows a generated cartoon scene in its cloud
-stage, chosen by the player's colour (`src/client/ui/notice/buy-<seat>.webp`,
-`buyout-<buyer>-<owner>.webp`). The images hold no text: the game writes the
-real price on the blank sign, and the banner stays HTML in both languages.
-No competitor artwork, name or composition is used in prompts or images.
+## Adding a scene
 
-**Recipe**, so later scenes and cards keep exactly this style. The full
-prompts, seeds and edit chain are in `tools/art/notice-recipe.json`.
+1. Start from the nearest existing scene and move its parts. Add a part to the kit
+   only when a second scene can use it.
+2. Draw from back to front: SVG has no depth, so order decides what covers what.
+3. Check it at three sizes: 620 pixels wide in a moment, about 170 in the catalogue and
+   on a phone. Something that reads only at full size does not belong in the stamp.
+4. Keep room at the lower left of a wide scene for the portrait that stands on its edge.
+5. Mark the picture `aria-hidden`; the words beside it carry the information.
 
-- Local ComfyUI with FLUX.2 [klein] 9B distilled, the Qwen3 8B fp8 text
-  encoder and the FLUX.2 VAE: euler, 4 steps, CFG 1, 1344x768.
-  `python tools/art/generate.py jobs.json outdir` queues jobs on
-  `127.0.0.1:8188`; a job with `"source"` edits that image instead.
-- Style sentence, appended to every new scene: vibrant cartoon board-game
-  illustration, bold rounded shapes, saturated colours, soft cel shading,
-  warm sunny light, big expressive heads, sunny sky, rounded houses, a blank
-  cream wooden sign, no text.
-- One character family: the buyer is the brown-bob woman of `buy-2`. Never
-  redraw her: add new characters into her approved image instead (the
-  buyout owner, an ordinary businessman holding the blank sign, was added
-  this way), so she stays identical. Make the player colours by editing only
-  the jacket colour, and keep her dark purple trousers. These edits keep the
-  faces, poses and sign position, so one sign position serves every colour.
-- Poses: symmetric and front facing, both hands busy, "exactly two arms, one
-  from each shoulder". Calm expressions: frustrated or sheepish, never
-  screaming.
-- Review every candidate on a full-resolution crop before showing it: trace
-  each arm from its shoulder, count the hands and fingers, and check that
-  pockets, wallets and coins are what they claim to be. Thumbnails hide
-  extra arms and floating objects.
-- Run the tools with ComfyUI's bundled Python (it has Pillow, NumPy and
-  SciPy). `find-sign.py image.png` measures the blank sign; its
-  stage centre and width go in `SIGNS` in `src/client/ui/Notice.tsx`.
+The social card (`public/social-card.svg` and its 1200 by 630 PNG) is drawn from the
+same parts. A card reading moment lasts as long as ANIMATION.md says; the picture never
+delays the queue.

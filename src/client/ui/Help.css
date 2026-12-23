@@ -1,76 +1,61 @@
-.help-dialog {
-  width: min(600px, calc(100vw / var(--ui-zoom) - 32px));
-  max-height: calc(100svh / var(--ui-zoom) - 48px);
-  padding: 24px 28px 28px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-panel);
-  color: var(--ink);
-  background: var(--surface);
-  box-shadow: var(--shadow-lift);
-  overflow-y: auto;
-  zoom: var(--ui-zoom);
+.help-lead {
+  font-size: var(--text-lg);
 }
-.help-dialog::backdrop {
-  background: var(--scrim);
+.help-card-shortcut {
+  margin-top: 4px;
 }
-.help-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-.help-top h2 {
-  font-size: 26px;
-}
-.help-dialog > p,
-.help-dice > p {
-  max-width: 62ch;
-  margin-top: 8px;
-  color: var(--ink-2);
-}
+/* The four steps of a game, each with its picture. */
 .rules-list {
   display: grid;
-  gap: 16px;
-  margin: 20px 0;
+  gap: 18px;
+  margin: 18px 0 28px;
   padding: 0;
   list-style: none;
-  counter-reset: rules;
 }
 .rules-list li {
-  position: relative;
-  padding-left: 36px;
-  counter-increment: rules;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 2px 16px;
 }
-.rules-list li::before {
-  content: counter(rules);
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 24px;
-  color: var(--ink-2);
-  font-size: var(--text-lg);
-  font-weight: 650;
-  line-height: 1.4;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
+.rules-list svg {
+  display: block;
+  grid-row: 1 / -1;
+  width: 116px;
+  height: 88px;
+  border-radius: var(--r-control);
 }
 .rules-list b {
-  display: block;
   font-size: 16px;
   font-weight: 650;
 }
 .rules-list span {
-  display: block;
-  margin-top: 2px;
+  color: var(--ink-2);
+}
+.help-cards h3,
+.help-dice h3 {
+  font-size: var(--title-sm);
+}
+.help-cards h3:focus {
+  outline: none;
+}
+.help-cards > p,
+.help-dice > p {
+  margin-top: 4px;
   color: var(--ink-2);
 }
 .help-dice {
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
+  margin-top: 28px;
 }
-.help-dice h3 {
-  font-size: 16px;
+.help-dialog .sheet-footer .button {
+  flex: 1;
 }
-.help-dialog > .button {
-  margin-top: 20px;
+@media (max-width: 480px) {
+  .rules-list li {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+  .rules-list svg {
+    width: 84px;
+    height: 72px;
+  }
 }

@@ -186,6 +186,39 @@
   border-color: var(--line);
   background: var(--surface-2);
 }
+/* A native list with our own arrows: the wrapper holds the select, then the icon. */
+.select {
+  position: relative;
+  display: grid;
+  align-items: center;
+}
+.select select {
+  width: 100%;
+  height: 44px;
+  padding: 0 38px 0 14px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  appearance: none;
+  background: var(--surface);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: border-color var(--fast);
+}
+.select select:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+.select select:disabled {
+  color: var(--ink-2);
+  border-color: var(--line);
+  cursor: not-allowed;
+}
+.select > svg {
+  position: absolute;
+  right: 13px;
+  pointer-events: none;
+}
 .field-note {
   color: var(--ink-2);
   font-size: var(--text-sm);
@@ -203,6 +236,39 @@
 .field .error-message {
   padding: 0;
   background: none;
+}
+
+/* A detail to open: the arrow turns down with it. */
+summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  border-radius: 6px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::before {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 3px 0 1px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  rotate: 45deg;
+  transition: rotate var(--fast) var(--ease);
+  content: "";
+}
+details[open] > summary::before {
+  rotate: 135deg;
+}
+summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 /* Segmented: two to five short answers, one selected. Children are labels

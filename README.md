@@ -40,8 +40,8 @@ Return to your own three-house city after a completed lap to build its hotel.
 The direct-hotel custom option is an explicit exception. Existing rooms preserve
 their earlier construction rule; create a fresh room to try the new progression.
 
-The current visual target is a viewport-filling isometric board with four compact
-player HUDs at its corners, a contextual action area and discreet menus. Play with
+The current visual target is a viewport-filling isometric board with the players on
+one line above it, sheets that open beside it and discreet menus. Play with
 a mouse and keyboard. The minimum desktop target is 1280×720; the main review
 sizes are 1440×900 and 1920×1080. Journal, dice information, instructions and tile details
 open on demand. Mobile is best effort and is not required for this checkpoint.

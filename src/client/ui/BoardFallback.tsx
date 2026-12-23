@@ -11,12 +11,21 @@ import ActionButton from "./ActionButton.js";
 import {
   money,
   PLAYER_COLORS,
-  TILE_ICONS,
   tileColor,
   tileName,
   tilePrice,
 } from "./board-display.js";
+import PlayerAvatar from "./PlayerAvatar.js";
 import "./BoardFallback.css";
+
+/** Column and row of a space on the ring: Start at the lower right, then around. */
+function ringPlace(tile: number) {
+  const along = tile % 8;
+  if (tile < 8) return { gridColumn: 9 - along, gridRow: 9 };
+  if (tile < 16) return { gridColumn: 1, gridRow: 9 - along };
+  if (tile < 24) return { gridColumn: 1 + along, gridRow: 1 };
+  return { gridColumn: 9, gridRow: 1 + along };
+}
 
 /** The whole board as plain buttons, when WebGL is missing or fails. */
 export default function BoardFallback({
@@ -48,75 +57,89 @@ export default function BoardFallback({
       data-pick-active={targets != null}
       aria-label={t("Plateau accessible", "Accessible board")}
     >
-      <p className="flat-board-note">
-        {t("Vue légère du plateau", "Simple board view")}
-      </p>
-      {getBoard(boardConfig).map((tile) => {
-        const owner = state ? getProperty(state, tile.index)?.owner : null;
-        return (
-          <ActionButton
-            type="button"
-            key={tile.index}
-            style={
-              {
-                "--tile-color": tileColor(tile.index, boardConfig),
-              } as CSSProperties
-            }
-            data-sale={saleTargets?.includes(tile.index) || undefined}
-            data-pick={targets?.includes(tile.index) || undefined}
-            aria-pressed={
-              choices?.includes(tile.index) ? chosen === tile.index : undefined
-            }
-            aria-label={
-              state && saleTargets?.includes(tile.index)
-                ? t(
-                    `Choisir ${tileName(tile.index, boardConfig)} à vendre · ${money(propertyRefund(state, tile.index))}`,
-                    `Select ${tileName(tile.index, boardConfig)} to sell · ${money(propertyRefund(state, tile.index))}`,
-                  )
-                : undefined
-            }
-            disabledReason={
-              saleBlocked
-                ? t(
-                    "Attendez la fin de l’action en cours.",
-                    "Wait for the current action to finish.",
-                  )
-                : t(
-                    "Choisissez une propriété en surbrillance disponible pour cette action.",
-                    "Choose a highlighted property available for this action.",
-                  )
-            }
-            disabled={
-              choices !== undefined &&
-              (saleBlocked || !choices.includes(tile.index))
-            }
-            onClick={() => onSelect(tile.index)}
-          >
-            <span>{tileName(tile.index, boardConfig)}</span>
-            <b
+      <div className="flat-board-ring">
+        <p className="flat-board-note">
+          {t("Vue légère du plateau", "Simple board view")}
+        </p>
+        {getBoard(boardConfig).map((tile) => {
+          const owner = state ? getProperty(state, tile.index)?.owner : null;
+          const price = tilePrice(
+            tile.index,
+            state ?? (config ? { config } : null),
+          );
+          const amount =
+            state && saleTargets?.includes(tile.index)
+              ? `+${money(propertyRefund(state, tile.index))}`
+              : state && owner != null
+                ? money(propertyRent(state, tile.index))
+                : price != null && money(price);
+          const visitors =
+            state?.players.filter(
+              (player) => !player.bankrupt && player.position === tile.index,
+            ) ?? [];
+          return (
+            <ActionButton
+              type="button"
+              key={tile.index}
               style={
-                owner != null ? { color: PLAYER_COLORS[owner] } : undefined
+                {
+                  ...ringPlace(tile.index),
+                  "--tile-color": tileColor(tile.index, boardConfig),
+                } as CSSProperties
               }
+              data-sale={saleTargets?.includes(tile.index) || undefined}
+              data-pick={targets?.includes(tile.index) || undefined}
+              aria-pressed={
+                choices?.includes(tile.index)
+                  ? chosen === tile.index
+                  : undefined
+              }
+              aria-label={
+                state && saleTargets?.includes(tile.index)
+                  ? t(
+                      `Choisir ${tileName(tile.index, boardConfig)} à vendre · ${money(propertyRefund(state, tile.index))}`,
+                      `Select ${tileName(tile.index, boardConfig)} to sell · ${money(propertyRefund(state, tile.index))}`,
+                    )
+                  : undefined
+              }
+              disabledReason={
+                saleBlocked
+                  ? t(
+                      "Attendez la fin de l’action en cours.",
+                      "Wait for the current action to finish.",
+                    )
+                  : t(
+                      "Choisissez une propriété en surbrillance disponible pour cette action.",
+                      "Choose a highlighted property available for this action.",
+                    )
+              }
+              disabled={
+                choices !== undefined &&
+                (saleBlocked || !choices.includes(tile.index))
+              }
+              onClick={() => onSelect(tile.index)}
             >
-              {state && saleTargets?.includes(tile.index)
-                ? `+${money(propertyRefund(state, tile.index))}`
-                : state && owner != null
-                  ? money(propertyRent(state, tile.index))
-                  : tilePrice(
-                        tile.index,
-                        state ?? (config ? { config } : null),
-                      ) != null
-                    ? money(
-                        tilePrice(
-                          tile.index,
-                          state ?? (config ? { config } : null),
-                        ) ?? 0,
-                      )
-                    : TILE_ICONS[tile.kind]}
-            </b>
-          </ActionButton>
-        );
-      })}
+              <span>{tileName(tile.index, boardConfig)}</span>
+              {amount && (
+                <b
+                  style={
+                    owner != null ? { color: PLAYER_COLORS[owner] } : undefined
+                  }
+                >
+                  {amount}
+                </b>
+              )}
+              {visitors.length > 0 && (
+                <span className="flat-board-visitors">
+                  {visitors.map((player) => (
+                    <PlayerAvatar key={player.seat} seat={player.seat} />
+                  ))}
+                </span>
+              )}
+            </ActionButton>
+          );
+        })}
+      </div>
     </section>
   );
 }

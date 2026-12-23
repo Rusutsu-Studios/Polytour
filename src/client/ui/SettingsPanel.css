@@ -24,11 +24,6 @@
   justify-content: space-between;
   gap: 16px;
 }
-.settings-vote .pause-action {
-  min-height: 36px;
-  padding: 6px 14px;
-  font-size: var(--text-sm);
-}
 .personal-settings {
   display: grid;
   flex: 1;
@@ -76,12 +71,15 @@
   color: var(--select);
   background: transparent;
 }
+/* `--tab` is the row of the open page. */
 .settings-tab-marker {
   position: absolute;
   inset: 0 0 auto;
   height: 44px;
   border-radius: var(--r-control);
   background: var(--select-tint);
+  translate: 0 calc(var(--tab) * 46px);
+  transition: translate var(--base) var(--ease);
 }
 .settings-language {
   display: grid;
@@ -89,18 +87,6 @@
   padding-inline: 4px;
   font-size: var(--text-sm);
   font-weight: 600;
-}
-.settings-language select {
-  width: 100%;
-  min-height: 42px;
-  padding: 8px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-control);
-  color: var(--ink);
-  background: var(--surface);
-}
-.settings-language select:hover {
-  border-color: var(--ink);
 }
 .settings-panel {
   padding: 8px 28px 24px;
@@ -169,11 +155,6 @@
 }
 .settings-zoom input {
   flex: 1;
-  min-width: 0;
-  height: 32px;
-  margin: 0;
-  accent-color: var(--select);
-  cursor: pointer;
 }
 .settings-zoom :is(input:disabled, button[aria-disabled="true"]) {
   opacity: 0.45;
@@ -254,10 +235,8 @@
   margin-top: 16px;
 }
 .settings-credits summary {
-  width: fit-content;
   color: var(--ink);
   font-size: 16px;
-  font-weight: 600;
 }
 .settings-credits h3 {
   margin: 12px 0 4px;

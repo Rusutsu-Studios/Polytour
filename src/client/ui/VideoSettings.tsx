@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { type CSSProperties, useEffect, useId, useState } from "react";
 import { BOARD_ZOOM, clampBoardZoom } from "../board-view.js";
 import { useLocale } from "../i18n.js";
 import { updateSettings, useSettings } from "../settings/store.js";
@@ -99,6 +99,12 @@ export default function VideoSettings({
           </ActionButton>
           <input
             type="range"
+            className="range"
+            style={
+              {
+                "--setting-progress": `${((boardZoom - BOARD_ZOOM.min) / (BOARD_ZOOM.max - BOARD_ZOOM.min)) * 100}%`,
+              } as CSSProperties
+            }
             min={BOARD_ZOOM.min}
             max={BOARD_ZOOM.max}
             step={BOARD_ZOOM.step}
@@ -144,7 +150,7 @@ export default function VideoSettings({
       <div className="settings-actions">
         <ActionButton
           type="button"
-          className="button secondary pause-action pause-secondary"
+          className="button secondary"
           disabled={!zoomAvailable}
           disabledReason={t(
             "Le recentrage est disponible sur le plateau 3D.",
@@ -157,7 +163,7 @@ export default function VideoSettings({
         </ActionButton>
         <ActionButton
           type="button"
-          className="button secondary pause-action pause-secondary"
+          className="button secondary"
           aria-pressed={fullscreen.active}
           disabled={!fullscreen.supported}
           disabledReason={t(

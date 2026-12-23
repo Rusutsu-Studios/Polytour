@@ -265,7 +265,7 @@ export default function PlaceDecision({
         <DecisionTimer seconds={countdown} />
         <button
           type="button"
-          className="icon-button decision-minimize"
+          className="icon-button"
           aria-label={t("Réduire le choix", "Minimize the decision")}
           onClick={onDismiss}
         >

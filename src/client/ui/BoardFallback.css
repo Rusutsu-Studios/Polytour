@@ -1,65 +1,125 @@
-/* The board as plain buttons, for browsers without WebGL. */
+/* The board as a ring of plain buttons, for browsers without WebGL. */
 .flat-board {
+  position: absolute;
+  inset: 8px 24px 24px;
+  container-type: inline-size;
+  zoom: var(--ui-zoom);
+}
+/* The preview runs past the window; the ring has to stay inside it. */
+.welcome-board-preview .flat-board {
+  inset: 8px calc(19.4% + 28px) 56px 32px;
+}
+.game-shell .flat-board {
+  inset: 96px 84px 84px;
+}
+.flat-board-ring {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-content: center;
-  gap: 6px;
+  grid-template-rows: repeat(9, minmax(38px, 66px));
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  place-content: safe center stretch;
+  gap: 5px;
+  max-width: 1060px;
   height: 100%;
-  padding: 76px 20px 20px;
+  margin: 0 auto;
+  padding: 8px;
   overflow: auto;
 }
 .flat-board button {
-  padding: 8px 6px;
-  border: 1px solid var(--line);
+  position: relative;
+  display: grid;
+  place-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
   border-top: 5px solid var(--tile-color);
   border-radius: var(--r-small);
   color: var(--ink);
   background: var(--surface);
+  box-shadow: 0 1px 2px rgb(21 25 30 / 12%);
   font-size: var(--text-xs);
+  line-height: 1.2;
+  text-align: center;
 }
-.flat-board button:hover {
+.flat-board button:hover:not([aria-disabled="true"]) {
   background: var(--surface-2);
 }
-.flat-board button :is(span, b) {
-  display: block;
+.flat-board b {
+  font-weight: 700;
 }
 .flat-board-note {
-  grid-column: 1 / -1;
-  font-size: var(--text-sm);
+  grid-row: 5;
+  grid-column: 3 / 8;
+  align-self: center;
+  color: #46525c;
+  text-align: center;
 }
-.game-shell .flat-board {
+.flat-board-visitors {
+  --avatar: 26px;
   position: absolute;
-  top: 50%;
-  left: 50%;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 8px;
-  width: min(1000px, calc(100vw - 200px));
-  height: min(70svh, 700px);
-  padding: 0;
-  translate: -50% -50%;
+  right: -5px;
+  bottom: -7px;
+  z-index: 1;
+  display: flex;
+}
+.flat-board-visitors > * + * {
+  margin-left: -10px;
 }
 .flat-board button[data-pick="true"] {
   outline: 3px solid var(--select);
-  outline-offset: -3px;
+  outline-offset: -1px;
 }
 .flat-board button[data-sale="true"] {
   outline: 3px solid var(--gain);
-  outline-offset: -3px;
+  outline-offset: -1px;
 }
 .flat-board button[aria-pressed="true"] {
   outline-color: var(--ink);
   background: var(--gain-tint);
 }
 .flat-board[data-sale-active="true"] button:not([data-sale="true"]) {
-  color: #69747d;
+  border-top-color: var(--line-strong);
+  color: #5d6871;
   background: var(--surface-3);
-  filter: grayscale(1);
+}
+@media (max-height: 760px) {
+  .flat-board button {
+    padding: 0 3px;
+    gap: 0;
+  }
+}
+/* The ring steps aside for the sheet of a space, like the 3D board. */
+@media (min-width: 901px) {
+  body:has(:is(.place-sheet[open], .corner-sheet)[data-side="right"])
+    .flat-board {
+    right: 432px;
+  }
+  body:has(.place-sheet[open][data-side="left"]) .flat-board {
+    left: 490px;
+  }
 }
 @media (max-width: 900px) {
+  .welcome-board-preview .flat-board {
+    inset: 8px 12px;
+  }
   .game-shell .flat-board {
+    inset: 170px 12px 150px;
+  }
+}
+/* Too narrow for a ring: the spaces in order, four to a line. */
+@container (max-width: 700px) {
+  .flat-board-ring {
+    grid-template-rows: none;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    width: calc(100vw - 24px);
-    height: auto;
-    max-height: calc(100svh - 320px);
+    grid-auto-rows: 58px;
+    align-content: safe center;
+  }
+  .flat-board button {
+    /* biome-ignore lint/complexity/noImportantStyles: the ring sets its places inline. */
+    grid-area: auto !important;
+  }
+  .flat-board-note {
+    grid-row: 1;
+    grid-column: 1 / -1;
   }
 }

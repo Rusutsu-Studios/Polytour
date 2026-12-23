@@ -1,7 +1,7 @@
 # Tech stack and why
 
 Target: a **desktop browser** property-board game, played on PC with a mouse and
-keyboard. A large isometric board and compact corner HUDs define the experience;
+keyboard. A large isometric board with a light interface at its edges defines the experience;
 mobile adaptation and PWA installation are optional future work. Pin exact
 versions at scaffold time and record them in `package.json`; this doc records the
 *choices* and the reasons.
@@ -25,6 +25,7 @@ versions at scaffold time and record them in `package.json`; this doc records th
 | Styling | **Tailwind CSS v4** | Fast iteration on HUD/menus; design tokens as CSS vars. | CSS modules (fine, slower to iterate). |
 | Client state | **Zustand** | Tiny; works inside and outside React (Director and R3F `useFrame` read it without re-renders). | Redux Toolkit (more ceremony), Jotai (fine, but Zustand fits the two-store model better). |
 | Networking | **`partysocket`** client | Reconnecting WebSocket with backoff; made for DO-backed rooms. Use it with `maxEnqueuedMessages: 0`: its offline buffer would replay stale intents before `sync` (see PROTOCOL.md). | Hand-rolled reconnect logic. |
+| Fonts | **Figtree**, from `@fontsource-variable/figtree` (OFL 1.1) | One variable file covers every weight of the interface, Latin and extended Latin, self-hosted with the build: no request to a font service, no layout shift from a second family. The licence allows bundling and redistribution. | System fonts (a different game on every computer), Google Fonts (third-party request). |
 | Audio | **Howler.js** | Audio sprites, pooling, mobile unlock quirks handled. Sound effects only: the music streams through a bare media element (see ANIMATION.md, Sound). | Raw Web Audio (more work), Tone.js (music-focused, overkill). |
 | Tests | **Vitest 4** + **`@cloudflare/vitest-plugin`**, **fast-check**, **Playwright** | Engine unit + property tests, DO tests inside `workerd`, end-to-end multi-tab games. | Jest (not supported for Workers). |
 | Lint/format | **Biome** | One fast tool for lint + format. | ESLint + Prettier (slower, more config). |
@@ -92,12 +93,13 @@ criterion is required for this prototype.
    -20 LUFS and exports 48 kHz `.webm` (Opus), one file per sound: 80 kbps for
    music, streamed one piece at a time, 96 kbps for effects. The originals stay out
    of the repository; `public/assets/audio/CREDITS.md` lists where each came from.
-5. Fonts: one display face + one UI face, self-hosted `woff2`, subset.
+5. Fonts: one family, Figtree, as self-hosted variable `woff2` files split by script
+   (`src/client/styles/fonts.css`). Vite fingerprints them like any other asset.
 
 ## Desktop first, other platforms later
 
-- Ship the browser PC experience first: viewport-filling board, compact corner
-  information, keyboard-accessible decisions and overlays, mouse tile inspection.
+- Ship the browser PC experience first: viewport-filling board, players on one
+  line above it, keyboard-accessible decisions and overlays, mouse tile inspection.
 - Preserve best-effort narrow-screen behavior without making portrait or touch
   design a desktop acceptance criterion. A dedicated mobile/PWA adaptation can
   later add touch controls, audio unlocking and optional haptics.

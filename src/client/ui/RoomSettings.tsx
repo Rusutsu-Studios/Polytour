@@ -85,7 +85,7 @@ function NumberSetting({
   return (
     <div className={`room-setting${wide ? " room-setting--wide" : ""}`}>
       <div className="room-setting-heading">
-        <span className="room-setting-label">
+        <span>
           <label htmlFor={`${id}-range`}>{label}</label>
         </span>
         <output htmlFor={`${id}-range`}>
@@ -221,15 +221,15 @@ function BotDifficultySetting({
       aria-labelledby={`${id}-label`}
     >
       <legend>
-        <span className="room-setting-label">
+        <span>
           <span id={`${id}-label`}>
             {t("Niveau des bots", "Default bot difficulty")}
           </span>
         </span>
       </legend>
-      <div className="segmented room-setting-pills">
+      <div className="segmented">
         {(["easy", "medium", "hard"] as const).map((option: BotDifficulty) => (
-          <div className="room-setting-bot-option" key={option}>
+          <div key={option}>
             <label
               className="room-setting-pill"
               data-help-title={botDifficultyName(option)}
@@ -358,7 +358,7 @@ function TimeSetting({
       aria-labelledby={`${id}-label`}
     >
       <legend>
-        <span className="room-setting-label">
+        <span>
           <span id={`${id}-label`}>{label}</span>
         </span>
       </legend>
@@ -422,7 +422,7 @@ function TimeSetting({
           <span>{suffix}</span>
         </div>
       </div>
-      <div className="segmented room-setting-pills">
+      <div className="segmented">
         {choices.map((option) => (
           <label className="room-setting-pill" key={option ?? "unlimited"}>
             <input
@@ -537,7 +537,7 @@ export function RoomSettings({
         <legend>{t("Règles personnalisées", "Custom rules")}</legend>
         <div className="room-settings-toggles">
           {TOGGLES.map(([key, fr, en]) => (
-            <div className="room-setting-toggle-row" key={key}>
+            <div key={key}>
               <label className="room-setting-toggle">
                 <input
                   type="checkbox"

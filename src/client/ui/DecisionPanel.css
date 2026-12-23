@@ -153,37 +153,13 @@
   font-variant-numeric: tabular-nums;
 }
 /* The list is the keyboard's way to the lots, and names the one picked. */
-.corner-select {
-  position: relative;
-  display: grid;
-  align-items: center;
-}
-.corner-select select {
-  width: 100%;
+.corner-choice .select select {
   height: 34px;
-  padding: 0 30px 0 10px;
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
+  padding-inline: 10px 30px;
   border-radius: 8px;
-  appearance: none;
-  background: var(--surface);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  transition: border-color var(--fast);
 }
-.corner-select select:hover:not(:disabled) {
-  border-color: var(--ink);
-}
-.corner-select select:disabled {
-  color: var(--ink-2);
-  border-color: var(--line);
-  cursor: not-allowed;
-}
-.corner-select > svg {
-  position: absolute;
+.corner-choice .select > svg {
   right: 9px;
-  pointer-events: none;
 }
 .corner-hint {
   color: var(--ink-2);

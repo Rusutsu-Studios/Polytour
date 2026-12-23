@@ -1,57 +1,74 @@
+/* The same two parts as the home page: a panel, and the world beside it. */
 .not-found {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  min-height: 100svh;
-  padding: 32px 24px 48px;
-  text-align: center;
+  display: grid;
+  grid-template-columns: calc(480px * var(--ui-zoom)) minmax(0, 1fr);
+  height: 100svh;
 }
 .not-found nav {
   position: absolute;
-  top: 24px;
-  right: 32px;
+  top: 16px;
+  right: 24px;
+  zoom: var(--ui-zoom);
 }
-.not-found-roundabout {
-  width: min(420px, 80vw);
-  height: auto;
+.not-found-panel {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: calc(100svh / var(--ui-zoom));
+  padding: 23px 44px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  zoom: var(--ui-zoom);
 }
-.not-found-code {
-  color: #46525c;
-  font-size: var(--title);
-  font-weight: 650;
+.not-found-panel > div {
+  align-self: center;
+  padding-bottom: 48px;
 }
 .not-found h1 {
-  max-width: 24ch;
-  font-size: clamp(28px, 4vw, 44px);
+  font-size: 34px;
+  font-weight: 750;
   line-height: 1.15;
-  text-wrap: balance;
 }
-.not-found > p:last-of-type {
-  max-width: 48ch;
+.not-found p {
+  margin-top: 10px;
   font-size: var(--text-lg);
 }
-.not-found-home {
+.not-found .button {
+  width: 100%;
   min-height: 52px;
-  margin-top: 8px;
-  padding-inline: 24px;
+  margin-top: 26px;
   font-size: var(--text-lg);
   text-decoration: none;
 }
+.not-found-scene {
+  align-self: center;
+  justify-self: center;
+  width: min(92%, 1100px * var(--ui-zoom));
+  max-height: 84svh;
+}
 .not-found-car {
-  animation: car-idle 2s ease-in-out infinite;
+  animation: car-idle 1.6s ease-in-out infinite;
 }
 @keyframes car-idle {
   50% {
-    transform: translateY(-2px);
+    transform: translateY(-1.2px);
   }
 }
 :root[data-reduced-motion="true"] .not-found-car {
   animation: none;
 }
-@media (max-height: 720px) {
-  .not-found-roundabout {
-    width: min(320px, 70vw);
+@media (max-width: 900px) {
+  .not-found {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: 100svh;
+  }
+  .not-found-panel {
+    gap: 40px;
+    height: auto;
+    padding: 23px 20px 32px;
+  }
+  .not-found-panel > div {
+    padding-bottom: 0;
   }
 }

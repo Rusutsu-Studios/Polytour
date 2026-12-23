@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { type CSSProperties, useId } from "react";
 import {
   type AudioCredit,
   LICENSE_LINKS,
@@ -66,6 +66,10 @@ export default function AudioSettings() {
             <input
               id={`${id}-${key}`}
               type="range"
+              className="range"
+              style={
+                { "--setting-progress": `${value * 100}%` } as CSSProperties
+              }
               min={0}
               max={1}
               step={STEP}

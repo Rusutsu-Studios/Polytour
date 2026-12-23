@@ -1,529 +1,841 @@
-import type { ReactNode } from "react";
-import type { ChanceCard } from "../../shared/engine/index.js";
-import DiePips from "./DiePips.js";
+import type { CSSProperties, ReactNode } from "react";
+import type { ChanceCard, Seat } from "../../shared/engine/index.js";
+import { PLAYER_COLORS } from "./board-display.js";
+import {
+  at,
+  Bills,
+  Box,
+  Car,
+  CityLot,
+  Coins,
+  Cup,
+  Die,
+  Drum,
+  House,
+  OnGround,
+  OnWall,
+  Opening,
+  Palm,
+  Road,
+  SAND,
+  SHADE,
+  Slab,
+  Town,
+  Tree,
+  tint,
+  Waves,
+} from "./iso-kit.js";
+import { PawnFigure } from "./PawnPortrait.js";
+import {
+  Airport,
+  Island,
+  Stadium,
+  StartPlace,
+  TaxOffice,
+} from "./PlaceScene.js";
 
-/** A die face; the catalogue, which has no roll yet, shows a question mark. */
-function Die({ value }: { value?: number }) {
-  return (
-    <g transform="translate(38 58)">
-      <rect width="44" height="44" rx="9" fill="#fffdf6" />
-      {value === undefined ? (
-        <text
-          x="22"
-          y="33"
-          textAnchor="middle"
-          fontSize="30"
-          fontWeight="900"
-          fill="#24435a"
-        >
-          ?
-        </text>
-      ) : (
-        <DiePips value={value} fill="#24435a" />
-      )}
-    </g>
-  );
-}
+// One picture per surprise card, in the same small world as the place sheets.
+// The tint of the town says what kind of card it is before it is read.
+const GOOD = "#4fa56a";
+const BAD = "#d4604c";
+const TRAVEL = "#4a8fc4";
+const KEPT = "#8875cc";
+const SEA = "#7cc6d8";
+const LAWN = "#d5e6c3";
 
-function House({ x, roof }: { x: number; roof: string }) {
-  return (
-    <g transform={`translate(${x} 0)`}>
-      <rect x="4" y="62" width="28" height="28" fill="#fff8e9" />
-      <path d="M0 64 18 46l18 18Z" fill={roof} />
-      <rect x="14" y="76" width="8" height="14" fill="#24435a" />
-    </g>
-  );
-}
-
-const ARROW = {
-  stroke: "#fffdf6",
-  strokeWidth: 7,
-  strokeLinecap: "round",
-  strokeLinejoin: "round",
-  fill: "none",
-} as const;
-
-/** One flat subject per card on a plain colour, readable at thumbnail size. */
-const ART: Record<ChanceCard, (roll?: number) => [string, ReactNode]> = {
-  "Grand Tour": () => [
-    "#8fd48a",
-    <>
-      <rect y="92" width="120" height="28" fill="#5fae5b" />
-      <rect x="38" y="24" width="6" height="70" rx="3" fill="#7a5233" />
-      <path d="M44 26h44l-10 14 10 14H44Z" fill="#ef6f5e" />
-      <path d="M60 106h34m-8-7 8 7-8 7" {...ARROW} strokeWidth={5} />
-    </>,
-  ],
-  Stranded: () => [
-    "#8fd3f4",
-    <>
-      <circle cx="94" cy="26" r="11" fill="#ffd35c" />
-      <rect y="80" width="120" height="40" fill="#3f9fd0" />
-      <ellipse cx="54" cy="82" rx="32" ry="10" fill="#f1d58a" />
-      <path
-        d="M56 80c-3-16 0-30 9-42"
-        stroke="#8a5a3b"
-        strokeWidth="6"
-        strokeLinecap="round"
-        fill="none"
-      />
-      <path d="M65 38c-10-8-24-6-30 4 10-4 20-2 30-4Z" fill="#3e9a55" />
-      <path d="M65 38c8-10 22-10 28 0-10-3-19-2-28 0Z" fill="#3e9a55" />
-      <path d="M65 38c2-10 10-16 20-14-8 3-14 8-20 14Z" fill="#4fb066" />
-    </>,
-  ],
-  "Jet Set": () => [
-    "#6fb8ea",
-    <>
-      <g fill="#fffdf6" opacity=".85">
-        <circle cx="26" cy="92" r="10" />
-        <circle cx="40" cy="88" r="13" />
-        <rect x="16" y="92" width="44" height="10" rx="5" />
-        <circle cx="92" cy="30" r="8" />
-        <rect x="80" y="30" width="30" height="8" rx="4" />
-      </g>
-      <g transform="rotate(-28 60 60)">
-        <path d="M54 56 40 28h11l23 28Z" fill="#dfe8f2" />
-        <path d="M54 64 40 92h11l23-28Z" fill="#dfe8f2" />
-        <rect x="20" y="53" width="80" height="14" rx="7" fill="#fffdf6" />
-        <path d="M24 55 18 40h9l11 15Z" fill="#ef6f5e" />
-        <circle cx="94" cy="60" r="3.5" fill="#24435a" />
-      </g>
-    </>,
-  ],
-  "Stadium Call": () => [
-    "#f2a65a",
-    <>
-      <path
-        d="M38 34h-9a11 11 0 0 0 12 16m41-16h9a11 11 0 0 1-12 16"
-        stroke="#ffcf4a"
-        strokeWidth="6"
-        fill="none"
-      />
-      <path d="M38 26h44v16a22 22 0 0 1-44 0Z" fill="#ffcf4a" />
-      <path
-        d="m60 32 3.5 7 7.5 1-5.5 5 1.5 7.5-7-3.5-7 3.5 1.5-7.5-5.5-5 7.5-1Z"
-        fill="#fff6c8"
-      />
-      <rect x="55" y="63" width="10" height="13" fill="#e0a92e" />
-      <rect x="40" y="76" width="40" height="12" rx="4" fill="#8a5a3b" />
-    </>,
-  ],
-  Windfall: () => [
-    "#7cc98a",
-    <>
-      <path d="M48 34h24l-6 16H54Z" fill="#b58c52" />
-      <path d="M42 52c-12 14-12 38 18 40 30-2 30-26 18-40Z" fill="#d6b27a" />
-      <rect x="49" y="48" width="22" height="6" rx="3" fill="#8a5a3b" />
-      <circle cx="60" cy="72" r="10" fill="#ffd35c" />
-      <circle cx="60" cy="72" r="5" fill="#e0a92e" />
-      <ellipse cx="94" cy="96" rx="11" ry="5" fill="#e0a92e" />
-      <ellipse cx="94" cy="91" rx="11" ry="5" fill="#ffd35c" />
-      <ellipse cx="24" cy="96" rx="11" ry="5" fill="#ffd35c" />
-    </>,
-  ],
-  "Parking Fine": () => [
-    "#c95a4a",
-    <>
-      <rect x="40" y="56" width="6" height="48" fill="#6b7a86" />
-      <rect x="22" y="20" width="42" height="42" rx="8" fill="#2f6fd0" />
-      <text
-        x="43"
-        y="53"
-        textAnchor="middle"
-        fontSize="32"
-        fontWeight="900"
-        fill="#fffdf6"
-      >
-        P
-      </text>
-      <g transform="rotate(10 84 72)">
-        <rect x="66" y="46" width="36" height="52" rx="4" fill="#fff8e9" />
-        <path
-          d="M73 58h22M73 68h22M73 78h14"
-          stroke="#c9b8a0"
-          strokeWidth="4"
-          strokeLinecap="round"
-        />
-      </g>
-    </>,
-  ],
-  Birthday: () => [
-    "#f2c94c",
-    <>
-      <ellipse cx="60" cy="92" rx="40" ry="7" fill="#fffdf6" />
-      <rect x="30" y="58" width="60" height="32" rx="6" fill="#8a5a3b" />
-      <rect x="30" y="56" width="60" height="12" rx="6" fill="#fff8e9" />
-      {[42, 58, 74].map((x) => (
-        <g key={x}>
-          <rect x={x} y="40" width="5" height="16" rx="2" fill="#ef6f5e" />
-          <ellipse cx={x + 2.5} cy="35" rx="3.5" ry="5" fill="#fff6c8" />
-        </g>
-      ))}
-      <circle cx="20" cy="28" r="4" fill="#ef6f5e" />
-      <circle cx="100" cy="36" r="4" fill="#3f9fd0" />
-      <circle cx="96" cy="16" r="3" fill="#5fae5b" />
-    </>,
-  ],
-  Audit: () => [
-    "#e7a04f",
-    <>
-      <rect x="26" y="20" width="50" height="66" rx="5" fill="#fff8e9" />
-      <path
-        d="M35 34h32M35 45h32M35 56h20"
-        stroke="#c9b8a0"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-      <circle
-        cx="42"
-        cy="72"
-        r="8"
-        fill="none"
-        stroke="#d04a3a"
-        strokeWidth="3"
-      />
-      <path
-        d="m90 82 13 13"
-        stroke="#24435a"
-        strokeWidth="8"
-        strokeLinecap="round"
-      />
-      <circle
-        cx="78"
-        cy="70"
-        r="15"
-        fill="#cfe9f5"
-        stroke="#24435a"
-        strokeWidth="5"
-      />
-    </>,
-  ],
-  "Guardian Angel": () => [
-    "#b9a6e6",
-    <>
-      <ellipse
-        cx="60"
-        cy="26"
-        rx="18"
-        ry="6"
-        fill="none"
-        stroke="#ffd35c"
-        strokeWidth="5"
-      />
-      <path
-        d="M56 64C44 44 24 42 14 54c10-1 14 5 12 10 8-2 14 4 12 10 8-4 16-4 18-10Z"
-        fill="#fffdf6"
-      />
-      <path
-        d="M64 64c12-20 32-22 42-10-10-1-14 5-12 10-8-2-14 4-12 10-8-4-16-4-18-10Z"
-        fill="#fffdf6"
-      />
-      <path
-        d="M60 92C42 80 36 70 42 62c5-6 13-5 18 2 5-7 13-8 18-2 6 8 0 18-18 30Z"
-        fill="#ef6f5e"
-      />
-    </>,
-  ],
-  Coupon: () => [
-    "#9b7fd1",
-    <g key="coupon" transform="rotate(-12 60 60)">
-      <path
-        d="M18 38h84v14a8 8 0 0 0 0 16v14H18V68a8 8 0 0 0 0-16Z"
-        fill="#fff8e9"
-      />
-      <path
-        d="M40 40v40"
-        stroke="#c9b8a0"
-        strokeWidth="3"
-        strokeDasharray="5 4"
-      />
-      <text
-        x="70"
-        y="67"
-        textAnchor="middle"
-        fontSize="20"
-        fontWeight="900"
-        fill="#d04a3a"
-      >
-        -50%
-      </text>
-    </g>,
-  ],
-  Earthquake: () => [
-    "#e0795a",
-    <>
-      <rect y="90" width="120" height="30" fill="#8a5a3b" />
-      <path
-        d="m60 90-7 10 8 7-5 13"
-        stroke="#3b2a20"
-        strokeWidth="5"
-        fill="none"
-      />
-      <g transform="rotate(-8 54 90)">
-        <rect x="30" y="60" width="26" height="30" fill="#fff8e9" />
-        <path d="M26 62 56 38v24Z" fill="#d04a3a" />
-      </g>
-      <g transform="rotate(8 66 90)">
-        <rect x="64" y="60" width="26" height="30" fill="#fff8e9" />
-        <path d="m64 38 30 24H64Z" fill="#d04a3a" />
-      </g>
-      <path
-        d="m14 48-7 5m6 9H5m102-14 7 5m-6 9h8"
-        stroke="#fffdf6"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-    </>,
-  ],
-  "Land Swap": () => [
-    "#5cc0b5",
-    <>
-      <House x={14} roof="#ef6f5e" />
-      <House x={70} roof="#2f6fd0" />
-      <path d="M36 36c10-14 38-14 48 0" {...ARROW} strokeWidth={5} />
-      <path d="m86 26-1 11-10-3" {...ARROW} strokeWidth={5} />
-      <path d="M84 104c-10 12-38 12-48 0" {...ARROW} strokeWidth={5} />
-      <path d="m34 114 1-11 10 3" {...ARROW} strokeWidth={5} />
-    </>,
-  ],
-  Detour: (roll) => [
-    "#8fc1e8",
-    <>
-      <path d="M96 32H28m14-14L28 32l14 14" {...ARROW} />
-      <Die value={roll} />
-    </>,
-  ],
-  Contractor: () => [
-    "#f2c94c",
-    <>
-      <rect x="32" y="62" width="44" height="30" fill="#fff8e9" />
-      <path
-        d="m26 66 28-24 28 24"
-        stroke="#d04a3a"
-        strokeWidth="7"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        fill="none"
-      />
-      <rect x="48" y="74" width="12" height="18" fill="#24435a" />
-      <circle cx="88" cy="38" r="16" fill="#5fae5b" />
-      <path d="M88 29v18m-9-9h18" {...ARROW} strokeWidth={5} />
-    </>,
-  ],
-  "Rescue Boat": () => [
-    "#5cc0b5",
-    <>
-      <rect y="84" width="120" height="36" fill="#3f9fd0" />
-      <ellipse cx="98" cy="84" rx="20" ry="7" fill="#f1d58a" />
-      <path
-        d="M98 82c-2-9 0-16 5-22"
-        stroke="#8a5a3b"
-        strokeWidth="4"
-        fill="none"
-      />
-      <path
-        d="M103 58c-7-5-16-3-20 3 8-3 14-2 20-3Zm0 0c6-6 15-5 17 1-6-3-11-2-17-1Z"
-        fill="#3e9a55"
-      />
-      <rect x="20" y="48" width="34" height="22" rx="5" fill="#fffdf6" />
-      <rect x="26" y="54" width="9" height="9" fill="#8fd3f4" />
-      <rect x="39" y="54" width="9" height="9" fill="#8fd3f4" />
-      <path d="M8 70h72l-11 22H19Z" fill="#d04a3a" />
-      <circle
-        cx="66"
-        cy="58"
-        r="10"
-        fill="none"
-        stroke="#fffdf6"
-        strokeWidth="6"
-      />
-      <circle
-        cx="66"
-        cy="58"
-        r="10"
-        fill="none"
-        stroke="#d04a3a"
-        strokeWidth="6"
-        strokeDasharray="7.85 7.85"
-      />
-      <path
-        d="M86 100h14M76 110h16"
-        stroke="#fffdf6"
-        strokeWidth="4"
-        strokeLinecap="round"
-        opacity=".7"
-      />
-    </>,
-  ],
-  Escape: () => [
-    "#8fd3f4",
-    <>
-      <rect y="78" width="120" height="42" fill="#3f9fd0" />
-      <ellipse cx="20" cy="80" rx="22" ry="7" fill="#f1d58a" />
-      <path
-        d="M18 78c-1-10 1-18 6-24"
-        stroke="#8a5a3b"
-        strokeWidth="4"
-        fill="none"
-      />
-      <path
-        d="M24 54c-7-4-15-2-19 3 7-2 13-1 19-3Zm0 0c5-6 14-6 18 0-6-2-12-1-18 0Z"
-        fill="#3e9a55"
-      />
-      <path d="M66 22v52" stroke="#8a5a3b" strokeWidth="4" />
-      <path d="M68 24 96 70H68Z" fill="#fffdf6" />
-      <path d="M64 30 44 70h20Z" fill="#ef6f5e" />
-      <path d="M40 76h56l-8 12H48Z" fill="#8a5a3b" />
-      <path
-        d="M100 96h12M90 106h14"
-        stroke="#fffdf6"
-        strokeWidth="4"
-        strokeLinecap="round"
-        opacity=".7"
-      />
-    </>,
-  ],
-  Charity: () => [
-    "#f29bb0",
-    <>
-      <path
-        d="M60 70C38 56 30 44 36 34c6-8 18-8 24 2 6-10 18-10 24-2 6 10-2 22-24 36Z"
-        fill="#ef4f6a"
-      />
-      <path
-        d="M14 92c10-6 24-6 34-2h22c6 0 6 8 0 8H54l18 2 22-10c6-3 10 3 5 7L76 110H38l-24-6Z"
-        fill="#f6c39a"
-      />
-    </>,
-  ],
-  Tailwind: (roll) => [
-    "#9ad48f",
-    <>
-      <path d="M24 32h68M78 18l14 14-14 14" {...ARROW} />
-      <path
-        d="M14 50h14M10 64h10M96 70h14"
-        stroke="#fffdf6"
-        strokeWidth="4"
-        strokeLinecap="round"
-        opacity=".7"
-      />
-      <Die value={roll} />
-    </>,
-  ],
-  "Forced Sale": () => [
-    "#e58a4e",
-    <>
-      <House x={18} roof="#2f6fd0" />
-      <path d="m50 52 22-10" stroke="#fffdf6" strokeWidth="2" />
-      <g transform="rotate(-20 84 40)">
-        <path d="M70 30h26l8 10-8 10H70Z" fill="#ef4f4f" />
-        <circle cx="76" cy="40" r="3" fill="#fffdf6" />
-      </g>
-      <path d="M88 66v28m-10-10 10 10 10-10" {...ARROW} strokeWidth={5} />
-    </>,
-  ],
-  Shield: () => [
-    "#5cb4e6",
-    <>
-      <path
-        d="M60 16 94 29v27c0 23-15 40-34 48-19-8-34-25-34-48V29Z"
-        fill="#2f6fd0"
-      />
-      <path
-        d="M60 27 84 36v20c0 16-10 29-24 36-14-7-24-20-24-36V36Z"
-        fill="#bfe3f7"
-      />
-      <path d="m47 59 9 9 18-20" {...ARROW} stroke="#2f6fd0" strokeWidth={7} />
-    </>,
-  ],
-  Patron: () => [
-    "#9b7fd1",
-    <>
-      <path d="m36 38 2-22 12 11 10-15 10 15 12-11 2 22Z" fill="#ffcf4a" />
-      <rect x="36" y="34" width="48" height="8" rx="3" fill="#e0a92e" />
-      <House x={42} roof="#ef6f5e" />
-      <path d="M98 94V64m-10 10 10-10 10 10" {...ARROW} strokeWidth={5} />
-    </>,
-  ],
-  "Fan Trip": () => [
-    "#c95a4a",
-    <>
-      <path d="M42 18h36v14a18 18 0 0 1-36 0Z" fill="#ffcf4a" />
-      <rect x="56" y="48" width="8" height="8" fill="#e0a92e" />
-      <rect x="46" y="55" width="28" height="7" rx="3" fill="#8a5a3b" />
-      <g transform="rotate(-18 60 86)">
-        <rect x="8" y="76" width="104" height="20" fill="#fffdf6" />
-        {[16, 40, 64, 88].map((x) => (
-          <rect key={x} x={x} y="76" width="12" height="20" fill="#2f6fd0" />
-        ))}
-      </g>
-    </>,
-  ],
-  Gift: () => [
-    "#d9784f",
-    <>
-      <path
-        d="M60 52c-9-14-26-12-22-2 3 6 14 4 22 2Zm0 0c9-14 26-12 22-2-3 6-14 4-22 2Z"
-        fill="#ffcf4a"
-      />
-      <rect x="28" y="60" width="64" height="40" rx="4" fill="#ef6f5e" />
-      <rect x="24" y="52" width="72" height="12" rx="3" fill="#d04a3a" />
-      <rect x="56" y="52" width="8" height="48" fill="#ffcf4a" />
-      <path d="M34 94V80l10-9 10 9v14Z" fill="#fff8e9" />
-    </>,
-  ],
-  "Roll Again": () => [
-    "#7cc98a",
-    <>
-      <path d="M28 52a34 34 0 0 1 60-20" {...ARROW} />
-      <path d="m91 16-2 17-16-4" {...ARROW} />
-      <Die value={5} />
-    </>,
-  ],
-  "Power Cut": () => [
-    "#2b3a55",
-    <>
-      <path d="M68 14 36 64h22l-8 42 36-56H64Z" fill="#ffd35c" />
-      <circle
-        cx="60"
-        cy="60"
-        r="42"
-        fill="none"
-        stroke="#ef4f4f"
-        strokeWidth="8"
-      />
-      <path
-        d="m31 31 58 58"
-        stroke="#ef4f4f"
-        strokeWidth="8"
-        strokeLinecap="round"
-      />
-    </>,
-  ],
+type Figure = Omit<Parameters<typeof PawnFigure>[0], "seat">;
+type Picture = {
+  tint: string;
+  /** The ground, off every edge; a pale town stands on it by default. */
+  ground?: string;
+  /** Places the subject; the town follows it. */
+  y?: number;
+  subject: ReactNode;
+  /** The player who drew the card, in the picture. */
+  pawn?: Figure;
+  pawnBehind?: boolean;
 };
 
-/** Original flat card drawings: one subject, one background, no fine detail. */
+/** A paved square in the town, for what has no lot of its own. */
+function Square({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <Box
+        x={-2.3}
+        y={-2.3}
+        w={4.6}
+        d={4.6}
+        h={3}
+        faces={[tint(20), tint(38), tint(52)]}
+      />
+      <g transform="translate(0 -3)">
+        <Slab x={-2.1} y={-2.1} w={4.2} d={4.2} fill="#fff" />
+        {children}
+      </g>
+    </>
+  );
+}
+
+/** A small lot with one house, for scenes that need two of them. */
+function SmallLot({ owner }: { owner?: string }) {
+  return (
+    <g style={owner ? ({ "--owner": owner } as CSSProperties) : undefined}>
+      <Box
+        x={-1.35}
+        y={-1.35}
+        w={2.7}
+        d={2.7}
+        h={3}
+        faces={["#fff", "#dfe6ea", "#c5d0d7"]}
+      />
+      <g transform="translate(0 -3)">
+        <Slab x={-1.22} y={-1.22} w={2.44} d={2.44} fill="#b4d58c" />
+        <House x={-0.85} y={-0.75} s={1.12} />
+      </g>
+    </g>
+  );
+}
+
+const ICING = "#fdf0dd";
+
+/** Icing that runs over the front edge of a round cake. */
+function Icing({ cy, r, drops }: { cy: number; r: number; drops: number }) {
+  return (
+    <g stroke={ICING} strokeWidth={r > 40 ? 9 : 7} strokeLinecap="round">
+      {Array.from({ length: drops }, (_, drop) => {
+        const angle = (Math.PI * (drop + 0.5)) / drops;
+        const x = Math.round(Math.cos(angle) * r * 0.97);
+        const y = Math.round(cy + Math.sin(angle) * r * 0.48);
+        return <path key={x} d={`M${x} ${y}v${3 + ((drop * 5) % 7)}`} />;
+      })}
+    </g>
+  );
+}
+
+function Ticket() {
+  return (
+    <g transform="translate(-6 6)">
+      <OnGround>
+        <rect x="-2.3" y="-.9" width="5.2" height="2.5" rx=".2" fill={SHADE} />
+      </OnGround>
+      <g transform="matrix(1 .42 0 1 0 -38) rotate(-4)">
+        <path
+          d="M-84-34H84V-9a11 11 0 0 0 0 22v25H-84V13a11 11 0 0 0 0-22Z"
+          fill={tint(70)}
+          transform="translate(-4 5)"
+        />
+        <path
+          d="M-84-34H84V-9a11 11 0 0 0 0 22v25H-84V13a11 11 0 0 0 0-22Z"
+          fill="var(--region)"
+        />
+        <path
+          d="M-60-16l5 12 13 1-10 8 3 13-11-7-11 7 3-13-10-8 13-1Z"
+          fill="#f3c04f"
+          transform="translate(-2 0)"
+        />
+        <path
+          d="M-38-28v60"
+          stroke="#fff"
+          strokeOpacity=".7"
+          strokeWidth="2.5"
+          strokeDasharray="5 5"
+        />
+        <text
+          x="16"
+          y="15"
+          textAnchor="middle"
+          fontSize="37"
+          fontWeight="800"
+          fill="#fff"
+        >
+          -50%
+        </text>
+      </g>
+    </g>
+  );
+}
+
+/** A painted arrow along the road; `back` turns it around. */
+function RoadArrow({ back = false }: { back?: boolean }) {
+  return (
+    <OnGround>
+      <path
+        d="M-4.6-.35h2.3v-.65L-.6 0l-1.7 1v-.65h-2.3Z"
+        fill="#fff"
+        transform={back ? "translate(-5.2 0) scale(-1 1)" : undefined}
+      />
+    </OnGround>
+  );
+}
+
+function Boat({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <ellipse cx="6" cy="19" rx="92" ry="24" fill="#fff" opacity=".45" />
+      <path
+        d="M-86-22h150c14 0 24-3 30-9-2 26-18 50-34 50H-58C-74 19-84 0-86-22Z"
+        fill="#fff"
+      />
+      <path
+        d="M-84-6C-80 8-70 19-58 19H60c11 0 21-10 28-25Z"
+        fill="var(--owner)"
+      />
+      <path
+        d="M94-31c-2 26-18 50-34 50h-8c14-8 24-26 26-42 7-1 12-4 16-8Z"
+        fill={SHADE}
+      />
+      {children}
+    </>
+  );
+}
+
+const crack = "M-150 6-96-8l16 12 34-14 22 16 30-12 20 14 40-16 30 14 54-10";
+
+const ART: Record<ChanceCard, (roll?: number) => Picture> = {
+  "Grand Tour": () => ({
+    tint: TRAVEL,
+    ground: LAWN,
+    y: 0,
+    subject: (
+      <>
+        <StartPlace />
+        <Bills x={-1.3} y={2.6} pile={2} />
+        <Coins x={1} y={3.2} pile={2} />
+      </>
+    ),
+    pawn: { x: 92, y: 26, arms: "cheer", scale: 0.47 },
+  }),
+  Stranded: () => ({
+    tint: BAD,
+    ground: SEA,
+    y: 4,
+    subject: <Island />,
+    pawn: { x: 6, y: 42, arms: "shrug", mood: "sorry" },
+  }),
+  "Jet Set": () => ({
+    tint: TRAVEL,
+    ground: LAWN,
+    y: 2,
+    subject: <Airport />,
+  }),
+  "Stadium Call": () => ({
+    tint: TRAVEL,
+    ground: LAWN,
+    y: 8,
+    subject: <Stadium />,
+  }),
+  Windfall: () => ({
+    tint: GOOD,
+    subject: (
+      <Square>
+        <Bills x={-1.75} y={-1.7} pile={4} />
+        <Bills x={0.1} y={-1.35} pile={2} />
+        <Bills x={-1.4} y={-0.2} pile={3} />
+        <Coins x={0.95} y={0.55} pile={5} />
+        <Coins x={0.35} y={1.45} pile={3} />
+        <Coins x={1.5} y={1.3} pile={2} />
+      </Square>
+    ),
+    pawn: { x: 76, y: 2, arms: "cheer" },
+    pawnBehind: true,
+  }),
+  "Parking Fine": () => ({
+    tint: BAD,
+    y: 12,
+    ground: "#efe1dc",
+    subject: (
+      <>
+        <Road half={1.7} />
+        <Tree x={-3.2} y={-3.3} s={0.9} />
+        <Tree x={3.2} y={-3.1} s={1.05} />
+        <Tree x={-1.2} y={3.5} s={0.9} />
+        <Car x={0.3} y={-0.2} s={1.55} color="#3f7fbf" />
+        {/* The slip on the windscreen */}
+        <g transform="translate(20 -26) rotate(-24)">
+          <rect x="-9" y="-6" width="19" height="13" rx="1.5" fill="#fff" />
+          <path d="M-5-2H6M-5 2h7" stroke="var(--owner)" strokeWidth="2.2" />
+        </g>
+        <g transform="translate(-86 -20)">
+          <ellipse cx="6" cy="2" rx="12" ry="4" fill={SHADE} />
+          <path d="M0 0v-52" stroke="#8794a0" strokeWidth="4" />
+          <rect x="-20" y="-88" width="40" height="40" rx="8" fill="#2f6fd0" />
+          <path
+            d="M-6-56v-24h7a7.5 7.5 0 0 1 0 15h-7"
+            fill="none"
+            stroke="#fff"
+            strokeWidth="5.5"
+            strokeLinejoin="round"
+          />
+        </g>
+      </>
+    ),
+    pawn: { x: 104, y: 6, arms: "shrug", mood: "sorry" },
+    pawnBehind: true,
+  }),
+  Birthday: () => ({
+    tint: GOOD,
+    subject: (
+      <Square>
+        <g transform="translate(0 6)">
+          <ellipse cx="10" cy="2" rx="86" ry="41" fill={SHADE} />
+          <Drum r={76} h={5} top="#fff" side="#cfd9e0" />
+          <Drum cy={-6} r={60} h={26} top={ICING} side="#e9a2ab" />
+          <Icing cy={-32} r={60} drops={9} />
+          <Drum cy={-34} r={34} h={22} top={ICING} side="#c97fae" />
+          <Icing cy={-56} r={34} drops={6} />
+          {[
+            [-18, -56, "#4a8fc4"],
+            [0, -49, "#e2574a"],
+            [18, -56, "#74b06a"],
+            [0, -64, "#8875cc"],
+          ].map(([x, y, fill]) => (
+            <g key={fill} transform={`translate(${x} ${y})`}>
+              <path d="M0 0v-17" stroke={String(fill)} strokeWidth="4.5" />
+              <path d="M0-19c-5-4-2-9 0-13 2 4 5 9 0 13Z" fill="#f3a93c" />
+            </g>
+          ))}
+        </g>
+      </Square>
+    ),
+    pawn: { x: 96, y: 24, arms: "cheer" },
+  }),
+  Audit: () => ({
+    tint: BAD,
+    ground: "#efe1dc",
+    y: 13,
+    subject: <TaxOffice />,
+    pawn: { x: -104, y: 44, mood: "sorry" },
+  }),
+  "Guardian Angel": () => ({
+    tint: KEPT,
+    subject: (
+      <>
+        <CityLot level={0} flag={false} plain />
+        <g transform="translate(-2 -14)">
+          <path
+            stroke={tint(55)}
+            strokeWidth="2"
+            d="M-30-26c-14-26-46-38-66-22 14-1 18 5 17 10-10-2-18 2-21 9 10-1 14 4 14 8-7 0-12 3-14 8 14 6 42 8 70-13Z"
+            fill="#fff"
+          />
+          <path
+            stroke={tint(55)}
+            strokeWidth="2"
+            d="M34-26c14-26 46-38 66-22-14-1-18 5-17 10 10-2 18 2 21 9-10-1-14 4-14 8 7 0 12 3 14 8-14 6-42 8-70-13Z"
+            fill="#e4e9f3"
+          />
+          <House x={-0.85} y={-0.75} s={1.45} />
+          <ellipse
+            cx="6"
+            cy="-72"
+            rx="26"
+            ry="9"
+            fill="none"
+            stroke="#f3c04f"
+            strokeWidth="6"
+          />
+        </g>
+      </>
+    ),
+  }),
+  Coupon: () => ({
+    tint: KEPT,
+    subject: (
+      <Square>
+        <Ticket />
+      </Square>
+    ),
+  }),
+  Earthquake: () => ({
+    tint: BAD,
+    subject: (
+      <>
+        <CityLot level={0} flag={false} plain />
+        <g transform="translate(0 4)">
+          <path
+            d={`${crack}v14l-54 8-30-12-40 14-20-10-30 12-22-14-34 12-16-10-54 10Z`}
+            fill="#4d3b35"
+            transform="scale(.62 .9)"
+          />
+          <g transform="translate(-34 -8) rotate(-13)">
+            <House x={-0.85} y={-0.75} s={1.2} />
+          </g>
+          <g transform="translate(44 6) rotate(12)">
+            <House x={-0.75} y={-0.65} s={1} />
+          </g>
+          <path
+            d="m-98-52-15-7m9 26-15 2M112-46l14-9m-4 27 16 1"
+            stroke="var(--region)"
+            strokeWidth="5"
+            strokeLinecap="round"
+          />
+        </g>
+      </>
+    ),
+  }),
+  "Land Swap": () => ({
+    tint: TRAVEL,
+    ground: "#e4eef5",
+    y: 12,
+    subject: (
+      <>
+        <g transform="translate(-62 0)">
+          <SmallLot />
+        </g>
+        <g transform="translate(62 0)">
+          <SmallLot owner="#e8a63a" />
+        </g>
+        <g
+          fill="none"
+          stroke="var(--region)"
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M-34-62C-14-84 20-84 40-66m1-17v18H22" />
+          <path d="M34 48C14 68-20 68-40 52m-1 17V51h19" />
+        </g>
+      </>
+    ),
+  }),
+  Detour: (roll) => ({
+    tint: BAD,
+    ground: "#efe1dc",
+    y: 14,
+    subject: (
+      <>
+        <Road half={1.9} />
+        <RoadArrow back />
+        <Tree x={-3.6} y={-3.2} />
+        <Tree x={3.4} y={-2.8} s={0.9} />
+        <Tree x={-0.8} y={3.4} s={0.9} />
+        <Die x={1.9} y={0} value={roll} />
+      </>
+    ),
+  }),
+  Contractor: () => ({
+    tint: GOOD,
+    subject: (
+      <>
+        <CityLot level={1} flag={false} />
+        <g transform="translate(58 -12)">
+          <Box
+            x={-0.55}
+            y={-0.55}
+            w={1.1}
+            d={1.1}
+            h={6}
+            faces={["#fff", "#dfe6ea", "#c5d0d7"]}
+          />
+          <g
+            fill="none"
+            stroke="#e8a63a"
+            strokeWidth="4"
+            strokeLinejoin="round"
+          >
+            <path d="M-6-4v-82M6-4v-82M-6-4l12-12-12-12 12-12-12-12 12-12-12-12 12-10" />
+            <path d="M-92-86H38M-92-86 0-104 38-86" />
+          </g>
+          <path d="M22-86h16v14H22Z" fill="#7c8890" />
+          <path d="M-74-86v30" stroke="#5b6872" strokeWidth="2.4" />
+          <path d="m-90-52 16-12 16 12v12h-32Z" fill="var(--owner)" />
+        </g>
+      </>
+    ),
+  }),
+  "Rescue Boat": () => ({
+    tint: GOOD,
+    ground: SEA,
+    y: 26,
+    subject: (
+      <>
+        <Waves d="M-168-52c9-5 14-5 23 0s14 5 23 0M-182 26c9-5 14-5 23 0s14 5 23 0M112 46c9-5 14-5 23 0s14 5 23 0M-40 58c9-5 14-5 23 0s14 5 23 0" />
+        <g transform="translate(112 -42)">
+          <ellipse cy="6" rx="74" ry="28" fill="#a8dbe6" />
+          <ellipse cy="4" rx="58" ry="21" fill={SAND} />
+          <Palm x={0.4} y={0} s={1} />
+          <Palm x={1.2} y={-0.6} s={0.75} />
+        </g>
+        <g transform="translate(-26 10)">
+          <Boat>
+            <path d="M-52-22h62v-32h-54c-5 0-8 3-8 8Z" fill="#fff" />
+            <path d="M10-54h20l12 32H10Z" fill="#dbe3e9" />
+            <path d="M-44-46h20v13h-20Zm26 0H2v13h-20Z" fill="#5fa3b5" />
+            <path d="M14-46h11l5 13H14Z" fill="#3f7f92" />
+            <path d="M-36-54v-14h14v14Z" fill="var(--owner)" />
+            <circle
+              cx="-18"
+              cy="1"
+              r="13"
+              fill="none"
+              stroke="#fff"
+              strokeWidth="8"
+            />
+            <circle
+              cx="-18"
+              cy="1"
+              r="13"
+              fill="none"
+              stroke="#f0a13a"
+              strokeWidth="8"
+              strokeDasharray="10.2 10.2"
+            />
+          </Boat>
+        </g>
+      </>
+    ),
+  }),
+  Escape: () => ({
+    tint: KEPT,
+    ground: SEA,
+    y: 22,
+    subject: (
+      <>
+        <Waves d="M-168 6c9-5 14-5 23 0s14 5 23 0M96 56c9-5 14-5 23 0s14 5 23 0M112-58c9-5 14-5 23 0s14 5 23 0M-60 66c9-5 14-5 23 0s14 5 23 0" />
+        <g transform="translate(-112 -46)">
+          <ellipse cy="6" rx="78" ry="30" fill="#a8dbe6" />
+          <ellipse cy="4" rx="62" ry="23" fill={SAND} />
+          <Palm x={-0.2} y={0.2} s={1.15} />
+          <Palm x={0.8} y={-0.7} s={0.85} />
+        </g>
+        <g transform="translate(18 16)">
+          <ellipse cx="4" cy="12" rx="86" ry="38" fill="#fff" opacity=".4" />
+          {[-1.5, -0.9, -0.3, 0.3, 0.9].map((y) => (
+            <Box
+              key={y}
+              x={-1.9}
+              y={y}
+              w={3.8}
+              d={0.56}
+              h={8}
+              faces={["#c89c6a", "#a87c50", "#8d6b4c"]}
+            />
+          ))}
+          <path d="M8-12v-88" stroke="#8d6b4c" strokeWidth="5" />
+          <path d="M12-98C44-82 62-58 66-30L12-20Z" fill="#fff" />
+          <path
+            d="M12-52c20 0 38 2 50 8 2 5 3 9 4 14l-54 10Z"
+            fill="var(--owner)"
+          />
+        </g>
+      </>
+    ),
+    pawn: { x: -16, y: 22, arms: "cheer", scale: 0.44 },
+  }),
+  Charity: () => ({
+    tint: BAD,
+    subject: (
+      <Square>
+        <Shadow />
+        <Box
+          x={-1.25}
+          y={-1.25}
+          w={2.5}
+          d={2.5}
+          h={52}
+          faces={["#fff", "#f3f6f7", "#d5dee4"]}
+        />
+        <Slab x={-0.75} y={-0.12} w={1.5} d={0.24} z={52} fill="#5b6872" />
+        <OnWall wall="left" x={0} y={1.25} z={26}>
+          <path
+            d="M0 17C-24 2-22-19-9-19-3-19 0-14 0-11c0-3 3-8 9-8C22-19 24 2 0 17Z"
+            fill="var(--region)"
+          />
+        </OnWall>
+        <g transform="translate(0 -84)">
+          <ellipse rx="15" ry="15" fill="#f3c04f" />
+          <ellipse rx="9.5" ry="9.5" fill="#e3ad3b" />
+        </g>
+        <Coins x={1.9} y={0.6} pile={3} />
+        <Coins x={0.7} y={1.9} pile={2} />
+      </Square>
+    ),
+    pawn: { x: -86, y: 26 },
+  }),
+  Tailwind: (roll) => ({
+    tint: TRAVEL,
+    ground: LAWN,
+    y: 14,
+    subject: (
+      <>
+        <Road half={1.9} />
+        <g transform="translate(74 37)">
+          <RoadArrow />
+        </g>
+        <Tree x={-3.6} y={-3.2} />
+        <Tree x={3.4} y={-2.8} s={0.9} />
+        <Tree x={-0.8} y={3.4} s={0.9} />
+        <Die x={-1.5} y={0} value={roll} />
+        <path
+          d="M-150-34c22-8 38 6 60-2M-168-8c18-6 30 4 48-2M20-62c24-9 42 6 66-2"
+          fill="none"
+          stroke="#fff"
+          strokeWidth="6"
+          strokeLinecap="round"
+        />
+      </>
+    ),
+  }),
+  "Forced Sale": () => ({
+    tint: BAD,
+    subject: (
+      <>
+        <CityLot level={1} flag={false} />
+        <g transform="translate(-44 32)">
+          <ellipse cx="8" rx="18" ry="6" fill={SHADE} />
+          <path d="M0 0v-70" stroke="#8d6b4c" strokeWidth="6" />
+          <path
+            d="M-34-74h68v38h-68Z"
+            fill="#fff"
+            stroke="var(--region)"
+            strokeWidth="5"
+            strokeLinejoin="round"
+          />
+          <path d="M-14-63h20l13 8-13 8h-20Z" fill="var(--region)" />
+          <circle cx="-7" cy="-55" r="2.8" fill="#fff" />
+        </g>
+      </>
+    ),
+  }),
+  Shield: () => ({
+    tint: KEPT,
+    subject: (
+      <>
+        <CityLot level={3} flag={false} />
+        <g transform="translate(0 -32)">
+          <path
+            d="M0-62 44-46v34C44 20 24 42 0 54-24 42-44 20-44-12v-34Z"
+            fill="#fff"
+          />
+          <path
+            d="M0-52 35-39v27C35 13 19 31 0 42-19 31-35 13-35-12v-27Z"
+            fill="#3d7fd1"
+          />
+          <path d="M0-52 35-39v27C35 13 19 31 0 42Z" fill="#2f69b4" />
+          <path
+            d="m-15-4 11 12L17-16"
+            fill="none"
+            stroke="#fff"
+            strokeWidth="8.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </g>
+      </>
+    ),
+  }),
+  Patron: () => ({
+    tint: GOOD,
+    subject: (
+      <>
+        <CityLot level={2} flag={false} />
+        <Coins x={1.5} y={0.8} pile={6} />
+        <Coins x={0.9} y={1.5} pile={4} />
+        <g transform="translate(-6 -80)">
+          <path d="m-26 12-6-28 17 12 15-21 15 21 17-12-6 28Z" fill="#f3c04f" />
+          <path d="M-26 12h52v7h-52Z" fill="#d39a2c" />
+        </g>
+      </>
+    ),
+  }),
+  "Fan Trip": () => ({
+    tint: BAD,
+    subject: (
+      <>
+        <CityLot level={4} flag={false} />
+        <g transform="translate(-62 24) scale(.8)">
+          <ellipse cx="8" rx="28" ry="8" fill={SHADE} />
+          <Cup />
+        </g>
+        <path
+          d="M-84-46C-60-30-34-26-6-34M30-34c20 6 40 2 58-12"
+          fill="none"
+          stroke="#8794a0"
+          strokeWidth="2"
+        />
+        {[
+          [-72, -39, "#e2574a"],
+          [-54, -32, "#f3c04f"],
+          [-34, -29, "#4a8fc4"],
+          [44, -31, "#74b06a"],
+          [60, -33, "#e2574a"],
+          [76, -40, "#8875cc"],
+        ].map(([x, y, fill]) => (
+          <path key={x} d={`M${x} ${y}h12l-6 13Z`} fill={String(fill)} />
+        ))}
+      </>
+    ),
+    pawn: { x: 70, y: 36, arms: "cheer", scale: 0.42 },
+  }),
+  Gift: () => ({
+    tint: BAD,
+    subject: (
+      <>
+        <CityLot level={0} flag={false} plain />
+        <g transform="translate(0 -3)">
+          <Shadow />
+          <Box
+            x={-1.25}
+            y={-1.25}
+            w={2.5}
+            d={2.5}
+            h={46}
+            faces={["#e58a78", "#d4604c", "#b04a39"]}
+          />
+          <Box
+            x={-1.4}
+            y={-1.4}
+            w={2.8}
+            d={2.8}
+            z={46}
+            h={13}
+            faces={["#eda493", "#dd705c", "#bb5443"]}
+          />
+          <Slab x={-1.4} y={-0.28} w={2.8} d={0.56} z={59} fill="#f8d77d" />
+          <Slab x={-0.28} y={-1.4} w={0.56} d={2.8} z={59} fill="#f8d77d" />
+          <Opening
+            wall="left"
+            plane={1.41}
+            from={-0.28}
+            to={0.28}
+            z={0}
+            h={59}
+            fill="#f3c04f"
+          />
+          <Opening
+            wall="right"
+            plane={1.41}
+            from={-0.28}
+            to={0.28}
+            z={0}
+            h={59}
+            fill="#dba535"
+          />
+          <g transform="translate(0 -60)">
+            <path d="M0 0C-12-26-44-26-40-8c3 11 26 12 40 8Z" fill="#f3c04f" />
+            <path d="M0 0c12-26 44-26 40-8C37 3 14 4 0 0Z" fill="#dba535" />
+            <ellipse rx="8" ry="6" fill="#f8d77d" />
+          </g>
+        </g>
+      </>
+    ),
+  }),
+  "Roll Again": () => ({
+    tint: GOOD,
+    subject: (
+      <Square>
+        <Die x={-0.85} y={0.75} value={5} />
+        <Die x={0.85} y={-0.75} value={5} />
+        <OnGround>
+          <path d="M1.7 1.05A2 2 0 0 1-1.5 1.4M1.9 .4v1h-1" fill="none" />
+        </OnGround>
+        <g
+          fill="none"
+          stroke="var(--region)"
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M-52-62C-26-88 26-88 50-64m3-20v21H31" />
+        </g>
+      </Square>
+    ),
+  }),
+  "Power Cut": () => ({
+    tint: BAD,
+    subject: (
+      <>
+        <CityLot level={4} flag={false} />
+        <g transform="translate(4 -14)">
+          <path
+            d="M20-86-34 8H-6l-16 58L40-30H10Z"
+            fill="#15191e"
+            opacity=".18"
+            transform="translate(5 5)"
+          />
+          <path
+            d="M20-86-34 8H-6l-16 58L40-30H10Z"
+            fill="#f3c04f"
+            stroke="#fff"
+            strokeWidth="5"
+            strokeLinejoin="round"
+          />
+        </g>
+      </>
+    ),
+  }),
+};
+
+function Shadow() {
+  return (
+    <polygon
+      points={[
+        at(-1.25, 1.25),
+        at(1.25, 1.25),
+        at(2.4, 0.8),
+        at(2.4, -1.6),
+        at(1.25, -1.25),
+      ].join(" ")}
+      fill={SHADE}
+    />
+  );
+}
+
+/** The picture of a card; a player's own pawn joins it when a card is drawn. */
 export default function CardArt({
   card,
   roll,
+  seat,
+  wide = false,
   className,
 }: {
   card: ChanceCard;
   roll?: number;
+  seat?: Seat;
+  /** Edge to edge with its surroundings, instead of a stamp of the subject. */
+  wide?: boolean;
   className?: string;
 }) {
-  const [background, subject] = ART[card](roll);
+  const {
+    tint: region,
+    ground,
+    y = 22,
+    subject,
+    pawn,
+    pawnBehind,
+  } = ART[card](roll);
+  const figure = wide && pawn && seat !== undefined && (
+    <PawnFigure seat={seat} {...pawn} />
+  );
+  const night = card === "Power Cut";
   return (
     <svg
       className={className}
-      viewBox="0 0 120 120"
+      viewBox={wide ? "-196 -104 392 208" : "-112 -92 224 184"}
+      preserveAspectRatio="xMidYMid slice"
+      style={
+        {
+          "--region": region,
+          "--owner": seat === undefined ? region : PLAYER_COLORS[seat],
+          ...(night && { "--region": "#7d93c9", "--paper": "#26314f" }),
+        } as CSSProperties
+      }
       aria-hidden="true"
       focusable="false"
     >
-      <rect width="120" height="120" rx="16" fill={background} />
-      <circle cx="60" cy="60" r="46" fill="#fffdf6" opacity=".16" />
-      {subject}
+      <rect
+        x="-400"
+        y="-400"
+        width="800"
+        height="800"
+        fill={ground ?? tint(wide ? 5 : 14)}
+      />
+      <g transform={`translate(0 ${y})`}>
+        {wide && !ground && <Town seed={card.length} />}
+        {pawnBehind && figure}
+        {subject}
+        {!pawnBehind && figure}
+      </g>
     </svg>
   );
 }

@@ -25,7 +25,7 @@ the short-cap and turn-position balance targets; this remains separate work.
 
 The checklist below records implemented parts, not completion of every phase's
 acceptance criteria. The user clarified on 1 October 2026 that PC is the priority:
-the board fills the desktop viewport, player HUDs sit at its corners and details
+the board fills the desktop viewport, the players share one line above it and details
 open only when requested. Minimum layout target: 1280×720; main review sizes:
 1440×900 and 1920×1080. Mobile is best effort, with a dedicated adaptation optional
 later. The replacement desktop layout is locally verified at all three sizes,

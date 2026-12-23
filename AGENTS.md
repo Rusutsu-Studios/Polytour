@@ -240,9 +240,11 @@ every branch, PR head, commit message, PR body, and review or issue comment.
 
 ## Client & animation rules
 
-- The board owns the desktop viewport. Four compact player HUDs frame it at the
-  corners; the current choice sits near the lower center. Keep history, fairness
-  proofs and help behind secondary controls, and show city details on inspection.
+- The board owns the desktop viewport. The players share one line at the top, the
+  tools sit in a rail on the left and the roll button is alone at the bottom center.
+  A choice about a space opens beside the board, on the side opposite that space.
+  Keep history, fairness proofs and help behind secondary controls, and show city
+  details on inspection. [DESIGN.md](DESIGN.md) describes the visual system.
 - Validate 1280×720, 1440×900 and 1920×1080 desktop layouts. The e2e layout
   checks also cover 2560×1440 and 3840×2160 (`e2e/desktop-sizes.ts`). Mobile is
   best effort and must not force the desktop match into a dashboard or scrolling

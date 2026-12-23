@@ -167,9 +167,8 @@ export default function PickSheet({
               )}
             </span>
             <span className="corner-choice">
-              <span className="corner-select">
+              <span className="select">
                 <select
-                  className="pick-list"
                   aria-label={label}
                   value={picked?.tile ?? ""}
                   disabled={blocked}

@@ -15,49 +15,11 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.changelog-dialog {
-  width: min(720px, calc(100vw / var(--ui-zoom) - 32px));
-  max-height: calc(100svh / var(--ui-zoom) - 48px);
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--r-panel);
-  color: var(--ink);
-  background: var(--surface);
-  box-shadow: var(--shadow-lift);
-  overflow: hidden;
-  zoom: var(--ui-zoom);
-}
-.changelog-dialog[open] {
-  display: flex;
-  flex-direction: column;
-}
-.changelog-dialog::backdrop {
-  background: var(--scrim);
-}
-.changelog-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 22px 20px 16px 28px;
-  border-bottom: 1px solid var(--line);
-}
-.changelog-header h2 {
-  font-size: 26px;
-}
-.changelog-header h2:focus {
-  outline: none;
-}
-.changelog-header p {
-  margin-top: 4px;
+.changelog-dialog .sheet-header p {
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
 .changelog-scroll {
-  min-height: 0;
-  padding: 20px 28px 28px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
 .changelog-scroll:focus-visible {
@@ -109,25 +71,11 @@
   overflow-wrap: anywhere;
 }
 .changelog-footer {
-  display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 28px;
-  border-top: 1px solid var(--line);
   color: var(--ink-2);
   font-size: var(--text-xs);
 }
 .changelog-footer a {
   color: var(--ink);
-  text-underline-offset: 3px;
-}
-@media (max-width: 600px) {
-  .changelog-header,
-  .changelog-scroll,
-  .changelog-footer {
-    padding-inline: 18px;
-  }
-  .changelog-footer {
-    flex-wrap: wrap;
-  }
 }

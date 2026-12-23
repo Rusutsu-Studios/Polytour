@@ -1,5 +1,5 @@
-import { motion } from "motion/react";
 import {
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
   useId,
@@ -32,9 +32,6 @@ const TAB_ICONS = {
   audio: "sound",
   debug: "pulse",
 } as const satisfies Record<SettingsTab, string>;
-
-/** Height of one entry of the rail plus its gap; SettingsPanel.css agrees. */
-const TAB_STEP = 50;
 
 const TAB_MOVES: Partial<
   Record<string, (index: number, count: number) => number>
@@ -156,12 +153,10 @@ export default function SettingsPanel({
           aria-orientation="vertical"
           aria-label={t("Catégories de réglages", "Settings categories")}
         >
-          <motion.span
+          <span
             className="settings-tab-marker"
             aria-hidden="true"
-            initial={false}
-            animate={{ y: tabs.indexOf(tab) * TAB_STEP }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
+            style={{ "--tab": tabs.indexOf(tab) } as CSSProperties}
           />
           {tabs.map((value) => (
             <button
@@ -185,16 +180,19 @@ export default function SettingsPanel({
         </div>
         <div className="settings-language">
           <label htmlFor={`${id}-language`}>{t("Langue", "Language")}</label>
-          <select
-            id={`${id}-language`}
-            value={locale}
-            onChange={(event) =>
-              setLocale(event.target.value === "en" ? "en" : "fr")
-            }
-          >
-            <option value="fr">Français</option>
-            <option value="en">English</option>
-          </select>
+          <span className="select">
+            <select
+              id={`${id}-language`}
+              value={locale}
+              onChange={(event) =>
+                setLocale(event.target.value === "en" ? "en" : "fr")
+              }
+            >
+              <option value="fr">Français</option>
+              <option value="en">English</option>
+            </select>
+            <Icon name="updown" size={16} />
+          </span>
         </div>
       </div>
       {tabs.map((value) => (

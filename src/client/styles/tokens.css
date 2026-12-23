@@ -12,7 +12,7 @@
   --ink: #15191e;
   --ink-2: #56616b;
   --water: #d6e8ee;
-  --scrim: rgb(21 25 30 / 28%);
+  --scrim: rgb(214 232 238 / 68%);
 
   /* Accent: the player's colour. Before a seat exists, buttons and focus are
      ink and selections are green. White text passes AA on all of them. */

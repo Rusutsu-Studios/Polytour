@@ -103,7 +103,7 @@
   .topbar .text-button {
     padding: 0 10px;
   }
-  .topbar :is(.text-button) > span {
+  .topbar .text-button > span {
     display: none;
   }
   .topbar .text-button:not([aria-disabled="true"]):hover {
@@ -121,5 +121,18 @@
   }
   .lobby-connection {
     position: static;
+  }
+}
+/* On a phone the name and the tools of a room still share one line. */
+@media (max-width: 480px) {
+  .topbar {
+    gap: 0 4px;
+  }
+  .topbar-right {
+    gap: 0;
+  }
+  .topbar .text-button {
+    padding: 0 8px;
+    gap: 6px;
   }
 }

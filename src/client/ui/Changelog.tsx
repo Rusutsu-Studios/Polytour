@@ -5,8 +5,6 @@ import { useLocale } from "../i18n.js";
 import Icon from "./Icon.js";
 import "./Changelog.css";
 
-// The release notebook extends the game's ivory sheets and coral controls.
-// Read: newest release first, generous text measure, one protected scroll area.
 function releases(source: string) {
   return [
     ...source.matchAll(
@@ -90,7 +88,7 @@ export default function Changelog() {
           <dialog
             ref={dialog}
             id={id}
-            className="changelog-dialog"
+            className="side-sheet sheet changelog-dialog"
             aria-labelledby={`${id}-title`}
             aria-describedby={`${id}-note`}
             onCancel={(event) => {
@@ -107,7 +105,7 @@ export default function Changelog() {
             }}
             onClose={() => setOpen(false)}
           >
-            <header className="changelog-header">
+            <header className="sheet-header">
               <div>
                 <h2 ref={heading} tabIndex={-1} id={`${id}-title`}>
                   {t("Nouveautés", "What's new")}
@@ -121,15 +119,15 @@ export default function Changelog() {
               </div>
               <button
                 type="button"
-                className="icon-button changelog-close"
+                className="icon-button"
                 aria-label={t("Fermer les nouveautés", "Close changelog")}
                 onClick={() => setOpen(false)}
               >
-                <Icon name="close" size={22} />
+                <Icon name="close" />
               </button>
             </header>
             <section
-              className="changelog-scroll"
+              className="sheet-body changelog-scroll"
               // biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard users need to scroll the release history independently of the fixed header.
               tabIndex={0}
               aria-label={t("Historique des versions", "Release history")}
@@ -208,7 +206,7 @@ export default function Changelog() {
                 ))
               )}
             </section>
-            <footer className="changelog-footer">
+            <footer className="sheet-footer changelog-footer">
               <span>
                 {t("Notes issues de CHANGELOG.md", "Notes from CHANGELOG.md")}
               </span>

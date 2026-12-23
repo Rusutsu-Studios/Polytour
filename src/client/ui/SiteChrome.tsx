@@ -54,7 +54,7 @@ export function SiteHeader({
         </button>
         <button
           type="button"
-          className="text-button help-button"
+          className="text-button"
           aria-label={t("Comment jouer", "How to play")}
           onClick={onHelp}
         >
@@ -64,7 +64,7 @@ export function SiteHeader({
         {onLeave && (
           <ActionButton
             type="button"
-            className="text-button leave-button"
+            className="text-button"
             disabled={leaveDisabled}
             onClick={onLeave}
           >

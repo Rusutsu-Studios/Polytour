@@ -101,6 +101,18 @@
   box-shadow: var(--shadow);
   font-size: var(--text-sm);
 }
+/* In the free corner of the water, clear of the Start space. */
+@media (min-width: 901px) {
+  .contextual-action:has(.spectator-note) {
+    bottom: 16px;
+    left: 84px;
+    width: 340px;
+    translate: none;
+  }
+  .contextual-action:has(.spectator-note) .turn-note {
+    margin-inline: 0;
+  }
+}
 .roll-button {
   min-width: 264px;
   min-height: 56px;
@@ -196,6 +208,14 @@
   body:has(:is(.place-sheet[open], .corner-sheet)[data-side="right"])
     :is(.match-network, .frame-monitor) {
     right: 420px;
+  }
+}
+/* Between a sheet and the roll button there is no room left for them. */
+@media (min-width: 901px) and (max-width: 1400px) {
+  body:has(:is(.place-sheet[open], .corner-sheet)[data-side="right"])
+    :is(.match-network, .frame-monitor) {
+    right: auto;
+    left: 84px;
   }
 }
 

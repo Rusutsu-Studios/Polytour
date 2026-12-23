@@ -14,6 +14,8 @@ import {
   describeChanceCardDetails,
 } from "./chance-display.js";
 import Icon from "./Icon.js";
+import { typeset } from "./PlaceSheet.js";
+import "./MomentCard.css";
 import "./LuckCardHelp.css";
 
 /** A reference catalogue: browsing cards never draws or plays one. */
@@ -69,13 +71,10 @@ export default function LuckCardHelp({ config }: { config: GameConfig }) {
                   }
                 >
                   <CardArt className="luck-card-thumb" card={entry} />
-                  <span>
-                    <strong>{presentation.title}</strong>
-                    <span className="luck-card-summary">
-                      {presentation.badge}
-                    </span>
+                  <strong>{presentation.title}</strong>
+                  <span className="luck-card-summary">
+                    {typeset(presentation.badge)}
                   </span>
-                  <Icon name="arrow" size={14} />
                 </button>
               </li>
             );
@@ -88,7 +87,7 @@ export default function LuckCardHelp({ config }: { config: GameConfig }) {
           <dialog
             ref={dialog}
             id={`${id}-detail`}
-            className="luck-card-dialog"
+            className="moment-dialog luck-card-dialog"
             aria-labelledby={`${id}-title`}
             aria-describedby={`${id}-description`}
             onCancel={(event) => {
@@ -117,14 +116,16 @@ export default function LuckCardHelp({ config }: { config: GameConfig }) {
             onClose={(event) => event.stopPropagation()}
           >
             <motion.article
-              className="luck-card-detail"
+              className="moment-card"
               data-tone={card.tone}
-              initial={reducedMotion ? false : { opacity: 0.8, y: 12 }}
+              initial={reducedMotion ? false : { opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: reducedMotion ? 0 : 0.24 }}
+              transition={{ duration: 0.24, ease: [0.2, 0.75, 0.2, 1] }}
             >
-              <header>
-                <span>{t("Carte Surprise", "Luck card")}</span>
+              <div className="moment-picture">
+                <div>
+                  <CardArt wide card={selected.card} />
+                </div>
                 <button
                   type="button"
                   className="icon-button luck-card-close"
@@ -133,13 +134,14 @@ export default function LuckCardHelp({ config }: { config: GameConfig }) {
                 >
                   <Icon name="close" />
                 </button>
-              </header>
-              <CardArt className="luck-card-art" card={selected.card} />
-              <div className="luck-card-copy">
+              </div>
+              <div className="moment-copy">
                 <h2 ref={heading} id={`${id}-title`} tabIndex={-1}>
                   {card.title}
                 </h2>
-                <strong className="luck-card-impact">{card.badge}</strong>
+                <strong className="luck-card-impact">
+                  {typeset(card.badge)}
+                </strong>
                 <p id={`${id}-description`} className="luck-card-description">
                   {card.text}
                 </p>
@@ -150,6 +152,8 @@ export default function LuckCardHelp({ config }: { config: GameConfig }) {
                     ),
                   )}
                 </ul>
+              </div>
+              <footer>
                 <button
                   type="button"
                   className="button primary luck-card-back"
@@ -157,7 +161,7 @@ export default function LuckCardHelp({ config }: { config: GameConfig }) {
                 >
                   {t("Retour aux cartes", "Back to cards")}
                 </button>
-              </div>
+              </footer>
             </motion.article>
           </dialog>,
           document.body,

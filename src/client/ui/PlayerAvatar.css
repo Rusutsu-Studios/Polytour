@@ -29,7 +29,7 @@
 .avatar-light {
   fill: color-mix(in srgb, var(--player-color) 78%, #fff);
 }
-.avatar-ivory {
+.avatar-white {
   fill: #fdfdfd;
 }
 .avatar-skin {
@@ -65,6 +65,17 @@
 .avatar-fold {
   stroke: #ccd4d8;
   stroke-width: 2;
+}
+/* The arms of the whole figurine, in the pictures. */
+.avatar-arm {
+  fill: none;
+  stroke-width: 15;
+}
+.avatar-arm-tone {
+  stroke: var(--player-color);
+}
+.avatar-arm-shade {
+  stroke: color-mix(in srgb, var(--player-color) 76%, #15191e);
 }
 .avatar-portrait {
   width: 100%;
