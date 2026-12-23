@@ -49,16 +49,18 @@ export function useSignOfLife(doubted: boolean, here: () => void) {
  * well before it believes them gone.
  */
 export function StillHere({
+  seat,
   absent,
   onHere,
 }: {
+  seat: Seat;
   absent: boolean;
   onHere: () => void;
 }) {
   const { t } = useLocale();
   return (
     <div className="still-here" role="alert">
-      <Icon name="people" size={34} />
+      <PlayerAvatar seat={seat} mood="asleep" />
       <p>
         <strong>
           {absent
