@@ -4,6 +4,7 @@ import { BOARD_ZOOM, clampBoardZoom } from "../board-view.js";
 import { useLocale } from "../i18n.js";
 import { updateSettings, useSettings } from "../settings/store.js";
 import ActionButton from "./ActionButton.js";
+import BoardCenterPicker from "./BoardCenterPicker.js";
 import { PLAYER_COLORS } from "./board-display.js";
 import CityIllustration from "./CityIllustration.js";
 import Icon from "./Icon.js";
@@ -79,7 +80,6 @@ export default function VideoSettings({
     [t("Glisser", "Drag"), t("Tourner et incliner", "Turn and tilt")],
     [t("Maj + glisser", "Shift + drag"), t("Déplacer", "Move")],
     [t("Molette ou + / -", "Wheel or + / -"), t("Zoomer", "Zoom")],
-    ["0", t("Vue par défaut", "Default view")],
   ] as const;
 
   return (
@@ -104,6 +104,8 @@ export default function VideoSettings({
         value={graphics}
         onChange={(value) => updateSettings({ graphics: value })}
       />
+      {/* The flat board has no middle to dress. */}
+      {zoomAvailable && <BoardCenterPicker setting />}
       <div className="settings-row">
         <span id={`${id}-zoom-label`}>
           <Icon name="search" size={24} />
@@ -188,6 +190,7 @@ export default function VideoSettings({
         <ActionButton
           type="button"
           className="button secondary pause-action"
+          aria-keyshortcuts="0"
           disabled={!zoomAvailable}
           disabledReason={t(
             "Le recentrage est disponible sur le plateau 3D.",
@@ -197,6 +200,9 @@ export default function VideoSettings({
         >
           <Icon name="reset" size={18} />
           {t("Vue par défaut", "Default view")}
+          <span className="settings-key" aria-hidden="true">
+            0
+          </span>
         </ActionButton>
         <ActionButton
           type="button"

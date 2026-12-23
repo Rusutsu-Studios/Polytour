@@ -1,66 +1,70 @@
 import type { ReactNode } from "react";
 
+/** A round hole in a filled shape: the second tone lies under it. */
+const hole = (x: number, y: number, r: number) =>
+  `M${x - r} ${y}a${r} ${r} 0 1 0 ${r * 2} 0 ${r} ${r} 0 1 0-${r * 2} 0z`;
+
 /**
- * Drawn for Polytour on a 24 grid as small toy pieces: a thick outline in the
- * text colour around a flat body in the second tone (`--icon-tone`).
+ * Drawn for Polytour on a 24 grid as flat pieces without an outline: a filled
+ * shape in the text colour, and a smaller part in the second tone
+ * (`--icon-tone`) beside it or showing through it.
  */
 const ICONS = {
   dice: (
     <g transform="rotate(-9 12 12)">
-      <rect
-        className="tone"
-        x="3.4"
-        y="3.4"
-        width="17.2"
-        height="17.2"
-        rx="5"
+      <path className="tone" d="M6 6h12v12H6z" />
+      <path
+        className="solid"
+        d={`M7.6 3.6h8.8a4 4 0 0 1 4 4v8.8a4 4 0 0 1-4 4H7.6a4 4 0 0 1-4-4V7.6a4 4 0 0 1 4-4z${hole(8.4, 8.4, 2.5)}${hole(15.6, 8.4, 2.5)}${hole(8.4, 15.6, 2.5)}${hole(15.6, 15.6, 2.5)}`}
       />
-      <path className="dot" d="M8.3 8.3h0M15.7 8.3h0M8.3 15.7h0M15.7 15.7h0" />
     </g>
   ),
   buy: (
     <>
-      <path className="tone" d="M4.8 8.4h14.4l1.1 12.4H3.7z" />
-      <path d="M8.4 11.4V7.2a3.6 3.6 0 0 1 7.2 0v4.2" />
+      <path d="M8.3 9.4V7a3.7 3.7 0 0 1 7.4 0v2.4" />
+      <path className="tone" d="M8 11h8v8H8z" />
+      <path
+        className="solid"
+        d={`M5 8.8h14l1.1 11.6H3.9z${hole(12, 14.7, 3.4)}`}
+      />
     </>
   ),
   build: (
     <>
-      <path className="tone" d="M5.4 10.4h13.2v10.2H5.4z" />
-      <path className="solid" d="M2.8 11.6 12 3.6l9.2 8z" />
-      <path className="solid" d="M10.6 15.2h2.8v5.4h-2.8z" />
+      <path className="tone" d="M9 14h6v6H9z" />
+      <path
+        className="solid"
+        d="M12 3.6 2.8 11.4h2.6v9h4.3v-5.6h4.6v5.6h4.3v-9h2.6z"
+      />
     </>
   ),
   sell: (
     <>
+      <path className="tone" d="M13.5 5h5.5v5.5h-5.5z" />
       <path
-        className="tone"
-        d="M13 3.2h6.6c.7 0 1.2.5 1.2 1.2V11c0 .6-.2 1-.6 1.4l-7.8 7.8c-.8.8-2 .8-2.8 0l-5.8-5.8c-.8-.8-.8-2 0-2.8l7.8-7.8c.4-.4.8-.6 1.4-.6z"
+        className="solid"
+        d={`M13.2 3.6h7.2v7.2l-9 9a1.6 1.6 0 0 1-2.3 0l-4.9-4.9a1.6 1.6 0 0 1 0-2.3z${hole(16.3, 7.7, 2.4)}`}
       />
-      <path className="dot" d="M16.2 7.8h0" />
     </>
   ),
   arrow: <path className="bold" d="M4.4 12h14.2M12.8 5.8 19 12l-6.2 6.2" />,
   copy: (
     <>
-      <path d="M6.4 15.6H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8.6a2 2 0 0 1 2 2v1.2" />
-      <rect
-        className="tone"
-        x="8.6"
-        y="8.6"
-        width="12.4"
-        height="12.4"
-        rx="2.6"
-      />
+      <path className="tone" d="M4 4h10.5v10.5H4z" />
+      <path className="solid" d="M9.5 9.5H20V20H9.5z" />
     </>
   ),
   people: (
     <>
-      <path d="M15.6 4.4a3.8 3.8 0 0 1 0 7.2M18 14.8c2 .9 3.2 2.9 3.2 5.8" />
-      <circle className="tone" cx="9" cy="8" r="4.2" />
+      <circle className="tone" cx="16.4" cy="8.4" r="2.9" />
       <path
         className="tone"
-        d="M2.6 20.6c0-4 2.6-6.4 6.4-6.4s6.4 2.4 6.4 6.4z"
+        d="M12.5 19.6h8.3c0-3.6-1.6-5.6-4.3-5.6-1.9 0-3.3 1-4 2.8z"
+      />
+      <circle className="solid" cx="8.8" cy="7.7" r="3.5" />
+      <path
+        className="solid"
+        d="M3 19.9c0-3.8 2.2-5.9 5.8-5.9s5.8 2.1 5.8 5.9z"
       />
     </>
   ),
@@ -68,17 +72,19 @@ const ICONS = {
     <>
       <path
         className="tone"
-        d="M5.2 4.4c4.6-2.4 8.8 2.2 14.6 0v9.4c-5.8 2.2-10-2.4-14.6 0z"
+        d="M6 4.8c4.6-2.4 8.4 2 13.8 0v8.8c-5.4 2-9.2-2.4-13.8 0z"
       />
-      <path d="M5.2 21.4V3.2" />
+      <path className="bold" d="M5 21V3.6" />
     </>
   ),
   trophy: (
     <>
-      <path d="M7 5.2H3.4c0 3.6 1.4 5.6 4.4 6M17 5.2h3.6c0 3.6-1.4 5.6-4.4 6" />
-      <path className="tone" d="M7 3.2h10v6.2a5 5 0 0 1-10 0z" />
-      <path d="M12 14.6v3" />
-      <path className="solid" d="M8 17.8h8v3H8z" />
+      <path d="M7 5.6H3.6c0 3.4 1.4 5.2 4.2 5.6M17 5.6h3.4c0 3.4-1.4 5.2-4.2 5.6" />
+      <path className="tone" d="M9 5h6v6H9z" />
+      <path
+        className="solid"
+        d="M7.2 3.6h9.6v6a4.8 4.8 0 0 1-3.7 4.7v2.9h2.7v3H8.2v-3h2.7v-2.9a4.8 4.8 0 0 1-3.7-4.7zM12 5.4l-1 2.1-2.3.3 1.7 1.6-.5 2.3 2.1-1.1 2.1 1.1-.5-2.3 1.7-1.6-2.3-.3z"
+      />
     </>
   ),
   check: <path className="bold" d="m4.6 12.8 5 5L19.4 7" />,
@@ -86,101 +92,106 @@ const ICONS = {
   minimize: <path className="bold" d="M5.4 17.4h13.2" />,
   bank: (
     <>
-      <path d="M6.6 11.4v5.8M12 11.4v5.8M17.4 11.4v5.8" />
-      <path className="tone" d="M12 3.2 21 8.6v2H3v-2z" />
-      <path className="solid" d="M3.4 17.8h17.2v2.8H3.4z" />
+      <path
+        className="tone"
+        d="M5.4 11h2.4v6H5.4zM10.8 11h2.4v6h-2.4zM16.2 11h2.4v6h-2.4z"
+      />
+      <path
+        className="solid"
+        d="M12 3.4 20.6 8.2v1.2H3.4V8.2zM3.8 18.6h16.4v1.9H3.8z"
+      />
     </>
   ),
   book: (
     <>
       <path
         className="tone"
-        d="M12 6.4C9.6 4.8 6.6 4.2 3 4.4v13.8c3.6-.2 6.6.4 9 2 2.4-1.6 5.4-2.2 9-2V4.4c-3.6-.2-6.6.4-9 2z"
+        d="M13.6 7.2c2-1.2 4.3-1.8 7-1.8v12.4c-2.7 0-5 .5-7 1.6z"
       />
-      <path d="M12 6.4v13.4M6.4 8.8c.9 0 1.8.2 2.6.5M17.6 8.8c-.9 0-1.8.2-2.6.5" />
+      <path
+        className="solid"
+        d="M10.4 7.2c-2-1.2-4.3-1.8-7-1.8v12.4c2.7 0 5 .5 7 1.6z"
+      />
     </>
   ),
   globe: (
     <>
-      <circle className="tone" cx="12" cy="12" r="9.2" />
-      <path d="M2.8 12h18.4M12 2.8c-5 5.2-5 13.2 0 18.4 5-5.2 5-13.2 0-18.4z" />
+      <circle className="tone" cx="12" cy="12" r="8" />
+      {[0, 180].map((turn) => (
+        <path
+          key={turn}
+          className="flat"
+          transform={`rotate(${turn} 12 12)`}
+          d="M8.6 2.9A9.7 9.7 0 0 0 2.4 11h4.3c.1-3 .8-5.9 1.9-8.1zM12 2.3C10 4.2 8.7 7.3 8.6 11h6.8C15.3 7.3 14 4.2 12 2.3zM15.4 2.9A9.7 9.7 0 0 1 21.6 11h-4.3c-.1-3-.8-5.9-1.9-8.1z"
+        />
+      ))}
     </>
   ),
   journal: (
     <>
-      <rect
-        className="tone"
-        x="4.8"
-        y="2.8"
-        width="15.4"
-        height="18.4"
-        rx="2.8"
+      <path d="M3 7.8h4M3 12h4M3 16.2h4" />
+      <path className="tone" d="M9 6h9v8H9z" />
+      <path
+        className="solid"
+        d="M7.2 3.4h11.6a1.4 1.4 0 0 1 1.4 1.4v14.4a1.4 1.4 0 0 1-1.4 1.4H7.2a1.4 1.4 0 0 1-1.4-1.4V4.8a1.4 1.4 0 0 1 1.4-1.4zM9 6.6v5.2h8V6.6z"
       />
-      <path d="M12 8h4.2M12 12h4.2M9 2.8v18.4M2.8 7.6h3.4M2.8 12h3.4M2.8 16.4h3.4" />
     </>
   ),
   bolt: (
-    <path className="tone" d="M13.6 2.8 4.4 13.6h6.2l-1 7.6 9.4-11h-6.4z" />
+    <path className="solid" d="M13.6 3.4 5 13.4h5.8l-.9 7.2L18.6 10.2h-5.9z" />
   ),
   shield: (
     <>
-      <path
-        className="tone"
-        d="m12 2.6 8.4 2.8v6c0 4.8-3.2 8.2-8.4 10-5.2-1.8-8.4-5.2-8.4-10v-6z"
-      />
-      <path d="m8.2 12 2.8 2.8 4.8-5.4" />
+      <path className="tone" d="M12 3.4v17.2c4.8-1.7 7.6-4.9 7.6-9.2V6z" />
+      <path className="solid" d="M12 3.4v17.2c-4.8-1.7-7.6-4.9-7.6-9.2V6z" />
     </>
   ),
   settings: (
     <>
+      <circle className="tone" cx="12" cy="12" r="4" />
       <path
-        className="tone"
-        d="M10.3 2.7h3.4l.6 2.7 1.7.7 2.4-1.5 2.4 2.4-1.5 2.4.7 1.7 2.7.6v3.4l-2.7.6-.7 1.7 1.5 2.4-2.4 2.4-2.4-1.5-1.7.7-.6 2.7h-3.4l-.6-2.7-1.7-.7-2.4 1.5-2.4-2.4 1.5-2.4-.7-1.7-2.7-.6v-3.4l2.7-.6.7-1.7-1.5-2.4 2.4-2.4 2.4 1.5 1.7-.7z"
-        transform="translate(1.3 .55) scale(.89)"
+        className="solid"
+        d={`M10.3 2.7h3.4l.6 2.7 1.7.7 2.4-1.5 2.4 2.4-1.5 2.4.7 1.7 2.7.6v3.4l-2.7.6-.7 1.7 1.5 2.4-2.4 2.4-2.4-1.5-1.7.7-.6 2.7h-3.4l-.6-2.7-1.7-.7-2.4 1.5-2.4-2.4 1.5-2.4-.7-1.7-2.7-.6v-3.4l2.7-.6.7-1.7-1.5-2.4 2.4-2.4 2.4 1.5 1.7-.7z${hole(12, 13.4, 4.2)}`}
+        transform="translate(1.3 .1) scale(.89)"
       />
-      <circle className="solid" cx="12" cy="12" r="2.2" />
     </>
   ),
   accessibility: (
     <>
-      <circle className="tone" cx="12" cy="12" r="9.4" />
-      <path className="dot" d="M12 7h0" />
-      <path d="m7.2 10.2 4.8 1.2 4.8-1.2M12 11.4v3.2l-2.6 3.8M12 14.6l2.6 3.8" />
+      <circle className="tone" cx="12" cy="4.8" r="2" />
+      <path
+        className="bold"
+        d="m4.8 9 7.2 1.6L19.2 9M12 10.8v3.8l-3.2 5.8M12 14.6l3.2 5.8"
+      />
     </>
   ),
   pulse: <path className="bold" d="M2.6 12.6h4.2l2.8-7 4.6 13.2 2.8-6.2h4.4" />,
   sliders: (
     <>
-      <path d="M5 3v18M12 3v18M19 3v18" />
-      <circle className="tone" cx="5" cy="15.4" r="2.8" />
-      <circle className="tone" cx="12" cy="8.2" r="2.8" />
-      <circle className="tone" cx="19" cy="14" r="2.8" />
+      <path d="M5 3.2v17.6M12 3.2v17.6M19 3.2v17.6" />
+      <circle className="tone" cx="5" cy="15.4" r="2.5" />
+      <circle className="tone" cx="12" cy="8.2" r="2.5" />
+      <circle className="tone" cx="19" cy="14" r="2.5" />
     </>
   ),
   search: (
     <>
-      <path className="bold" d="m15.8 15.8 5 5" />
-      <circle className="tone" cx="10.2" cy="10.2" r="6.8" />
+      <circle className="tone" cx="10.2" cy="10.2" r="4" />
+      <circle cx="10.2" cy="10.2" r="6.4" />
+      <path className="bold" d="m15.8 15.8 4.6 4.6" />
     </>
   ),
   exit: (
     <>
-      <path className="tone" d="M4 3.2h9.6v17.6H4z" />
-      <path className="bold" d="M9.6 12h11M16.8 8l4 4-4 4" />
+      <path className="tone" d="M4.4 4h8.4v16H4.4z" />
+      <path className="bold" d="M9.6 12h10.2M15.8 7.8 20 12l-4.2 4.2" />
     </>
   ),
   pause: (
-    <>
-      <rect className="tone" x="4.8" y="3.8" width="5.4" height="16.4" rx="2" />
-      <rect
-        className="tone"
-        x="13.8"
-        y="3.8"
-        width="5.4"
-        height="16.4"
-        rx="2"
-      />
-    </>
+    <path
+      className="solid"
+      d="M5.8 4.6h3.4v14.8H5.8zM14.8 4.6h3.4v14.8h-3.4z"
+    />
   ),
   fullscreen: (
     <path
@@ -190,15 +201,11 @@ const ICONS = {
   ),
   graphics: (
     <>
-      <rect
-        className="tone"
-        x="2.6"
-        y="3.4"
-        width="18.8"
-        height="13"
-        rx="2.6"
+      <path className="tone" d="M5.6 6h12.8v7.6H5.6z" />
+      <path
+        className="solid"
+        d="M3.6 4h16.8v11.6h-6.6v3.2h2.8v1.6H7.4v-1.6h2.8v-3.2H3.6zM6 6.4v6.8h12V6.4z"
       />
-      <path d="M12 16.6v4M7.8 20.8h8.4M6.6 13l3.2-4 2.8 3 2-2.2 2.8 3.2" />
     </>
   ),
   reset: (
@@ -206,80 +213,75 @@ const ICONS = {
   ),
   target: (
     <>
-      <circle className="tone" cx="12" cy="12" r="7" />
-      <path d="M12 1.8v5M12 17.2v5M1.8 12h5M17.2 12h5" />
-      <circle className="solid" cx="12" cy="12" r="1.3" />
+      <circle cx="12" cy="12" r="7" />
+      <path d="M12 2v3.4M12 18.6V22M2 12h3.4M18.6 12H22" />
+      <circle className="tone" cx="12" cy="12" r="2.4" />
     </>
   ),
   lock: (
     <>
-      <path d="M7.6 11V7.8a4.4 4.4 0 0 1 8.8 0V11" />
-      <rect className="tone" x="4" y="10.6" width="16" height="10.6" rx="3" />
-      <path d="M12 14.8v2.4" />
+      <path d="M7.6 11V8a4.4 4.4 0 0 1 8.8 0v3" />
+      <path className="tone" d="M9 13h6v6H9z" />
+      <path
+        className="solid"
+        d={`M4.9 11h14.2v9.4H4.9z${hole(12, 15.7, 2.6)}`}
+      />
     </>
   ),
   pin: (
     <>
+      <circle className="tone" cx="12" cy="9.6" r="3" />
       <path
-        className="tone"
-        d="M12 21.6s7.4-6.2 7.4-12a7.4 7.4 0 1 0-14.8 0c0 5.8 7.4 12 7.4 12z"
+        className="solid"
+        d={`M12 21s6.8-6 6.8-11.3a6.8 6.8 0 1 0-13.6 0C5.2 15 12 21 12 21z${hole(12, 9.6, 3.4)}`}
       />
-      <circle className="solid" cx="12" cy="9.6" r="1.9" />
     </>
   ),
   crown: (
     <>
+      <path className="tone" d="M5.4 18.7h13.2v1.5H5.4z" />
       <path
-        className="tone"
-        d="m3 7.2 4.8 3.6L12 4.2l4.2 6.6L21 7.2l-1.8 12.2H4.8z"
+        className="solid"
+        d="m3.4 7.6 4.6 3.2L12 4.6l4 6.2 4.6-3.2-1.7 7.9H5.1z"
       />
-      <path d="M5.6 15.4h12.8" />
     </>
   ),
   screen: (
     <>
-      <rect
-        className="tone"
-        x="4.2"
-        y="3.8"
-        width="15.6"
-        height="11.2"
-        rx="2"
+      <path className="tone" d="M6.5 6.5h11v6.5h-11z" />
+      <path
+        className="solid"
+        d="M4.8 4.4h14.4v10.8H4.8zM7.2 6.8v6h9.6v-6zM3 18.2h18v1.6H3z"
       />
-      <path className="solid" d="M2.4 18.4h19.2v1.8H2.4z" />
     </>
   ),
   bot: (
     <>
-      <path d="M12 7.2V3.4" />
-      <rect
-        className="tone"
-        x="3.8"
-        y="7.2"
-        width="16.4"
-        height="13.2"
-        rx="4"
+      <path d="M12 7.6V4.2" />
+      <circle className="tone" cx="12" cy="3.6" r="1.2" />
+      <path className="tone" d="M7 11h10v5H7z" />
+      <path
+        className="solid"
+        d={`M7.4 8h9.2a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7.4a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z${hole(8.8, 13.6, 2.4)}${hole(15.2, 13.6, 2.4)}`}
       />
-      <path className="dot" d="M8.8 12.6h0M15.2 12.6h0M12 3h0" />
-      <path d="M9.6 16.6h4.8" />
     </>
   ),
   sound: (
     <>
-      <path className="tone" d="M11.4 4.2v15.6l-4.8-4H3v-7.6h3.6z" />
+      <path className="solid" d="M11 5v14l-4.2-3.6H3.6V8.6h3.2z" />
       <path d="M15.2 9a4.4 4.4 0 0 1 0 6M18.2 6a8.6 8.6 0 0 1 0 12" />
     </>
   ),
   music: (
     <>
-      <path d="M8.6 17.4V5.6l11-2.4v11.6" />
-      <ellipse className="tone" cx="6" cy="17.6" rx="3.2" ry="2.8" />
-      <ellipse className="tone" cx="17" cy="15" rx="3.2" ry="2.8" />
+      <path d="M8.4 17.4V6l10.8-2.4v11.2" />
+      <ellipse className="solid" cx="6" cy="17.6" rx="2.6" ry="2.2" />
+      <ellipse className="solid" cx="16.8" cy="15" rx="2.6" ry="2.2" />
     </>
   ),
   muted: (
     <>
-      <path className="tone" d="M11.4 4.2v15.6l-4.8-4H3v-7.6h3.6z" />
+      <path className="solid" d="M11 5v14l-4.2-3.6H3.6V8.6h3.2z" />
       <path d="m15.6 9.4 5.4 5.2M21 9.4l-5.4 5.2" />
     </>
   ),

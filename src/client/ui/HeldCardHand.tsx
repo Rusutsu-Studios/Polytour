@@ -6,16 +6,16 @@ import { useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import CardArt from "./CardArt.js";
 import { cardName, describeChanceCard } from "./chance-display.js";
+import coupon from "./held/coupon.webp";
+import raft from "./held/escape.webp";
+import angel from "./held/guardian-angel.webp";
 import "./HeldCardHand.css";
 
-/** What each card means at a glance: a haloed heart, a percent, a key. */
-const MINI_MARKS: Record<KeepCard, string> = {
-  "Guardian Angel":
-    "M9.5 20.5 4.6 15.6a3 3 0 0 1 4.9-3.4 3 3 0 0 1 4.9 3.4zM5.8 7.4a3.7 1.7 0 1 0 7.4 0 3.7 1.7 0 1 0-7.4 0",
-  Coupon:
-    "M13.6 7.5 5.4 18.5M4.6 9.2a2 2 0 1 0 4 0 2 2 0 1 0-4 0M10.4 16.8a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
-  Escape:
-    "M6 8.8a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0M9.5 12.3v8.2M9.5 16.4h3M9.5 20.3h3",
+/** The heart of each large picture, cut out for a card two fingers high. */
+const MINI_PICTURES: Record<KeepCard, string> = {
+  "Guardian Angel": angel,
+  Coupon: coupon,
+  Escape: raft,
 };
 
 const PREVIEW_WIDTH = 236;
@@ -121,9 +121,7 @@ export default function HeldCardHand({
             }
           }}
         >
-          <svg viewBox="0 0 19 26" aria-hidden="true" focusable="false">
-            <path d={MINI_MARKS[card]} />
-          </svg>
+          <img src={MINI_PICTURES[card]} alt="" draggable={false} />
         </button>
       ))}
       {createPortal(preview, document.body)}

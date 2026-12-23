@@ -28,13 +28,16 @@
   height: 54px;
   border-radius: 50%;
 }
+/* The painted stadium stands out over the edge of the line. */
 .match-news-cup {
   flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  --icon-tone: var(--yellow);
+  width: 78px;
+  margin: -18px 0 -10px;
+}
+.match-news-cup img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
 }
 .match-news strong {
   color: var(--violet);

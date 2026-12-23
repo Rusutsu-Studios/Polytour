@@ -51,6 +51,12 @@ test("the shared personal panel fits desktop sizes and supports tab keys", async
       expect(layout.bottom).toBeLessThanOrEqual(viewport.height);
       expect(layout.pageWidth).toBe(viewport.width);
       expect(layout.panelScrollWidth).toBe(layout.panelWidth);
+      // Each category shows whole, without scrolling.
+      expect(
+        await page
+          .locator(".settings-panel:not([hidden])")
+          .evaluate((panel) => panel.scrollHeight - panel.clientHeight),
+      ).toBeLessThanOrEqual(0);
       await page.screenshot({
         path: `.local/verification/settings-${testInfo.project.name}-${name}-${viewport.width}.png`,
       });
@@ -97,6 +103,22 @@ test("the home page keeps the town by default and remembers another board center
   await page.reload();
   await expect(map).toBeChecked();
   await expect(board).toHaveAttribute("data-board-center", "map");
+  // The settings hold the same choice, for the lobby and the match.
+  await page.locator(".personal-settings-trigger").click();
+  const setting = page
+    .locator(".pause-dialog")
+    .getByRole("group", { name: "Centre du plateau", exact: true });
+  await expect(
+    setting.getByRole("radio", { name: "Carte", exact: true }),
+  ).toBeChecked();
+  await setting.getByRole("radio", { name: "Ciel", exact: true }).focus();
+  await page.keyboard.press("Space");
+  await expect(board).toHaveAttribute("data-board-center", "sky");
+  await page.keyboard.press("Escape");
+  await expect(
+    picker.getByRole("radio", { name: "Ciel", exact: true }),
+  ).toBeChecked();
+  await map.check();
   // An invitation asks for a name only, on the board this player prefers.
   await page.goto("/?room=ABCD23");
   await expect(board).toHaveAttribute("data-board-center", "map");

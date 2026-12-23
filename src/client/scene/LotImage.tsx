@@ -33,8 +33,8 @@ import { SUN } from "./toon.js";
 const MIDDLE = { x: 120, y: 140, reach: 110 } as const;
 /** How thick the block under the print is. */
 const THICK = 17;
-/** Pixels per unit of the drawing: the large card is about 1.3 times its size. */
-const DENSITY = 2.6;
+/** Pixels per unit of the drawing, like the buildings of HotelImage. */
+const DENSITY = 2;
 
 const UP = new THREE.Vector3(0, 1, 0);
 const TOWARD = new THREE.Vector3(...CARD_DIRECTION).normalize();
@@ -207,29 +207,38 @@ function ground(tile: number, boardRule: BoardRule) {
   return canvas;
 }
 
+/** Shadows are soft: one size, coarser than the models, serves every lot. */
+const SHADOW = { scale: 230, room: 230 * 1.7 } as const;
+
 /** What a model lays on the ground around it, turned like its picture. */
-function shadow(of: Building | Scenery, scale: number) {
-  const size = scale * DENSITY;
-  const room = Math.ceil(size * 1.7);
-  const { canvas, context } = paper(room, room);
+function shadow(of: Building | Scenery) {
+  const { canvas, context } = paper(SHADOW.room, SHADOW.room);
+  const middle = SHADOW.room / 2;
   context.fillStyle = "#1d2a4a";
+  context.beginPath();
   const point = new THREE.Vector3();
+  const corners = [0, 0, 0, 0, 0, 0];
   const { body, trim } = modelOf(of);
   for (const geometry of [body, trim]) {
     const position = geometry.getAttribute("position");
     for (let first = 0; first + 2 < position.count; first += 3) {
-      context.beginPath();
-      for (let corner = first; corner < first + 3; corner++) {
-        point.fromBufferAttribute(position, corner);
+      for (let corner = 0; corner < 3; corner++) {
+        point.fromBufferAttribute(position, first + corner);
         point.addScaledVector(LIGHT, -point.y / LIGHT.y);
-        context.lineTo(
-          room / 2 + point.dot(RIGHT) * size,
-          room / 2 - point.dot(RISE) * size,
-        );
+        corners[corner * 2] = middle + point.dot(RIGHT) * SHADOW.scale;
+        corners[corner * 2 + 1] = middle - point.dot(RISE) * SHADOW.scale;
       }
-      context.fill();
+      const [ax, ay, bx, by, cx, cy] = corners;
+      // Faces that turn the same way add up: together they fill one outline.
+      const turn = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+      context.moveTo(ax, ay);
+      if (turn > 0) context.lineTo(bx, by);
+      context.lineTo(cx, cy);
+      if (turn <= 0) context.lineTo(bx, by);
+      context.closePath();
     }
   }
+  context.fill();
   return canvas;
 }
 
@@ -247,6 +256,20 @@ function scenery(of: Scenery, scale: number) {
   return canvas;
 }
 
+function SceneryImage({ of, scale }: { of: Scenery; scale: number }) {
+  const width = view(scale).width / DENSITY;
+  const height = view(scale).height / DENSITY;
+  return (
+    <image
+      href={once(`${of} ${scale}`, () => scenery(of, scale))}
+      x={-width / 2}
+      y={FRAME.ground * scale - height}
+      width={width}
+      height={height}
+    />
+  );
+}
+
 type Piece = {
   readonly of: Building | Scenery;
   /** Where it stands in the drawing. */
@@ -255,6 +278,9 @@ type Piece = {
   /** Units of the drawing per unit of the board. */
   readonly scale: number;
 };
+
+/** Three sizes of house share the picture of the largest. */
+const HOUSE = 236;
 
 /** Everything on the lot, from the back to the front. */
 function pieces(
@@ -287,7 +313,7 @@ function pieces(
     case 1:
       return [
         { of: "tree", x: 68, y: 128, scale: 150 },
-        { of: "house", x: 128, y: 146, scale: 236 },
+        { of: "house", x: 128, y: 146, scale: HOUSE },
       ];
     case 2:
       return [
@@ -350,11 +376,11 @@ export default function LotImage({
       {/* No shadow falls past the edge of the block. */}
       <g clipPath={`url(#${top})`} opacity="0.26">
         {standing.map(({ of, x, y, scale }) => {
-          const room = Math.ceil(scale * DENSITY * 1.7) / DENSITY;
+          const room = (SHADOW.room / SHADOW.scale) * scale;
           return (
             <image
               key={`${x} ${y}`}
-              href={once(`shadow ${of} ${scale}`, () => shadow(of, scale))}
+              href={once(`shadow ${of}`, () => shadow(of))}
               x={x - room / 2}
               y={y - room / 2}
               width={room}
@@ -364,21 +390,18 @@ export default function LotImage({
         })}
       </g>
       {standing.map(({ of, x, y, scale }) => {
-        const place = { x, y, scale };
-        if (!isScenery(of))
-          return (
-            <HotelImage key={`${x} ${y}`} of={of} color={color} {...place} />
-          );
-        const { width, height } = view(scale);
+        const drawn = of === "house" ? HOUSE : scale;
         return (
-          <image
+          <g
             key={`${x} ${y}`}
-            href={once(`${of} ${scale}`, () => scenery(of, scale))}
-            x={x - width / DENSITY / 2}
-            y={y - height / DENSITY + FRAME.ground * scale}
-            width={width / DENSITY}
-            height={height / DENSITY}
-          />
+            transform={`translate(${x} ${y}) scale(${scale / drawn})`}
+          >
+            {isScenery(of) ? (
+              <SceneryImage of={of} scale={drawn} />
+            ) : (
+              <HotelImage of={of} color={color} x={0} y={0} scale={drawn} />
+            )}
+          </g>
         );
       })}
     </>

@@ -11,10 +11,10 @@ import {
 import { useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import { levelName, money, PLAYER_COLORS, tileName } from "./board-display.js";
+import { cardSubject } from "./CardArt.js";
 import CityIllustration from "./CityIllustration.js";
 import DecisionTimer from "./DecisionTimer.js";
 import { confirmLabel } from "./decision-copy.js";
-import Icon from "./Icon.js";
 import PriceLabel from "./PriceLabel.js";
 import {
   type SaleAction,
@@ -117,7 +117,7 @@ export default function SaleStrip({
           aria-hidden="true"
         >
           {tile === null ? (
-            <Icon name="sell" size={62} />
+            <img src={cardSubject("Forced Sale")} alt="" draggable={false} />
           ) : (
             <CityIllustration
               tile={tile}

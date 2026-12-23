@@ -45,18 +45,18 @@
 .rules-list li {
   position: relative;
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
+  grid-template-columns: 112px minmax(0, 1fr);
   align-content: center;
   column-gap: 18px;
-  min-height: 92px;
+  min-height: 112px;
   counter-increment: rules;
 }
 .rules-list li::before {
   content: counter(rules);
   position: absolute;
   z-index: 1;
-  top: 0;
-  left: 0;
+  top: -8px;
+  left: -8px;
   display: grid;
   place-items: center;
   width: 32px;
@@ -68,12 +68,33 @@
   font-size: 18px;
   line-height: 1;
 }
-.rules-list :is(svg, .space-art) {
+.rule-art {
+  --ground: #ffcf4d;
   grid-row: 1 / 3;
   align-self: center;
-  justify-self: center;
-  width: 104px;
-  height: 92px;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border: var(--outline-s);
+  border-radius: 20px;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ground) 76%, #ffffff) 57%,
+    var(--ground) 58%
+  );
+}
+.rules-list li:nth-child(2) .rule-art {
+  --ground: #6fe0ea;
+}
+.rules-list li:nth-child(3) .rule-art {
+  --ground: #f6625a;
+}
+.rules-list li:nth-child(4) .rule-art {
+  --ground: #93ecbb;
+}
+.rule-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .rules-list b {
   align-self: end;
@@ -81,7 +102,7 @@
   font-weight: 400;
   font-size: 20px;
 }
-.rules-list span {
+.rules-list b + span {
   margin-top: 2px;
   line-height: 1.42;
 }
@@ -135,10 +156,6 @@
   .rules-list li {
     grid-template-columns: 76px minmax(0, 1fr);
     column-gap: 12px;
-  }
-  .rules-list :is(svg, .space-art) {
-    width: 76px;
-    height: 70px;
   }
 }
 /* A very short window scrolls the whole book. */

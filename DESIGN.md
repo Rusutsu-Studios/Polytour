@@ -104,8 +104,9 @@ sinks under a press. There is no blurred shadow, glow, glass or gradient surface
   `--moves` when they travel more than 4 px, or `--sways` when they turn.
 - **One stylesheet per component**, imported by it. Views live in `src/client/ui/`,
   and `App.tsx` only chooses which one is on screen.
-- **Icons** (`Icon.tsx`) are outlined in the text colour around a body in
-  `--icon-tone`.
+- **Icons** (`Icon.tsx`) are filled shapes in the text colour with a small part in
+  `--icon-tone`, never a line around a body. Only arrows, crosses and other signs that
+  are lines by nature are drawn as lines.
 - Tags, name ribbons, tickets and moments lean by 1 to 4 degrees. Text to read
   stays straight.
 
@@ -134,8 +135,10 @@ it: Classic (an ivory sheet with the game's name around the dice), Map (a simple
 world map with the board's countries on one dotted route), Mat (a plain dark mat
 with a circle for the dice) and Sky (white clouds). A flat print has flat inks
 only: no object, no relief, no grain, no drawn shading. Its middle never carries
-a rule, a price or an ownership mark. The picker is a row of five small tiles
-under the home board and changes this player's screen only.
+a rule, a price or an ownership mark. The same day the user also chose the open lawn
+as a middle: Garden, mown grass with a chalk ring round the dice, stepping stones to
+the corners, flowers and eight low trees that never hide a lot or a pawn. The picker
+is a row of six small tiles under the home board and changes this player's screen only.
 
 The thick outer side of the board carries the game's logo and the studio's name,
 which alternate, so every view shows one of each. The studio's name is in heavy,
@@ -225,7 +228,7 @@ The board has a two-tone physical edge and slightly raised lot faces. Each lot i
 
 A decision is the player's hand: a violet tray (`Tray.css`) rises from the bottom,
 between the two bottom players, and the board stays in sight above it under a light
-scrim. A white title piece carries the drawing, which stands out over its top edge,
+scrim. A white title piece carries the picture, which stands out over its top edge,
 the name, what multiplies the rent, and the accounts on the stub of a ticket.
 
 **The space being decided is always in view.** The tray takes at most 45 % of a
@@ -371,13 +374,23 @@ never sees the focus move.
 and the block at the end of `base.css` gives each chosen option, open tool and switch
 the system's own selection colour. A new selected state goes in that block.
 
-## Drawings
+## Pictures
 
-`iso.tsx` holds the isometric kit (boxes, roofs, trees, lots). `CityIllustration` and
-`SpaceArt` are built from it, take the owner's colour in `--roof` and the country's in
-`--accent`, and keep the interface outline at every size. `CardArt`, `Trophy` and
-`PawnPortrait` are flat drawings with the same nuit outline, round joins and one tone
-of shade. All of them are inline SVG: no raster art ships in the interface.
+**The night-violet outline belongs to the interface, never to a picture.** It draws
+buttons, cards, frames and medallions. What they hold is painted or photographed, without
+that line. They come from two places:
+
+- **Painted scenes and subjects** (`cards`, `notice`, `held` and `victory`), generated
+  once and shipped as WebP: Chance cards, taxes, the rules, purchases out of reach,
+  doubles, bankruptcy and the champion. `docs/CARD_ART.md` holds their recipe.
+- **The board's own models**: a lot (`CityIllustration`) is rendered in the browser from
+  the 3D scene, on its own printed ground; the special spaces (`SpaceArt`) are renders of
+  the same models, saved as WebP.
+
+The players' figurines (`PawnPortrait`) are inline SVG with the same soft shade, because
+they change colour, hat and mood. One picture is large and alone at each moment. The coloured ground of a card or a block
+shows before its picture arrives. Dice, coins and price tags are small enough to be
+drawn; a paler or darker side gives them their thickness, not a contour.
 
 ## The board
 

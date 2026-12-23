@@ -79,10 +79,12 @@
   transform: rotate(17deg);
   animation-delay: 1s;
 }
+/* No line around a die: its own thickness sets it off the yellow. */
 .roll-die rect {
   fill: #ffffff;
-  stroke: var(--nuit);
-  stroke-width: 4;
+}
+.roll-die .roll-die-side {
+  fill: #c9b8f5;
 }
 .roll-die path {
   fill: none;
@@ -100,7 +102,10 @@
   transform: rotate(52deg) translateY(-7px);
 }
 .roll-button[aria-disabled="true"] .roll-die rect {
-  fill: var(--off);
+  fill: var(--surface-soft);
+}
+.roll-button[aria-disabled="true"] .roll-die .roll-die-side {
+  fill: var(--off-lip);
 }
 :root[data-reduced-motion="true"] .decision-actions .roll-button {
   --rattle: none;

@@ -3,13 +3,20 @@ import type { GameConfig } from "../../shared/engine/index.js";
 import { chanceDeck } from "../../shared/engine/index.js";
 import type { RoomConfig } from "../../shared/protocol/index.js";
 import { translate as t } from "../i18n.js";
-import { PLAYER_COLORS } from "./board-display.js";
-import CityIllustration from "./CityIllustration.js";
+import { type Card, cardSubject } from "./CardArt.js";
 import DiceExplanation from "./DiceExplanation.js";
 import Icon from "./Icon.js";
 import LuckCardHelp from "./LuckCardHelp.js";
-import SpaceArt from "./SpaceArt.js";
 import "./Help.css";
+
+/** A rule's picture: the painted subject of a card about the same thing. */
+function RuleArt({ card }: { card: Card }) {
+  return (
+    <span className="rule-art" aria-hidden="true">
+      <img src={cardSubject(card)} alt="" loading="lazy" draggable={false} />
+    </span>
+  );
+}
 
 export default function Help({
   open,
@@ -73,7 +80,7 @@ export default function Help({
           </button>
           <ol className="rules-list">
             <li>
-              <SpaceArt kind="roll" />
+              <RuleArt card="Roll Again" />
               <b>{t("Lancez et voyagez", "Roll and move")}</b>
               <span>
                 {t(
@@ -88,7 +95,7 @@ export default function Help({
               </span>
             </li>
             <li>
-              <CityIllustration tile={3} level={3} color={PLAYER_COLORS[0]} />
+              <RuleArt card="Contractor" />
               <b>{t("Achetez et construisez", "Buy and build")}</b>
               <span>
                 {t(
@@ -103,7 +110,7 @@ export default function Help({
               </span>
             </li>
             <li>
-              <SpaceArt kind="tax" />
+              <RuleArt card="Taxes" />
               <b>{t("Gardez une réserve", "Keep cash in reserve")}</b>
               <span>
                 {t(
@@ -113,7 +120,7 @@ export default function Help({
               </span>
             </li>
             <li>
-              <SpaceArt kind="championship" />
+              <RuleArt card="Stadium Call" />
               <b>{t("Visez la victoire", "Winning the game")}</b>
               <span>
                 {t(

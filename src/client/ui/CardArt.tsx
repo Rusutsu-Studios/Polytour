@@ -88,9 +88,9 @@ function Die({ value }: { value: number | undefined }) {
         width="41"
         height="41"
         rx="9"
-        fill="#ffffff"
-        stroke="#2a1a5e"
-        strokeWidth="1.8"
+        fill="#fff3d9"
+        stroke="#6b3a1e"
+        strokeWidth="1.6"
       />
       {value === undefined ? (
         <text
@@ -99,7 +99,7 @@ function Die({ value }: { value: number | undefined }) {
           textAnchor="middle"
           fontSize="29"
           fontWeight="900"
-          fill="#2a1a5e"
+          fill="#4a2413"
         >
           ?
         </text>
@@ -110,7 +110,7 @@ function Die({ value }: { value: number | undefined }) {
             cx={9.5 + column * 11}
             cy={9.5 + row * 11}
             r="4"
-            fill="#2a1a5e"
+            fill="#4a2413"
           />
         ))
       )}

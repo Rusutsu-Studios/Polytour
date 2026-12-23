@@ -1,6 +1,10 @@
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
-import { sideNamesGeometry } from "./board-branding.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  NAME_LENGTH,
+  sideNamesGeometry,
+  sideNamesTexture,
+} from "./board-branding.js";
 import { boardViewRotation, initializeBoardCamera } from "./board-framing.js";
 import { BASE_HALF, BOARD_BOTTOM, BOARD_SEAM } from "./board-layout.js";
 
@@ -78,4 +82,108 @@ describe("the names on the board's side", () => {
       expect(a.bottomLeft.x * b.bottomLeft.x).toBeLessThan(0);
     },
   );
+});
+
+/**
+ * Records what a painter draws, in board units along the side from its middle.
+ * `advance` is the width of one letter for a letter size of 1.
+ */
+function paintedNames(advance: number) {
+  const marks: { row: number; text: string; left: number; right: number }[] =
+    [];
+  const frames: { x: number; y: number; scale: number }[] = [];
+  let frame = { x: 0, y: 0, scale: 1 };
+  const canvas = { width: 0, height: 0, getContext: () => context };
+  const note = (text: string, left: number, right: number) => {
+    const unit = canvas.width / NAME_LENGTH;
+    marks.push({
+      row: Math.floor(frame.y / (canvas.height / 2)),
+      text,
+      left: (frame.x + left * frame.scale) / unit - NAME_LENGTH / 2,
+      right: (frame.x + right * frame.scale) / unit - NAME_LENGTH / 2,
+    });
+  };
+  const context = {
+    font: "",
+    letterSpacing: "0px",
+    textAlign: "left",
+    measureText: (text: string) => ({
+      width:
+        text.length * advance * Number(/([\d.]+)px/.exec(context.font)?.[1]),
+    }),
+    fillText(text: string, x: number) {
+      const width = context.measureText(text).width;
+      const spread =
+        width + (text.length - 1) * Number.parseFloat(context.letterSpacing);
+      const left = context.textAlign === "center" ? x - width / 2 : x;
+      note(text, left, left + spread);
+    },
+    arc: (x: number, _y: number, radius: number) =>
+      note("circle", x - radius, x + radius),
+    roundRect: (x: number, _y: number, width: number) =>
+      note("square", x, x + width),
+    save: () => frames.push({ ...frame }),
+    restore: () => {
+      frame = frames.pop() ?? frame;
+    },
+    translate: (x: number, y: number) => {
+      frame = { ...frame, x: frame.x + x, y: frame.y + y };
+    },
+    scale: (x: number) => {
+      frame = { ...frame, scale: frame.scale * x };
+    },
+    rotate: () => undefined,
+    beginPath: () => undefined,
+    fill: () => undefined,
+    stroke: () => undefined,
+  };
+  vi.stubGlobal("document", { createElement: () => canvas });
+  sideNamesTexture().dispose();
+  return [0, 1].map((row) => marks.filter((mark) => mark.row === row));
+}
+
+describe("the painted names", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // A narrow letter, the usual one and a wide replacement font.
+  it.each([0.5, 0.62, 0.95])(
+    "keep their marks and stay on the side with letters %f wide",
+    (advance) => {
+      const [logo, studio] = paintedNames(advance);
+      expect(logo.map(({ text }) => text)).toEqual([
+        ...Array(4).fill("square"),
+        "polytour",
+        "circle",
+      ]);
+      expect(studio.map(({ text }) => text)).toEqual([
+        "Rusutsu Studios",
+        "circle",
+        "R",
+      ]);
+      for (const { left, right } of [...logo, ...studio]) {
+        expect(left).toBeGreaterThan(-NAME_LENGTH / 2);
+        expect(right).toBeLessThan(NAME_LENGTH / 2);
+      }
+      // The name never runs into what follows it, and the ring holds its R.
+      const [name, ring, letter] = studio;
+      expect(name.right).toBeLessThan(ring.left);
+      expect(letter.left).toBeGreaterThan(ring.left);
+      expect(letter.right).toBeLessThan(ring.right);
+      const [word, dot] = logo.slice(4);
+      expect(
+        Math.max(...logo.slice(0, 4).map(({ right }) => right)),
+      ).toBeLessThan(word.left);
+      expect(word.right).toBeLessThan(dot.left);
+    },
+  );
+
+  it("run the studio's name over most of the side", () => {
+    const [, studio] = paintedNames(0.62);
+    const [name, ring] = studio;
+    expect((ring.right - name.left) / (2 * BASE_HALF)).toBeGreaterThan(0.6);
+    // Centred, but for half the width of the ring's stroke.
+    expect(name.left + ring.right).toBeCloseTo(0, 1);
+  });
 });

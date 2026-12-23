@@ -393,13 +393,14 @@ dialog::backdrop {
   text-align: center;
 }
 
-/* Icons are outlined in the text colour around a body in --icon-tone. */
+/* Icons are filled shapes in the text colour, with a part in --icon-tone. Only
+   what is a line by nature, like an arrow, is drawn as one. */
 .icon {
   flex-shrink: 0;
   overflow: visible;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.2;
+  stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -407,12 +408,20 @@ dialog::backdrop {
 :is(button, a) > .icon {
   pointer-events: none;
 }
-.icon .tone {
-  fill: var(--icon-tone, color-mix(in srgb, currentColor 20%, transparent));
-}
-.icon .solid {
+/* The thin stroke of a shape, in its own colour, only rounds its corners. */
+.icon :is(.solid, .flat, .tone) {
   fill: currentColor;
+  fill-rule: evenodd;
+  stroke-width: 1.2;
 }
-.icon :is(.dot, .bold) {
+.icon .flat {
+  stroke: none;
+}
+.icon .tone {
+  fill: var(--icon-tone, color-mix(in srgb, currentColor 45%, transparent));
+  /* A see-through tone would show its corners twice. */
+  stroke: var(--icon-tone, transparent);
+}
+.icon .bold {
   stroke-width: 3.4;
 }
