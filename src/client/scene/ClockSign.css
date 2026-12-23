@@ -10,6 +10,8 @@
   background: #163e4d;
   color: #fffaf0;
   font-weight: 850;
+  /* Digits as wide in every font as in the one the room was measured with. */
+  font-size-adjust: ch-width 0.586;
   line-height: 1;
   white-space: nowrap;
   /* Dragging and picking go through it to the board. */
