@@ -71,20 +71,6 @@ export function boardViewRotation(
     .multiply(yaw);
 }
 
-/**
- * A point of the board as the player sees it at the default yaw, on the board as
- * it is turned now. The dice rest at such points: beside the clock tower from
- * every side, never behind it.
- */
-export function facingPlayer(
-  [x, y, z]: readonly [number, number, number],
-  yaw: number,
-): [number, number, number] {
-  const cos = Math.cos(yaw);
-  const sin = Math.sin(yaw);
-  return [x * cos - z * sin, y, x * sin + z * cos];
-}
-
 export function boardScreenHit(
   camera: THREE.Camera,
   width: number,

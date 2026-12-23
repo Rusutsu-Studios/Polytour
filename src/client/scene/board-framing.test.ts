@@ -6,7 +6,6 @@ import {
   boardScreenHit,
   boardViewRotation,
   DEFAULT_BOARD_ORIENTATION,
-  facingPlayer,
   frameBoard,
   initializeBoardCamera,
   nearestDiagonalYaw,
@@ -15,6 +14,7 @@ import {
 import {
   BOARD_HALF,
   CAMERA_OFFSET,
+  facingPlayer,
   LAWN_TOP,
   LOT_TOP,
   tilePoint,

@@ -7,12 +7,7 @@ import {
   frameBoard,
   initializeBoardCamera,
 } from "./board-framing.js";
-import { LAWN_TOP } from "./board-layout.js";
-import { CLOCK_TOWER } from "./town-layout.js";
 import "./ClockSign.css";
-
-/** Letter height in board units, so the sign grows with the board. */
-const SIGN_SIZE = 0.29;
 
 /**
  * The time left, as page text over the tower's head: sharp and readable at every
@@ -26,6 +21,8 @@ export default function ClockSign({
   zoom,
   pan,
   rotation,
+  spot,
+  letter,
   ui,
 }: {
   clock: MatchClockState;
@@ -34,10 +31,14 @@ export default function ClockSign({
   zoom: number;
   pan: BoardPan;
   rotation: THREE.Quaternion;
+  /** The middle of its lower edge, from `towerLabels`. */
+  spot: THREE.Vector3;
+  /** Its letter height in board units, from `signLetter`. */
+  letter: number;
   /** The zoom of the page's HUD, which sets the bands around the board. */
   ui: number;
 }) {
-  const spot = useMemo(() => {
+  const style = useMemo(() => {
     if (!width || !height) return null;
     const camera = initializeBoardCamera(new THREE.OrthographicCamera());
     const { unitsPerPixel } = frameBoard(
@@ -50,15 +51,13 @@ export default function ClockSign({
       ui,
       rotation,
     );
-    const point = new THREE.Vector3(0, LAWN_TOP + CLOCK_TOWER.sign, 0)
-      .applyQuaternion(rotation)
-      .project(camera);
+    const point = spot.clone().applyQuaternion(rotation).project(camera);
     return {
       left: ((point.x + 1) * width) / 2,
       top: ((1 - point.y) * height) / 2,
-      fontSize: Math.max(width < 700 ? 13 : 18, SIGN_SIZE / unitsPerPixel),
+      fontSize: letter / unitsPerPixel,
     };
-  }, [width, height, zoom, pan, rotation, ui]);
-  if (!spot) return null;
-  return <MatchClock clock={clock} className="board-clock" style={spot} />;
+  }, [width, height, zoom, pan, rotation, spot, letter, ui]);
+  if (!style) return null;
+  return <MatchClock clock={clock} className="board-clock" style={style} />;
 }

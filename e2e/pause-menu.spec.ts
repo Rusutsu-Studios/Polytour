@@ -8,11 +8,18 @@ import {
 } from "@playwright/test";
 import {
   BOARD_HALF,
+  facingPlayer,
   LAWN_TOP,
   LOT_TOP,
   tilePoint,
 } from "../src/client/scene/board-layout.js";
-import { CLOCK_TOWER } from "../src/client/scene/town-layout.js";
+import {
+  CLOCK_TOWER,
+  DICE_REST,
+  DIE_WIDTH,
+  SIGN_ROOM,
+  TOTAL_SIZE,
+} from "../src/client/scene/town-layout.js";
 import { DECISION_TIMING } from "../src/shared/board/index.js";
 import {
   createGame,
@@ -93,6 +100,7 @@ type MatchFixtureOptions = {
   observePongs?: boolean;
   flatBoard?: boolean;
   realClock?: boolean;
+  lastRoll?: PublicState["lastRoll"];
 };
 
 const workerHealthRequests = new WeakMap<Page, string[]>();
@@ -159,6 +167,7 @@ async function enterMatch(page: Page, options: MatchFixtureOptions = {}) {
   const snapshot: PublicState = {
     ...initial,
     activeSeat: 0,
+    lastRoll: options.lastRoll ?? initial.lastRoll,
     pending: { kind: "roll", seat: 0, deadline: now + 60_000 },
   };
   let socket: WebSocketRoute | undefined;
@@ -2007,6 +2016,139 @@ test("the match timer stands on the clock tower, clear of the rest of the screen
   await expect(
     page.getByRole("timer", { name: "Time remaining", exact: true }),
   ).toBeVisible();
+});
+
+test("the timer, the dice total and the dice stay apart at every board angle", async ({
+  page,
+}) => {
+  await enterMatch(page, {
+    realClock: true,
+    lastRoll: { seat: 0, dice: [6, 4] },
+  });
+  const board = page.locator(".canvas-layer");
+  const timer = page.getByRole("timer", {
+    name: "Temps de partie restant",
+    exact: true,
+  });
+  /** The scoreboard's size on the board and its lower edge on the page. */
+  const totalOnPage = () =>
+    page.evaluate(async () => {
+      const modulePath = performance
+        .getEntriesByType("resource")
+        .find((entry) => entry.name.includes("/@react-three_fiber.js"))?.name;
+      if (!modulePath) throw new Error("Expected the loaded R3F module");
+      const { _roots } = (await import(
+        modulePath
+      )) as typeof import("@react-three/fiber");
+      const canvas = document.querySelector<HTMLCanvasElement>(
+        ".canvas-layer canvas",
+      );
+      const scene = canvas && _roots.get(canvas)?.store.getState();
+      const sprite = scene?.scene.getObjectByName("dice-total");
+      if (!canvas || !scene || !sprite?.visible)
+        throw new Error("Expected the dice total on the board");
+      const camera = scene.camera as import("three").OrthographicCamera;
+      sprite.updateWorldMatrix(true, false);
+      const spot = camera.position
+        .clone()
+        .setFromMatrixPosition(sprite.matrixWorld)
+        .project(camera);
+      const rect = canvas.getBoundingClientRect();
+      const scale = (rect.height * camera.zoom) / (camera.top - camera.bottom);
+      const middle = rect.y + ((1 - spot.y) * rect.height) / 2;
+      return {
+        size: sprite.scale.y,
+        bottom: middle + (sprite.scale.y * scale) / 2,
+      };
+    });
+  const views = [
+    { name: "default", yaw: 0, pitch: 0, grabs: 0 },
+    { name: "tilted", yaw: 0, pitch: 180, grabs: 2 },
+    { name: "overhead", yaw: 0, pitch: 180, grabs: 4 },
+    { name: "low", yaw: 0, pitch: -180, grabs: 4 },
+    // Past half a quarter turn, the board settles on the next side.
+    { name: "overhead-turned", yaw: 400, pitch: 180, grabs: 4 },
+  ];
+  // The smallest screen is the tightest; tower-labels.test.ts covers the others.
+  await page.setViewportSize(DESKTOP_SIZES[0]);
+  for (const view of views) {
+    await page
+      .getByRole("button", { name: "Recentrer le plateau", exact: true })
+      .click();
+    await expect(board).toHaveAttribute("data-board-pitch", "0");
+    for (let grab = 0; grab < view.grabs; grab++)
+      await dragBoard(
+        page,
+        await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),
+        grab ? 0 : view.yaw,
+        view.pitch,
+      );
+    await expect
+      .poll(async () => Number(await board.getAttribute("data-board-yaw")))
+      .toBe(view.yaw ? Math.PI / 2 : 0);
+    // The dice face the player however far the board has turned.
+    const yaw = Number(await board.getAttribute("data-board-yaw"));
+    const faces: { x: number; y: number }[] = [];
+    for (const [x, z] of DICE_REST)
+      for (const [dx, dz] of [
+        [-1, -1],
+        [-1, 1],
+        [1, 1],
+        [1, -1],
+      ]) {
+        const corner = facingPlayer(
+          [
+            x + (dx * DIE_WIDTH) / 2,
+            LAWN_TOP + DIE_WIDTH,
+            z + (dz * DIE_WIDTH) / 2,
+          ],
+          yaw,
+        );
+        faces.push(
+          await boardScreenPoint(page, {
+            x: corner[0],
+            y: corner[1],
+            z: corner[2],
+          }),
+        );
+      }
+    const total = await totalOnPage();
+    const { sign, fontSize } = await timer.evaluate((element) => {
+      const { left, right, top, bottom } = element.getBoundingClientRect();
+      return {
+        sign: { left, right, top, bottom },
+        fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
+      };
+    });
+    expect(total.size).toBe(TOTAL_SIZE);
+    expect(
+      sign.top - total.bottom,
+      `${view.name}: gap under the total`,
+    ).toBeGreaterThan(2);
+    // The room that the layout reserves really holds the sign.
+    expect(sign.bottom - sign.top).toBeLessThanOrEqual(
+      SIGN_ROOM.height * fontSize + 0.5,
+    );
+    expect(sign.right - sign.left).toBeLessThanOrEqual(
+      SIGN_ROOM.half * 2 * fontSize + 0.5,
+    );
+    // No point on the edges of a die's top face lies behind the sign.
+    for (let index = 0; index < faces.length; index++) {
+      const from = faces[index];
+      const to = faces[index - (index % 4) + ((index + 1) % 4)];
+      for (let step = 0; step <= 20; step++) {
+        const x = from.x + ((to.x - from.x) * step) / 20;
+        const y = from.y + ((to.y - from.y) * step) / 20;
+        if (x > sign.left && x < sign.right)
+          expect(y, `${view.name}: die under the sign`).toBeGreaterThan(
+            sign.bottom - 0.5,
+          );
+      }
+    }
+    await page.screenshot({
+      path: `.local/verification/board-labels-${view.name}.png`,
+    });
+  }
 });
 
 test("the accessible flat board keeps camera controls inert", async ({
