@@ -20,6 +20,8 @@
   /* Room for the leaning ribbon, inside the box. */
   padding-right: 8px;
   pointer-events: auto;
+  /* It steps aside for the note of its neighbour: see EventNote.css. */
+  transition: translate var(--medium) var(--ease-out);
 }
 .player-card[data-own] {
   --medallion: 104px;
@@ -493,9 +495,9 @@
   /* What they win or lose lands on their own row, never on their neighbour. */
   .player-card[data-corner] .money-tag {
     top: auto;
-    bottom: -8px;
+    bottom: -11px;
     left: calc(var(--hang) - 4px);
-    font-size: 20px;
+    font-size: 18.5px;
     rotate: -1.5deg;
   }
   .player-card[data-corner$="right"] .money-tag {
@@ -505,7 +507,7 @@
   }
   /* Held cards stand taller than the other tags, and so does their row. */
   .player-card[data-corner]:has(.held-mini) .money-tag {
-    bottom: -5px;
+    bottom: -6px;
   }
   .player-card[data-corner$="right"]
     .player-head

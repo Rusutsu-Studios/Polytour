@@ -1447,6 +1447,7 @@ for (const size of DESKTOP_SIZES) {
     await expect(title).toHaveText(
       "Trois doubles de suite : Atlas part sur l’Île paisible",
     );
+    await expect(text).toHaveText("Le pion n’avance pas, le tour s’arrête.");
     // The picture is painted in Atlas’s blue: every other player tints it.
     await expect(note.locator("image")).toHaveCount(1);
     await page.clock.runFor(1000);
@@ -1470,7 +1471,7 @@ for (const size of DESKTOP_SIZES) {
     );
     await expect(notice.locator("image")).toHaveCount(2);
     await expect(text).toHaveText(
-      "Votre tour s’arrête. Au prochain, un double ou 200 k pour repartir.",
+      "Vous n’avancez pas et votre tour s’arrête. Au prochain, un double ou 200 k pour repartir.",
     );
     await fits();
     await page.screenshot({
@@ -1648,14 +1649,23 @@ test("the podium keeps the focus of its two views and shows no spent clock", asy
   page,
 }) => {
   const room = await decisionRoom(page);
-  await expect(page.locator(".match-clock")).toBeVisible();
+  const clock = page.locator(".match-clock");
+  await expect(clock).toBeVisible();
   await page.locator(".decision-popup .button.quiet").press("Enter");
   room.send([
     { type: "DecisionClosed" },
     {
+      type: "PlayerBankrupt",
+      seat: 1,
+      creditor: 0,
+      writtenOff: 80_000,
+      turnOrder: [0],
+      roundSeatsRemaining: [0],
+    },
+    {
       type: "GameOver",
       winner: 0,
-      kind: "time-limit",
+      kind: "last-standing",
       standings: [
         { seat: 0, netWorth: 2_000_000 },
         { seat: 1, netWorth: 1_000_000 },
@@ -1665,9 +1675,16 @@ test("the podium keeps the focus of its two views and shows no spent clock", asy
   const end = page.locator(".match-end-panel");
   const tools = page.getByRole("navigation", { name: "Outils de la partie" });
   const recentre = tools.getByRole("button", { name: "Recentrer le plateau" });
+  // The result is already known: the clock stops where it was meanwhile.
+  await expect(page.locator(".notice-dialog")).toBeVisible();
+  const stopped = await clock.innerText();
+  expect(stopped).not.toBe("0:00");
+  await page.waitForTimeout(1200);
+  await expect(clock).toHaveText(stopped);
+  await page.keyboard.press("Escape");
   await expect(page.locator("#winner-heading")).toBeFocused();
   await expect(end).toHaveAccessibleName(/Camille/);
-  await expect(page.locator(".match-clock")).toHaveCount(0);
+  await expect(clock).toHaveCount(0);
   await expect(recentre).toHaveCount(0);
   await expect(
     tools.getByRole("button", { name: "Couper le son" }),
@@ -1682,7 +1699,7 @@ test("the podium keeps the focus of its two views and shows no spent clock", asy
   await expect(podium).toBeFocused();
   await expect(end).toHaveAccessibleName("Fin de partie");
   await expect(recentre).toBeVisible();
-  await expect(page.locator(".match-clock")).toHaveCount(0);
+  await expect(clock).toHaveCount(0);
   await podium.press("Enter");
   await expect(board).toBeFocused();
   await expect(end).toHaveAccessibleName(/Camille/);

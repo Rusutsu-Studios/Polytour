@@ -1,6 +1,9 @@
 /* The band of a moment, folded to the size of a note. It hangs from the
    medallion it speaks about, over the open sky beside the board. */
 .event-note {
+  /* The sets it stands beside: see PlayerHud.css. */
+  --medallion: 92px;
+  --hang: 112px;
   --band: var(--violet);
   --ray: #785cec;
   --point: 48px;
@@ -31,12 +34,36 @@
   --band: var(--red-text);
   --ray: #d63029;
 }
+.event-note[data-crowded] {
+  --medallion: 74px;
+  --hang: 98px;
+}
+@media (min-width: 1400px) and (min-height: 860px) {
+  .event-note[data-crowded] {
+    --medallion: 84px;
+    --hang: 110px;
+  }
+}
 .event-note[data-corner^="top"] {
-  top: calc(130px + var(--stack, 0) * 98px);
+  top: calc(38px + var(--medallion) + var(--stack, 0) * var(--hang));
 }
 .event-note[data-corner^="bottom"] {
-  bottom: calc(142px + var(--stack, 0) * 98px);
+  bottom: calc(50px + var(--medallion) + var(--stack, 0) * var(--hang));
   transform-origin: var(--point) 100%;
+}
+/* Two players share the corner and the note speaks about the outer one: it takes
+   the place of the other, who moves along the edge for as long as it is read. */
+.game-shell:has(.event-note[data-corner="top-left"][data-rank="0"])
+.player-card[data-corner="top-left"][data-rank="1"],
+.game-shell:has(.event-note[data-corner="top-right"][data-rank="0"])
+  .player-card[data-corner="top-right"][data-rank="1"] {
+  translate: 0 calc(var(--note-height) + 18px);
+}
+.game-shell:has(.event-note[data-corner="bottom-left"][data-rank="0"])
+  .player-card[data-corner="bottom-left"][data-rank="1"],
+.game-shell:has(.event-note[data-corner="bottom-right"][data-rank="0"])
+  .player-card[data-corner="bottom-right"][data-rank="1"] {
+  translate: 0 calc(-1 * var(--note-height) - 28px);
 }
 .event-note[data-corner$="left"] {
   left: 16px;
@@ -130,7 +157,7 @@
 
 /* The network reading lifts the bottom players by a line. */
 .game-shell:has(.match-network) .event-note[data-corner^="bottom"] {
-  bottom: calc(156px + var(--stack, 0) * 98px);
+  bottom: calc(64px + var(--medallion) + var(--stack, 0) * var(--hang));
 }
 
 :root:not([data-reduced-motion="true"]) .event-note[data-leaving] {

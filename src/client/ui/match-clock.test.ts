@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clockText, remainingSeconds } from "./match-clock.js";
 
-const running = { deadline: 100_000, finished: false, pausedAt: null };
+const running = { deadline: 100_000, pausedAt: null };
 
 describe("match clock", () => {
   it.each([
@@ -29,11 +29,8 @@ describe("match clock", () => {
       expect(remainingSeconds(paused, now)).toBe(30);
   });
 
-  it("shows zero once finished and nothing without a time limit", () => {
-    expect(remainingSeconds({ ...running, finished: true }, 0)).toBe(0);
-    for (const finished of [false, true])
-      expect(
-        remainingSeconds({ deadline: null, finished, pausedAt: null }, 0),
-      ).toBeNull();
+  it("shows nothing without a time limit", () => {
+    for (const pausedAt of [null, 70_000])
+      expect(remainingSeconds({ deadline: null, pausedAt }, 0)).toBeNull();
   });
 });

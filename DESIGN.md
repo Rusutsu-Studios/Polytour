@@ -243,7 +243,13 @@ sides. The current action stands at the bottom centre, under the Start corner.
 From five players on, two sets share a corner, a little smaller: the bubble then follows
 the name, like the word that says somebody is away, and what a player wins or loses
 lands on their own row. Nothing of a set may cover the board, a pile of money, the tray
-or the other set.
+or the other set. A note about the outer player of a corner moves the inner one aside
+while it shows.
+
+"You" names one person: it stands on your set and under your pawn only when you are
+alone on this screen. Players who share a screen all read "This PC". Under the pawn, the
+word leaves the name and the price of the space readable; it goes over the head on
+Start, where no price stands behind it, when somebody waits in front.
 
 **The top bar and the board share the height.** Tags about the match (the championship,
 the round, a pause, a lost connection) hang from the two ends of the bar, never from its
@@ -489,7 +495,7 @@ itself.
 
 French is the default and English is complete. Buttons name the real action. A dialog
 never repeats its title or its figures in a sentence. A complete country is a
-**monopole** in French and a complete country in English. Explain the server's fresh
+**monopole** in French and a monopoly in English. Explain the server's fresh
 random draws honestly, and never suggest a public proof for them; saved drand rooms
 keep their own explanation and export.
 

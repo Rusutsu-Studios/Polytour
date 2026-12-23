@@ -79,8 +79,9 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   lower-center panel already says it. The pawn in turn stands on a gold disc under an arrow
   in its color, and the resting dice take that color too. It is also the only
   solid pawn, with anyone who must decide during that turn (`pawn-look.ts`). Your own card is
-  tinted and your own pawn carries a "You" sign, above the arrow when both stand
-  on one space.
+  tinted and your own pawn has the word "You" on the ground at its feet, where it hides
+  no name and no price; behind somebody on Start it goes over the head. A screen shared
+  by several players has no such word.
 - **Busy tables:** above four players two banknote reserves share each edge of the
   board, and every portrait shows how many properties its player owns.
 - **Player colors:** red, blue, yellow and green, then mint, black, orange and pink.

@@ -1,5 +1,12 @@
 import { motion } from "motion/react";
-import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
+import { ECONOMY } from "../../shared/board/index.js";
 import type { Seat } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
@@ -13,7 +20,8 @@ import "./EventNote.css";
 /**
  * Somebody else's news, told beside their medallion: the big band in small. The
  * board stays in sight and nothing takes the focus. It lasts as long as the
- * band would, and Escape or its button passes on.
+ * band would, and Escape or its button passes on. The next player of the same
+ * corner makes room for it, as tall as its words are (EventNote.css).
  */
 export default function EventNote({
   seat,
@@ -39,11 +47,16 @@ export default function EventNote({
 }) {
   const { t } = useLocale();
   const { viewState } = useDirector();
-  const { corner, rank } = seatCorner(
-    seat,
-    viewState?.players.map((player) => player.seat) ?? [seat],
-  );
+  const seats = viewState?.players.map((player) => player.seat) ?? [seat];
+  const { corner, rank } = seatCorner(seat, seats);
   const note = useRef<HTMLElement>(null);
+  // Before the paint, so the neighbour never starts towards an old height.
+  useLayoutEffect(() => {
+    const element = note.current;
+    element
+      ?.closest<HTMLElement>(".game-shell")
+      ?.style.setProperty("--note-height", `${element.offsetHeight}px`);
+  });
   const leaving = useLeaving(note);
   const done = useRef(onDone);
   useEffect(() => {
@@ -59,6 +72,8 @@ export default function EventNote({
       // The medallion it speaks about is above it at the top of the window.
       data-point={corner.startsWith("top") ? "up" : "down"}
       data-corner={corner}
+      data-rank={rank}
+      data-crowded={seats.length > ECONOMY.standardPlayers || undefined}
       data-tone={tone}
       data-moment={moment}
       initial={reducedMotion ? false : { opacity: 0, scale: 0.4 }}

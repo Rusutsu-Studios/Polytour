@@ -156,6 +156,7 @@ export default function PlayerHud({
   seats,
   active,
   own,
+  shared,
   onDevice,
   online,
   gone,
@@ -173,6 +174,8 @@ export default function PlayerHud({
   active: boolean;
   /** The seat this browser joined with. */
   own: boolean;
+  /** Several players use this screen: "You" would name only one of them. */
+  shared: boolean;
   /** Played on this screen: your seat and the local players sharing it. */
   onDevice: boolean;
   online: boolean;
@@ -192,7 +195,8 @@ export default function PlayerHud({
   const { corner, rank } = seatCorner(player.seat, seats);
   const crowded = seats.length > ECONOMY.standardPlayers;
   const botLabel = `Bot · ${botDifficultyName(player.botDifficulty ?? game.config.botDifficulty)}`;
-  const status = own
+  const you = own && !shared;
+  const status = you
     ? t("Vous", "You")
     : player.bankrupt
       ? t("Faillite", "Bankrupt")
@@ -226,6 +230,7 @@ export default function PlayerHud({
     <article
       data-seat={player.seat}
       data-corner={corner}
+      data-rank={rank}
       data-own={own || undefined}
       data-absent={gone || undefined}
       className={`player-card ${active ? "active" : ""} ${player.bankrupt ? "bankrupt" : ""}`}
@@ -308,7 +313,7 @@ export default function PlayerHud({
             !(crowded && gone && !own) && (
               <span
                 data-status={
-                  own
+                  you
                     ? "own"
                     : player.bankrupt
                       ? "bankrupt"

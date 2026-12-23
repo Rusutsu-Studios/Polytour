@@ -277,12 +277,12 @@ export function DoublesNotice({
       <ShowFact id="notice-description">
         {own
           ? t(
-              `Votre tour s’arrête. Au prochain, un double ou ${fee} pour repartir.`,
-              `Your turn ends. On the next one, doubles or ${fee} to leave.`,
+              `Vous n’avancez pas et votre tour s’arrête. Au prochain, un double ou ${fee} pour repartir.`,
+              `You do not move and your turn ends. On the next one, doubles or ${fee} to leave.`,
             )
           : t(
-              `Le tour s’arrête. Au prochain, un double ou ${fee} pour repartir.`,
-              `The turn ends. On the next one, doubles or ${fee} to leave.`,
+              `Le pion n’avance pas et le tour s’arrête. Au prochain, un double ou ${fee} pour repartir.`,
+              `The pawn does not move and the turn ends. On the next one, doubles or ${fee} to leave.`,
             )}
       </ShowFact>
     </NoticeShow>
@@ -312,6 +312,13 @@ export function DoublesNote({
         </h2>
       }
       art={<SoloPicture scene="doubles" seat={event.seat} close />}
-    />
+    >
+      <p id="notice-description">
+        {t(
+          "Le pion n’avance pas, le tour s’arrête.",
+          "The pawn does not move, the turn ends.",
+        )}
+      </p>
+    </EventNote>
   );
 }

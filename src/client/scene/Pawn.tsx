@@ -22,9 +22,16 @@ const PAWN_BASE = 0.03;
 const PAWN_HEAD = 0.86;
 /** The pawn whose turn it is grows a little at a crowded table. */
 const PLAYING_SCALE = 1.1;
-/** A sign keeps this height over a small pawn, off the price behind it. */
-const SIGN_HEIGHT = 0.7;
-const SIGN_LIFT = 0.46;
+/** An arrow keeps this height over a small pawn, off the price behind it. */
+const ARROW_HEIGHT = 0.7;
+const ARROW_SIZE = 0.6;
+/** Width of "You" on the ground, during your turn and while others play. */
+const NAME_SIZE = 0.64;
+const WAITING_NAME_SIZE = 0.54;
+/** Over the head, your word clears the arrow of whoever plays beside you. */
+const NAME_LIFT = 0.28;
+/** Room under the feet of a pawn, in heights of the word. */
+const NAME_GAP = 0.3;
 /** Radius of the gold disc under the pawn in turn, before scaling. */
 const DISC = 0.28;
 /** Width of the pale rim around a waiting pawn, before scaling. */
@@ -41,9 +48,11 @@ const RIMLESS_SEE_THROUGH = 0.7;
  * the colours of two players never mix. What is solid is marked transparent, at
  * full opacity, only to be drawn after those shapes.
  */
+const WAITING_NAME_ORDER = 1.9;
 const SHAPE_ORDER = 2;
 const SOLID_ORDER = 2.5;
 const SEE_THROUGH_ORDER = 3;
+const SIGN_ORDER = 5;
 
 /** World position of a seat's pawn standing on a space. */
 export function pawnPosition(seat: Seat, tile: number, crowded: boolean): Vec3 {
@@ -51,30 +60,46 @@ export function pawnPosition(seat: Seat, tile: number, crowded: boolean): Vec3 {
   return [x, LOT_TOP + PAWN_BASE * pawnScale(crowded), z];
 }
 
-/** Over a pawn: an arrow for the player in turn, "You" for this screen's own. */
+/**
+ * Where the word "You" stands: at the feet, or over the head where `namedAbove`
+ * says so, higher still next to the arrow of the player in turn.
+ */
+export type NamePlace = "feet" | "head" | "high";
+
+/**
+ * An arrow over the pawn in turn. This screen's own pawn has the word "You"
+ * instead, on the ground before its feet: over its head it would hide the name
+ * and the price behind it. While others play, the figures that stand in front of
+ * the word are drawn over it.
+ */
 function PawnSign({
   text,
   seat,
   playing,
+  place,
   y,
 }: {
   text: string | null;
   seat: Seat;
   playing: boolean;
+  place: NamePlace;
+  /** Where the point of a sign over the head stands. */
   y: number;
 }) {
+  const below = text !== null && place === "feet";
+  const lift = text !== null && place === "high" ? NAME_LIFT : 0;
   const texture = useMemo(
-    () => pawnSignTexture(text, seat, playing),
-    [text, seat, playing],
+    () => pawnSignTexture(text, seat, playing, below),
+    [text, seat, playing, below],
   );
   useEffect(() => () => texture.dispose(), [texture]);
-  // "You" stays small while its player waits: it stands over a neighbour's name.
-  const size = text ? (playing ? 0.8 : 0.54) : 0.6;
+  const size = text ? (playing ? NAME_SIZE : WAITING_NAME_SIZE) : ARROW_SIZE;
   return (
     <sprite
-      position={[0, y + size * 0.3, 0]}
+      position={[0, below ? 0 : y + lift + size * 0.3, 0]}
+      center={[0.5, below ? 1 + NAME_GAP : 0.5]}
       scale={[size, size * 0.625, 1]}
-      renderOrder={5}
+      renderOrder={below && !playing ? WAITING_NAME_ORDER : SIGN_ORDER}
     >
       <spriteMaterial
         map={texture}
@@ -185,8 +210,8 @@ export function Pawn({
   active,
   own,
   signed,
+  namePlace,
   solid,
-  lifted,
   crowded,
   potato,
   groupRef,
@@ -197,10 +222,9 @@ export function Pawn({
   own: boolean;
   /** False while the marker of a decision already names its space. */
   signed: boolean;
+  namePlace: NamePlace;
   /** False while others play: the board shows through the figure. */
   solid: boolean;
-  /** Its sign moves up, over the arrow of the player in turn on its space. */
-  lifted: boolean;
   crowded: boolean;
   /** The lightest graphics draw waiting pawns without their rim. */
   potato: boolean;
@@ -238,9 +262,8 @@ export function Pawn({
           text={own ? t("Vous", "You") : null}
           seat={seat}
           playing={active}
-          y={
-            Math.max(PAWN_HEAD * scale, SIGN_HEIGHT) + (lifted ? SIGN_LIFT : 0)
-          }
+          place={namePlace}
+          y={Math.max(PAWN_HEAD * scale, ARROW_HEIGHT)}
         />
       )}
       {/* The figurine faces the camera. */}
