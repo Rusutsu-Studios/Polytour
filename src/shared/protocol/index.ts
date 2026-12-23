@@ -30,7 +30,11 @@ export const NOT_ADMITTED_CODE = 4003;
  * were gone. The close reason is the public name of the person who took it.
  */
 export const SEAT_GIVEN_CODE = 4004;
-/** Decisions in a row a connected device lets run out before it counts as gone. */
+/**
+ * Decisions in a row a connected device lets run out before it counts as gone.
+ * They must also cover as much time as a disconnected device gets to return, so
+ * a room with quick decisions waits for more of them.
+ */
 export const MISSED_DECISIONS_LIMIT = 2;
 export const RoomCodeSchema = z
   .string()

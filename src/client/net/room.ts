@@ -330,7 +330,7 @@ export function useRoom(credentials: RoomCredentials | null) {
                 ],
                 "not-transferable": [
                   "Le rôle de chef ne peut aller qu’à une autre personne connectée avec son propre appareil.",
-                  "The leader role can only go to another person on their own device.",
+                  "The leader role can only go to another connected person on their own device.",
                 ],
                 "member-not-found": [
                   "Cette personne n’attend plus dans la salle.",
