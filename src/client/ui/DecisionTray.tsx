@@ -23,15 +23,8 @@ import {
   type Seat,
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
-import { hotelCity } from "../scene/hotels/cities.js";
 import ActionButton from "./ActionButton.js";
-import {
-  levelName,
-  money,
-  PLAYER_COLORS,
-  tileColor,
-  tileName,
-} from "./board-display.js";
+import { levelName, money, PLAYER_COLORS, tileName } from "./board-display.js";
 import CardArt from "./CardArt.js";
 import CityIllustration from "./CityIllustration.js";
 import DecisionTimer from "./DecisionTimer.js";
@@ -177,7 +170,6 @@ export default function DecisionTray({
     [tile ?? player?.position ?? 0],
     !leaving,
   );
-  const city = tile === null ? null : hotelCity(tile, boardRule(state.config));
   const property = tile === null ? undefined : getProperty(state, tile);
   const owner =
     property?.owner != null
@@ -423,14 +415,12 @@ export default function DecisionTray({
               <SpaceArt kind="island" className="decision-island-art" />
             ) : (
               <CityIllustration
+                tile={tile}
+                boardRule={boardRule(state.config)}
                 level={level}
                 color={
                   PLAYER_COLORS[construction ? seat : (owner?.seat ?? seat)]
                 }
-                city={city}
-                accent={tileColor(tile, state.config)}
-                resort={resort}
-                flag
               />
             )}
           </div>
@@ -536,16 +526,14 @@ export default function DecisionTray({
                         onClick={() => onChoose(action)}
                       >
                         <span className="choice-art">
-                          <CityIllustration
-                            level={action.level}
-                            color={PLAYER_COLORS[seat]}
-                            city={city}
-                            accent={
-                              tile === null
-                                ? undefined
-                                : tileColor(tile, state.config)
-                            }
-                          />
+                          {tile !== null && (
+                            <CityIllustration
+                              tile={tile}
+                              boardRule={boardRule(state.config)}
+                              level={action.level}
+                              color={PLAYER_COLORS[seat]}
+                            />
+                          )}
                         </span>
                         <span className="construction-name">
                           {levelName(action.level)}

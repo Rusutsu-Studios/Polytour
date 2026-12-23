@@ -1,6 +1,5 @@
 import { motion } from "motion/react";
 import { type CSSProperties, useRef } from "react";
-import { getBoard } from "../../shared/board/index.js";
 import {
   type Action,
   boardRule,
@@ -10,15 +9,8 @@ import {
   type Seat,
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
-import { hotelCity } from "../scene/hotels/cities.js";
 import ActionButton from "./ActionButton.js";
-import {
-  levelName,
-  money,
-  PLAYER_COLORS,
-  tileColor,
-  tileName,
-} from "./board-display.js";
+import { levelName, money, PLAYER_COLORS, tileName } from "./board-display.js";
 import CityIllustration from "./CityIllustration.js";
 import DecisionTimer from "./DecisionTimer.js";
 import { confirmLabel } from "./decision-copy.js";
@@ -128,12 +120,10 @@ export default function SaleStrip({
             <Icon name="sell" size={62} />
           ) : (
             <CityIllustration
+              tile={tile}
+              boardRule={boardRule(state.config)}
               level={property?.level ?? 0}
               color={PLAYER_COLORS[seat]}
-              city={hotelCity(tile, boardRule(state.config))}
-              accent={tileColor(tile, state.config)}
-              resort={getBoard(state.config)[tile].kind === "resort"}
-              flag
             />
           )}
         </span>

@@ -14,9 +14,8 @@ import {
   travelSalary,
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
-import { hotelCity } from "../scene/hotels/cities.js";
 import ActionButton from "./ActionButton.js";
-import { money, PLAYER_COLORS, tileColor, tileName } from "./board-display.js";
+import { money, PLAYER_COLORS, tileName } from "./board-display.js";
 import type { BoardPickAction } from "./board-pick.js";
 import CardArt from "./CardArt.js";
 import CityIllustration from "./CityIllustration.js";
@@ -267,12 +266,11 @@ function PickedArt({
   const property = getProperty(state, tile);
   return (
     <CityIllustration
+      tile={tile}
+      boardRule={boardRule(state.config)}
       level={property?.level ?? 0}
       color={PLAYER_COLORS[property?.owner ?? seat]}
-      city={hotelCity(tile, boardRule(state.config))}
-      accent={tileColor(tile, state.config)}
-      resort={space.kind === "resort"}
-      flag={property?.owner != null}
+      free={property?.owner == null}
     />
   );
 }

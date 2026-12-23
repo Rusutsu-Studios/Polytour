@@ -13,9 +13,8 @@ import {
 import type { RandomnessStatus } from "../../shared/protocol/index.js";
 import { useDirector } from "../director/director.js";
 import { ofName, useLocale } from "../i18n.js";
-import { hotelCity } from "../scene/hotels/cities.js";
 import ActionButton from "./ActionButton.js";
-import { money, PLAYER_COLORS, tileColor, tileName } from "./board-display.js";
+import { money, PLAYER_COLORS, tileName } from "./board-display.js";
 import { boardPickActions } from "./board-pick.js";
 import CityIllustration from "./CityIllustration.js";
 import { cardName } from "./chance-display.js";
@@ -360,6 +359,8 @@ export default function DecisionPanel({
                 <SpaceArt kind="island" />
               ) : (
                 <CityIllustration
+                  tile={trayTile}
+                  boardRule={boardRule(state.config)}
                   level={
                     state.properties.find((each) => each.tile === trayTile)
                       ?.level ?? 0
@@ -370,9 +371,6 @@ export default function DecisionPanel({
                         ?.owner ?? seat
                     ]
                   }
-                  city={hotelCity(trayTile, boardRule(state.config))}
-                  accent={tileColor(trayTile, state.config)}
-                  resort={getBoard(state.config)[trayTile].kind === "resort"}
                 />
               )}
             </span>

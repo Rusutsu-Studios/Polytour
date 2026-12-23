@@ -669,6 +669,23 @@ function paintGround(
   }
 }
 
+/**
+ * A square of a lot's own ground, without its name and its price: what the
+ * pictures of the interface stand their buildings on.
+ */
+export function lotGround(index: number, boardRule: BoardRule) {
+  const size = LOT_WIDTH * PIXELS_PER_UNIT;
+  const band = Math.round(BUILDING_BAND * PIXELS_PER_UNIT);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("This browser draws no pictures.");
+  if (getBoard(boardRule)[index].kind === "resort")
+    paintBeach(context, index, size, size, band);
+  else paintGround(context, index, size, size, band, boardRule);
+  return canvas;
+}
+
 export type LotPrint = {
   /** Purchase price, or the current rent once someone owns the lot. */
   readonly amount: number | null;

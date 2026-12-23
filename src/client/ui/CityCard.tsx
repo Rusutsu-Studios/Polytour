@@ -27,7 +27,6 @@ import {
 } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
 import { translate as t, useLocale } from "../i18n.js";
-import { hotelCity } from "../scene/hotels/cities.js";
 import {
   levelName,
   money,
@@ -119,12 +118,11 @@ export default function CityCard({
           <div className="portrait-window">
             {tile.kind === "city" || tile.kind === "resort" ? (
               <CityIllustration
+                tile={index}
+                boardRule={boardRule(state.config)}
                 level={property?.level ?? 0}
                 color={PLAYER_COLORS[owner?.seat ?? seat ?? state.activeSeat]}
-                city={hotelCity(index, boardRule(state.config))}
-                accent={tileColor(index, state.config)}
-                resort={tile.kind === "resort"}
-                flag={Boolean(owner)}
+                free={!owner}
               />
             ) : (
               <SpaceArt kind={tile.kind} />
@@ -178,7 +176,7 @@ export default function CityCard({
           {tile.kind === "city" ? (
             <CityDeed state={state} seat={seat} index={index} />
           ) : tile.kind === "resort" ? (
-            <ResortDeed state={state} index={index} />
+            <ResortDeed state={state} seat={seat} index={index} />
           ) : (
             <SpaceCard state={state} seat={seat} index={index} />
           )}
@@ -288,10 +286,10 @@ function CityDeed({
               >
                 <th scope="row">
                   <CityIllustration
+                    tile={index}
+                    boardRule={board}
                     level={level}
                     color={PLAYER_COLORS[buyer]}
-                    city={hotelCity(index, board)}
-                    accent={tileColor(index, state.config)}
                   />
                   {levelName(level)}
                 </th>
@@ -340,7 +338,15 @@ function CityDeed({
   );
 }
 
-function ResortDeed({ state, index }: { state: PublicState; index: number }) {
+function ResortDeed({
+  state,
+  seat,
+  index,
+}: {
+  state: PublicState;
+  seat: Seat | null;
+  index: number;
+}) {
   const owner = getProperty(state, index)?.owner ?? null;
   const rules = ruleEconomy(economyRule(state.config));
   const boost = rentBoost(state, index);
@@ -384,10 +390,10 @@ function ResortDeed({ state, index }: { state: PublicState; index: number }) {
                     {RESORT_COUNTS.slice(0, resorts).map((each) => (
                       <CityIllustration
                         key={each}
+                        tile={index}
+                        boardRule={boardRule(state.config)}
                         level={0}
-                        color={PLAYER_COLORS[owner ?? 0]}
-                        accent={tileColor(index, state.config)}
-                        resort
+                        color={PLAYER_COLORS[owner ?? seat ?? state.activeSeat]}
                       />
                     ))}
                   </span>

@@ -93,12 +93,12 @@ export default function VideoSettings({
           {
             value: "low",
             label: t("Faible", "Low"),
-            art: <CityIllustration level={1} color={GRAPHICS_ROOF} />,
+            art: <CityIllustration tile={3} level={1} color={GRAPHICS_ROOF} />,
           },
           {
             value: "high",
             label: t("Élevé", "High"),
-            art: <CityIllustration level={3} color={GRAPHICS_ROOF} flag />,
+            art: <CityIllustration tile={3} level={3} color={GRAPHICS_ROOF} />,
           },
         ]}
         value={graphics}

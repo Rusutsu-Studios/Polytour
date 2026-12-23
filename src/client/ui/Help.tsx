@@ -88,7 +88,7 @@ export default function Help({
               </span>
             </li>
             <li>
-              <CityIllustration level={3} color={PLAYER_COLORS[0]} />
+              <CityIllustration tile={3} level={3} color={PLAYER_COLORS[0]} />
               <b>{t("Achetez et construisez", "Buy and build")}</b>
               <span>
                 {t(
