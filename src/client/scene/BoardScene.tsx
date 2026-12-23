@@ -63,9 +63,10 @@ import {
   BOARD_TOP,
   buildingBandZ,
   CAMERA_OFFSET,
+  DIE_REST,
+  DIE_SIDE,
   faceRotation,
   isCorner,
-  LAWN_TOP,
   LOT_DEPTH,
   LOT_GAP,
   LOT_TOP,
@@ -73,7 +74,10 @@ import {
   passingSpot,
   pawnSpot,
   ROAD_TOP,
+  ROLL_SPOT,
   reserveAnchor,
+  SCORE_SIZE,
+  SCORE_SPOT,
   screenTop,
   sideFrame,
   startBankPoint,
@@ -155,7 +159,7 @@ function choiceTargets(props: BoardProps): readonly number[] | null {
 }
 
 // THESIS: a printed property board seen from its Start corner, like the classic tabletop.
-// OWN-WORLD: ivory lots with colored plots, big printed prices, a mown lawn, toy buildings.
+// OWN-WORLD: ivory lots with colored plots, big printed prices, a flat travel map, toy buildings.
 // STORY: roll, travel left from Start, buy, build, collect; the server owns every rule.
 // FIRST VIEWPORT: a diamond board between four corner players, the choice below it.
 // FORM: large corners (a printed Start, three landmarks), seven deep lots per side, a road.
@@ -164,14 +168,7 @@ const PAWN_SCALE = 0.85;
 // The pawn base sits this far below the pawn group's origin.
 const PAWN_LIFT = 0.03 * PAWN_SCALE;
 const DIE_SIZE = 0.6;
-const DIE_SCALE = 1.25;
-const DIE_REST_Y = LAWN_TOP + (DIE_SIZE * DIE_SCALE) / 2;
-const DIE_REST: readonly [number, number, number][] = [
-  [-0.56, DIE_REST_Y, 0.56],
-  [0.56, DIE_REST_Y, -0.56],
-];
-// The roll button lies on the lawn between the resting dice and Start.
-const ROLL_SPOT: readonly [number, number, number] = [1.05, LAWN_TOP, 1.05];
+const DIE_SCALE = DIE_SIDE / DIE_SIZE;
 const DICE_DEFAULT_COLOR = "#d9473a";
 // The dice take the roller's color, brighter than the pawn so pips stay crisp.
 const DICE_COLORS = ["#e0533b", "#3a87e2", "#9564d3", "#2f9b5f"] as const;
@@ -194,7 +191,13 @@ function passingPosition(seat: Seat, tile: number): [number, number, number] {
   return [x, ROAD_TOP + PAWN_LIFT, z];
 }
 
-function BoardBase({ onRendered }: { onRendered: () => void }) {
+function BoardBase({
+  boardRule,
+  onRendered,
+}: {
+  boardRule: BoardRule;
+  onRendered: () => void;
+}) {
   // A two-tone edge: a darker base under a lighter rim that frames the lots.
   const lower = BOARD_HALF * 2 + 0.16;
   const upper = BOARD_HALF * 2 + 0.08;
@@ -222,7 +225,7 @@ function BoardBase({ onRendered }: { onRendered: () => void }) {
         <boxGeometry args={[upper, BOARD_TOP - seam, upper]} />
         <meshStandardMaterial color="#e9e3ed" roughness={1} />
       </mesh>
-      <BoardCenter />
+      <BoardCenter boardRule={boardRule} />
     </group>
   );
 }
@@ -1776,7 +1779,7 @@ function SceneContent(props: BoardProps) {
               upcoming.type === "PlayerMoved" && upcoming.seat === event.seat,
           );
           // The roller shakes the dice on their side of the board, throws
-          // them high across the lawn, lets them settle, then shows the total.
+          // them high across the map, lets them settle, then shows the total.
           const { inward } = sideFrame(event.seat);
           const budget = DECISION_TIMING.diceAnimation / 1000;
           const shake = 0.22;
@@ -1796,7 +1799,7 @@ function SceneContent(props: BoardProps) {
               const fromZ = rest[2] - inward[1] * 2.6;
               timeline.set(
                 die.position,
-                { x: fromX, y: DIE_REST_Y + 0.55, z: fromZ },
+                { x: fromX, y: rest[1] + 0.55, z: fromZ },
                 0,
               );
               timeline.set(die.rotation, { x: 0.3, y: index, z: -0.2 }, 0);
@@ -1827,12 +1830,12 @@ function SceneContent(props: BoardProps) {
                 {
                   keyframes: [
                     {
-                      y: DIE_REST_Y + 2.1,
+                      y: rest[1] + 2.1,
                       duration: throwTime * 0.3,
                       ease: "power2.out",
                     },
                     {
-                      y: DIE_REST_Y,
+                      y: rest[1],
                       duration: throwTime * 0.7,
                       ease: "bounce.out",
                     },
@@ -2268,6 +2271,7 @@ function SceneContent(props: BoardProps) {
       />
       <group name="board-user-view" quaternion={rotation}>
         <BoardBase
+          boardRule={rule}
           onRendered={() => {
             if (rendered.current) return;
             rendered.current = true;
@@ -2345,8 +2349,8 @@ function SceneContent(props: BoardProps) {
         <sprite
           ref={score}
           visible={false}
-          position={[0, DIE_REST_Y + 1.15, 0]}
-          scale={[0.7, 0.7, 1]}
+          position={[...SCORE_SPOT]}
+          scale={[SCORE_SIZE, SCORE_SIZE, 1]}
           renderOrder={5}
         >
           <spriteMaterial depthTest={false} transparent toneMapped={false} />

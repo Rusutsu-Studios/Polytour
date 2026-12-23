@@ -19,7 +19,8 @@ export const BOARD_HALF = LOT_DEPTH + (LOTS_PER_SIDE / 2) * LOT_WIDTH;
 /** Half the side of the square enclosed by the lots. */
 export const INNER_HALF = BOARD_HALF - LOT_DEPTH;
 export const ROAD_WIDTH = 0.62;
-export const LAWN_HALF = INNER_HALF - ROAD_WIDTH;
+/** Half the side of the middle square, inside the road. */
+export const MAP_HALF = INNER_HALF - ROAD_WIDTH;
 // A lot is printed in two parts, like the reference boards: the city ground
 // at the screen-top end, with its buildings and name, and the price strip at
 // the screen-bottom end.
@@ -32,9 +33,26 @@ export const LOT_GAP = 0.045;
 export const BOARD_BOTTOM = -0.14;
 export const BOARD_TOP = 0.24;
 export const ROAD_TOP = 0.252;
-export const LAWN_TOP = 0.258;
+export const MAP_TOP = 0.258;
 export const LOT_TOP = 0.3;
 export const GROUND_Y = -0.3;
+
+/** Side of a die lying in the middle of the board. */
+export const DIE_SIDE = 0.75;
+const DIE_REST_Y = MAP_TOP + DIE_SIDE / 2;
+// The dice, their total and the roll button line up on the diagonal toward
+// Start. They sit a little in front of the center, clear of the crowded west
+// of Europe on the map.
+/** Where the two dice come to rest. */
+export const DIE_REST: readonly Vec3[] = [
+  [-0.41, DIE_REST_Y, 0.71],
+  [0.71, DIE_REST_Y, -0.41],
+];
+/** The dice total, floating above the resting dice. */
+export const SCORE_SPOT: Vec3 = [0.15, DIE_REST_Y + 1.15, 0.15];
+export const SCORE_SIZE = 0.7;
+/** The roll button lies on the map between the resting dice and Start. */
+export const ROLL_SPOT: Vec3 = [1.2, MAP_TOP, 1.2];
 
 /** Direction from the board center to the orthographic camera. */
 export const CAMERA_OFFSET: Vec3 = [16, 16, 16];

@@ -180,6 +180,21 @@ walk on and the middle where the dice land. Its art is painted once by
 decoration in 3D (user decision, 23 December 2026): the lots alone show what is
 built, and the dice are the only objects standing there.
 
+The middle is a flat travel map: a calm sea, simplified continents in two close
+tones, and one dot per country of the board in the color of its lots. A thin dotted
+route links the dots in play order, from France to Japan. There is no text, legend
+or motion on it. The road is a plain pale path with one thin line along the map.
+
+`client/scene/world-map.ts` holds the outlines, drawn by hand as longitude and
+latitude points, and `mapPoint()`, the projection that fits the world into the
+diamond the middle makes on screen. The map takes a tourist map's liberties: western
+Europe is larger, the Atlantic narrower, Australia closer to Asia, and Antarctica,
+New Zealand, Iceland and most small islands are left out. It reads upright from the default view. The
+resting dice, their total and the roll button (`DIE_REST`, `SCORE_SPOT`, `ROLL_SPOT`
+in `board-layout.ts`) mostly cover Africa and open sea; `world-map.test.ts` keeps them
+apart from each other and from every dot. Matches saved on the first board layout
+visit other countries, so they show the map without dots or route.
+
 ## Current dice feedback
 
 The dice take the roller's color, shake briefly on the roller's side of the

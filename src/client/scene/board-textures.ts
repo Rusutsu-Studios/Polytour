@@ -14,6 +14,13 @@ import {
   START_BANK_PRINT,
   screenTop,
 } from "./board-layout.js";
+import {
+  COUNTRY_STOPS,
+  DRYLANDS,
+  LANDS,
+  mapPoint,
+  ROUTE,
+} from "./world-map.js";
 
 // Printed board art, painted once per change into canvas textures. Every
 // canvas keeps one density on both axes so letters are never stretched.
@@ -60,10 +67,15 @@ const mixB = new THREE.Color();
 export function mix(color: string, other: string, amount: number) {
   return `#${mixA.set(color).lerp(mixB.set(other), amount).getHexString()}`;
 }
-/** Road markings stay close to the asphalt so they never compete with the tiles. */
-const ASPHALT = "#86929a";
-const ROAD_PAINT = mix(ASPHALT, "#eef1ea", 0.9);
-const ROAD_CURB = mix(ASPHALT, "#dfe4dc", 0.55);
+// The map stays in a few close tones so it never competes with the lots.
+const SEA = "#97d2ee";
+const SHALLOWS = "#acdff4";
+const SHORE = "#d5e8d8";
+const LAND = "#f6efd9";
+const DRYLAND = "#f1e4be";
+const ROUTE_INK = "#5490aa";
+const PATH = "#f6f1e4";
+const PATH_LINE = "#d9d0ba";
 
 /** Board prints use the compact amounts of a printed board: 350K, 1,2M. */
 export function boardAmount(value: number, locale: Locale) {
@@ -910,36 +922,105 @@ export function cornerTexture(
   });
 }
 
-/** The plain ground inside the road, where the dice land. */
-export function centerTexture() {
-  const size = 1024;
+/** A closed outline through the middle of each edge, which rounds every corner. */
+function coast(context: Context, points: readonly Point[]) {
+  const [startX, startY] = points[0];
+  const [lastX, lastY] = points[points.length - 1];
+  context.moveTo((startX + lastX) / 2, (startY + lastY) / 2);
+  points.forEach(([x, y], index) => {
+    const [nextX, nextY] = points[(index + 1) % points.length];
+    context.quadraticCurveTo(x, y, (x + nextX) / 2, (y + nextY) / 2);
+  });
+  context.closePath();
+}
+
+/**
+ * The travel map inside the road, where the dice land: a calm sea, simplified
+ * continents in two close tones and one dotted route through the countries of
+ * the board, in play order.
+ */
+export function centerTexture(boardRule: BoardRule) {
+  const size = 1536;
   return canvasTexture(size, size, (context) => {
-    context.fillStyle = "#9fcb59";
+    context.fillStyle = SEA;
     context.fillRect(0, 0, size, size);
+    // Drawn upright for the default view and stretched, because the camera
+    // looks down at an angle: on screen the continents keep their proportions.
+    const half = size / Math.SQRT2;
+    context.translate(size / 2, size / 2);
+    context.rotate(-Math.PI / 4);
+    context.scale(1, Math.sqrt(3));
+    const place = (point: Point, center?: Point): Point => {
+      const [x, y] = mapPoint(point, center);
+      return [x * half, y * half];
+    };
+    context.lineJoin = "round";
+    context.lineCap = "round";
+    context.beginPath();
+    for (const { outline, center } of LANDS)
+      coast(
+        context,
+        outline.map((point) => place(point, center)),
+      );
+    // Shallow water, then the shore, then the land over their inner half.
+    context.lineWidth = 33;
+    context.strokeStyle = SHALLOWS;
+    context.stroke();
+    context.lineWidth = 7;
+    context.strokeStyle = SHORE;
+    context.stroke();
+    context.fillStyle = LAND;
+    context.fill();
+    context.save();
+    context.clip();
+    context.fillStyle = DRYLAND;
+    context.beginPath();
+    for (const outline of DRYLANDS)
+      coast(
+        context,
+        outline.map((point) => place(point)),
+      );
+    context.fill();
+    context.restore();
+    // Rooms saved on the first board visit other countries: no route for them.
+    if (boardRule !== "country") return;
+    context.strokeStyle = ROUTE_INK;
+    context.lineWidth = 4.5;
+    context.setLineDash([0.1, 11]);
+    for (const [from, bend, to] of ROUTE) {
+      context.beginPath();
+      context.moveTo(...place(from));
+      context.quadraticCurveTo(...place(bend), ...place(to));
+      context.stroke();
+    }
+    for (const tile of getBoard(boardRule)) {
+      if (tile.kind !== "city" || tile.city !== 1) continue;
+      const stop = place(COUNTRY_STOPS[tile.country]);
+      for (const [radius, color] of [
+        [15, PAPER],
+        [11, tileColor(tile.index, { boardRule })],
+      ] as const) {
+        context.fillStyle = color;
+        context.beginPath();
+        context.arc(...stop, radius, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
   });
 }
 
-/** Asphalt ring with curbs and a dashed center line; the lawn covers its middle. */
+/** The quiet pale path around the map, framed by one thin line on its edge. */
 export function roadTexture() {
   const size = 1024;
   const unit = size / (INNER_HALF * 2);
   const road = ROAD_WIDTH * unit;
   return canvasTexture(size, size, (context) => {
-    context.fillStyle = ASPHALT;
+    context.fillStyle = PATH;
     context.fillRect(0, 0, size, size);
-    context.strokeStyle = ROAD_PAINT;
+    context.strokeStyle = PATH_LINE;
     context.lineWidth = 4;
-    context.setLineDash([22, 18]);
-    context.strokeRect(road / 2, road / 2, size - road, size - road);
-    context.setLineDash([]);
-    context.strokeStyle = ROAD_CURB;
-    context.lineWidth = 5;
-    context.strokeRect(
-      road - 3,
-      road - 3,
-      size - road * 2 + 6,
-      size - road * 2 + 6,
-    );
+    const edge = road - 9;
+    context.strokeRect(edge, edge, size - edge * 2, size - edge * 2);
   });
 }
 

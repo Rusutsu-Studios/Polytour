@@ -1,15 +1,16 @@
 import { useEffect, useMemo } from "react";
-import { INNER_HALF, LAWN_HALF, LAWN_TOP, ROAD_TOP } from "./board-layout.js";
+import type { BoardRule } from "../../shared/board/index.js";
+import { INNER_HALF, MAP_HALF, MAP_TOP, ROAD_TOP } from "./board-layout.js";
 import { centerTexture, roadTexture } from "./board-textures.js";
 
 /**
- * Everything inside the lots: the road the pawns walk on, then the middle of
- * the board where the dice land. It is printed flat, so nothing competes with
- * the lots, the pawns and the dice.
+ * Everything inside the lots: the path the pawns walk on, then the travel
+ * map where the dice land. It is printed flat, so nothing competes with the
+ * lots, the pawns and the dice.
  */
-export function BoardCenter() {
+export function BoardCenter({ boardRule }: { boardRule: BoardRule }) {
   const road = useMemo(roadTexture, []);
-  const center = useMemo(centerTexture, []);
+  const center = useMemo(() => centerTexture(boardRule), [boardRule]);
   useEffect(() => () => road.dispose(), [road]);
   useEffect(() => () => center.dispose(), [center]);
   return (
@@ -23,11 +24,11 @@ export function BoardCenter() {
         <meshStandardMaterial map={road} roughness={1} />
       </mesh>
       <mesh
-        position={[0, LAWN_TOP, 0]}
+        position={[0, MAP_TOP, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
         receiveShadow
       >
-        <planeGeometry args={[LAWN_HALF * 2, LAWN_HALF * 2]} />
+        <planeGeometry args={[MAP_HALF * 2, MAP_HALF * 2]} />
         <meshStandardMaterial map={center} roughness={1} />
       </mesh>
     </>
