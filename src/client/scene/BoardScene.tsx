@@ -55,7 +55,11 @@ import Icon from "../ui/Icon.js";
 import "./BoardScene.css";
 import { useAmbientMotion } from "./ambient.js";
 import { BoardCenter } from "./BoardCenter.js";
-import { sideNamesGeometry, sideNamesTexture } from "./board-branding.js";
+import {
+  NAME_OPACITY,
+  sideNamesGeometry,
+  sideNamesTexture,
+} from "./board-branding.js";
 import {
   type BoardOrientation,
   type BoardPan,
@@ -277,7 +281,12 @@ function BoardBase({
       </mesh>
       {/* Unlit: the names read the same on the side in the shade. */}
       <mesh name="side-names" geometry={nameFaces}>
-        <meshBasicMaterial map={names} transparent toneMapped={false} />
+        <meshBasicMaterial
+          map={names}
+          transparent
+          opacity={NAME_OPACITY}
+          toneMapped={false}
+        />
       </mesh>
       <mesh
         position={[0, (BOARD_SEAM + BOARD_TOP) / 2, 0]}

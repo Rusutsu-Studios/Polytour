@@ -28,6 +28,8 @@ const FONT =
 const INK = "#f8f1e4";
 const CORAL = "#ff8d6c";
 const GOLD = "#ffcb55";
+/** How strongly the names are printed: the mauve side shows through, so they stay quiet. */
+export const NAME_OPACITY = 0.55;
 /** Letter size, in board units: as tall as the side allows below a "p". */
 const LETTER = 0.285;
 /** Length of each name along its side, in board units. */
