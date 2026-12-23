@@ -18,8 +18,15 @@ export const LOTS_PER_SIDE = 7;
 export const BOARD_HALF = LOT_DEPTH + (LOTS_PER_SIDE / 2) * LOT_WIDTH;
 /** Half the side of the square enclosed by the lots. */
 export const INNER_HALF = BOARD_HALF - LOT_DEPTH;
+/** The band of the road, against the lots, where pawns stand and walk. */
 export const ROAD_WIDTH = 0.62;
-export const LAWN_HALF = INNER_HALF - ROAD_WIDTH;
+/** Half the side of the dice tray, rim included: clear of every pawn. */
+export const TRAY_HALF = 2.78;
+/** Radius of the tray's outer corners. */
+export const TRAY_CORNER = 0.42;
+export const TRAY_RIM_WIDTH = 0.1;
+/** The rim is a low moulding, never a wall that hides the road behind it. */
+export const TRAY_RIM_HEIGHT = 0.05;
 // A lot is printed in two parts, like the reference boards: the city ground
 // at the screen-top end, with its buildings and name, and the price strip at
 // the screen-bottom end.
@@ -32,7 +39,8 @@ export const LOT_GAP = 0.045;
 export const BOARD_BOTTOM = -0.14;
 export const BOARD_TOP = 0.24;
 export const ROAD_TOP = 0.252;
-export const LAWN_TOP = 0.258;
+/** The felt lies level with the road: only the rim around it stands out. */
+export const FELT_TOP = ROAD_TOP;
 export const LOT_TOP = 0.3;
 export const GROUND_Y = -0.3;
 

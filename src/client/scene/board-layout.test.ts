@@ -17,6 +17,7 @@ import {
   reserveAnchor,
   screenPoint,
   screenTop,
+  TRAY_HALF,
   tileCenter,
   tilePoint,
   tileRotation,
@@ -180,6 +181,20 @@ describe("board layout", () => {
         expect(along).toBeLessThan(0.5);
       }
     }
+  });
+
+  it("keeps the dice tray clear of standing and walking pawns", () => {
+    // The gold ring under the active pawn is wider than any pawn.
+    const ring = 0.245;
+    for (const tile of BOARD)
+      for (const seat of SEATS)
+        for (const [x, z] of [
+          pawnSpot(seat, tile.index),
+          passingSpot(seat, tile.index),
+        ])
+          expect(Math.max(Math.abs(x), Math.abs(z)) - ring).toBeGreaterThan(
+            TRAY_HALF,
+          );
   });
 
   it("stands corner pawns on the free inner quarter of the corner", () => {

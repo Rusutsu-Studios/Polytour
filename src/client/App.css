@@ -506,7 +506,7 @@
 .game-shell .dice-total {
   font-size: 11px;
 }
-/* Your roll: a push button lying on the lawn, in front of the dice. The
+/* Your roll: a push button lying on the felt, in front of the dice. The
    scene reports that spot in pixels; the screen center is the fallback. */
 .contextual-action:has(
   .decision-compact[data-kind="roll"][data-own="true"][data-busy="false"]
@@ -601,6 +601,12 @@
     inset 0 -3px 0 #1f78c780,
     0 var(--push) 0 #1a5c9c,
     0 calc(var(--push) + 7px) 16px #0f2d4a52;
+}
+/* The usual ink outline would sink into the dark felt under this button. */
+.game-shell
+  .decision-panel[data-kind="roll"][data-own="true"][data-busy="false"]
+  .roll-button:focus-visible {
+  outline-color: #fffaf0;
 }
 .game-shell
   .decision-panel

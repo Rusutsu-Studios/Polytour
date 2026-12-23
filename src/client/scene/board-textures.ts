@@ -9,10 +9,12 @@ import {
   LOT_DEPTH,
   LOT_WIDTH,
   PRICE_BAND,
-  ROAD_WIDTH,
   STAR,
   START_BANK_PRINT,
   screenTop,
+  TRAY_CORNER,
+  TRAY_HALF,
+  TRAY_RIM_WIDTH,
 } from "./board-layout.js";
 
 // Printed board art, painted once per change into canvas textures. Every
@@ -60,10 +62,6 @@ const mixB = new THREE.Color();
 export function mix(color: string, other: string, amount: number) {
   return `#${mixA.set(color).lerp(mixB.set(other), amount).getHexString()}`;
 }
-/** Road markings stay close to the asphalt so they never compete with the tiles. */
-const ASPHALT = "#86929a";
-const ROAD_PAINT = mix(ASPHALT, "#eef1ea", 0.9);
-const ROAD_CURB = mix(ASPHALT, "#dfe4dc", 0.55);
 
 /** Board prints use the compact amounts of a printed board: 350K, 1,2M. */
 export function boardAmount(value: number, locale: Locale) {
@@ -910,36 +908,147 @@ export function cornerTexture(
   });
 }
 
-/** The plain ground inside the road, where the dice land. */
-export function centerTexture() {
-  const size = 1024;
-  return canvasTexture(size, size, (context) => {
-    context.fillStyle = "#9fcb59";
-    context.fillRect(0, 0, size, size);
-  });
+// A pale wooden road frames a deep felt: light under the pawns, dark under the
+// dice, and both quiet enough to leave the color to the lots.
+const ROAD_WOOD = "#ecdcc2";
+const WOOD_GRAIN = "#8a6238";
+const FELT = "#246b7b";
+const FELT_SHADE = "#04222a";
+const FELT_THREAD = "#e6d3ab";
+
+/** One side of the road: a pale plank with its grain running along the walk. */
+function paintPlank(context: Context, next: () => number) {
+  const inner = TRAY_HALF - TRAY_CORNER;
+  const depth = INNER_HALF - inner;
+  context.save();
+  context.beginPath();
+  context.moveTo(-INNER_HALF, -INNER_HALF);
+  context.lineTo(INNER_HALF, -INNER_HALF);
+  context.lineTo(inner, -inner);
+  context.lineTo(-inner, -inner);
+  context.closePath();
+  context.clip();
+  context.fillStyle = mix(ROAD_WOOD, "#ffffff", next() * 0.05);
+  context.fillRect(-INNER_HALF, -INNER_HALF, INNER_HALF * 2, depth);
+  const [dark, light] = [WOOD_GRAIN, "#ffffff"].map((tone) =>
+    mix(ROAD_WOOD, tone, 0.5),
+  );
+  for (let line = 0; line < 110; line++) {
+    const x = (next() * 2.4 - 1.2) * INNER_HALF;
+    const y = -INNER_HALF + next() * depth;
+    const length = 0.6 + next() * 2.6;
+    const drift = (next() - 0.5) * 0.05;
+    context.strokeStyle = next() < 0.6 ? dark : light;
+    context.globalAlpha = 0.1 + next() * 0.14;
+    context.lineWidth = 0.004 + next() * 0.012;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.quadraticCurveTo(x + length / 2, y + drift, x + length, y);
+    context.stroke();
+  }
+  // The mitred joints where this plank meets the next ones at the corners.
+  context.globalAlpha = 0.5;
+  context.strokeStyle = mix(ROAD_WOOD, WOOD_GRAIN, 0.55);
+  context.lineWidth = 0.02;
+  context.beginPath();
+  context.moveTo(-INNER_HALF, -INNER_HALF);
+  context.lineTo(-inner, -inner);
+  context.moveTo(INNER_HALF, -INNER_HALF);
+  context.lineTo(inner, -inner);
+  context.stroke();
+  context.restore();
 }
 
-/** Asphalt ring with curbs and a dashed center line; the lawn covers its middle. */
-export function roadTexture() {
-  const size = 1024;
-  const unit = size / (INNER_HALF * 2);
-  const road = ROAD_WIDTH * unit;
+/** Traces the tray's rounded square, `inset` inside the outer edge of its rim. */
+function trayOutline(
+  context: Context,
+  inset: number,
+  corner = TRAY_CORNER - inset,
+) {
+  const half = TRAY_HALF - inset;
+  context.beginPath();
+  context.roundRect(-half, -half, half * 2, half * 2, corner);
+}
+
+/** The tray's lining: soft felt with short fibers and one line of stitches. */
+function paintFelt(context: Context, next: () => number) {
+  context.save();
+  // The rim hides the edge of the felt, so the two always meet cleanly.
+  trayOutline(context, TRAY_RIM_WIDTH / 2);
+  context.clip();
+  const glow = context.createRadialGradient(0, 0, 0.3, 0, 0, TRAY_HALF * 1.25);
+  glow.addColorStop(0, mix(FELT, "#3f9fb0", 0.2));
+  glow.addColorStop(1, mix(FELT, FELT_SHADE, 0.18));
+  context.globalAlpha = 1;
+  context.fillStyle = glow;
+  context.fillRect(-TRAY_HALF, -TRAY_HALF, TRAY_HALF * 2, TRAY_HALF * 2);
+  context.lineWidth = 0.007;
+  for (let fiber = 0; fiber < 5000; fiber++) {
+    const x = (next() * 2 - 1) * TRAY_HALF;
+    const y = (next() * 2 - 1) * TRAY_HALF;
+    const angle = next() * Math.PI;
+    context.globalAlpha = 0.05 + next() * 0.07;
+    context.strokeStyle = next() < 0.5 ? "#8fd0da" : FELT_SHADE;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x + Math.cos(angle) * 0.06, y + Math.sin(angle) * 0.06);
+    context.stroke();
+  }
+  context.strokeStyle = FELT_SHADE;
+  context.globalAlpha = 0.1;
+  for (const width of [0.08, 0.18, 0.32]) {
+    context.lineWidth = width;
+    trayOutline(context, TRAY_RIM_WIDTH);
+    context.stroke();
+  }
+
+  const inset = 0.3;
+  const corner = 0.32;
+  // A whole number of stitches, so the seam closes without a short one.
+  const seam = 8 * (TRAY_HALF - inset - corner) + 2 * Math.PI * corner;
+  const stitch = seam / Math.round(seam / 0.17);
+  trayOutline(context, inset, corner);
+  context.globalAlpha = 0.16;
+  context.lineWidth = 0.055;
+  context.stroke();
+  context.globalAlpha = 0.7;
+  context.strokeStyle = FELT_THREAD;
+  context.lineWidth = 0.024;
+  context.lineCap = "round";
+  context.setLineDash([stitch * 0.55, stitch * 0.45]);
+  context.stroke();
+  context.restore();
+}
+
+/** Everything inside the lots: the wooden road, then the felt the dice land on. */
+export function centerTexture() {
+  const size = 2048;
   return canvasTexture(size, size, (context) => {
-    context.fillStyle = ASPHALT;
-    context.fillRect(0, 0, size, size);
-    context.strokeStyle = ROAD_PAINT;
-    context.lineWidth = 4;
-    context.setLineDash([22, 18]);
-    context.strokeRect(road / 2, road / 2, size - road, size - road);
-    context.setLineDash([]);
-    context.strokeStyle = ROAD_CURB;
-    context.lineWidth = 5;
-    context.strokeRect(
-      road - 3,
-      road - 3,
-      size - road * 2 + 6,
-      size - road * 2 + 6,
-    );
+    const next = noise(17);
+    // Painted in world units, so the print fits the tray's rim.
+    const unit = size / (INNER_HALF * 2);
+    context.translate(size / 2, size / 2);
+    context.scale(unit, unit);
+    for (let side = 0; side < 4; side++) {
+      paintPlank(context, next);
+      context.rotate(Math.PI / 2);
+    }
+    // Soft contact shadows of the lots and the rim, printed so that the relief
+    // also reads on the graphics tiers without shadows.
+    context.strokeStyle = WOOD_GRAIN;
+    context.globalAlpha = 0.12;
+    for (const width of [0.05, 0.12, 0.2]) {
+      context.lineWidth = width;
+      context.strokeRect(
+        -INNER_HALF,
+        -INNER_HALF,
+        INNER_HALF * 2,
+        INNER_HALF * 2,
+      );
+      trayOutline(context, 0);
+      context.stroke();
+    }
+    paintFelt(context, next);
   });
 }
 

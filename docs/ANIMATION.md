@@ -175,10 +175,18 @@ only while that kind stands on the board.
 ## Current center of the board
 
 `client/scene/BoardCenter.tsx` draws everything inside the lots: the road the pawns
-walk on and the middle where the dice land. Its art is painted once by
-`client/scene/board-textures.ts`. The middle holds no building, vehicle or other
-decoration in 3D (user decision, 23 December 2026): the lots alone show what is
-built, and the dice are the only objects standing there.
+walk on and the middle where the dice land. The middle holds no building, vehicle
+or other decoration in 3D (user decision, 23 December 2026): the lots alone show
+what is built, and the dice are the only objects standing there.
+
+The middle is a dice tray. `centerTexture()` in `client/scene/board-textures.ts`
+paints the whole inner square once, in world units: four pale wooden planks with
+mitred corners for the road, then a petrol felt with short fibers and one line of
+stitches. The ivory rim around the felt is the only relief, a 0.05-unit moulding
+that never hides the road behind it. The contact shadows of the lots and of the rim
+are printed, so the tray reads the same on the graphics tiers without shadows. The
+tray's measures live in `board-layout.ts` (`TRAY_*`); a unit test keeps it clear of
+every pawn, including the ring under the active one.
 
 ## Current dice feedback
 

@@ -63,9 +63,9 @@ import {
   BOARD_TOP,
   buildingBandZ,
   CAMERA_OFFSET,
+  FELT_TOP,
   faceRotation,
   isCorner,
-  LAWN_TOP,
   LOT_DEPTH,
   LOT_GAP,
   LOT_TOP,
@@ -155,23 +155,23 @@ function choiceTargets(props: BoardProps): readonly number[] | null {
 }
 
 // THESIS: a printed property board seen from its Start corner, like the classic tabletop.
-// OWN-WORLD: ivory lots with colored plots, big printed prices, a mown lawn, toy buildings.
+// OWN-WORLD: ivory lots with colored plots, big printed prices, a felt dice tray, toy buildings.
 // STORY: roll, travel left from Start, buy, build, collect; the server owns every rule.
 // FIRST VIEWPORT: a diamond board between four corner players, the choice below it.
-// FORM: large corners (a printed Start, three landmarks), seven deep lots per side, a road.
+// FORM: large corners (a printed Start, three landmarks), seven deep lots per side, a wooden road.
 
 const PAWN_SCALE = 0.85;
 // The pawn base sits this far below the pawn group's origin.
 const PAWN_LIFT = 0.03 * PAWN_SCALE;
 const DIE_SIZE = 0.6;
 const DIE_SCALE = 1.25;
-const DIE_REST_Y = LAWN_TOP + (DIE_SIZE * DIE_SCALE) / 2;
+const DIE_REST_Y = FELT_TOP + (DIE_SIZE * DIE_SCALE) / 2;
 const DIE_REST: readonly [number, number, number][] = [
   [-0.56, DIE_REST_Y, 0.56],
   [0.56, DIE_REST_Y, -0.56],
 ];
-// The roll button lies on the lawn between the resting dice and Start.
-const ROLL_SPOT: readonly [number, number, number] = [1.05, LAWN_TOP, 1.05];
+// The roll button lies on the felt between the resting dice and Start.
+const ROLL_SPOT: readonly [number, number, number] = [1.05, FELT_TOP, 1.05];
 const DICE_DEFAULT_COLOR = "#d9473a";
 // The dice take the roller's color, brighter than the pawn so pips stay crisp.
 const DICE_COLORS = ["#e0533b", "#3a87e2", "#9564d3", "#2f9b5f"] as const;
@@ -1070,7 +1070,7 @@ function Pawn({
       {active && (
         <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.2, 0.245, 24]} />
-          <meshBasicMaterial color="#ffcf59" toneMapped={false} />
+          <meshBasicMaterial color="#f5a81c" toneMapped={false} />
         </mesh>
       )}
       {/* The figurine faces the camera; it is one mesh in its own colours. */}
@@ -1776,7 +1776,7 @@ function SceneContent(props: BoardProps) {
               upcoming.type === "PlayerMoved" && upcoming.seat === event.seat,
           );
           // The roller shakes the dice on their side of the board, throws
-          // them high across the lawn, lets them settle, then shows the total.
+          // them high across the felt, lets them settle, then shows the total.
           const { inward } = sideFrame(event.seat);
           const budget = DECISION_TIMING.diceAnimation / 1000;
           const shake = 0.22;
