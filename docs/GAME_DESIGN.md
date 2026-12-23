@@ -514,7 +514,9 @@ bot seat at the match's frozen room default (Medium for unmarked saves) when its
 grace period ends, until the player reconnects.
 
 A player counts as absent once that grace has ended, or when they are connected but
-let two of their decisions in a row expire without a click or a key. The leader may
+let two or more of their decisions in a row expire, over at least a minute, without a
+click or a key. Their own screen asks whether they are still there from the first one.
+An agreed pause starts this count over. The leader may
 then give the place to a friend. A present player never loses their place: any sign
 of life clears the mark, up to the moment of the change. When the leader is absent,
 the next person clockwise with their own device leads the room.

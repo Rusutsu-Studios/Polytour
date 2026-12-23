@@ -174,8 +174,14 @@ test("the leader gives the place of a player who is gone to a friend", async ({
     const replace = alice.getByRole("button", { name: /Remplacer Bo$/ });
     await expect(replace).toHaveCount(0);
 
-    // Bo's screen is open but lets decisions run out: a key is enough.
+    // Bo's screen is open but lets a decision run out. The screen asks right
+    // away, long before the leader can give the place to anybody.
     const banner = bo.locator(".still-here");
+    table.bo({ missed: 1 });
+    await expect(banner).toContainText("Êtes-vous toujours là ?");
+    await expect(card).not.toHaveAttribute("data-absent");
+    await expect(replace).toHaveCount(0);
+    // Later the room believes Bo is gone: a key is still enough.
     table.bo({ absent: true, missed: 2 });
     await expect(banner).toContainText("On vous croit absent.");
     await expect(card).toHaveAttribute("data-absent");
@@ -185,6 +191,16 @@ test("the leader gives the place of a player who is gone to a friend", async ({
     table.bo({});
     await expect(banner).toHaveCount(0);
     await expect(replace).toHaveCount(0);
+
+    // The lead of a running match only goes to somebody who is connected.
+    await alice.getByRole("button", { name: "Inviter des joueurs" }).click();
+    const lead = alice.getByRole("button", { name: "Nommer Bo chef de salle" });
+    await expect(lead).toBeVisible();
+    table.bo({ online: false });
+    await expect(lead).toHaveCount(0);
+    table.bo({});
+    await expect(lead).toBeVisible();
+    await alice.keyboard.press("Escape");
 
     // Nobody waits yet: the leader learns how to invite somebody.
     table.bo({ absent: true, missed: 2 });

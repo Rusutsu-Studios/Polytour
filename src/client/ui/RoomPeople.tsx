@@ -46,7 +46,9 @@ export function RoomLeaderPicker({
               !current &&
               entry.control === "human" &&
               entry.controller === null &&
-              !entry.absent;
+              !entry.absent &&
+              // Only a lobby can wait for its leader to connect.
+              (lobby.status === "lobby" || entry.online);
             const status = current
               ? t("Chef de salle", "Room leader")
               : entry.control === "bot"

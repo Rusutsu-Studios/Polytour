@@ -405,7 +405,7 @@ info is added later, redact per socket using the seat in the attachment.
 | --- | --- | --- |
 | `pause-vote` | `state.pause.deadline` during voting | Clear an expired vote; gameplay continues. Deferred during a pending dice commitment. |
 | `match-end` | `state.matchDeadline` | Finish an active unpaused match, including an unattended match. |
-| `decision` | `state.pending.deadline` (computed by the engine) | `applyTimeout` applies the rule-defined default for a human seat (auto-roll, decline purchase, auto-sell cheapest to cover debt). A connected device that lets two in a row run out without a sign of life counts as absent. |
+| `decision` | `state.pending.deadline` (computed by the engine) | `applyTimeout` applies the rule-defined default for a human seat (auto-roll, decline purchase, auto-sell cheapest to cover debt). A connected device that lets two or more in a row run out, over at least 60 s, without a sign of life counts as absent. |
 | `grace:<seat>` | 60 s after socket close | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
 | `bot` | `botDecisionAt`: once the events that opened the decision have played at 1×, plus 0.7 s (roll) or 1.4 s (choice); 0.9 s after a wake-up | Bot picks an action via `botAction`; bot seats never hit the `decision` timeout. |
 | `cleanup` | 10 min after `Finished` | `deleteAll()` storage. |
