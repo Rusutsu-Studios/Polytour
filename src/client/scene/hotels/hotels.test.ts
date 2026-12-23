@@ -1,7 +1,9 @@
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getBoard } from "../../../shared/board/index.js";
 import { TILE_NAMES } from "../../ui/board-display.js";
+import { bake } from "../bake.js";
+import { CAMERA_OFFSET, screenPoint } from "../board-layout.js";
 import type { Model } from "../model.js";
 import { block, box, tube } from "../models.js";
 import { BUNGALOW_LIMITS, bungalow } from "./bungalow.js";
@@ -16,7 +18,7 @@ import {
   isFramed,
   measureHotel,
 } from "./measure.js";
-import { drawModel, hotelView } from "./picture.js";
+import { drawModel, FRAME, hotelView, type Picture } from "./picture.js";
 import { hotelModel, PLINTH_TOP } from "./plinth.js";
 
 // To check one city: pnpm exec vitest run src/client/scene/hotels -t tokyo
@@ -150,6 +152,11 @@ describe("Hotel rules", () => {
 });
 
 describe("Hotel pictures", () => {
+  const pixel = ({ width, pixels }: Picture, x: number, y: number) => {
+    const from = (Math.floor(y) * width + Math.floor(x)) * 4;
+    return [...pixels.subarray(from, from + 4)];
+  };
+
   it("show every building whole in the city card, on level ground", () => {
     for (const make of [...CITIES.map((city) => HOTELS[city]), bungalow]) {
       const picture = drawModel(
@@ -176,24 +183,51 @@ describe("Hotel pictures", () => {
       trim: hotelModel([], [cube(0.1, 0.1)]).trim,
     };
     const view = hotelView([0, 0.0001, 1], 100);
-    const { width, height, pixels, covered, owner } = drawModel(
-      model,
-      "#236cce",
-      view,
-    );
+    const picture = drawModel(model, "#236cce", view);
+    const { width, height, pixels, covered, owner } = picture;
     expect(pixels).toHaveLength(width * height * 4);
-    const at = (x: number, y: number) => {
-      const from = (y * width + x) * 4;
-      return [...pixels.subarray(from, from + 4)];
-    };
-    expect(at(1, 1)).toEqual([0, 0, 0, 0]);
-    const [red, green, blue, alpha] = at(Math.floor(width / 2), 60);
+    expect(pixel(picture, 1, 1)).toEqual([0, 0, 0, 0]);
+    const [red, green, blue, alpha] = pixel(picture, width / 2, 60);
     expect(alpha).toBe(255);
     expect(blue).toBeGreaterThan(green);
     expect(green).toBeGreaterThan(red);
     // The front cube is 40 pixels wide and high, over a base 84 pixels wide.
     expect(owner / 100 ** 2).toBeCloseTo(0.4 * 0.4 + 0.44 * 0.05, 1);
     expect(covered).toBeGreaterThanOrEqual(owner);
+  });
+
+  it("light a building like the board does", () => {
+    // One cube in a wall's own colour, and one in its owner's.
+    const cube = (color: string, x: number) =>
+      bake([{ geometry: box(0.2, 0.2, 0.2), color, position: [x, 0.1, -x] }]);
+    const scale = 100;
+    const picture = drawModel(
+      { body: cube("#efe6d6", -0.2), trim: cube("#ffffff", 0.2) },
+      "#236cce",
+      hotelView(CAMERA_OFFSET, scale),
+    );
+    // WebGL, which adds a faint shine, renders the same cubes under the board's
+    // lights within 6 of these values. Compare with it again before changing them.
+    for (const [name, x, y, z, expected] of [
+      ["wall, top", -0.2, 0.2, 0.2, [227, 213, 187]],
+      ["wall, right", -0.1, 0.1, 0.2, [180, 171, 156]],
+      ["wall, left", -0.2, 0.1, 0.3, [193, 182, 161]],
+      ["owner, top", 0.2, 0.2, -0.2, [5, 97, 184]],
+      ["owner, right", 0.3, 0.1, -0.2, [2, 78, 156]],
+      ["owner, left", 0.2, 0.1, -0.1, [3, 83, 161]],
+    ] as const) {
+      const [right, up] = screenPoint(x, y, z);
+      const shown = pixel(
+        picture,
+        picture.width / 2 + right * scale,
+        picture.height - (FRAME.ground + up) * scale,
+      );
+      for (const [channel, value] of expected.entries())
+        expect(
+          Math.abs(shown[channel] - value),
+          `${name}: ${shown} instead of ${expected}`,
+        ).toBeLessThanOrEqual(3);
+    }
   });
 });
 
@@ -203,15 +237,54 @@ describe("Hotel batch", () => {
     return { mesh, hotels: hotelBatch(mesh) };
   };
   const at = (x: number) => new THREE.Matrix4().makeTranslation(x, 0, 0);
+  // What three.js calls once it has drawn a mesh.
+  const drawn = (mesh: THREE.BatchedMesh) =>
+    (mesh.onAfterRender as () => void)();
+  /** The spare triangle comes first, then two instances per city. */
+  const SPARE = 0;
+
+  it("compiles its shaders with the board's first frame, before any Hotel", () => {
+    const mesh = new THREE.BatchedMesh(...HOTEL_BATCH_SIZE);
+    const paint = vi.spyOn(mesh, "setColorAt");
+    const hotels = hotelBatch(mesh);
+    hotels.begin();
+    hotels.commit();
+    // Something to draw, without any surface. A batch with colours has another
+    // shader than one without, so this triangle needs one like every Hotel.
+    expect(mesh.visible).toBe(true);
+    expect(mesh.getVisibleAt(SPARE)).toBe(true);
+    expect(paint).toHaveBeenCalledWith(SPARE, expect.any(THREE.Color));
+    const position = mesh.geometry.getAttribute("position").array;
+    expect(position.every((value) => value === 0)).toBe(true);
+
+    drawn(mesh);
+    expect(mesh.visible).toBe(false);
+    hotels.begin();
+    hotels.commit();
+    expect(mesh.visible).toBe(false);
+  });
+
+  it("keeps a Hotel that already stands in the first frame", () => {
+    const { mesh, hotels } = batched();
+    hotels.begin();
+    hotels.place("paris", at(0), "#236cce");
+    hotels.commit();
+    drawn(mesh);
+    expect(mesh.visible).toBe(true);
+    expect([0, 1, 2].map((id) => mesh.getVisibleAt(id))).toEqual([
+      false,
+      true,
+      true,
+    ]);
+  });
 
   it("holds the Hotels of all cities at once, in one mesh", () => {
     const { mesh, hotels } = batched();
-    expect(mesh.visible).toBe(false);
     hotels.begin();
     for (const city of CITIES) hotels.place(city, at(0), "#236cce");
     hotels.commit();
     expect(mesh.visible).toBe(true);
-    expect(mesh.instanceCount).toBe(CITIES.length * 2);
+    expect(mesh.instanceCount).toBe(CITIES.length * 2 + 1);
     expect(Object.keys(mesh.geometry.attributes).sort()).toEqual([
       "color",
       "normal",
@@ -221,7 +294,8 @@ describe("Hotel batch", () => {
 
   it("moves, recolours and hides a Hotel without building it again", () => {
     const { mesh, hotels } = batched();
-    const [body, trim] = [0, 1];
+    drawn(mesh);
+    const [body, trim] = [1, 2];
     const color = (instance: number) => {
       const read = new THREE.Color();
       mesh.getColorAt(instance, read);
@@ -236,7 +310,7 @@ describe("Hotel batch", () => {
     hotels.begin();
     hotels.place("paris", at(2), "#236cce");
     hotels.commit();
-    expect(mesh.instanceCount).toBe(2);
+    expect(mesh.instanceCount).toBe(3);
     expect(mesh.unusedVertexCount).toBe(free);
     expect([color(body), color(trim)]).toEqual(["#ffffff", "#236cce"]);
     for (const instance of [body, trim])
@@ -246,7 +320,7 @@ describe("Hotel batch", () => {
     hotels.begin();
     hotels.place("rome", at(3), "#236cce");
     hotels.commit();
-    expect([0, 1, 2, 3].map((id) => mesh.getVisibleAt(id))).toEqual([
+    expect([body, trim, 3, 4].map((id) => mesh.getVisibleAt(id))).toEqual([
       false,
       false,
       true,

@@ -169,6 +169,8 @@ only while that kind stands on the board.
   least one large part in that colour. `cities.ts` ties cities to tiles without
   three.js, so the interface can read it. `HotelBatch.tsx` holds them all in one
   batched mesh: one draw call for every Hotel on the board and one for their shadows.
+  A spare triangle without any area compiles that mesh's shaders with the board's
+  first frame, so the first Hotel of a match does not wait for them as it grows.
 - **Pictures:** the city card and the purchase window show the same models.
   `hotels/HotelImage.tsx` draws a model once per owner's colour with the small
   rasteriser of `hotels/picture.ts`, under the board's lights, into an image inside

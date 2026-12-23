@@ -5,10 +5,10 @@ import { HOTELS } from "./index.js";
 import { HOTEL_LIMITS } from "./plinth.js";
 
 const CITIES = Object.keys(HOTEL_CITIES).length;
-/** Room for a body and a trim in every city, whatever the match builds. */
+/** Room for a body and a trim in every city, and for the spare triangle. */
 export const HOTEL_BATCH_SIZE: [instances: number, vertices: number] = [
-  CITIES * 2,
-  CITIES * HOTEL_LIMITS.triangles * 3,
+  CITIES * 2 + 1,
+  (CITIES * HOTEL_LIMITS.triangles + 1) * 3,
 ];
 
 export type HotelBatchHandle = {
@@ -44,8 +44,19 @@ export function hotelBatch(mesh: THREE.BatchedMesh): HotelBatchHandle {
     built.set(city, instances);
     return instances;
   };
-  // An empty batch has no attributes to draw.
-  mesh.visible = false;
+  // No other mesh shares this batch's two shaders, and compiling them takes
+  // several frames. A spare triangle without any area has it done, unseen, with
+  // the board's first frame rather than in the middle of the first construction.
+  const nothing = new THREE.BufferGeometry();
+  for (const name of ["position", "normal", "color"])
+    nothing.setAttribute(name, new THREE.Float32BufferAttribute(9, 3));
+  const spare = add(nothing);
+  let warm = false;
+  mesh.onAfterRender = () => {
+    warm = true;
+    mesh.setVisibleAt(spare, false);
+    mesh.visible = standing;
+  };
   return {
     begin: () => {
       standing = false;
@@ -64,7 +75,7 @@ export function hotelBatch(mesh: THREE.BatchedMesh): HotelBatchHandle {
       standing = true;
     },
     commit: () => {
-      mesh.visible = standing;
+      mesh.visible = standing || !warm;
     },
   };
 }
