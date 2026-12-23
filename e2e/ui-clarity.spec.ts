@@ -1341,6 +1341,24 @@ for (const size of DESKTOP_SIZES) {
     });
     await page.getByRole("button", { name: "Continuer", exact: true }).click();
     await expect(page.locator(".notice-dialog")).toHaveCount(0);
+
+    // A free beach is refused by the sea, not in a village.
+    room.send([
+      {
+        type: "PurchaseUnaffordable",
+        seat: 0,
+        tile: 4,
+        purchase: "buy",
+        price: 200_000,
+      },
+    ]);
+    await expect(title).toHaveText(/ pour acheter Seychelles$/);
+    await expect(layers.first()).toHaveAttribute("href", /buy-beach/);
+    await expect(layers.last()).toHaveAttribute("href", /tint-buy/);
+    await expect(notice.locator(".notice-price")).toHaveText("200 k");
+    await page.getByRole("button", { name: "Continuer", exact: true }).click();
+    await expect(page.locator(".notice-dialog")).toHaveCount(0);
+
     room.send([
       { type: "PropertyBought", seat: 1, tile: 11, level: 2, amount: 0 },
       {

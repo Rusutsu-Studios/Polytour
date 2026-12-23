@@ -171,7 +171,7 @@ flowchart LR
 | `SentToIsland` | Pawn launched in an arc onto the Island corner; waves ripple; pawn gets a small life-ring. After three doubles in a row, a painted scene on the band for everyone gives the reason first, then the pawn leaves. | 1.0 s, after 4.0 s of reading for three doubles |
 | `MonopolyThreat` | Missing tiles pulse with a warning glow + a tense sting. | 1.0 s |
 | `PlayerBankrupt` | A painted scene on the band for everyone names the player, says that their creditor is paid in full with the bank covering what was missing, and how many properties are free again; the corner HUD marks bankruptcy while preserving player identity. | 5.0 s |
-| `GameOver` | A podium takes the window: each player on a step in their colour, the winner larger with the cup, the painted champion in their colour, and the final standings beside it. One button shows the finished board again. | 4-6 s |
+| `GameOver` | A podium takes the window: each player on a step in their colour, the winner larger with the cup, a painted cup with a ribbon in their colour, and the final standings beside it. One button shows the finished board again. | 4-6 s |
 
 Rule of thumb: an ordinary turn (roll → move 7 tiles → pay rent) should read in
 **≈ 4–5 s** at 1× (1.2 s dice + 7 × 0.28 s hops + 1.0–1.6 s rent ≈ 4.2–4.8 s).

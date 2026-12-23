@@ -19,7 +19,7 @@ export default function NotFound() {
       <nav aria-label={t("Langue", "Language")}>
         <LanguagePicker />
       </nav>
-      {/* The zero of 404 is the roundabout of the town, seen from above. */}
+      {/* The zero of 404 is a roundabout seen from above: its road draws the digit. */}
       <svg
         className="not-found-sign"
         viewBox="0 0 960 400"

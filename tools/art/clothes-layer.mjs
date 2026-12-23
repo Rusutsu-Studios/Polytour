@@ -3,10 +3,12 @@
  * grey layer that the game tints in any player's colour (docs/CARD_ART.md).
  *
  *   node tools/art/clothes-layer.mjs out.webp source.webp other.webp [...]
- *   node tools/art/clothes-layer.mjs out.webp source.webp --blue
+ *   node tools/art/clothes-layer.mjs out.webp source.webp --blue [--ribbon]
  *
  * With several images, the clothes are what changes between the scene and its
  * other colours. With `--blue`, they are the only royal blue in the scene.
+ * `--ribbon` is for satin: one piece whose reflections are too pale to pass for
+ * blue. It takes everything the piece encloses, and nothing outside it.
  */
 import { createRequire } from "node:module";
 
@@ -18,7 +20,8 @@ const sharp = createRequire(wrangler.resolve("miniflare"))("sharp");
 
 const [out, source, ...rest] = process.argv.slice(2);
 const blue = rest.includes("--blue");
-const others = rest.filter((file) => file !== "--blue");
+const ribbon = rest.includes("--ribbon");
+const others = rest.filter((file) => !file.startsWith("--"));
 if (!out || !source || (!blue && !others.length))
   throw new Error("Usage: clothes-layer.mjs out.webp source.webp other.webp");
 
@@ -84,6 +87,48 @@ function spread(values, radius, pick) {
 const solid = spread(spread(sure, 3, Math.min), 5, Math.max);
 const filled = spread(spread(solid, 9, Math.max), 9, Math.min);
 const inside = spread(spread(filled, 2, Math.min), 0, Math.max);
+
+/** The pixels joined to the first ones without crossing a closed one. */
+function flood(starts, open) {
+  const reached = new Uint8Array(size);
+  const queue = starts.filter((pixel) => open(pixel));
+  for (const pixel of queue) reached[pixel] = 1;
+  while (queue.length) {
+    const pixel = queue.pop();
+    const x = pixel % width;
+    for (const near of [
+      x > 0 ? pixel - 1 : -1,
+      x < width - 1 ? pixel + 1 : -1,
+      pixel - width,
+      pixel + width,
+    ])
+      if (near >= 0 && near < size && !reached[near] && open(near)) {
+        reached[near] = 1;
+        queue.push(near);
+      }
+  }
+  return reached;
+}
+if (ribbon) {
+  // A pale sky holds a little blue too, but never as much as satin.
+  const satin = flood(
+    [...sure.keys()].filter((pixel) => solid[pixel] > 0.95),
+    (pixel) => solid[pixel] > 0.5,
+  );
+  const border = [...sure.keys()].filter((pixel) => {
+    const [x, y] = [pixel % width, Math.floor(pixel / width)];
+    return x === 0 || y === 0 || x === width - 1 || y === height - 1;
+  });
+  const outside = flood(border, (pixel) => !satin[pixel]);
+  // Only the last two pixels before the background keep their soft edge.
+  const edge = spread(Float32Array.from(outside), 2, Math.max);
+  for (let pixel = 0; pixel < size; pixel++) {
+    if (outside[pixel]) solid[pixel] = 0;
+    if (edge[pixel]) continue;
+    sure[pixel] = solid[pixel] = inside[pixel] = 1;
+    front[pixel] = 0;
+  }
+}
 
 const channel = blue ? 2 : 0;
 const tones = [];

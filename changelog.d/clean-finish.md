@@ -4,8 +4,10 @@
   thickness, pictures that stay inside their frame, and straight cards wherever there is
   something to read.
 - The arrow that closes a small note is now part of the note, beside its text.
-- Surprise spaces show three painted cards, and the page for a wrong address shows the
-  roundabout of the board.
+- Surprise spaces show three painted cards, and the page for a wrong address shows a
+  painted roundabout.
+- The end of a match shows a golden cup with a ribbon in the winner's colour, and a beach
+  that costs too much is shown by the sea instead of in a village.
 - The dice panel shows the last roll in the colour of the player who rolled.
 - Dogs, cars, rockets and every other pawn look sad, dizzy or happy like the hatted
   ones, for example on the podium or when they go bankrupt.

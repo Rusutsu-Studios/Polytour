@@ -153,8 +153,16 @@ cloud, which touched the top; its stage is 800 x 488 for them. `doubles.webp` ha
 sky and edges stretched to fill the stage: they are only a reserve, and its view leaves
 them out.
 
-The end of a match shows `victory.webp` (640x867) beside the standings: the same woman on
-a golden podium, her blazer in the winner's colour through `tint-victory.webp`
-(`VictoryArt.tsx`), with the winner's own pawn on the podium. Its tint layer was cut from
-an enlarged copy and reduced afterwards, because the blazer shows only in small pieces
-between the arms and the trophy.
+A beach out of reach shows `buy-beach.webp`: `buy-1.webp` with its scenery alone repainted
+by the maintainer. The woman and the sign kept their exact place, so `tint-buy.webp` and
+`SIGNS` serve it too.
+
+The end of a match shows `victory.webp` (1024x1387) beside the standings: the cup alone,
+since the winner's own pawn stands on the podium. Its ribbon takes the winner's colour
+through `tint-victory.webp` (`VictoryArt.tsx`), made with `--blue --ribbon`: satin has
+reflections too pale to pass for blue, so the layer takes all that the ribbon encloses.
+
+The zero of the 404 page is `not-found/roundabout.webp`, the middle 948 pixels of a
+1024x1024 picture. The round frame would cut the houses and trees of its corners, so lawn
+is painted over them. The maintainer generated these three from the prompts in the recipe file, with `buy-1.webp` as
+the reference.
