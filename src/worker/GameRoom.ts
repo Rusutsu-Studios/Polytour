@@ -1023,7 +1023,7 @@ export class GameRoom extends DurableObject<Env> {
     const existing = entry
       ? this.socketsWhere((attachment) => attachment.seat === entry.seat)
       : this.memberSockets(member?.id ?? "");
-    if (existing.length >= 2)
+    if (existing.length >= 2 && !this.releaseUnused(existing))
       return Response.json({ error: "too-many-connections" }, { status: 429 });
     const pair = new WebSocketPair();
     // Tags name the socket at connection time for inspection only. A waiting
@@ -1055,6 +1055,28 @@ export class GameRoom extends DurableObject<Env> {
       webSocket: pair[0],
       headers: { "Sec-WebSocket-Protocol": "polytour" },
     });
+  }
+
+  /**
+   * A page reloaded while it connects can leave a connection that never asks for
+   * the room, and it may stay open here for a while. The oldest such connection
+   * gives way, so that they never keep their owner out. False without any.
+   */
+  private releaseUnused(sockets: readonly WebSocket[]): boolean {
+    const [oldest] = sockets
+      .map((socket) => ({
+        socket,
+        attachment: socket.deserializeAttachment() as Attachment,
+      }))
+      .filter(({ attachment }) => !attachment.synced)
+      .sort((a, b) => a.attachment.rateAt - b.attachment.rateAt);
+    if (!oldest) return false;
+    oldest.socket.serializeAttachment({
+      ...oldest.attachment,
+      departing: true,
+    });
+    oldest.socket.close(1013, "Replaced by a newer connection");
+    return true;
   }
 
   /**

@@ -284,6 +284,9 @@ debug socket has been removed; `/api/health` remains.
   verified Cloudflare SQLite free-tier write-limit error; other internal failures
   use `room-service-unavailable` (503). A platform response can still be text or
   HTML, so the client validates all responses before storing seat credentials.
+- One person has at most two sockets in a room; a third is refused with 429. A
+  socket that never sent `sync` does not keep them out: a reload during the
+  connection can leave one behind, and the room closes the oldest (1013) instead.
 - A WebSocket upgrade is not a successful reconnect: only a valid `welcome`
   enables actions and resets the retry budget. Failed attempts stop after five
   retries. Expired/refused sockets stop immediately; recovery requests coalesce

@@ -58,3 +58,4 @@
   Start on the way.
 - The board in the menu and the lobby is always shown whole, whatever zoom you use in a
   match.
+- Reloading the page several times in a row no longer keeps you out of your own match.

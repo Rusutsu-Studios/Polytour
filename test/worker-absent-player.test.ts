@@ -611,3 +611,48 @@ describe("A friend takes the place of a player who is gone", () => {
     });
   });
 });
+
+describe("a player whose page reloaded while it was connecting", () => {
+  it("gets back in past connections that never asked for the room, and only past those", async () => {
+    const { code, credentials, inboxes } = await match(["Bo"]);
+    await drop(inboxes[1]);
+    const cut = await upgrade(credentials[1]);
+    // A later one, which could still be about to ask, is left alone.
+    await vi.waitFor(async () => {
+      const [socket] = await runInDurableObject(
+        roomOf(code),
+        (_instance, durable) =>
+          durable
+            .getWebSockets()
+            .map((entry) => entry.deserializeAttachment())
+            .filter((entry) => entry.seat === 1)
+            .map((entry) => entry.rateAt as number),
+      );
+      expect(Date.now()).toBeGreaterThan(socket);
+    });
+    const later = await upgrade(credentials[1]);
+    const back = await connect(credentials[1]);
+    expect(back.welcome.you.seat).toBe(1);
+    expect((await cut.closed).code).toBe(1013);
+    expect(later.socket.readyState).toBe(WebSocket.OPEN);
+    // Bo is there: nobody starts counting their absence.
+    expect((await lobbyOf(code)).seats[1].online).toBe(true);
+    expect((await read(code)).timers["grace:1"]).toBeUndefined();
+
+    // Two windows in use stay the limit, and neither of them is closed.
+    const second = await connect(credentials[1]);
+    expect((await later.closed).code).toBe(1013);
+    const third = await exports.default.fetch(
+      new Request(`${origin}/ws/room/${code}`, {
+        headers: {
+          Upgrade: "websocket",
+          Origin: origin,
+          "Sec-WebSocket-Protocol": `polytour, seat.${credentials[1].token}`,
+        },
+      }),
+    );
+    expect(third.status).toBe(429);
+    for (const { inbox } of [back, second])
+      expect(inbox.socket.readyState).toBe(WebSocket.OPEN);
+  });
+});
