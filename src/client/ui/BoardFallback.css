@@ -78,6 +78,15 @@
   margin-left: -8px;
   border-radius: 50%;
 }
+/* A crowd squeezes up, so that all eight of them fit on the narrowest space. */
+.flat-board-pawns:has(> :nth-child(5)) .player-avatar {
+  width: 22px;
+  height: 22px;
+  margin-left: -14px;
+}
+.flat-board-pawns .player-avatar:first-child {
+  margin-left: 0;
+}
 .flat-board button[data-pick="true"] {
   outline: 4px solid var(--violet);
   outline-offset: -4px;
