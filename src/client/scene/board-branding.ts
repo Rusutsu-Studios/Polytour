@@ -1,146 +1,85 @@
-import type { Vec2 } from "./board-layout.js";
+import * as THREE from "three";
+import { canvasTexture, INK, PAPER } from "./board-textures.js";
 
-// The two names printed flat on the lawn: the game's logo and, smaller, the
-// studio's credit. They lie on the grass strips in front of the town's two near
-// streets, which stay clear so that nothing hides what is built there. Both are
-// proper nouns, so neither changes with the language.
+// The two names on the board's outer side, as on the side of a boxed game: the
+// logo on two opposite faces and the studio's credit on the other two, so each
+// quarter turn shows one of each. Both are proper nouns, so neither changes with
+// the language.
 
-export type BrandPrint = {
-  /** Middle of the print: x/z in the town's units, like everything around it. */
-  readonly position: Vec2;
-  /** Longest it may be along its text, in the same units. */
-  readonly length: number;
-  readonly height: number;
-  /** Canvas turn that makes the text read upright on that side of the board. */
-  readonly rotation: number;
-};
-
-/** On the strip facing side 0, at the front left of the screen. */
-export const LOGO_PRINT: BrandPrint = {
-  position: [0.02, 2.54],
-  length: 2.36,
-  height: 0.5,
-  rotation: 0,
-};
-/** On the strip facing side 3, at the front right of the screen. */
-export const STUDIO_PRINT: BrandPrint = {
-  position: [2.54, -0.02],
-  length: 2.36,
-  height: 0.32,
-  rotation: -Math.PI / 2,
-};
-/** The sides whose grass strip carries a print, so no footpath crosses it. */
-export const BRANDED_SIDES: readonly number[] = [0, 3];
-
+/** Colour of the side they are printed on. */
+export const SIDE_COLOR = "#a597ad";
+const PIXELS = 256;
+/** Length of the printed part, in board units. */
+const PRINT_LENGTH = 2.2;
 // The logo of the menus and of favicon.svg.
-const BRAND_INK = "#173b45";
-const BRAND_CORAL = "#c74024";
-const BRAND_GOLD = "#ffcb55";
-const BRAND_PAPER = "#fffaf0";
-const BRAND_FONT = "'Trebuchet MS', sans-serif";
+const CORAL = "#e2563a";
+const GOLD = "#ffcb55";
+const FONT = "'Trebuchet MS', sans-serif";
 
-/** Letters are drawn in real pixels: a font size below one pixel is unreliable. */
-function onLawn(
-  context: CanvasRenderingContext2D,
-  unit: number,
-  print: BrandPrint,
-  draw: (length: number) => void,
-) {
-  context.save();
-  context.translate(print.position[0], print.position[1]);
-  context.rotate(print.rotation);
-  context.scale(1 / unit, 1 / unit);
-  context.textAlign = "left";
-  context.textBaseline = "alphabetic";
-  context.lineJoin = "round";
-  draw(print.length * unit);
-  context.restore();
-}
+type Draw = (context: CanvasRenderingContext2D, height: number) => void;
 
-function paintLogo(
-  context: CanvasRenderingContext2D,
-  unit: number,
-  length: number,
-) {
-  const setFont = (size: number) => {
-    context.font = `900 ${size}px ${BRAND_FONT}`;
-    context.letterSpacing = `${size * -0.04}px`;
-  };
-  // The mark and its gap, in letter heights, as beside the menu's logo.
-  const MARK = 0.8;
-  const GAP = 0.26;
-  const widthAt = (size: number) => {
-    setFont(size);
-    return size * (MARK + GAP) + context.measureText("polytour.").width;
-  };
-  const wanted = 0.42 * unit;
-  const size = Math.min(wanted, (wanted * length) / widthAt(wanted));
-  const left = -widthAt(size) / 2;
-  const baseline = size * 0.26;
-
+const logo: Draw = (context, height) => {
+  const size = height * 0.86;
+  const mark = size * 0.72;
+  const gap = size * 0.24;
+  context.font = `900 ${size}px ${FONT}`;
+  context.letterSpacing = `${size * -0.02}px`;
+  const text = context.measureText("polytour.").width;
+  const left = -(mark + gap + text) / 2;
+  const baseline = size * 0.23;
   // Four squares of 17 with a gap of 4, turned as in favicon.svg.
   context.save();
-  context.translate(left + (size * MARK) / 2, 0);
+  context.translate(left + mark / 2, 0);
   context.rotate((-12 * Math.PI) / 180);
-  context.scale((size * MARK) / 38, (size * MARK) / 38);
-  const squares: readonly (readonly [number, number, string])[] = [
-    [-19, -19, BRAND_CORAL],
-    [2, -19, BRAND_INK],
-    [-19, 2, BRAND_INK],
-    [2, 2, BRAND_GOLD],
-  ];
-  context.strokeStyle = BRAND_PAPER;
-  context.lineWidth = 6;
-  for (const outline of [true, false])
-    for (const [x, y, color] of squares) {
-      context.beginPath();
-      context.roundRect(x, y, 17, 17, 4);
-      context.fillStyle = color;
-      if (outline) context.stroke();
-      else context.fill();
-    }
+  context.scale(mark / 38, mark / 38);
+  for (const [x, y, color] of [
+    [-19, -19, CORAL],
+    [2, -19, INK],
+    [-19, 2, INK],
+    [2, 2, GOLD],
+  ] as const) {
+    context.fillStyle = color;
+    context.beginPath();
+    context.roundRect(x, y, 17, 17, 4);
+    context.fill();
+  }
   context.restore();
+  context.fillStyle = PAPER;
+  context.fillText("polytour", left + mark + gap, baseline);
+  context.fillStyle = CORAL;
+  context.fillText(
+    ".",
+    left + mark + gap + context.measureText("polytour").width,
+    baseline,
+  );
+};
 
-  const text = left + size * (MARK + GAP);
-  context.strokeStyle = BRAND_PAPER;
-  context.lineWidth = size * 0.14;
-  context.strokeText("polytour.", text, baseline);
-  context.fillStyle = BRAND_INK;
-  context.fillText("polytour", text, baseline);
-  context.fillStyle = BRAND_CORAL;
-  context.fillText(".", text + context.measureText("polytour").width, baseline);
-}
-
-function paintStudio(
-  context: CanvasRenderingContext2D,
-  unit: number,
-  length: number,
-) {
+const studio: Draw = (context, height) => {
+  const size = height * 0.62;
+  context.font = `800 ${size}px ${FONT}`;
+  context.fillStyle = `${PAPER}d9`;
   const name = "Rusutsu Studios";
-  const setFont = (size: number) => {
-    context.font = `800 ${size}px ${BRAND_FONT}`;
-  };
-  const wanted = 0.24 * unit;
-  setFont(wanted);
-  const size = Math.min(
-    wanted,
-    (wanted * length) / context.measureText(name).width,
+  context.fillText(
+    name,
+    -context.measureText(name).width / 2,
+    size * 0.26,
   );
-  setFont(size);
-  context.textAlign = "center";
-  context.fillStyle = `${BRAND_INK}bf`;
-  context.fillText(name, 0, size * 0.26);
-}
+};
 
-/** Prints both names on the lawn; `unit` is the pixels per unit of the town. */
-export function paintBoardBranding(
-  context: CanvasRenderingContext2D,
-  unit: number,
-) {
-  onLawn(context, unit, LOGO_PRINT, (length) =>
-    paintLogo(context, unit, length),
-  );
-  onLawn(context, unit, STUDIO_PRINT, (length) =>
-    paintStudio(context, unit, length),
-  );
+/** One face of the board's side with a name in the middle of it. */
+export function sideTexture(name: "logo" | "studio", length: number, height: number) {
+  const pixels = Math.round(height * PIXELS);
+  const texture = canvasTexture(PRINT_LENGTH * PIXELS, pixels, (context) => {
+    context.fillStyle = SIDE_COLOR;
+    context.fillRect(0, 0, PRINT_LENGTH * PIXELS, pixels);
+    context.translate((PRINT_LENGTH * PIXELS) / 2, pixels / 2);
+    context.textAlign = "left";
+    context.textBaseline = "alphabetic";
+    (name === "logo" ? logo : studio)(context, pixels);
+  });
+  // The print keeps its size in the middle; its plain edges fill the rest.
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.repeat.x = length / PRINT_LENGTH;
+  texture.offset.x = (1 - texture.repeat.x) / 2;
+  return texture;
 }

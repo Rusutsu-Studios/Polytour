@@ -48,10 +48,6 @@ import {
   tileName,
   tilePrice,
 } from "../ui/board-display.js";
-import {
-  type MatchClockState,
-  useRemainingSeconds,
-} from "../ui/match-clock.js";
 import "./BoardScene.css";
 import { useAmbientMotion } from "./ambient.js";
 import {
@@ -92,13 +88,13 @@ import {
   touchesSideCorner,
   visibleFaces,
 } from "./board-layout.js";
+import { SIDE_COLOR, sideTexture } from "./board-branding.js";
 import {
   boardAmount,
   cornerTexture,
   FESTIVAL_COLORS,
   gainTexture,
   heldCardTexture,
-  lawnTexture,
   lotTexture,
   scoreTexture,
   shieldTexture,
@@ -114,14 +110,15 @@ import ChampionshipMarker, {
   championshipPole,
   championshipSpot,
 } from "./ChampionshipMarker.js";
-import ClockSign from "./ClockSign.js";
-import ClockTower from "./ClockTower.js";
-import { Downtown, type DowntownHandle } from "./Downtown.js";
+import { diceTotalSpot } from "./dice-total.js";
 import { hotelCity } from "./hotels/cities.js";
 import { HotelBatch, type HotelBatchHandle } from "./hotels/HotelBatch.js";
 import { toyLine } from "./ink.js";
 import { Landmarks } from "./Landmarks.js";
+import { LawnTrees } from "./LawnTrees.js";
 import { LineMaterial } from "./Line.js";
+import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./lawn-layout.js";
+import { lawnTexture } from "./lawn-print.js";
 import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
 import { LOT_MODELS, lotModels, parasolGeometry } from "./models.js";
 import { outlineGeometry } from "./outline.js";
@@ -129,14 +126,6 @@ import { Pawn, pawnPosition } from "./Pawn.js";
 import PickPin from "./PickPin.js";
 import { isSolid } from "./pawn-look.js";
 import { AMBIENT, SHADES, SUN } from "./toon.js";
-import {
-  signHalf,
-  signLetter,
-  TEN_HOURS,
-  type TowerLabels,
-  towerLabels,
-} from "./tower-labels.js";
-import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./town-layout.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -168,8 +157,8 @@ type BoardProps = {
   rotation?: THREE.Quaternion;
   /** The part of the rotation around the board's own axis. */
   yaw?: number;
-  /** Where the match timer and the dice total stand over the clock tower. */
-  towerLabels?: TowerLabels;
+  /** Where the dice total floats, over the resting dice. */
+  totalSpot?: THREE.Vector3;
   onBoardHitTest?: (test: BoardHitTest) => void;
   onWebGlAvailableChange?: (available: boolean) => void;
   pan?: BoardPan;
@@ -184,8 +173,6 @@ type BoardProps = {
   pawns?: PawnChoice;
   /** The player this screen belongs to: their pawn carries a "You" sign. */
   ownSeat?: Seat | null;
-  /** The match clock shown on the tower; absent in previews. */
-  clock?: MatchClockState;
 };
 
 export type PawnChoice = Readonly<Partial<Record<Seat, PawnId>>>;
@@ -210,7 +197,7 @@ function choiceTargets(props: BoardProps): readonly number[] | null {
 // OWN-WORLD: ivory lots with colored plots, big printed prices, a mown lawn, toy buildings.
 // STORY: roll, travel left from Start, buy, build, collect; the server owns every rule.
 // FIRST VIEWPORT: a diamond board between four corner players, the choice below it.
-// FORM: large corners (a printed Start, three landmarks), seven deep lots per side, a town.
+// FORM: large corners (a printed Start, three landmarks), seven deep lots per side, a lawn.
 
 const DIE_SIZE = 0.6;
 const DIE_SCALE = DIE_WIDTH / DIE_SIZE;
@@ -220,7 +207,7 @@ const DIE_REST = DICE_REST.map(([x, z]): [number, number, number] => [
   DIE_REST_Y,
   z,
 ]);
-// The roll button lies on the plaza in front of the resting dice. Both keep
+// The roll button lies on the lawn in front of the resting dice. Both keep
 // their place on screen while the board turns under them.
 const ROLL_SPOT: readonly [number, number, number] = [1.05, LAWN_TOP, 1.05];
 const DICE_DEFAULT_COLOR = "#d9473a";
@@ -247,19 +234,23 @@ const BANK_POSITION: readonly [number, number, number] = [
 const crowdedMatch = (state: PublicState | null | undefined) =>
   isCrowded(state?.players.length ?? 0);
 
-function BoardBase({
-  onRendered,
-  boardRule,
-}: {
-  onRendered: () => void;
-  boardRule: BoardRule;
-}) {
-  const lawn = useMemo(() => lawnTexture(boardRule), [boardRule]);
-  useEffect(() => () => lawn.dispose(), [lawn]);
-  // A two-tone edge: a darker base under a lighter rim that frames the lots.
-  const lower = BOARD_HALF * 2 + 0.16;
-  const upper = BOARD_HALF * 2 + 0.08;
-  const seam = 0.1;
+// The board's edge has two tones: a darker base, which carries the two names,
+// under a lighter rim that frames the lots.
+const LOWER_SIDE = BOARD_HALF * 2 + 0.16;
+const UPPER_SIDE = BOARD_HALF * 2 + 0.08;
+const SEAM = 0.17;
+
+function BoardBase({ onRendered }: { onRendered: () => void }) {
+  const lawn = useDisposable(lawnTexture);
+  const logo = useDisposable(() =>
+    sideTexture("logo", LOWER_SIDE, SEAM - BOARD_BOTTOM),
+  );
+  const studio = useDisposable(() =>
+    sideTexture("studio", LOWER_SIDE, SEAM - BOARD_BOTTOM),
+  );
+  // The faces of a box, in the order of its materials: right and left of the
+  // studio's axis, top and bottom, then the two faces of the logo.
+  const faces = [studio, studio, null, null, logo, logo];
   return (
     <group>
       <mesh position={[0, BOARD_BOTTOM - 0.002, 0]} receiveShadow>
@@ -267,20 +258,29 @@ function BoardBase({
         <shadowMaterial opacity={0.13} />
       </mesh>
       <mesh
-        position={[0, (BOARD_BOTTOM + seam) / 2, 0]}
+        position={[0, (BOARD_BOTTOM + SEAM) / 2, 0]}
         receiveShadow
         castShadow
       >
-        <boxGeometry args={[lower, seam - BOARD_BOTTOM, lower]} />
-        <meshStandardMaterial color="#a597ad" roughness={1} />
+        <boxGeometry args={[LOWER_SIDE, SEAM - BOARD_BOTTOM, LOWER_SIDE]} />
+        {faces.map((map, face) => (
+          <meshStandardMaterial
+            // biome-ignore lint/suspicious/noArrayIndexKey: a box has six fixed faces.
+            key={face}
+            attach={`material-${face}`}
+            map={map}
+            color={map ? "#ffffff" : SIDE_COLOR}
+            roughness={1}
+          />
+        ))}
       </mesh>
       <mesh
-        position={[0, (seam + BOARD_TOP) / 2, 0]}
+        position={[0, (SEAM + BOARD_TOP) / 2, 0]}
         receiveShadow
         castShadow
         onAfterRender={onRendered}
       >
-        <boxGeometry args={[upper, BOARD_TOP - seam, upper]} />
+        <boxGeometry args={[UPPER_SIDE, BOARD_TOP - SEAM, UPPER_SIDE]} />
         <meshStandardMaterial color="#e9e3ed" roughness={1} />
       </mesh>
       <mesh
@@ -1248,7 +1248,6 @@ function SceneContent(props: BoardProps) {
   const timelines = useRef(new Map<gsap.core.Timeline, () => void>());
   const towns = useRef<TownsHandle | null>(null);
   const reserves = useRef<CashReservesHandle | null>(null);
-  const downtown = useRef<DowntownHandle | null>(null);
   const growth = useMemo(() => ({ tile: 0, progress: 0 }), []);
   const pulse = useRef<THREE.Mesh>(null);
   const destination = useRef<THREE.Mesh>(null);
@@ -1421,7 +1420,6 @@ function SceneContent(props: BoardProps) {
       passDice(next);
       towns.current?.draw(next, null);
       reserves.current?.draw(next, null);
-      downtown.current?.draw(next, null);
       invalidate();
     }
     function cancel() {
@@ -1783,7 +1781,7 @@ function SceneContent(props: BoardProps) {
           );
           // The roller shakes the dice on their side of the board, throws
           // them high across the lawn, lets them settle, then shows the total
-          // over the clock tower between them.
+          // over them.
           // The dice live in a group that faces the player, not the board.
           const [boardX, boardZ] = seatFrame(event.seat).inward;
           const [inwardX, , inwardZ] = facingPlayer(
@@ -2057,12 +2055,8 @@ function SceneContent(props: BoardProps) {
                 getBoard(context.next.config)[event.tile].kind === "city" &&
                 ((after?.level ?? 0) > (before?.level ?? 0) ||
                   (before?.owner == null && after?.owner != null));
-          // The town plot answers every change of owner or level.
-          const rebuilds =
-            before?.owner !== after?.owner || before?.level !== after?.level;
           const drawGrowth = () => {
             if (builds) towns.current?.draw(context.next, growth);
-            if (rebuilds) downtown.current?.draw(context.next, growth);
           };
           growth.tile = event.tile;
           growth.progress = 0;
@@ -2074,7 +2068,7 @@ function SceneContent(props: BoardProps) {
               { x: 0.1, y: 0.1, z: 0.1 },
               { x: 1.3, y: 1.3, z: 1.3, duration: 0.55, ease: "power2.out" },
             );
-            if (builds || rebuilds)
+            if (builds)
               timeline.to(
                 growth,
                 {
@@ -2309,7 +2303,6 @@ function SceneContent(props: BoardProps) {
       />
       <group name="board-user-view" quaternion={rotation}>
         <BoardBase
-          boardRule={rule}
           onRendered={() => {
             if (rendered.current) return;
             rendered.current = true;
@@ -2358,13 +2351,7 @@ function SceneContent(props: BoardProps) {
         />
         {!potato && (
           <>
-            <Downtown
-              state={state}
-              config={boardConfig}
-              preview={preview}
-              animated={ambient}
-              handle={downtown}
-            />
+            <LawnTrees />
             <ResortProps boardRule={rule} />
           </>
         )}
@@ -2383,7 +2370,6 @@ function SceneContent(props: BoardProps) {
           lowGraphics={lowGraphics}
           potato={potato}
         />
-        <ClockTower clock={props.clock ?? null} />
         {seated.map((seat) => (
           <Pawn
             key={seat}
@@ -2423,7 +2409,7 @@ function SceneContent(props: BoardProps) {
           name="dice-total"
           ref={score}
           visible={false}
-          position={props.towerLabels?.total}
+          position={props.totalSpot}
           scale={[TOTAL_SIZE, TOTAL_SIZE, 1]}
           renderOrder={5}
         >
@@ -2619,20 +2605,14 @@ export default function BoardScene(props: BoardProps) {
     onOrientation: setOrientation,
     canStartGesture,
   });
-  const letter = signLetter(size.width, framing.unitsPerPixel);
-  // In such a large step, the seconds that pass never render the scene again.
-  const half = signHalf(useRemainingSeconds(props.clock ?? null, TEN_HOURS));
-  const labels = useMemo(
-    () => towerLabels(orientation, letter, half),
-    [orientation, letter, half],
-  );
+  const totalSpot = useMemo(() => diceTotalSpot(orientation), [orientation]);
   const resolvedProps = {
     ...props,
     zoom,
     pan,
     rotation,
     yaw: orientation.yaw,
-    towerLabels: labels,
+    totalSpot,
     onBoardHitTest: setHitTest,
     targets: choiceTargets(props),
   };
@@ -2691,18 +2671,6 @@ export default function BoardScene(props: BoardProps) {
       >
         <SceneContent {...resolvedProps} />
       </Canvas>
-      {!props.preview && props.clock && (
-        <ClockSign
-          clock={props.clock}
-          {...size}
-          zoom={zoom}
-          pan={pan}
-          rotation={rotation}
-          spot={labels.sign}
-          letter={letter}
-          ui={interfaceZoom()}
-        />
-      )}
       {!props.preview && <SaleLabels {...resolvedProps} {...size} />}
     </section>
   );

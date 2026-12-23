@@ -28,43 +28,25 @@ export function clockText(seconds: number): string {
     : `${minutes}:${rest}`;
 }
 
-/**
- * Clockwise turns of a dial's hands, from twelve. They tell the time left the
- * way a dial tells the hour: 1:45 left reads as a quarter to two.
- */
-export function clockHands(seconds: number | null) {
-  const turn = (period: number) =>
-    (((seconds ?? 0) % period) / period) * Math.PI * 2;
-  return { hour: turn(12 * 3600), minute: turn(3600) };
-}
-
-/**
- * Seconds left on a running clock, rounded down to `step`. A component that
- * asks for minutes only renders again when the minute changes.
- */
-export function useRemainingSeconds(
-  clock: MatchClockState | null,
-  step = 1,
-): number | null {
-  const deadline = clock?.deadline ?? null;
-  const finished = clock?.finished ?? false;
-  const pausedAt = clock?.pausedAt ?? null;
-  const [seconds, setSeconds] = useState<number | null>(() =>
-    read({ deadline, finished, pausedAt }, step),
+/** Seconds left on a running clock, counted down every second. */
+export function useRemainingSeconds({
+  deadline,
+  finished,
+  pausedAt,
+}: MatchClockState): number | null {
+  const [seconds, setSeconds] = useState(() =>
+    remainingSeconds({ deadline, finished, pausedAt }, Date.now()),
   );
   // Before the paint, so a pause or an extension never shows the old time.
   useLayoutEffect(() => {
     const update = () =>
-      setSeconds(read({ deadline, finished, pausedAt }, step));
+      setSeconds(
+        remainingSeconds({ deadline, finished, pausedAt }, Date.now()),
+      );
     update();
     if (deadline === null || finished || pausedAt !== null) return;
     const timer = setInterval(update, 1000);
     return () => clearInterval(timer);
-  }, [deadline, finished, pausedAt, step]);
+  }, [deadline, finished, pausedAt]);
   return seconds;
-}
-
-function read(clock: MatchClockState, step: number) {
-  const seconds = remainingSeconds(clock, Date.now());
-  return seconds === null ? null : Math.floor(seconds / step) * step;
 }
