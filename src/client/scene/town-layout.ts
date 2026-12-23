@@ -182,34 +182,6 @@ export const DICE_REST: readonly Vec2[] = [
 ];
 export const DIE_WIDTH = 0.75;
 
-/**
- * The clock tower carries the match timer. It stands at the very center of the
- * plaza, between the resting dice, and is the one town object taller than a
- * die. On screen the dice leave 0.262 free on each side of the center, so its
- * shaft is narrower than that up to the head, which starts above their tops.
- * Heights are measured from the lawn.
- */
-export const CLOCK_TOWER = {
-  shaft: { radius: 0.22, height: 1 },
-  head: { radius: 0.3, top: 1.55 },
-  roof: { radius: 0.36 },
-  height: 1.98,
-  /**
-   * Lower edge of the sign with the digits, just over the dice in the default
-   * view. `towerLabels` lifts it at the angles where a die would reach it.
-   */
-  sign: 1.07,
-} as const;
-
-/**
- * Room for the sign of ClockSign.css, in letters: its height with the border,
- * half the width of a time such as 2:00:00, and what one more digit adds to that
- * half. A match can last a day, so its sign can start at 24:00:00.
- */
-export const SIGN_ROOM = { height: 1.6, half: 2.35, digit: 0.31 } as const;
-/** Side of the scoreboard with the dice total, in board units. */
-export const TOTAL_SIZE = 0.7;
-
 /** A tree, sized to stay under the visibility cap where it grows. */
 export type TownTree = { readonly position: Vec2; readonly height: number };
 export const TREE_RADIUS = 0.11;
@@ -223,6 +195,16 @@ function tree(position: Vec2): TownTree {
   };
 }
 
+/** From the town's edge to the trees of the park strips, whose crowns stay low. */
+const STRIP_INSET = 0.4;
+/** Their places along each side: loose groups, away from the ends' attractions. */
+const STRIP_TREES: readonly (readonly number[])[] = [
+  [-0.98, 0.28],
+  [-0.92, -0.48, 0.48, 0.92],
+  [-0.92, -0.48, 0.48, 0.92],
+  [-0.9, -0.62, 0.52],
+];
+
 export const TOWN_TREES: readonly TownTree[] = [
   // Avenue rows: one pair before the plots, one pair beyond them.
   ...[0, 1, 2, 3].flatMap((corner) =>
@@ -230,12 +212,10 @@ export const TOWN_TREES: readonly TownTree[] = [
       [-1, 1].map((left) => tree(avenuePoint(corner, distance, left * 0.32))),
     ),
   ),
-  // Park strips behind the two far streets. On the near sides the same strip
-  // lies in front of the plots, so it stays clear and shows what is built.
-  ...[1, 2].flatMap((side) =>
-    [-0.92, -0.48, 0.48, 0.92].map((along) =>
-      tree(lawnPoint(side, along, 0.4)),
-    ),
+  // Park strips between the streets and the lots. On the near sides they lie in
+  // front of the plots: few trees grow there, too low to reach what is built.
+  ...STRIP_TREES.flatMap((row, side) =>
+    row.map((along) => tree(lawnPoint(side, along, STRIP_INSET))),
   ),
 ].filter(
   (candidate) =>
@@ -249,6 +229,53 @@ export const TOWN_TREES: readonly TownTree[] = [
         feature.radius + TREE_RADIUS + 0.02,
     ),
 );
+
+/** Low flowers over a leafy patch of the park strips. */
+export type FlowerBed = {
+  readonly position: Vec2;
+  /** Half extents of the patch: along its side, then across the strip. */
+  readonly size: Vec2;
+  readonly rotation: number;
+  readonly colors: readonly string[];
+};
+/** Top of the blossoms above the lawn. */
+export const FLOWER_HEIGHT = 0.07;
+
+const WHITE = "#fffaf0";
+const PINK = "#ff9db0";
+const YELLOW = "#ffd75e";
+const LILAC = "#c8adf2";
+
+export const FLOWER_BEDS: readonly FlowerBed[] = (
+  [
+    [0, 0.92, 0.36, 0.27, [PINK, WHITE]],
+    [0, -0.36, 0.34, 0.34, [YELLOW, WHITE]],
+    [1, 0.7, 0.2, 0.2, [YELLOW, WHITE]],
+    [1, -0.7, 0.2, 0.2, [PINK, WHITE]],
+    [2, 0.7, 0.2, 0.2, [LILAC, WHITE]],
+    [2, -0.7, 0.2, 0.2, [YELLOW, WHITE]],
+    [3, -0.12, 0.34, 0.34, [LILAC, WHITE]],
+    [3, 0.98, 0.36, 0.25, [PINK, YELLOW]],
+  ] as const
+).map(([side, along, inset, half, colors]) => ({
+  position: lawnPoint(side, along, inset),
+  size: [half, half * 0.48],
+  rotation: sideFrame(side).rotation,
+  colors,
+}));
+
+/** A bed's blossoms, spread evenly but never in rows, as the seeds of a sunflower. */
+export function blossoms({ position, size, rotation }: FlowerBed): Vec2[] {
+  const count = Math.round(size[0] * 48);
+  const [cos, sin] = [Math.cos(rotation), Math.sin(rotation)];
+  return Array.from({ length: count }, (_, index) => {
+    const reach = Math.sqrt((index + 0.5) / count) * 0.92;
+    const angle = index * 2.4 + position[0] * 3;
+    const x = Math.cos(angle) * reach * size[0];
+    const z = Math.sin(angle) * reach * size[1];
+    return [position[0] + x * cos + z * sin, position[1] - x * sin + z * cos];
+  });
+}
 
 /**
  * The cars' closed circuit, sampled every `spacing` units: in along an

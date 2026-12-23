@@ -35,7 +35,13 @@ export const PAWN_BAND = 0.54;
 export const LOT_GAP = 0.045;
 
 export const BOARD_BOTTOM = -0.14;
+/** Where the thick base ends and the thin rim around the lots begins. */
+export const BOARD_SEAM = 0.15;
 export const BOARD_TOP = 0.24;
+/** Half the side of the base, whose four outer faces carry the names. */
+export const BASE_HALF = BOARD_HALF + 0.08;
+/** Half the side of the rim, set back a little on the base. */
+export const RIM_HALF = BOARD_HALF + 0.04;
 export const LAWN_TOP = 0.258;
 export const LOT_TOP = 0.3;
 export const GROUND_Y = -0.3;
@@ -389,8 +395,7 @@ export const STAR: readonly Vec2[] = Array.from({ length: 10 }, (_, point) => {
 
 /**
  * A point of the board as the player sees it at the default yaw, on the board as
- * it is turned now. The dice rest at such points: beside the clock tower from
- * every side, never behind it.
+ * it is turned now. The dice rest at such points, side by side from every side.
  */
 export function facingPlayer(
   [x, y, z]: readonly [number, number, number],

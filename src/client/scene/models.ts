@@ -5,6 +5,7 @@ import { bake, type Part } from "./bake.js";
 import { STAR, type Vec3 } from "./board-layout.js";
 import { bungalow } from "./hotels/bungalow.js";
 import type { Model } from "./model.js";
+import { blossoms, FLOWER_BEDS, FLOWER_HEIGHT } from "./town-layout.js";
 
 // The board's toys: buildings, pawns, plants and town rides. Every model stands
 // on y = 0 with its front toward local +z, keeps few large parts so a full
@@ -687,6 +688,24 @@ export function crownGeometry() {
     leaves([0.16, 0.42, -0.1], 0.58),
     leaves([-0.38, -0.24, 0.32], 0.5),
   ]);
+}
+
+/** Every blossom of the park strips, in one still model. */
+export function flowersGeometry() {
+  return bake(
+    FLOWER_BEDS.flatMap((bed) =>
+      blossoms(bed).map(([x, z], index): Part => {
+        const radius = 0.026 + (index % 3) * 0.004;
+        return {
+          geometry: new THREE.IcosahedronGeometry(radius, 0),
+          color: bed.colors[index % 3 === 2 ? 1 : 0],
+          position: [x, FLOWER_HEIGHT - radius * 0.8, z],
+          rotation: [0, index, 0],
+          scale: [1, 0.8, 1],
+        };
+      }),
+    ),
+  );
 }
 
 /** Coral and ivory canvas on a thin pole: it says "beach" on every shore. */

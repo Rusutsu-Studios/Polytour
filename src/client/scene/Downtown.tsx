@@ -19,6 +19,7 @@ import {
   carModel,
   carouselGeometry,
   crownGeometry,
+  flowersGeometry,
   gondolaGeometry,
   helicopterGeometry,
   horseGeometry,
@@ -140,6 +141,7 @@ function TownBuildings({
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
   const crownShape = useDisposable(crownGeometry);
+  const flowers = useDisposable(flowersGeometry);
   const facades = useMemo(
     () =>
       new Map(
@@ -261,6 +263,9 @@ function TownBuildings({
       >
         <meshToonMaterial gradientMap={SHADES} vertexColors />
       </instancedMesh>
+      <mesh geometry={flowers} position={[0, LAWN_TOP, 0]}>
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
+      </mesh>
       <group ref={crane} visible={false}>
         <mesh position={[0, 0.42, 0]} castShadow>
           <boxGeometry args={[0.035, 0.84, 0.035]} />

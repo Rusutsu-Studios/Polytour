@@ -1657,7 +1657,6 @@ function MatchView({
               saleSeat={salePending ? salePending.seat : undefined}
               saleSelected={saleSelected}
               saleBlocked={saleBlocked}
-              clock={boardZoomAvailable ? clock : undefined}
             />
           </Suspense>
         </SceneBoundary>
@@ -1677,8 +1676,7 @@ function MatchView({
                 )}
               </span>
             )}
-          {/* The clock tower on the board shows it once the 3D board is up. */}
-          {!boardZoomAvailable && <MatchClock clock={clock} />}
+          <MatchClock clock={clock} />
           {pausedAt !== null && (
             <button
               type="button"

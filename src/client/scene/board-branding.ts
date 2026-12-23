@@ -1,146 +1,123 @@
-import type { Vec2 } from "./board-layout.js";
+import * as THREE from "three";
+import { bake, type Part } from "./bake.js";
+import {
+  BASE_HALF,
+  BOARD_BOTTOM,
+  BOARD_SEAM,
+  sideFrame,
+} from "./board-layout.js";
+import { canvasTexture, mix, PIXELS_PER_UNIT } from "./board-textures.js";
 
-// The two names printed flat on the lawn: the game's logo and, smaller, the
-// studio's credit. They lie on the grass strips in front of the town's two near
-// streets, which stay clear so that nothing hides what is built there. Both are
-// proper nouns, so neither changes with the language.
+// The two names printed on the board's thick outer side, like on the side of a
+// boxed game: the game's logo and, smaller, the studio's credit. They alternate
+// around the board, so every quarter turn shows the player one of each, left and
+// right of the front corner. Both are proper nouns, so neither changes with the
+// language.
 
-export type BrandPrint = {
-  /** Middle of the print: x/z in the town's units, like everything around it. */
-  readonly position: Vec2;
-  /** Longest it may be along its text, in the same units. */
-  readonly length: number;
-  readonly height: number;
-  /** Canvas turn that makes the text read upright on that side of the board. */
-  readonly rotation: number;
-};
+/** The colour of the side they are printed on. */
+export const SIDE_COLOR = "#a597ad";
 
-/** On the strip facing side 0, at the front left of the screen. */
-export const LOGO_PRINT: BrandPrint = {
-  position: [0.02, 2.54],
-  length: 2.36,
-  height: 0.5,
-  rotation: 0,
-};
-/** On the strip facing side 3, at the front right of the screen. */
-export const STUDIO_PRINT: BrandPrint = {
-  position: [2.54, -0.02],
-  length: 2.36,
-  height: 0.32,
-  rotation: -Math.PI / 2,
-};
-/** The sides whose grass strip carries a print, so no footpath crosses it. */
-export const BRANDED_SIDES: readonly number[] = [0, 3];
+const NAMES = [paintLogo, paintStudio] as const;
+/** The part of a side that carries its name, in board units. */
+export const NAME_LENGTH = 2.2;
+const NAME_HEIGHT = BOARD_SEAM - BOARD_BOTTOM;
+/** Just in front of the side, so the two surfaces never flicker. */
+const LIFT = 0.003;
 
-// The logo of the menus and of favicon.svg.
-const BRAND_INK = "#173b45";
-const BRAND_CORAL = "#c74024";
-const BRAND_GOLD = "#ffcb55";
-const BRAND_PAPER = "#fffaf0";
+// The logo of the menus and of favicon.svg, in the ink of a dark surface.
 const BRAND_FONT = "'Trebuchet MS', sans-serif";
+const BRAND_PAPER = "#fffaf0";
+const BRAND_CORAL = "#ff8d6c";
+const BRAND_GOLD = "#ffcb55";
+/** Letter heights, in board units. */
+const LOGO_SIZE = 0.27;
+const STUDIO_SIZE = 0.2;
 
-/** Letters are drawn in real pixels: a font size below one pixel is unreliable. */
-function onLawn(
-  context: CanvasRenderingContext2D,
-  unit: number,
-  print: BrandPrint,
-  draw: (length: number) => void,
-) {
-  context.save();
-  context.translate(print.position[0], print.position[1]);
-  context.rotate(print.rotation);
-  context.scale(1 / unit, 1 / unit);
-  context.textAlign = "left";
-  context.textBaseline = "alphabetic";
-  context.lineJoin = "round";
-  draw(print.length * unit);
-  context.restore();
-}
+type Context = CanvasRenderingContext2D;
 
-function paintLogo(
-  context: CanvasRenderingContext2D,
-  unit: number,
-  length: number,
-) {
-  const setFont = (size: number) => {
-    context.font = `900 ${size}px ${BRAND_FONT}`;
-    context.letterSpacing = `${size * -0.04}px`;
-  };
+/** Each painter centres its name on the origin. */
+function paintLogo(context: Context) {
+  const size = LOGO_SIZE * PIXELS_PER_UNIT;
   // The mark and its gap, in letter heights, as beside the menu's logo.
-  const MARK = 0.8;
-  const GAP = 0.26;
-  const widthAt = (size: number) => {
-    setFont(size);
-    return size * (MARK + GAP) + context.measureText("polytour.").width;
-  };
-  const wanted = 0.42 * unit;
-  const size = Math.min(wanted, (wanted * length) / widthAt(wanted));
-  const left = -widthAt(size) / 2;
-  const baseline = size * 0.26;
+  const mark = size * 0.72;
+  const gap = size * 0.24;
+  context.font = `900 ${size}px ${BRAND_FONT}`;
+  const letters = context.measureText("polytour").width;
+  const dot = size * 0.26;
+  const left = -(mark + gap + letters + dot) / 2;
 
   // Four squares of 17 with a gap of 4, turned as in favicon.svg.
   context.save();
-  context.translate(left + (size * MARK) / 2, 0);
+  context.translate(left + mark / 2, 0);
   context.rotate((-12 * Math.PI) / 180);
-  context.scale((size * MARK) / 38, (size * MARK) / 38);
+  context.scale(mark / 38, mark / 38);
   const squares: readonly (readonly [number, number, string])[] = [
     [-19, -19, BRAND_CORAL],
-    [2, -19, BRAND_INK],
-    [-19, 2, BRAND_INK],
+    [2, -19, BRAND_PAPER],
+    [-19, 2, BRAND_PAPER],
     [2, 2, BRAND_GOLD],
   ];
-  context.strokeStyle = BRAND_PAPER;
-  context.lineWidth = 6;
-  for (const outline of [true, false])
-    for (const [x, y, color] of squares) {
-      context.beginPath();
-      context.roundRect(x, y, 17, 17, 4);
-      context.fillStyle = color;
-      if (outline) context.stroke();
-      else context.fill();
-    }
+  for (const [x, y, color] of squares) {
+    context.fillStyle = color;
+    context.beginPath();
+    context.roundRect(x, y, 17, 17, 4);
+    context.fill();
+  }
   context.restore();
 
-  const text = left + size * (MARK + GAP);
-  context.strokeStyle = BRAND_PAPER;
-  context.lineWidth = size * 0.14;
-  context.strokeText("polytour.", text, baseline);
-  context.fillStyle = BRAND_INK;
-  context.fillText("polytour", text, baseline);
+  const text = left + mark + gap;
+  context.fillStyle = BRAND_PAPER;
+  context.fillText("polytour", text, size * 0.24);
   context.fillStyle = BRAND_CORAL;
-  context.fillText(".", text + context.measureText("polytour").width, baseline);
+  context.beginPath();
+  context.arc(text + letters + dot / 2, size * 0.17, size * 0.1, 0, Math.PI * 2);
+  context.fill();
 }
 
-function paintStudio(
-  context: CanvasRenderingContext2D,
-  unit: number,
-  length: number,
-) {
+function paintStudio(context: Context) {
+  const size = STUDIO_SIZE * PIXELS_PER_UNIT;
+  context.font = `700 ${size}px ${BRAND_FONT}`;
+  context.letterSpacing = `${size * 0.04}px`;
   const name = "Rusutsu Studios";
-  const setFont = (size: number) => {
-    context.font = `800 ${size}px ${BRAND_FONT}`;
-  };
-  const wanted = 0.24 * unit;
-  setFont(wanted);
-  const size = Math.min(
-    wanted,
-    (wanted * length) / context.measureText(name).width,
-  );
-  setFont(size);
-  context.textAlign = "center";
-  context.fillStyle = `${BRAND_INK}bf`;
-  context.fillText(name, 0, size * 0.26);
+  context.fillStyle = mix(BRAND_PAPER, SIDE_COLOR, 0.08);
+  context.fillText(name, -context.measureText(name).width / 2, size * 0.3);
 }
 
-/** Prints both names on the lawn; `unit` is the pixels per unit of the town. */
-export function paintBoardBranding(
-  context: CanvasRenderingContext2D,
-  unit: number,
-) {
-  onLawn(context, unit, LOGO_PRINT, (length) =>
-    paintLogo(context, unit, length),
-  );
-  onLawn(context, unit, STUDIO_PRINT, (length) =>
-    paintStudio(context, unit, length),
+/** Both names one above the other, on the colour of the side itself. */
+export function sideNamesTexture() {
+  const width = NAME_LENGTH * PIXELS_PER_UNIT;
+  const height = Math.round(NAME_HEIGHT * PIXELS_PER_UNIT);
+  return canvasTexture(width, height * NAMES.length, (context) => {
+    context.fillStyle = SIDE_COLOR;
+    context.fillRect(0, 0, width, height * NAMES.length);
+    context.textAlign = "left";
+    context.textBaseline = "alphabetic";
+    for (const [row, paint] of NAMES.entries()) {
+      context.save();
+      context.translate(width / 2, (row + 0.5) * height);
+      paint(context);
+      context.restore();
+    }
+  });
+}
+
+/** One print in the middle of each side, all in a single draw call. */
+export function sideNamesGeometry() {
+  return bake(
+    [0, 1, 2, 3].map((side): Part => {
+      const geometry = new THREE.PlaneGeometry(NAME_LENGTH, NAME_HEIGHT);
+      const uv = geometry.getAttribute("uv");
+      const row = side % NAMES.length;
+      for (let corner = 0; corner < uv.count; corner++)
+        uv.setY(corner, 1 - (row + 1 - uv.getY(corner)) / NAMES.length);
+      const [x, z] = sideFrame(side).inward;
+      const out = BASE_HALF + LIFT;
+      return {
+        geometry,
+        position: [-x * out, (BOARD_BOTTOM + BOARD_SEAM) / 2, -z * out],
+        rotation: [0, Math.atan2(-x, -z), 0],
+      };
+    }),
+    ["uv"],
   );
 }
