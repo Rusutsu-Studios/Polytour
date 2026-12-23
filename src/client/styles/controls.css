@@ -327,31 +327,37 @@ input::placeholder {
   --drop: 0.075em;
   color: #ffffff;
   text-shadow:
-    var(--ring) 0 var(--nuit),
-    calc(0.92 * var(--ring)) calc(0.38 * var(--ring)) var(--nuit),
-    calc(0.71 * var(--ring)) calc(0.71 * var(--ring)) var(--nuit),
-    calc(0.38 * var(--ring)) calc(0.92 * var(--ring)) var(--nuit),
-    0 var(--ring) var(--nuit),
-    calc(-0.38 * var(--ring)) calc(0.92 * var(--ring)) var(--nuit),
-    calc(-0.71 * var(--ring)) calc(0.71 * var(--ring)) var(--nuit),
-    calc(-0.92 * var(--ring)) calc(0.38 * var(--ring)) var(--nuit),
-    calc(-1 * var(--ring)) 0 var(--nuit),
-    calc(-0.92 * var(--ring)) calc(-0.38 * var(--ring)) var(--nuit),
-    calc(-0.71 * var(--ring)) calc(-0.71 * var(--ring)) var(--nuit),
-    calc(-0.38 * var(--ring)) calc(-0.92 * var(--ring)) var(--nuit),
-    0 calc(-1 * var(--ring)) var(--nuit),
-    calc(0.38 * var(--ring)) calc(-0.92 * var(--ring)) var(--nuit),
-    calc(0.71 * var(--ring)) calc(-0.71 * var(--ring)) var(--nuit),
-    calc(0.92 * var(--ring)) calc(-0.38 * var(--ring)) var(--nuit),
-    var(--ring) var(--drop) var(--nuit),
-    calc(0.92 * var(--ring)) calc(0.38 * var(--ring) + var(--drop)) var(--nuit),
-    calc(0.71 * var(--ring)) calc(0.71 * var(--ring) + var(--drop)) var(--nuit),
-    calc(0.38 * var(--ring)) calc(0.92 * var(--ring) + var(--drop)) var(--nuit),
-    0 calc(1 * var(--ring) + var(--drop)) var(--nuit),
-    calc(-0.38 * var(--ring)) calc(0.92 * var(--ring) + var(--drop)) var(--nuit),
-    calc(-0.71 * var(--ring)) calc(0.71 * var(--ring) + var(--drop)) var(--nuit),
-    calc(-0.92 * var(--ring)) calc(0.38 * var(--ring) + var(--drop)) var(--nuit),
-    calc(-1 * var(--ring)) var(--drop) var(--nuit);
+    var(--ring) 0 1px var(--nuit),
+    calc(0.92 * var(--ring)) calc(0.38 * var(--ring)) 1px var(--nuit),
+    calc(0.71 * var(--ring)) calc(0.71 * var(--ring)) 1px var(--nuit),
+    calc(0.38 * var(--ring)) calc(0.92 * var(--ring)) 1px var(--nuit),
+    0 var(--ring) 1px var(--nuit),
+    calc(-0.38 * var(--ring)) calc(0.92 * var(--ring)) 1px var(--nuit),
+    calc(-0.71 * var(--ring)) calc(0.71 * var(--ring)) 1px var(--nuit),
+    calc(-0.92 * var(--ring)) calc(0.38 * var(--ring)) 1px var(--nuit),
+    calc(-1 * var(--ring)) 0 1px var(--nuit),
+    calc(-0.92 * var(--ring)) calc(-0.38 * var(--ring)) 1px var(--nuit),
+    calc(-0.71 * var(--ring)) calc(-0.71 * var(--ring)) 1px var(--nuit),
+    calc(-0.38 * var(--ring)) calc(-0.92 * var(--ring)) 1px var(--nuit),
+    0 calc(-1 * var(--ring)) 1px var(--nuit),
+    calc(0.38 * var(--ring)) calc(-0.92 * var(--ring)) 1px var(--nuit),
+    calc(0.71 * var(--ring)) calc(-0.71 * var(--ring)) 1px var(--nuit),
+    calc(0.92 * var(--ring)) calc(-0.38 * var(--ring)) 1px var(--nuit),
+    var(--ring) var(--drop) 1px var(--nuit),
+    calc(0.92 * var(--ring)) calc(0.38 * var(--ring) + var(--drop)) 1px
+    var(--nuit),
+    calc(0.71 * var(--ring)) calc(0.71 * var(--ring) + var(--drop)) 1px
+    var(--nuit),
+    calc(0.38 * var(--ring)) calc(0.92 * var(--ring) + var(--drop)) 1px
+    var(--nuit),
+    0 calc(1 * var(--ring) + var(--drop)) 1px var(--nuit),
+    calc(-0.38 * var(--ring)) calc(0.92 * var(--ring) + var(--drop)) 1px
+    var(--nuit),
+    calc(-0.71 * var(--ring)) calc(0.71 * var(--ring) + var(--drop)) 1px
+    var(--nuit),
+    calc(-0.92 * var(--ring)) calc(0.38 * var(--ring) + var(--drop)) 1px
+    var(--nuit),
+    calc(-1 * var(--ring)) var(--drop) 1px var(--nuit);
 }
 
 /* The violet plate at the head of a large sheet, with its title and close. */

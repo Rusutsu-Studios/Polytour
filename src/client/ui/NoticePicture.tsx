@@ -58,6 +58,16 @@ const VIEWS = {
   bankrupt: { full: "57 58 686 403", close: "202 96 312 312" },
   doubles: { full: "60 76 671 394", close: "92 76 394 394" },
 } as const;
+/**
+ * Where a scene lies on the stage: the purchases are a little wider than it.
+ * The view cuts them, never `slice`: browsers scale down a sliced picture
+ * without smoothing it, and its contours come out as steps.
+ */
+const PLACES = {
+  purchase: { x: -11.25, width: 822.5, height: 470 },
+  bankrupt: { x: 0, width: 800, height: 470 },
+  doubles: { x: 0, width: 800, height: 470 },
+} as const;
 
 /** A painted scene, printed like the cards. */
 function Picture({
@@ -101,19 +111,12 @@ function Picture({
             </filter>
           ))}
         </defs>
-        <image
-          href={SCENES[`./notice/${scene}.webp`]}
-          width="800"
-          height="470"
-          preserveAspectRatio="xMidYMid slice"
-        />
+        <image href={SCENES[`./notice/${scene}.webp`]} {...PLACES[view]} />
         {tints.map(({ layer }) => (
           <image
             key={layer}
             href={SCENES[`./notice/${layer}.webp`]}
-            width="800"
-            height="470"
-            preserveAspectRatio="xMidYMid slice"
+            {...PLACES[view]}
             filter={`url(#${id}${layer})`}
           />
         ))}
