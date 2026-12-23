@@ -419,7 +419,7 @@ test.describe("low graphics", () => {
     ).toBe(true);
     await original.dispose();
     // Potato PC reduces motion until the player says otherwise. Asking for full
-    // motion here plays the real roll below without the town it hides.
+    // motion here plays the real roll below.
     await expect(page.locator("main")).toHaveAttribute(
       "data-reduced-motion",
       "true",
