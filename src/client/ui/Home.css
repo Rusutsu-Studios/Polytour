@@ -1,7 +1,7 @@
 /* The board stands in what the console leaves; the rays start behind it. */
 .lobby-shell:has(> .welcome-grid) {
   --console: clamp(420px, 33vw / var(--ui-zoom), 540px);
-  --world-left: calc(var(--gutter) + var(--console) * var(--ui-zoom) - 24px);
+  --world-left: calc(var(--gutter) + var(--console) * var(--ui-zoom) - 14px);
   --rays-x: calc((100vw + var(--world-left)) / 2);
   --rays-y: 50%;
 }
@@ -215,7 +215,7 @@
 }
 @media (max-width: 900px) {
   .lobby-shell:has(> .welcome-grid) {
-    --rays-x: 50%;
+    --world-left: 0px;
   }
   .welcome-grid {
     flex-direction: column;

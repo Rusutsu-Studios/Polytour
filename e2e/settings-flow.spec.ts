@@ -138,11 +138,15 @@ test("header, board, caption and choices each have their room in a browser windo
   ).toHaveAttribute("data-scene-ready", "true");
   for (const locale of ["en", "fr"] as const) {
     await chooseLanguage(page, locale);
-    // What the tabs and the address bar leave of a desktop screen.
+    // What the tabs and the address bar leave of a desktop screen, then the
+    // narrowest windows, where the width limits the board and the choices.
     for (const viewport of [
       { width: 1920, height: 945 },
       { width: 1536, height: 730 },
       { width: 1366, height: 650 },
+      { width: 1280, height: 720 },
+      { width: 1280, height: 900 },
+      { width: 1280, height: 1024 },
     ]) {
       await page.setViewportSize(viewport);
       // The canvas follows the window a moment later.
@@ -165,6 +169,11 @@ test("header, board, caption and choices each have their room in a browser windo
         const canvas = box(".welcome-board-preview canvas");
         // The framing keeps this much of the canvas free round the board.
         const stadium = canvas.top + canvas.height * 0.03;
+        const corner = canvas.left + canvas.width * 0.03;
+        const levels = document.querySelector(
+          ".room-settings--quick .toy-segments",
+        );
+        if (!levels) throw new Error("Bot levels missing");
         const caption = box(".board-center-picker legend");
         const tiles = box(".board-center-picker .center-tiles");
         const panel = box(".welcome-copy");
@@ -177,6 +186,9 @@ test("header, board, caption and choices each have their room in a browser windo
           header: stadium - box(".topbar-right").bottom,
           caption: caption.top - canvas.bottom,
           panel: caption.left - panel.right,
+          corner: corner - panel.right,
+          edge: innerWidth - tiles.right,
+          levels: levels.scrollWidth - levels.clientWidth,
           choices: Math.min(
             tiles.top - canvas.bottom,
             tiles.left - caption.right,
@@ -192,12 +204,15 @@ test("header, board, caption and choices each have their room in a browser windo
       expect(room.header, `${where} header`).toBeGreaterThan(8);
       expect(room.caption, `${where} caption`).toBeGreaterThan(0);
       expect(room.panel, `${where} panel`).toBeGreaterThan(20);
+      expect(room.corner, `${where} corner`).toBeGreaterThan(8);
+      expect(room.edge, `${where} edge`).toBeGreaterThan(20);
+      expect(room.levels, `${where} levels`).toBeLessThanOrEqual(0);
       expect(room.choices, `${where} choices`).toBeGreaterThanOrEqual(0);
       expect(room.footer, `${where} footer`).toBeGreaterThanOrEqual(0);
       expect(room.hats, `${where} hats`).toBeGreaterThan(0);
       expect(room.board, `${where} board`).toBeGreaterThan(0.68);
       await page.screenshot({
-        path: `.local/verification/home-window-${testInfo.project.name}-${locale}-${viewport.width}.png`,
+        path: `.local/verification/home-window-${testInfo.project.name}-${locale}-${viewport.width}x${viewport.height}.png`,
       });
     }
   }
