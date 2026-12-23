@@ -28,7 +28,7 @@ type Device = { seat: Seat; member: null } | { seat: null; member: string };
  */
 function room() {
   const names = ["Alice", "Bo", "Zoé", "Milo"];
-  const state: PublicState = {
+  let state: PublicState = {
     ...toPublic(
       createGame(
         { ...DEFAULT_GAME_CONFIG, decisionSeconds: 60 },
@@ -70,13 +70,36 @@ function room() {
     chanceRule: DEFAULT_GAME_CONFIG.chanceRule,
     seats,
   };
-  const open = new Set<WebSocketRoute>();
+  const open = new Map<WebSocketRoute, Device>();
   const tell = (socket: WebSocketRoute, message: ServerMessage) =>
     socket.send(JSON.stringify(message));
+  const welcome = (socket: WebSocketRoute, you: Device) =>
+    tell(socket, {
+      type: "welcome",
+      protocolVersion: PROTOCOL_VERSION,
+      you,
+      seq: 0,
+      snapshot: state,
+      randomness: null,
+      lobby,
+    });
   return {
+    /** The match moves on, and every screen starts again from there. */
+    match(change: Partial<PublicState>) {
+      state = { ...state, ...change };
+      for (const [socket, device] of open) welcome(socket, device);
+    },
+    bankrupt(...gone: Seat[]) {
+      this.match({
+        players: state.players.map((player) => ({
+          ...player,
+          bankrupt: gone.includes(player.seat),
+        })),
+      });
+    },
     lobby(change: Partial<LobbyState>) {
       lobby = { ...lobby, ...change };
-      for (const socket of open) tell(socket, { type: "lobby", lobby });
+      for (const socket of open.keys()) tell(socket, { type: "lobby", lobby });
     },
     /** Bo's computer, and so Zoé too, is there or not. */
     bo(change: Partial<LobbySeat>) {
@@ -117,16 +140,8 @@ function room() {
           sent.push(message);
           if (message.id) tell(ws, { type: "ack", id: message.id });
           if (message.type !== "sync") return;
-          open.add(ws);
-          tell(ws, {
-            type: "welcome",
-            protocolVersion: PROTOCOL_VERSION,
-            you: device,
-            seq: 0,
-            snapshot: state,
-            randomness: null,
-            lobby,
-          });
+          open.set(ws, device);
+          welcome(ws, device);
         });
       });
       await page.goto(`/?room=${CODE}`);
@@ -283,4 +298,38 @@ test("the leader gives the place of a player who is gone to a friend", async ({
     await lea.context().close();
   }
   expect(errors).toEqual([]);
+});
+
+test("the room only asks who is there while a place can still be lost", async ({
+  page: bo,
+}) => {
+  const table = room();
+  const device = await table.enter(bo, "Bo", { seat: 1, member: null });
+  const banner = bo.locator(".still-here");
+  table.bo({ missed: 1 });
+  await expect(banner).toBeVisible();
+
+  // Zoé still plays on Bo's computer, so there is a place left to keep.
+  table.bankrupt(1);
+  await expect(bo.locator(".player-card.bankrupt")).toHaveCount(1);
+  await expect(banner).toBeVisible();
+  table.bankrupt(1, 2);
+  await expect(banner).toHaveCount(0);
+
+  // Nothing covers the results, and a key still tells the room.
+  table.bankrupt();
+  await expect(banner).toBeVisible();
+  table.match({
+    status: "finished",
+    pending: null,
+    result: {
+      winner: 0,
+      kind: "time-limit",
+      standings: SEATS.slice(0, 4).map((seat) => ({ seat, netWorth: 0 })),
+    },
+  });
+  await expect(bo.locator("#winner-heading")).toContainText("Alice");
+  await expect(banner).toHaveCount(0);
+  await bo.keyboard.press("Shift");
+  await expect.poll(() => device.count("here")).toBe(1);
 });

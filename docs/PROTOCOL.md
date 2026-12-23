@@ -167,7 +167,8 @@ debug socket has been removed; `/api/health` remains.
   seconds from the opening of the first to the end of the last. With short decisions
   that takes more than two. A decision that ran out before the device connected does
   not count. `lobby.seats[n].missed` (on a device's own seat, omitted at zero) counts
-  those decisions, and the client asks its player from the first one. Any message a
+  those decisions, and the client asks its player from the first one, as long as the
+  match is active and somebody on that screen is not bankrupt. Any message a
   person causes is a sign of life, even a refused one; `sync`, `ping`, `debug-info`
   and `consider {tile: null}` are not. `here`, with no other field and no answer, is
   the sign for a click or key that sends nothing else. A sign of life or a
@@ -327,8 +328,11 @@ debug socket has been removed; `/api/health` remains.
   HTML, so the client validates all responses before storing seat credentials.
 - A WebSocket upgrade is not a successful reconnect: only a valid `welcome`
   enables actions and resets the retry budget. Failed attempts stop after five
-  retries. Expired/refused sockets stop immediately; recovery requests coalesce
-  until the snapshot arrives and pending command timers clear on disconnect.
+  retries. Expired/refused sockets stop immediately. After 4003, `Left room` or
+  `Room expired` the client also forgets the capability and offers only the home
+  screen; other 1008 closes keep the place, so it still offers to reconnect. Recovery
+  requests coalesce until the snapshot arrives and pending command timers clear on
+  disconnect.
 
 The prototype client requests a fresh snapshot on reconnect rather than buffering
 offline actions. Chat, emotes, accounts, matchmaking and spectator messages in the

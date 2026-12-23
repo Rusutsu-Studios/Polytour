@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { addBots } from "./lobby.js";
 
 test.use({ reducedMotion: "no-preference" });
 
@@ -435,6 +436,7 @@ test("production measures the connection only while Debug is open, and shows bad
 
   await page.getByLabel("Votre nom de joueur").fill("Alice");
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await addBots(page, 1);
   await page.getByRole("button", { name: "Démarrer la partie" }).click();
   await expect(page.locator(".player-roster")).toBeVisible();
   await expect(page.locator(".match-network, .frame-monitor")).toHaveCount(0);

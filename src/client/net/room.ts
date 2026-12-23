@@ -83,6 +83,8 @@ export function useRoom(credentials: RoomCredentials | null) {
   const [randomness, setRandomness] = useState<RandomnessStatus | null>(null);
   /** Who plays in this browser's place, given away while nobody was here. */
   const [replacedBy, setReplacedBy] = useState<string | null>(null);
+  /** This browser is out of the room for good: only the home screen is left. */
+  const [dismissed, setDismissed] = useState(false);
   /** What the deciding player looks at on another device, until they act. */
   const [considering, setConsidering] = useState<{
     seat: Seat;
@@ -141,6 +143,7 @@ export function useRoom(credentials: RoomCredentials | null) {
       debugController.setConnection(value);
     }
     setReplacedBy(null);
+    setDismissed(false);
     if (!credentials) {
       setLobby(null);
       setYou(null);
@@ -485,6 +488,12 @@ export function useRoom(credentials: RoomCredentials | null) {
           updateConnection("offline");
           // The leave response may arrive after the server closes our socket.
           if (event.reason === "Left room" && leavingRequest.current) return;
+          // Other 1008 refusals are about one connection: the place is kept.
+          if (event.code !== 1008 || event.reason === "Left room") {
+            // A reload must not try this dead capability again.
+            forgetCredentials();
+            setDismissed(true);
+          }
           setError(
             event.reason === "Left room"
               ? translate(
@@ -678,6 +687,7 @@ export function useRoom(credentials: RoomCredentials | null) {
     /** Somebody is behind this screen after all. */
     here: () => hint({ type: "here" }),
     replacedBy,
+    dismissed,
     considering,
     start: (fillBots = true) => lobbyOp({ type: "start", fillBots }),
     settings: (config: RoomConfig) => lobbyOp({ type: "settings", config }),

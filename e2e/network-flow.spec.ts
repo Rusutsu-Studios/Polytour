@@ -286,6 +286,9 @@ test("does not retry a room that rejects its socket session", async ({
   );
   await page.clock.runFor(60_000);
   expect(attempts).toBe(1);
+  // Only this connection was refused: the place is still there to go back to.
+  await page.getByRole("button", { name: "Reconnecter" }).click();
+  await expect.poll(() => attempts).toBe(2);
 });
 
 test("confirms leaving before clearing the lobby, even with a pending socket command", async ({
@@ -459,6 +462,9 @@ test("explains a departure from another tab and does not reconnect it", async ({
   await expect(page.getByRole("alert")).toContainText(
     "Vous avez quitté cette salle depuis un autre onglet",
   );
+  await expect(page.getByRole("alert").getByRole("button")).toHaveText([
+    "Retour à l’accueil",
+  ]);
   await page.clock.runFor(60_000);
   expect(sockets).toHaveLength(1);
 });
