@@ -67,11 +67,8 @@ export function podiumRanks(
   return standings.map((_standing, index) => index + 1);
 }
 
-/** Silver on the left of gold, bronze on its right, anyone else before them. */
-function podiumOrder(count: number) {
-  const places = Array.from({ length: count }, (_, index) => index);
-  return [...places.slice(3), 1, 0, ...places.slice(2, 3)];
-}
+/** Silver on the left of gold, bronze on its right. */
+const podiumOrder = (count: number) => (count > 2 ? [1, 0, 2] : [1, 0]);
 
 export default function MatchResults({
   players,
@@ -122,9 +119,10 @@ export default function MatchResults({
     if (seen) catchFocus(swap.current);
   }, [board]);
   const { standings } = result;
-  // A big table keeps three steps: the sheet beside them ranks everyone.
+  // Three steps at most: the sheet beside them ranks everyone, and the picture
+  // of the champion keeps its place.
   const crowded = standings.length > ECONOMY.standardPlayers;
-  const steps = crowded ? 3 : standings.length;
+  const steps = Math.min(3, standings.length);
   const ranks = podiumRanks(standings);
   const player = (seat: number) => players.find((entry) => entry.seat === seat);
   const winner = player(result.winner);
