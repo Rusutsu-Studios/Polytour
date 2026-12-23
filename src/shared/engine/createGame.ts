@@ -90,7 +90,6 @@ export const DEFAULT_GAME_CONFIG = {
   sellBeyondDebt: true,
   extraRollOnDouble: true,
   tripleDoubleToIsland: true,
-  botCanBuild: true,
   botDifficulty: "medium",
   giftCanBankrupt: true,
 } as const satisfies GameConfig;
@@ -619,11 +618,7 @@ export function legalActions(state: PublicState, seat: Seat): Action[] {
               maxBuildLevel(state, seat, pending.tile, true),
             )
           : pending.maxLevel;
-      const maxLevel =
-        player.control === "bot" && state.config.botCanBuild === false
-          ? 0
-          : purchaseCap;
-      for (let level = 0; level <= maxLevel; level++)
+      for (let level = 0; level <= purchaseCap; level++)
         if (
           purchaseCost(state, pending.tile, level as BuildLevel) <= player.cash
         )
@@ -632,8 +627,6 @@ export function legalActions(state: PublicState, seat: Seat): Action[] {
     }
     case "build": {
       const actions: Action[] = [{ type: "Decline" }];
-      if (player.control === "bot" && state.config.botCanBuild === false)
-        return actions;
       const current = getProperty(state, pending.tile)?.level ?? 0;
       const upgradeCap =
         state.config.hotelPurchaseRule === "staged-hotels"
@@ -2567,12 +2560,6 @@ export function botAction(
     }
     case "buy":
     case "build": {
-      if (state.config.botCanBuild === false)
-        return pending.kind === "buy"
-          ? (actions.find(
-              (action) => action.type === "Buy" && action.level === 0,
-            ) ?? { type: "Decline" })
-          : { type: "Decline" };
       const builds = actions.filter(
         (action) => action.type === "Buy" || action.type === "Build",
       );

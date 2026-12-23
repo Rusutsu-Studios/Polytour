@@ -50,14 +50,14 @@ Chance effects make longer-term outcomes harder to estimate.
   reconnecting preserves the existing match's levels. Temporary bots replacing
   humans use the frozen room default. A human who takes over a bot's seat drops
   its previous bot-specific level.
-- The separate "Bots can build" custom rule still overrides construction at all
-  levels. Cash, prices, dice and cards receive no difficulty bonuses.
+- Bots build like players at every level. Cash, prices, dice and cards receive no
+  difficulty bonuses.
 
 ## Validation and limits
 
 Decision fixtures cover affordable wins, rent reserves, country preservation,
-blocking, shielded swaps, Power Cut transfer, prototype championship cleanup and
-the construction override. Worker tests exercise settings, starting, eviction,
+blocking, shielded swaps, Power Cut transfer and prototype championship
+cleanup. Worker tests exercise settings, starting, eviction,
 reconnection and a real bot alarm for each level. Browser tests exercise the
 French and English controls, keyboard focus, reduced motion, frozen settings and
 1280x720, 1440x900 and 1920x1080 layouts.

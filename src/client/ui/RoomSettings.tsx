@@ -37,7 +37,6 @@ const TOGGLES = [
     "Troisième double : direction l'île",
     "Third double goes to the island",
   ],
-  ["botCanBuild", "Les bots peuvent construire", "Bots can build"],
   [
     "giftCanBankrupt",
     "Les cadeaux peuvent causer une faillite",
@@ -166,19 +165,14 @@ function NumberSetting({
 }
 
 function botDifficultyHelp(
-  config: RoomConfig,
   difficulty: BotDifficulty,
   t: (fr: string, en: string) => string,
 ) {
   const description =
     difficulty === "easy"
       ? t(
-          config.botCanBuild
-            ? "Construit et rachète, mais profite moins bien de certaines occasions."
-            : "Achète des terrains et rachète, mais manque certaines occasions.",
-          config.botCanBuild
-            ? "Builds and buys out cities, but occasionally misses opportunities."
-            : "Buys land and takes buyouts, but occasionally misses opportunities.",
+          "Construit et rachète, mais profite moins bien de certaines occasions.",
+          "Builds and buys out cities, but occasionally misses opportunities.",
         )
       : difficulty === "hard"
         ? t(
@@ -186,12 +180,8 @@ function botDifficultyHelp(
             "Targets monopolies, blocks your wins and keeps cash for rent.",
           )
         : t(
-            config.botCanBuild
-              ? "Construit et rachète en gardant une petite réserve d’argent."
-              : "Achète des terrains nus et rachète les villes abordables.",
-            config.botCanBuild
-              ? "Builds and buys out while keeping a small cash reserve."
-              : "Buys bare land and affordable cities.",
+            "Construit et rachète en gardant une petite réserve d’argent.",
+            "Builds and buys out while keeping a small cash reserve.",
           );
   return [
     t(
@@ -199,15 +189,7 @@ function botDifficultyHelp(
       "The level used for new bots. Click a bot’s level on its card to change it individually.",
     ),
     description,
-    !config.botCanBuild
-      ? t(
-          "Construction désactivée pour tous les niveaux.",
-          "Building is disabled at every level.",
-        )
-      : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  ].join(" ");
 }
 
 function BotDifficultySetting({
@@ -237,7 +219,7 @@ function BotDifficultySetting({
             <label
               className="room-setting-pill toy-segment"
               data-help-title={botDifficultyName(option)}
-              data-help-message={botDifficultyHelp(config, option, t)}
+              data-help-message={botDifficultyHelp(option, t)}
               data-help-pin="false"
               tabIndex={disabled ? 0 : undefined}
             >

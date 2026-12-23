@@ -2308,24 +2308,8 @@ describe("configurable captured room options", () => {
       noDouble.activeSeat,
     );
   });
-  it("restricts bot construction in the actual legal-action set while preserving human options", () => {
-    let state = newGame(4, { ...CONFIG, botCanBuild: false });
-    const seat = state.activeSeat;
-    state = setPlayer(state, seat, { control: "bot" });
-    const bot = land(state, 6).state;
-    expect(legalActions(bot, seat)).toEqual([
-      { type: "Decline" },
-      { type: "Buy", level: 0 },
-    ]);
-    expect(
-      legalActions(
-        land(setPlayer(state, seat, { control: "human" }), 6).state,
-        seat,
-      ),
-    ).toContainEqual({ type: "Buy", level: 3 });
-  });
   it("hands a bot's place to a late player with its money, turn and secrets intact", () => {
-    let state = newGame(4, { ...CONFIG, botCanBuild: false });
+    let state = newGame(4);
     const seat = state.activeSeat;
     state = setPlayer(state, seat, {
       control: "bot",

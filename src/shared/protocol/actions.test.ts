@@ -74,3 +74,10 @@ describe("Escape card intents", () => {
     );
   });
 });
+
+it("drops a rule that no longer exists and still refuses an unknown one", () => {
+  expect(RoomConfigSchema.parse({ botCanBuild: false })).toEqual(
+    RoomConfigSchema.parse({}),
+  );
+  expect(RoomConfigSchema.safeParse({ botsCheat: true }).success).toBe(false);
+});

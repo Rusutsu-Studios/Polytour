@@ -63,7 +63,7 @@ export const NameSchema = z
 /** The name a form would send, or an empty one when the room would refuse it. */
 export const nameToSend = (name: string): string =>
   NameSchema.safeParse(name).data ?? "";
-export const RoomConfigSchema = z
+const RoomRulesSchema = z
   .object({
     startingCash: z.number().int().min(0).max(10_000_000).default(2_000_000),
     startSalary: z.number().int().min(0).max(1_000_000).default(400_000),
@@ -78,13 +78,19 @@ export const RoomConfigSchema = z
     hotelsDirectly: z.boolean().default(false),
     extraRollOnDouble: z.boolean().default(true),
     tripleDoubleToIsland: z.boolean().default(true),
-    botCanBuild: z.boolean().default(true),
     botDifficulty: z.enum(["easy", "medium", "hard"]).default("medium"),
     giftCanBankrupt: z.boolean().default(true),
     decisionSeconds: z.number().int().min(10).max(60).default(30),
     randomnessMode: z.enum(["secure", "drand"]).default("secure"),
   })
   .strict();
+/** An older room or page may still name a rule that no longer exists. */
+export const RoomConfigSchema = z.preprocess((value) => {
+  if (typeof value !== "object" || value === null || !("botCanBuild" in value))
+    return value;
+  const { botCanBuild: _retired, ...rest } = value;
+  return rest;
+}, RoomRulesSchema);
 export type RoomConfig = z.infer<typeof RoomConfigSchema>;
 export const CreateRoomSchema = z
   .object({

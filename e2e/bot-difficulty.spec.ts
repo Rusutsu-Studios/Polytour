@@ -105,8 +105,6 @@ for (const locale of ["fr", "en"] as const) {
             close: "Fermer les réglages",
             settings: "Règles de la partie",
             festivals: "Festivals initiaux",
-            building: "Les bots peuvent construire",
-            noBuilding: "Construction désactivée pour tous les niveaux.",
             easyDescription: "profite moins bien de certaines occasions",
             hardDescription: "garde une réserve pour les loyers",
           }
@@ -121,8 +119,6 @@ for (const locale of ["fr", "en"] as const) {
             close: "Close settings",
             settings: "Game rules",
             festivals: "Starting festivals",
-            building: "Bots can build",
-            noBuilding: "Building is disabled at every level.",
             easyDescription: "occasionally misses opportunities",
             hardDescription: "keeps cash for rent",
           };
@@ -237,19 +233,9 @@ for (const locale of ["fr", "en"] as const) {
     await expect(page.locator("#disabled-action-hint")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(sheet).toBeVisible();
-    // The custom building rule remains an independent restriction on every level.
-    await sheet.getByLabel(words.building, { exact: true }).uncheck();
-    await hardHelp.hover();
-    await expect(page.locator("#disabled-action-hint")).toContainText(
-      words.noBuilding,
-    );
-    await expect(page.locator("#disabled-action-hint")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeVisible();
     await expect(
       settingsDifficulty.getByRole("radio", { name: words.hard }),
     ).toBeChecked();
-    await sheet.getByLabel(words.building, { exact: true }).check();
     for (const viewport of [
       { width: 1280, height: 720 },
       { width: 1440, height: 900 },

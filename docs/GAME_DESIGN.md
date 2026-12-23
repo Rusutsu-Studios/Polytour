@@ -559,9 +559,9 @@ to the saved room default, or Medium when neither marker exists.
 
 All levels use the same authoritative rules, legal actions and random sources.
 Hard neither knows future dice nor reads the private deck. It is a strategic
-heuristic, with no claim of human-level play or guaranteed victory. Disabling
-`botCanBuild` still restricts every level. The proposal and reproducible
-comparison live in [BOT_DIFFICULTY.md](BOT_DIFFICULTY.md).
+heuristic, with no claim of human-level play or guaranteed victory. Bots build like
+players at every level. The proposal and reproducible comparison live in
+[BOT_DIFFICULTY.md](BOT_DIFFICULTY.md).
 
 ## Engine contract
 

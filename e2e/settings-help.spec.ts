@@ -51,10 +51,9 @@ for (const locale of ["fr", "en"] as const) {
             streamer: "Mode streamer",
             accessibility: "Accessibilité",
             rules: "Règles",
-            building: "Les bots peuvent construire",
+            gifts: "Les cadeaux peuvent causer une faillite",
             easyCopy: "profite moins bien de certaines occasions",
             hardCopy: "garde une réserve pour les loyers",
-            noBuilding: "Construction désactivée pour tous les niveaux.",
           }
         : {
             cash: "Starting cash",
@@ -67,10 +66,9 @@ for (const locale of ["fr", "en"] as const) {
             streamer: "Streamer mode",
             accessibility: "Accessibility",
             rules: "Rules",
-            building: "Bots can build",
+            gifts: "Gifts can cause bankruptcy",
             easyCopy: "occasionally misses opportunities",
             hardCopy: "keeps cash for rent",
-            noBuilding: "Building is disabled at every level.",
           };
     const popup = page.locator("#disabled-action-hint");
     await page.goto("/");
@@ -173,12 +171,12 @@ for (const locale of ["fr", "en"] as const) {
     await dialog.getByRole("tab", { name: words.rules, exact: true }).click();
     await dialog.getByRole("slider", { name: words.cash, exact: true }).focus();
     await expect(popup).not.toBeVisible();
-    const building = dialog.getByRole("checkbox", {
-      name: words.building,
+    const gifts = dialog.getByRole("checkbox", {
+      name: words.gifts,
       exact: true,
     });
-    await building.hover();
-    await building.focus();
+    await gifts.hover();
+    await gifts.focus();
     await expect(popup).not.toBeVisible();
     const defaults = dialog.getByRole("group", {
       name: words.defaults,
@@ -186,7 +184,6 @@ for (const locale of ["fr", "en"] as const) {
     });
     const hard = defaults.getByRole("radio", { name: words.hard, exact: true });
     await hard.check();
-    await building.uncheck();
     for (const viewport of DESKTOP_SIZES) {
       await page.setViewportSize(viewport);
       await hard.locator("..").scrollIntoViewIfNeeded();
@@ -194,7 +191,6 @@ for (const locale of ["fr", "en"] as const) {
       await hard.locator("..").hover();
       await expect(popup.locator("strong")).toHaveText(words.hard);
       await expect(popup).toContainText(words.hardCopy);
-      await expect(popup).toContainText(words.noBuilding);
       await expect(hard).toBeChecked();
       await expectHelpBeside(page, hard.locator(".."));
       await page.screenshot({
