@@ -174,11 +174,21 @@ only while that kind stands on the board.
 
 ## Current center of the board
 
-`client/scene/BoardCenter.tsx` draws everything inside the lots: the road the pawns
-walk on and the middle where the dice land. Its art is painted once by
-`client/scene/board-textures.ts`. The middle holds no building, vehicle or other
-decoration in 3D (user decision, 23 December 2026): the lots alone show what is
-built, and the dice are the only objects standing there.
+`client/scene/BoardCenter.tsx` draws everything inside the lots as one flat printed
+sheet: the cream path the pawns walk on, with one faint step per lot, and the ivory
+middle where the dice land, inside a double keyline frame. `sheetTexture()` in
+`client/scene/board-textures.ts` paints it once in a 2048 px canvas. The sheet is
+unlit, like the lots, so its paper keeps the same tone on every graphics tier; a
+second transparent plane receives the shadows when they are on.
+
+The logo is printed once on the line of the dice, upright from the Start corner. Its
+name leaves a gap (`NAME_GAP` in `board-layout.ts`) in which both dice rest; a unit
+test keeps the dice out of the letters. When the board is turned, the logo turns with
+it, and dice can stand in front of a part of it.
+
+The middle holds no building, vehicle or other decoration in 3D and does not move
+(user decision, 23 December 2026): the lots alone show what is built, and the dice are
+the only objects standing there.
 
 ## Current dice feedback
 
@@ -189,7 +199,7 @@ double) and holds long enough to read before the pawn sets off. The shake, throw
 and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s,
 stretching in the air and squashing on landing within that hop, and
 bounce on the last; a corner they only pass counts as a hop but is turned on the
-road, never climbed. World Tour and card moves walk the same clockwise road, past
+path, never climbed. World Tour and card moves walk the same clockwise path, past
 Start when their route crosses it; a move longer than twelve tiles hops faster and
 lower so no walk takes more than 3.6 s, the longest dice walk. Reduced motion and
 state recovery snap straight to the result.

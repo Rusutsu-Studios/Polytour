@@ -63,17 +63,18 @@ import {
   BOARD_TOP,
   buildingBandZ,
   CAMERA_OFFSET,
+  DICE_REST,
+  DIE_EDGE,
   faceRotation,
   isCorner,
-  LAWN_TOP,
   LOT_DEPTH,
   LOT_GAP,
   LOT_TOP,
   LOT_WIDTH,
   passingSpot,
   pawnSpot,
-  ROAD_TOP,
   reserveAnchor,
+  SHEET_TOP,
   screenTop,
   sideFrame,
   startBankPoint,
@@ -155,23 +156,20 @@ function choiceTargets(props: BoardProps): readonly number[] | null {
 }
 
 // THESIS: a printed property board seen from its Start corner, like the classic tabletop.
-// OWN-WORLD: ivory lots with colored plots, big printed prices, a mown lawn, toy buildings.
+// OWN-WORLD: ivory lots with colored plots, big printed prices, one printed ivory sheet inside, toy buildings.
 // STORY: roll, travel left from Start, buy, build, collect; the server owns every rule.
 // FIRST VIEWPORT: a diamond board between four corner players, the choice below it.
-// FORM: large corners (a printed Start, three landmarks), seven deep lots per side, a road.
+// FORM: large corners (a printed Start, three landmarks), seven deep lots per side, a printed path.
 
 const PAWN_SCALE = 0.85;
 // The pawn base sits this far below the pawn group's origin.
 const PAWN_LIFT = 0.03 * PAWN_SCALE;
-const DIE_SIZE = 0.6;
 const DIE_SCALE = 1.25;
-const DIE_REST_Y = LAWN_TOP + (DIE_SIZE * DIE_SCALE) / 2;
-const DIE_REST: readonly [number, number, number][] = [
-  [-0.56, DIE_REST_Y, 0.56],
-  [0.56, DIE_REST_Y, -0.56],
-];
-// The roll button lies on the lawn between the resting dice and Start.
-const ROLL_SPOT: readonly [number, number, number] = [1.05, LAWN_TOP, 1.05];
+const DIE_SIZE = DIE_EDGE / DIE_SCALE;
+const DIE_REST_Y = SHEET_TOP + DIE_EDGE / 2;
+const DIE_REST = DICE_REST.map(([x, z]) => [x, DIE_REST_Y, z] as const);
+// The roll button lies on the board between the resting dice and Start.
+const ROLL_SPOT: readonly [number, number, number] = [1.05, SHEET_TOP, 1.05];
 const DICE_DEFAULT_COLOR = "#d9473a";
 // The dice take the roller's color, brighter than the pawn so pips stay crisp.
 const DICE_COLORS = ["#e0533b", "#3a87e2", "#9564d3", "#2f9b5f"] as const;
@@ -185,13 +183,13 @@ const BANK_POSITION: readonly [number, number, number] = [
 
 function pawnPosition(seat: Seat, tile: number): [number, number, number] {
   const [x, z] = pawnSpot(seat, tile);
-  return [x, (isCorner(tile) ? LOT_TOP : ROAD_TOP) + PAWN_LIFT, z];
+  return [x, (isCorner(tile) ? LOT_TOP : SHEET_TOP) + PAWN_LIFT, z];
 }
 
 /** Where a walking pawn touches down on a tile it passes without stopping. */
 function passingPosition(seat: Seat, tile: number): [number, number, number] {
   const [x, z] = passingSpot(seat, tile);
-  return [x, ROAD_TOP + PAWN_LIFT, z];
+  return [x, SHEET_TOP + PAWN_LIFT, z];
 }
 
 function BoardBase({ onRendered }: { onRendered: () => void }) {
@@ -1776,7 +1774,7 @@ function SceneContent(props: BoardProps) {
               upcoming.type === "PlayerMoved" && upcoming.seat === event.seat,
           );
           // The roller shakes the dice on their side of the board, throws
-          // them high across the lawn, lets them settle, then shows the total.
+          // them high across the board, lets them settle, then shows the total.
           const { inward } = sideFrame(event.seat);
           const budget = DECISION_TIMING.diceAnimation / 1000;
           const shake = 0.22;
@@ -1927,8 +1925,8 @@ function SceneContent(props: BoardProps) {
               timeline.call(paySalary, [], half * 2);
             } else {
               // A board-game walk: one hop per tile, a settle on the last.
-              // Corners passed on the way are turned on the road. World Tour
-              // and card moves follow the same road past Start, hopping
+              // Corners passed on the way are turned on the track. World Tour
+              // and card moves follow the same track past Start, hopping
               // faster and lower to fit the longest dice walk.
               const count = Math.abs(steps);
               const pace =

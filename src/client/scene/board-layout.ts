@@ -18,8 +18,10 @@ export const LOTS_PER_SIDE = 7;
 export const BOARD_HALF = LOT_DEPTH + (LOTS_PER_SIDE / 2) * LOT_WIDTH;
 /** Half the side of the square enclosed by the lots. */
 export const INNER_HALF = BOARD_HALF - LOT_DEPTH;
-export const ROAD_WIDTH = 0.62;
-export const LAWN_HALF = INNER_HALF - ROAD_WIDTH;
+/** The printed path the pawns walk on, just inside the lots. */
+export const TRACK_WIDTH = 0.62;
+/** Half the side of the framed middle, where the dice land. */
+export const MIDDLE_HALF = INNER_HALF - TRACK_WIDTH;
 // A lot is printed in two parts, like the reference boards: the city ground
 // at the screen-top end, with its buildings and name, and the price strip at
 // the screen-bottom end.
@@ -31,10 +33,23 @@ export const LOT_GAP = 0.045;
 
 export const BOARD_BOTTOM = -0.14;
 export const BOARD_TOP = 0.24;
-export const ROAD_TOP = 0.252;
-export const LAWN_TOP = 0.258;
+/** The printed sheet inside the lots: the path and the middle are one card. */
+export const SHEET_TOP = 0.252;
 export const LOT_TOP = 0.3;
 export const GROUND_Y = -0.3;
+
+/** Edge of a die, in world units. */
+export const DIE_EDGE = 0.75;
+/** World x/z where the two dice rest, side by side on screen. */
+export const DICE_REST: readonly Vec2[] = [
+  [-0.56, 0.56],
+  [0.56, -0.56],
+];
+/**
+ * The two halves of the printed name start this far from the middle, along the
+ * line of the dice, so the resting dice sit inside the word and never on it.
+ */
+export const NAME_GAP = 1.6;
 
 /** Direction from the board center to the orthographic camera. */
 export const CAMERA_OFFSET: Vec3 = [16, 16, 16];
@@ -170,7 +185,7 @@ const PAWN_SLOTS: readonly Vec2[] = [
 ];
 
 /**
- * Where a seat's pawn stands for a tile. Pawns walk on the road just inside
+ * Where a seat's pawn stands for a tile. Pawns walk on the track just inside
  * the lots, side by side, never on a printed amount or inside a building.
  */
 export function pawnSpot(seat: Seat, index: number): Vec2 {
@@ -182,7 +197,7 @@ export function pawnSpot(seat: Seat, index: number): Vec2 {
     const reach = INNER_HALF + LOT_DEPTH / 4;
     return fromSide(side, -reach - slotAlong * 0.19, reach + slotAcross * 0.19);
   }
-  // The lots beside a corner share the road's corner square. Their pawns step
+  // The lots beside a corner share the track's corner square. Their pawns step
   // away from it, and slots mirror around each corner, so the only slots that
   // come close there always belong to the same seat.
   const towardCorner = step < 4 ? -1 : 1;
@@ -192,20 +207,20 @@ export function pawnSpot(seat: Seat, index: number): Vec2 {
     (step - 4) * LOT_WIDTH -
       towardCorner * clearance +
       towardCorner * slotAlong * 0.17,
-    INNER_HALF - ROAD_WIDTH / 2 + slotAcross * 0.155,
+    INNER_HALF - TRACK_WIDTH / 2 + slotAcross * 0.155,
   );
 }
 
 /**
  * Distance from the board center, on both axes, of the point where a walking
- * pawn turns a corner: on the road's corner square, a pawn's width inside its
+ * pawn turns a corner: on the track's corner square, a pawn's width inside its
  * outer edge, clear of the pawns standing on the lots beside it.
  */
 const CORNER_TURN = INNER_HALF - 0.2;
 
 /**
  * Where a walking pawn touches down on a tile it only passes. A corner is
- * counted like any tile, but the pawn keeps to the road and turns on the road's
+ * counted like any tile, but the pawn keeps to the track and turns on its
  * corner square instead of climbing onto the corner and back down.
  */
 export function passingSpot(seat: Seat, index: number): Vec2 {

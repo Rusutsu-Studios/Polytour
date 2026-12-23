@@ -506,7 +506,7 @@
 .game-shell .dice-total {
   font-size: 11px;
 }
-/* Your roll: a push button lying on the lawn, in front of the dice. The
+/* Your roll: a push button lying on the board, in front of the dice. The
    scene reports that spot in pixels; the screen center is the fallback. */
 .contextual-action:has(
   .decision-compact[data-kind="roll"][data-own="true"][data-busy="false"]

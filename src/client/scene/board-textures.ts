@@ -5,14 +5,18 @@ import type { Locale } from "../i18n.js";
 import { PLAYER_COLORS, tileColor, tileName } from "../ui/board-display.js";
 import {
   BUILDING_BAND,
+  CAMERA_OFFSET,
   INNER_HALF,
   LOT_DEPTH,
   LOT_WIDTH,
+  LOTS_PER_SIDE,
+  MIDDLE_HALF,
+  NAME_GAP,
   PRICE_BAND,
-  ROAD_WIDTH,
   STAR,
   START_BANK_PRINT,
   screenTop,
+  TRACK_WIDTH,
 } from "./board-layout.js";
 
 // Printed board art, painted once per change into canvas textures. Every
@@ -60,10 +64,12 @@ const mixB = new THREE.Color();
 export function mix(color: string, other: string, amount: number) {
   return `#${mixA.set(color).lerp(mixB.set(other), amount).getHexString()}`;
 }
-/** Road markings stay close to the asphalt so they never compete with the tiles. */
-const ASPHALT = "#86929a";
-const ROAD_PAINT = mix(ASPHALT, "#eef1ea", 0.9);
-const ROAD_CURB = mix(ASPHALT, "#dfe4dc", 0.55);
+/** Two warm papers and one softened ink: the lots keep every strong color. */
+const CARD = "#fcf7ea";
+const TRACK_CARD = "#f1e6ce";
+const TRACK_LINE = mix(TRACK_CARD, "#8a6a3a", 0.26);
+const CARD_INK = "#2f535d";
+const BRAND_CORAL = "#c74024";
 
 /** Board prints use the compact amounts of a printed board: 350K, 1,2M. */
 export function boardAmount(value: number, locale: Locale) {
@@ -910,35 +916,103 @@ export function cornerTexture(
   });
 }
 
-/** The plain ground inside the road, where the dice land. */
-export function centerTexture() {
-  const size = 1024;
-  return canvasTexture(size, size, (context) => {
-    context.fillStyle = "#9fcb59";
-    context.fillRect(0, 0, size, size);
-  });
+/** The four tilted tiles of the logo, in the colors of the page header. */
+function brandMark(context: Context, x: number, y: number, tile: number) {
+  const step = (tile * 14) / 11;
+  context.save();
+  context.translate(x, y);
+  context.rotate((-12 * Math.PI) / 180);
+  for (const [column, row, color] of [
+    [-0.5, -0.5, BRAND_CORAL],
+    [0.5, -0.5, INK],
+    [-0.5, 0.5, INK],
+    [0.5, 0.5, "#ffcb55"],
+  ] as const) {
+    context.fillStyle = color;
+    context.beginPath();
+    context.roundRect(
+      column * step - tile / 2,
+      row * step - tile / 2,
+      tile,
+      tile,
+      (tile * 3) / 11,
+    );
+    context.fill();
+  }
+  context.restore();
 }
 
-/** Asphalt ring with curbs and a dashed center line; the lawn covers its middle. */
-export function roadTexture() {
-  const size = 1024;
+/**
+ * Everything inside the lots, printed like the sheet of a boxed board game: a
+ * light path with one step per lot, a double keyline frame, and the logo on one
+ * line, set around the dice that rest between its two halves.
+ */
+export function sheetTexture() {
+  const size = 2048;
   const unit = size / (INNER_HALF * 2);
-  const road = ROAD_WIDTH * unit;
   return canvasTexture(size, size, (context) => {
-    context.fillStyle = ASPHALT;
-    context.fillRect(0, 0, size, size);
-    context.strokeStyle = ROAD_PAINT;
+    // World units from here on, with the board center at the origin.
+    context.translate(size / 2, size / 2);
+    const square = (half: number, radius: number) => {
+      const edge = half * unit;
+      context.beginPath();
+      context.roundRect(-edge, -edge, edge * 2, edge * 2, radius * unit);
+    };
+    context.fillStyle = TRACK_CARD;
+    context.fillRect(-size / 2, -size / 2, size, size);
+    context.fillStyle = CARD;
+    square(MIDDLE_HALF, 0.2);
+    context.fill();
+    // The grain lies under the ink, or the print would look worn.
+    context.save();
+    context.translate(-size / 2, -size / 2);
+    context.scale(2, 2);
+    speckle(context, 3, size / 2, size / 2, "#ffffff66", "#8a6a3a12");
+    context.restore();
+
+    context.strokeStyle = TRACK_LINE;
+    context.lineCap = "round";
     context.lineWidth = 4;
-    context.setLineDash([22, 18]);
-    context.strokeRect(road / 2, road / 2, size - road, size - road);
-    context.setLineDash([]);
-    context.strokeStyle = ROAD_CURB;
-    context.lineWidth = 5;
-    context.strokeRect(
-      road - 3,
-      road - 3,
-      size - road * 2 + 6,
-      size - road * 2 + 6,
+    for (let side = 0; side < 4; side++) {
+      for (let seam = 1; seam < LOTS_PER_SIDE; seam++) {
+        const x = (seam - LOTS_PER_SIDE / 2) * LOT_WIDTH * unit;
+        context.beginPath();
+        context.moveTo(x, (MIDDLE_HALF + 0.07) * unit);
+        context.lineTo(x, (MIDDLE_HALF + TRACK_WIDTH - 0.07) * unit);
+        context.stroke();
+      }
+      context.rotate(Math.PI / 2);
+    }
+    context.strokeStyle = CARD_INK;
+    context.lineWidth = 7;
+    square(MIDDLE_HALF, 0.2);
+    context.stroke();
+    context.lineWidth = 3;
+    square(MIDDLE_HALF - 0.1, 0.13);
+    context.stroke();
+
+    // The logo faces the Start corner. The camera looks down at an angle, so
+    // the print is stretched to look undistorted from there.
+    context.rotate(-Math.PI / 4);
+    context.scale(1, Math.hypot(...CAMERA_OFFSET) / CAMERA_OFFSET[1]);
+    const letters = 0.64 * unit;
+    const baseline = 0.2 * unit;
+    context.font = `900 ${letters}px "Trebuchet MS", sans-serif`;
+    context.letterSpacing = `${-0.04 * letters}px`;
+    context.textBaseline = "alphabetic";
+    context.fillStyle = CARD_INK;
+    context.textAlign = "left";
+    const start = -NAME_GAP * unit - context.measureText("poly").width;
+    context.fillText("poly", start, baseline);
+    context.fillText("tour", NAME_GAP * unit, baseline);
+    const end = NAME_GAP * unit + context.measureText("tour").width;
+    context.fillStyle = BRAND_CORAL;
+    context.fillText(".", end, baseline);
+    brandMark(
+      context,
+      start - letters * 0.48,
+      baseline - letters * 0.27,
+      letters * 0.24,
     );
   });
 }

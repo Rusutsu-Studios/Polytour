@@ -5,18 +5,21 @@ import {
   BOARD_HALF,
   BUILDING_BAND,
   buildingBandZ,
+  DICE_REST,
+  DIE_EDGE,
   faceRotation,
   INNER_HALF,
   LOT_DEPTH,
   LOT_TOP,
+  NAME_GAP,
   PRICE_BAND,
   passingSpot,
   pawnSpot,
   priceBandZ,
-  ROAD_WIDTH,
   reserveAnchor,
   screenPoint,
   screenTop,
+  TRACK_WIDTH,
   tileCenter,
   tilePoint,
   tileRotation,
@@ -166,13 +169,13 @@ describe("board layout", () => {
     }
   });
 
-  it("stands lot pawns on the road in front of their own lot", () => {
+  it("stands lot pawns on the track in front of their own lot", () => {
     for (const tile of BOARD) {
       if (tile.index % 8 === 0) continue;
       for (const seat of SEATS) {
         const [x, z] = pawnSpot(seat, tile.index);
         const ring = Math.max(Math.abs(x), Math.abs(z));
-        expect(ring).toBeGreaterThan(INNER_HALF - ROAD_WIDTH + 0.1);
+        expect(ring).toBeGreaterThan(INNER_HALF - TRACK_WIDTH + 0.1);
         expect(ring).toBeLessThan(INNER_HALF - 0.1);
         // Measured along the side, the pawn stays within its own lot.
         const [cx, cz] = tileCenter(tile.index);
@@ -214,7 +217,7 @@ describe("board layout", () => {
       }
   });
 
-  it("turns passing pawns on the road, clear of every standing pawn", () => {
+  it("turns passing pawns on the track, clear of every standing pawn", () => {
     const standing = BOARD.flatMap((tile) =>
       SEATS.map((seat) => pawnSpot(seat, tile.index)),
     );
@@ -222,9 +225,9 @@ describe("board layout", () => {
       const [cx, cz] = tileCenter(index);
       for (const seat of SEATS) {
         const [x, z] = passingSpot(seat, index);
-        // On the road's corner square, beside its own corner, never on it.
+        // On the track's corner square, beside its own corner, never on it.
         for (const at of [x, z]) {
-          expect(Math.abs(at)).toBeGreaterThan(INNER_HALF - ROAD_WIDTH);
+          expect(Math.abs(at)).toBeGreaterThan(INNER_HALF - TRACK_WIDTH);
           expect(Math.abs(at)).toBeLessThan(INNER_HALF - 0.15);
         }
         expect(Math.sign(x)).toBe(Math.sign(cx));
@@ -233,6 +236,23 @@ describe("board layout", () => {
           expect(Math.hypot(x - sx, z - sz)).toBeGreaterThan(0.34);
       }
     }
+  });
+
+  it("rests the dice inside the printed name, clear of its letters", () => {
+    for (const [x, z] of DICE_REST)
+      for (const [dx, dz] of [
+        [-1, -1],
+        [-1, 1],
+        [1, -1],
+        [1, 1],
+      ]) {
+        const [right] = screenPoint(
+          x + (dx * DIE_EDGE) / 2,
+          0,
+          z + (dz * DIE_EDGE) / 2,
+        );
+        expect(Math.abs(right)).toBeLessThan(NAME_GAP - 0.2);
+      }
   });
 
   it("passes lots on the spot where a pawn would stop", () => {
