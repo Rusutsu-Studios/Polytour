@@ -18,7 +18,12 @@
   white-space: nowrap;
   rotate: -2.5deg;
 }
-.price-tag::before {
+/* "Free" is a word: no coin goes with it. */
+.price-tag[data-free] {
+  padding-inline: 0.6em;
+  border-radius: 0.5em;
+}
+.price-tag:not([data-free])::before {
   content: "";
   position: absolute;
   /* Level with the middle of the figures, which sit above the middle line. */

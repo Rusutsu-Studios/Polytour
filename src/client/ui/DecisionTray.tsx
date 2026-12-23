@@ -329,7 +329,9 @@ export default function DecisionTray({
         waitingReason={unavailableReason}
         onClick={() => onChoose(action)}
       >
-        <span className="choice-art">{art}</span>
+        <span className="choice-art bay" data-side="left">
+          {art}
+        </span>
         <span className="choice-label">
           <PriceLabel text={actionLabel(action, state)} />
         </span>
@@ -384,7 +386,9 @@ export default function DecisionTray({
           style={{ left: marker.x, top: marker.y }}
           aria-hidden="true"
         >
-          <b>{tileName(tile, state.config)}</b>
+          <b className="pointed" data-point="down">
+            {tileName(tile, state.config)}
+          </b>
         </span>
       )}
       <motion.div
@@ -525,7 +529,10 @@ export default function DecisionTray({
                         waitingReason={unavailableReason}
                         onClick={() => onChoose(action)}
                       >
-                        <span className="choice-art">
+                        <span
+                          className="choice-art bay"
+                          data-side={steps.length > 3 ? "top" : "left"}
+                        >
                           {tile !== null && (
                             <CityIllustration
                               tile={tile}

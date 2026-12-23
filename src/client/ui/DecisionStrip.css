@@ -15,7 +15,8 @@
 .strip-ribbon {
   position: absolute;
   z-index: 2;
-  top: -20px;
+  /* It rides the line of the tray and stays clear of the piece under it. */
+  top: -29px;
   left: 132px;
   max-width: calc(100% - 240px);
   padding: 5px 16px 9px;
@@ -29,7 +30,7 @@
 .decision-strip > .tray-timer {
   position: absolute;
   z-index: 2;
-  top: -20px;
+  top: -29px;
   right: 20px;
   font-size: 20px;
 }
@@ -42,15 +43,15 @@
 }
 .strip-art {
   position: absolute;
-  left: -10px;
-  bottom: 5px;
+  left: var(--air);
+  bottom: 11px;
   display: block;
-  width: 146px;
+  width: 130px;
   animation: art-pop 380ms var(--ease-spring) backwards;
 }
 .strip-luck {
   display: block;
-  width: 104px;
+  width: 100px;
   margin: 0 auto;
   border: var(--outline);
   border-radius: 20px;
@@ -58,7 +59,7 @@
 }
 /* Nothing is chosen yet: the gavel and its house, taller than the piece. */
 .strip-art[data-empty="true"] {
-  left: -6px;
+  left: 0;
   bottom: -12px;
   width: 138px;
 }
@@ -173,7 +174,7 @@
   width: 218px;
   min-height: 0;
   padding: 4px 10px calc(4px + var(--depth));
-  border-width: 4px;
+  border-width: var(--line-w-l);
   border-radius: 20px;
   font-size: 21px;
 }
@@ -222,7 +223,7 @@
     padding: 6px 8px 11px 120px;
   }
   .strip-art {
-    width: 122px;
+    width: 106px;
   }
   .strip-ribbon {
     left: 108px;

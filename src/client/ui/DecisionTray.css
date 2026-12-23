@@ -50,9 +50,9 @@
 }
 .decision-art {
   position: absolute;
-  left: -8px;
-  bottom: 12px;
-  width: var(--art);
+  left: var(--air);
+  bottom: 14px;
+  width: calc(var(--art) - 2 * var(--air));
   animation: art-pop 380ms var(--ease-spring) backwards;
 }
 @keyframes art-pop {
@@ -169,13 +169,14 @@
   border: 0;
 }
 
-/* A card to pick. Its drawing stands above its own edge; the chosen one is
-   lifted out of the hand. */
+/* A card to pick, with its picture in a bay. It lies straight, like the text it
+   carries; the chosen one is lifted out of the hand. */
 .choice-card {
-  --tilt: 0deg;
   --drop: 0px;
-  --art-floor: 64px;
+  --art-floor: 66px;
+  --card-radius: 20px;
   --tint: var(--sky-soft);
+  --tint-lip: #b5e0f5;
   --face: var(--surface);
   position: relative;
   display: grid;
@@ -184,17 +185,13 @@
   justify-items: center;
   min-width: 0;
   margin-top: 14px;
-  padding: 0 6px 12px;
+  padding: 0 0 12px;
   border: var(--outline);
-  border-radius: 20px;
-  background: linear-gradient(
-    var(--tint) 0 var(--art-floor),
-    var(--nuit) var(--art-floor) calc(var(--art-floor) + 2px),
-    var(--face) calc(var(--art-floor) + 2px)
-  );
+  border-radius: var(--card-radius);
+  background: var(--face);
   color: var(--nuit);
   box-shadow: inset 0 -5px 0 var(--card-lip, var(--surface-deep));
-  transform: translateY(var(--drop)) rotate(var(--tilt));
+  transform: translateY(var(--drop));
   transition: transform var(--medium) var(--ease-spring);
   animation: card-deal 340ms var(--ease-spring) backwards;
   animation-delay: calc(var(--index) * 45ms + 90ms);
@@ -208,14 +205,6 @@
     transform: translateY(80px) rotate(6deg);
   }
 }
-.choice-card:first-child {
-  --tilt: -1.4deg;
-  --drop: 2px;
-}
-.choice-card:last-child {
-  --tilt: 1.4deg;
-  --drop: 2px;
-}
 .choice-card:hover {
   --drop: -5px;
 }
@@ -223,40 +212,41 @@
   --drop: 3px;
 }
 .choice-card[aria-pressed="true"] {
-  --tilt: -2deg;
   --drop: -10px;
   --tint: var(--yellow);
+  --tint-lip: var(--yellow-lip);
   --face: var(--yellow-soft);
   --card-lip: var(--yellow-high);
 }
 .choice-card[data-locked="true"] {
   --tint: var(--off);
+  --tint-lip: var(--off-lip);
   --face: var(--surface-soft);
   --tag: var(--off);
-  --drop: 2px;
   color: var(--off-text);
 }
 .choice-card:focus-visible {
   outline-color: #ffffff;
 }
+/* The picture stays inside its bay, whatever the building. In a full hand the
+   foot of the lot slides behind the price that hangs in front of it. */
 .choice-art {
-  display: flex;
   align-items: flex-end;
-  justify-content: center;
   width: 100%;
   height: var(--art-floor);
+  overflow: clip;
 }
-.choice-art > svg {
+.choice-art > :is(svg, img) {
   flex-shrink: 0;
-  width: min(100%, 106px);
+  width: 94px;
+  max-width: calc(100% - 2 * var(--air));
   height: auto;
-  margin-bottom: 7px;
+  margin-bottom: -12px;
 }
-/* A hotel is tall: its roof must clear the title piece above. */
 .construction-choice[data-level="4"] .choice-art > svg {
-  width: min(100%, 92px);
+  width: 82px;
 }
-.choice-card[data-locked="true"] .choice-art > svg {
+.choice-card[data-locked="true"] .choice-art > :is(svg, img) {
   filter: grayscale(0.85);
   opacity: 0.62;
 }
@@ -318,43 +308,43 @@
    which leaves the board one more row. */
 .decision-popup[data-layout="wide"] .choice-card {
   --art-side: 112px;
-  grid-template-columns: var(--art-side) minmax(0, 1fr);
   align-content: center;
-  column-gap: 8px;
   max-width: 396px;
   min-height: 100px;
-  padding: 5px 8px 11px 0;
-  background: linear-gradient(
-    to right,
-    var(--tint) 0 var(--art-side),
-    var(--nuit) var(--art-side) calc(var(--art-side) + 2px),
-    var(--face) calc(var(--art-side) + 2px)
-  );
+  padding: 5px 8px 11px calc(var(--art-side) + 8px);
 }
 .decision-popup[data-layout="wide"] .choice-art {
-  grid-row: 1 / 4;
-  align-self: center;
+  position: absolute;
+  inset: 0 auto 0 0;
+  align-items: center;
+  width: var(--art-side);
   height: auto;
+  padding-bottom: 5px;
+  box-shadow: inset 0 -5px 0 var(--tint-lip);
 }
-.decision-popup[data-layout="wide"] .choice-art > svg {
-  width: 114px;
-  margin: -12px 0 0;
+.decision-popup[data-layout="wide"] .choice-art > :is(svg, img) {
+  width: var(--picture, 92px);
+  margin: 0;
+}
+/* Houses leave the head of their picture empty; a tower needs all of it. */
+.decision-popup[data-layout="wide"] .choice-art > .city-art {
+  margin-top: -10px;
+}
+.decision-popup[data-layout="wide"] .choice-art > .city-art[data-level="4"] {
+  width: calc(var(--picture, 92px) - 10px);
+  margin-top: 0;
 }
 .decision-popup[data-layout="wide"] .choice-card .price-tag {
-  grid-row: 2;
-  grid-column: 2;
   margin: 3px 0;
 }
 .decision-popup[data-layout="wide"] .construction-name {
   margin: 0;
 }
 .decision-popup[data-layout="wide"] .construction-rent {
-  grid-column: 2;
   margin: 0;
 }
 .choice-label {
   display: flex;
-  grid-row: 1 / 4;
   flex-direction: column;
   align-items: center;
   align-self: center;
@@ -365,13 +355,13 @@
 .decision-popup[data-layout="wide"] .choice-card:only-child {
   max-width: 520px;
 }
-/* A held card shows its own drawing, framed like the card in the corner. */
-.decision-popup .choice-art > .choice-luck {
-  width: 82px;
-  margin-block: -8px 0;
-  border: var(--outline);
-  border-radius: 16px;
-  rotate: -5deg;
+/* A held card is the card itself: its picture fills the bay. */
+.decision-popup[data-layout="wide"] .choice-art:has(> .choice-luck) {
+  padding: 0;
+}
+.decision-popup[data-layout="wide"] .choice-art > .choice-luck {
+  width: 100%;
+  max-width: none;
 }
 
 .decision-confirmation {
@@ -383,7 +373,7 @@
   --depth: 7px;
   min-height: 60px;
   padding-block: 4px calc(4px + var(--depth));
-  border-width: 4px;
+  border-width: var(--line-w-l);
   border-radius: 22px;
   font-size: 28px;
 }
@@ -461,23 +451,22 @@
     padding: 14px 8px 10px;
   }
   .choice-card {
-    --art-floor: 46px;
+    --art-floor: 48px;
+    --card-radius: 17px;
     margin-top: 11px;
     padding-bottom: 7px;
-    border-radius: 17px;
   }
-  .choice-art > svg {
-    width: min(100%, 78px);
-    margin-bottom: 5px;
+  .choice-art > :is(svg, img) {
+    width: 72px;
   }
   .construction-choice[data-level="4"] .choice-art > svg {
-    width: min(100%, 64px);
+    width: 62px;
   }
   .choice-card[aria-pressed="true"] {
     --drop: -6px;
   }
   .choice-card .price-tag {
-    margin-top: -11px;
+    margin-top: -8px;
     font-size: 19px;
   }
   .construction-name,
@@ -496,20 +485,14 @@
     height: 32px;
   }
   .decision-popup[data-layout="wide"] .choice-card {
-    --art-side: 92px;
+    --art-side: 94px;
+    --picture: 72px;
     min-height: 80px;
-    padding: 3px 6px 7px 0;
-  }
-  .decision-popup[data-layout="wide"] .choice-art > svg {
-    width: 100px;
-    margin-top: -10px;
-  }
-  .decision-popup .choice-art > .choice-luck {
-    width: 66px;
+    padding: 3px 6px 7px calc(var(--art-side) + 6px);
   }
   .decision-confirmation > .button {
     --depth: 6px;
-    min-height: 51px;
+    min-height: 48px;
     padding-block: 2px calc(3px + var(--depth));
     border-width: var(--line-w);
     border-radius: 19px;
@@ -565,9 +548,6 @@
   }
   :is(.decision-construction-steps, .decision-other-choices) {
     flex-wrap: wrap;
-  }
-  .choice-card {
-    padding-inline: 3px;
   }
   .construction-choice {
     flex: 0 1 calc(33% - 7px);
