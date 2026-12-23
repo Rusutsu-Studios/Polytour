@@ -86,6 +86,10 @@ export default function PickStrip({
   const roll = actions.find((action) => action.type === "Roll");
   const decline = actions.find((action) => action.type === "Decline");
   const travel = pending.kind === "travel";
+  const list = t(
+    `Liste des cases (${choices.length})`,
+    `List of spaces (${choices.length})`,
+  );
   const hint =
     travel && choices.length === 0
       ? t(
@@ -110,7 +114,9 @@ export default function PickStrip({
       initial={reducedMotion ? false : TRAY_MOTION.initial}
     >
       <div className="tray-ribbon strip-ribbon">
-        <h2 id="decision-heading">{title}</h2>
+        <h2 id="decision-heading" tabIndex={-1}>
+          {title}
+        </h2>
       </div>
       <DecisionTimer seconds={countdown} />
       <div className="tray-piece strip-piece">
@@ -161,36 +167,44 @@ export default function PickStrip({
       </div>
       <div className="strip-side">
         {choices.length > 0 && (
-          <select
-            aria-label={
-              travel
-                ? t("Destination", "Destination")
-                : pending.kind === "host"
-                  ? t("Ville hôte", "Host city")
-                  : t("Ville ciblée", "Target city")
-            }
-            value={picked?.tile ?? ""}
-            disabled={blocked}
-            data-disabled-reason={unavailableReason}
-            onChange={(event) => {
-              if (event.target.value !== "") onPick(Number(event.target.value));
-            }}
-          >
-            <option value="" disabled>
-              {t(
-                `Liste des cases (${choices.length})`,
-                `List of spaces (${choices.length})`,
-              )}
-            </option>
-            {choices.map((action) => (
-              <option key={actionKey(action)} value={action.tile}>
-                {tileName(action.tile, state.config)}
-                {action.type === "ChooseHost"
-                  ? ` · ×${nextChampionship(state, action.tile).multiplier}${championshipCost(state, action.tile) > 0 ? ` · ${money(championshipCost(state, action.tile))}` : ""}`
-                  : ""}
+          // The card already shows the choice, so the closed list only says
+          // that it is one. The real control lies over it.
+          <span className="button quiet strip-list">
+            <span aria-hidden="true">
+              {picked
+                ? t(`Liste (${choices.length})`, `List (${choices.length})`)
+                : list}
+            </span>
+            <Icon name="arrow" size={18} />
+            <select
+              aria-label={
+                travel
+                  ? t("Destination", "Destination")
+                  : pending.kind === "host"
+                    ? t("Ville hôte", "Host city")
+                    : t("Ville ciblée", "Target city")
+              }
+              value={picked?.tile ?? ""}
+              disabled={blocked}
+              data-disabled-reason={unavailableReason}
+              onChange={(event) => {
+                if (event.target.value !== "")
+                  onPick(Number(event.target.value));
+              }}
+            >
+              <option value="" disabled>
+                {list}
               </option>
-            ))}
-          </select>
+              {choices.map((action) => (
+                <option key={actionKey(action)} value={action.tile}>
+                  {tileName(action.tile, state.config)}
+                  {action.type === "ChooseHost"
+                    ? ` · ×${nextChampionship(state, action.tile).multiplier}${championshipCost(state, action.tile) > 0 ? ` · ${money(championshipCost(state, action.tile))}` : ""}`
+                    : ""}
+                </option>
+              ))}
+            </select>
+          </span>
         )}
         {roll && (
           <ActionButton

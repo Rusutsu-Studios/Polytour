@@ -19,7 +19,7 @@ const TOGGLES = [
   [
     "tripleMonopoly",
     "Victoire par trois monopoles",
-    "Win with three complete sets",
+    "Win with three complete countries",
   ],
   [
     "resortMonopoly",
@@ -601,7 +601,7 @@ export function RoomSettings({
             <li>
               {t(
                 "Posséder trois monopoles : toutes les villes de trois pays.",
-                "Own three complete country sets.",
+                "Own three complete countries: every city in each of them.",
               )}
             </li>
           )}

@@ -21,7 +21,9 @@
   pointer-events: none;
 }
 /* A shop tag on each property for sale: its hole takes the check mark. The
-   scene places it in window pixels, so only its size follows the interface zoom. */
+   scene places it in window pixels, and neighbouring lots are as far apart as
+   the window lets the board grow: its size follows the same measure, so tags
+   next to each other form steps and never cover one another. */
 .sale-tile-quote {
   position: absolute;
   z-index: 0;
@@ -36,7 +38,7 @@
   color: var(--mint-text);
   box-shadow: inset 0 -0.19em 0 var(--surface-deep);
   font-family: var(--font-display);
-  font-size: calc(16px * var(--ui-zoom));
+  font-size: clamp(13px, min(1.02vw, 1.8svh), 16px * var(--ui-zoom));
   line-height: 1;
   white-space: nowrap;
   pointer-events: auto;
@@ -67,7 +69,7 @@
   background: var(--yellow);
   color: var(--nuit);
   box-shadow: inset 0 -0.19em 0 var(--yellow-lip);
-  transform: translate(-50%, -50%) rotate(-3deg) scale(1.18);
+  transform: translate(-50%, -50%) rotate(-3deg) scale(1.12);
 }
 .sale-tile-quote[aria-pressed="true"] .sale-tile-check {
   border-color: transparent;

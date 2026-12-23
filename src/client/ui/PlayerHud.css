@@ -169,8 +169,10 @@
 .player-turn i:nth-child(3) {
   animation-delay: 0.28s;
 }
-/* A band never slices the bubble, and a note beside a medallion replaces it. */
+/* A band or the preview of a held card never slices the bubble, and a note
+   beside a medallion replaces it. */
 body:has(.show-dialog[open]) .player-turn,
+.player-card:has(.held-mini:is(:hover, :focus-visible)) .player-turn,
 .game-shell:has(.event-note[data-corner="top-left"])
   [data-corner="top-left"]
   .player-turn,

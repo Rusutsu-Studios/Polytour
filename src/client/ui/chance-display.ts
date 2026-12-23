@@ -439,7 +439,7 @@ export function describeChanceCard(
       return {
         ...base,
         tone: "travel",
-        badge: t("Direction le championnat", "Go to the Championship"),
+        badge: t("Escale au stade", "Go to the Championship"),
         short: t("Allez au Championnat.", "Go to the Championship."),
         text: reference
           ? t(

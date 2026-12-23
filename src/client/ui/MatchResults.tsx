@@ -1,5 +1,11 @@
 import { motion } from "motion/react";
-import { type CSSProperties, useState } from "react";
+import {
+  type CSSProperties,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type {
   PlayerState,
   PublicState,
@@ -10,6 +16,7 @@ import ActionButton from "./ActionButton.js";
 import { money, PLAYER_COLORS } from "./board-display.js";
 import CoinIcon from "./CoinIcon.js";
 import Icon from "./Icon.js";
+import { catchFocus } from "./keyboard-focus.js";
 import PawnPortrait from "./PawnPortrait.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import { ReturnToLobby } from "./RoomPeople.js";
@@ -64,6 +71,8 @@ function podiumOrder(count: number) {
 export default function MatchResults({
   players,
   result,
+  board,
+  onBoard,
   leader,
   leaderName,
   disabled,
@@ -72,10 +81,13 @@ export default function MatchResults({
   onLeave,
   onJournal,
   leaving,
-  reducedMotion,
+  reducedMotion: motionReduced,
 }: {
   players: readonly PlayerState[];
   result: NonNullable<PublicState["result"]>;
+  /** The podium has made way for the finished board. */
+  board: boolean;
+  onBoard: (shown: boolean) => void;
   /** Only the room leader brings everyone back for another game. */
   leader: boolean;
   leaderName: string | undefined;
@@ -88,8 +100,21 @@ export default function MatchResults({
   leaving: boolean;
   reducedMotion: boolean;
 }) {
-  // The finished board stays one click away behind the ceremony.
-  const [board, setBoard] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const swap = useRef<HTMLButtonElement>(null);
+  // The ceremony plays once: back from the board, everyone already stands.
+  const [seen, setSeen] = useState(false);
+  const still = motionReduced || seen;
+  const show = (shown: boolean) => {
+    setSeen(true);
+    onBoard(shown);
+  };
+  useEffect(() => catchFocus(heading.current), []);
+  // Each button takes the place of the other one, and its focus with it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it answers the swap itself.
+  useLayoutEffect(() => {
+    if (seen) catchFocus(swap.current);
+  }, [board]);
   const { standings } = result;
   const ranks = podiumRanks(standings);
   const player = (seat: number) => players.find((entry) => entry.seat === seat);
@@ -100,9 +125,10 @@ export default function MatchResults({
   if (board)
     return (
       <button
+        ref={swap}
         type="button"
         className="button primary end-return"
-        onClick={() => setBoard(false)}
+        onClick={() => show(false)}
       >
         <Icon name="trophy" />
         {t("Voir le podium", "Show the podium")}
@@ -116,9 +142,11 @@ export default function MatchResults({
       <div className="end-title">
         <p className="victory-call">{t("Victoire !", "Victory!")}</p>
         <motion.h2
+          ref={heading}
           id="winner-heading"
+          tabIndex={-1}
           style={{ "--letters": winner?.name.length ?? 1 } as CSSProperties}
-          initial={reducedMotion ? false : { opacity: 0, scale: 1.7 }}
+          initial={still ? false : { opacity: 0, scale: 1.7 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.75, duration: 0.2, ease: [0.5, 0, 0.9, 0.6] }}
         >
@@ -144,7 +172,7 @@ export default function MatchResults({
               className="podium-place"
               data-rank={rank}
               style={{ "--player-color": PLAYER_COLORS[seat] } as CSSProperties}
-              initial={reducedMotion ? false : { y: "38em" }}
+              initial={still ? false : { y: "38em" }}
               animate={{ y: 0 }}
               transition={{
                 delay: 0.1 + (standings.length - 1 - place) * 0.12,
@@ -165,7 +193,7 @@ export default function MatchResults({
                     <Trophy />
                   </i>
                 )}
-                {first && !reducedMotion && <Confetti />}
+                {first && !still && <Confetti />}
               </span>
               <div className="podium-step">
                 <strong className="podium-name" aria-hidden="true">
@@ -193,7 +221,7 @@ export default function MatchResults({
       </div>
       <motion.div
         className="end-sheet"
-        initial={reducedMotion ? false : { x: "110%" }}
+        initial={still ? false : { x: "110%" }}
         animate={{ x: 0 }}
         transition={{ delay: 0.35, duration: 0.3, ease: [0.2, 0.8, 0.3, 1] }}
       >
@@ -268,12 +296,13 @@ export default function MatchResults({
               onClick={(event) => onJournal(event.currentTarget)}
             >
               <Icon name="journal" size={18} />
-              {t("Voir le journal de la partie", "View game log")}
+              {t("Voir le journal", "View game log")}
             </button>
             <button
+              ref={swap}
               type="button"
               className="text-button"
-              onClick={() => setBoard(true)}
+              onClick={() => show(true)}
             >
               <Icon name="globe" size={18} />
               {t("Voir le plateau", "Show the board")}

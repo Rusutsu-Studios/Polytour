@@ -22,14 +22,20 @@ function findLot(stage: HTMLElement, tile: number) {
   if (flat) {
     const button = flat.querySelectorAll<HTMLElement>("button")[tile];
     if (!button) return null;
-    const top = flat.offsetTop + button.offsetTop - flat.scrollTop;
+    // From the stage, which may be sliding, and in window pixels whatever zoom
+    // the flat board has.
+    const still = stage.getBoundingClientRect();
+    const box = button.getBoundingClientRect();
     return {
-      x: flat.offsetLeft + button.offsetLeft + button.offsetWidth / 2,
-      bottom: top + button.offsetHeight,
-      tip: top + 4,
+      x: box.left - still.left + box.width / 2,
+      bottom: box.bottom - still.top,
+      tip: box.top - still.top + 4,
     };
   }
-  const layer = stage.querySelector<HTMLElement>(".canvas-layer");
+  // Only once it has drawn: without WebGL the flat board takes its place.
+  const layer = stage.querySelector<HTMLElement>(
+    '.canvas-layer[data-scene-ready="true"]',
+  );
   if (!layer || !spots) return null;
   const read = (name: string) => Number(layer.dataset[name] ?? 0) || 0;
   const ui = Number.parseFloat(
@@ -72,7 +78,11 @@ export function useBoardFocus(
     let current = true;
     // A page that opens on a decision still waits for its board.
     const arrivals = new MutationObserver(() => place());
-    arrivals.observe(stage, { childList: true, subtree: true });
+    arrivals.observe(stage, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ["data-scene-ready"],
+    });
     const place = () => {
       if (!current) return;
       const lots = wanted

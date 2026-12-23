@@ -97,7 +97,7 @@ export default function SaleStrip({
         className="tray-ribbon strip-ribbon"
         data-tone={settled ? "gain" : "loss"}
       >
-        <h2 id="decision-heading">
+        <h2 id="decision-heading" tabIndex={-1}>
           {named(
             settled
               ? t("Vendre encore ?", "Sell more?")

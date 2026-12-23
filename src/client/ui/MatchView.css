@@ -21,6 +21,9 @@
   max-height: calc(100 * var(--uvh) - 220px);
   translate: -50% 0;
 }
+.contextual-action:focus {
+  outline: none;
+}
 .spectator-note {
   width: max-content;
   max-width: 100%;

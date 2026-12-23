@@ -19,7 +19,10 @@
   display: grid;
   flex: 1;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  align-items: start;
+  min-height: 0;
+}
+/* Each page turns on its own: the rules stay in view beside the last card. */
+.help-pages > * {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -108,6 +111,11 @@
 @media (max-width: 860px) {
   .help-pages {
     display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .help-pages > * {
+    overflow: visible;
   }
   .help-card-shortcut {
     display: inline-flex;
@@ -139,7 +147,8 @@
     display: block;
     overflow-y: auto;
   }
-  .help-pages {
+  .help-pages,
+  .help-pages > * {
     overflow: visible;
   }
 }

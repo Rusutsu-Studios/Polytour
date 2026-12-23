@@ -257,7 +257,8 @@ export default function PauseMenu({
         dismiss();
       }}
     >
-      {game && page !== "settings" && (
+      {/* A vote shows the figurines of everyone who has to answer. */}
+      {game && page !== "settings" && !vote && (
         <PlayerCrew
           seats={game.players.map((player) => player.seat)}
           mood={(seat) =>

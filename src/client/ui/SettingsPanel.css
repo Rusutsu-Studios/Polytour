@@ -6,8 +6,11 @@
 .pause-dialog[data-page="settings"] .pause-dialog-body {
   display: flex;
   flex-direction: column;
-  height: min(560px, calc(100svh / var(--ui-zoom) - 112px));
-  padding: 0;
+  /* Video fits without scrolling, down to a window 720 px high. */
+  height: min(568px, calc(100svh / var(--ui-zoom) - 164px));
+  max-height: none;
+  /* The sheet's lip stays in front of what scrolls. */
+  padding: 0 0 var(--lip-l);
   border-radius: 0 0 22px 22px;
   overflow: hidden;
 }
@@ -194,7 +197,8 @@
 .settings-segments:has(svg) .toy-segment {
   --lip: var(--surface-deep);
   grid-template-rows: 68px auto;
-  padding: 0 0 10px;
+  row-gap: 7px;
+  padding: 0 0 13px;
   overflow: hidden;
   border: var(--outline);
   border-radius: var(--radius-control);
@@ -207,7 +211,6 @@
   align-self: stretch;
   width: 100%;
   height: 68px;
-  margin-bottom: 7px;
   padding: 5px 0 3px;
   border-bottom: var(--outline);
   background: var(--sky-soft);
@@ -298,6 +301,7 @@
 /* The same switch as .toy-switch, drawn on the button's pseudo-elements. */
 .settings-streamer .streamer-toggle::before {
   content: "";
+  box-sizing: border-box;
   flex: none;
   order: 1;
   width: 62px;
@@ -311,10 +315,11 @@
 
 .settings-streamer .streamer-toggle::after {
   content: "";
+  box-sizing: border-box;
   position: absolute;
-  inset: calc(50% - 20px) 23px auto auto;
-  width: 38px;
-  height: 38px;
+  inset: calc(50% - 21px) 22px auto auto;
+  width: 42px;
+  height: 42px;
   border: var(--outline);
   border-radius: 50%;
   background: var(--surface);
@@ -328,7 +333,7 @@
 }
 
 .settings-streamer .streamer-toggle[aria-pressed="true"]::after {
-  transform: translateX(26px);
+  transform: translateX(24px);
 }
 
 .settings-actions {
@@ -481,16 +486,6 @@
 }
 
 @media (forced-colors: active) {
-  .settings-switch {
-    appearance: auto;
-  }
-
-  .settings-segments label[data-selected="true"],
-  .settings-tabs button[aria-selected="true"] {
-    outline: 2px solid Highlight;
-    outline-offset: -3px;
-  }
-
   /* Forced colours drop the fills, so this switch brings its own. */
   .settings-streamer .streamer-toggle:is(::before, ::after) {
     forced-color-adjust: none;
@@ -504,12 +499,11 @@
 
   .settings-streamer .streamer-toggle::after {
     border-color: ButtonText;
-    background: ButtonText;
+    background: Canvas;
     box-shadow: none;
   }
 
   .settings-streamer .streamer-toggle[aria-pressed="true"]::before {
-    border-color: Highlight;
     background: Highlight;
   }
 }

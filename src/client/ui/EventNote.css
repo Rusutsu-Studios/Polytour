@@ -93,9 +93,6 @@
   left: 14px;
   font-size: 17px;
 }
-.event-note[data-moment="tax"] .price-tag {
-  font-size: 6.4em;
-}
 .event-note-copy {
   position: relative;
   display: grid;

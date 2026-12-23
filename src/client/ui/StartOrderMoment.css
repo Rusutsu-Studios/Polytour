@@ -1,7 +1,20 @@
-/* The question fits on one line, so the answer keeps the room. */
-.start-order-dialog .show-title {
+/* The question and the answer stand in the same place, on the same last line,
+   so nothing under them moves when one takes over from the other. */
+.start-order-headline {
+  display: grid;
+  align-items: end;
+  width: 100%;
+  min-height: 12.4em;
+}
+.start-order-headline > * {
+  grid-area: 1 / 1;
+}
+.start-order-headline > .show-title {
   font-size: 5.4em;
   white-space: nowrap;
+}
+.start-order-result .show-title[data-size="large"] {
+  font-size: min(6em, 74em / var(--word));
 }
 .start-order-stage {
   position: relative;
@@ -133,8 +146,7 @@
   right: -3em;
   bottom: 0.4em;
 }
-.start-order-player strong,
-.start-order-sequence li > span:last-child {
+.start-order-player strong {
   min-width: 0;
   overflow: hidden;
   font-family: var(--font-display);
@@ -142,9 +154,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A long name is set smaller rather than cut. */
 .start-order-player strong {
   margin-left: 0.4em;
-  font-size: 1.55em;
+  font-size: clamp(1em, 21em / var(--letters), 1.55em);
 }
 .start-order-number {
   flex: none;
@@ -164,27 +177,9 @@
   background: color-mix(in srgb, #ffffff 35%, var(--starter-color));
 }
 
-.start-order-result {
-  min-height: 2.9em;
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 2.1em;
-  overflow-wrap: anywhere;
-}
-.start-order-dialog[data-revealed="false"] .start-order-result {
-  opacity: 0;
-}
-.start-order-dialog[data-revealed="true"] .start-order-result {
-  animation: start-order-result var(--slow) var(--ease-spring);
-}
-@keyframes start-order-result {
-  from {
-    transform: scale(0.6);
-  }
-}
 .start-order-sequence {
   display: flex;
-  gap: 2.4em;
+  gap: 1.9em;
   margin: 0;
   padding: 0;
   color: #ffffff;
@@ -197,14 +192,18 @@
   position: relative;
   display: grid;
   justify-items: center;
-  align-content: end;
-  width: 7em;
+  align-content: start;
+  /* With fewer players each name has more room. */
+  flex: 0 1 8.6em;
+}
+.start-order-sequence:not(:has(> :nth-child(4))) li {
+  flex-basis: 11em;
 }
 .start-order-sequence li + li::before {
   content: "";
   position: absolute;
   top: 2.4em;
-  left: -1.7em;
+  left: -1.6em;
   width: 1em;
   height: 1em;
   border: solid #ffffff;
@@ -218,20 +217,20 @@
   border-width: var(--line-w);
   border-radius: 50%;
 }
-.start-order-sequence .start-order-number {
-  z-index: 1;
-  margin-top: -0.7em;
-}
 .start-order-sequence li > span:last-child {
+  display: -webkit-box;
   max-width: 100%;
-  margin-top: 0.15em;
+  margin-top: 0.3em;
+  overflow: hidden;
+  font-family: var(--font-display);
   font-size: 1.3em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
-:is(
-    .start-order-player[data-first="true"],
-    .start-order-sequence li:first-child
-  )
-  .start-order-number {
+.start-order-player[data-first="true"] .start-order-number {
   background: var(--yellow);
 }
 @media (max-width: 760px) {

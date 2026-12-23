@@ -61,6 +61,8 @@
   display: flex;
   align-items: center;
   gap: 13px;
+  /* As tall as the switch's knob, which is larger than its groove. */
+  min-height: 42px;
   cursor: pointer;
 }
 .room-lock > span {

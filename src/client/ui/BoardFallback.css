@@ -21,7 +21,7 @@
 /* Clear of the tools and of the strip that asks for a property. */
 .game-shell .flat-board {
   inset: 84px 0 168px;
-  width: min(1000px, 100vw - 420px);
+  width: min(1000px, 100 * var(--uvw) - 420px);
 }
 .flat-board button {
   position: relative;
@@ -114,7 +114,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-template-rows: none;
     grid-auto-rows: 58px;
-    width: calc(100vw - 24px);
+    width: calc(100 * var(--uvw) - 24px);
     overflow: auto;
   }
   .flat-board button {

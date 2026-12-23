@@ -5,7 +5,7 @@ import type {
   PublicState,
 } from "../../shared/engine/index.js";
 import { getProperty } from "../../shared/engine/index.js";
-import { translate as t } from "../i18n.js";
+import { ofName, translate as t } from "../i18n.js";
 import { levelName, money, PLAYER_COLORS, tileName } from "./board-display.js";
 import { cardName } from "./chance-display.js";
 import Icon, { type IconName } from "./Icon.js";
@@ -164,7 +164,7 @@ export function eventText(
         "shield",
         <>
           {t(
-            `Le bouclier de ${tileName(event.tile, state.config)}`,
+            `Le bouclier ${ofName(tileName(event.tile, state.config))}`,
             `The shield on ${tileName(event.tile, state.config)}`,
           )}{" "}
           ({owner(event.tile)}){" "}

@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { type CSSProperties, useEffect, useRef } from "react";
+import { type CSSProperties, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
   type BuildLevel,
@@ -42,6 +42,7 @@ import PlayerAvatar from "./PlayerAvatar.js";
 import RentEffects from "./RentEffects.js";
 import { rentEffects } from "./rent-effects.js";
 import SpaceArt, { spaceAccent } from "./SpaceArt.js";
+import { useModal } from "./useLeaving.js";
 import "./Tray.css";
 import "./CityCard.css";
 
@@ -67,19 +68,8 @@ export default function CityCard({
   useLocale();
   const { reducedMotion } = useDirector();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const previousFocus =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    dialog.showModal();
-    return () => {
-      dialog.close();
-      if (previousFocus?.isConnected) previousFocus.focus();
-    };
-  }, []);
+  // The browser gives the focus back to what had it when the dialog closes.
+  useModal(dialogRef);
 
   const index =
     selected ??
@@ -264,7 +254,7 @@ function headline(
     case "tax":
       return [
         t("De vos propriétés", "Of your properties"),
-        `${ECONOMY.taxPercent} %`,
+        t(`${ECONOMY.taxPercent} %`, `${ECONOMY.taxPercent}%`),
         "loss",
       ];
   }

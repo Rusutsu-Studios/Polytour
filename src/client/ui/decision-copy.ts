@@ -12,7 +12,7 @@ import {
   rentCardPayment,
   type Seat,
 } from "../../shared/engine/index.js";
-import { translate as t } from "../i18n.js";
+import { ofName, translate as t } from "../i18n.js";
 import { levelName, money, tileName, tilePrice } from "./board-display.js";
 import type { BoardPickAction } from "./board-pick.js";
 import { cardName } from "./chance-display.js";
@@ -183,7 +183,10 @@ export function actionLabel(action: Action, state: PublicState): string {
           );
         const city = tileName(action.tile, state.config);
         if (pending.card === "Forced Sale")
-          return t(`Forcer la vente de ${city}`, `Force the sale of ${city}`);
+          return t(
+            `Forcer la vente ${ofName(city)}`,
+            `Force the sale of ${city}`,
+          );
         if (pending.card === "Shield")
           return t(`Protéger ${city}`, `Protect ${city}`);
         if (pending.card === "Gift") return t(`Offrir ${city}`, `Give ${city}`);
@@ -243,6 +246,9 @@ export function pickConfirmLabel(
   }
 }
 
+/** Nothing more is built on a hotel. */
+const HOTEL = 4;
+
 /** One line describing what the clicked space means for this decision. */
 export function pickDetail(
   action: BoardPickAction,
@@ -271,10 +277,15 @@ export function pickDetail(
           `Votre plage · loyer ${money(propertyRent(state, tile))}`,
           `Your beach · rent ${money(propertyRent(state, tile))}`,
         )
-      : t(
-          `Votre ville · ${levelName(property?.level ?? 0)} · construire`,
-          `Your city · ${levelName(property?.level ?? 0)} · build`,
-        );
+      : (property?.level ?? 0) >= HOTEL
+        ? t(
+            `Votre ville · ${levelName(HOTEL)}`,
+            `Your city · ${levelName(HOTEL)}`,
+          )
+        : t(
+            `Votre ville · ${levelName(property?.level ?? 0)} · construire`,
+            `Your city · ${levelName(property?.level ?? 0)} · build`,
+          );
   return resort
     ? t(
         `Plage libre · ${money(tilePrice(tile, state) ?? 0)}`,

@@ -1,14 +1,4 @@
-/* The tax office, with what it takes on a tag. */
+/* The tax office. */
 .tax-art {
-  position: relative;
   width: 33em;
-}
-.tax-art .price-tag {
-  --hole: 0.36em;
-  position: absolute;
-  right: -0.4em;
-  bottom: 0.3em;
-  font-size: 4.2em;
-  color: var(--red-text);
-  rotate: -8deg;
 }

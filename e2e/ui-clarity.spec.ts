@@ -181,6 +181,13 @@ async function decisionRoom(
         JSON.stringify({ type: "events", fromSeq, toSeq: seq, events }),
       );
     },
+    /** Answers the last intent, after the events it caused. */
+    acknowledge() {
+      const last = intents.at(-1);
+      if (!socket || !last) throw new Error("Expected an intent to answer");
+      const { id } = JSON.parse(last) as { id: string };
+      socket.send(JSON.stringify({ type: "ack", id }));
+    },
   };
 }
 
@@ -1395,4 +1402,223 @@ test("own and opponent cards and taxes keep readable holds and cancel on recover
   await expect(page.locator(".chance-impact")).toContainText("100 k");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.locator(".chance-dialog, .event-note")).toHaveCount(0);
+});
+
+test("the focus of a keyboard player waits for the next answer, never on the page", async ({
+  page,
+}) => {
+  const room = await decisionRoom(page);
+  const focused = () =>
+    page.evaluate(() => {
+      const held = document.activeElement;
+      return held?.closest(".contextual-action") ? held.className : "elsewhere";
+    });
+  const place = page.locator(".contextual-action");
+  const roll = page.locator(".roll-button");
+  const open = (pending: PublicState["pending"]) => {
+    if (!pending) throw new Error("Expected a decision");
+    room.send([
+      { type: "DecisionClosed" },
+      { type: "DecisionOpened", pending },
+    ]);
+  };
+  const deadline = Date.now() + 60_000;
+  await expect(page.locator(".decision-popup #decision-heading")).toBeFocused();
+  await page.keyboard.press("Tab");
+
+  // The decision is over and somebody else plays: nothing to press yet.
+  room.send([
+    { type: "DecisionClosed" },
+    {
+      type: "TurnAdvanced",
+      activeSeat: 1,
+      round: 1,
+      roundSeatsRemaining: [1],
+    },
+    { type: "DecisionOpened", pending: { kind: "roll", seat: 1, deadline } },
+  ]);
+  await expect(page.locator(".decision-popup")).toHaveCount(0);
+  await expect(place).toBeFocused();
+
+  open({ kind: "roll", seat: 0, deadline });
+  await expect(roll).toBeFocused();
+  open({ kind: "travel", seat: 0, fee: 0, targets: [4, 11], deadline });
+  await expect(page.locator(".decision-strip #decision-heading")).toBeFocused();
+  // One Tab from the question to the list of its answers.
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Destination", { exact: true })).toBeFocused();
+
+  // A menu keeps the focus of whoever opened it.
+  const tool = page.getByRole("button", { name: "Menu pause", exact: true });
+  await tool.press("Enter");
+  await expect(page.locator(".pause-dialog")).toBeVisible();
+  open({ kind: "roll", seat: 0, deadline });
+  await expect(roll).toBeAttached();
+  expect(await focused()).toBe("elsewhere");
+  await page.keyboard.press("Escape");
+  await expect(tool).toBeFocused();
+
+  // The same turn under the mouse: the page moves nothing, and the keys of the
+  // board answer as before.
+  open({ kind: "roll", seat: 1, deadline });
+  await expect(roll).toHaveCount(0);
+  await page.locator(".player-roster").evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+  });
+  await page.mouse.click(4, 400);
+  open({ kind: "roll", seat: 0, deadline });
+  await expect(roll).toBeVisible();
+  await expect(roll).not.toBeFocused();
+});
+
+test("the podium keeps the focus of its two views and shows no spent clock", async ({
+  page,
+}) => {
+  const room = await decisionRoom(page);
+  await expect(page.locator(".match-clock")).toBeVisible();
+  await page.locator(".decision-popup .button.quiet").press("Enter");
+  room.send([
+    { type: "DecisionClosed" },
+    {
+      type: "GameOver",
+      winner: 0,
+      kind: "time-limit",
+      standings: [
+        { seat: 0, netWorth: 2_000_000 },
+        { seat: 1, netWorth: 1_000_000 },
+      ],
+    },
+  ]);
+  const end = page.locator(".match-end-panel");
+  const tools = page.getByRole("navigation", { name: "Outils de la partie" });
+  const recentre = tools.getByRole("button", { name: "Recentrer le plateau" });
+  await expect(page.locator("#winner-heading")).toBeFocused();
+  await expect(end).toHaveAccessibleName(/Camille/);
+  await expect(page.locator(".match-clock")).toHaveCount(0);
+  await expect(recentre).toHaveCount(0);
+  await expect(
+    tools.getByRole("button", { name: "Couper le son" }),
+  ).toBeVisible();
+  await expect(
+    tools.getByRole("button", { name: "Comment jouer" }),
+  ).toBeVisible();
+
+  const board = page.getByRole("button", { name: "Voir le plateau" });
+  const podium = page.getByRole("button", { name: "Voir le podium" });
+  await board.press("Enter");
+  await expect(podium).toBeFocused();
+  await expect(end).toHaveAccessibleName("Fin de partie");
+  await expect(recentre).toBeVisible();
+  await expect(page.locator(".match-clock")).toHaveCount(0);
+  await podium.press("Enter");
+  await expect(board).toBeFocused();
+  await expect(end).toHaveAccessibleName(/Camille/);
+});
+
+test("a refused room code is explained at the field that holds it", async ({
+  page,
+}) => {
+  await page.route("**/api/rooms/**", (route) =>
+    route.fulfill({ status: 503, json: { error: "room-service-unavailable" } }),
+  );
+  await page.goto("/");
+  await page.getByLabel("Votre nom de joueur").fill("Camille");
+  const code = page.getByLabel("Vous avez un code ?");
+  await code.fill("ABCD23");
+  await code.press("Enter");
+  const message = page.getByRole("alert");
+  await expect(message).toContainText("HTTP 503");
+  await expect(code).toHaveAttribute("aria-invalid", "true");
+  await expect(code).toHaveAccessibleDescription(/HTTP 503/);
+  const [bubble, field, play] = await Promise.all(
+    [message, code, page.locator(".welcome-play")].map((part) =>
+      part.boundingBox(),
+    ),
+  );
+  if (!bubble || !field || !play) throw new Error("Expected the welcome form");
+  // Beside the code, not under the button that did nothing wrong.
+  const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
+  expect(Math.abs(middle(bubble) - middle(field))).toBeLessThan(
+    Math.abs(middle(bubble) - middle(play)),
+  );
+});
+
+test("high contrast shows which setting is chosen and which switch is on", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Réglages" }).click();
+  const paint = (target: Locator) =>
+    target.evaluate((element) => {
+      const { backgroundColor, color } = getComputedStyle(element);
+      return { backgroundColor, color };
+    });
+  const tabs = page.getByRole("tab");
+  const chosen = await paint(page.getByRole("tab", { selected: true }));
+  const other = await paint(tabs.nth(1));
+  expect(chosen.backgroundColor).not.toBe(other.backgroundColor);
+  expect(chosen.color).not.toBe(chosen.backgroundColor);
+
+  const graphics = page.locator(".settings-segments").first();
+  const picked = await paint(
+    graphics.locator("label").filter({ has: page.locator("input:checked") }),
+  );
+  const rest = await paint(
+    graphics
+      .locator("label")
+      .filter({ has: page.locator("input:not(:checked)") })
+      .first(),
+  );
+  expect(picked.backgroundColor).not.toBe(rest.backgroundColor);
+
+  const lock = page.getByRole("checkbox", { name: /Verrouiller la vue/ });
+  const off = await paint(lock);
+  await lock.check();
+  await expect
+    .poll(async () => (await paint(lock)).backgroundColor)
+    .not.toBe(off.backgroundColor);
+});
+
+test("a pause menu reopened before a slow server resumed the game stays open", async ({
+  page,
+}) => {
+  const room = await decisionRoom(page);
+  const sent = () =>
+    room.intents.map((intent) => JSON.parse(intent).action.type);
+  const open = page.getByRole("button", { name: "Menu pause", exact: true });
+  const menu = page.locator(".pause-dialog");
+  const pending = {
+    kind: "buy",
+    seat: 0,
+    tile: 1,
+    maxLevel: 2,
+    deadline: Date.now() + 60_000,
+  } as const;
+  // The tools are out of reach while a decision covers the board.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".decision-resume")).toBeVisible();
+  await open.click();
+  await expect.poll(sent).toEqual(["RequestPause"]);
+  room.send([
+    {
+      type: "PauseChanged",
+      pause: { kind: "paused", requestedBy: 0, startedAt: Date.now() },
+      pauseCooldownUntil: 0,
+    },
+  ]);
+  room.acknowledge();
+  await expect(menu).toContainText("La partie est en pause.");
+
+  await page.keyboard.press("Escape");
+  await expect.poll(sent).toEqual(["RequestPause", "ResumeGame"]);
+  await open.click();
+  await expect(menu).toBeVisible();
+  // The answer to the first closing only arrives now.
+  room.send([{ type: "GameResumed", seat: 0, pending, matchDeadline: null }]);
+  room.acknowledge();
+  await expect
+    .poll(sent)
+    .toEqual(["RequestPause", "ResumeGame", "RequestPause"]);
+  await expect(menu).toBeVisible();
 });

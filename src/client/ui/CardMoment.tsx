@@ -1,9 +1,15 @@
 import { AnimatePresence } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { DECISION_TIMING } from "../../shared/board/index.js";
+import {
+  DECISION_TIMING,
+  ECONOMY,
+  ruleEconomy,
+} from "../../shared/board/index.js";
 import {
   BAD_CHANCE_CARDS,
+  economyRule,
   type GameEvent,
+  type PublicState,
   type Seat,
 } from "../../shared/engine/index.js";
 import {
@@ -11,7 +17,7 @@ import {
   director,
   useDirector,
 } from "../director/director.js";
-import { useLocale } from "../i18n.js";
+import { translate, useLocale } from "../i18n.js";
 import { money } from "./board-display.js";
 import { cardReach, describeCardNews } from "./card-news.js";
 import { type CardDraw, describeCard } from "./chance-display.js";
@@ -21,6 +27,7 @@ import PurchaseNotice, { PurchaseNote } from "./Notice.js";
 import Show, {
   ShowContinue,
   ShowDialog,
+  ShowFact,
   ShowPlayer,
   ShowTitle,
 } from "./Show.js";
@@ -154,6 +161,17 @@ export default function CardMoment({
   );
 }
 
+/** Why it is this much: a share of the investment, or the least it can be. */
+function taxReason(event: Moment["event"], state: PublicState) {
+  const { minimumTax } = ruleEconomy(economyRule(state.config));
+  return event.type === "MoneyTransferred" && event.amount === minimumTax
+    ? translate("C’est l’impôt minimum.", "This is the minimum tax.")
+    : translate(
+        `${ECONOMY.taxPercent} % du montant investi.`,
+        `${ECONOMY.taxPercent}% of the money invested.`,
+      );
+}
+
 function MomentPiece({
   moment: { event, context, readingMs },
   obscured,
@@ -206,10 +224,7 @@ function MomentPiece({
   const art = drawn ? (
     <DrawnCard card={drawn.card} roll={drawn.roll} />
   ) : (
-    <div className="tax-art" aria-hidden="true">
-      <SpaceArt kind="tax" className="chance-art" />
-      <b className="price-tag">- {paid}</b>
-    </div>
+    <SpaceArt kind="tax" className="chance-art tax-art" />
   );
   if (!mine && !reach)
     return (
@@ -243,7 +258,9 @@ function MomentPiece({
       data-moment={drawn ? "card" : "tax"}
       data-bad={tone === "bad"}
       aria-labelledby="chance-title"
-      aria-describedby="chance-description"
+      aria-describedby={
+        drawn ? "chance-description" : "tax-amount chance-description"
+      }
     >
       <Show
         className="chance-card"
@@ -252,17 +269,34 @@ function MomentPiece({
         art={art}
       >
         <ShowPlayer seat={seat} name={name} mood={bad ? "shock" : "joy"}>
-          {drawn ? t("Carte Surprise", "Chance card") : t("Impôts", "Taxes")}
+          {drawn ? (
+            t("Carte Surprise", "Chance card")
+          ) : (
+            <h2 id="chance-title">{title}</h2>
+          )}
         </ShowPlayer>
-        <ShowTitle id="chance-title" reducedMotion={reducedMotion}>
-          {title}
-        </ShowTitle>
-        <p id="chance-description" className="show-fact chance-impact">
+        {card ? (
+          <ShowTitle id="chance-title" reducedMotion={reducedMotion}>
+            {title}
+          </ShowTitle>
+        ) : (
+          <ShowTitle
+            id="tax-amount"
+            className="chance-impact"
+            size="amount"
+            reducedMotion={reducedMotion}
+          >
+            {`- ${paid}`}
+          </ShowTitle>
+        )}
+        <ShowFact
+          id="chance-description"
+          className={card ? "chance-impact" : ""}
+        >
           {reach && drawn
             ? describeCardNews(drawn, state, seats.length === 1)
-            : (card?.short ??
-              t(`${paid} versés à la banque.`, `${paid} paid to the bank.`))}
-        </p>
+            : (card?.short ?? taxReason(event, state))}
+        </ShowFact>
         <ShowContinue readingMs={readingMs} onClick={onDone}>
           {t("Continuer", "Continue")}
         </ShowContinue>

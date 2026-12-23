@@ -117,7 +117,7 @@ flowchart LR
 
 | Event | Animation | Budget |
 | --- | --- | --- |
-| `GameCreated` | The opening wheel places names in their HUD corners, spins onto the server-selected starter for 3.6 seconds, then holds the result and clockwise order for 3.4 seconds. Name badges show their colours while spinning and receive order numbers at the reveal. Reconnect snapshots snap without replaying it. Start playing or Escape skips; reduced motion shows the result without spinning. | 7.0 s |
+| `GameCreated` | The opening wheel places names in their HUD corners, spins onto the server-selected starter for 3.6 seconds, then stamps the starter in place of the question and holds it over the clockwise order for 3.4 seconds. Name badges show their colours while spinning and receive order numbers at the reveal. Reconnect snapshots snap without replaying it. Start playing or Escape skips; reduced motion shows the result without spinning. | 7.0 s |
 | `DiceRolled` | Dice thrown from the player's side, tumble, bounce, settle on the server's values; camera micro-shake on impact; values pop above dice. Doubles: gold flash + "DOUBLE!" stamp. | 1.2 s |
 | `PawnMoved` | Pawn hops tile-to-tile on an arc with squash & stretch (anticipation → hop → land squash). Each tile gives a small "press" and a soft tick sound whose pitch climbs. Camera follows with damped lerp. Teleports: pawn spins up into a light beam, lands with a ring shockwave. | 0.28 s / tile |
 | `SalaryPaid` | Start tile flares; coins arc into the player's corner HUD; counter rolls up. | 0.8 s |
@@ -130,7 +130,7 @@ flowchart LR
 | `CardDrawn` | A tilted band of rays opens across the window, the card pops onto it (or drops, for a bad one), its title is stamped and it holds for reading. | 0.9 s, then the hold |
 | `SentToIsland` | Pawn launched in an arc onto the Island corner; waves ripple; pawn gets a small life-ring. | 1.0 s |
 | `MonopolyThreat` | Missing tiles pulse with a warning glow + a tense sting. | 1.0 s |
-| `PlayerBankrupt` | Player's buildings crumble into particles, tiles fade to neutral, a red banner crosses the sky with the player's dizzy figurine, and the corner HUD marks bankruptcy while preserving player identity. | 1.8 s, banner 2.8 s |
+| `PlayerBankrupt` | Player's buildings crumble into particles, tiles fade to neutral, a red board drops from behind the clock with the player's dizzy figurine and the debt they could not pay, and the corner HUD marks bankruptcy while preserving player identity. | 1.8 s, red board 2.8 s |
 | `GameOver` | A podium takes the window: each player on a step in their colour, the winner larger with the cup, and the final standings beside it. One button shows the finished board again. | 4-6 s |
 
 Rule of thumb: an ordinary turn (roll → move 7 tiles → pay rent) should read in
@@ -240,9 +240,10 @@ gives the cost and rent of every building level, with the current one marked. A
 city's festival or full-country bonus adds its own column. Resorts list their
 rent by how many resorts the owner holds. Every figure comes from the shared
 engine (`propertyRentAt`, `rentBoost`, `buyoutPrice`), never from UI arithmetic.
-Every space opens at the same size. The card describes only the clicked space;
+The portrait keeps one size and the sheet is as tall as its rule. The card describes only the clicked space;
 close it and select another space on the board to inspect that space.
-Escape, the close button or a backdrop click closes it.
+Escape, the close button or a backdrop click closes it; it drops away in 160 ms
+while the focus is already back on the board.
 
 The Director has a separate DOM presenter alongside its scene animator.
 `ui/Show.tsx` stages every moment that stops play for the people of this screen: a band of rays opens across the
@@ -264,19 +265,20 @@ effects play. Continue and Escape resolve that moment; state recovery, snapshot
 replacement and reconnect cancel it. This reading hold uses the existing
 decision clock; the engine reserves its full budget before the next decision or
 bot action. A `MoneyTransferred` event with reason `Tax` opens a matching
-six-second payment moment for every observer, naming the payer and exact amount.
+six-second payment moment for every observer: the exact amount is the title, above the
+reason, beside the payer's name.
 Its hold runs alongside the money animation and ends before the next event.
 A `PurchaseUnaffordable` event opens a four-second notice for every observer: on the
 buyer's own screen the city in its owner's colour with its price on a tag, the buyer's
 sad figurine, the owner's laughing one for a buyout, and a title above the price and
 their cash; elsewhere a note with the city, its price and one sentence.
-Every piece leaves inside its event's reserved time, in 160 ms, so the queue and the
+Every piece leaves inside its event's reserved time, in 160 ms at most, so the queue and the
 decision clock never wait for an exit.
 The starting order opens once the board is drawn, after 2.5 seconds at the latest, and
 always ends within the seven seconds the engine reserves for it: a late board shortens
 the spin, never the time to read the answer.
-`PlayerBankrupt` slides a red banner across the sky for 2.8 seconds
-(`ui/RuinBanner.tsx`). It never holds the queue and lets clicks through; the
+`PlayerBankrupt` drops a red board from behind the match clock for 2.8 seconds
+(`ui/RuinBanner.tsx`), with the debt and who is owed. It never holds the queue and lets clicks through; the
 bankruptcy that ends the match is told by the podium instead.
 Reduced motion keeps a static moment and its instructions, without confetti, turning
 rays or a reading clock. Card art is documented in [CARD_ART.md](CARD_ART.md).

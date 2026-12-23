@@ -152,9 +152,9 @@ function StartOrder({
 }) {
   const { t } = useLocale();
   const [settled, setSettled] = useState(spinMs === 0);
-  const starter = state.players.find(
-    (player) => player.seat === state.activeSeat,
-  );
+  const starterName =
+    state.players.find((player) => player.seat === state.activeSeat)?.name ??
+    t("Le premier joueur", "The first player");
   const angle = POINTER_ANGLES[state.activeSeat];
   const order = state.startingTurnOrder
     .map((seat) => state.players.find((player) => player.seat === seat))
@@ -240,28 +240,38 @@ function StartOrder({
                   <span className="start-order-number" aria-hidden="true">
                     {settled ? state.startingTurnOrder.indexOf(seat) + 1 : null}
                   </span>
-                  <strong title={player.name}>{player.name}</strong>
+                  <strong
+                    title={player.name}
+                    style={{ "--letters": player.name.length } as CSSProperties}
+                  >
+                    {player.name}
+                  </strong>
                 </div>
               );
             })}
           </div>
         }
       >
-        <ShowTitle id="start-order-title" reducedMotion={reducedMotion}>
-          {t("Qui commence ?", "Who starts?")}
-        </ShowTitle>
-        <p
-          className="show-fact start-order-result"
-          role="status"
-          aria-live="polite"
-        >
-          {settled
-            ? t(
-                `${starter?.name ?? "Le premier joueur"} commence !`,
-                `${starter?.name ?? "The first player"} starts!`,
-              )
-            : ""}
-        </p>
+        {/* The answer is stamped over the question. */}
+        <div className="start-order-headline">
+          {!settled && (
+            <ShowTitle id="start-order-title" reducedMotion={reducedMotion}>
+              {t("Qui commence ?", "Who starts?")}
+            </ShowTitle>
+          )}
+          <div className="start-order-result" role="status" aria-live="polite">
+            {settled && (
+              <ShowTitle
+                id="start-order-title"
+                size={starterName.length > 12 ? "sentence" : "large"}
+                delay={spinMs ? 0 : undefined}
+                reducedMotion={reducedMotion}
+              >
+                {t(`${starterName} commence !`, `${starterName} starts!`)}
+              </ShowTitle>
+            )}
+          </div>
+        </div>
         <ol
           className="start-order-sequence"
           aria-label={t("Ordre de jeu", "Turn order")}
@@ -273,17 +283,6 @@ function StartOrder({
                 seat={player.seat}
                 mood={index === 0 ? "joy" : "calm"}
               />
-              <span
-                className="start-order-number"
-                style={
-                  {
-                    "--starter-color": PLAYER_COLORS[player.seat],
-                  } as CSSProperties
-                }
-                aria-hidden="true"
-              >
-                {index + 1}
-              </span>
               <span>{player.name}</span>
             </li>
           ))}

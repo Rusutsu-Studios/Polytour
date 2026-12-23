@@ -76,7 +76,8 @@
 
   /* Interface zoom on large screens. Only DOM layers use it: the WebGL canvas
      keeps its own size. Viewport units inside a zoomed layer grow with it, so
-     use these two instead. */
+     use these two instead: base.css sets them again for the pieces of a match,
+     which have their own zoom. */
   --ui-zoom: 1;
   --uvw: calc(1vw / var(--ui-zoom));
   --uvh: calc(1svh / var(--ui-zoom));

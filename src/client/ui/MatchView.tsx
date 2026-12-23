@@ -99,6 +99,8 @@ export default function MatchView({
   const soloObservedPause = useRef(game.pause?.kind === "paused");
   const [tool, setTool] = useState<GameTool>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
+  // The finished board stays one click away behind the podium.
+  const [boardShown, setBoardShown] = useState(false);
   const [saleSelection, setSaleSelection] = useState<{
     gameId: string;
     pending: PublicState["pending"];
@@ -107,8 +109,12 @@ export default function MatchView({
   const moves = useMoneyMoves();
   const overlayTrigger = useRef<HTMLButtonElement | null>(null);
   const toolRef = useRef<HTMLElement | null>(null);
+  const answerRef = useRef<HTMLDivElement | null>(null);
   const decidingSeat = game.pending?.seat ?? game.activeSeat;
   const authoritative = serverState ?? game;
+  // Nothing is left to play: the podium stands over the board, or beside it.
+  const ended = game.status === "finished" && game.result !== null && !busy;
+  const podium = ended && !boardShown;
   // This screen plays its own seat and any local players sharing it. Whoever
   // of them decides now is the seat it acts for; someone waiting acts for none.
   const own = room.you?.seat ?? null;
@@ -154,6 +160,8 @@ export default function MatchView({
       soloObservedPause.current = true;
       if (!pauseOpen) {
         soloMenuPause.current = false;
+        // Our own resume: its answer must not close a menu reopened meanwhile.
+        soloObservedPause.current = false;
         room.act({ type: "ResumeGame" }, pauseSeat);
       }
     } else if (soloObservedPause.current && !authoritative.pause) {
@@ -412,6 +420,87 @@ export default function MatchView({
         </SceneBoundary>
       </div>
 
+      {/* Next to the board in the page as well: one Tab from the lots to the
+          answer, and none through the tools. */}
+      <AnimatePresence mode="wait">
+        {ended && game.result ? (
+          <motion.section
+            key="finished"
+            className="match-end-panel"
+            aria-labelledby={podium ? "winner-heading" : undefined}
+            aria-label={podium ? undefined : t("Fin de partie", "Match over")}
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: reducedMotion ? 0 : 0.2 }}
+          >
+            <MatchResults
+              reducedMotion={reducedMotion}
+              players={game.players}
+              result={game.result}
+              board={boardShown}
+              onBoard={setBoardShown}
+              leader={leader}
+              leaderName={leaderName}
+              disabled={room.connection !== "online"}
+              pending={room.pending}
+              onLobby={room.returnToLobby}
+              onLeave={onLeave}
+              onJournal={(button) => showTool("journal", button)}
+              leaving={room.leaving}
+            />
+          </motion.section>
+        ) : (
+          <motion.div
+            key="decision"
+            ref={answerRef}
+            className="contextual-action"
+            role="group"
+            aria-label={t("Décision en cours", "Current decision")}
+            // Where the focus of a keyboard player waits between two answers.
+            tabIndex={-1}
+            data-sale={Boolean(salePending && !busy)}
+            initial={false}
+            animate={{ opacity: 1 }}
+          >
+            {own === null && (
+              <div className="spectator-note">
+                <WaitingNotice
+                  lobby={room.lobby}
+                  member={room.you?.member ?? null}
+                />
+              </div>
+            )}
+            <DecisionPanel
+              place={answerRef}
+              state={serverState ?? game}
+              seat={controlSeat}
+              playerName={
+                sharedScreen && controlSeat !== null
+                  ? authoritative.players.find(
+                      (player) => player.seat === controlSeat,
+                    )?.name
+                  : undefined
+              }
+              act={(action) =>
+                room.act(
+                  action,
+                  controlSeat !== null && controlSeat !== own
+                    ? controlSeat
+                    : undefined,
+                )
+              }
+              blocked={saleBlocked}
+              randomness={room.randomness}
+              obscured={pauseOpen || pausedAt !== null}
+              selected={decisionSelected}
+              onSelect={salePending ? inspectTile : onSelect}
+              picked={picked}
+              onPick={choosePick}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <RuinBanner />
       <CardMoment obscured={pauseOpen} seats={mySeats} />
 
@@ -419,66 +508,72 @@ export default function MatchView({
         game={game}
         deadline={authoritative.matchDeadline}
         finished={authoritative.status === "finished"}
+        ended={ended}
         pausedAt={pausedAt}
         connection={room.connection}
         onPauseMenu={() => openPauseMenu()}
       >
         <SoundToggle compact />
-        <ActionButton
-          type="button"
-          className="game-tool-button"
-          aria-label={t("Recentrer le plateau", "Reset board view")}
-          data-help-title={t("Recentrer le plateau", "Reset board view")}
-          data-help-message={t(
-            "Revenir à la vue par défaut.",
-            "Return to the default view.",
-          )}
-          data-help-pin="false"
-          disabled={!boardZoomAvailable}
-          disabledReason={t(
-            "Le recentrage est disponible sur le plateau 3D.",
-            "Reset view is available on the 3D board.",
-          )}
-          onClick={onViewReset}
-        >
-          <Icon name="target" size={24} />
-        </ActionButton>
-        <button
-          type="button"
-          className="game-tool-button"
-          aria-label={t("Carnet de voyage", "Game log")}
-          title={t("Carnet de voyage", "Game log")}
-          aria-expanded={tool === "journal"}
-          aria-controls="game-tool-panel"
-          onClick={(event) => showTool("journal", event.currentTarget)}
-        >
-          <Icon name="journal" size={24} />
-        </button>
-        <button
-          type="button"
-          className={`game-tool-button ${room.randomness?.proof?.verified ? "proof-verified" : ""}`}
-          aria-label={diceToolLabel}
-          title={diceToolLabel}
-          aria-expanded={tool === "proof"}
-          onClick={(event) => showTool("proof", event.currentTarget)}
-        >
-          <Icon
-            name={config.randomnessMode === "drand" ? "shield" : "dice"}
-            size={24}
-          />
-        </button>
-        <button
-          type="button"
-          className="game-tool-button"
-          aria-label={t("Règles de la partie", "Game rules")}
-          title={t("Règles de la partie", "Game rules")}
-          aria-haspopup="dialog"
-          onClick={(event) =>
-            openPauseMenu("rules", false, event.currentTarget)
-          }
-        >
-          <Icon name="sliders" size={24} />
-        </button>
+        {/* These four are about the board, which the podium hides. */}
+        {!podium && (
+          <>
+            <ActionButton
+              type="button"
+              className="game-tool-button"
+              aria-label={t("Recentrer le plateau", "Reset board view")}
+              data-help-title={t("Recentrer le plateau", "Reset board view")}
+              data-help-message={t(
+                "Revenir à la vue par défaut.",
+                "Return to the default view.",
+              )}
+              data-help-pin="false"
+              disabled={!boardZoomAvailable}
+              disabledReason={t(
+                "Le recentrage est disponible sur le plateau 3D.",
+                "Reset view is available on the 3D board.",
+              )}
+              onClick={onViewReset}
+            >
+              <Icon name="target" size={24} />
+            </ActionButton>
+            <button
+              type="button"
+              className="game-tool-button"
+              aria-label={t("Carnet de voyage", "Game log")}
+              title={t("Carnet de voyage", "Game log")}
+              aria-expanded={tool === "journal"}
+              aria-controls="game-tool-panel"
+              onClick={(event) => showTool("journal", event.currentTarget)}
+            >
+              <Icon name="journal" size={24} />
+            </button>
+            <button
+              type="button"
+              className={`game-tool-button ${room.randomness?.proof?.verified ? "proof-verified" : ""}`}
+              aria-label={diceToolLabel}
+              title={diceToolLabel}
+              aria-expanded={tool === "proof"}
+              onClick={(event) => showTool("proof", event.currentTarget)}
+            >
+              <Icon
+                name={config.randomnessMode === "drand" ? "shield" : "dice"}
+                size={24}
+              />
+            </button>
+            <button
+              type="button"
+              className="game-tool-button"
+              aria-label={t("Règles de la partie", "Game rules")}
+              title={t("Règles de la partie", "Game rules")}
+              aria-haspopup="dialog"
+              onClick={(event) =>
+                openPauseMenu("rules", false, event.currentTarget)
+              }
+            >
+              <Icon name="sliders" size={24} />
+            </button>
+          </>
+        )}
         <button
           type="button"
           className="game-tool-button"
@@ -545,84 +640,17 @@ export default function MatchView({
         ))}
       </section>
 
-      <AnimatePresence mode="wait">
-        {game.status === "finished" && game.result && !busy ? (
-          <motion.section
-            key="finished"
-            className="match-end-panel"
-            aria-labelledby="winner-heading"
-            initial={reducedMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: reducedMotion ? 0 : 0.2 }}
-          >
-            <MatchResults
-              reducedMotion={reducedMotion}
-              players={game.players}
-              result={game.result}
-              leader={leader}
-              leaderName={leaderName}
-              disabled={room.connection !== "online"}
-              pending={room.pending}
-              onLobby={room.returnToLobby}
-              onLeave={onLeave}
-              onJournal={(button) => showTool("journal", button)}
-              leaving={room.leaving}
-            />
-          </motion.section>
-        ) : (
-          <motion.div
-            key="decision"
-            className="contextual-action"
-            data-sale={Boolean(salePending && !busy)}
-            initial={false}
-            animate={{ opacity: 1 }}
-          >
-            {own === null && (
-              <div className="spectator-note">
-                <WaitingNotice
-                  lobby={room.lobby}
-                  member={room.you?.member ?? null}
-                />
-              </div>
-            )}
-            <DecisionPanel
-              state={serverState ?? game}
-              seat={controlSeat}
-              playerName={
-                sharedScreen && controlSeat !== null
-                  ? authoritative.players.find(
-                      (player) => player.seat === controlSeat,
-                    )?.name
-                  : undefined
-              }
-              act={(action) =>
-                room.act(
-                  action,
-                  controlSeat !== null && controlSeat !== own
-                    ? controlSeat
-                    : undefined,
-                )
-              }
-              blocked={saleBlocked}
-              randomness={room.randomness}
-              obscured={pauseOpen || pausedAt !== null}
-              selected={decisionSelected}
-              onSelect={salePending ? inspectTile : onSelect}
-              picked={picked}
-              onPick={choosePick}
-            />
-          </motion.div>
+      <AnimatePresence>
+        {inspectorOpen && (
+          <CityCard
+            key="city-card"
+            state={game}
+            seat={controlSeat}
+            selected={selected}
+            onClose={closeTools}
+          />
         )}
       </AnimatePresence>
-
-      {inspectorOpen && (
-        <CityCard
-          state={game}
-          seat={controlSeat}
-          selected={selected}
-          onClose={closeTools}
-        />
-      )}
       <AnimatePresence>
         {tool && (
           <motion.section
@@ -633,7 +661,7 @@ export default function MatchView({
             aria-labelledby="tool-title"
             initial={reducedMotion ? false : { opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, pointerEvents: "none" }}
             transition={{ duration: reducedMotion ? 0 : 0.2 }}
           >
             {tool === "journal" && (

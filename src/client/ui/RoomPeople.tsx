@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Seat } from "../../shared/engine/index.js";
 import type { LobbyState } from "../../shared/protocol/index.js";
-import { useLocale } from "../i18n.js";
+import { ofName, useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import Icon from "./Icon.js";
 import PlayerAvatar from "./PlayerAvatar.js";
@@ -208,13 +208,13 @@ export function WaitingRoom({
                         disabled={disabled}
                         waiting={pending}
                         aria-label={t(
-                          `Donner la place de ${bot.name} à ${member.name}`,
+                          `Donner la place ${ofName(bot.name)} à ${member.name}`,
                           `Give ${bot.name}’s seat to ${member.name}`,
                         )}
                         onClick={() => onReplaceBot(member.id, bot.seat)}
                       >
                         <Icon name="bot" size={15} />
-                        {t(`Place de ${bot.name}`, `${bot.name}’s seat`)}
+                        {t(`Place ${ofName(bot.name)}`, `${bot.name}’s seat`)}
                       </ActionButton>
                     ))}
                     <ActionButton

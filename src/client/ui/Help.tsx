@@ -89,7 +89,7 @@ export default function Help({
               <span>
                 {t(
                   "Choisissez un terrain ou un bâtiment. Vos visiteurs paient le loyer\u00a0; les monopoles, les festivals et le championnat l’augmentent.",
-                  "Choose land or a building. Other players pay rent when they land there; complete city groups, festivals and the championship increase the rent.",
+                  "Choose land or a building. Other players pay rent when they land there; complete countries, festivals and the championship increase the rent.",
                 )}
               </span>
             </li>
@@ -109,7 +109,7 @@ export default function Help({
               <span>
                 {t(
                   "Dernier joueur debout, trois monopoles, une ligne complète ou les quatre plages\u00a0: plusieurs routes mènent à la victoire selon les réglages. À la fin du temps, la fortune totale départage les joueurs.",
-                  "Win by being the last player standing, completing three city groups, owning a whole side or all four beaches, depending on the room settings. When time runs out, highest net worth wins.",
+                  "Win by being the last player standing, owning three complete countries, a whole side or all four beaches, depending on the room settings. When time runs out, highest net worth wins.",
                 )}
               </span>
             </li>

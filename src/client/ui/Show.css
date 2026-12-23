@@ -117,6 +117,8 @@
 
 .show-title {
   color: #ffffff;
+  font-family: var(--font-display);
+  font-weight: 400;
   font-size: min(7em, 74em / var(--word));
   line-height: 1;
   overflow-wrap: anywhere;
@@ -130,6 +132,10 @@
 .show-title[data-size="sentence"] {
   font-size: min(4.3em, 74em / var(--word));
   line-height: 1.06;
+}
+.show-title[data-size="amount"] {
+  font-size: 9em;
+  white-space: nowrap;
 }
 .show[data-tone="good"] .show-title {
   color: var(--yellow);
@@ -166,6 +172,9 @@
   rotate: -2deg;
 }
 
+.show-player h2 {
+  font: inherit;
+}
 /* White is too faint on pink at this size. */
 .show[data-tone="good"] .show-player > span {
   color: var(--nuit);

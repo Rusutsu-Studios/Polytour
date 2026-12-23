@@ -203,8 +203,4 @@
   .toy-slider {
     appearance: auto;
   }
-  .toy-segment:has(input:checked) {
-    outline: 2px solid Highlight;
-    outline-offset: -3px;
-  }
 }

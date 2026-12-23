@@ -164,6 +164,15 @@ async function startGame(host: Actor, actors: Actor[], playerCount: number) {
       exact: true,
     })
     .click();
+  // The wheel opens a few frames after the board is drawn. Seen from the start,
+  // it can be waited out below without mistaking "not yet" for "gone".
+  await Promise.all(
+    actors.map((actor) =>
+      expect(actor.page.locator(".start-order-dialog[open]")).toBeVisible({
+        timeout: 10_000,
+      }),
+    ),
+  );
   for (const actor of actors) {
     await expect(actor.page.locator(".player-card")).toHaveCount(playerCount);
     await expect(actor.page.locator(".canvas-layer")).toHaveAttribute(

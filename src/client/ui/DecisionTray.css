@@ -266,6 +266,7 @@
   --hole-fill: var(--surface);
   --hole: 8px;
   grid-row: 2;
+  align-self: center;
   margin-top: -12px;
   border-width: var(--line-w-s);
   font-size: 21px;
@@ -322,7 +323,7 @@
   grid-template-columns: var(--art-side) minmax(0, 1fr);
   align-content: center;
   column-gap: 8px;
-  max-width: 330px;
+  max-width: 396px;
   min-height: 100px;
   padding: 5px 8px 11px 0;
   background: linear-gradient(
@@ -364,7 +365,7 @@
   text-wrap: balance;
 }
 .decision-popup[data-layout="wide"] .choice-card:only-child {
-  max-width: 420px;
+  max-width: 520px;
 }
 /* A held card shows its own drawing, framed like the card in the corner. */
 .decision-popup .choice-art > .choice-luck {

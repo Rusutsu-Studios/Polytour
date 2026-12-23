@@ -147,7 +147,8 @@ a {
 .pause-dialog,
 .help-dialog,
 .luck-card-dialog,
-.changelog-dialog {
+.changelog-dialog,
+.lobby-shell .flat-board {
   zoom: var(--ui-zoom);
 }
 /* Around the board, with a little more where there is room. */
@@ -158,8 +159,11 @@ a {
   .decision-popup,
   .event-note,
   .tool-drawer,
-  .city-card-dialog
+  .city-card-dialog,
+  .game-shell .flat-board
 ) {
+  --uvw: calc(1vw / var(--hud-zoom));
+  --uvh: calc(1svh / var(--hud-zoom));
   zoom: var(--hud-zoom);
 }
 
@@ -244,5 +248,47 @@ a {
   :is(.show-title, .end-title h2, .pause-dialog-header h2, .toy-plate h2) {
     -webkit-text-stroke-width: 0;
     text-shadow: none;
+  }
+  /* Fills are gone too, and they carried every chosen state: what is chosen
+     takes the system's own selection colours. */
+  html:root[lang]
+  :is(.toy-segment:has(input:checked), .settings-tabs [aria-selected="true"]) {
+    border-color: ButtonText;
+    background: Highlight;
+    box-shadow: none;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+  html:root[lang] .toy-switch,
+  html:root[lang] .toy-switch::before {
+    border-color: ButtonText;
+    background: Canvas;
+    box-shadow: none;
+    forced-color-adjust: none;
+  }
+  html:root[lang] .toy-switch:checked {
+    background: Highlight;
+  }
+  html:root[lang] .sale-gauge {
+    background: linear-gradient(
+      to right,
+      Highlight var(--covered),
+      Canvas var(--covered)
+    );
+    forced-color-adjust: none;
+  }
+  /* Pictures and several lines of text: these keep their paper and take a thick
+     frame instead. */
+  html:root[lang]
+  :is(
+    .choice-card[aria-pressed="true"],
+    .sale-tile-quote[aria-pressed="true"],
+    .flat-board button[aria-pressed="true"],
+    .text-button[aria-pressed="true"],
+    .game-tool-button:is([aria-expanded="true"], [aria-pressed="true"])
+  ) {
+    border-color: Highlight;
+    outline: 4px solid Highlight;
+    outline-offset: 0;
   }
 }

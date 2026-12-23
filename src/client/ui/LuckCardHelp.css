@@ -1,6 +1,5 @@
 /* The deck laid out on the table, card by card. */
 .help-cards {
-  min-height: 100%;
   padding: 24px 26px 30px;
   border-left: var(--outline);
   background: var(--sky-soft);

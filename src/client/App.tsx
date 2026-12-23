@@ -30,6 +30,9 @@ import StartOrderMoment from "./ui/StartOrderMoment.js";
 
 const DEFAULT_CONFIG = RoomConfigSchema.parse({});
 
+/** What went wrong on the first page, and which of its two forms says so. */
+type FormError = { from: "play" | "join"; message: string };
+
 function App() {
   useLocale();
   const [invitationCode, setInvitationCode] = useState<string | null>(
@@ -87,7 +90,7 @@ function App() {
   const [config, setConfig] = useState<RoomConfig>(DEFAULT_CONFIG);
   const [loading, setLoading] = useState(false);
   const entering = useRef(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<FormError | null>(null);
   // Null follows the active pawn; an explicit inspection stays pinned.
   const [selected, setSelected] = useState<number | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -126,22 +129,25 @@ function App() {
     const cleanName = name.trim();
     const code = (invitationCode ?? joinCode).trim().toUpperCase();
     if (!cleanName) {
-      setFormError(
-        t(
+      setFormError({
+        from: "play",
+        message: t(
           "Choisissez un nom pour prendre place sur le plateau.",
           "Enter a player name.",
         ),
-      );
+      });
       document.getElementById("player-name")?.focus();
       return;
     }
     if (join && !RoomCodeSchema.safeParse(code).success) {
-      setFormError(
-        t(
+      setFormError({
+        from: "join",
+        message: t(
           "Le code de salle contient six lettres ou chiffres.",
           "Room codes contain six letters or digits.",
         ),
-      );
+      });
+      document.getElementById("room-code")?.focus();
       return;
     }
     entering.current = true;
@@ -169,14 +175,16 @@ function App() {
           : `${window.location.pathname}?room=${entered.roomCode}`,
       );
     } catch (error) {
-      setFormError(
-        error instanceof Error
-          ? error.message
-          : t(
-              "Impossible d’ouvrir la partie. Réessayez.",
-              "Could not open the game. Try again.",
-            ),
-      );
+      setFormError({
+        from: join ? "join" : "play",
+        message:
+          error instanceof Error
+            ? error.message
+            : t(
+                "Impossible d’ouvrir la partie. Réessayez.",
+                "Could not open the game. Try again.",
+              ),
+      });
     } finally {
       entering.current = false;
       setLoading(false);
@@ -277,7 +285,7 @@ function App() {
               onName={setName}
               onJoin={() => void enter(true)}
               loading={loading}
-              error={formError}
+              error={formError?.message ?? null}
               invalid={invalidInvitation}
             />
             <div className="welcome-world">
@@ -295,7 +303,8 @@ function App() {
             onPlay={() => void enter()}
             onJoin={() => void enter(true)}
             loading={loading}
-            error={formError}
+            playError={formError?.from === "play" ? formError.message : null}
+            joinError={formError?.from === "join" ? formError.message : null}
             streamer={streamer}
           >
             {preview}

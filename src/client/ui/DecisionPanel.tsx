@@ -1,5 +1,5 @@
 import { AnimatePresence } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { getBoard, ruleEconomy } from "../../shared/board/index.js";
 import {
   type Action,
@@ -10,7 +10,7 @@ import {
 } from "../../shared/engine/index.js";
 import type { RandomnessStatus } from "../../shared/protocol/index.js";
 import { useDirector } from "../director/director.js";
-import { useLocale } from "../i18n.js";
+import { ofName, useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import { money, PLAYER_COLORS, tileColor, tileName } from "./board-display.js";
 import { boardPickActions } from "./board-pick.js";
@@ -26,6 +26,7 @@ import {
   settledSale,
 } from "./decision-copy.js";
 import { buildShortfall } from "./decision-shortfall.js";
+import { catchFocus } from "./keyboard-focus.js";
 import PickStrip from "./PickStrip.js";
 import RollDice from "./RollDice.js";
 import SaleStrip from "./SaleStrip.js";
@@ -33,6 +34,10 @@ import SpaceArt from "./SpaceArt.js";
 import { useLasting } from "./useLasting.js";
 import "./DecisionPanel.css";
 import "./RollButton.css";
+
+/** What a keyboard player answers with first. A tray is a dialog of its own. */
+const ANSWER =
+  ".roll-button, .decision-resume, .decision-strip:not([data-leaving]) h2";
 
 export type DecisionPanelProps = {
   state: PublicState;
@@ -48,6 +53,8 @@ export type DecisionPanelProps = {
   obscured?: boolean;
   picked: number | null;
   onPick: (tile: number) => void;
+  /** Holds the focus of a keyboard player between two answers. */
+  place: RefObject<HTMLElement | null>;
 };
 
 /**
@@ -66,6 +73,7 @@ export default function DecisionPanel({
   obscured = false,
   picked,
   onPick,
+  place,
 }: DecisionPanelProps) {
   const { t } = useLocale();
   const { busy, reducedMotion, viewState } = useDirector();
@@ -172,7 +180,7 @@ export default function DecisionPanel({
     description =
       pending.card === "Land Swap" && pending.sourceTile !== undefined
         ? t(
-            `Votre ville de ${tileName(pending.sourceTile, state.config)} sera échangée avec la ville choisie. Les constructions restent sur chaque propriété.`,
+            `Votre ville ${ofName(tileName(pending.sourceTile, state.config))} sera échangée avec la ville choisie. Les constructions restent sur chaque propriété.`,
             `Your city of ${tileName(pending.sourceTile, state.config)} will be swapped for the selected city. Buildings stay on each property.`,
           )
         : cardTargetCopy(state, pending.card, pending.seat);
@@ -204,6 +212,12 @@ export default function DecisionPanel({
     if (dismissed === decisionKey && !trayOpen && !obscuredRef.current)
       resumeRef.current?.focus();
   }, [dismissed, decisionKey, trayOpen]);
+  // After every render: whatever just closed, somebody playing by keyboard
+  // finds the focus on the next answer, or where it will appear.
+  useEffect(() => {
+    const waiting = place.current;
+    catchFocus(waiting?.querySelector<HTMLElement>(ANSWER) ?? waiting, waiting);
+  });
   function confirm(action: Action | undefined) {
     if (
       action &&

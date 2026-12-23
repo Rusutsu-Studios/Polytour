@@ -127,27 +127,38 @@
 .strip-side:empty {
   display: none;
 }
-.strip-side select {
-  align-self: center;
-}
-.strip-side :is(.button, select) {
+.strip-side .button {
   --depth: var(--lip-s);
   min-height: 40px;
   padding: 4px 13px calc(4px + var(--depth));
   border-radius: 14px;
   font-size: 17px;
 }
-.strip-side select {
-  width: 172px;
-  max-height: 44px;
-  padding-block: 6px 3px;
-  font-size: 15px;
+/* A piece that opens a list, with the browser's own control laid over it. */
+.strip-list {
+  position: relative;
+  gap: 8px;
+}
+.strip-list:only-child {
+  align-self: center;
+}
+.strip-list svg {
+  rotate: 90deg;
+}
+.strip-list select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.strip-list:has(select:focus-visible) {
+  outline: 4px solid #ffffff;
+  outline-offset: 1px;
 }
 .decision-sale .strip-side .button {
   max-width: 128px;
-}
-.decision-pick[data-picked="false"] .strip-side select {
-  width: 206px;
 }
 .decision-strip .strip-confirm {
   --depth: 7px;
@@ -194,7 +205,7 @@
 
 @media (min-width: 1700px) {
   .decision-strip {
-    width: min(960px, 87 * var(--uvw) - 610px);
+    width: min(960px, 100 * var(--uvw) - 610px);
   }
 }
 /* The smallest desktop: accounts go under the name instead of beside it. */
@@ -241,9 +252,6 @@
   .strip-ledger dd {
     font-size: 18px;
   }
-  .strip-side select {
-    width: 136px;
-  }
   .decision-strip .strip-confirm {
     width: 172px;
     font-size: 19px;
@@ -277,8 +285,5 @@
   }
   .strip-side {
     grid-column: 1;
-  }
-  .strip-side select {
-    width: 100%;
   }
 }

@@ -33,10 +33,14 @@
   whole screen.
 - Rent, purchases and gains show as a large amount on the portraits of the players who
   pay and receive.
-- A red banner announces a bankruptcy while the match goes on.
+- A red board announces a bankruptcy while the match goes on, and says which debt
+  could not be paid.
 - Matches end on a podium: every player stands on a step in their color, the winner
   holds the cup, and the final standings show cash and properties. A button brings the
   finished board back into view.
+- With the keyboard, the game now takes you to your next choice when a decision closes,
+  and high contrast mode clearly shows what is selected.
+- A room code that does not work is explained next to the code you typed.
 - The pause menu, the vote, settings, How to play, release notes and the page for a
   wrong address are redesigned. How to play shows the illustrated rules and the whole
   deck side by side.

@@ -1,5 +1,12 @@
-.room-lobby {
+.lobby-shell:has(> .room-lobby) {
   --main: clamp(690px, 48vw / var(--ui-zoom), 900px);
+  --rays-x: calc(
+    (100vw + var(--gutter) + (var(--main) + 18px) * var(--ui-zoom)) /
+    2
+  );
+  --rays-y: 50%;
+}
+.room-lobby {
   position: relative;
   flex: 1;
   display: grid;
@@ -172,7 +179,7 @@
 }
 .settings-trigger-hint {
   position: absolute;
-  top: -15px;
+  top: -19px;
   right: 14px;
   background: var(--yellow);
   transform: rotate(2.5deg);
@@ -245,6 +252,9 @@
 }
 
 @media (max-width: 1000px) {
+  .lobby-shell:has(> .room-lobby) {
+    --rays-x: 50%;
+  }
   .room-lobby {
     grid-template-columns: minmax(0, 1fr);
     padding-right: var(--gutter);

@@ -589,9 +589,9 @@ test("win conditions follow the settings draft and saved rules in both languages
   await expect(wins).toContainText("10000-round limit");
   await dialog.getByLabel("Win with a full side", { exact: true }).uncheck();
   await expect(wins).not.toContainText("one side of the board");
-  await expect(wins).toContainText("three complete country sets");
+  await expect(wins).toContainText("three complete countries");
   await dialog
-    .getByLabel("Win with three complete sets", { exact: true })
+    .getByLabel("Win with three complete countries", { exact: true })
     .uncheck();
   await expect(wins.getByRole("listitem")).toHaveCount(4);
   await dialog.getByRole("radio", { name: "20 min", exact: true }).check();

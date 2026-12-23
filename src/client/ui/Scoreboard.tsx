@@ -20,9 +20,7 @@ function MatchClock({
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [finished, pausedAt]);
-  const seconds = finished
-    ? 0
-    : Math.max(0, Math.ceil((deadline - (pausedAt ?? now)) / 1000));
+  const seconds = Math.max(0, Math.ceil((deadline - (pausedAt ?? now)) / 1000));
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   const text = `${hours ? `${hours}:` : ""}${hours ? String(minutes).padStart(2, "0") : minutes}:${String(seconds % 60).padStart(2, "0")}`;
@@ -40,11 +38,15 @@ function MatchClock({
   );
 }
 
-/** The clock at the top of the board, with the tools on both sides of it. */
+/**
+ * The clock at the top of the board, with the tools on both sides of it. A
+ * match that has ended has no time left to show: the tools close up.
+ */
 export default function Scoreboard({
   game,
   deadline,
   finished,
+  ended,
   pausedAt,
   connection,
   onPauseMenu,
@@ -52,7 +54,10 @@ export default function Scoreboard({
 }: {
   game: PublicState;
   deadline: number | null;
+  /** The server has ended the match; the last events may still play. */
   finished: boolean;
+  /** The podium has been reached. */
+  ended: boolean;
   pausedAt: number | null;
   connection: string;
   onPauseMenu: () => void;
@@ -60,9 +65,9 @@ export default function Scoreboard({
   children: ReactNode;
 }) {
   return (
-    <div className="scoreboard">
+    <div className="scoreboard" data-ended={ended}>
       <header className="match-topbar">
-        {game.config.timeLimitMinutes === null ? (
+        {ended ? null : game.config.timeLimitMinutes === null ? (
           <span
             className="match-clock"
             role="img"
@@ -81,7 +86,8 @@ export default function Scoreboard({
           )
         )}
         <div className="match-notes">
-          {game.config.timeLimitMinutes !== null &&
+          {!ended &&
+            game.config.timeLimitMinutes !== null &&
             game.config.roundLimit < 10_000 && (
               <span className="toy-tag">
                 {t(

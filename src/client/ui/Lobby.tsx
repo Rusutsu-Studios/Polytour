@@ -71,8 +71,8 @@ export default function Lobby({
             <h1>{t("Joueurs", "Players")}</h1>
             <p className="lobby-intro">
               {t(
-                "De 2 à 4 joueurs. Vos amis prennent la place d’un bot en entrant ce code ; un joueur assis à côté de vous peut jouer sur ce PC.",
-                "2 to 4 players. Friends take a bot’s seat by entering this code; someone next to you can play on this PC.",
+                "Partagez le code : vos amis prennent la place des bots.",
+                "Share the code: friends take the bots’ seats.",
               )}
             </p>
           </div>

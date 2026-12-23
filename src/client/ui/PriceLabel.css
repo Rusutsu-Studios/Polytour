@@ -21,11 +21,13 @@
 .price-tag::before {
   content: "";
   position: absolute;
-  top: calc(50% - var(--hole) / 2);
+  /* Level with the middle of the figures, which sit above the middle line. */
+  top: 46%;
   left: 0.32em;
   width: var(--hole);
   height: var(--hole);
   border: var(--outline-s);
   border-radius: 50%;
   background: var(--hole-fill, var(--yellow));
+  translate: 0 -50%;
 }

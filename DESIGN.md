@@ -216,7 +216,7 @@ the cards below already show it, and an amount already on the button is not repe
 
 **Choosing on the board.** Travel, championship, card targets and forced sales leave
 the board lit and use a low strip of the same tray: what the picked space means, a
-list for the keyboard, then the confirmation. Properties for sale carry shop tags
+list for the keyboard that says how many spaces can be picked, then the confirmation. Properties for sale carry shop tags
 whose hole takes the check mark, and a gauge shows how much of the debt the sale
 covers.
 
@@ -236,7 +236,7 @@ The band is as tall as its words need.
 | Tone | Colours | Drawing | Used for |
 | --- | --- | --- | --- |
 | Good | Pink band, yellow title, one burst of 24 flat paper confetti | Pops in | Good cards |
-| Bad | Red band leaning the other way, white title | Drops from above, heavier | Bad cards, tax, bankruptcy |
+| Bad | Red band leaning the other way, white title | Drops from above, heavier | Bad cards, tax |
 | Plain | Violet band, white title | Pops in | Who starts, a purchase out of reach |
 
 **Somebody else's card, tax or refusal is a note** (`EventNote.tsx`) pointing at their
@@ -248,15 +248,19 @@ for you, and says what it does to you (`card-news.ts`). On a shared screen, both
 to every player of that screen. A spectator only ever sees notes.
 
 - **Who starts** is a toy wheel with one face per seat, names on ribbons in the
-  corners where the players sit, then the order of play in medallions. It opens once
-  the board is drawn, and gives the time that took back from its spin.
+  corners where the players sit. The answer is stamped in the place of the question,
+  over the order of play in medallions. It opens once the board is drawn, and gives
+  the time that took back from its spin.
 - **A card** is the same drawn card everywhere (`DrawnCard.tsx`): on the stage, in the
   help and in a hand. Its 25 drawings are in `CardArt.tsx`; see
   [docs/CARD_ART.md](docs/CARD_ART.md).
+- **A tax** is stamped as its amount, the figure being the news, with the reason on the
+  label.
 - **A purchase out of reach** shows the city in its owner's colour, the price on a
   tag, the buyer sad and the owner laughing.
-- **A bankruptcy** crosses the sky on a red banner (`RuinBanner.tsx`) while play goes
-  on under it. The last one ends the match, so the podium tells it instead.
+- **A bankruptcy** hangs on a red board that drops from behind the clock, between the
+  two top players (`RuinBanner.tsx`), and names the debt and who is owed, while play
+  goes on under it. The last one ends the match, so the podium tells it instead.
 - The reading time runs out along the lip of the Continue button. Cards hold for
   8 seconds, taxes for 6 and a purchase out of reach for 4; Continue and Escape end a
   hold. The Director shows a moment before the choice that follows it.
@@ -272,7 +276,8 @@ largest title of the game, with the reason in one line. Each player stands on a 
 in their colour, with their fortune on it; the winner is larger and holds the cup.
 Steps and list follow the server's order, which has no ties: equal fortunes are
 separated by the rules, and bankrupt players stand in the order they went out, dizzy.
-The winner leads even when another player is richer.
+The winner leads even when another player is richer. The match clock is gone, and the
+top piece keeps only the tools that still answer something: sound, room, help, menu.
 
 The white sheet on the right gives the detail (cash, properties, total) and the two
 actions. The game log and "Show the board" are small links under them; the board
@@ -282,22 +287,25 @@ returns with one button to come back to the podium.
 
 - **Pause** is a violet plate with the players peeking over it. They sleep while the
   match is paused. Leaving turns the plate red, your own figurine sad, and makes
-  staying the yellow action. A vote shows each human in a medallion with their answer.
+  staying the yellow action. A vote shows each human in a medallion with their answer,
+  which takes the place of the players above the plate.
 - **Settings** is one sheet of one size: a lavender rail lists the categories and
   holds the language, and the page beside it scrolls. Each setting is one row, its
   icon and name on the left and its control on the right. Graphics are picture cards
   that show what each quality draws. Video fits without scrolling. A category appears
   only once it has something to set.
 - **How to play** is an open rule book: four illustrated rules on the left, the deck
-  on the right. A card picked up shows its full effect on a white sheet.
+  on the right, each page scrolling on its own. A card picked up shows its full effect
+  on a white sheet.
 - **What's new** puts each version on a tag that stays beside its notes.
 - **Drawers**: journal, dice and room open under a violet cover that keeps the title
   and the close button in view. The journal is a spiral notebook over your own
   corner; the dice panel draws the last roll; the room panel puts the door on the left
   and the people on the right.
 - **Messages.** An error is a red piece at the right edge, clear of the board, with its
-  way out as a button. A lost connection hangs as a tag under the match clock. A reason why something is unavailable is
-  a small white note with a coloured title.
+  way out as a button. On the home it is a bubble pointing at the field it is about, the
+  name or the room code. A lost connection hangs as a tag under the match clock. A reason
+  why something is unavailable is a small white note with a coloured title.
 - **Waiting** shows two hopping dice where the board will be. **404** is a roundabout
   between two fours. Without WebGL, the board becomes a flat ring of spaces with the
   same colours, prices and pawns.
@@ -305,6 +313,16 @@ returns with one button to come back to the podium.
 Tools stay closed until asked, close with Escape and give the focus back to the button
 that opened them. A choice on the board and a moment never take the focus from an open
 pause menu.
+
+**The keyboard never loses its place.** The current action follows the board in the tab
+order. When what held the focus goes away, a player who uses the keyboard finds it on
+the next answer (the roll button, the strip, a decision put aside), or on the empty
+place where that answer will come (`keyboard-focus.ts`). A player who uses the mouse
+never sees the focus move.
+
+**High contrast** (forced colours) drops the fills. Outlines keep every piece visible,
+and the block at the end of `base.css` gives each chosen option, open tool and switch
+the system's own selection colour. A new selected state goes in that block.
 
 ## Drawings
 
@@ -344,11 +362,13 @@ Controls answer in 120 to 320 ms. A moment lands in under 900 ms: the band opens
 drawing arrives, the title is stamped, its label follows. `--ease-out` is for travel
 and `--ease-spring` for arrivals.
 
-**What arrives also leaves.** Trays drop, bands fold and notes shrink back in 120 to
-160 ms, with the `leave-` animations of their stylesheet (`useLeaving`). A leaving
-piece is only a picture: its dialog is closed, its focus and its clicks already belong
-to what comes next, and it leaves inside the time its event reserved. If the same
-decision comes back meanwhile, the piece is taken back as it was.
+**What arrives over the board also leaves.** Trays and city cards drop, bands fold and
+notes shrink back in 120 to 160 ms, with the `leave-` animations of their stylesheet
+(`useLeaving`); drawers fade in 200 ms. Sheets that stop the view (settings, help,
+pause) close at once. A leaving piece is only a picture: its dialog is closed, its
+focus and its clicks already belong to what comes next, and it leaves inside the time
+its event reserved. If the same decision comes back meanwhile, the piece is taken back
+as it was.
 
 `data-reduced-motion` on the root zeroes the shared durations and stops loops,
 confetti, rays, exits and the reading clock; turn clocks keep real time. It follows the

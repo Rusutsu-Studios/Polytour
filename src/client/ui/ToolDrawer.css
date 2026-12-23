@@ -8,13 +8,24 @@
   left: 50%;
   translate: -50% 0;
   width: min(440px, 100 * var(--uvw) - 48px);
-  max-height: min(640px, 100 * var(--uvh) - 230px);
-  padding: 0 22px 30px;
+  /* Never down to the roll button. */
+  max-height: min(640px, 100 * var(--uvh) - 190px);
+  padding: 0 22px;
   overflow-y: auto;
   border: 4px solid var(--nuit);
   border-radius: 28px;
   background: var(--surface);
-  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
+}
+/* The lip stays in front of what scrolls, like the head. */
+.tool-drawer::after {
+  content: "";
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  display: block;
+  height: var(--lip-l);
+  margin: 22px -22px 0;
+  background: var(--surface-deep);
 }
 .tool-drawer-head {
   position: sticky;
@@ -46,8 +57,12 @@
   width: min(372px, 50 * var(--uvw) - 24px);
   height: min(384px, 50 * var(--uvh) - 12px);
   max-height: none;
-  padding: 0 0 12px;
+  padding: 0;
   overflow: hidden;
+}
+.tool-drawer--journal::after {
+  flex-shrink: 0;
+  margin: 0;
 }
 .game-shell:has(.match-network) .tool-drawer--journal {
   bottom: 192px;
@@ -144,7 +159,8 @@
 
 /* The room: its door on the left, its people on the right. */
 .tool-drawer--room {
-  width: min(760px, 100 * var(--uvw) - 48px);
+  /* Between the two top players, whose tags hang lower than the scoreboard. */
+  width: min(760px, 100 * var(--uvw) - 590px);
 }
 .room-tool {
   display: grid;
@@ -178,7 +194,35 @@
 .room-tool-code .button {
   margin-top: 8px;
 }
+/* Four people in two rows: face on the left, name and part on the right. */
+.room-tool .room-leader-picker ul {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.room-tool .room-leader-choice {
+  display: grid;
+  grid-template: auto auto / 46px minmax(0, 1fr);
+  align-content: center;
+  justify-items: start;
+  gap: 0 9px;
+  min-height: 66px;
+  padding: 6px 8px 10px;
+  text-align: left;
+}
+.room-tool .room-leader-choice .player-avatar {
+  grid-row: 1 / 3;
+  align-self: center;
+  width: 46px;
+  height: 46px;
+}
+.room-tool .room-leader-name {
+  align-self: end;
+}
 /* The seats to give wrap under the name; dismissing stays beside it. */
+.room-tool .waiting-actions .button {
+  gap: 5px;
+  padding-inline: 10px;
+  font-size: 15px;
+}
 .room-tool .waiting-room li {
   position: relative;
 }
@@ -196,6 +240,11 @@
     bottom: 100px;
     left: 8px;
     height: min(360px, 100 * var(--uvh) - 214px);
+  }
+}
+@media (max-width: 1100px) {
+  .tool-drawer--room {
+    width: min(620px, 100 * var(--uvw) - 48px);
   }
 }
 @media (max-width: 760px) {

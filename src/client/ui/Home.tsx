@@ -18,7 +18,8 @@ export default function Home({
   onPlay,
   onJoin,
   loading,
-  error,
+  playError,
+  joinError,
   streamer,
   children,
 }: {
@@ -31,7 +32,8 @@ export default function Home({
   onPlay: () => void;
   onJoin: () => void;
   loading: boolean;
-  error: string | null;
+  playError: string | null;
+  joinError: string | null;
   streamer: boolean;
   /** The board preview. */
   children: ReactNode;
@@ -62,8 +64,8 @@ export default function Home({
             maxLength={24}
             autoComplete="nickname"
             placeholder={t("Votre pseudo", "Your nickname")}
-            aria-describedby={error ? "welcome-error" : undefined}
-            aria-invalid={(error !== null && !name.trim()) || undefined}
+            aria-describedby={playError ? "welcome-error" : undefined}
+            aria-invalid={(playError !== null && !name.trim()) || undefined}
             onChange={(event) => onName(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") onPlay();
@@ -84,9 +86,9 @@ export default function Home({
               ? t("Préparation du salon…", "Preparing the lobby…")
               : t("Jouer", "Play")}
           </ActionButton>
-          {error && (
+          {playError && (
             <p id="welcome-error" className="error-message" role="alert">
-              {error}
+              {playError}
             </p>
           )}
         </div>
@@ -110,6 +112,8 @@ export default function Home({
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
+            aria-describedby={joinError ? "join-error" : undefined}
+            aria-invalid={joinError !== null || undefined}
             onChange={(event) => onCode(event.target.value.toUpperCase())}
             onKeyDown={(event) => {
               if (event.key === "Enter") onJoin();
@@ -123,6 +127,11 @@ export default function Home({
           >
             {t("Rejoindre", "Join")}
           </ActionButton>
+          {joinError && (
+            <p id="join-error" className="error-message" role="alert">
+              {joinError}
+            </p>
+          )}
         </div>
       </div>
       <div className="welcome-world">

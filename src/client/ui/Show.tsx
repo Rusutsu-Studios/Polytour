@@ -3,6 +3,7 @@ import {
   type ComponentPropsWithoutRef,
   type CSSProperties,
   type ReactNode,
+  useEffect,
   useRef,
 } from "react";
 import { createPortal } from "react-dom";
@@ -155,30 +156,82 @@ export default function Show({
  */
 export function ShowTitle({
   id,
+  className = "",
   children,
   reducedMotion,
   size = "large",
+  delay = 0.3,
 }: {
   id: string;
+  className?: string;
   children: string;
   reducedMotion: boolean;
-  /** A whole sentence is set smaller than a name. */
-  size?: "large" | "sentence";
+  /** A whole sentence is set smaller than a name, an amount larger. */
+  size?: "large" | "sentence" | "amount";
+  /** Seconds before it lands: the drawing comes first. */
+  delay?: number;
 }) {
   // The longest word decides how large the title can be without breaking it.
   const word = Math.max(...children.split(/[\s-]/).map((part) => part.length));
+  // An amount is what happened, not the name of the event.
+  const Title = size === "amount" ? motion.p : motion.h2;
   return (
-    <motion.h2
+    <Title
       id={id}
-      className="show-title"
+      className={`show-title ${className}`}
       data-size={size}
       style={{ "--word": word } as CSSProperties}
       initial={reducedMotion ? false : { opacity: 0, scale: 1.25 }}
       animate={{ opacity: 1, scale: 1 }}
-      transition={{ delay: 0.3, duration: 0.2, ease: [0.5, 0, 0.9, 0.6] }}
+      transition={{ delay, duration: 0.2, ease: [0.5, 0, 0.9, 0.6] }}
     >
       {children}
-    </motion.h2>
+    </Title>
+  );
+}
+
+/**
+ * CSS leaves a wrapped label as wide as it could be, half of it empty. This one
+ * takes the width of its longest line, in em so that it still follows the
+ * window. A ratio, because the label may be measured while it lands.
+ */
+function hugLines(label: HTMLElement | null) {
+  if (!label) return;
+  label.style.width = "";
+  const lines = document.createRange();
+  lines.selectNodeContents(label);
+  const drawn = label.getBoundingClientRect().width;
+  const words = lines.getBoundingClientRect().width;
+  if (!drawn) return;
+  const style = getComputedStyle(label);
+  const room =
+    Number.parseFloat(style.paddingLeft) +
+    Number.parseFloat(style.paddingRight) +
+    label.offsetWidth -
+    label.clientWidth;
+  const width = Math.ceil((words / drawn) * label.offsetWidth + 1) + room;
+  if (width < label.offsetWidth)
+    label.style.width = `${width / Number.parseFloat(style.fontSize)}em`;
+}
+
+/** What the event does, on a flat paper label. */
+export function ShowFact({
+  id,
+  className = "",
+  children,
+}: {
+  id: string;
+  className?: string;
+  children: string;
+}) {
+  const label = useRef<HTMLParagraphElement>(null);
+  // Not in a layout effect: the dialog around it opens in one, after this.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each sentence is measured again.
+  useEffect(() => hugLines(label.current), [children]);
+  return (
+    <p ref={label} id={id} className={`show-fact ${className}`}>
+      {children}
+    </p>
   );
 }
 

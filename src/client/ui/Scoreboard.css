@@ -147,6 +147,16 @@ span.match-clock {
   white-space: nowrap;
 }
 
+/* After the match: no clock, and only what still answers. */
+.scoreboard[data-ended="true"] {
+  .game-tools {
+    display: flex;
+  }
+  .match-topbar {
+    top: 60px;
+  }
+}
+
 @media (max-width: 1000px) {
   .scoreboard {
     --clock: 96px;
