@@ -446,6 +446,16 @@ export default function MatchView({
     return () => clearTimeout(timer);
   });
   const pending = authoritative.pending;
+  // Your own choice already has the place where the question goes.
+  const ownChoice = pending !== null && mySeats.includes(pending.seat);
+  const stillHere = askStillHere && own !== null && (
+    <StillHere
+      seat={own}
+      absent={thoughtGone}
+      tag={ownChoice}
+      onHere={room.here}
+    />
+  );
   // Bots answer in a moment: only their sales, often several, are worth a bar.
   const watchedPending =
     pending !== null &&
@@ -699,7 +709,8 @@ export default function MatchView({
                   <WaitingNotice lobby={room.lobby} member={member} />
                 </div>
               ))}
-            {watchedPending && (
+            {!ownChoice && stillHere}
+            {watchedPending && !stillHere && (
               <DecisionWatch
                 state={authoritative}
                 pending={watchedPending}
@@ -746,6 +757,7 @@ export default function MatchView({
         clock={clock}
         ended={ended}
         connection={room.connection}
+        question={ownChoice && stillHere}
         onPauseMenu={() => openPauseMenu()}
         championship={
           !ended && (
@@ -863,9 +875,6 @@ export default function MatchView({
       </Scoreboard>
 
       <div className="match-alerts">
-        {askStillHere && own !== null && (
-          <StillHere seat={own} absent={thoughtGone} onHere={room.here} />
-        )}
         {!pauseOpen && tool !== "room" && seatRequests}
         <LeaderNews lobby={room.lobby} own={own} pawns={pawns} />
         <MatchNews own={own} pawns={pawns} />

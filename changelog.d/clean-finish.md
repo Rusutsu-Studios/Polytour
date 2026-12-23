@@ -21,8 +21,15 @@
 
 ### Fixed
 
-- At a table of five to eight, a small note no longer covers the other player of its
-  corner: that player moves aside while it shows.
+- During a forced sale, each price tag hangs below its city, so the name, the rent and
+  the price can be read together, however you turn the board.
+- A small note about another player no longer covers the spaces, the money or the other
+  player of its corner: it is narrower where the room beside the board is short.
+- "Are you still there?" no longer covers the board: it asks at the bottom of the window,
+  or from a tag under the clock during your own turn.
+- The buying sheet shows the same figures for every city, and each building level shows
+  its whole picture above its price.
+- While you choose a World Tour destination, nothing hides the cities near the top.
 - The match clock stays where it was when the match ends, instead of falling to 0:00.
 - An amount and its unit always stay on the same line.
 - What a player wins or loses no longer covers their money at a large table.

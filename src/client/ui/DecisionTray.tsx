@@ -251,7 +251,8 @@ export default function DecisionTray({
               "Escape cards are not part of this room’s rules.",
             );
 
-  // One line of accounts: what it is, how much, and which kind of line.
+  // One line of accounts: what it is, how much, and which kind of line. The
+  // price is not one of them: every answer carries its own.
   const ledger: [
     label: string,
     amount: string,
@@ -275,17 +276,7 @@ export default function DecisionTray({
         t("Loyer avant protection", "Rent before protection"),
         money(pending.amount),
       ]);
-    if (spends)
-      ledger.push([
-        pending.kind === "buy"
-          ? t("Prix total", "Total price")
-          : pending.kind === "build"
-            ? t("Coût des travaux", "Building cost")
-            : t("À payer", "Amount due"),
-        money(cost),
-        "ledger-cost",
-      ]);
-    else
+    if (!spends)
       ledger.push([t("Votre argent", "Your cash"), money(player?.cash ?? 0)]);
     if (tile !== null && pending.kind !== "rent-card")
       ledger.push([

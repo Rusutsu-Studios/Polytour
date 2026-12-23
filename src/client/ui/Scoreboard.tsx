@@ -17,6 +17,7 @@ export default function Scoreboard({
   clock,
   ended,
   connection,
+  question,
   onPauseMenu,
   championship,
   children,
@@ -26,6 +27,8 @@ export default function Scoreboard({
   /** The podium has been reached. */
   ended: boolean;
   connection: string;
+  /** What the room asks you while you have a choice to make. */
+  question: ReactNode;
   onPauseMenu: () => void;
   /** The city that hosts the championship. */
   championship: ReactNode;
@@ -47,6 +50,7 @@ export default function Scoreboard({
         {championship}
       </div>
       <div className="match-notes" data-end={otherEnd}>
+        {question}
         {!ended &&
           game.config.timeLimitMinutes !== null &&
           game.config.roundLimit < 10_000 && (

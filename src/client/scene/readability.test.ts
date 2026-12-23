@@ -4,6 +4,7 @@ import { SEATS } from "../../shared/board/index.js";
 import {
   createGame,
   DEFAULT_GAME_CONFIG,
+  type Seat,
   toPublic,
 } from "../../shared/engine/index.js";
 import {
@@ -18,9 +19,12 @@ import {
   MATCH_FRAME,
 } from "./board-framing.js";
 import {
+  GROUND_Y,
   LOT_TOP,
   priceBandZ,
+  reserveSpot,
   saleQuotePoint,
+  screenTop,
   tilePoint,
 } from "./board-layout.js";
 import { PIXELS_PER_UNIT, RENT_SIZE } from "./board-textures.js";
@@ -29,6 +33,11 @@ import {
   championshipSpot,
   cupGeometry,
 } from "./ChampionshipMarker.js";
+import { PILE } from "./cash-pile.js";
+import { barGeometry, coinGeometry, notesGeometry } from "./models.js";
+
+/** Where `lotTexture` prints the middle of a name, from the middle of a lot. */
+const NAME_LINE = 0.203;
 
 /** Screen pixels of world points at the default zoom, for a settled board. */
 function projector(width: number, height: number, ui = 1, yaw = 0) {
@@ -96,8 +105,46 @@ const TOOLBAR = [
   { width: 3840, height: 2160, ui: 2 * 1.15 },
 ].map((size) => ({ ...size, bottom: MATCH_FRAME.tools * size.ui }));
 
-/** A long sale quote ("+1,11 M"), from BoardScene.css, before the interface zoom. */
-const SALE_QUOTE = { width: 74, height: 27 };
+/** The sizes of a sale: those above, and two ordinary browser windows. */
+const SALE_WINDOWS = [
+  ...TOOLBAR,
+  { width: 1536, height: 730, ui: 1 },
+  { width: 1920, height: 945, ui: 1.15 },
+].map((size) => ({ ...size, bottom: MATCH_FRAME.tools * size.ui }));
+
+/** The longest sale quote ("+1,09 M") in window pixels, from BoardScene.css. */
+function saleQuoteSize(width: number, height: number, ui: number) {
+  const interfaceZoom = width >= 1700 && height >= 940 ? ui / 1.15 : ui;
+  const font = Math.max(
+    13,
+    Math.min(0.0102 * width, 0.018 * height, 16 * interfaceZoom),
+  );
+  return { width: 6.15 * font, height: 1.8 * font };
+}
+
+/** Every corner of the money beside the board, with the fullest piles. */
+function moneyPoints(seats: readonly Seat[]) {
+  const shapes = {
+    notes: notesGeometry(),
+    coin: coinGeometry(),
+    silver: barGeometry(),
+    gold: barGeometry(),
+  };
+  return seats.flatMap((seat) =>
+    PILE.flatMap(({ kind, x, y, z }) => {
+      const shape = shapes[kind];
+      shape.computeBoundingBox();
+      const { min, max } = shape.boundingBox as THREE.Box3;
+      return [min.x, max.x].flatMap((dx) =>
+        [min.y, max.y].flatMap((dy) =>
+          [min.z, max.z].map((dz) =>
+            reserveSpot(seat, seats, x + dx, z + dz, GROUND_Y + y + dy),
+          ),
+        ),
+      );
+    }),
+  );
+}
 
 const state = toPublic(
   createGame(
@@ -172,39 +219,65 @@ describe("reading the board at a glance", () => {
     },
   );
 
-  it.each(TOOLBAR)(
-    "never covers a rent with the quote of a city for sale at $width x $height",
+  it.each(SALE_WINDOWS)(
+    "hangs the quotes of a sale clear of names, rents, money and each other at $width x $height",
     ({ width, height, ui, bottom }) => {
+      const size = saleQuoteSize(width, height, ui);
+      const money = [SEATS.slice(0, 4), SEATS].flatMap(moneyPoints);
       for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
         const screen = projector(width, height, ui, yaw);
-        // The figures of a rent, but for the outer edge of the longest ones.
-        const rents = state.properties.flatMap(({ tile }) =>
-          [-0.32, -0.16, 0, 0.16, 0.32].flatMap((along) =>
-            [-0.1, 0, 0.1].map((across) => {
-              const [x, z] = tilePoint(tile, along, priceBandZ(tile) + across);
-              return { tile, ...screen.at(x, LOT_TOP, z) };
-            }),
-          ),
+        // What must be read on each lot, and the money beside the board.
+        const marks = state.properties.flatMap(({ tile }) =>
+          [-0.4, -0.2, 0, 0.2, 0.4].flatMap((along) => {
+            const mark = (what: string, across: number) => {
+              const [x, z] = tilePoint(tile, along, across);
+              return { what: `${what} ${tile}`, ...screen.at(x, LOT_TOP, z) };
+            };
+            const name = screenTop(tile) * NAME_LINE;
+            const rent = priceBandZ(tile);
+            return [
+              ...[-0.05, 0, 0.05].map((dz) => mark("name", name + dz)),
+              ...[-0.15, 0, 0.15].map((dz) => mark("rent", rent + dz)),
+            ];
+          }),
         );
-        for (const { tile } of state.properties) {
-          const quote = screen.at(...saleQuotePoint(tile));
-          const box = {
-            left: quote.x - (SALE_QUOTE.width * ui) / 2,
-            right: quote.x + (SALE_QUOTE.width * ui) / 2,
-            top: quote.y - (SALE_QUOTE.height * ui) / 2,
-            bottom: quote.y + (SALE_QUOTE.height * ui) / 2,
+        for (const at of money)
+          marks.push({ what: "money", ...screen.at(...at) });
+        const boxes = state.properties.map(({ tile }) => {
+          const quote = screen.at(...saleQuotePoint(tile, yaw));
+          return {
+            tile,
+            left: quote.x - size.width / 2,
+            right: quote.x + size.width / 2,
+            top: quote.y - size.height / 2,
+            bottom: quote.y + size.height / 2,
           };
-          const at = `quote of ${tile} at ${yaw}`;
+        });
+        for (const box of boxes) {
+          const at = `quote of ${box.tile} at ${yaw}`;
           expect(
-            rents
+            marks
               .filter(
-                (rent) =>
-                  rent.x > box.left &&
-                  rent.x < box.right &&
-                  rent.y > box.top &&
-                  rent.y < box.bottom,
+                (mark) =>
+                  mark.x > box.left &&
+                  mark.x < box.right &&
+                  mark.y > box.top &&
+                  mark.y < box.bottom,
               )
-              .map((rent) => rent.tile),
+              .map((mark) => mark.what),
+            at,
+          ).toEqual([]);
+          expect(
+            boxes
+              .filter(
+                (other) =>
+                  other.tile !== box.tile &&
+                  other.left < box.right &&
+                  other.right > box.left &&
+                  other.top < box.bottom &&
+                  other.bottom > box.top,
+              )
+              .map((other) => other.tile),
             at,
           ).toEqual([]);
           expect(box.top, at).toBeGreaterThan(bottom);

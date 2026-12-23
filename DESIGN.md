@@ -246,8 +246,8 @@ sides. The current action stands at the bottom centre, under the Start corner.
 From five players on, two sets share a corner, a little smaller: the bubble then follows
 the name, like the word that says somebody is away, and what a player wins or loses
 lands on their own row. Nothing of a set may cover the board, a pile of money, the tray
-or the other set. A note about the outer player of a corner moves the inner one aside
-while it shows.
+or the other set. While a note speaks about the outer player of a corner, the two
+change places, so it always hangs in the sky beside the board.
 
 "You" names one person: it stands on your set and under your pawn only when you are
 alone on this screen. Players who share a screen all read "This PC". Under the pawn, the
@@ -256,7 +256,9 @@ Start, where no price stands behind it, when somebody waits in front.
 
 **The top bar and the board share the height.** Tags about the match (the championship,
 the round, a pause, a lost connection) hang from the two ends of the bar, never from its
-middle, where the stadium stands. Why a player rolls again hangs on the left end of the
+middle, where the stadium stands. "Are you still there?" stands at the lower centre,
+where choices go; during a choice of your own it is a yellow tag at the end of the bar.
+Why a player rolls again hangs on the left end of the
 roll button, never above it, where the Start corner stands.
 
 **Board framing.** A fixed isometric orthographic camera looks from the Start
@@ -291,7 +293,9 @@ the name, what multiplies the rent, and the accounts on the stub of a ticket.
 makes the whole board slide up, just enough (`useBoardFocus`); the camera never moves,
 so the player's own framing is kept. The scrim is lifted around the space, and a
 yellow marker names it. Under 800 px of height the title piece loses its drawing when
-the cards below already show it, and an amount already on the button is not repeated.
+the cards below already show it. An amount already on the button is never repeated, so
+the accounts are the same from one city to the next. On a level card the lot stands
+whole above its price.
 
 - Building levels, ways off the island and rent cards are physical cards to pick, at
   least 150 px wide at 1440x900 for the levels. They stand straight, with their picture
@@ -318,7 +322,9 @@ Roofs, palms, flags and pawns retain simple low-poly geometry, drawn in flat sha
 the board lit and use a low strip of the same tray: what the picked space means, a
 list for the keyboard that says how many spaces can be picked, then the confirmation. Properties for sale carry shop tags
 whose hole takes the check mark, and a gauge shows how much of the debt the sale
-covers.
+covers. A tag hangs at the foot of its lot, however the board is turned, so the name, the
+rent and the tag are read together and no money is hidden; beside the top corner, where
+feet nearly touch, it stands at the other end.
 
 **City card.** A portrait stands at the left of a white sheet: a frame in the
 country's colour, one closed card in it with the drawing at the top, the name on a ribbon
@@ -341,8 +347,11 @@ The band is as tall as its words need.
 
 **Somebody else's card, tax or refusal is a note** (`EventNote.tsx`) pointing at their
 medallion: the band in small, in the same colours, with the same drawing and one
-sentence about that player. The way on is the yellow end of the label, as tall as it. It takes no focus, covers no space and lasts as long as the
-band would. A card that lands on you, such as a birthday you pay for or an earthquake
+sentence about that player. The way on is the yellow end of the label, as tall as it.
+It takes no focus, covers no space and no money, and lasts as long as the band would.
+Where the sky beside the board is short, or more than four sets share it, the same pieces
+stand one above the other: a ticket, with the way on as its foot. In a window close to
+square the board steps aside by what the ticket lacks, then comes back. A card that lands on you, such as a birthday you pay for or an earthquake
 that can only strike your city, is your event: it takes the stage, in the colour it has
 for you, and says what it does to you (`card-news.ts`). On a shared screen, both apply
 to every player of that screen. A spectator only ever sees notes.

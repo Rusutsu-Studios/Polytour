@@ -167,7 +167,7 @@ export function Pawn({
   pawn: PawnId;
   active: boolean;
   own: boolean;
-  /** False while the marker of a decision already names its space. */
+  /** False while a decision already marks its space, or tags the board. */
   signed: boolean;
   namePlace: NamePlace;
   /** False while others play: the board shows through the figure. */

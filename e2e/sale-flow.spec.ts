@@ -1,5 +1,11 @@
 import { expect, type Page, type WebSocketRoute } from "@playwright/test";
-import { LOT_TOP, saleQuotePoint } from "../src/client/scene/board-layout.js";
+import {
+  LOT_TOP,
+  priceBandZ,
+  saleQuotePoint,
+  screenTop,
+  tilePoint,
+} from "../src/client/scene/board-layout.js";
 import {
   type Action,
   type ApplyActionResult,
@@ -711,6 +717,82 @@ test("every city and resort sale quote remains clickable at each desktop size", 
   expect(room.errors).toEqual([]);
 });
 
+test("a seller reads the name, the rent and the price tag of every city", async ({
+  page,
+}) => {
+  const room = await enterSaleRoom(page, true, true);
+  const tiles = room.state().players[0].properties;
+  /** The middle and both ends of a name and of a rent, as the board prints them. */
+  const prints = tiles.flatMap((tile) =>
+    [screenTop(tile) * 0.203, priceBandZ(tile)].flatMap((across) =>
+      [-0.38, 0, 0.38].map((along) => tilePoint(tile, along, across)),
+    ),
+  );
+  const covered = async () => {
+    const marks = await Promise.all(
+      prints.map(([x, z]) => boardScreenPoint(page, { x, y: LOT_TOP, z })),
+    );
+    return page.locator(".sale-tile-quote").evaluateAll((quotes, points) => {
+      // A chosen tag leans: its own size says more than the box around it.
+      const boxes = quotes.map((quote) => {
+        const { x, y, width, height } = quote.getBoundingClientRect();
+        const tag = quote as HTMLElement;
+        return new DOMRect(
+          x + (width - tag.offsetWidth) / 2,
+          y + (height - tag.offsetHeight) / 2,
+          tag.offsetWidth,
+          tag.offsetHeight,
+        );
+      });
+      const frame = [
+        ...document.querySelectorAll(".strip-ribbon, .scoreboard"),
+      ].map((piece) => piece.getBoundingClientRect());
+      return {
+        prints: points.filter(({ x, y }) =>
+          boxes.some(
+            (box) =>
+              x > box.left && x < box.right && y > box.top && y < box.bottom,
+          ),
+        ).length,
+        neighbours: boxes.filter((box, index) =>
+          [...boxes.slice(index + 1), ...frame].some(
+            (other) =>
+              other.left < box.right &&
+              other.right > box.left &&
+              other.top < box.bottom &&
+              other.bottom > box.top,
+          ),
+        ).length,
+      };
+    }, marks);
+  };
+  // Many chosen cities: the strip is at its tallest, and the board at its highest.
+  for (const tile of tiles.slice(0, 8)) await quote(page, tile).click();
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 1440, height: 900 },
+    { width: 1536, height: 730 },
+    { width: 1920, height: 1080 },
+  ]) {
+    await page.setViewportSize(size);
+    // Quotes follow the board a little after a resize.
+    await expect
+      .poll(covered, { timeout: 20_000, message: `${size.width} px` })
+      .toEqual({ prints: 0, neighbours: 0 });
+  }
+  const center = await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 });
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down();
+  await page.mouse.move(center.x + QUARTER_DRAG, center.y, { steps: 6 });
+  await page.mouse.up();
+  await expectQuarterTurn(page);
+  await expect
+    .poll(covered, { timeout: 20_000, message: "turned board" })
+    .toEqual({ prints: 0, neighbours: 0 });
+  expect(room.intents).toHaveLength(0);
+  expect(room.errors).toEqual([]);
+});
+
 test("a recovered snapshot leaving liquidation restores normal board inspection", async ({
   page,
 }) => {
@@ -980,7 +1062,7 @@ for (const viewport of DESKTOP_SIZES) {
           .not.toBe(0);
       }
       const world = [1, 11, 25].map((tile) => {
-        const [x, y, z] = saleQuotePoint(tile);
+        const [x, y, z] = saleQuotePoint(tile, zoom === 2 ? Math.PI / 2 : 0);
         return { tile, x, y, z };
       });
       await expect

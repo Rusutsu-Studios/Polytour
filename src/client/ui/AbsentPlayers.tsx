@@ -46,27 +46,42 @@ export function useSignOfLife(doubted: boolean, here: () => void) {
 
 /**
  * A connected player let a decision run out: the room asks from the first one,
- * well before it believes them gone.
+ * well before it believes them gone. It asks where their choices go, on one
+ * line; while one of their own stands there, a tag under the clock asks.
  */
 export function StillHere({
   seat,
   absent,
+  tag = false,
   onHere,
 }: {
   seat: Seat;
   absent: boolean;
+  tag?: boolean;
   onHere: () => void;
 }) {
   const { t } = useLocale();
+  const question = absent
+    ? t("On vous croit absent.", "Everyone thinks you are away.")
+    : t("Êtes-vous toujours là ?", "Are you still there?");
+  if (tag)
+    return (
+      <div role="alert">
+        <button
+          type="button"
+          className="toy-tag still-here-tag"
+          title={t("Je suis là", "I’m here")}
+          onClick={onHere}
+        >
+          {question}
+        </button>
+      </div>
+    );
   return (
     <div className="still-here" role="alert">
       <PlayerAvatar seat={seat} mood="asleep" />
       <p>
-        <strong>
-          {absent
-            ? t("On vous croit absent.", "Everyone thinks you are away.")
-            : t("Êtes-vous toujours là ?", "Are you still there?")}
-        </strong>
+        <strong>{question}</strong>
         <span>
           {absent
             ? t(
@@ -74,8 +89,8 @@ export function StillHere({
                 "Your seat can be given to someone else.",
               )
             : t(
-                "Sans réponse, votre place pourra être donnée à quelqu’un d’autre.",
-                "If you don’t answer, your seat can be given to someone else.",
+                "Sans réponse, votre place pourra être donnée.",
+                "If you don’t answer, your seat can be given away.",
               )}
         </span>
       </p>

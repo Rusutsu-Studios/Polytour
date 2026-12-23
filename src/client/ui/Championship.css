@@ -42,8 +42,10 @@
 .championship-chip[data-empty] .icon {
   color: var(--violet);
 }
-/* The price tags of a forced sale reach under the bar. */
-body:has(.sale-tile-quote) .championship-chip {
+/* The price tags of a forced sale and the last cities a World Tour can reach
+   come right under the bar. */
+body:has(.sale-tile-quote, .decision-pick[data-kind="travel"])
+.championship-chip {
   visibility: hidden;
 }
 .championship-multiplier {

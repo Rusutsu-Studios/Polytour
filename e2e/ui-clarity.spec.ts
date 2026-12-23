@@ -724,8 +724,8 @@ test("an affordable building level keeps the usual card", async ({ page }) => {
   await expect(dialog.locator(".decision-preview-name")).toHaveText(
     "2 maisons",
   );
+  // The answer below carries the price.
   await expect(dialog.locator(".decision-ledger dt")).toHaveText([
-    "Coût des travaux",
     "Nouveau loyer",
     "Rachat par un adversaire",
     "Argent restant",

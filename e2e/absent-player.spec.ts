@@ -15,6 +15,9 @@ import {
   SEAT_GIVEN_CODE,
   type ServerMessage,
 } from "../src/shared/protocol/index.js";
+import { expectClearOfBoard } from "./board-interactions.js";
+import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { lobbyOf, tableOfEight } from "./table-of-eight.js";
 
 test.use({ reducedMotion: "reduce", viewport: { width: 1280, height: 720 } });
 
@@ -343,4 +346,77 @@ test("the room only asks who is there while a place can still be lost", async ({
   await expect(banner).toHaveCount(0);
   await bo.keyboard.press("Shift");
   await expect.poll(() => device.count("here")).toBe(1);
+});
+
+test("the question to a player who may be gone covers nothing at a full table", async ({
+  page,
+}) => {
+  const deadline = Date.now() + 60_000;
+  let players: PublicState["players"] = [];
+  const table = await tableOfEight(page, (state) => {
+    players = state.players;
+    return {
+      ...state,
+      activeSeat: 1,
+      pending: { kind: "roll", seat: 1, deadline },
+    };
+  });
+  const lobby = lobbyOf(players, "playing");
+  const doubt = (missed?: number) =>
+    table.message({
+      type: "lobby",
+      lobby: {
+        ...lobby,
+        seats: lobby.seats.map((entry) =>
+          entry.seat === 0 ? { ...entry, missed } : entry,
+        ),
+      },
+    });
+  const boxes = (selector: string) =>
+    page.locator(selector).evaluateAll((elements) =>
+      elements.map((element) => {
+        const { left, right, top, bottom } = element.getBoundingClientRect();
+        return { left, right, top, bottom };
+      }),
+    );
+  const expectApart = async (selector: string) => {
+    const [question] = await boxes(selector);
+    for (const part of await boxes(
+      ".player-medallion, .player-name, .player-cash, .player-tags, .roll-button, .game-tools button",
+    ))
+      expect(
+        question.right <= part.left ||
+          part.right <= question.left ||
+          question.bottom <= part.top ||
+          part.bottom <= question.top,
+      ).toBe(true);
+    expect(question.bottom).toBeLessThanOrEqual(
+      page.viewportSize()?.height ?? 0,
+    );
+  };
+  const sizes = [...DESKTOP_SIZES.slice(0, 3), { width: 1536, height: 730 }];
+  const question = page.locator(".still-here");
+  doubt(1);
+  for (const size of sizes) {
+    await page.setViewportSize(size);
+    await expect(question).toContainText("Êtes-vous toujours là ?");
+    await expectClearOfBoard(page, question, players);
+    await expectApart(".still-here");
+  }
+  // On your own turn the roll button has that place: a tag asks from the bar.
+  table.events([
+    { type: "TurnAdvanced", activeSeat: 0, round: 1, roundSeatsRemaining: [] },
+    { type: "DecisionOpened", pending: { kind: "roll", seat: 0, deadline } },
+  ]);
+  const tag = page.locator(".still-here-tag");
+  await expect(page.locator(".roll-button")).toBeVisible();
+  await expect(question).toHaveCount(0);
+  for (const size of sizes) {
+    await page.setViewportSize(size);
+    await expect(tag).toHaveText("Êtes-vous toujours là ?");
+    await expectClearOfBoard(page, tag, players);
+    await expectApart(".still-here-tag");
+  }
+  doubt();
+  await expect(tag).toHaveCount(0);
 });

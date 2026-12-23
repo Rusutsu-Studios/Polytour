@@ -193,12 +193,40 @@ export function pawnBandZ(index: number) {
   return -screenTop(index) * (LOT_DEPTH / 2 - PAWN_BAND / 2);
 }
 
+/** The quote of a lot for sale, from its middle: astride an end of the lot. */
+const SALE_QUOTE_REACH = 1.05;
+/** How far the quotes beside the top corner of the screen lean toward it. */
+const SALE_QUOTE_LEAN = 0.42;
+
+/** Whether a side's lots rise up the screen toward the board center. */
+function facesViewer(side: number, yaw: number) {
+  const [x, z] = SIDES[side].inward;
+  return (
+    x * (Math.cos(yaw) - Math.sin(yaw)) + z * (Math.sin(yaw) + Math.cos(yaw)) <
+    0
+  );
+}
+
 /**
- * World point of the quote on a city for sale: over its buildings, so the seller
- * still reads every rent.
+ * World point of the quote on a city for sale. It hangs at the foot of its lot
+ * as the turned board shows it, below the name and the rent, so the three are
+ * read together and no money beside the board is covered. The feet of the two
+ * lots beside the top corner of the screen nearly touch: their quotes stand at
+ * the other end, toward that corner.
  */
-export function saleQuotePoint(index: number): Vec3 {
-  const [x, z] = tilePoint(index, 0, screenTop(index) * 0.66);
+export function saleQuotePoint(index: number, yaw = 0): Vec3 {
+  const side = tileSide(index);
+  const step = index % 8;
+  // Along play, toward the corner this lot touches.
+  const corner = step === 7 ? 1 : step === 1 ? -1 : 0;
+  const front = facesViewer(side, yaw);
+  const top =
+    corner !== 0 && !front && !facesViewer((side + corner + 4) % 4, yaw);
+  const [x, z] = tilePoint(
+    index,
+    top ? corner * SALE_QUOTE_LEAN : 0,
+    front || top ? -SALE_QUOTE_REACH : SALE_QUOTE_REACH,
+  );
   return [x, LOT_TOP + 0.02, z];
 }
 
