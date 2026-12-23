@@ -78,7 +78,12 @@
 }
 .pawn-choice[aria-pressed="true"] {
   border-color: var(--nuit);
-  background: var(--yellow);
+  /* Lit behind the figurine, which may be yellow too. */
+  background: radial-gradient(
+    circle at 50% 42%,
+    #ffffff 18%,
+    var(--yellow) 74%
+  );
 }
 .pawn-choice[aria-disabled="true"]:not([data-brief]) {
   background: var(--surface-soft);

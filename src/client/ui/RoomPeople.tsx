@@ -334,10 +334,7 @@ export function RoomLock({
           {t("Verrouiller la salle", "Lock the room")}
         </strong>
         <small>
-          {t(
-            "Vous acceptez ou refusez chaque nouvel arrivant.",
-            "You accept or decline each newcomer.",
-          )}
+          {t("Vous acceptez chaque arrivant.", "You let each newcomer in.")}
         </small>
       </span>
     </label>

@@ -21,12 +21,21 @@
 }
 .lobby-seat.filled {
   padding: 0 10px 18px;
-  background: repeating-conic-gradient(
-    from 7deg at 50% 44%,
-    var(--player-color) 0deg 14.8deg,
-    color-mix(in srgb, var(--player-color) 84%, #ffffff) 15.2deg 29.8deg,
-    var(--player-color) 30deg
-  );
+  /* The rays of the sky in the player's colour, lit behind the figurine so its
+     own colour stands out. */
+  background:
+    radial-gradient(
+      ellipse 62% 50% at 50% 38%,
+      color-mix(in srgb, var(--player-color) 22%, #ffffff) 12%,
+      color-mix(in srgb, var(--player-color) 34%, #ffffff) 46%,
+      transparent
+    ),
+    repeating-conic-gradient(
+      from 7deg at 50% 38%,
+      var(--player-color) 0deg 14.8deg,
+      color-mix(in srgb, var(--player-color) 84%, #ffffff) 15.2deg 29.8deg,
+      var(--player-color) 30deg
+    );
   box-shadow: inset 0 calc(-1 * var(--lip-l)) 0
     color-mix(in srgb, var(--player-color) 62%, var(--nuit));
   animation: seat-in var(--slow) var(--ease-spring) both;
@@ -42,7 +51,9 @@
   width: 100%;
   height: auto;
   min-height: 0;
-  padding-top: 26px;
+  /* The ribbon hides the figurine's foot. */
+  margin-bottom: -14px;
+  padding-top: 24px;
   border: 0;
   border-radius: 0;
   background: none;
@@ -223,14 +234,15 @@ span.seat-status[data-here]::before {
   gap: 16px 14px;
 }
 .lobby-seats[data-crowded="true"] .lobby-seat {
-  --card-height: clamp(172px, 22.5 * var(--uvh), 276px);
+  --card-height: clamp(166px, 22.5 * var(--uvh), 276px);
   border-radius: 22px;
 }
 .lobby-seats[data-crowded="true"] .lobby-seat.filled {
   padding-bottom: 12px;
 }
 .lobby-seats[data-crowded="true"] .player-avatar {
-  padding-top: 14px;
+  margin-bottom: -9px;
+  padding-top: 6px;
 }
 .lobby-seats[data-crowded="true"] .seat-name {
   padding: 4px 10px 6px;

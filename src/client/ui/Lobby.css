@@ -20,7 +20,8 @@
   align-self: center;
   width: var(--main);
   display: grid;
-  gap: clamp(14px, 2.6 * var(--uvh), 30px);
+  /* Everything a leader needs fits a 1280 by 720 window without scrolling. */
+  gap: clamp(13px, 8 * var(--uvh) - 45px, 28px);
 }
 .lobby-head {
   display: flex;
@@ -30,14 +31,11 @@
 }
 .lobby-head h1 {
   font-size: clamp(38px, 5.6 * var(--uvh), 54px);
+  line-height: 1.05;
 }
-.lobby-intro {
-  max-width: 52ch;
-  margin-top: 4px;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.35;
-  text-wrap: pretty;
+/* The door, right next to the code that opens it. */
+.lobby-head .room-lock {
+  margin-top: clamp(3px, 0.8 * var(--uvh), 9px);
 }
 
 /* The room code is a ticket: click anywhere to copy it. The notches are cut
@@ -154,7 +152,7 @@
   gap: 14px;
 }
 .lobby-launch .welcome-play {
-  min-height: clamp(84px, 11.5 * var(--uvh), 116px);
+  min-height: clamp(76px, 11.5 * var(--uvh) - 7px, 116px);
   margin: 0;
   font-size: clamp(28px, min(4.6 * var(--uvh), 2.15 * var(--uvw)), 42px);
 }
@@ -189,8 +187,8 @@
   align-items: center;
   justify-content: center;
   gap: 14px;
-  min-height: clamp(84px, 11.5 * var(--uvh), 116px);
-  padding: 12px 22px;
+  min-height: clamp(76px, 11.5 * var(--uvh) - 7px, 116px);
+  padding: 10px 22px;
   border: var(--outline);
   border-style: dashed;
   border-radius: 22px;
@@ -199,15 +197,18 @@
   font-weight: 800;
   line-height: 1.3;
 }
-.lobby-extras {
+/* Who can still come, and how many will play. */
+.lobby-notes {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  align-items: center;
   gap: 14px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: pretty;
 }
 .lobby-count {
-  font-weight: 800;
-  line-height: 1.3;
+  font-weight: 900;
 }
 /* People at the door wait over the sky, next to the cards they want to join. */
 .lobby-side {
@@ -237,15 +238,17 @@
   position: relative;
   min-width: 0;
   min-height: 510px;
-  margin: calc(-60px * var(--ui-zoom)) 0 calc(-56px * var(--ui-zoom));
+  margin: calc(-60px * var(--ui-zoom)) 0 calc(-40px * var(--ui-zoom));
 }
+/* Under the board, over the sky. */
 .lobby-connection {
-  position: relative;
+  position: absolute;
   z-index: 2;
+  right: var(--page-x);
+  bottom: 44px;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px var(--page-x) 0;
   font-size: var(--text-s);
   font-weight: 700;
   pointer-events: none;
@@ -275,7 +278,7 @@
     display: grid;
   }
   .lobby-launch,
-  .lobby-extras {
+  .lobby-notes {
     grid-template-columns: minmax(0, 1fr);
   }
   .room-code-block {

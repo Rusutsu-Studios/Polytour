@@ -70,12 +70,14 @@ export default function Lobby({
         <div className="lobby-head">
           <div>
             <h1>{t("Joueurs", "Players")}</h1>
-            <p className="lobby-intro">
-              {t(
-                "Avec ce code, un ami prend une place libre, ou celle d’un bot si la salle est pleine. Une personne à côté de vous peut jouer sur ce PC.",
-                "With this code, a friend takes an open seat, or a bot’s seat if the room is full. Someone next to you can play on this PC.",
-              )}
-            </p>
+            {leader && (
+              <RoomLock
+                locked={lobby?.locked ?? false}
+                pending={room.pending}
+                disabled={offline}
+                onChange={room.lock}
+              />
+            )}
           </div>
           <div className="room-code-block" data-copied={copied || undefined}>
             <div>
@@ -182,14 +184,14 @@ export default function Lobby({
             </span>
           </button>
         </div>
-        {leader && (
-          <div className="lobby-extras">
-            <RoomLock
-              locked={lobby?.locked ?? false}
-              pending={room.pending}
-              disabled={offline}
-              onChange={room.lock}
-            />
+        <div className="lobby-notes">
+          <p className="lobby-intro">
+            {t(
+              "Avec le code, un ami prend une place libre, ou celle d’un bot si la salle est pleine.",
+              "With the code, a friend takes an open seat, or a bot’s seat if the room is full.",
+            )}
+          </p>
+          {leader && (
             <p
               className="lobby-count"
               role="status"
@@ -207,8 +209,8 @@ export default function Lobby({
                     )
                   : t(`Partie à ${seated} joueurs.`, `${seated}-player game.`)}
             </p>
-          </div>
-        )}
+          )}
+        </div>
       </div>
       <div className="lobby-side">
         <WaitingRoom
