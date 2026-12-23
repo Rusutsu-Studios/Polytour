@@ -179,7 +179,7 @@
   cursor: pointer;
 }
 .seat-bot-difficulty {
-  color: color-mix(in srgb, var(--player-color) 70%, var(--ink));
+  color: var(--player-text);
 }
 .seat-pill:hover:not([aria-disabled="true"]) {
   background: #d5e698;

@@ -44,6 +44,7 @@ import type { ClientSettings } from "../settings/store.js";
 import {
   money,
   PLAYER_COLORS,
+  PLAYER_INKS,
   tileColor,
   tileName,
   tilePrice,
@@ -224,17 +225,6 @@ const DIE_REST = DICE_REST.map(([x, z]): [number, number, number] => [
 // their place on screen while the board turns under them.
 const ROLL_SPOT: readonly [number, number, number] = [1.05, LAWN_TOP, 1.05];
 const DICE_DEFAULT_COLOR = "#d9473a";
-// The dice take the roller's color, brighter than the pawn so pips stay crisp.
-const DICE_COLORS = [
-  "#e0533b",
-  "#3a87e2",
-  "#9564d3",
-  "#2f9b5f",
-  "#0f9bb3",
-  "#566b79",
-  "#a3672a",
-  "#de4796",
-] as const;
 const [BANK_X, BANK_Z] = startBankPoint();
 // Bank money leaves and lands just above the bank printed on Start.
 const BANK_POSITION: readonly [number, number, number] = [
@@ -1042,11 +1032,13 @@ function diceRotation(value: number) {
 function Die({
   groupRef,
   materialRef,
+  pipMaterial,
   geometry,
   position,
 }: {
   groupRef: (group: THREE.Group | null) => void;
   materialRef: (material: THREE.MeshToonMaterial | null) => void;
+  pipMaterial: THREE.Material;
   geometry: THREE.BufferGeometry;
   position: readonly [number, number, number];
 }) {
@@ -1081,9 +1073,8 @@ function Die({
           color={DICE_DEFAULT_COLOR}
         />
       </mesh>
-      <instancedMesh ref={pips} args={[undefined, undefined, 21]}>
+      <instancedMesh ref={pips} args={[undefined, pipMaterial, 21]}>
         <circleGeometry args={[0.05, 14]} />
-        <meshBasicMaterial color="#fffaf0" toneMapped={false} />
       </instancedMesh>
     </group>
   );
@@ -1243,6 +1234,9 @@ function SceneContent(props: BoardProps) {
   const pawns = useRef<(THREE.Group | null)[]>([]);
   const dice = useRef<(THREE.Group | null)[]>([]);
   const diceMaterials = useRef<(THREE.MeshToonMaterial | null)[]>([]);
+  const pipMaterial = useDisposable(
+    () => new THREE.MeshBasicMaterial({ toneMapped: false }),
+  );
   const score = useRef<THREE.Sprite>(null);
   const scoreTextures = useRef(new Map<string, THREE.Texture>());
   const timelines = useRef(new Map<gsap.core.Timeline, () => void>());
@@ -1372,8 +1366,9 @@ function SceneContent(props: BoardProps) {
       sprite.visible = true;
     }
     function paintDice(seat: Seat | null) {
-      const color = seat == null ? DICE_DEFAULT_COLOR : DICE_COLORS[seat];
+      const color = seat == null ? DICE_DEFAULT_COLOR : PLAYER_COLORS[seat];
       for (const material of diceMaterials.current) material?.color.set(color);
+      pipMaterial.color.set(PLAYER_INKS[seat ?? 0]);
     }
     /** The dice wait in the colour of whoever plays; the last total goes away. */
     function passDice(view: PublicState | null) {
@@ -2282,6 +2277,7 @@ function SceneContent(props: BoardProps) {
     cashTransform,
     cashColor,
     destinationOutlines,
+    pipMaterial,
   ]);
 
   useLayoutEffect(() => {
@@ -2319,13 +2315,11 @@ function SceneContent(props: BoardProps) {
               ?.setAttribute("data-scene-ready", "true");
           }}
         />
-        {/* Eight piles of notes would only repeat what the cards say. */}
-        {!potato && !preview && state && !crowdedMatch(state) && (
+        {!potato && !preview && state && (
           <CashReserves state={state} handle={reserves} />
         )}
         {!preview &&
           state &&
-          !crowdedMatch(state) &&
           KEEP_CARDS.map((card) => (
             <HeldCards key={card} state={state} card={card} />
           ))}
@@ -2410,6 +2404,7 @@ function SceneContent(props: BoardProps) {
               key={position.join(",")}
               position={position}
               geometry={dieGeometry}
+              pipMaterial={pipMaterial}
               groupRef={(group) => {
                 dice.current[index] = group;
               }}

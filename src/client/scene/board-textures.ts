@@ -2,7 +2,13 @@ import * as THREE from "three";
 import { type BoardRule, ECONOMY, getBoard } from "../../shared/board/index.js";
 import type { KeepCard, Seat } from "../../shared/engine/index.js";
 import type { Locale } from "../i18n.js";
-import { PLAYER_COLORS, tileColor, tileName } from "../ui/board-display.js";
+import {
+  PLAYER_COLORS,
+  PLAYER_INKS,
+  PLAYER_TEXTS,
+  tileColor,
+  tileName,
+} from "../ui/board-display.js";
 import { BRANDED_SIDES, paintBoardBranding } from "./board-branding.js";
 import {
   BUILDING_BAND,
@@ -101,7 +107,6 @@ export function boardAmount(value: number, locale: Locale) {
 /** Digits of a rent due, and of the price of a free lot, in print pixels. */
 export const RENT_SIZE = 124;
 /** Rents are printed in ivory on their owner's colour. */
-export const RENT_INK = "#fffaf0";
 const PRICE_SIZE = 96;
 /** The unit after a printed amount is smaller, which leaves room for digits. */
 const UNIT_SCALE = 0.68;
@@ -748,14 +753,15 @@ export function lotTexture(index: number, print: LotPrint) {
       context.fillStyle = "#1d3a461a";
       context.fillRect(0, ground + strip - 6, width, 6);
     }
-    // The purchase price in ink, or the rent in ivory on the owner's colour.
+    // The purchase price in ink, or the rent on the owner's colour.
     const figure =
       tile.kind === "tax"
         ? `${ECONOMY.taxPercent} %`
         : amount === null
           ? ""
           : boardAmount(amount, locale);
-    context.fillStyle = solid ? RENT_INK : (ownerColor ?? INK);
+    context.fillStyle =
+      owner == null ? INK : (solid ? PLAYER_INKS : PLAYER_TEXTS)[owner];
     figureText(
       context,
       figure,
@@ -1241,7 +1247,7 @@ export function labelTexture(text: string) {
  */
 export function pawnSignTexture(
   text: string | null,
-  color: string,
+  seat: Seat,
   playing: boolean,
 ) {
   return canvasTexture(256, 160, (context) => {
@@ -1258,11 +1264,11 @@ export function pawnSignTexture(
       context.stroke(tip);
       context.stroke(sign);
     }
-    context.fillStyle = playing ? color : "#fffaf0";
+    context.fillStyle = playing ? PLAYER_COLORS[seat] : "#fffaf0";
     context.fill(tip);
     context.fill(sign);
     if (!text) return;
-    context.fillStyle = playing ? "#fffaf0" : color;
+    context.fillStyle = (playing ? PLAYER_INKS : PLAYER_TEXTS)[seat];
     fitText(context, text, 128, 62, 176, 72, 900, DISPLAY_FONT);
   });
 }
