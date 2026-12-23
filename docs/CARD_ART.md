@@ -43,6 +43,9 @@ the heart of the three kept cards, cut from the large pictures at x, y, width, h
 (Escape), then reduced once with a good filter. A browser that shrinks a 480-pixel
 picture to 26 pixels makes it grainy.
 
+The kept cards lying beside a player's money are printed from the large pictures
+(`heldCardTexture` in `board-textures.ts`), upright for the default camera.
+
 ## Pictures of the board
 
 A property is never painted or drawn by hand: `CityIllustration` shows it as a block cut
