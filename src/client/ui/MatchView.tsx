@@ -114,7 +114,8 @@ export default function MatchView({
     graphics,
   } = useSettings();
   const [boardZoomAvailable, setBoardZoomAvailable] = useState(false);
-  const { serverState, busy, history, reducedMotion } = useDirector();
+  const { serverState, busy, starterHidden, history, reducedMotion } =
+    useDirector();
   const [pauseOpen, setPauseOpen] = useState(game.pause?.kind === "paused");
   const [pauseSettingsTab, setPauseSettingsTab] = useState<SettingsTab>();
   const soloMenuPause = useRef(game.pause?.kind === "paused");
@@ -872,7 +873,11 @@ export default function MatchView({
               player={player}
               game={game}
               seats={seats}
-              active={decidingSeat === player.seat && game.status === "active"}
+              active={
+                !starterHidden &&
+                decidingSeat === player.seat &&
+                game.status === "active"
+              }
               own={player.seat === own}
               onDevice={onDevice}
               online={

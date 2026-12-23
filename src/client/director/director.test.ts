@@ -40,6 +40,54 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 afterEach(() => vi.unstubAllGlobals());
 
+describe("who plays first", () => {
+  const created: GameEvent = { type: "GameCreated", state };
+  const hidden = (director: Awaited<ReturnType<typeof setup>>) =>
+    director.getSnapshot().starterHidden;
+
+  async function opening() {
+    const director = await setup();
+    let close = () => {};
+    director.registerPresenter(
+      presenter({
+        animate: () =>
+          new Promise((resolve) => {
+            close = resolve;
+          }),
+        cancel: () => close(),
+      }),
+    );
+    expect(hidden(director)).toBe(false);
+    director.receive([created]);
+    await settled();
+    expect(hidden(director)).toBe(true);
+    return { director, close: () => close() };
+  }
+
+  it("stays hidden until the wheel stops", async () => {
+    const { director } = await opening();
+    director.revealStarter();
+    expect(hidden(director)).toBe(false);
+    expect(director.getSnapshot().busy).toBe(true);
+  });
+
+  it("shows once the opening ends, even without a wheel", async () => {
+    const { director, close } = await opening();
+    close();
+    await settled();
+    expect(hidden(director)).toBe(false);
+  });
+
+  it("shows at once for a view that catches up or starts again", async () => {
+    const late = await opening();
+    late.director.recoverToServer();
+    expect(hidden(late.director)).toBe(false);
+    const again = await opening();
+    again.director.reset(state);
+    expect(hidden(again.director)).toBe(false);
+  });
+});
+
 describe("a moment read before its event", () => {
   const island: GameEvent = {
     type: "SentToIsland",

@@ -9,3 +9,5 @@
   screen only, and you then waited for nothing.
 - On a slow computer, that wheel stays long enough to read who starts. It could vanish
   at once, or never show, while the board was loading.
+- The players, their pawns and the dice no longer give away who starts while the wheel
+  is still turning.

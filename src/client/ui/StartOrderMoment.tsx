@@ -169,6 +169,9 @@ function StartOrder({
   const { t } = useLocale();
   const pawns = useSeatPawns();
   const [settled, setSettled] = useState(spinMs === 0);
+  useEffect(() => {
+    if (settled) director.revealStarter();
+  }, [settled]);
   const starterName =
     state.players.find((player) => player.seat === state.activeSeat)?.name ??
     t("Le premier joueur", "The first player");

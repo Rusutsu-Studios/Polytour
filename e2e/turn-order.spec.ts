@@ -138,6 +138,9 @@ for (const size of SIZES) {
         await expect(dialog).toHaveAttribute("data-revealed", "false");
         await expect(dialog.locator(".start-order-result")).toHaveText("");
         await expect(dialog.locator(".start-order-sequence")).not.toBeVisible();
+        // Nothing around the wheel gives the answer away while it turns.
+        await expect(page.locator(".player-card.active")).toHaveCount(0);
+        await expect(page.locator(".player-turn")).toHaveCount(0);
         for (const badge of await dialog
           .locator(".start-order-player .start-order-number")
           .all())
@@ -150,6 +153,10 @@ for (const size of SIZES) {
         await page.clock.runFor(900);
       }
       await expect(dialog).toHaveAttribute("data-revealed", "true");
+      await expect(page.locator(".player-card.active")).toHaveAttribute(
+        "data-seat",
+        String(state.activeSeat),
+      );
       await expect(dialog.locator(".start-order-sequence")).toBeVisible();
       await expect(dialog.locator(".start-order-result")).toContainText(
         NAMES[state.activeSeat],

@@ -1184,9 +1184,10 @@ function SceneContent(props: BoardProps) {
   const crowded = isCrowded(
     preview ? Math.max(-1, ...seated) + 1 : seated.length,
   );
+  const { starterHidden } = useDirector();
   // Whoever decides now, even during somebody else's turn.
   const playing =
-    !preview && state?.status === "active"
+    !preview && !starterHidden && state?.status === "active"
       ? state.players.find(
           (player) => player.seat === (state.pending?.seat ?? state.activeSeat),
         )
@@ -1345,7 +1346,8 @@ function SceneContent(props: BoardProps) {
     /** The dice wait in the colour of whoever plays; the last total goes away. */
     function passDice(view: PublicState | null) {
       const roll = view?.lastRoll ?? null;
-      paintDice(view?.activeSeat ?? null);
+      const hidden = director.getSnapshot().starterHidden;
+      paintDice(hidden ? null : (view?.activeSeat ?? null));
       showScore(roll?.seat === view?.activeSeat ? roll : null);
     }
     /** Outlines the space a thrown pawn is about to reach, in the roller's colour. */
@@ -1720,7 +1722,17 @@ function SceneContent(props: BoardProps) {
       invalidate();
       return true;
     }
-    return director.register({
+    // The dice take the first player's colour once the wheel has named them.
+    let starterHidden = director.getSnapshot().starterHidden;
+    const stopWatching = director.subscribe(() => {
+      const now = director.getSnapshot();
+      if (starterHidden === now.starterHidden) return;
+      starterHidden = now.starterHidden;
+      if (starterHidden) return;
+      passDice(now.viewState);
+      invalidate();
+    });
+    const unregister = director.register({
       snap,
       cancel,
       animate: async (event, context) => {
@@ -2241,6 +2253,10 @@ function SceneContent(props: BoardProps) {
         }
       },
     });
+    return () => {
+      stopWatching();
+      unregister();
+    };
   }, [
     preview,
     invalidate,
@@ -2358,7 +2374,7 @@ function SceneContent(props: BoardProps) {
             own={!preview && props.ownSeat === seat}
             crowded={crowded}
             potato={potato}
-            solid={isSolid(state, seat, preview)}
+            solid={starterHidden || isSolid(state, seat, preview)}
             active={seat === playing?.seat}
             lifted={
               seat !== playing?.seat &&

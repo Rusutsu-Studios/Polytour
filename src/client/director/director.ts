@@ -35,6 +35,8 @@ type DirectorState = {
   serverState: PublicState | null;
   viewState: PublicState | null;
   busy: boolean;
+  /** The opening wheel still turns: nothing else may tell who plays first. */
+  starterHidden: boolean;
   reducedMotion: boolean;
   history: readonly GameEvent[];
 };
@@ -49,6 +51,7 @@ class Director {
     serverState: null,
     viewState: null,
     busy: false,
+    starterHidden: false,
     reducedMotion: getReducedMotion(),
     history: [],
   };
@@ -94,6 +97,7 @@ class Director {
       serverState: state,
       viewState: state,
       busy: false,
+      starterHidden: false,
       history: [],
     });
     this.animator?.snap(state);
@@ -146,7 +150,10 @@ class Director {
       if (!moved) continue;
       // Creation supplies the first view immediately, beneath its opening moment.
       if (event.type === "GameCreated") {
-        this.update({ viewState: moved });
+        this.update({
+          viewState: moved,
+          starterHidden: event.state.config.turnOrderRule === "clockwise",
+        });
         this.animator?.snap(moved);
       }
       const next = salary ? applyEvent(moved, salary) : moved;
@@ -182,6 +189,7 @@ class Director {
       const view = this.value.viewState;
       this.update({
         viewState: settled && view ? applyEvent(view, event) : next,
+        starterHidden: false,
       });
     }
     if (generation === this.generation) this.update({ busy: false });
@@ -191,11 +199,19 @@ class Director {
     this.queue = [];
     this.animator?.cancel();
     for (const presenter of this.presenters) presenter.cancel();
-    this.update({ viewState: this.value.serverState, busy: false });
+    this.update({
+      viewState: this.value.serverState,
+      busy: false,
+      starterHidden: false,
+    });
     this.animator?.snap(this.value.serverState);
     for (const presenter of this.presenters)
       presenter.snap(this.value.serverState);
   };
+  /** The wheel has stopped: the board and the players may show who starts. */
+  revealStarter() {
+    if (this.value.starterHidden) this.update({ starterHidden: false });
+  }
   setReducedMotion(reducedMotion: boolean) {
     updateSettings({ reducedMotion: reducedMotion ? "on" : "off" });
   }
