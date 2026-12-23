@@ -45,7 +45,8 @@ export default function PickPin({
         </mesh>
       )}
       <group ref={pin}>
-        <group position={[0, 0.82, 0]}>
+        {/* Its point touches the lot, so it never seems to mark the next one. */}
+        <group position={[0, 0.42, 0]}>
           <mesh position={[0, -0.17, 0]} rotation={[Math.PI, 0, 0]} castShadow>
             <coneGeometry args={[0.105, 0.32, 16]} />
             <meshToonMaterial gradientMap={SHADES} color={color} />

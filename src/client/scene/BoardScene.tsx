@@ -50,6 +50,7 @@ import {
   tileName,
   tilePrice,
 } from "../ui/board-display.js";
+import Icon from "../ui/Icon.js";
 import "./BoardScene.css";
 import { useAmbientMotion } from "./ambient.js";
 import { BoardCenter } from "./BoardCenter.js";
@@ -692,7 +693,13 @@ function unitFrameGeometry(inset: number) {
   return new THREE.ShapeGeometry(shape);
 }
 
-/** Legal spaces glow in the chooser's colour; each clicked one carries a pin. */
+/** The frame of a chosen lot, like everything that is selected. */
+const PICKED = new THREE.Color("#ffc928");
+
+/**
+ * Legal spaces glow in the chooser's colour; a clicked one carries a pin and a
+ * yellow frame.
+ */
 function PickHighlights({
   targets,
   picked,
@@ -736,6 +743,7 @@ function PickHighlights({
     const outlines = frames.current;
     const glow = fills.current;
     if (!outlines || !glow) return;
+    const open = new THREE.Color(color);
     targets.forEach((tile, index) => {
       const [x, z] = tileCenter(tile);
       const [along, depth] = tileSize(tile);
@@ -744,17 +752,19 @@ function PickHighlights({
       transform.scale.set(along - LOT_GAP, depth - LOT_GAP, 1);
       transform.updateMatrix();
       outlines.setMatrixAt(index, transform.matrix);
+      outlines.setColorAt(index, picked.includes(tile) ? PICKED : open);
       transform.position.y = LOT_TOP + 0.003;
       transform.updateMatrix();
       glow.setMatrixAt(index, transform.matrix);
     });
     outlines.count = glow.count = targets.length;
     outlines.instanceMatrix.needsUpdate = true;
+    if (outlines.instanceColor) outlines.instanceColor.needsUpdate = true;
     glow.instanceMatrix.needsUpdate = true;
     outlines.computeBoundingSphere();
     glow.computeBoundingSphere();
     invalidate();
-  }, [targets, color, transform, fillMaterial, invalidate]);
+  }, [targets, picked, color, transform, fillMaterial, invalidate]);
   useFrame((frameState) => {
     const time = frameState.clock.elapsedTime;
     fillMaterial.opacity = staticHighlights
@@ -779,7 +789,7 @@ function PickHighlights({
         frustumCulled={false}
         renderOrder={2}
       >
-        <meshBasicMaterial color={color} toneMapped={false} />
+        <meshBasicMaterial toneMapped={false} />
       </instancedMesh>
       {picked.map((tile) => (
         <PickPin
@@ -1191,6 +1201,16 @@ function SceneContent(props: BoardProps) {
           (player) => player.seat === (state.pending?.seat ?? state.activeSeat),
         )
       : undefined;
+  // A tray about the space of the player on this screen hangs its marker there.
+  const pending = state?.pending;
+  const marked =
+    !preview &&
+    pending &&
+    pending.seat === props.ownSeat &&
+    "tile" in pending &&
+    pending.tile === playing?.position
+      ? pending.seat
+      : null;
   const potato = props.graphics === "potato";
   const center = props.center ?? "town";
   const lowGraphics = (props.graphics ?? "high") !== "high";
@@ -2356,6 +2376,7 @@ function SceneContent(props: BoardProps) {
             seat={seat}
             pawn={props.pawns?.[seat] ?? DEFAULT_PAWNS[seat]}
             own={!preview && props.ownSeat === seat}
+            signed={seat !== marked}
             crowded={crowded}
             potato={potato}
             solid={isSolid(state, seat, preview)}
@@ -2522,7 +2543,7 @@ function SaleLabels({
             onClick={() => onSelect(tile)}
           >
             <span className="sale-tile-check" aria-hidden="true">
-              {chosen ? "✓" : ""}
+              {chosen && <Icon name="check" />}
             </span>
             <span>+{amount}</span>
           </button>

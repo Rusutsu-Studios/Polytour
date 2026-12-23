@@ -184,6 +184,7 @@ export function Pawn({
   pawn,
   active,
   own,
+  signed,
   solid,
   lifted,
   crowded,
@@ -194,6 +195,8 @@ export function Pawn({
   pawn: PawnId;
   active: boolean;
   own: boolean;
+  /** False while the marker of a decision already names its space. */
+  signed: boolean;
   /** False while others play: the board shows through the figure. */
   solid: boolean;
   /** Its sign moves up, over the arrow of the player in turn on its space. */
@@ -230,7 +233,7 @@ export function Pawn({
           <meshBasicMaterial color="#ffcf59" transparent toneMapped={false} />
         </mesh>
       )}
-      {(active || own) && (
+      {signed && (active || own) && (
         <PawnSign
           text={own ? t("Vous", "You") : null}
           seat={seat}
