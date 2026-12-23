@@ -129,6 +129,10 @@ same hand. Judge it at a device pixel ratio of 1, enlarged without smoothing.
 - **Lips** are the darker tone of the piece's own colour, never the outline's.
 - **Printed pictures** share one frame, `.print`: line, white paper, line, lip.
   **Bubbles** share one point, `.pointed`, which continues their outline.
+- **Pictures stay smooth when small.** Give an SVG `<image>` its whole size and let the
+  view cut it: a picture cropped with `slice` or `object-fit: cover` loses its smoothing.
+  What becomes a knot of lines when small, like the fan of cards, shows one part alone.
+- **Large lettering** is lined by `.stroked`, a ring of copies: a text stroke grows spikes.
 
 Later on 2 October 2026 the user found the middle of the board empty and asked
 for a living center that builds up during the match, like the familiar mobile
