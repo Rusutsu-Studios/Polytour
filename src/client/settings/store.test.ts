@@ -73,6 +73,23 @@ describe("local settings", () => {
     });
   });
 
+  it("remembers the chosen board center and falls back to the town", async () => {
+    const store = await setup();
+    const changed = vi.fn();
+    store.subscribeSettings(changed);
+    store.updateSettings({ boardCenter: "map" });
+    expect(changed).toHaveBeenCalledOnce();
+    const saved = store.saved.get(KEY) ?? "";
+    const restored = await setup({ values: { [KEY]: saved } });
+    expect(restored.getSettings().boardCenter).toBe("map");
+    // A save from before this choice, or from a center that no longer exists.
+    for (const boardCenter of [undefined, "volcano"]) {
+      const value = JSON.stringify({ ...JSON.parse(saved), boardCenter });
+      const old = await setup({ values: { [KEY]: value } });
+      expect(old.getSettings().boardCenter).toBe("town");
+    }
+  });
+
   it("keeps the French fallback outside a browser even when navigator exists", async () => {
     vi.resetModules();
     vi.stubGlobal("window", undefined);
@@ -92,6 +109,7 @@ describe("local settings", () => {
     expect(store.getSettings()).toEqual({
       version: 1,
       graphics: "low",
+      boardCenter: "town",
       boardZoom: 1,
       boardViewLocked: false,
       reducedMotion: "off",
@@ -134,6 +152,7 @@ describe("local settings", () => {
       expect(store.getSettings()).toEqual({
         version: 1,
         graphics: "high",
+        boardCenter: "town",
         boardZoom: 1,
         boardViewLocked: false,
         reducedMotion: "system",
@@ -161,6 +180,7 @@ describe("local settings", () => {
     });
     expect(store.getSettings()).toMatchObject({
       graphics: "high",
+      boardCenter: "town",
       boardZoom: 1,
       boardViewLocked: false,
       reducedMotion: "system",

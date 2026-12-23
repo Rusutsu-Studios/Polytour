@@ -21,6 +21,7 @@ export default function Home({
   playError,
   joinError,
   streamer,
+  picker,
   children,
 }: {
   name: string;
@@ -35,6 +36,8 @@ export default function Home({
   playError: string | null;
   joinError: string | null;
   streamer: boolean;
+  /** The middles to choose from, under the board. */
+  picker: ReactNode;
   /** The board preview. */
   children: ReactNode;
 }) {
@@ -136,6 +139,7 @@ export default function Home({
       </div>
       <div className="welcome-world">
         <div className="welcome-board-preview">{children}</div>
+        {picker}
       </div>
     </section>
   );

@@ -36,6 +36,7 @@ import {
   propertyRefund,
   propertyRent,
 } from "../../shared/engine/index.js";
+import type { BoardCenter as BoardCenterId } from "../board-center.js";
 import { clampBoardZoom } from "../board-view.js";
 import type { AnimationContext } from "../director/director.js";
 import { director, useDirector } from "../director/director.js";
@@ -51,6 +52,7 @@ import {
 } from "../ui/board-display.js";
 import "./BoardScene.css";
 import { useAmbientMotion } from "./ambient.js";
+import { BoardCenter } from "./BoardCenter.js";
 import { sideNamesGeometry, sideNamesTexture } from "./board-branding.js";
 import {
   type BoardOrientation,
@@ -72,7 +74,6 @@ import {
   facingPlayer,
   isCorner,
   isCrowded,
-  LAWN_HALF,
   LAWN_TOP,
   LOT_DEPTH,
   LOT_GAP,
@@ -98,7 +99,6 @@ import {
   FESTIVAL_COLORS,
   gainTexture,
   heldCardTexture,
-  lawnTexture,
   lotTexture,
   scoreTexture,
   shieldTexture,
@@ -166,6 +166,8 @@ type BoardProps = {
   onWebGlAvailableChange?: (available: boolean) => void;
   pan?: BoardPan;
   graphics?: ClientSettings["graphics"];
+  /** What fills the middle of the board; the 3D town by default. */
+  center?: BoardCenterId;
   saleSeat?: Seat;
   /** The properties chosen so far in this seat's forced sale. */
   saleSelected?: readonly number[];
@@ -221,15 +223,26 @@ const BANK_POSITION: readonly [number, number, number] = [
 const crowdedMatch = (state: PublicState | null | undefined) =>
   isCrowded(state?.players.length ?? 0);
 
+/** Holds a tumbling die on its lowest corner, so none sinks into the board. */
+function keepDieOnBoard(die: THREE.Object3D) {
+  die.updateMatrix();
+  const matrix = die.matrix.elements;
+  const reach =
+    ((Math.abs(matrix[1]) + Math.abs(matrix[5]) + Math.abs(matrix[9])) *
+      DIE_SIZE) /
+    2;
+  die.position.y = Math.max(die.position.y, LAWN_TOP + reach);
+}
+
 function BoardBase({
   onRendered,
   boardRule,
+  center,
 }: {
   onRendered: () => void;
   boardRule: BoardRule;
+  center: BoardCenterId;
 }) {
-  const lawn = useMemo(() => lawnTexture(boardRule), [boardRule]);
-  useEffect(() => () => lawn.dispose(), [lawn]);
   const names = useDisposable(sideNamesTexture);
   const nameFaces = useDisposable(sideNamesGeometry);
   // A two-tone edge: a darker base under a lighter rim that frames the lots.
@@ -262,14 +275,7 @@ function BoardBase({
         <boxGeometry args={[upper, BOARD_TOP - BOARD_SEAM, upper]} />
         <meshStandardMaterial color="#e9e3ed" roughness={1} />
       </mesh>
-      <mesh
-        position={[0, LAWN_TOP, 0]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        receiveShadow
-      >
-        <planeGeometry args={[LAWN_HALF * 2, LAWN_HALF * 2]} />
-        <meshStandardMaterial map={lawn} roughness={1} />
-      </mesh>
+      <BoardCenter center={center} boardRule={boardRule} />
     </group>
   );
 }
@@ -1201,6 +1207,7 @@ function SceneContent(props: BoardProps) {
         )
       : undefined;
   const potato = props.graphics === "potato";
+  const center = props.center ?? "town";
   const lowGraphics = (props.graphics ?? "high") !== "high";
   const rotation = props.rotation ?? DEFAULT_BOARD_ROTATION;
   const yaw = props.yaw ?? 0;
@@ -1834,6 +1841,9 @@ function SceneContent(props: BoardProps) {
                   z: target[2] + Math.PI * 4,
                   duration: throwTime,
                   ease: "power3.out",
+                  // Runs after the bounce above has set the height.
+                  onUpdate: keepDieOnBoard,
+                  onUpdateParams: [die],
                 },
                 start,
               );
@@ -2285,6 +2295,7 @@ function SceneContent(props: BoardProps) {
       <group name="board-user-view" quaternion={rotation}>
         <BoardBase
           boardRule={rule}
+          center={center}
           onRendered={() => {
             if (rendered.current) return;
             rendered.current = true;
@@ -2329,18 +2340,16 @@ function SceneContent(props: BoardProps) {
           handle={towns}
           lines={!potato}
         />
-        {!potato && (
-          <>
-            <Downtown
-              state={state}
-              config={boardConfig}
-              preview={preview}
-              animated={ambient}
-              handle={downtown}
-            />
-            <ResortProps boardRule={rule} />
-          </>
+        {!potato && center === "town" && (
+          <Downtown
+            state={state}
+            config={boardConfig}
+            preview={preview}
+            animated={ambient}
+            handle={downtown}
+          />
         )}
+        {!potato && <ResortProps boardRule={rule} />}
         <FestivalMarkers state={state} />
         {!preview && <ShieldMarkers state={state} />}
         <ChampionshipMarker
@@ -2633,6 +2642,7 @@ export default function BoardScene(props: BoardProps) {
       data-scene-ready="false"
       data-low-graphics={lowGraphics}
       data-graphics-quality={graphics}
+      data-board-center={props.center ?? "town"}
       data-sale-active={
         !props.preview && saleTargets(props.state, props.saleSeat).length > 0
       }

@@ -18,6 +18,7 @@ import {
   LOT_TOP,
   LOT_WIDTH,
   NAME_BAND,
+  NAME_GAP,
   PAWN_BAND,
   PRICE_BAND,
   pawnBandZ,
@@ -34,6 +35,7 @@ import {
   visibleFaces,
 } from "./board-layout.js";
 import { pawnGeometry } from "./models.js";
+import { DICE_REST, DIE_WIDTH } from "./town-layout.js";
 
 /** The roomy layout of up to four pawns, and the crowded one of up to eight. */
 const TABLES = [
@@ -401,6 +403,19 @@ describe("board layout", () => {
       expect(collisions).toEqual([]);
     },
   );
+
+  it("rests the dice inside the printed name, clear of its letters", () => {
+    for (const [x, z] of DICE_REST)
+      for (const dx of [-0.5, 0.5])
+        for (const dz of [-0.5, 0.5]) {
+          const [right] = screenPoint(
+            x + dx * DIE_WIDTH,
+            0,
+            z + dz * DIE_WIDTH,
+          );
+          expect(Math.abs(right)).toBeLessThan(NAME_GAP - 0.2);
+        }
+  });
 
   it("puts each cash reserve beside its corner HUD", () => {
     for (const table of [[], SEATS])

@@ -46,6 +46,12 @@ export const LAWN_TOP = 0.258;
 export const LOT_TOP = 0.3;
 export const GROUND_Y = -0.3;
 
+/**
+ * On the classic center, the two halves of the printed name start this far from
+ * the middle, so the resting dice sit inside the word and never on it.
+ */
+export const NAME_GAP = 1.66;
+
 /** Direction from the board center to the orthographic camera. */
 export const CAMERA_OFFSET: Vec3 = [16, 16, 16];
 

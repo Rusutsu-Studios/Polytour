@@ -122,13 +122,25 @@ carousel, a sailing pond, a helicopter and four fountains add ambient motion
 during a match; lobby previews stay still.
 Nothing in the town may hide a pawn, a lot or a die at rest;
 layout tests project every town envelope through the camera to prove it.
-The Polytour logo is printed on the front-left grass strip and a smaller Rusutsu
-Studios credit on the front-right one. Both are flat print, so nothing stands in
-front of the town's near streets.
 
 Four small reserves of star-stamped gold coins, notes in owner-coloured straps, silver
 bars and gold bars sit outside the board track; quantities are illustrative and capped,
 while the figures on screen remain exact.
+
+On 23 December 2026 the user found the middle too busy for a property board game,
+which traditionally has nothing in 3D there, and asked for flat alternatives
+chosen on the home page, with the town kept as the default. Four flat prints join
+it: Classic (an ivory sheet with the game's name around the dice), Map (a simple
+world map with the board's countries on one dotted route), Mat (a plain dark mat
+with a circle for the dice) and Sky (white clouds). A flat print has flat inks
+only: no object, no relief, no grain, no drawn shading. Its middle never carries
+a rule, a price or an ownership mark. The picker is a row of five small tiles
+under the home board and changes this player's screen only.
+
+The thick outer side of the board carries the game's logo and the studio's name,
+which alternate, so every view shows one of each. The studio's name is in heavy,
+widely spaced letters. Both are printed in pale ink on the mauve edge, never on the
+lots, so they stay out of the way of the game.
 
 ## Colors
 
@@ -207,7 +219,7 @@ reserves the zoomed bands of the interface. The WebGL canvases never zoom.
 single large Play button. **The lobby** shows characters as cards side by side, the
 room code as a ticket to copy, and the start button always in view.
 
-The board has a two-tone physical edge and slightly raised lot faces. Each lot is printed in three parts, as on the reference boards (issues #57 and #38); only beaches are a single piece of sand. The city ground takes the end nearest the top of the screen (the inner end on the two front sides, the outer end on the two back sides): small original buildings stand at its top and the city name sits below them. The price strip comes next and shows only the amount: the purchase price in ink, or once the lot is sold the rent in the owner's color. A crisp dark seam and the strip's lit edge separate the two. The end nearest the bottom of the screen is a pale pavement, the same on every lot and never in an owner's color, so any pawn stands out on it. No other label repeats ownership or development, because the buildings already show both. Buildings never hide the name or the amount below them. Pawns stand on that pavement, in front of the price, and hop from one to the next; on the corners they stand on the free inner quarter, beside the landmark. No road runs inside the lots: the lawn reaches them, and the board uses the room. Only the player in turn, and anyone who must decide during that turn, is a solid figure; the others wait as see-through figures with a solid base and a thin ivory rim, so the rent behind them stays readable and the pawn that matters is found at once. Gabled houses, one famous building per city on a base in its owner's color and, in older rooms, a restrained landmark distinguish development without tall towers. Every object appears once: a beach has one parasol, a town plot one coloured outline, and no tree stands in front of the town's near streets. Reduce vegetation and corner scenery to recognizable small silhouettes: a palm island, an open-air festival arena and an airport with its tower and airliner. Start is printed flat, with a checkered line, an arrow toward the first lot and the room's salary, so nothing tall stands at the front of the board. The center is a low town around a paved plaza that stays available to the dice, which take the roller's color. The strips of grass around it carry a few low trees and flower beds and are otherwise left open. The dice total appears on a small scoreboard above the gap between the dice, clear of both however the player turns or tilts the board. The logo and, smaller, the studio's name are printed on the thick outer side of the board, never on the lawn. Town heights follow a visibility rule: an object may be no taller than its distance to the lawn edge behind it, so the back lots and pawns always stay in view; the tallest town building (0.75 units) stands lower than a die's top face. Lot buildings remain the authoritative development display; the town plots echo them.
+The board has a two-tone physical edge and slightly raised lot faces. Each lot is printed in three parts, as on the reference boards (issues #57 and #38); only beaches are a single piece of sand. The city ground takes the end nearest the top of the screen (the inner end on the two front sides, the outer end on the two back sides): small original buildings stand at its top and the city name sits below them. The price strip comes next and shows only the amount: the purchase price in ink, or once the lot is sold the rent in the owner's color. A crisp dark seam and the strip's lit edge separate the two. The end nearest the bottom of the screen is a pale pavement, the same on every lot and never in an owner's color, so any pawn stands out on it. No other label repeats ownership or development, because the buildings already show both. Buildings never hide the name or the amount below them. Pawns stand on that pavement, in front of the price, and hop from one to the next; on the corners they stand on the free inner quarter, beside the landmark. No road runs inside the lots: the lawn reaches them, and the board uses the room. Only the player in turn, and anyone who must decide during that turn, is a solid figure; the others wait as see-through figures with a solid base and a thin ivory rim, so the rent behind them stays readable and the pawn that matters is found at once. Gabled houses, one famous building per city on a base in its owner's color and, in older rooms, a restrained landmark distinguish development without tall towers. Every object appears once: a beach has one parasol, a town plot one coloured outline, and no tree stands in front of the town's near streets. Reduce vegetation and corner scenery to recognizable small silhouettes: a palm island, an open-air festival arena and an airport with its tower and airliner. Start is printed flat, with a checkered line, an arrow toward the first lot and the room's salary, so nothing tall stands at the front of the board. The center is a low town around a paved plaza that stays available to the dice, which take the roller's color. The strips of grass around it carry a few low trees and flower beds and are otherwise left open. The dice total appears on a small scoreboard above the gap between the dice, clear of both however the player turns or tilts the board. The logo and the studio's name are printed on the thick outer side of the board, never on the lawn. Town heights follow a visibility rule: an object may be no taller than its distance to the lawn edge behind it, so the back lots and pawns always stay in view; the tallest town building (0.75 units) stands lower than a die's top face. Lot buildings remain the authoritative development display; the town plots echo them.
 
 ## Decisions
 

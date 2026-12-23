@@ -50,7 +50,7 @@ export default function BoardPreview({
   onSelect: (tile: number) => void;
   onAvailable: (available: boolean) => void;
 }) {
-  const { boardViewLocked, graphics } = useSettings();
+  const { boardViewLocked, graphics, boardCenter } = useSettings();
   return (
     <SceneBoundary
       onError={() => onAvailable(false)}
@@ -70,6 +70,7 @@ export default function BoardPreview({
           viewLocked={boardViewLocked}
           onWebGlAvailableChange={onAvailable}
           graphics={graphics}
+          center={boardCenter}
         />
       </Suspense>
     </SceneBoundary>

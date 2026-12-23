@@ -110,6 +110,7 @@ export default function MatchView({
   const {
     boardZoom: zoom,
     boardViewLocked: viewLocked,
+    boardCenter,
     graphics,
   } = useSettings();
   const [boardZoomAvailable, setBoardZoomAvailable] = useState(false);
@@ -617,6 +618,7 @@ export default function MatchView({
               interactiveZoom
               onWebGlAvailableChange={setBoardZoomAvailable}
               graphics={graphics}
+              center={boardCenter}
               saleSeat={salePending ? salePending.seat : undefined}
               saleSelected={saleSelected}
               saleBlocked={saleBlocked}

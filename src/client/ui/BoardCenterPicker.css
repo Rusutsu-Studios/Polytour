@@ -1,0 +1,108 @@
+/* A row of small tiles under the board, one per middle to choose. The board
+   moves up to leave them their room. */
+.welcome-world:has(.board-center-picker) .welcome-board-preview {
+  height: calc(100% - 72px * var(--ui-zoom));
+}
+.board-center-picker {
+  position: absolute;
+  z-index: 1;
+  bottom: 64px;
+  left: 50%;
+  translate: -50% 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  zoom: var(--ui-zoom);
+}
+.board-center-picker legend {
+  margin: 0 auto 5px;
+  padding: 0;
+  font-weight: 800;
+  font-size: 15px;
+}
+.board-center-picker > div {
+  display: flex;
+  gap: 8px;
+}
+.board-center-picker label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 78px;
+  padding: 7px 8px 9px;
+  border: var(--outline-s);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 -4px 0 var(--surface-deep);
+  font-family: var(--font-display);
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--fast) var(--ease-out);
+}
+.board-center-picker label:hover {
+  background: var(--surface-soft);
+}
+.board-center-picker label:active {
+  transform: translateY(2px);
+}
+.board-center-picker label:has(input:checked) {
+  background: var(--yellow);
+  box-shadow: inset 0 -4px 0 var(--yellow-lip);
+  transform: translateY(-4px) rotate(-1.5deg);
+}
+.board-center-picker label:has(input:focus-visible) {
+  outline: 3px solid var(--violet);
+  outline-offset: 2px;
+}
+.board-center-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.board-center-picker svg {
+  width: 58px;
+  height: 29px;
+}
+
+/* On a narrow window the board stands lower: the tiles keep their picture. */
+@media (max-width: 1050px) {
+  .board-center-picker > div {
+    gap: 5px;
+  }
+  .board-center-picker label {
+    min-width: 0;
+    padding: 6px 6px 8px;
+  }
+  .board-center-picker svg {
+    width: 40px;
+    height: 20px;
+  }
+  .board-center-picker label span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 900px) {
+  .welcome-world {
+    position: relative;
+  }
+  .board-center-picker {
+    bottom: 0;
+  }
+}
+@media (forced-colors: active) {
+  .board-center-picker label:has(input:checked) {
+    outline: 3px solid Highlight;
+  }
+}

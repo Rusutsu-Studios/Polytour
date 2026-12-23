@@ -23,6 +23,7 @@ import { updateSettings } from "./settings/store.js";
 import { SeatGiven } from "./ui/AbsentPlayers.js";
 import AppFooter from "./ui/AppFooter.js";
 import AppHeader from "./ui/AppHeader.js";
+import BoardCenterPicker from "./ui/BoardCenterPicker.js";
 import BoardPreview from "./ui/BoardPreview.js";
 import Help from "./ui/Help.js";
 import Home from "./ui/Home.js";
@@ -343,6 +344,7 @@ function App() {
               playError={formError?.from === "play" ? formError.message : null}
               joinError={formError?.from === "join" ? formError.message : null}
               streamer={streamer}
+              picker={previewZoomAvailable && <BoardCenterPicker />}
             >
               {preview}
             </Home>

@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from "react";
+import { type BoardCenter, isBoardCenter } from "../board-center.js";
 import { BOARD_ZOOM, clampBoardZoom } from "../board-view.js";
 
 export type ClientSettings = {
   version: 1;
   graphics: "high" | "low" | "potato";
+  boardCenter: BoardCenter;
   boardZoom: number;
   /** Keeps the board still: no orbit, pan or zoom while it is on. */
   boardViewLocked: boolean;
@@ -33,6 +35,7 @@ function defaults(): ClientSettings {
   return {
     version: 1,
     graphics: "high",
+    boardCenter: "town",
     boardZoom: BOARD_ZOOM.default,
     boardViewLocked: false,
     reducedMotion: "system",
@@ -62,6 +65,9 @@ function validate(value: unknown, fallback: ClientSettings): ClientSettings {
       record.graphics === "potato"
         ? record.graphics
         : fallback.graphics,
+    boardCenter: isBoardCenter(record.boardCenter)
+      ? record.boardCenter
+      : fallback.boardCenter,
     boardZoom:
       typeof record.boardZoom === "number" && Number.isFinite(record.boardZoom)
         ? clampBoardZoom(record.boardZoom)
@@ -151,6 +157,7 @@ function notifyMotion(previous: boolean) {
 function apply(next: ClientSettings) {
   if (
     next.graphics === settings.graphics &&
+    next.boardCenter === settings.boardCenter &&
     next.boardZoom === settings.boardZoom &&
     next.boardViewLocked === settings.boardViewLocked &&
     next.reducedMotion === settings.reducedMotion &&

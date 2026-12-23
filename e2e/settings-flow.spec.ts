@@ -61,6 +61,48 @@ test("the shared personal panel fits desktop sizes and supports tab keys", async
   await expect(gear).toBeFocused();
 });
 
+test("the home page keeps the town by default and remembers another board center", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/");
+  const board = page.locator(".welcome-board-preview .canvas-layer");
+  const picker = page.getByRole("group", {
+    name: "Centre du plateau",
+    exact: true,
+  });
+  const town = picker.getByRole("radio", { name: "Ville 3D", exact: true });
+  const map = picker.getByRole("radio", { name: "Carte", exact: true });
+  await expect(picker.getByRole("radio")).toHaveCount(5);
+  await expect(town).toBeChecked();
+  await expect(board).toHaveAttribute("data-board-center", "town");
+  await town.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(map).toBeFocused();
+  await expect(map).toBeChecked();
+  await expect(board).toHaveAttribute("data-board-center", "map");
+  for (const viewport of DESKTOP_SIZES) {
+    await page.setViewportSize(viewport);
+    const box = await picker.boundingBox();
+    const footer = await page.locator(".app-footer").boundingBox();
+    const form = await page.locator(".welcome-copy").boundingBox();
+    if (!box || !footer || !form) throw new Error("Home page panels expected");
+    expect(box.x).toBeGreaterThanOrEqual(form.x + form.width);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(footer.y);
+    await page.screenshot({
+      path: `.local/verification/board-center-${testInfo.project.name}-${viewport.width}.png`,
+    });
+  }
+  await page.reload();
+  await expect(map).toBeChecked();
+  await expect(board).toHaveAttribute("data-board-center", "map");
+  // An invitation asks for a name only, on the board this player prefers.
+  await page.goto("/?room=ABCD23");
+  await expect(board).toHaveAttribute("data-board-center", "map");
+  await expect(picker).toHaveCount(0);
+});
+
 test("legacy preferences migrate intact and shared settings update another open tab", async ({
   page,
   context,
@@ -96,6 +138,7 @@ test("legacy preferences migrate intact and shared settings update another open 
       version: 1,
       locale: "en",
       graphics: "low",
+      boardCenter: "town",
       boardZoom: 1,
       boardViewLocked: false,
       reducedMotion: "off",

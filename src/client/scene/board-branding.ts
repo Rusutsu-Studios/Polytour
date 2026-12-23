@@ -6,31 +6,37 @@ import {
   BOARD_SEAM,
   sideFrame,
 } from "./board-layout.js";
-import { canvasTexture, PIXELS_PER_UNIT } from "./board-textures.js";
+import { canvasTexture } from "./board-textures.js";
 
 // The two names printed on the board's thick outer side, like on the side of a
-// boxed game: the game's logo and, smaller, the studio's credit. They alternate
-// around the board, so every quarter turn shows the player one of each, left and
-// right of the front corner. Both are proper nouns, so neither changes with the
-// language.
+// boxed game: the game's logo, and the studio's name stretched along its side.
+// They alternate around the board, so every quarter turn shows the player one of
+// each, left and right of the front corner. Both are proper nouns, so neither
+// changes with the language.
 
 const NAMES = [paintLogo, paintStudio] as const;
 /** The part of a side that carries its name, in board units. */
-export const NAME_LENGTH = 2.2;
+export const NAME_LENGTH = 7.5;
 const NAME_HEIGHT = BOARD_SEAM - BOARD_BOTTOM;
 /** Just in front of the side, so the two surfaces never flicker. */
 const LIFT = 0.003;
+const TEXTURE_WIDTH = 4096;
+const PIXELS_PER_UNIT = TEXTURE_WIDTH / NAME_LENGTH;
 
 // The logo of the menus and of favicon.svg, in the ink of a dark surface.
 const BRAND_FONT = "'Trebuchet MS', sans-serif";
 const BRAND_PAPER = "#fffaf0";
 const BRAND_CORAL = "#ff8d6c";
 const BRAND_GOLD = "#ffcb55";
-/** The credit is fainter than the logo, as well as smaller. */
-const STUDIO_INK = `${BRAND_PAPER}d0`;
+const STUDIO_NAME = "Rusutsu Studios";
+const STUDIO_FONT =
+  "'Segoe UI Black', 'Arial Black', 'Segoe UI', system-ui, sans-serif";
+const STUDIO_INK = "#f4ecdf";
 /** Letter heights, in board units. */
 const LOGO_SIZE = 0.27;
-const STUDIO_SIZE = 0.2;
+const STUDIO_SIZE = 0.29;
+/** Space added between the studio's letters, in letter heights. */
+const STUDIO_TRACKING = 0.46;
 
 type Context = CanvasRenderingContext2D;
 
@@ -80,24 +86,44 @@ function paintLogo(context: Context) {
 }
 
 function paintStudio(context: Context) {
-  const size = STUDIO_SIZE * PIXELS_PER_UNIT;
-  context.font = `700 ${size}px ${BRAND_FONT}`;
-  context.letterSpacing = `${size * 0.04}px`;
-  const name = "Rusutsu Studios";
+  const setLetters = (size: number) => {
+    context.font = `900 ${size}px ${STUDIO_FONT}`;
+    context.letterSpacing = `${size * STUDIO_TRACKING}px`;
+    return context.measureText(STUDIO_NAME).width + size * 0.68;
+  };
+  // Replacement fonts can be wider: the name then shrinks to fit its side.
+  let size = STUDIO_SIZE * PIXELS_PER_UNIT;
+  size *= Math.min(1, (TEXTURE_WIDTH * 0.98) / setLetters(size));
+  const total = setLetters(size);
+  const baseline = size * 0.36;
   context.fillStyle = STUDIO_INK;
-  context.fillText(name, -context.measureText(name).width / 2, size * 0.3);
+  context.fillText(STUDIO_NAME, -total / 2, baseline);
+
+  // The registered sign: a ringed R, larger than a font draws it, so it can
+  // still be read at the size of the board on screen.
+  const ring = size * 0.34;
+  const x = total / 2 - ring;
+  const y = baseline - size * 0.71 + ring;
+  context.strokeStyle = STUDIO_INK;
+  context.lineWidth = size * 0.075;
+  context.beginPath();
+  context.arc(x, y, ring - context.lineWidth / 2, 0, Math.PI * 2);
+  context.stroke();
+  context.letterSpacing = "0px";
+  context.textAlign = "center";
+  context.font = `900 ${size * 0.44}px ${STUDIO_FONT}`;
+  context.fillText("R", x, y + size * 0.16);
 }
 
 /** Both names one above the other, in ink alone: the side shows through. */
 export function sideNamesTexture() {
-  const width = NAME_LENGTH * PIXELS_PER_UNIT;
   const height = Math.round(NAME_HEIGHT * PIXELS_PER_UNIT);
-  return canvasTexture(width, height * NAMES.length, (context) => {
+  return canvasTexture(TEXTURE_WIDTH, height * NAMES.length, (context) => {
     context.textAlign = "left";
     context.textBaseline = "alphabetic";
     for (const [row, paint] of NAMES.entries()) {
       context.save();
-      context.translate(width / 2, (row + 0.5) * height);
+      context.translate(TEXTURE_WIDTH / 2, (row + 0.5) * height);
       paint(context);
       context.restore();
     }
