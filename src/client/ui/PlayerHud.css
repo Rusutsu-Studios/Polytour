@@ -465,9 +465,6 @@
     .player-card[data-own] {
       --medallion: 92px;
     }
-    .player-card.active .player-medallion {
-      transform: scale(1.14);
-    }
     .player-name {
       font-size: 18px;
     }
