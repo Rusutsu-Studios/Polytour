@@ -5,11 +5,21 @@ import {
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
 import { money, tileName } from "./board-display.js";
-import Icon from "./Icon.js";
+import { cardSubject } from "./CardArt.js";
 import "./Championship.css";
 
 /** The corner space of the board where players organise the championship. */
 const STADIUM_TILE = 16;
+
+/** The painted stadium of the cards, standing out over the edge of the chip. */
+const Stadium = () => (
+  <img
+    className="championship-stadium"
+    src={cardSubject("Stadium Call")}
+    alt=""
+    draggable={false}
+  />
+);
 
 /**
  * Always in the top bar: the city that hosts the championship and what it
@@ -40,7 +50,7 @@ export default function ChampionshipChip({
         )}
         onClick={() => onInspect(STADIUM_TILE)}
       >
-        <Icon name="trophy" size={22} />
+        <Stadium />
         <span className="championship-city">
           {t("Pas de championnat", "No championship")}
         </span>
@@ -68,7 +78,7 @@ export default function ChampionshipChip({
       aria-label={label}
       onClick={() => onInspect(host.tile)}
     >
-      <Icon name="trophy" size={22} />
+      <Stadium />
       <span className="championship-city">{city}</span>
       <span className="championship-multiplier">
         <span className="championship-word">{t("loyer", "rent")} </span>
