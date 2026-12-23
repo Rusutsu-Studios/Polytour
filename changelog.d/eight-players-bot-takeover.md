@@ -8,10 +8,10 @@
   gone. They open the invitation, see the cash and properties that come with each place
   and ask for the one they want; the leader decides from the board. The newcomer keeps
   that place's money, cities, cards and turn.
-- A player counts as gone after a minute offline, or after letting two decisions in a
-  row run out without touching anything. A player who is only distracted is warned
-  first, and a single click keeps their place. Someone who returns too late learns who
-  plays there now and can wait for another place.
+- A player counts as gone after a minute offline, or after letting their decisions run
+  out for a full minute, at least two in a row, without touching anything. The game asks
+  whether they are still there from the first one, and a single click keeps their place.
+  Someone who returns too late learns who plays there now and can wait for another place.
 - When the leader is gone, the next player who is present leads the room.
 - The leader can also hand a place to someone beside them on the same computer.
 - Choose your pawn in the lobby: twelve figurines, including a dog, a cat, a car, a

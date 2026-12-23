@@ -103,8 +103,9 @@ debug socket has been removed; `/api/health` remains.
   events. Everyone else keeps their lobby seat number (colour and corner), so a smaller
   match can have gaps such as seats 0, 1 and 3. Settings are validated and freeze when the match starts.
 - `transfer-host` needs another person with their own device (`not-transferable`
-  for the leader's seat, a bot, an empty place, a local player or, during a match,
-  a player who is gone). `lock` holds
+  for the leader's seat, a bot, an empty place, a local player or, once the match
+  started and until everyone is back in the lobby, a player who is gone or not
+  connected). `lock` holds
   newcomers as `approved: false` members; unlocking admits them all. `admit` seats
   an admitted member at once in a lobby (in an empty place, else instead of a bot,
   while they are connected); `deny` removes a member and closes their sockets with code 4003
@@ -125,12 +126,16 @@ debug socket has been removed; `/api/health` remains.
 - `lobby.seats[n].absent: true` marks a player of an active match who is gone; the
   field is omitted otherwise. Only the room decides it, for a whole device: every
   socket stayed closed through the 60-second grace, or the device is connected but
-  let its last two decisions run out without a sign of life. `lobby.seats[n].missed`
-  (on a device's own seat, omitted at zero) counts those decisions. Any message a
+  let its last two decisions or more run out without a sign of life, over at least 60
+  seconds from the opening of the first, or from a later sign of life, to the end of
+  the last. With short decisions that takes more than two. A decision that ran out
+  before the device connected or gave its last sign of life does not count. `lobby.seats[n].missed` (on a device's own seat, omitted at zero) counts
+  those decisions, and the client asks its player from the first one. Any message a
   person causes is a sign of life, even a refused one; `sync`, `ping`, `debug-info`
   and `consider {tile: null}` are not. `here`, with no other field and no answer, is
   the sign for a click or key that sends nothing else. A sign of life or a
-  reconnection clears the count, the mark and the requests for those places.
+  reconnection clears the count, the mark and the requests for those places. An
+  agreed pause clears every count.
 - `replace-bot` and `replace-bot-local` check this again at the moment of the change
   and answer `player-present` when the player is there: a present player never loses
   their place. Other people sharing the screen of a replaced device become server
