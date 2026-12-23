@@ -2309,9 +2309,11 @@ test("the room leader seats a local player, admits a friend, hands over during p
       page.getByRole("button", { name: "Démarrer la partie" }).click(),
     );
     await expect(page.locator(".player-card")).toHaveCount(4);
-    await expect(page.locator('.player-card[data-seat="3"]')).toContainText(
-      "Ce PC",
-    );
+    // Two players share this screen: "you" would name only one of them.
+    for (const seat of [0, 3])
+      await expect(
+        page.locator(`.player-card[data-seat="${seat}"]`),
+      ).toContainText("Ce PC");
     await expect(friend.locator('.player-card[data-seat="2"]')).toContainText(
       "Vous",
     );

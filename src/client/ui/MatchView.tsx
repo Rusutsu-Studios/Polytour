@@ -603,7 +603,7 @@ export default function MatchView({
             <BoardScene
               state={game}
               pawns={pawns}
-              ownSeat={own}
+              seatsHere={mySeats}
               selected={decisionSelected}
               onSelect={selectOnBoard}
               targets={pickTargets}
@@ -874,6 +874,7 @@ export default function MatchView({
               seats={seats}
               active={decidingSeat === player.seat && game.status === "active"}
               own={player.seat === own}
+              shared={sharedScreen}
               onDevice={onDevice}
               online={
                 room.lobby?.seats.find((entry) => entry.seat === player.seat)

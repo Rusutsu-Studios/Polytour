@@ -174,8 +174,11 @@ type BoardProps = {
   saleBlocked?: boolean;
   /** Everyone's figurine; also the people a lobby preview stands on Start. */
   pawns?: PawnChoice;
-  /** The player this screen belongs to: their pawn carries a "You" sign. */
-  ownSeat?: Seat | null;
+  /**
+   * The players of this screen. The pawn of a player alone says "You"; the word
+   * would name only one of two people who share the screen.
+   */
+  seatsHere?: readonly Seat[];
 };
 
 export type PawnChoice = Readonly<Partial<Record<Seat, PawnId>>>;
@@ -1213,7 +1216,7 @@ function SceneContent(props: BoardProps) {
   const marked =
     !preview &&
     pending &&
-    pending.seat === props.ownSeat &&
+    props.seatsHere?.includes(pending.seat) &&
     "tile" in pending &&
     pending.tile === playing?.position
       ? pending.seat
@@ -2385,17 +2388,16 @@ function SceneContent(props: BoardProps) {
             key={seat}
             seat={seat}
             pawn={props.pawns?.[seat] ?? DEFAULT_PAWNS[seat]}
-            own={!preview && props.ownSeat === seat}
+            own={
+              !preview &&
+              props.seatsHere?.length === 1 &&
+              props.seatsHere[0] === seat
+            }
             signed={seat !== marked}
             crowded={crowded}
             potato={potato}
             solid={isSolid(state, seat, preview)}
             active={seat === playing?.seat}
-            lifted={
-              seat !== playing?.seat &&
-              playing?.position ===
-                state?.players.find((player) => player.seat === seat)?.position
-            }
             groupRef={(group) => {
               pawns.current[seat] = group;
             }}

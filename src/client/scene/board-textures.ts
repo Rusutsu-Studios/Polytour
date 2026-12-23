@@ -1278,9 +1278,10 @@ export function pawnSignTexture(
   playing: boolean,
 ) {
   return canvasTexture(256, 160, (context) => {
+    // The word points up at the feet over it, the arrow down at the head.
     const sign = new Path2D();
-    if (text) sign.roundRect(24, 14, 208, 88, 40);
-    const tip = new Path2D(text ? "M88 88h80l-40 60Z" : "M58 26h140l-70 108Z");
+    if (text) sign.roundRect(24, 54, 208, 88, 40);
+    const tip = new Path2D(text ? "M96 64h64l-32 -46Z" : "M58 26h140l-70 108Z");
     context.lineJoin = "round";
     for (const [width, stroke] of [
       [26, INK],
@@ -1296,7 +1297,7 @@ export function pawnSignTexture(
     context.fill(sign);
     if (!text) return;
     context.fillStyle = (playing ? PLAYER_INKS : PLAYER_TEXTS)[seat];
-    fitText(context, text, 128, 62, 176, 72, 900, DISPLAY_FONT);
+    fitText(context, text, 128, 102, 176, 72, 900, DISPLAY_FONT);
   });
 }
 
