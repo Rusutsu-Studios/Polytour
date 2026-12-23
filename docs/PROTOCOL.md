@@ -330,7 +330,9 @@ debug socket has been removed; `/api/health` remains.
 - Presence derives from live hibernatable sockets. A disconnected human has a
   60-second grace period before server bot takeover; reconnect restores control.
   After a restart that dropped every socket, the grace of those who are missing
-  starts when the first player reconnects or at the next alarm.
+  starts when the first player reconnects or at the next alarm. An accepted pause
+  schedules no alarm of its own: with no grace already running, it starts when a
+  player reconnects.
 - With no open player sockets, a room sleeps instead of simulating bots. The match
   still ends at its original deadline. An accepted pause retains its decision and
   match budgets: resume shifts both deadlines by the elapsed pause duration.

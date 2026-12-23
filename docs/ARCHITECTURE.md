@@ -116,7 +116,10 @@ duration; any eligible human can resume, on or off turn. Grace alarms keep runni
 A reconnect or eviction restores the same pause; if every eligible human completes
 its usual 60-second disconnect grace, the server resumes the match and restores
 match expiry while unattended gameplay remains asleep. This also covers leaving a
-paused room explicitly, without retaining paused room storage indefinitely.
+paused room explicitly, without retaining paused room storage indefinitely. A pause
+schedules no alarm of its own: after a restart that dropped every socket, only a grace
+that was already running wakes the room. Otherwise it sleeps, still paused, until a
+seated player reconnects, which starts the grace of the others.
 
 Pending legacy dice block all pause intents. While a commitment is unresolved,
 vote expiry waits as well, keeping the committed event sequence unchanged. Dice
