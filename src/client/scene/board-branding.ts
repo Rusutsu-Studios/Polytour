@@ -59,15 +59,15 @@ const studio: Draw = (context, height) => {
   context.font = `800 ${size}px ${FONT}`;
   context.fillStyle = `${PAPER}d9`;
   const name = "Rusutsu Studios";
-  context.fillText(
-    name,
-    -context.measureText(name).width / 2,
-    size * 0.26,
-  );
+  context.fillText(name, -context.measureText(name).width / 2, size * 0.26);
 };
 
 /** One face of the board's side with a name in the middle of it. */
-export function sideTexture(name: "logo" | "studio", length: number, height: number) {
+export function sideTexture(
+  name: "logo" | "studio",
+  length: number,
+  height: number,
+) {
   const pixels = Math.round(height * PIXELS);
   const texture = canvasTexture(PRINT_LENGTH * PIXELS, pixels, (context) => {
     context.fillStyle = SIDE_COLOR;
