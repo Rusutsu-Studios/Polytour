@@ -448,10 +448,8 @@ describe("A friend takes the place of a player who is gone", () => {
       ),
     );
     await runDurableObjectAlarm(roomOf(code));
-    expect((await read(code)).state.pending).not.toMatchObject({
-      kind: "roll",
-      seat: 1,
-    });
+    // The server played that turn. A double may give the same seat another roll.
+    expect((await read(code)).state.lastRoll).toMatchObject({ seat: 1 });
     expect((await lobbyOf(code)).seats[1].missed).toBeUndefined();
     expect(inbox.socket.readyState).toBe(WebSocket.OPEN);
   });
@@ -489,10 +487,8 @@ describe("A friend takes the place of a player who is gone", () => {
       ),
     );
     await runDurableObjectAlarm(roomOf(code));
-    expect((await read(code)).state.pending).not.toMatchObject({
-      kind: "roll",
-      seat: 1,
-    });
+    // The server played that turn. A double may give the same seat another roll.
+    expect((await read(code)).state.lastRoll).toMatchObject({ seat: 1 });
     expect((await lobbyOf(code)).seats[1].missed).toBeUndefined();
   });
 
