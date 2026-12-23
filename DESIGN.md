@@ -271,7 +271,7 @@ have their own room, down to a 1366 by 650 window, and the page does not scroll.
 room code as a ticket to copy, and the start button always in view. Each card is lit
 behind its figurine, so a figurine stands out on its own colour. The lock stands beside
 the code it guards. Eight cards, the start button and every line of the page fit a
-1280 by 720 window without scrolling.
+1366 by 650 window without scrolling.
 
 **A place to take** is the same character card lying down: the figurine on its lit
 colour, then the name, the cash, the properties and who holds the place. The leader

@@ -233,7 +233,7 @@ span.seat-status[data-here]::before {
   gap: 13px 14px;
 }
 .lobby-seats[data-crowded="true"] .lobby-seat {
-  --card-height: clamp(163px, 22.5 * var(--uvh), 276px);
+  --card-height: clamp(146px, 22.5 * var(--uvh), 276px);
   border-radius: 22px;
 }
 .lobby-seats[data-crowded="true"] .lobby-seat.filled {
@@ -249,8 +249,11 @@ span.seat-status[data-here]::before {
   padding: 3px 10px 5px;
   font-size: 18px;
 }
+/* One line, up to the end of the ribbon: a clamp would drop a whole word. */
 .lobby-seats[data-crowded="true"] .seat-name > span {
-  -webkit-line-clamp: 1;
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .lobby-seats[data-crowded="true"] .seat-line {
   margin-top: 5px;

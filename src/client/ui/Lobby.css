@@ -261,6 +261,46 @@
   pointer-events: none;
 }
 
+/* A small laptop's browser window: the lobby gives up its air, never a line. */
+@media (max-height: 719px) and (min-width: 1001px) {
+  .room-lobby-main {
+    margin-top: -11px;
+  }
+  .lobby-head h1 {
+    font-size: 30px;
+  }
+  .room-code-block > div {
+    padding-block: 6px 11px;
+  }
+  .room-code-block strong {
+    font-size: 34px;
+  }
+  .room-code-block strong[data-hidden] {
+    padding-block: 3px;
+  }
+  /* The icon stands beside its two lines of words. */
+  .ticket-stub {
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    text-align: left;
+  }
+  .lobby-launch .welcome-play,
+  :is(.waiting-host, .lobby-launch .waiting-notice) {
+    min-height: 68px;
+  }
+  .settings-trigger {
+    padding-bottom: 8px;
+  }
+  .settings-trigger-title small {
+    margin-top: 2px;
+  }
+  .lobby-notes {
+    margin-top: -6px;
+  }
+}
+
 @media (max-width: 1000px) {
   .lobby-shell:has(> .room-lobby) {
     --rays-x: 50%;

@@ -229,7 +229,8 @@ test("the code, eight places and the start button share every desktop screen", a
     await addBots(page, bots);
     for (const locale of ["en", "fr"] as const) {
       await chooseLanguage(page, locale);
-      for (const size of DESKTOP_SIZES) {
+      // The smallest is a small laptop's browser window.
+      for (const size of [{ width: 1366, height: 650 }, ...DESKTOP_SIZES]) {
         await page.setViewportSize(size);
         await page.evaluate(() => scrollTo(0, 0));
         for (const part of [".room-code-block", ".lobby-seats"])
