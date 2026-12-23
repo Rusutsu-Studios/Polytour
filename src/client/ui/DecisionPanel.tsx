@@ -34,6 +34,7 @@ import {
   levelName,
   money,
   PLAYER_COLORS,
+  PLAYER_TEXTS,
   TILE_ICONS,
   tileColor,
   tileName,
@@ -1342,7 +1343,7 @@ export default function DecisionPanel({
             )}
             {owner && (
               <span className="decision-property">
-                <span style={{ color: PLAYER_COLORS[owner.seat] }}>
+                <span style={{ color: PLAYER_TEXTS[owner.seat] }}>
                   {owner.name}
                 </span>{" "}
                 · {levelName(property?.level ?? 0)}

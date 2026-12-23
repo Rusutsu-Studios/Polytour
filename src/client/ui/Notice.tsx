@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import type { CSSProperties, ReactNode, Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { ruleEconomy } from "../../shared/board/index.js";
 import {
   economyRule,
@@ -8,7 +8,12 @@ import {
   type Seat,
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
-import { money, PLAYER_COLORS, tileName } from "./board-display.js";
+import {
+  money,
+  PLAYER_COLORS,
+  playerStyle,
+  tileName,
+} from "./board-display.js";
 import { tintMatrix } from "./tint.js";
 import "./Notice.css";
 
@@ -29,25 +34,27 @@ const SCENES = import.meta.glob<string>("./notice/*.webp", {
   eager: true,
   import: "default",
 });
-/** The scenes exist in the first four colours; the other seats tint one. */
-const PAINTED_SEATS = 4;
+/** The seats whose own colour is painted; the clothes of the others are tinted. */
+const PAINTED_SEATS: readonly Seat[] = [0, 1, 3];
 /** The picture for these players, and the clothes to tint over it. */
 function castScene(buyer: Seat, owner: Seat | null) {
+  const own = PAINTED_SEATS.includes(buyer);
+  if (owner === null)
+    return own
+      ? { scene: `buy-${buyer}`, tints: [] }
+      : { scene: "buy-1", tints: [{ layer: "tint-buy", seat: buyer }] };
   const tints: Tint[] = [];
-  if (owner === null) {
-    if (buyer >= PAINTED_SEATS) tints.push({ layer: "tint-buy", seat: buyer });
-    return { scene: `buy-${buyer % PAINTED_SEATS}`, tints };
-  }
-  if (buyer >= PAINTED_SEATS) tints.push({ layer: "tint-buyer", seat: buyer });
-  if (owner >= PAINTED_SEATS) tints.push({ layer: "tint-owner", seat: owner });
-  const painted = buyer % PAINTED_SEATS;
-  const other = owner % PAINTED_SEATS;
-  // Two different seats may fall on one colour; a tinted one can take any.
-  return painted !== other
-    ? { scene: `buyout-${painted}-${other}`, tints }
-    : buyer >= PAINTED_SEATS
-      ? { scene: `buyout-${(other + 1) % PAINTED_SEATS}-${other}`, tints }
-      : { scene: `buyout-${painted}-${(painted + 1) % PAINTED_SEATS}`, tints };
+  if (!own) tints.push({ layer: "tint-buyer", seat: buyer });
+  if (!PAINTED_SEATS.includes(owner))
+    tints.push({ layer: "tint-owner", seat: owner });
+  // A tinted player wears any painted colour but the other player's.
+  const buyerScene = own ? buyer : owner === 1 ? 0 : 1;
+  const ownerScene = PAINTED_SEATS.includes(owner)
+    ? owner
+    : buyerScene === 0
+      ? 1
+      : 0;
+  return { scene: `buyout-${buyerScene}-${ownerScene}`, tints };
 }
 /** The one seat whose colour the royal blue scenes already wear. */
 const BLUE_SEAT: Seat = 1;
@@ -200,7 +207,7 @@ function NoticeDialog({
         cancel.preventDefault();
         onDone();
       }}
-      style={{ "--notice-player": PLAYER_COLORS[seat] } as CSSProperties}
+      style={playerStyle(seat)}
     >
       <motion.div
         className="notice-stage"

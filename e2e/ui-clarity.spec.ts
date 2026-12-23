@@ -952,10 +952,10 @@ for (const locale of ["fr", "en"] as const) {
     for (const icon of await rows.locator("svg").all())
       await expect(icon).toHaveAttribute("aria-hidden", "true");
     for (const [seat, color] of [
-      [0, "rgb(190, 61, 36)"],
-      [1, "rgb(35, 108, 206)"],
-      [2, "rgb(129, 81, 181)"],
-      [3, "rgb(38, 118, 76)"],
+      [0, "rgb(196, 18, 26)"],
+      [1, "rgb(36, 84, 214)"],
+      [2, "rgb(125, 95, 0)"],
+      [3, "rgb(17, 112, 64)"],
     ] as const) {
       const players = rows.locator(`.journal-player[data-seat="${seat}"]`);
       await expect(players.first()).toHaveText(names[seat]);

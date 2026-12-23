@@ -1,11 +1,11 @@
-import type { CSSProperties, FormEvent } from "react";
+import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { PawnId } from "../../shared/board/index.js";
 import type { BotDifficulty, Seat } from "../../shared/engine/index.js";
 import type { LobbyState } from "../../shared/protocol/index.js";
 import { useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
-import { PLAYER_COLORS, pawnName } from "./board-display.js";
+import { pawnName, playerStyle } from "./board-display.js";
 import { botDifficultyName, nextBotDifficulty } from "./bot-display.js";
 import Icon from "./Icon.js";
 import PawnPicker from "./PawnPicker.js";
@@ -202,9 +202,7 @@ export function LobbySeats({
       <ul className="lobby-seats" ref={table}>
         {places.map(({ seat }) => {
           const player = players.find((item) => item.seat === seat);
-          const style = {
-            "--player-color": PLAYER_COLORS[seat],
-          } as CSSProperties;
+          const style = playerStyle(seat);
           if (!player && naming === seat && you !== null)
             return (
               <li

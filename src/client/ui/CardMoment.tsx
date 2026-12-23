@@ -1,5 +1,4 @@
 import { motion } from "motion/react";
-import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DECISION_TIMING } from "../../shared/board/index.js";
@@ -14,7 +13,7 @@ import {
   useDirector,
 } from "../director/director.js";
 import { useLocale } from "../i18n.js";
-import { money, PLAYER_COLORS } from "./board-display.js";
+import { money, playerStyle } from "./board-display.js";
 import CardArt, { preloadCardArt } from "./CardArt.js";
 import { type CardDraw, describeCard } from "./chance-display.js";
 import Icon from "./Icon.js";
@@ -222,7 +221,7 @@ export default function CardMoment({
           tax ||
           (event.type === "CardDrawn" && BAD_CHANCE_CARDS.includes(event.card))
         }
-        style={{ "--chance-player": PLAYER_COLORS[seat] } as CSSProperties}
+        style={playerStyle(seat)}
         initial={
           reducedMotion ? false : { opacity: 0, scale: 0.9, rotate: -3, y: 24 }
         }

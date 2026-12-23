@@ -66,10 +66,11 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   in its color, and the resting dice take that color too. Your own card is
   tinted and your own pawn carries a "You" sign, above the arrow when both stand
   on one space.
-- **Busy tables:** above four players the board drops what does not answer a
-  question: the banknote reserves, the kept cards beside them and the owner
-  colors of the central town's roofs. Every portrait shows how many properties
-  its player owns.
+- **Busy tables:** above four players two banknote reserves share each edge of the
+  board, and every portrait shows how many properties its player owns.
+- **Player colors:** red, blue, yellow and green, then mint, black, orange and pink.
+  Light colors carry dark text (`PLAYER_INKS`), and colored text on ivory uses
+  `PLAYER_TEXTS`.
 - **UI:** compact ivory corner HUDs with bold tabular numerals and a discreet
   action area near the bottom center. Avoid permanent sidebars, oversized card
   grids and glass overlays that cover the board. Details open as dismissible
@@ -312,9 +313,8 @@ Reduced motion keeps a
 static card and its instructions. Card art and prompts are documented in
 [CARD_ART.md](CARD_ART.md).
 
-At tables of up to four, capped banknote reserves and coin piles sit just outside
-the track. Bundles
-of printed notes, their straps in the owner's colour and star-stamped coins are three
+Capped banknote reserves and coin piles sit just outside the track, at every table
+size. Bundles of printed notes, their straps in the owner's colour and star-stamped coins are three
 instanced meshes; the HUD's coin icon carries the same star. Salary, rent, transfers,
 purchases, building, buyouts and sales animate a pooled bundle along the actual
 payer/recipient path, using the existing 200 ms money or 450 ms property budget.

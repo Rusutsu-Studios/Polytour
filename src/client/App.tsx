@@ -78,6 +78,8 @@ import {
   levelName,
   money,
   PLAYER_COLORS,
+  PLAYER_TEXTS,
+  playerStyle,
   TILE_ICONS,
   tileColor,
   tileName,
@@ -393,9 +395,7 @@ function BoardFallback({
           >
             <span>{tileName(tile.index, boardConfig)}</span>
             <b
-              style={
-                owner != null ? { color: PLAYER_COLORS[owner] } : undefined
-              }
+              style={owner != null ? { color: PLAYER_TEXTS[owner] } : undefined}
             >
               {state && saleTargets?.includes(tile.index)
                 ? `+${money(propertyRefund(state, tile.index))}`
@@ -425,7 +425,7 @@ function eventText(event: GameEvent, state: PublicState): ReactNode | null {
     <strong
       className="journal-player"
       data-seat={seat}
-      style={{ color: PLAYER_COLORS[seat] }}
+      style={{ color: PLAYER_TEXTS[seat] }}
     >
       {state.players.find((player) => player.seat === seat)?.name ??
         t("Un joueur", "A player")}
@@ -1868,7 +1868,7 @@ function MatchView({
               className={`player-card ${active ? "active" : ""} ${player.bankrupt ? "bankrupt" : ""}`}
               style={
                 {
-                  "--player-color": PLAYER_COLORS[player.seat],
+                  ...playerStyle(player.seat),
                   "--hud-rank": place.rank,
                   // The portrait says it wherever the ribbon does not.
                   ...(leader || player.seat === own
