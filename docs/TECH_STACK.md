@@ -70,7 +70,7 @@ a flag; don't depend on it for launch.
 | Desktop viewport | 1280×720 minimum; review at 1440×900 and 1920×1080 as well |
 | Frame rate | Aim for 60 fps on a documented PC/GPU during active animation; record the measured hardware and result before claiming it |
 | Draw calls | < 150 in the main board view (instance tiles, houses, coins) |
-| Initial JS (lobby) | < 250 KB gzipped; 3D scene, Rapier, and audio are lazy chunks |
+| Initial JS (lobby) | < 250 KB gzipped; 3D scene, the match interface, Rapier, and audio are lazy chunks |
 | First match download | < 12 MB total (models + textures + audio) |
 | Per-file asset size | < 25 MiB (hard Workers Static Assets limit) |
 | Device pixel ratio | clamp to `[1, 2]` on desktop; tune against measured GPU cost |
