@@ -8,6 +8,8 @@
   font-family:
     "Segoe UI Black", "Arial Black", "Segoe UI", system-ui, sans-serif;
   font-weight: 900;
+  /* Digits as wide in every font as in the one the room was measured with. */
+  font-size-adjust: ch-width 0.586;
   /* The box ends at the digits: this leaves no line space above or below. */
   line-height: 0.6;
   white-space: nowrap;

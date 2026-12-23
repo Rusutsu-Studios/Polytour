@@ -79,8 +79,9 @@ prompts, seeds and edit chain are in `tools/art/notice-recipe.json`.
   SciPy). `find-sign.py image.png` measures the blank sign; its
   stage centre and width go in `SIGNS` in `src/client/ui/Notice.tsx`.
 
-Only seats 0 to 3 have painted scenes. For seats 4 to 7 the game lays the player's
-colour over the royal blue scenes: `tint-buy.webp`, `tint-buyer.webp` and
+Seats 0, 1 and 3 (red, blue and green) have painted scenes. For the others the game lays
+the player's colour over one of those; the violet scenes of seat 2 are only the source of
+the recipe since its colour became yellow. The layers `tint-buy.webp`, `tint-buyer.webp` and
 `tint-owner.webp` hold just the clothes, in grey, and an SVG `feColorMatrix`
 colours them (`castScene` and `tintMatrix` in `Notice.tsx`).
 `node tools/art/clothes-layer.mjs out.webp source.webp other.webp...` makes such a

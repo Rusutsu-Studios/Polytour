@@ -310,7 +310,7 @@
   border: 3px solid #ffcf59;
   border-radius: 11px;
   background: var(--player-color);
-  color: #fffaf0;
+  color: var(--player-ink);
   font-size: 14px;
   font-weight: 800;
   line-height: 1.2;
@@ -347,7 +347,7 @@
 }
 .player-card[data-own] .player-name-row > span {
   background: #fffaf0;
-  color: var(--player-color);
+  color: var(--player-text);
   font-weight: 900;
 }
 .player-name-row {
@@ -357,7 +357,7 @@
   justify-content: space-between;
   padding: 6px 12px 6px var(--hud-inset);
   background: var(--player-color);
-  color: #fffaf0;
+  color: var(--player-ink);
 }
 .player-card[data-side="right"] .player-name-row {
   padding-inline: 12px var(--hud-inset);

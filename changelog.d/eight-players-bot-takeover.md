@@ -3,7 +3,8 @@
 ### Added
 
 - Rooms now welcome up to eight players. The board, prices and time limits stay the
-  same; with five players or more, two player cards share each corner.
+  same; with five players or more, two player cards share each corner, and two piles of
+  banknotes each side of the board.
 - A friend can take a place during a match: a bot's, or the place of a player who is
   gone. They open the invitation, see the cash and properties that come with each place
   and ask for the one they want; the leader decides from the board. The newcomer keeps
@@ -34,6 +35,10 @@
   is full. Players no longer change places when someone leaves.
 - The board is easier to read, above all with eight players: rents stand on their
   owner's colour, and the player whose turn it is stands out.
+- Player colours are much easier to tell apart: red, blue, yellow and green for the first
+  four, then mint, black, orange and pink.
+- The wheel that picks the first player gives everyone at the table an equal share, with
+  no empty part when you are two or three.
 - The championship is easier to spot and nicer to look at: a small golden cup with the
   rent multiplier stands behind its city. The top of the screen always names the host
   city, and a click opens its card. A short message says when it starts, moves or ends.
