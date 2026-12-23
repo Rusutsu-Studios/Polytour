@@ -7,24 +7,27 @@
   width: 96px;
   height: 96px;
   overflow: visible;
-  stroke: var(--nuit);
-  stroke-linecap: round;
   rotate: -7deg;
 }
 .dice-faces svg + svg {
   rotate: 8deg;
 }
+/* Coloured like the dice of the board, so that they stand out on white. */
 .dice-faces rect {
-  fill: #ffffff;
-  stroke: none;
+  fill: var(--violet);
 }
 .dice-faces .die-side {
-  fill: #c9b8f5;
+  fill: var(--violet-deep);
 }
 .dice-faces path {
   fill: none;
+  stroke: #ffffff;
   stroke-width: 18;
+  stroke-linecap: round;
 }
-.dice-faces svg + svg path {
-  stroke: var(--pink-deep);
+.dice-faces svg + svg rect {
+  fill: var(--pink);
+}
+.dice-faces svg + svg .die-side {
+  fill: var(--pink-deep);
 }

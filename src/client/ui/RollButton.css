@@ -104,6 +104,13 @@
 .roll-die .roll-die-side {
   fill: #c9b8f5;
 }
+/* Forced colours take the yellow away: only a line still shows a white die. */
+@media (forced-colors: active) {
+  .roll-die rect {
+    stroke: #000000;
+    stroke-width: 2;
+  }
+}
 .roll-die path {
   fill: none;
   stroke: var(--nuit);

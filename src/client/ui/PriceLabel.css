@@ -29,5 +29,6 @@
   border-radius: 50%;
   background: radial-gradient(#ffdb75 50%, #f4b93b 56%);
   box-shadow: 0 1.5px 0 #b9801f;
+  forced-color-adjust: none;
   translate: 0 -50%;
 }
