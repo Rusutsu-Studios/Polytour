@@ -127,7 +127,8 @@ import {
   strapGeometry,
 } from "./models.js";
 import { outlineGeometry } from "./outline.js";
-import { CLOCK_TOWER } from "./town-layout.js";
+import { signLetter, type TowerLabels, towerLabels } from "./tower-labels.js";
+import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./town-layout.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -157,6 +158,8 @@ type BoardProps = {
   interactiveZoom?: boolean;
   viewLocked?: boolean;
   rotation?: THREE.Quaternion;
+  /** Where the match timer and the dice total stand over the clock tower. */
+  towerLabels?: TowerLabels;
   onBoardHitTest?: (test: BoardHitTest) => void;
   onWebGlAvailableChange?: (available: boolean) => void;
   pan?: BoardPan;
@@ -200,12 +203,13 @@ function choiceTargets(props: BoardProps): readonly number[] | null {
 // The pawn base sits this far below the pawn group's origin, before scaling.
 const PAWN_BASE = 0.03;
 const DIE_SIZE = 0.6;
-const DIE_SCALE = 1.25;
-const DIE_REST_Y = LAWN_TOP + (DIE_SIZE * DIE_SCALE) / 2;
-const DIE_REST: readonly [number, number, number][] = [
-  [-0.56, DIE_REST_Y, 0.56],
-  [0.56, DIE_REST_Y, -0.56],
-];
+const DIE_SCALE = DIE_WIDTH / DIE_SIZE;
+const DIE_REST_Y = LAWN_TOP + DIE_WIDTH / 2;
+const DIE_REST = DICE_REST.map(([x, z]): [number, number, number] => [
+  x,
+  DIE_REST_Y,
+  z,
+]);
 // The roll button lies on the lawn between the resting dice and Start.
 const ROLL_SPOT: readonly [number, number, number] = [1.05, LAWN_TOP, 1.05];
 const DICE_DEFAULT_COLOR = "#d9473a";
@@ -1638,7 +1642,7 @@ function SceneContent(props: BoardProps) {
       }
       sprite.material.map = texture;
       sprite.material.needsUpdate = true;
-      sprite.scale.set(0.7, 0.7, 1);
+      sprite.scale.set(TOTAL_SIZE, TOTAL_SIZE, 1);
       sprite.visible = true;
     }
     function paintDice(seat: Seat | null) {
@@ -2139,8 +2143,8 @@ function SceneContent(props: BoardProps) {
                 sprite.scale,
                 { x: 0.2, y: 0.2 },
                 {
-                  x: 0.7,
-                  y: 0.7,
+                  x: TOTAL_SIZE,
+                  y: TOTAL_SIZE,
                   duration: 0.3,
                   ease: "back.out(2.6)",
                   immediateRender: false,
@@ -2685,10 +2689,11 @@ function SceneContent(props: BoardProps) {
           />
         ))}
         <sprite
+          name="dice-total"
           ref={score}
           visible={false}
-          position={[0, LAWN_TOP + CLOCK_TOWER.height + 0.35, 0]}
-          scale={[0.7, 0.7, 1]}
+          position={props.towerLabels?.total}
+          scale={[TOTAL_SIZE, TOTAL_SIZE, 1]}
           renderOrder={5}
         >
           <spriteMaterial depthTest={false} transparent toneMapped={false} />
@@ -2884,11 +2889,17 @@ export default function BoardScene(props: BoardProps) {
     onOrientation: setOrientation,
     canStartGesture,
   });
+  const letter = signLetter(size.width, framing.unitsPerPixel);
+  const labels = useMemo(
+    () => towerLabels(rotation, letter),
+    [rotation, letter],
+  );
   const resolvedProps = {
     ...props,
     zoom,
     pan,
     rotation,
+    towerLabels: labels,
     onBoardHitTest: setHitTest,
     targets: choiceTargets(props),
   };
@@ -2952,6 +2963,8 @@ export default function BoardScene(props: BoardProps) {
           zoom={zoom}
           pan={pan}
           rotation={rotation}
+          spot={labels.sign}
+          letter={letter}
           ui={interfaceZoom()}
         />
       )}
