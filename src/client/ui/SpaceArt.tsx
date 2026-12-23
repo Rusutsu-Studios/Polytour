@@ -1,5 +1,5 @@
 import type { ChanceCard } from "../../shared/engine/index.js";
-import CardArt, { cardSubject } from "./CardArt.js";
+import CardArt, { cardSubject, SURPRISE_CARDS } from "./CardArt.js";
 import "./SpaceArt.css";
 
 /** Every space without an owner, and the three ways off the island. */
@@ -39,9 +39,6 @@ const SUBJECTS = {
   escape: "Escape",
 } as const satisfies Partial<Record<SpaceArtKind, ChanceCard>>;
 
-/** Three cards out of the deck; the last one lies on top. */
-const FAN: readonly ChanceCard[] = ["Windfall", "Parking Fine", "Jet Set"];
-
 /** The colour of a space's own base, for what frames its picture. */
 export function spaceAccent(kind: SpaceArtKind): string {
   return ACCENTS[kind];
@@ -61,7 +58,7 @@ export default function SpaceArt({
         aria-hidden="true"
         data-space-art={kind}
       >
-        {FAN.map((card) => (
+        {SURPRISE_CARDS.map((card) => (
           <CardArt key={card} card={card} />
         ))}
         <i>?</i>

@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -128,6 +129,11 @@ import { outlineGeometry } from "./outline.js";
 import { type NamePlace, Pawn, pawnPosition } from "./Pawn.js";
 import PickPin from "./PickPin.js";
 import { isSolid } from "./pawn-look.js";
+import {
+  onSurprisePictures,
+  type SurprisePictures,
+  surprisePictures,
+} from "./surprise-pictures.js";
 import { AMBIENT, SHADES, SUN } from "./toon.js";
 import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./town-layout.js";
 import { useBoardView } from "./use-board-view.js";
@@ -296,6 +302,7 @@ function TileFace({
   forSale,
   boardRule,
   unpowered,
+  pictures,
 }: {
   index: number;
   amount: number | null;
@@ -309,6 +316,8 @@ function TileFace({
   pickable: boolean;
   forSale: boolean;
   boardRule: BoardRule;
+  /** For a Surprise space only: what is painted on its cards. */
+  pictures: SurprisePictures | null;
 }) {
   const { locale } = useLocale();
   const texture = useMemo(
@@ -321,8 +330,9 @@ function TileFace({
             locale,
             forSale,
             boardRule,
+            pictures,
           }),
-    [index, amount, owner, locale, salary, forSale, boardRule],
+    [index, amount, owner, locale, salary, forSale, boardRule, pictures],
   );
   useEffect(() => () => texture.dispose(), [texture]);
   const [x, z] = tileCenter(index);
@@ -414,6 +424,7 @@ function BoardTiles({
       mesh.current.instanceColor.needsUpdate = true;
   }, [state, selected, targets, transforms, color, neutral, board]);
   const salary = boardConfig?.startSalary ?? ECONOMY.startSalary;
+  const pictures = useSyncExternalStore(onSurprisePictures, surprisePictures);
   return (
     <>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: R3F meshes are inspected with the accessible board controls. */}
@@ -459,6 +470,7 @@ function BoardTiles({
               saleSeat !== undefined && Boolean(targets?.includes(tile.index))
             }
             boardRule={rule}
+            pictures={tile.kind === "chance" ? pictures : null}
             amount={
               owner != null && state
                 ? propertyRent(state, tile.index)

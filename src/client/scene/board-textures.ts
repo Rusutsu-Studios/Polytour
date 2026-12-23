@@ -9,7 +9,7 @@ import {
   tileColor,
   tileName,
 } from "../ui/board-display.js";
-import { cardSubject } from "../ui/CardArt.js";
+import { CARD_GROUND, cardSubject, SURPRISE_CARDS } from "../ui/CardArt.js";
 import {
   BUILDING_BAND,
   LAWN_HALF,
@@ -21,6 +21,7 @@ import {
   START_BANK_PRINT,
   screenTop,
 } from "./board-layout.js";
+import type { SurprisePictures } from "./surprise-pictures.js";
 import {
   AVENUE_HALF_WIDTH,
   AVENUE_START,
@@ -54,14 +55,6 @@ export const PAPER = "#fdfaf3";
 const DISPLAY_FONT =
   "'Segoe UI Black', 'Arial Black', 'Segoe UI', system-ui, sans-serif";
 const LABEL_FONT = "'Segoe UI', 'Trebuchet MS', system-ui, sans-serif";
-const WHEEL_COLORS = [
-  "#ef5b74",
-  "#f6b93b",
-  "#5bbf74",
-  "#41a9d8",
-  "#9a6bd0",
-  "#f5874a",
-];
 
 type Context = CanvasRenderingContext2D;
 
@@ -165,41 +158,6 @@ function fitText(
     context.font = `${weight} ${current}px ${family}`;
   }
   context.fillText(text, x, y, maxWidth);
-}
-
-function wheel(context: Context, x: number, y: number, radius: number) {
-  context.save();
-  context.fillStyle = "#00000014";
-  context.beginPath();
-  context.arc(x + 4, y + 6, radius, 0, Math.PI * 2);
-  context.fill();
-  for (let wedge = 0; wedge < 6; wedge++) {
-    context.fillStyle = WHEEL_COLORS[wedge];
-    context.beginPath();
-    context.moveTo(x, y);
-    context.arc(
-      x,
-      y,
-      radius,
-      (wedge * Math.PI) / 3 - Math.PI / 2,
-      ((wedge + 1) * Math.PI) / 3 - Math.PI / 2,
-    );
-    context.closePath();
-    context.fill();
-  }
-  context.lineWidth = radius * 0.08;
-  context.strokeStyle = "#fffaf0";
-  context.beginPath();
-  context.arc(x, y, radius, 0, Math.PI * 2);
-  context.stroke();
-  context.fillStyle = "#fffaf0";
-  context.beginPath();
-  context.arc(x, y, radius * 0.3, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = INK;
-  context.font = `900 ${Math.round(radius * 0.42)}px ${DISPLAY_FONT}`;
-  context.fillText("?", x, y + radius * 0.02);
-  context.restore();
 }
 
 /** Vivid pennant colors for festival garlands. */
@@ -534,13 +492,16 @@ function paintPavement(
   context.fillRect(0, y + height - 6, width, 6);
 }
 
+/** Under the sheets and cards that lie on the concrete of a space. */
+const PRINT_SHADOW = "#1d3a4624";
+
 /** A tax form with a red stamp, lying on the concrete of the tax office. */
 function taxForm(context: Context, x: number, y: number, size: number) {
   const [width, height, fold] = [size * 0.72, size * 0.92, size * 0.17];
   context.save();
   context.translate(x, y);
   context.rotate(-0.14);
-  context.fillStyle = "#1d3a4624";
+  context.fillStyle = PRINT_SHADOW;
   context.fillRect(-width / 2 + 7, -height / 2 + 9, width, height);
   context.fillStyle = "#ffffff";
   context.beginPath();
@@ -574,6 +535,80 @@ function taxForm(context: Context, x: number, y: number, size: number) {
   context.stroke();
   context.font = `900 ${Math.round(size * 0.19)}px ${DISPLAY_FONT}`;
   context.fillText("%", width * 0.14, height * 0.24 + 1);
+  context.restore();
+}
+
+/**
+ * The cards of a Surprise space, in print pixels: two fan out behind the third,
+ * between the edges of the lot and above its name. They are tall, unlike the
+ * square ones of the interface, because the lot is. `lift` raises a subject into
+ * the part of its card that nothing covers.
+ */
+const SURPRISE_HAND = [
+  { x: 98, y: 128, width: 124, height: 204, turn: -0.26, art: 118, lift: 42 },
+  { x: 202, y: 128, width: 124, height: 204, turn: 0.26, art: 118, lift: 42 },
+  { x: 150, y: 183, width: 156, height: 222, turn: 0, art: 144, lift: 26 },
+] as const;
+/** Their white paper border, and the one of the seal. */
+const CARD_BORDER = 9;
+/** The seal of a drawn card, large enough to read "?" from the whole board. */
+const SURPRISE_SEAL = { x: 206, y: 252, radius: 45, color: "#ffc928" } as const;
+
+/** Three cards face up on a Surprise space, plain until their pictures arrive. */
+function surpriseHand(context: Context, pictures: SurprisePictures | null) {
+  const card = (width: number, height: number, inset: number) => {
+    context.beginPath();
+    context.roundRect(
+      inset - width / 2,
+      inset - height / 2,
+      width - inset * 2,
+      height - inset * 2,
+      width * 0.14 - inset / 2,
+    );
+  };
+  context.save();
+  context.imageSmoothingQuality = "high";
+  for (const [index, name] of SURPRISE_CARDS.entries()) {
+    const { x, y, width, height, turn, art, lift } = SURPRISE_HAND[index];
+    context.save();
+    context.translate(x, y);
+    context.rotate(turn);
+    context.translate(6, 8);
+    context.fillStyle = PRINT_SHADOW;
+    card(width, height, 0);
+    context.fill();
+    context.translate(-6, -8);
+    context.fillStyle = "#ffffff";
+    card(width, height, 0);
+    context.fill();
+    card(width, height, CARD_BORDER);
+    context.clip();
+    context.fillStyle = CARD_GROUND[name];
+    context.fill();
+    context.translate(0, -lift);
+    // The same pale disc as behind the subject of every card (CardArt).
+    context.fillStyle = "#ffffff38";
+    context.beginPath();
+    context.arc(0, 0, art * 0.4, 0, Math.PI * 2);
+    context.fill();
+    if (pictures)
+      context.drawImage(pictures[index], -art / 2, -art / 2, art, art);
+    context.restore();
+  }
+  const { x, y, radius, color } = SURPRISE_SEAL;
+  for (const [offset, size, fill] of [
+    [6, radius, PRINT_SHADOW],
+    [0, radius, "#ffffff"],
+    [0, radius - CARD_BORDER, color],
+  ] as const) {
+    context.fillStyle = fill;
+    context.beginPath();
+    context.arc(x + offset, y + offset, size, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.fillStyle = INK;
+  context.font = `900 ${Math.round(radius * 1.45)}px ${DISPLAY_FONT}`;
+  context.fillText("?", x, y + radius * 0.05);
   context.restore();
 }
 
@@ -695,6 +730,8 @@ export type LotPrint = {
   /** Eligible sale lots print their strip white, in the owner's ink. */
   readonly forSale?: boolean;
   readonly boardRule?: BoardRule;
+  /** The subjects on the cards of a Surprise space, once they have arrived. */
+  readonly pictures?: SurprisePictures | null;
 };
 
 export function lotTexture(index: number, print: LotPrint) {
@@ -704,14 +741,15 @@ export function lotTexture(index: number, print: LotPrint) {
   const strip = Math.round(PRICE_BAND * PIXELS_PER_UNIT);
   const front = Math.round(PAWN_BAND * PIXELS_PER_UNIT);
   const ground = height - front - strip;
-  const { amount, owner, locale, forSale, boardRule = "country" } = print;
+  const { amount, owner, locale, forSale } = print;
+  const { boardRule = "country", pictures = null } = print;
   return canvasTexture(width, height, (context) => {
     const tile = getBoard(boardRule)[index];
     const name = tileName(index, { boardRule }).toLocaleUpperCase(locale);
     if (tile.kind === "chance") {
       paintConcrete(context, index, width, height);
       paintPavement(context, index, width, front, height - front);
-      wheel(context, width / 2, height * 0.3, width * 0.36);
+      surpriseHand(context, pictures);
       context.fillStyle = INK;
       fitText(
         context,

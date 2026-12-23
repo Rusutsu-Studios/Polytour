@@ -452,7 +452,9 @@ drawn; a paler or darker side gives them their thickness, not a contour.
 - **Track.** A two-tone edge and slightly raised lots. Each lot is printed in three
   parts: the city ground with its buildings and a small name, a strip with a large
   price, which becomes the rent in the owner's colour once sold, then a pale pavement.
-  A beach is one piece of sand. No other label repeats ownership or development.
+  A beach is one piece of sand. No other label repeats ownership or development. A
+  Surprise space is a hand of three painted cards under a yellow question mark, flat on
+  the concrete like the tax form.
 - **Buildings** never hide the name or the amount below them. A flag on bare land, one to
   three gabled houses, then a famous building of that city as its Hotel distinguish the
   levels without tall towers.

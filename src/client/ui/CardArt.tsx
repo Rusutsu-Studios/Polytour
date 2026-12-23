@@ -18,7 +18,7 @@ const AQUA = "#6fe0ea";
  * Gold gives, coral costs, lilac hits a city, mint protects, aqua travels. The
  * three kept cards wear the colour they have in a hand and on the table.
  */
-const GROUND: Record<Card, string> = {
+export const CARD_GROUND: Readonly<Record<Card, string>> = {
   Windfall: GOLD,
   "Stadium Call": GOLD,
   Birthday: GOLD,
@@ -46,6 +46,15 @@ const GROUND: Record<Card, string> = {
   Tailwind: AQUA,
   "Rescue Boat": AQUA,
 };
+/**
+ * A Surprise space, on the board and in the interface: three cards out of the
+ * deck. The last one lies on top.
+ */
+export const SURPRISE_CARDS = [
+  "Windfall",
+  "Parking Fine",
+  "Jet Set",
+] as const satisfies readonly ChanceCard[];
 /** These cards roll a die; their subjects leave the lower right corner free. */
 const ROLLS: readonly Card[] = ["Detour", "Tailwind"];
 
@@ -152,7 +161,7 @@ export default function CardArt({
       aria-hidden="true"
       focusable="false"
     >
-      <rect width="120" height="120" fill={GROUND[card]} />
+      <rect width="120" height="120" fill={CARD_GROUND[card]} />
       <circle cx="60" cy="60" r="48" fill="#fff" opacity=".22" />
       <image href={cardSubject(card)} width="120" height="120" />
       {ROLLS.includes(card) && <Die value={roll} />}

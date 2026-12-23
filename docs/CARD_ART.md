@@ -49,6 +49,14 @@ picture to 26 pixels makes it grainy.
 The kept cards lying beside a player's money are printed from the large pictures
 (`heldCardTexture` in `board-textures.ts`), upright for the default camera.
 
+A Surprise space shows the same three cards everywhere (`SURPRISE_CARDS` in
+`CardArt.tsx`): Windfall and Parking Fine behind Jet Set, with the question mark seal.
+`SpaceArt.tsx` fans square cards; the board prints taller ones, because a lot is tall and
+a card is about 40 pixels wide there (`surpriseHand` in `board-textures.ts`), without any
+outline. The coloured cards are printed at once and their subjects when they arrive
+(`surprise-pictures.ts`). After a change to that print, take the pictures of the board
+centres (`docs/ANIMATION.md`) and the link preview (`docs/SEO.md`) again.
+
 ## Pictures of the board
 
 A property is never painted or drawn by hand: `CityIllustration` shows it as a block cut
