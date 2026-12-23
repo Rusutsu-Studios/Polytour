@@ -329,3 +329,56 @@ test("friends see the same starter, then keep the board order after a real roll 
     await guestContext.close();
   }
 });
+
+test("a slow computer still shows who starts long enough to read it", async ({
+  page,
+  request,
+}) => {
+  const observed = observeState(page);
+  const response = await request.post("/api/rooms", {
+    data: { name: "Alice", bots: 1, config: { decisionSeconds: 60 } },
+  });
+  expect(response.status()).toBe(201);
+  const credentials: RoomCredentials = await response.json();
+  await page.addInitScript((session) => {
+    sessionStorage.setItem("polytour-room-v1", JSON.stringify(session));
+    localStorage.setItem("polytour.locale", "fr");
+    localStorage.setItem("polytour.lowGraphics", "true");
+    let held = false;
+    let openedAt = 0;
+    new MutationObserver(() => {
+      // Loading the match keeps this page busy for longer than the whole opening.
+      if (!held && document.querySelector(".board-stage")) {
+        held = true;
+        const until = performance.now() + 6_000;
+        while (performance.now() < until);
+      }
+      const wheel = document.querySelector(".start-order-dialog[open]");
+      const root = document.documentElement;
+      if (wheel && !openedAt) {
+        openedAt = performance.now();
+        root.dataset.wheelNamed = wheel.getAttribute("data-starter") ?? "";
+      } else if (!wheel && openedAt && !root.dataset.wheelShownMs)
+        root.dataset.wheelShownMs = String(performance.now() - openedAt);
+    }).observe(document, {
+      attributeFilter: ["open"],
+      childList: true,
+      subtree: true,
+    });
+  }, credentials);
+  await page.goto("/");
+  await expect(page.locator(".lobby-seat.filled")).toHaveCount(2);
+  await page
+    .getByRole("button", { name: "Démarrer la partie", exact: true })
+    .click();
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-wheel-shown-ms", /\d/, {
+    timeout: 25_000,
+  });
+  expect(await root.getAttribute("data-wheel-named")).toBe(
+    String(observed.created()?.activeSeat),
+  );
+  expect(
+    Number(await root.getAttribute("data-wheel-shown-ms")),
+  ).toBeGreaterThan(1_500);
+});

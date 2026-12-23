@@ -7,3 +7,5 @@
 
 - The Start playing button is gone from that wheel. It closed the wheel on your
   screen only, and you then waited for nothing.
+- On a slow computer, that wheel stays long enough to read who starts. It could vanish
+  at once, or never show, while the board was loading.

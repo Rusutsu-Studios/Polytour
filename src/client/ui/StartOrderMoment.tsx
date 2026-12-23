@@ -105,19 +105,22 @@ export default function StartOrderMoment() {
         const startedAt = performance.now();
         return new Promise<void>((done) => {
           resolve = done;
-          // The reserved time runs from here, whatever the board needs of it.
-          const leaveMs = reducedMotion ? 0 : LEAVE_MS;
-          timer = setTimeout(() => {
-            stopWaiting?.();
-            setMoment(null);
-            timer = setTimeout(complete, leaveMs);
-          }, totalMs - leaveMs);
           stopWaiting = whenBoardReady(BOARD_WAIT_MS / playbackRate, () => {
             stopWaiting?.();
             // It never opens over what the player opened meanwhile: the bubble
             // on a medallion already tells who starts.
             if (somethingOpen()) return complete();
+            // The reserved time ran while the board loaded. A slow computer may have
+            // used it all: the answer still stays long enough to be read.
             const leftMs = totalMs - (performance.now() - startedAt);
+            const leaveMs = reducedMotion ? 0 : LEAVE_MS;
+            timer = setTimeout(
+              () => {
+                setMoment(null);
+                timer = setTimeout(complete, leaveMs);
+              },
+              Math.max(leftMs - leaveMs, RESULT_MS / playbackRate),
+            );
             const spinMs = Math.min(
               DECISION_TIMING.startSpinAnimation / playbackRate,
               leftMs - OPENING_MS - RESULT_MS,
