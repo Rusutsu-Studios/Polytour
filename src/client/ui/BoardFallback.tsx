@@ -31,6 +31,9 @@ function ringCell(index: number) {
   ][Math.floor(index / 8)];
   return { "--column": column, "--row": row };
 }
+/** Between two corners of the left or right edge, where the spaces are low. */
+const onSide = (index: number) =>
+  index % 8 > 0 && Math.floor(index / 8) % 2 === 1;
 
 /** The board as a ring of buttons, for browsers without WebGL. */
 export default function BoardFallback({
@@ -85,6 +88,7 @@ export default function BoardFallback({
                 ...(owner != null && { "--owner": PLAYER_COLORS[owner] }),
               } as CSSProperties
             }
+            data-side={onSide(tile.index) || undefined}
             data-sale={saleTargets?.includes(tile.index) || undefined}
             data-pick={targets?.includes(tile.index) || undefined}
             aria-pressed={

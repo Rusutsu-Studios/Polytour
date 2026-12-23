@@ -44,3 +44,19 @@
   color: var(--nuit);
   font: 400 11cqw / 1 var(--font-display);
 }
+/* No wider than a finger, a fan is a knot of lines: the top card stands alone. */
+@container (max-width: 64px) {
+  .space-fan :is(i, .card-art:nth-child(-n + 2)) {
+    display: none;
+  }
+  .space-fan .card-art {
+    inset: 0;
+    width: auto;
+    height: 100%;
+    aspect-ratio: 1;
+    margin-inline: auto;
+    border: var(--outline-s);
+    border-radius: 22%;
+    box-shadow: none;
+  }
+}
