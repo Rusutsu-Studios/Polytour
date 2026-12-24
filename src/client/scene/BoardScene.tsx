@@ -74,16 +74,19 @@ import {
 import {
   BASE_HALF,
   BOARD_BOTTOM,
+  BOARD_HALF,
   BOARD_SEAM,
   BOARD_TOP,
   buildingBandZ,
   CAMERA_OFFSET,
   faceRotation,
   facingPlayer,
+  INNER_HALF,
   isCorner,
   isCrowded,
   LAWN_TOP,
   LOT_DEPTH,
+  LOT_FLOOR,
   LOT_GAP,
   LOT_TOP,
   LOT_WIDTH,
@@ -129,6 +132,12 @@ import { GardenTrees } from "./GardenTrees.js";
 import { hotelCity } from "./hotels/cities.js";
 import { HotelBatch, type HotelBatchHandle } from "./hotels/HotelBatch.js";
 import { Landmarks } from "./Landmarks.js";
+import {
+  KEY_DEPTH,
+  KEY_RISE_STEPS,
+  type LotKeys,
+  lotKeys,
+} from "./lot-keys.js";
 import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
 import { LOT_MODELS, lotModels, parasolGeometry } from "./models.js";
 import { outlineGeometry } from "./outline.js";
@@ -254,6 +263,27 @@ function keepDieOnBoard(die: THREE.Object3D) {
   die.position.y = Math.max(die.position.y, LAWN_TOP + reach);
 }
 
+/** The rim around the lots and the plate under the middle, with a hollow between. */
+function rimGeometry() {
+  const height = BOARD_TOP - LOT_FLOOR;
+  const square = (half: number) =>
+    [
+      [-half, -half],
+      [half, -half],
+      [half, half],
+      [-half, half],
+    ].map(([x, y]) => new THREE.Vector2(x, y));
+  const frame = new THREE.Shape(square(RIM_HALF));
+  frame.holes.push(new THREE.Path(square(BOARD_HALF - LOT_GAP / 2)));
+  const plate = new THREE.Shape(square(INNER_HALF + LOT_GAP / 2));
+  return new THREE.ExtrudeGeometry([frame, plate], {
+    depth: height,
+    bevelEnabled: false,
+  })
+    .rotateX(-Math.PI / 2)
+    .translate(0, LOT_FLOOR, 0);
+}
+
 function BoardBase({
   onRendered,
   boardRule,
@@ -267,7 +297,7 @@ function BoardBase({
   const nameFaces = useDisposable(sideNamesGeometry);
   // A two-tone edge: a darker base under a lighter rim that frames the lots.
   const lower = BASE_HALF * 2;
-  const upper = RIM_HALF * 2;
+  const rim = useDisposable(rimGeometry);
   return (
     <group>
       <mesh position={[0, BOARD_BOTTOM - 0.002, 0]} receiveShadow>
@@ -291,13 +321,7 @@ function BoardBase({
           toneMapped={false}
         />
       </mesh>
-      <mesh
-        position={[0, (BOARD_SEAM + BOARD_TOP) / 2, 0]}
-        receiveShadow
-        castShadow
-        onAfterRender={onRendered}
-      >
-        <boxGeometry args={[upper, BOARD_TOP - BOARD_SEAM, upper]} />
+      <mesh geometry={rim} receiveShadow castShadow onAfterRender={onRendered}>
         <meshStandardMaterial color="#e9e3ed" roughness={1} />
       </mesh>
       <BoardCenter center={center} boardRule={boardRule} />
@@ -422,11 +446,11 @@ function BoardTiles({
     for (const tile of board) {
       const [x, z] = tileCenter(tile.index);
       const [along, depth] = tileSize(tile.index);
-      transforms.position.set(x, (BOARD_TOP + LOT_TOP) / 2, z);
+      transforms.position.set(x, (LOT_FLOOR + LOT_TOP) / 2, z);
       transforms.rotation.set(0, tileRotation(tile.index), 0);
       transforms.scale.set(
         along - LOT_GAP,
-        LOT_TOP - BOARD_TOP,
+        LOT_TOP - LOT_FLOOR,
         depth - LOT_GAP,
       );
       transforms.updateMatrix();
@@ -1318,6 +1342,8 @@ function SceneContent(props: BoardProps) {
   const reserves = useRef<CashReservesHandle | null>(null);
   const downtown = useRef<DowntownHandle | null>(null);
   const growth = useMemo(() => ({ tile: 0, progress: 0 }), []);
+  /** Everything that stands on the spaces, except the pawns. */
+  const lots = useRef<THREE.Group>(null);
   const pulse = useRef<THREE.Mesh>(null);
   const destination = useRef<THREE.Mesh>(null);
   const destinationOutlines = useMemo(
@@ -1408,6 +1434,9 @@ function SceneContent(props: BoardProps) {
     if (preview) return;
     let propertyEffectGeneration = 0;
     let cashEffectGeneration = 0;
+    /** The spaces while a pawn walks over them, and the last one coming back. */
+    let keys: LotKeys | null = null;
+    let settling: gsap.core.Tween | null = null;
     function showScore(roll: PublicState["lastRoll"]) {
       const sprite = score.current;
       if (!sprite) return;
@@ -1458,6 +1487,7 @@ function SceneContent(props: BoardProps) {
       invalidate();
     }
     function snap(next: PublicState | null) {
+      restKeys();
       if (destination.current) destination.current.visible = false;
       if (cashFlight.current) cashFlight.current.visible = false;
       const crowded = crowdedMatch(next);
@@ -1491,6 +1521,7 @@ function SceneContent(props: BoardProps) {
         done();
       }
       timelines.current.clear();
+      restKeys();
       if (pulse.current) pulse.current.visible = false;
       if (destination.current) destination.current.visible = false;
       if (sparks.current) sparks.current.visible = false;
@@ -1542,6 +1573,33 @@ function SceneContent(props: BoardProps) {
       pose(1, 1, 0.3, landing - 0.06);
       pose(1.12, 0.84, landing - 0.06, landing + 0.06);
       pose(1, 1, landing + 0.06, Math.min(1, landing + 0.3));
+    }
+    /** Every space, and the last pawn that walked, back in its place. */
+    function restKeys() {
+      settling?.progress(1).kill();
+      settling = null;
+      keys?.release();
+      keys = null;
+    }
+    /** The last space of a walk brings the pawn back up with it. */
+    function settleKey(
+      tile: number,
+      pawn: THREE.Group,
+      height: number,
+      rate: number,
+    ) {
+      const key = { offset: -KEY_DEPTH };
+      settling = gsap.to(key, {
+        offset: 0,
+        duration: 0.3,
+        ease: "back.out(1.4)",
+        onUpdate: () => {
+          keys?.move(tile, key.offset);
+          pawn.position.y = height + key.offset;
+          invalidate();
+        },
+      });
+      settling.timeScale(rate);
     }
     /** A "+400K" that floats up from a tile and fades when money is gained there. */
     async function showGain(
@@ -1966,6 +2024,7 @@ function SceneContent(props: BoardProps) {
         } else if (event.type === "PlayerMoved") {
           const pawn = pawns.current[event.seat];
           if (!pawn) return;
+          restKeys();
           const before = context.previous?.players.find(
             (player) => player.seat === event.seat,
           );
@@ -1976,6 +2035,7 @@ function SceneContent(props: BoardProps) {
           // the walk ends.
           const pending: Promise<unknown>[] = [];
           let paid = false;
+          let walked: LotKeys | null = null;
           const paySalary = () => {
             const salary = context.salary;
             if (!salary || paid) return;
@@ -2026,6 +2086,18 @@ function SceneContent(props: BoardProps) {
                 ) / DECISION_TIMING.stepAnimation;
               const duration = (DECISION_TIMING.stepAnimation / 1000) * pace;
               const lift = 0.5 * pace;
+              // Each space goes down under the pawn, then springs back up as it
+              // leaves, one after the other like the keys of a piano.
+              const offsets = Array.from({ length: BOARD_SIZE }, () => 0);
+              walked = keys = lots.current
+                ? lotKeys(
+                    lots.current,
+                    pawns.current.filter(
+                      (other): other is THREE.Group =>
+                        other !== null && other !== pawn,
+                    ),
+                  )
+                : null;
               for (let step = 1; step <= count; step++) {
                 const tile =
                   (((from + step * Math.sign(steps)) % 32) + 32) % 32;
@@ -2050,18 +2122,49 @@ function SceneContent(props: BoardProps) {
                 );
                 timeline.to(
                   pawn.position,
-                  {
-                    y,
-                    duration: duration * 0.58,
-                    ease: last ? "bounce.out" : "power2.in",
-                  },
+                  { y, duration: duration * 0.46, ease: "power2.in" },
                   at + duration * 0.42,
                 );
-                // The last hop's bounce first touches down earlier.
-                squashHop(timeline, pawn, at, duration, last ? 0.63 : 0.9);
+                squashHop(timeline, pawn, at, duration, 0.9);
+                const press = { duration: duration * 0.12, ease: "power1.out" };
+                const onUpdate = () => keys?.move(tile, offsets[tile]);
+                timeline.to(
+                  pawn.position,
+                  { y: y - KEY_DEPTH, ...press },
+                  at + duration * 0.88,
+                );
+                timeline.to(
+                  offsets,
+                  { [tile]: -KEY_DEPTH, onUpdate, ...press },
+                  at + duration * 0.88,
+                );
+                if (!last) {
+                  // Two or three keys are on their way up at once, all of them
+                  // home when the walk ends.
+                  const rise =
+                    duration * Math.min(KEY_RISE_STEPS, count - step);
+                  timeline.to(
+                    offsets,
+                    {
+                      [tile]: 0,
+                      onUpdate,
+                      duration: rise,
+                      ease: "sine.inOut",
+                    },
+                    at + duration,
+                  );
+                }
               }
             }
           }, context);
+          // A walk that was cut short left its spaces in their place already.
+          if (walked && walked === keys)
+            settleKey(
+              event.position,
+              pawn,
+              pawnPosition(event.seat, event.position, crowded)[1],
+              context.playbackRate,
+            );
           paySalary();
           await Promise.all(pending);
         } else if (
@@ -2410,47 +2513,73 @@ function SceneContent(props: BoardProps) {
           KEEP_CARDS.map((card) => (
             <HeldCards key={card} state={state} card={card} />
           ))}
-        <BoardTiles {...props} />
-        <TileFocus {...props} />
-        {!preview && props.targets && (
-          <PickHighlights
-            key={props.pickKey}
-            state={state}
-            targets={props.targets}
-            picked={chosen.filter((tile) => props.targets?.includes(tile))}
-            color={PLAYER_COLORS[props.pickSeat ?? state?.pending?.seat ?? 0]}
-            tagged={selling}
-            lowGraphics={lowGraphics}
-          />
-        )}
-        {!preview && !props.targets && props.watch && (
-          <PickHighlights
-            state={state}
-            targets={props.watch.targets}
-            picked={props.watch.tile === null ? [] : [props.watch.tile]}
-            watched
-            color={PLAYER_COLORS[props.watch.seat]}
-            lowGraphics={lowGraphics}
-          />
-        )}
-        {props.won && (
-          <group name="winning-spaces">
+        <group ref={lots} name="lots">
+          <BoardTiles {...props} />
+          <TileFocus {...props} />
+          {!preview && props.targets && (
             <PickHighlights
+              key={props.pickKey}
               state={state}
-              targets={props.won}
-              picked={props.won}
-              tagged
-              color={PLAYER_COLORS[state?.result?.winner ?? 0]}
+              targets={props.targets}
+              picked={chosen.filter((tile) => props.targets?.includes(tile))}
+              color={PLAYER_COLORS[props.pickSeat ?? state?.pending?.seat ?? 0]}
+              tagged={selling}
               lowGraphics={lowGraphics}
             />
-          </group>
-        )}
-        <Towns
-          state={state}
-          config={boardConfig}
-          preview={preview}
-          handle={towns}
-        />
+          )}
+          {!preview && !props.targets && props.watch && (
+            <PickHighlights
+              state={state}
+              targets={props.watch.targets}
+              picked={props.watch.tile === null ? [] : [props.watch.tile]}
+              watched
+              color={PLAYER_COLORS[props.watch.seat]}
+              lowGraphics={lowGraphics}
+            />
+          )}
+          {props.won && (
+            <group name="winning-spaces">
+              <PickHighlights
+                state={state}
+                targets={props.won}
+                picked={props.won}
+                tagged
+                color={PLAYER_COLORS[state?.result?.winner ?? 0]}
+                lowGraphics={lowGraphics}
+              />
+            </group>
+          )}
+          <Towns
+            state={state}
+            config={boardConfig}
+            preview={preview}
+            handle={towns}
+          />
+          {!potato && <ResortProps boardRule={rule} />}
+          <FestivalMarkers state={state} />
+          {!preview && <ShieldMarkers state={state} />}
+          <ChampionshipMarker
+            key={`${state?.championshipHost?.tile}:${state?.championshipHost?.multiplier}`}
+            state={state}
+            life={life}
+            markerRef={champion}
+          />
+          <Landmarks
+            boardRule={rule}
+            state={state}
+            life={life}
+            lowGraphics={lowGraphics}
+            potato={potato}
+          />
+          <mesh
+            ref={destination}
+            visible={false}
+            geometry={destinationOutlines.lot}
+            renderOrder={2}
+          >
+            <meshBasicMaterial color="#e8a321" toneMapped={false} />
+          </mesh>
+        </group>
         {!potato && center === "town" && (
           <Downtown
             state={state}
@@ -2461,22 +2590,6 @@ function SceneContent(props: BoardProps) {
           />
         )}
         {!potato && center === "garden" && <GardenTrees />}
-        {!potato && <ResortProps boardRule={rule} />}
-        <FestivalMarkers state={state} />
-        {!preview && <ShieldMarkers state={state} />}
-        <ChampionshipMarker
-          key={`${state?.championshipHost?.tile}:${state?.championshipHost?.multiplier}`}
-          state={state}
-          life={life}
-          markerRef={champion}
-        />
-        <Landmarks
-          boardRule={rule}
-          state={state}
-          life={life}
-          lowGraphics={lowGraphics}
-          potato={potato}
-        />
         {seated.map((seat) => (
           <Pawn
             key={seat}
@@ -2524,14 +2637,6 @@ function SceneContent(props: BoardProps) {
             <spriteMaterial depthTest={false} transparent toneMapped={false} />
           </sprite>
         </group>
-        <mesh
-          ref={destination}
-          visible={false}
-          geometry={destinationOutlines.lot}
-          renderOrder={2}
-        >
-          <meshBasicMaterial color="#e8a321" toneMapped={false} />
-        </mesh>
         <group ref={championFlight} visible={false}>
           <ChampionshipCup multiplier={null} life={life} />
         </group>

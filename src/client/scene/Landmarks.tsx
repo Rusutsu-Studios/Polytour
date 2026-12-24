@@ -56,10 +56,13 @@ function islandGeometry() {
   ]);
 }
 
+/** Its mesh is drawn in the board's own frame. */
+const ISLAND = { lot: 8 };
+
 function Island() {
   const geometry = useDisposable(islandGeometry);
   return (
-    <group name="island">
+    <group name="island" userData={ISLAND}>
       <mesh geometry={geometry} castShadow receiveShadow>
         <meshToonMaterial
           gradientMap={SHADES}

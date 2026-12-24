@@ -44,6 +44,11 @@ export const BASE_HALF = BOARD_HALF + 0.08;
 export const RIM_HALF = BOARD_HALF + 0.04;
 export const LAWN_TOP = 0.258;
 export const LOT_TOP = 0.3;
+/**
+ * The floor of the hollow the lots stand in. It leaves room for a space to go
+ * down like a key under a pawn; at rest, nothing shows how deep it is.
+ */
+export const LOT_FLOOR = BOARD_SEAM;
 export const GROUND_Y = -0.3;
 
 /**

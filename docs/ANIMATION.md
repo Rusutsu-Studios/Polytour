@@ -163,7 +163,7 @@ flowchart LR
 | --- | --- | --- |
 | `GameCreated` | The opening wheel places names on ribbons in their corners, spins onto the server-selected starter for 2 seconds, then stamps the starter in place of the question and holds it over the clockwise order for 2.5 seconds. Name badges show their colours while spinning and receive order numbers at the reveal. Reconnect snapshots snap without replaying it. Nobody can skip it, because the server waits for the whole wheel before the first move; reduced motion shows the result for the same 4.5 seconds without spinning. | 4.5 s |
 | `DiceRolled` | Dice thrown from the player's side, tumble, bounce, settle on the server's values; camera micro-shake on impact; values pop above dice. Doubles: gold flash + "DOUBLE!" stamp. | 1.2 s |
-| `PawnMoved` | Pawn hops tile-to-tile on an arc with squash & stretch (anticipation → hop → land squash). Each tile gives a small "press" and a soft tick sound whose pitch climbs. Camera follows with damped lerp. Teleports: pawn spins up into a light beam, lands with a ring shockwave. | 0.28 s / tile |
+| `PawnMoved` | Pawn hops tile-to-tile on an arc with squash & stretch (anticipation → hop → land squash). Each space goes down under it like a piano key, and a soft tick sound whose pitch climbs. Camera follows with damped lerp. Teleports: pawn spins up into a light beam, lands with a ring shockwave. | 0.28 s / tile |
 | `SalaryPaid` | Start tile flares; coins arc into the player's corner HUD; counter rolls up. | 0.8 s |
 | `PropertyBought` | Ownership flag/tile border sweeps in the player's color; land plot "unfolds". | 0.7 s |
 | `PropertyUpgraded` | Building rises out of the tile with overshoot (elastic ease) and dust puff particles. | 0.9 s |
@@ -385,9 +385,12 @@ server's values in its center. A tumbling die always stays on its lowest corner,
 board. A small scoreboard then pops up over the gap
 between them with their total (gold for a double) and holds long enough to read
 before the pawn sets off. The shake, throw and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s,
-stretching in the air and squashing on landing within that hop, and
-bounce on the last; they land on every space they pass, corners included, each
-seat always on its own place (`pawnSpot`). World Tour and card moves walk the same
+stretching in the air and squashing on landing within that hop; they land on every
+space they pass, corners included, each seat always on its own place (`pawnSpot`).
+Under each landing the space goes down like a piano key (`lot-keys.ts`), with
+everything on it: houses, garland, landmark, waiting pawns. It comes back up over the
+next two hops, so two or three spaces move at once, and the last one lifts the pawn
+back up. The lots stand in a hollow of the board to leave them that room. World Tour and card moves walk the same
 clockwise way, past
 Start when their route crosses it; a move longer than twelve tiles hops faster and
 lower so no walk takes more than 3.6 s, the longest dice walk. Reduced motion and
