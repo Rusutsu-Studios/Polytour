@@ -579,7 +579,8 @@ Rules that keep it quiet:
   still start within 1.2 s.
 - The same action within 1.5 s makes no second sound.
 - Knocks are about 13 dB below the dice and stop under any main sound. One that a busy
-  page holds up until the next is left out: together they would sound twice as loud.
+  page or sound card holds up until the next is left out, by the clock of the sound:
+  together they would sound twice as loud.
 - A sound gets its level before it starts, never just after: Howler starts it at full
   volume, and a knock is over within 10 ms.
 - Other players' actions play at 60% of the volume of one's own.
