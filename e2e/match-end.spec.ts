@@ -62,12 +62,14 @@ for (const [kind, tiles, reason] of [
   }) => {
     await tableOfEight(page, won(kind, tiles));
     await expect(page.locator("#winner-heading")).toBeVisible();
-    // Nothing is lit behind the podium.
+    // Nothing is lit behind the podium, and no key reaches the board there.
+    await expect(page.locator(".board-stage")).toHaveAttribute("inert", "");
     expect(await framedSpaces(page, "winning-spaces")).toEqual([]);
 
     await page.getByRole("button", { name: "Voir le plateau" }).click();
     const folded = page.locator(".end-return");
     await expect(folded).toContainText("Atlas a gagné");
+    await expect(page.locator(".board-stage")).not.toHaveAttribute("inert");
     await expect(folded).toContainText(reason);
     await expect
       .poll(() => framedSpaces(page, "winning-spaces"))

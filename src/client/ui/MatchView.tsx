@@ -126,7 +126,8 @@ export default function MatchView({
   const [tool, setTool] = useState<GameTool>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   // The finished board stays one click away behind the podium.
-  const [boardShown, setBoardShown] = useState(false);
+  const [boardOf, setBoardOf] = useState<string | null>(null);
+  const boardShown = boardOf === game.gameId;
   const [saleSelection, setSaleSelection] = useState<{
     gameId: string;
     pending: PublicState["pending"];
@@ -603,7 +604,7 @@ export default function MatchView({
   }, []);
   return (
     <>
-      <div className="board-stage">
+      <div className="board-stage" inert={podium}>
         {/* Under the board until it is drawn, not only until it is fetched. */}
         <SceneLoading />
         <SceneBoundary
@@ -670,7 +671,7 @@ export default function MatchView({
               won={won}
               config={game.config}
               board={boardShown}
-              onBoard={setBoardShown}
+              onBoard={(shown) => setBoardOf(shown ? game.gameId : null)}
               leader={leader}
               leaderName={leaderName}
               disabled={room.connection !== "online"}

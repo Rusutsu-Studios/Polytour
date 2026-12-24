@@ -207,7 +207,7 @@ export default function MatchResults({
           onClick={(event) => onJournal(event.currentTarget)}
         >
           <Icon name="journal" />
-          {t("Voir le journal", "View game log")}
+          {t("Carnet de voyage", "Game log")}
         </button>
         <button
           ref={swap}
