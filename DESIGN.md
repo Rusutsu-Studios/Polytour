@@ -328,7 +328,8 @@ Roofs, palms, flags and pawns retain simple low-poly geometry, drawn in flat sha
 the board lit and use a low strip of the same tray: what the picked space means, a
 list for the keyboard that says how many spaces can be picked, then the confirmation. Properties for sale carry shop tags
 whose hole takes the check mark, and a gauge shows how much of the debt the sale
-covers. A tag hangs at the foot of its lot, however the board is turned, so the name, the
+covers. Once the debt is paid the ribbon says so and the big button plays on: selling more is
+a small quiet button, shown only with the city it would sell. A tag hangs at the foot of its lot, however the board is turned, so the name, the
 rent and the tag are read together and no money is hidden; beside the top corner, where
 feet nearly touch, it stands at the other end.
 

@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { LOT_TOP, pawnSpot } from "../src/client/scene/board-layout.js";
+import { hidesPrint } from "../src/client/scene/pawn-cover.js";
 import { SEATS } from "../src/shared/board/index.js";
 import type { GameEvent, Seat } from "../src/shared/engine/index.js";
 import {
@@ -117,6 +118,21 @@ test("only the player in turn is solid, at every size and graphics level", async
     }
   }
   await expectDrawn(page, "high");
+  // A waiting pawn fades more where it stands before a name or an amount.
+  const waiting = await Promise.all(
+    SEATS.filter((seat) => seat !== 2).map(async (seat) => ({
+      hiding: hidesPrint(seat, PLACES[seat], true),
+      opacity: (await drawnObject(page, `pawn-${seat}`))?.opacity ?? 1,
+    })),
+  );
+  const looks = (hiding: boolean) => [
+    ...new Set(
+      waiting.filter((pawn) => pawn.hiding === hiding).map((p) => p.opacity),
+    ),
+  ];
+  expect(looks(true)).toHaveLength(1);
+  expect(looks(false)).toHaveLength(1);
+  expect(looks(true)[0]).toBeLessThan(looks(false)[0] - 0.2);
 
   await page.setViewportSize(DESKTOP_SIZES[0]);
   await page.getByRole("button", { name: "Menu pause", exact: true }).click();

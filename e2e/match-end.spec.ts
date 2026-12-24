@@ -1,6 +1,11 @@
 import { expect, type Locator } from "@playwright/test";
+import { SEATS } from "../src/shared/board/index.js";
 import type { PublicState, Seat, WinKind } from "../src/shared/engine/index.js";
-import { clickBoardSpace, framedSpaces } from "./board-interactions.js";
+import {
+  clickBoardSpace,
+  drawnObject,
+  framedSpaces,
+} from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { tableOfEight } from "./table-of-eight.js";
 import { test } from "./test.js";
@@ -68,13 +73,21 @@ for (const [kind, tiles, reason] of [
       .poll(() => framedSpaces(page, "winning-spaces"))
       .toEqual([...tiles]);
     if (tiles.length > 0) await expect(folded).toContainText("Cases gagnantes");
+    // Of all the figures left on the board, only the winner's is solid.
+    for (const seat of SEATS) {
+      const pawn = await drawnObject(page, `pawn-${seat}`);
+      if (pawn) expect(pawn.seeThrough).toBe(seat !== 1);
+      else expect(seat).not.toBe(1);
+    }
 
     // Every space can still be read, the winning ones like the others.
     const card = page.locator(".city-card");
-    await clickBoardSpace(page, 12);
-    await expect(card).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(card).toBeHidden();
+    for (const tile of [12, ...tiles.slice(0, 1)]) {
+      await clickBoardSpace(page, tile);
+      await expect(card).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(card).toBeHidden();
+    }
 
     await page.getByRole("button", { name: "Voir le podium" }).click();
     await expect(page.locator("#winner-heading")).toBeVisible();
