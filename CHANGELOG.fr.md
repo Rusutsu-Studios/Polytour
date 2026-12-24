@@ -1,0 +1,433 @@
+# Les nouveautés de Polytour
+
+Les nouveautés pour les joueurs, les plus récentes en premier. Ces notes décrivent ce
+qui est déjà dans le jeu, sans les pull requests encore ouvertes. Les versions et les
+dates sont celles des mises à jour du jeu, indépendamment des tags et des publications
+sur GitHub. Ce fichier dit en français la même chose que [CHANGELOG.md](CHANGELOG.md),
+note pour note ; ses titres restent en anglais et le jeu les traduit.
+
+## [Unreleased]
+
+## [0.9.0] - 2026-12-24
+
+### Added
+
+- Une salle accueille maintenant jusqu’à huit joueurs, sur le même plateau et aux mêmes
+  prix.
+- Un ami peut rejoindre une partie déjà commencée. Il prend la place d’un bot ou d’un
+  joueur absent, avec son argent, ses villes, ses cartes et son tour, si le chef de salle
+  accepte.
+- Le jeu a maintenant de la musique et des bruitages : un air avant la partie, cinq
+  morceaux pendant, et de vrais sons courts pour les dés, les pions, les ventes et les
+  loyers. Un bouton coupe tout, et la musique et les bruitages ont chacun leur volume.
+- Un Tour du monde commence par le carillon de la cabine, puis un avion passe juste
+  au-dessus de vous.
+- Choisissez ce qui remplit le centre du plateau, à l’accueil ou dans les réglages Vidéo,
+  même en pleine partie. Le jardin est proposé d’office ; Ville 3D, Classique, Carte, Tapis
+  et Ciel sont les autres choix, et chaque joueur garde le sien.
+- Choisissez votre pion au salon : douze figurines, dont un chien, un chat, une fusée et un
+  dinosaure. Deux joueurs n’ont jamais le même.
+- Dans les nouvelles salles, s’arrêter exactement sur le Départ vous fait aussi rejouer. Une
+  étiquette à côté du bouton des dés dit toujours pourquoi vous rejouez.
+- Une nouvelle règle permet de jouer sans hôtels : les villes s’arrêtent à trois maisons.
+- Les ordinateurs lents ont leurs graphismes : Potato PC. Le plateau reste en 3D et
+  entièrement jouable, avec moins de décor et moins d’animations.
+- Un joueur est considéré comme absent après une minute hors ligne ou sans réponse. Le jeu
+  lui demande d’abord s’il est toujours là, et un clic suffit pour garder sa place.
+- Quand quelqu’un vend pour payer une dette, ou choisit une destination, une ville hôte ou
+  une cible, tout le monde voit quelle case il regarde.
+- Une grande image peinte prévient tout le monde quand un joueur fait faillite. Une autre
+  vous explique pourquoi trois doubles de suite vous envoient sur l’Île paisible.
+- Le chef de salle peut retirer un joueur du salon. La salle se verrouille alors, et il
+  décide qui entre ensuite.
+- Ces notes se lisent maintenant en français comme en anglais, depuis la toute première
+  version. Elles suivent la langue du jeu.
+
+### Changed
+
+- Tout le jeu a un nouveau style : de gros boutons qui s’enfoncent quand vous cliquez, un
+  nouveau lettrage, des icônes redessinées, un nouveau logo et un ciel rayonnant.
+- Le plateau a l’air dessiné, avec des couleurs franches et joyeuses, et il est plus grand.
+  Les pions, les maisons, le stade, l’aéroport et l’île sont tous nouveaux.
+- L’hôtel de chaque ville est maintenant un bâtiment célèbre de cette ville, et une plage
+  achetée reçoit un bungalow sur pilotis, tous deux à la couleur de leur propriétaire. Les
+  salles enregistrées sur le tout premier plateau gardent leur ancien hôtel.
+- Les pions se tiennent maintenant sur les cases. Seul le joueur dont c’est le tour est
+  bien visible ; les autres sont transparents, pour lire tous les noms et tous les prix.
+- Les cases s’enfoncent un peu sous le pion qui avance et remontent derrière lui, l’une
+  après l’autre comme les touches d’un piano.
+- Le plateau de l’accueil est vivant comme en pleine partie : la coupe tourne, les drapeaux
+  et l’avion bougent, et dans la Ville 3D aussi les voitures, le bateau et la grande roue.
+- Une partie s’ouvre plus vite, car le jeu la prépare pendant que vous êtes à l’accueil.
+- En partie, les joueurs sont des portraits ronds dans les coins du plateau. L’anneau autour
+  d’un portrait est le chronomètre de son tour, et ce que le joueur paie ou reçoit s’affiche
+  dessus.
+- Les décisions montent du bas du plateau comme une main de cartes, avec le prix et le loyer
+  de chaque niveau de construction. Pendant une vente forcée, le prix de chacune de vos
+  propriétés est accroché dessus.
+- Vos cartes, vos impôts et vos achats trop chers prennent tout l’écran un court instant.
+  Ceux des autres sont annoncés dans une petite note à côté de leur portrait.
+- Le salon montre huit places bien claires, avec une carte par joueur et un code de salle
+  que vous copiez en un clic. Une nouvelle salle ne contient que vous, et vous y ajoutez des
+  bots où vous voulez.
+- Pendant une vente forcée, vous pouvez choisir plusieurs propriétés et les vendre d’un seul
+  coup.
+- Une fois la dette d’une vente forcée réglée, le gros bouton devient « Continuer la
+  partie », et un petit bouton permet de vendre encore si vous choisissez une autre ville.
+- La fin de partie montre le champion sur un podium, avec le classement final. Un bouton
+  range le podium : vous revoyez le plateau terminé, avec les cases gagnantes éclairées.
+- Toutes les cartes Surprise et les cases spéciales ont de nouvelles images peintes. Cliquez
+  sur une case spéciale, comme le Départ, l’Île paisible ou le Tour du monde, pour voir les
+  quelques chiffres qui comptent.
+- La ville du championnat porte une coupe dorée avec son multiplicateur de loyer, et le haut
+  de l’écran donne toujours son nom.
+- Les bots construisent toujours, comme les joueurs : la règle « Les bots peuvent
+  construire » a disparu.
+- Dans les nouvelles salles, une Coupure de courant s’arrête dès que le propriétaire de la
+  ville repasse par le Départ, au lieu de durer trois tours.
+- Quand un joueur a toutes les villes d’un pays, le jeu parle maintenant partout de
+  monopole, et la carte de chaque ville rappelle qu’il double le loyer.
+- Les couleurs des joueurs se distinguent beaucoup mieux, et chaque loyer est écrit sur la
+  couleur de son propriétaire.
+- L’argent à côté du plateau est fait de pièces, de billets, de lingots d’argent et de
+  lingots d’or. Les piles grandissent et fondent à chaque paiement.
+- La roue qui désigne le premier joueur montre le portrait de chacun, donne à tous la même
+  chance et se ferme toute seule.
+- Quand vous tournez le plateau, il s’arrête sur la vue en diagonale la plus proche, et les
+  dés restent devant vous.
+- Les réglages sont plus simples : des catégories avec une icône à gauche, et une ligne par
+  réglage. Le mode streamer est maintenant dans Accessibilité, avec un raccourci à l’accueil.
+- La durée d’une nouvelle partie est maintenant limitée à un jour, et une partie peut
+  toujours être illimitée. Une partie illimitée que tout le monde a quittée est gardée une
+  semaine.
+- Le logo de Polytour et le nom du studio, Rusutsu Studios®, sont imprimés sur les côtés du
+  plateau.
+- Les salles ouvertes avant cette mise à jour reçoivent le nouveau style, et gardent leurs
+  quatre places et leurs règles. Un ami peut aussi y remplacer un bot ou un joueur absent.
+
+### Fixed
+
+- Vous pouvez toujours revenir dans une salle, même après plusieurs coupures ou
+  rechargements de suite.
+- Une pause pendant un lancer garde le lancer : les dés et le pion repartent quand vous
+  reprenez la partie, et vous gardez tout votre temps pour choisir.
+- Les dés ne s’enfoncent plus dans le plateau en roulant.
+- Les règles changées pendant une coupure de connexion sont envoyées au retour de la salle,
+  au lieu de laisser le bouton Démarrer la partie grisé.
+- Quand une salle a expiré, ou quand son chef vous refuse l’entrée, le message ramène à
+  l’accueil au lieu de proposer une reconnexion impossible.
+
+## [0.8.0] - 2026-10-08
+
+### Added
+
+- Choisissez des bots Facile, Moyen ou Difficile avant de créer une salle, puis réglez
+  le niveau de chacun dans le salon. Leur niveau reste visible pendant la partie. Les
+  bots faciles laissent parfois passer une construction ou un rachat ; les bots
+  difficiles calculent mieux. À tous les niveaux, ils suivent les mêmes règles et
+  lancent les mêmes dés au hasard.
+- Jouez sans limite de temps. Une partie illimitée se termine par une des victoires
+  activées ou quand il ne reste qu’un joueur ; chaque tour garde son chronomètre. Vous
+  pouvez aussi saisir une durée de partie précise, ou un temps de décision de 10 à
+  60 secondes.
+- Zoomez sur le plateau avec la molette, les touches + et - ou deux doigts, faites-le
+  glisser pour le tourner, et glissez avec Maj pour le déplacer. Votre zoom est retenu,
+  la vue peut être verrouillée, et un bouton recentre le plateau en douceur. Avec les
+  animations réduites, la vue revient d’un coup.
+- Une image prévient tout le monde quand un joueur n’a pas de quoi acheter une propriété
+  libre ou racheter une ville. Elle montre le joueur, la propriété, le prix et son
+  argent. Continuer ou Échap la ferme avant la fin de ses quatre secondes.
+
+### Changed
+
+- S’arrêter exactement sur le Départ rapporte 150 % du salaire : 600 000 avec le salaire
+  habituel de 400 000. Passer le Départ sans s’y arrêter rapporte le salaire normal. La
+  carte Grand tour donne aussi ce bonus. Les parties créées avant cette mise à jour
+  gardent leur salaire d’origine.
+- Une roue commune désigne au hasard le premier joueur. On joue ensuite dans le sens des
+  aiguilles d’une montre, sans les places vides ni les joueurs éliminés. Les parties en
+  cours gardent leur ordre de jeu.
+- Dans les nouvelles parties, les festivals sont le plus souvent répartis entre
+  plusieurs pays. Plusieurs festivals dans un même pays restent possibles, mais rares.
+- Les préférences personnelles et les règles de la salle se trouvent dans un seul panneau
+  Réglages, au salon comme en partie. Le chef de salle change les règles avant de
+  commencer ; pendant la partie, tout le monde peut les lire sans les modifier.
+- La langue, les graphismes, la taille du plateau, le plein écran, le mode streamer et
+  les animations réduites sont réunis dans les Réglages. Vos choix sont enregistrés sur
+  cet appareil et partagés entre les onglets du navigateur. Le son reste à venir.
+- Le plateau passe maintenant par Lyon, Marseille et Paris ; Naples, Milan et Rome ;
+  Hambourg et Berlin ; Genève et Zurich. Les plages sont les Seychelles, les Maldives,
+  Bora Bora et Hawaï. Les prix, les loyers et la place des cases ne changent pas ; les
+  anciens plateaux gardent leurs destinations d’origine.
+- Les petites maisons deviennent des cottages, avec un toit à la couleur du propriétaire,
+  une cheminée, des portes et des fenêtres visibles de tous les côtés du plateau.
+- La carte Bateau de secours remplace la carte Liberté, avec un bateau et une bouée en
+  dessin. Elle libère tous les joueurs bloqués sur l’île sans déplacer leurs pions. Les
+  parties enregistrées continuent avec la carte sous son nouveau nom.
+
+### Fixed
+
+- L’explication du niveau des bots s’affiche au survol et au clavier, même quand les
+  règles sont en lecture seule. Échap la ferme.
+- Dans les réglages rapides, les noms et les valeurs sont mieux espacés. Comment jouer a
+  une icône de livre, et les boutons Recentrer le plateau et Mode streamer expliquent
+  leur rôle au survol ou au clavier.
+- Tourner ou zoomer le plateau n’empêche plus de cliquer sur les propriétés ni sur le
+  bouton Lancer. Pincer le pavé tactile zoome le plateau sans agrandir toute la page ;
+  les raccourcis de zoom du navigateur marchent toujours. Un nouveau geste interrompt le
+  retour à la vue par défaut.
+- L’aperçu du plateau à l’accueil, dans les invitations et au salon occupe toute la place
+  disponible sur ordinateur.
+
+## [0.7.5] - 2026-10-05
+
+### Changed
+
+- Version de maintenance. Le jeu et les règles des salles ne changent pas.
+
+## [0.7.4] - 2026-10-05
+
+### Added
+
+- Mettez une partie solo en pause et reprenez-la avec le même temps de tour et de partie.
+  À plusieurs, tous les joueurs humains doivent accepter ; une salle peut demander une
+  pause toutes les cinq minutes.
+- Nouvelles cartes Surprise, dont Vent arrière, Coupure de courant, Vente forcée,
+  Bouclier, Mécène et Rejouez. Supporters peut vous envoyer payer le loyer de la ville du
+  championnat ; Cadeau vous fait donner une ville à l’adversaire le plus pauvre.
+- Gardez une carte d’évasion pour quitter l’île sans payer à un prochain tour. Les cartes
+  gardées s’affichent à côté de votre argent et de votre nom ; survolez une petite carte
+  ou allez-y au clavier pour la lire.
+- Un terrain nu porte un drapeau à la couleur de son propriétaire dès l’achat.
+- Le mode streamer cache le code de la salle et les codes d’invitation quand vous
+  partagez votre écran.
+
+### Changed
+
+- Les nouvelles parties se jouent avec 36 cartes Surprise, autant de bonnes que de
+  mauvaises. Contrôle fiscal vous envoie au centre des impôts, et Détour vous fait
+  reculer de 1 à 6 cases. Les parties en cours gardent leurs cartes de départ.
+- Chaque carte Surprise a son dessin et une courte explication. Les bonnes cartes ont un
+  cadre doré, les mauvaises un cadre en bois. Comment jouer donne tous les détails.
+- Tremblement de terre secoue la ville touchée, Coupure de courant la plonge dans le noir,
+  et Échange de terrain montre les couleurs des nouveaux propriétaires. Le carnet de
+  voyage nomme les propriétés et les joueurs concernés.
+- Ouvrez le carnet de voyage depuis son icône dans la barre d’outils : un historique
+  court, avec des icônes d’action, les noms en couleur et les doubles bien signalés.
+- À la première visite, le jeu suit la langue de votre navigateur, français ou anglais.
+  Une langue déjà choisie passe en premier.
+
+### Fixed
+
+- Votre choix de réduire les animations est gardé après un rechargement, même s’il
+  diffère du réglage de votre système.
+- L’aperçu des cartes gardées montre les dessins actuels, y compris la carte d’évasion.
+- Quand un joueur quitte le salon ou en est retiré, les places se resserrent, sans perdre
+  le chef de salle, la reconnexion ni les joueurs sur le même écran.
+- Sur l’île, le jeu explique les actions indisponibles et le nombre de lancers ratés qui
+  restent avant la libération automatique.
+- L’accueil, le salon et les réglages s’adaptent mieux aux écrans d’ordinateur. Dans la
+  barre de l’accueil, la langue, les graphismes et le mode streamer ont des boutons
+  assortis.
+- Les pages introuvables proposent clairement un retour à l’accueil.
+
+## [0.7.3] - 2026-10-04
+
+### Changed
+
+- Version de maintenance. Le jeu et les règles des salles ne changent pas.
+
+## [0.7.2] - 2026-10-04
+
+### Changed
+
+- Version de maintenance. Le jeu et les règles des salles ne changent pas.
+
+## [0.7.1] - 2026-10-04
+
+### Changed
+
+- La victoire des quatre plages est une option, désactivée d’office dans les nouvelles
+  salles. Les parties en cours gardent leurs conditions de victoire.
+- Les réglages du chef de salle s’enregistrent quand il ferme la fenêtre des réglages.
+- La case de départ a une flèche plus claire et s’appelle Départ en français.
+
+## [0.7.0] - 2026-10-04
+
+### Added
+
+- Construisez aussitôt après avoir racheté une ville : jusqu’à deux maisons avant votre
+  premier tour complet, trois ensuite, ou un hôtel si la ville a trois maisons et que
+  les conditions sont réunies.
+
+### Changed
+
+- Posséder les quatre plages rapporte un loyer de 200 000. La carte de la propriété montre
+  ce quatrième niveau. Les parties en cours gardent leurs loyers et leurs règles de
+  construction.
+
+### Fixed
+
+- Une fois le total des dés affiché, votre destination reste entourée de votre couleur
+  pendant tout le trajet et la décision qui suit.
+
+## [0.6.1] - 2026-10-04
+
+### Fixed
+
+- Les achats, les constructions, les ventes, les impôts et les frais de voyage s’animent
+  sur la propriété ou la case concernée.
+- Le salaire s’affiche dès que votre pion passe le Départ, Tour du monde compris, sans
+  attendre la fin du trajet.
+
+## [0.6.0] - 2026-10-04
+
+### Added
+
+- Le Départ a une petite banque et le montant du salaire y est imprimé. Des billets
+  animés aident à suivre les paiements de la banque et les échanges de propriétés.
+
+## [0.5.2] - 2026-10-04
+
+### Added
+
+- Choisissez si trois doubles de suite envoient un joueur sur l’île. La règle est activée
+  d’office ; sans elle, le troisième double se joue normalement.
+
+## [0.5.1] - 2026-10-04
+
+### Changed
+
+- Dans les nouvelles parties, les festivals n’ont lieu que dans les villes. Les parties en
+  cours gardent leurs règles de festival.
+
+### Fixed
+
+- Une action indisponible explique pourquoi au survol ou au clavier : argent manquant,
+  condition de construction ou reconnexion en cours.
+- Les cartes Surprise et les avis d’impôts laissent à tout le monde le temps de lire avant
+  la décision suivante.
+- Passez du français à l’anglais avec le bouton qui montre un globe et la langue.
+- Réduisez une décision en un petit onglet qui garde son compte à rebours et votre choix.
+- L’entrée dans une salle et sa préparation montrent leur avancement sur place.
+
+## [0.5.0] - 2026-10-03
+
+### Added
+
+- Les réglages de la salle résument les conditions de victoire activées et expliquent
+  l’effet des cadeaux entre joueurs sur la faillite et les ventes forcées.
+
+### Fixed
+
+- Les longs réglages défilent, et leurs boutons de fermeture restent visibles sur un écran
+  peu haut.
+
+## [0.4.4] - 2026-10-03
+
+### Changed
+
+- Nouveaux textes d’accueil en français et en anglais, avec les créateurs et le lien du
+  projet à jour.
+
+## [0.4.3] - 2026-10-03
+
+### Fixed
+
+- Au salon, le plateau remplit son aperçu au lieu de s’afficher dans une bande trop basse.
+
+## [0.4.2] - 2026-10-03
+
+### Fixed
+
+- Quitter le salon libère vos places et passe le rôle de chef à un autre joueur, même avec
+  des joueurs sur le même écran ou des personnes qui attendent une place.
+
+## [0.4.1] - 2026-10-03
+
+### Changed
+
+- Dans le menu pause, les graphismes se règlent sur Élevé ou Faible, sans ambiguïté.
+- Le chef de salle choisit son successeur parmi les portraits des joueurs.
+- La fiche d’une propriété a moins de boutons, pour mieux lire ses détails.
+
+## [0.4.0] - 2026-10-03
+
+### Added
+
+- Polytour a des icônes pour le navigateur et l’écran d’accueil, une image de partage et
+  des descriptions de recherche en français et en anglais. Les salles privées
+  n’apparaissent pas dans les résultats de recherche.
+
+## [0.3.1] - 2026-10-03
+
+### Changed
+
+- Les villes en festival sont décorées de guirlandes de fanions colorés, et la ville du
+  championnat garde ses projecteurs.
+- Deux pays ont chacun leur pavé de béton, pour mieux les distinguer.
+
+## [0.3.0] - 2026-10-03
+
+### Added
+
+- Cliquez sur la version en bas de l’accueil pour lire l’historique du jeu.
+
+### Changed
+
+- Le coin du Championnat a un stade, avec un trophée qui tourne et des lumières à la
+  couleur de l’organisateur. Le Tour du monde a un aéroport, une tour de contrôle et un
+  avion qui décolle.
+
+## [0.2.0] - 2026-10-03
+
+### Added
+
+- Jouer ouvre un salon avec trois bots. Vos amis entrent avec le code de la salle et
+  peuvent prendre la place d’un bot avant le début de la partie.
+- Le chef de salle peut verrouiller la salle, accepter les nouveaux venus, passer son
+  rôle, donner la place d’un bot à quelqu’un qui attend et ramener tout le monde au salon.
+- Plusieurs joueurs peuvent partager un ordinateur : chaque décision indique à qui est le
+  tour. Si vous arrivez en cours de partie, vous pouvez regarder en attendant une place.
+- Les réglages personnels comprennent les graphismes et les animations réduites. Le son
+  est annoncé comme à venir.
+- Le choix des graphismes, Élevé ou Faible, allège l’affichage sur les vieux PC.
+
+### Changed
+
+- Dans les nouvelles salles, le Tour du monde va aussi sur vos propres propriétés, en plus
+  des propriétés libres. Les parties en cours gardent leurs destinations.
+- Les longs trajets suivent le chemin du plateau et montrent le salaire au passage du
+  Départ. Le choix d’une destination du Tour du monde indique le salaire que vous
+  toucherez.
+- Chaque pays a sa couleur et son pavé. Sur une ville, le nom et les bâtiments sont
+  séparés de la bande du prix ou du loyer ; les plages ont un sol de sable.
+- Les couleurs des joueurs sont les mêmes sur les pions, les propriétés et les menus. La
+  route est marquée plus légèrement, pour mieux lire les noms et les prix.
+- Après un retard ou une reconnexion, les animations se rattrapent toutes seules.
+
+### Fixed
+
+- Un lien d’invitation ne demande que votre pseudo et vous rend votre place. Si l’entrée
+  échoue, vous pouvez réessayer ou revenir à l’accueil.
+- Le tirage des cartes Surprise ne dépend ni des informations visibles en début de partie,
+  ni des tirages précédents.
+
+## [0.1.0] - 2026-10-03
+
+### Added
+
+- Premier prototype jouable sur ordinateur : salles privées de 2 à 4 joueurs, bots,
+  plateau 3D de 32 cases, jeu en français et en anglais, et retour dans une partie
+  enregistrée.
+- Achetez des villes et des plages, construisez des maisons et des hôtels, payez les
+  loyers et vendez des propriétés pour régler vos dettes. Ouvrez une propriété pour voir
+  son propriétaire, son prix et son loyer.
+- Découvrez les cartes Surprise, l’Île paisible, le Championnat et le Tour du monde.
+  Choisissez les propriétés directement sur le plateau pour voyager, organiser le
+  championnat ou régler une vente forcée.
+- Jouez sur un plateau rangé par pays, avec les couleurs des propriétaires, des bungalows
+  sur les plages, une ville qui grandit au centre et un compte à rebours à côté de chaque
+  joueur.
+- Les nouvelles parties suivent l’économie de référence et les victoires choisies dans les
+  réglages. Les parties déjà enregistrées gardent leurs règles et leur économie de départ.

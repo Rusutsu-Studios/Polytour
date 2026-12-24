@@ -1,0 +1,39 @@
+.price-verb {
+  min-width: 0;
+  text-wrap: balance;
+}
+/* A paper tag with its coin, leaning like everything hand-placed. */
+.price-tag {
+  --coin: 13px;
+  position: relative;
+  flex-shrink: 0;
+  padding: 0.12em 0.42em 0.2em calc(var(--coin) + 0.62em);
+  border: var(--outline);
+  border-radius: 0.72em 0.4em 0.4em 0.72em;
+  background: var(--tag, var(--surface));
+  color: var(--nuit);
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.1;
+  white-space: nowrap;
+  rotate: -2.5deg;
+}
+/* "Free" is a word: no coin goes with it. */
+.price-tag[data-free] {
+  padding-inline: 0.6em;
+  border-radius: 0.5em;
+}
+.price-tag:not([data-free])::before {
+  content: "";
+  position: absolute;
+  /* Level with the middle of the figures, which sit above the middle line. */
+  top: 46%;
+  left: 0.32em;
+  width: var(--coin);
+  height: var(--coin);
+  border-radius: 50%;
+  background: radial-gradient(#ffdb75 50%, #f4b93b 56%);
+  box-shadow: 0 1.5px 0 #b9801f;
+  forced-color-adjust: none;
+  translate: 0 -50%;
+}

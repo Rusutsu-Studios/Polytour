@@ -8,8 +8,8 @@
   cursor: grabbing;
 }
 .canvas-layer:focus-visible {
-  outline: 3px solid #174b61;
-  outline-offset: -4px;
+  outline: 4px solid var(--violet-deep);
+  outline-offset: -5px;
 }
 .sale-labels {
   position: absolute;
@@ -20,48 +20,78 @@
   min-width: 0;
   pointer-events: none;
 }
+/* A shop tag on each property for sale: its hole takes the check mark. The
+   scene places it in window pixels, and neighbouring lots are as far apart as
+   the window lets the board grow: its size follows the same measure, so tags
+   next to each other form steps and never cover one another. */
 .sale-tile-quote {
   position: absolute;
-  transform: translate(-50%, -50%);
+  z-index: 0;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 27px;
-  padding: 3px 6px;
-  border: 2px solid #26764c;
-  border-radius: 5px;
-  background: #fffaf0;
-  color: #17472f;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
+  gap: 0.3em;
+  min-height: 1.72em;
+  padding: 0.04em 0.56em 0.24em 0.38em;
+  border: 0.19em solid var(--nuit);
+  border-radius: 0.94em 0.56em 0.56em 0.94em;
+  background: var(--surface);
+  color: var(--mint-text);
+  box-shadow: inset 0 -0.19em 0 var(--surface-deep);
+  font-family: var(--font-display);
+  font-size: clamp(13px, min(1.02vw, 1.8svh), 16px * var(--ui-zoom));
+  line-height: 1;
   white-space: nowrap;
   pointer-events: auto;
   cursor: pointer;
+  transform: translate(-50%, -50%);
+  transition: transform var(--fast) var(--ease-out);
 }
 .sale-tile-check {
-  width: 13px;
-  height: 13px;
-  border: 1px solid currentColor;
-  border-radius: 2px;
-  line-height: 11px;
-  text-align: center;
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
+  /* Whole pixels: a fraction would flatten the ring on one side. */
+  width: round(0.94em, 1px);
+  aspect-ratio: 1;
+  border: 2px solid var(--nuit);
+  border-radius: 50%;
+  background: var(--surface-soft);
+}
+.sale-tile-check svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 4;
 }
 .sale-tile-quote:hover:not(:disabled) {
-  background: #e2f3d7;
+  z-index: 1;
+  background: var(--mint-soft);
+  transform: translate(-50%, -50%) rotate(-3deg) scale(1.12);
 }
-.sale-tile-quote[aria-pressed="true"] {
-  border-color: #9e6817;
-  background: #ffdb75;
-  color: #4f350b;
+.sale-tile-quote[aria-pressed="true"]:not(:disabled) {
+  z-index: 2;
+  background: var(--yellow);
+  color: var(--nuit);
+  box-shadow: inset 0 -0.19em 0 var(--yellow-lip);
+  /* No larger: it would lie on the line of its neighbours. */
+  transform: translate(-50%, -50%) rotate(-3deg);
+}
+.sale-tile-quote[aria-pressed="true"] .sale-tile-check {
+  border: 0;
+  background: none;
+}
+/* The spaces of a low window stand closer than the lines of two tags. */
+@media (max-height: 700px) {
+  .sale-tile-quote {
+    min-height: 1.6em;
+  }
 }
 .sale-tile-quote:focus-visible {
-  outline: 3px solid #174b61;
-  outline-offset: 3px;
+  outline: 4px solid var(--violet-deep);
+  outline-offset: 2px;
 }
 .sale-tile-quote:disabled {
+  background: var(--off);
+  color: var(--off-text);
+  box-shadow: inset 0 -0.19em 0 var(--off-lip);
   cursor: wait;
-  opacity: 0.65;
 }

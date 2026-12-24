@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { DECISION_TIMING } from "../src/shared/board/index.js";
 import { applyEvent, type PublicState } from "../src/shared/engine/index.js";
 import type {
   RoomCredentials,
@@ -98,8 +99,23 @@ for (const size of SIZES) {
         })
         .click();
       const dialog = page.locator(".start-order-dialog[open]");
-      await expect(dialog).toBeVisible();
       await expect.poll(() => observed.created()).not.toBeNull();
+      const now = () => page.evaluate(() => Date.now());
+      const startedAt = await now();
+      // The wheel opens over the drawn board, never over the loading screen.
+      // The board loads in real time, but draws with the paused clock.
+      await expect(async () => {
+        await page.clock.runFor(16);
+        await expect(dialog).toBeVisible({ timeout: 100 });
+      }).toPass({ timeout: 20_000, intervals: [0] });
+      expect((await now()) - startedAt).toBeLessThanOrEqual(2600);
+      await expect(
+        page.locator(
+          '.board-stage :is(.canvas-layer[data-scene-ready="true"], .flat-board)',
+        ),
+      ).toHaveCount(1);
+      // The wheel closes by itself: nothing on it can leave a player waiting.
+      await expect(dialog.getByRole("button")).toHaveCount(0);
       const state = observed.created();
       if (!state) throw new Error("Expected authoritative GameCreated");
       const seats = state.players.map((player) => player.seat);
@@ -122,12 +138,14 @@ for (const size of SIZES) {
         await expect(dialog).toHaveAttribute("data-revealed", "false");
         await expect(dialog.locator(".start-order-result")).toHaveText("");
         await expect(dialog.locator(".start-order-sequence")).not.toBeVisible();
+        // Nothing around the wheel gives the answer away while it turns.
+        await expect(page.locator(".player-card.active")).toHaveCount(0);
+        await expect(page.locator(".player-turn")).toHaveCount(0);
         for (const badge of await dialog
           .locator(".start-order-player .start-order-number")
           .all())
           await expect(badge).toHaveText("");
-        // Selection lasts a second longer; badges stay blank while it spins.
-        await page.clock.runFor(3000);
+        await page.clock.runFor(DECISION_TIMING.startSpinAnimation - 600);
         await expect(dialog).toHaveAttribute("data-revealed", "false");
         await page.screenshot({
           path: `.local/verification/start-order-${size.width}-fr-spinning.png`,
@@ -135,6 +153,10 @@ for (const size of SIZES) {
         await page.clock.runFor(900);
       }
       await expect(dialog).toHaveAttribute("data-revealed", "true");
+      await expect(page.locator(".player-card.active")).toHaveAttribute(
+        "data-seat",
+        String(state.activeSeat),
+      );
       await expect(dialog.locator(".start-order-sequence")).toBeVisible();
       await expect(dialog.locator(".start-order-result")).toContainText(
         NAMES[state.activeSeat],
@@ -168,21 +190,22 @@ for (const size of SIZES) {
       await page.screenshot({
         path: `.local/verification/start-order-${size.width}-${english ? "en-reduced" : "fr"}.png`,
       });
-      if (size.players === 4 && !reducedMotion) {
-        // Hold the revealed result past the old timeout, then finish at seven seconds.
-        await page.clock.runFor(3000);
-        await expect(dialog).toBeVisible();
-        await expect(dialog).toHaveAttribute("data-revealed", "true");
-        await expect(dialog.locator(".start-order-sequence")).toBeVisible();
-        await expect(dialog.locator(".start-order-result")).toContainText(
-          NAMES[state.activeSeat],
-        );
-        await expect(page.locator(".roll-button")).not.toBeVisible();
-        await page.clock.runFor(200);
-      } else {
-        // Native keyboard dismissal finishes the Director moment and returns focus.
-        await page.keyboard.press("Escape");
-      }
+      // Escape does not skip it either. Chrome lets a page refuse only the first
+      // press in a row, so press twice.
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      // Waiting for the board never adds to the time the server reserved.
+      await page.clock.runFor(
+        DECISION_TIMING.startAnimation - 250 - ((await now()) - startedAt),
+      );
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toHaveAttribute("data-revealed", "true");
+      await expect(dialog.locator(".start-order-sequence")).toBeVisible();
+      await expect(dialog.locator(".start-order-result")).toContainText(
+        NAMES[state.activeSeat],
+      );
+      await expect(page.locator(".roll-button")).not.toBeVisible();
+      await page.clock.runFor(400);
       await expect(dialog).toHaveCount(0);
       const roll = page.getByRole("button", {
         name: english ? "Roll the dice" : "Lancer les dés",
@@ -244,6 +267,20 @@ test("friends see the same starter, then keep the board order after a real roll 
         sessionStorage.setItem("polytour-room-v1", JSON.stringify(credentials));
         localStorage.setItem("polytour.locale", "fr");
         localStorage.setItem("polytour.lowGraphics", "true");
+        // Two boards starting at once can outlast the wheel on a slow machine:
+        // the page itself notes whom its wheel named.
+        new MutationObserver(() => {
+          const wheel = document.querySelector(".start-order-dialog[open]");
+          if (wheel)
+            document.documentElement.setAttribute(
+              "data-wheel-named",
+              wheel.getAttribute("data-starter") ?? "",
+            );
+        }).observe(document, {
+          attributeFilter: ["open"],
+          childList: true,
+          subtree: true,
+        });
       }, session);
       await participant.goto("/");
       await expect(participant.locator(".lobby-seat.filled.human")).toHaveCount(
@@ -253,14 +290,15 @@ test("friends see the same starter, then keep the board order after a real roll 
     await page
       .getByRole("button", { name: "Démarrer la partie", exact: true })
       .click();
-    await expect(page.locator(".start-order-dialog[open]")).toBeVisible();
-    await expect(guest.locator(".start-order-dialog[open]")).toBeVisible();
+    await expect.poll(() => hostState.created()).toBeTruthy();
     const first = hostState.created();
     if (!first) throw new Error("Expected live starting state");
-    await expect(guest.locator(".start-order-dialog[open]")).toHaveAttribute(
-      "data-starter",
-      String(first.activeSeat),
-    );
+    for (const participant of [page, guest])
+      await expect(participant.locator("html")).toHaveAttribute(
+        "data-wheel-named",
+        String(first.activeSeat),
+        { timeout: 15_000 },
+      );
     expect(guestState.created()?.startingTurnOrder).toEqual(
       first.startingTurnOrder,
     );
@@ -289,6 +327,7 @@ test("friends see the same starter, then keep the board order after a real roll 
     await guest.reload();
     await expect(guest.locator(".player-card")).toHaveCount(2);
     await expect(guest.locator(".start-order-dialog[open]")).toHaveCount(0);
+    await expect(guest.locator("html")).not.toHaveAttribute("data-wheel-named");
     expect(guestState.current()?.startingTurnOrder).toEqual(
       first.startingTurnOrder,
     );
@@ -296,4 +335,57 @@ test("friends see the same starter, then keep the board order after a real roll 
   } finally {
     await guestContext.close();
   }
+});
+
+test("a slow computer still shows who starts long enough to read it", async ({
+  page,
+  request,
+}) => {
+  const observed = observeState(page);
+  const response = await request.post("/api/rooms", {
+    data: { name: "Alice", bots: 1, config: { decisionSeconds: 60 } },
+  });
+  expect(response.status()).toBe(201);
+  const credentials: RoomCredentials = await response.json();
+  await page.addInitScript((session) => {
+    sessionStorage.setItem("polytour-room-v1", JSON.stringify(session));
+    localStorage.setItem("polytour.locale", "fr");
+    localStorage.setItem("polytour.lowGraphics", "true");
+    let held = false;
+    let openedAt = 0;
+    new MutationObserver(() => {
+      // Loading the match keeps this page busy for longer than the whole opening.
+      if (!held && document.querySelector(".board-stage")) {
+        held = true;
+        const until = performance.now() + 6_000;
+        while (performance.now() < until);
+      }
+      const wheel = document.querySelector(".start-order-dialog[open]");
+      const root = document.documentElement;
+      if (wheel && !openedAt) {
+        openedAt = performance.now();
+        root.dataset.wheelNamed = wheel.getAttribute("data-starter") ?? "";
+      } else if (!wheel && openedAt && !root.dataset.wheelShownMs)
+        root.dataset.wheelShownMs = String(performance.now() - openedAt);
+    }).observe(document, {
+      attributeFilter: ["open"],
+      childList: true,
+      subtree: true,
+    });
+  }, credentials);
+  await page.goto("/");
+  await expect(page.locator(".lobby-seat.filled")).toHaveCount(2);
+  await page
+    .getByRole("button", { name: "Démarrer la partie", exact: true })
+    .click();
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-wheel-shown-ms", /\d/, {
+    timeout: 25_000,
+  });
+  expect(await root.getAttribute("data-wheel-named")).toBe(
+    String(observed.created()?.activeSeat),
+  );
+  expect(
+    Number(await root.getAttribute("data-wheel-shown-ms")),
+  ).toBeGreaterThan(1_500);
 });

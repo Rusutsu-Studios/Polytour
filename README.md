@@ -16,19 +16,22 @@
   <sub><i>Screenshot might not be up to date.</i></sub>
 </p>
 
-A multiplayer property-strategy board game for PC browsers. Two to four players travel from
-French cities to Tokyo, buy land, build, pay rent and compete for collections on an
+A multiplayer property-strategy board game for PC browsers. Two to eight players travel from
+French cities to Tokyo, buy land, build, pay rent and compete for monopolies on an
 original Three.js toy board. Cloudflare Workers and one SQLite Durable Object per
 room own the rules, persistence and WebSockets.
 
-**Status:** first playable prototype. Play opens a private lobby with three server
-bots; friends who enter its code take the bots' places, and a player sitting next to
-you can join on the same PC. The room's creator leads it: they add or remove bots,
-start the match, can lock the room so newcomers wait for approval, hand a bot's place
-to someone who arrived mid-game, bring everyone back to the lobby for another game,
-and pass the leader role on. A match starts with two to four players. The default preset is
-2 M starting cash, 400 k per lap, three festivals, line/triple collection wins and
-a two-hour maximum. Room settings can be adjusted before starting.
+**Status:** first playable prototype. Play opens a private lobby of eight places with
+only you in it. Add server bots one by one, or a player sitting next to you on the same
+PC, in any open place; friends who enter the room code take an open place, or a bot's
+once the room is full. The room's creator leads it: they add or remove bots, start the
+match, can lock the room so newcomers wait for approval, bring everyone back to the
+lobby for another game, and pass the leader role on. A friend who arrives during a match
+picks the bot, or the player who is gone, they want to replace; the leader accepts, or
+seats someone beside them on the same PC. Everyone chooses a pawn in the lobby. A match starts with two to eight
+players. The default preset is 2 M starting cash, 400 k per lap, three festivals,
+line/triple monopoly wins and a two-hour maximum. Room settings can be adjusted before
+starting.
 
 French and English are available from the welcome header and the in-game view
 settings. Language changes update cards, decisions, board labels and tools while
@@ -37,11 +40,12 @@ the lobby's full settings dialog covers every rule and supports precise values. 
 
 In newly created rooms, the first purchase is limited to land and three houses.
 Return to your own three-house city after a completed lap to build its hotel.
-The direct-hotel custom option is an explicit exception. Existing rooms preserve
+The direct-hotel custom option is an explicit exception, and another option plays
+without Hotels at all. Existing rooms preserve
 their earlier construction rule; create a fresh room to try the new progression.
 
-The current visual target is a viewport-filling isometric board with four compact
-player HUDs at its corners, a contextual action area and discreet menus. Play with
+The current visual target is a viewport-filling isometric board with compact
+player HUDs at its corners (two per corner from five players on), a contextual action area and discreet menus. Play with
 a mouse and keyboard. The minimum desktop target is 1280×720; the main review
 sizes are 1440×900 and 1920×1080. Journal, dice information, instructions and tile details
 open on demand. Mobile is best effort and is not required for this checkpoint.
@@ -60,8 +64,8 @@ pnpm install
 pnpm dev
 ```
 
-Open the displayed local URL, choose a name, and select a game against bots or
-create a room for friends in a desktop browser. Friends must use the same reachable
+Open the displayed local URL in a desktop browser, choose a name and press Play, then
+add bots or send the room code to friends. Friends must use the same reachable
 server; separate browser tabs share saved credentials, so use separate browser profiles/private
 windows for different seats. Refreshing resumes your seat. A disconnected human
 is temporarily controlled by a bot after 60 seconds and regains control on return.
@@ -122,10 +126,10 @@ Feature branches have isolated Worker Preview storage. Production deploys from
 The application release version comes from `package.json`. It appears in the
 welcome footer and the uncached `GET /api/version` response. Every pull request,
 including documentation and maintenance, adds a small notes file in
-[changelog.d/](changelog.d/README.md) instead of editing the changelog or the
-version, so open pull requests never conflict on them. A release
-(`pnpm release:prepare`) folds the pending notes into [CHANGELOG.md](CHANGELOG.md)
-and bumps the version; see [docs/RELEASING.md](docs/RELEASING.md). Codex and
+[changelog.d/](changelog.d/README.md), in English and in French, instead of editing the
+changelogs or the version, so open pull requests never conflict on them. A release
+(`pnpm release:prepare`) folds the pending notes into [CHANGELOG.md](CHANGELOG.md) and
+[CHANGELOG.fr.md](CHANGELOG.fr.md) and bumps the version; see [docs/RELEASING.md](docs/RELEASING.md). Codex and
 Claude Code follow the same workflow in [AGENTS.md](AGENTS.md). CI blocks a pull
 request or merge-queue entry without a valid fragment.
 

@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { type BoardRule, getBoard } from "../../shared/board/index.js";
 import {
@@ -9,10 +9,18 @@ import {
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS, tileName } from "../ui/board-display.js";
+import { type AmbientLife, lifeTime } from "./ambient.js";
 import { bake, type Part } from "./bake.js";
-import { LOT_TOP, tileCenter, tilePoint, type Vec3 } from "./board-layout.js";
+import {
+  CORNER_NAME,
+  LOT_TOP,
+  tileCenter,
+  tilePoint,
+  type Vec3,
+} from "./board-layout.js";
 import { canvasTexture, labelTexture, mix } from "./board-textures.js";
 import { palmParts, parasolGeometry } from "./models.js";
+import { SHADES } from "./toon.js";
 import { useDisposable } from "./use-disposable.js";
 
 // Small original landmarks on the island, championship and world-tour corners;
@@ -48,16 +56,21 @@ function islandGeometry() {
   ]);
 }
 
+/** Its mesh is drawn in the board's own frame. */
+const ISLAND = { lot: 8 };
+
 function Island() {
   const geometry = useDisposable(islandGeometry);
   return (
-    <mesh geometry={geometry} castShadow receiveShadow>
-      <meshStandardMaterial
-        vertexColors
-        roughness={0.9}
-        side={THREE.DoubleSide}
-      />
-    </mesh>
+    <group name="island" userData={ISLAND}>
+      <mesh geometry={geometry} castShadow receiveShadow>
+        <meshToonMaterial
+          gradientMap={SHADES}
+          vertexColors
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+    </group>
   );
 }
 
@@ -131,7 +144,7 @@ function arcSlab(
  * A painted gold matcap for the trophy: shiny metal without an environment
  * map, so nothing is prefiltered on the GPU when the board appears.
  */
-function goldMatcap() {
+export function goldMatcap() {
   return canvasTexture(256, 256, (context) => {
     const body = context.createRadialGradient(128, 128, 0, 128, 128, 128);
     body.addColorStop(0, "#fff0b8");
@@ -323,7 +336,7 @@ function pitchTexture() {
 }
 
 /** A soft round glow for the lamps of a hosted championship. */
-function haloTexture() {
+export function haloTexture() {
   return canvasTexture(128, 128, (context) => {
     const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
     gradient.addColorStop(0, "rgba(255, 255, 255, 1)");
@@ -531,18 +544,19 @@ function stadiumLights() {
     {
       geometry: bake([
         {
+          // Right on the lip, so that it never hangs below the roof.
           geometry: new THREE.CylinderGeometry(
-            roof.inner + 0.002,
-            roof.inner + 0.002,
-            0.03,
+            roof.inner - 0.002,
+            roof.inner - 0.002,
+            roof.depth,
             32,
             1,
             true,
             Math.PI / 2 - to,
             to - from,
-          ),
+          ).translate(0, -roof.depth / 2, 0),
           color: "#ffffff",
-          position: [0, roof.y - 0.002, 0],
+          position: [0, roof.y + roof.depth, 0],
           rotation: [roof.tilt, 0, 0],
         },
       ]).scale(1, 1, STADIUM.squash),
@@ -581,7 +595,7 @@ function beamFade() {
 }
 
 /** The cup: a turned gold body with two handles. */
-function trophyGeometry() {
+export function trophyGeometry(scale: number = STADIUM.trophy.scale) {
   const profile = [
     [0, 0],
     [0.05, 0],
@@ -622,7 +636,7 @@ function trophyGeometry() {
         color: "#ffffff",
       }),
     ),
-  ]).scale(STADIUM.trophy.scale, STADIUM.trophy.scale, STADIUM.trophy.scale);
+  ]).scale(scale, scale, scale);
 }
 
 function flagGeometry() {
@@ -632,13 +646,13 @@ function flagGeometry() {
 function Stadium({
   hosted,
   hostSeat,
-  animated,
+  life,
   lowGraphics,
   glaze,
 }: {
   hosted: boolean;
   hostSeat: Seat | null;
-  animated: boolean;
+  life: AmbientLife;
   lowGraphics: boolean;
   glaze: THREE.Texture;
 }) {
@@ -648,7 +662,7 @@ function Stadium({
   const stands = useDisposable(standsGeometry);
   const lights = useDisposable(stadiumLights);
   const beams = useDisposable(stadiumBeams);
-  const cup = useDisposable(trophyGeometry);
+  const cup = useDisposable(() => trophyGeometry());
   const pennant = useDisposable(flagGeometry);
   const seats = useDisposable(standsTexture);
   const turf = useDisposable(pitchTexture);
@@ -664,7 +678,7 @@ function Stadium({
   const hostColor = hostSeat !== null ? PLAYER_COLORS[hostSeat] : null;
   const glow = hostColor ? mix(hostColor, "#ffffff", 0.35) : "#ffe7a8";
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mesh = flags.current;
     if (!mesh) return;
     const color = new THREE.Color();
@@ -681,17 +695,17 @@ function Stadium({
     invalidate();
   }, [tops, dummy, hostColor, invalidate]);
 
-  useFrame(({ clock }) => {
-    const time = animated ? clock.elapsedTime : 0;
+  useFrame(() => {
+    const time = lifeTime(life);
     if (trophy.current) {
       trophy.current.rotation.y = 0.55 + time * 0.7;
       trophy.current.position.y =
-        STADIUM.trophy.y + (animated ? Math.sin(time * 1.9) * 0.008 : 0);
+        STADIUM.trophy.y + (life.alive ? Math.sin(time * 1.9) * 0.008 : 0);
     }
     const mesh = flags.current;
     if (!mesh) return;
     tops.forEach((top, index) => {
-      const wave = animated ? Math.sin(time * 2.6 + index * 1.3) * 0.35 : 0;
+      const wave = life.alive ? Math.sin(time * 2.6 + index * 1.3) * 0.35 : 0;
       dummy.position.copy(top);
       dummy.rotation.set(0, wave, 0);
       dummy.updateMatrix();
@@ -701,20 +715,24 @@ function Stadium({
   });
 
   return (
-    <group position={STADIUM_ANCHOR} rotation={[0, SCREEN_YAW, 0]}>
+    <group
+      name="stadium"
+      position={STADIUM_ANCHOR}
+      rotation={[0, SCREEN_YAW, 0]}
+    >
       <mesh geometry={body} castShadow receiveShadow>
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           vertexColors
-          roughness={0.7}
           side={THREE.DoubleSide}
         />
       </mesh>
       <mesh geometry={accents}>
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           color={hostColor ?? CORAL}
           emissive={hostColor ?? "#000000"}
           emissiveIntensity={hostColor ? 0.55 : 0}
-          roughness={0.5}
           side={THREE.DoubleSide}
         />
       </mesh>
@@ -722,9 +740,9 @@ function Stadium({
         <meshMatcapMaterial vertexColors matcap={glaze} />
       </mesh>
       <mesh geometry={stands} receiveShadow>
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           map={seats}
-          roughness={0.85}
           side={THREE.DoubleSide}
         />
       </mesh>
@@ -734,10 +752,11 @@ function Stadium({
         receiveShadow
       >
         <planeGeometry args={[STADIUM.pitch.width, STADIUM.pitch.depth]} />
-        <meshStandardMaterial map={turf} roughness={0.9} />
+        <meshToonMaterial gradientMap={SHADES} map={turf} />
       </mesh>
       <mesh geometry={lights}>
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           side={THREE.DoubleSide}
           color="#fff8e8"
           emissive={glow}
@@ -776,7 +795,7 @@ function Stadium({
         </mesh>
       )}
       <instancedMesh ref={flags} args={[pennant, undefined, tops.length]}>
-        <meshStandardMaterial roughness={0.8} side={THREE.DoubleSide} />
+        <meshToonMaterial gradientMap={SHADES} side={THREE.DoubleSide} />
       </instancedMesh>
       <group ref={trophy} position={[0, STADIUM.trophy.y, 0]}>
         <mesh geometry={cup} castShadow>
@@ -1123,13 +1142,7 @@ function windsockGeometry() {
 /** Exhaust puffs trailing behind each engine. */
 const PUFFS_PER_ENGINE = 4;
 
-function Airport({
-  animated,
-  glaze,
-}: {
-  animated: boolean;
-  glaze: THREE.Texture;
-}) {
+function Airport({ life, glaze }: { life: AmbientLife; glaze: THREE.Texture }) {
   const body = useDisposable(airportBody);
   const glass = useDisposable(airportGlass);
   const jet = useDisposable(planeGeometry);
@@ -1137,20 +1150,20 @@ function Airport({
   const plane = useRef<THREE.Group>(null);
   const radar = useRef<THREE.Group>(null);
   const sock = useRef<THREE.Group>(null);
-  const beacon = useRef<THREE.MeshStandardMaterial>(null);
+  const beacon = useRef<THREE.MeshToonMaterial>(null);
   const puffs = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const { tower, plane: pose, windsock } = AIRPORT;
 
-  useFrame(({ clock }) => {
-    const time = animated ? clock.elapsedTime : 0;
+  useFrame(() => {
+    const time = lifeTime(life);
     if (plane.current) {
       plane.current.position.y =
-        pose.y + (animated ? (1 + Math.sin(time * 1.6)) * 0.006 : 0);
+        pose.y + (life.alive ? (1 + Math.sin(time * 1.6)) * 0.006 : 0);
       plane.current.rotation.set(
-        animated ? Math.sin(time * 1.1) * 0.03 : 0,
+        life.alive ? Math.sin(time * 1.1) * 0.03 : 0,
         0,
-        pose.pitch + (animated ? Math.sin(time * 1.6 + 0.6) * 0.015 : 0),
+        pose.pitch + (life.alive ? Math.sin(time * 1.6 + 0.6) * 0.015 : 0),
       );
     }
     if (radar.current) radar.current.rotation.y = 0.6 + time * 2.2;
@@ -1158,14 +1171,14 @@ function Airport({
       sock.current.rotation.set(0, -0.5 + Math.sin(time * 0.9) * 0.35, -0.12);
     if (beacon.current)
       beacon.current.emissiveIntensity =
-        animated && Math.sin(time * 4) < 0 ? 0.15 : 1.4;
+        life.alive && Math.sin(time * 4) < 0 ? 0.15 : 1.4;
     // Exhaust puffs swell as they roll back from the engines, then vanish.
     const mesh = puffs.current;
     if (!mesh) return;
     for (let puff = 0; puff < PUFFS_PER_ENGINE * 2; puff++) {
       const side = puff % 2 ? 1 : -1;
       const step = Math.floor(puff / 2) / PUFFS_PER_ENGINE;
-      const phase = ((animated ? time * 0.7 : 0) + step + 0.12) % 1;
+      const phase = ((life.alive ? time * 0.7 : 0) + step + 0.12) % 1;
       const size = (0.016 + 0.038 * phase) * (1 - phase ** 3);
       dummy.position.set(
         -0.03 - phase * 0.3,
@@ -1180,9 +1193,13 @@ function Airport({
   });
 
   return (
-    <group position={AIRPORT_ANCHOR} rotation={[0, SCREEN_YAW, 0]}>
+    <group
+      name="airport"
+      position={AIRPORT_ANCHOR}
+      rotation={[0, SCREEN_YAW, 0]}
+    >
       <mesh geometry={body} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors roughness={0.7} />
+        <meshToonMaterial gradientMap={SHADES} vertexColors />
       </mesh>
       <mesh geometry={glass} castShadow>
         <meshMatcapMaterial vertexColors matcap={glaze} />
@@ -1190,12 +1207,13 @@ function Airport({
       <group ref={radar} position={[tower.x, 0.688, tower.z]}>
         <mesh position={[0.012, 0, 0]}>
           <boxGeometry args={[0.1, 0.026, 0.012]} />
-          <meshStandardMaterial color="#e8ecef" roughness={0.5} />
+          <meshToonMaterial gradientMap={SHADES} color="#e8ecef" />
         </mesh>
       </group>
       <mesh position={[tower.x, AIRPORT.tower.top, tower.z]}>
         <sphereGeometry args={[0.015, 10, 8]} />
-        <meshStandardMaterial
+        <meshToonMaterial
+          gradientMap={SHADES}
           ref={beacon}
           color="#ff6b5a"
           emissive="#ff3b2a"
@@ -1208,16 +1226,16 @@ function Airport({
         position={[windsock.x, windsock.height - 0.02, windsock.z]}
       >
         <mesh geometry={sockGeometry}>
-          <meshStandardMaterial
+          <meshToonMaterial
+            gradientMap={SHADES}
             vertexColors
-            roughness={0.85}
             side={THREE.DoubleSide}
           />
         </mesh>
       </group>
       <group ref={plane} position={[pose.x, pose.y, 0]}>
         <mesh geometry={jet} castShadow>
-          <meshStandardMaterial vertexColors roughness={0.35} />
+          <meshToonMaterial gradientMap={SHADES} vertexColors />
         </mesh>
         <instancedMesh
           ref={puffs}
@@ -1225,11 +1243,11 @@ function Airport({
           frustumCulled={false}
         >
           <icosahedronGeometry args={[1, 2]} />
-          <meshStandardMaterial
+          <meshToonMaterial
+            gradientMap={SHADES}
             color="#ffffff"
             emissive="#ffffff"
             emissiveIntensity={0.4}
-            roughness={1}
           />
         </instancedMesh>
       </group>
@@ -1268,9 +1286,6 @@ export const LANDMARK_PEAKS: readonly Vec3[] = [
   ),
 ];
 
-// Screen-down offset (toward the camera) of each corner's printed name.
-const LABEL_DROP: Record<number, number> = { 8: 0.42, 16: 0.28, 24: 0.42 };
-
 function CornerLabel({
   corner,
   boardRule,
@@ -1286,12 +1301,14 @@ function CornerLabel({
   );
   useEffect(() => () => texture.dispose(), [texture]);
   const [x, z] = tileCenter(corner);
-  const drop = LABEL_DROP[corner] ?? 0;
+  const { size, lift, drop } = CORNER_NAME;
   return (
     <sprite
-      position={[x + drop, LOT_TOP + 0.12, z + drop]}
-      scale={[1.55, 0.36, 1]}
-      renderOrder={4}
+      position={[x, LOT_TOP + lift, z]}
+      scale={[...size, 1]}
+      center={[0.5, 0.5 + (drop[corner] ?? 0) / size[1]]}
+      // Over the board and under the pawns: a name never crosses a face.
+      renderOrder={2.2}
     >
       <spriteMaterial
         map={texture}
@@ -1306,14 +1323,13 @@ function CornerLabel({
 export function Landmarks({
   boardRule = "country",
   state = null,
-  animated = false,
+  life,
   lowGraphics = false,
   potato = false,
 }: {
   boardRule?: BoardRule;
   state?: PublicState | null;
-  /** Ambient life plays; see `useAmbientMotion`, which keeps frames coming. */
-  animated?: boolean;
+  life: AmbientLife;
   lowGraphics?: boolean;
   potato?: boolean;
 }) {
@@ -1329,11 +1345,11 @@ export function Landmarks({
           <Stadium
             hosted={host !== null}
             hostSeat={hostSeat}
-            animated={animated}
+            life={life}
             lowGraphics={lowGraphics}
             glaze={glaze}
           />
-          <Airport animated={animated} glaze={glaze} />
+          <Airport life={life} glaze={glaze} />
         </>
       )}
       {getBoard(boardRule)

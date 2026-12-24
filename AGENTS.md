@@ -6,18 +6,18 @@ reads it directly, and Claude Code reads it through the `@AGENTS.md` import in
 CI fails if the import is missing.
 
 Polytour is a web-first, real-time multiplayer property-trading board game in the
-spirit of Business Tour / Modoo Marble (2–4 player rooms, configurable 20/60/120-minute
+spirit of Business Tour / Modoo Marble (2–8 player rooms, configurable 20/60/120-minute
 limits or unlimited duration). The current target is desktop browsers with mouse and keyboard; mobile
 support is optional. It runs entirely on Cloudflare: a Worker serves the SPA and API, and
 one Durable Object per match runs the authoritative game. The visual bar is high:
 a stylized 3D board with juicy, choreographed animations.
 
-> **Status: first playable prototype.** Shared rules, 2–4 player private rooms
+> **Status: first playable prototype.** Shared rules, 2–8 player private rooms
 > with a transferable leader, a waiting room and players sharing one screen,
 > server bots, persistence/reconnection, a Three.js board, and immediate server
 > Web Crypto dice exist. Drand remains for saved-room compatibility only in the UI.
 > The default is 2 M cash, 400 k salary, 3 festivals, line/triple wins (four-beach win optional, off) and
-> 120 minutes. New rooms (rules version 14) use the reference economy: its rent
+> 120 minutes. New rooms (rules version 15) use the reference economy: its rent
 > grid laid side by side on the board, additive rent modifiers up to ×10, a paid
 > championship, a retained island Escape card, a reworked 36-card Chance deck (half bad
 > cards), Hotels that cannot be bought out and no Landmark. Festivals are
@@ -37,6 +37,15 @@ a stylized 3D board with juicy, choreographed animations.
 > From version 14 a forced sale stays open once the debt is settled, so the seller
 > may keep selling and ends the phase by declining; rooms through version 13
 > close it at zero.
+> From version 15 a pawn that stops on Start, by dice or by card, rolls once more,
+> and a Power Cut lasts one lap; rooms through version 14 give no roll there and
+> keep three laps. A room option turns Hotels off, so cities stop at three houses;
+> rooms saved without it keep Hotels.
+> From version 15 a room has eight places; rooms through version 14 keep the four
+> they were created with. Clockwise order follows `TABLE_ORDER` in
+> [src/shared/board/seats.ts](src/shared/board/seats.ts), and pawns are cosmetic.
+> A new lobby holds only its creator: bots are added one by one. During a match the
+> leader can give a bot's place, or the place of a player who is gone, to someone else.
 > Two houses
 > before a first completed lap, three after; the Hotel follows on a later
 > visit to a three-house city. Direct
@@ -62,7 +71,7 @@ changing `RULES_VERSION`, update the Status block and the saved-room notes in
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | Any client↔server message change |
 | [docs/ANIMATION.md](docs/ANIMATION.md) | Any rendering, VFX, sound, or UI motion work |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Picking the next task |
-| [docs/RELEASING.md](docs/RELEASING.md), [CHANGELOG.md](CHANGELOG.md) | Application version, release preparation or milestone planning |
+| [docs/RELEASING.md](docs/RELEASING.md), [CHANGELOG.md](CHANGELOG.md), [CHANGELOG.fr.md](CHANGELOG.fr.md) | Application version, release preparation or milestone planning |
 | [docs/RANDOMNESS.md](docs/RANDOMNESS.md) | Dice, entropy, commitments and proof verification |
 | [docs/REFERENCE_PARITY.md](docs/REFERENCE_PARITY.md) | Confirmed values versus provisional balance |
 
@@ -93,6 +102,7 @@ src/
 public/assets # Compressed glTF, KTX2 textures, audio, fonts
 tools/sim/    # Headless bot-vs-bot simulator for balancing
 tools/audio/  # Builds public/assets/audio: same loudness, Opus, credits
+tools/hotels/ # Draws city Hotels into a PNG in .local/hotels, with their figures
 tools/ci/     # CI checks: bundle budgets, wrangler.jsonc guard (run with Node, no build step)
 e2e/          # Playwright tests against the production build
 test/         # Worker/DO integration tests (workerd)
@@ -119,10 +129,11 @@ pnpm check:wrangler # DO migrations append-only vs origin/main, SQLite-only, Pre
 pnpm check:version # package version/changelog agreement; --tag vX.Y.Z; --base <git-ref>
 pnpm test:version  # focused changelog/release-tooling tests
 pnpm check:fragments # normal PRs: validate changelog.d/; --base <git-ref> checks committed PR notes
-pnpm release:prepare # release only: fold changelog.d/ fragments into CHANGELOG.md and bump the version
+pnpm release:prepare # release only: fold changelog.d/ fragments into CHANGELOG.md and CHANGELOG.fr.md, bump the version
 pnpm version:bump patch # release only: low-level manual bump; normally use release:prepare
-pnpm sim -- --games 1000 # deterministic bot simulations (--players 2|3|4, default 4;
-                    # --rules reference|prototype, default reference; --rounds N, default 20)
+pnpm sim -- --games 1000 # deterministic bot simulations (--players 2 to 8, default 4;
+                    # --rules reference|prototype, default reference; --rounds N, default 20;
+                    # --no-hotels plays rooms without Hotels)
 pnpm check:drand    # live future-round verification; local proof evidence
 pnpm verify:dice path/to/proof.json # independent beacon/dice verification
 ```
@@ -174,8 +185,10 @@ verification commands exist; local browser/proof evidence stays gitignored.
   Cloudflare location), then the existing Matchmaker named `room-admission`:
   burst 60, refill 1/second, at most 1,000 admissions per UTC day in one persisted
   record. Never derive allocation keys from IPs, cookies or request headers.
-  These gates cover creation attempts only; joins, reconnects and moves keep their
-  existing path. Rejections return 429 with `Retry-After` and `no-store`; gate
+  These gates cover creation attempts only. Joining and looking up a room use
+  `ROOM_ENTRY_RATE_LIMIT` (per valid room code) and `ROOM_SEARCH_RATE_LIMIT` (one
+  fixed key per location); reconnects, departures and moves have no edge limit.
+  Rejections return 429 with `Retry-After` and `no-store`; creation gate
   failures return 503. Health routes answer in the Worker without a DO lookup.
   Shared budgets constrain allocation but can be exhausted by abusive callers;
   they do not guarantee DDoS resistance or fair admission among players.
@@ -240,8 +253,8 @@ every branch, PR head, commit message, PR body, and review or issue comment.
 
 ## Client & animation rules
 
-- The board owns the desktop viewport. Four compact player HUDs frame it at the
-  corners; the current choice sits near the lower center. Keep history, fairness
+- The board owns the desktop viewport. Compact player HUDs frame it at the
+  corners, two per corner from five players on; the current choice sits near the lower center. Keep history, fairness
   proofs and help behind secondary controls, and show city details on inspection.
 - Validate 1280×720, 1440×900 and 1920×1080 desktop layouts. The e2e layout
   checks also cover 2560×1440 and 3840×2160 (`e2e/desktop-sizes.ts`). Mobile is
@@ -307,18 +320,24 @@ every branch, PR head, commit message, PR body, and review or issue comment.
 
 Codex and Claude Code follow the same changelog-fragment workflow. Every ordinary
 pull request, including documentation-only and maintenance changes, adds one
-unique `changelog.d/<short-name>.md` file and leaves `CHANGELOG.md` and the
-`package.json` version unchanged. CI enforces this on pull requests and the merge
-queue. Only release pull requests consume fragments and advance the version.
+unique `changelog.d/<short-name>.md` file and leaves `CHANGELOG.md`,
+`CHANGELOG.fr.md` and the `package.json` version unchanged. CI enforces this on pull
+requests and the merge queue. Only release pull requests consume fragments and
+advance the version. Players read the notes in French or in English, so a fragment
+holds both languages.
 
 For an ordinary pull request:
 
 1. Add concrete bullet notes under `### Added`, `### Changed` or `### Fixed` in
-   its fragment, describing what changes for players. The notes appear in game:
+   its fragment, describing what changes for players. Then add a `<!-- fr -->` line
+   and the same headings, in English, with one French note for each English note:
+   simple, natural French with "vous" and the words of the interface. The notes
+   appear in game:
    omit Git, CI, protocol/state/rules version numbers, code paths and test counts.
    Explain saved-match compatibility in ordinary language. Mark documentation,
    CI and other internal-only changes with `<!-- internal -->`; they still need
-   valid notes and count toward the version bump but are omitted from player notes.
+   valid notes and count toward the version bump but are omitted from player notes
+   and need no French.
    Keep issue/PR references in internal fragments or PR descriptions. Indent
    continuation lines for long notes. Patch is the default for fixes, maintenance
    and documentation. An optional first line `<!-- bump: minor -->` requests a
@@ -336,9 +355,9 @@ For an ordinary pull request:
    If targeting another branch, fetch it and use its remote ref instead.
 
 Iterations of the same open pull request update its fragment. Preserve dated
-changelog history; record corrections in the new fragment. Release preparation
-uses `pnpm release:prepare` to fold pending fragments into a dated changelog
-section, bump the version and remove the consumed fragments. The rolling
+changelog history in both languages; record corrections in the new fragment. Release
+preparation uses `pnpm release:prepare` to fold pending fragments into a dated section
+of both changelogs, bump the version and remove the consumed fragments. The rolling
 `release/next` pull request is maintained by `.github/workflows/release-pr.yml`;
 manual preparation and publication are covered in
 [docs/RELEASING.md](docs/RELEASING.md). Preparation never commits, tags, publishes
@@ -355,7 +374,7 @@ queue. `verify` is the one check to require: it fails if any job fails.
 
 | Job | What fails it |
 | --- | --- |
-| `lint` | CLAUDE.md lost `@AGENTS.md`; a Unicode minus, en dash or em dash in `src/`, `e2e/`, `tools/`, `test/`, `public/` or `index.html`; invalid changelog fragments; a PR/merge-queue entry without a new fragment or editing the version/changelog outside a release; release version/changelog mismatch or altered dated base history; a tag that does not match the package version; `biome ci` format/lint errors, including the rules above encoded in `biome.json`: `shared/`↔`client/`↔`worker/` import boundaries, `Math.random` or `Date` in `shared/`, `setTimeout`/`setInterval`/`accept()`/`addEventListener` in `worker/` |
+| `lint` | CLAUDE.md lost `@AGENTS.md`; a Unicode minus, en dash or em dash in `src/`, `e2e/`, `tools/`, `test/`, `public/` or `index.html`; invalid changelog fragments or player notes without their French twin; a PR/merge-queue entry without a new fragment or editing the version/changelogs outside a release; release version/changelog mismatch, a French changelog that differs from the English one in versions, dates, headings or number of notes, or altered dated base history; a tag that does not match the package version; `biome ci` format/lint errors, including the rules above encoded in `biome.json`: `shared/`↔`client/`↔`worker/` import boundaries, `Math.random` or `Date` in `shared/`, `setTimeout`/`setInterval`/`accept()`/`addEventListener` in `worker/` |
 | `typecheck` | `pnpm typecheck`, covering `src/`, `test/`, `e2e/` and `tools/` |
 | `test` | `pnpm test:version`, `pnpm test` or the quick bot simulation |
 | `build` | `vite build`, `pnpm check:bundle` (job summary shows the sizes), `wrangler deploy --dry-run` |

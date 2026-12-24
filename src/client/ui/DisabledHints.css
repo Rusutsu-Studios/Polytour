@@ -1,39 +1,47 @@
+/* A paper-flat note with a coloured title strip. */
 .disabled-action-hint {
   position: fixed;
   inset: auto;
-  margin: 0;
+  z-index: 100;
   width: max-content;
-  max-width: min(300px, calc(100vw - 24px));
+  max-width: min(320px, calc(100vw - 24px));
   max-height: calc(100svh - 24px);
+  margin: 0;
+  padding: 0 18px 15px;
   overflow: auto;
   overflow-wrap: anywhere;
-  padding: 14px 18px;
-  border: 0;
-  border-radius: 12px;
-  background: #fffaf0;
-  color: #173b45;
-  box-shadow:
-    0 5px 0 #b8c5a5,
-    0 12px 28px rgb(18 48 64 / 25%);
+  border: var(--outline);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--nuit);
+  font-size: var(--text-m);
+  font-weight: 600;
+  line-height: 1.4;
   pointer-events: none;
-  font-size: 14px;
-  line-height: 1.45;
-  z-index: 100;
 }
 .disabled-action-hint[data-hint-kind="help"] {
   pointer-events: auto;
 }
 .disabled-action-hint strong {
   display: block;
-  margin: -14px -18px 10px;
-  padding: 9px 18px;
-  border-radius: 12px 12px 0 0;
-  background: #f8db9b;
-  font-size: 14px;
+  margin: 0 -18px 11px;
+  padding: 7px 18px 9px;
+  border-bottom: var(--outline);
+  background: var(--yellow);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 1.15;
 }
-.disabled-action-hint p {
-  margin: 0;
+.disabled-action-hint[data-hint-kind="help"] strong {
+  background: var(--sky);
 }
-button[aria-disabled="true"] {
-  cursor: not-allowed;
+.disabled-action-hint:popover-open {
+  animation: hint-in var(--fast) var(--ease-out);
+}
+/* Its box is measured as it opens: fade only, never move or scale it. */
+@keyframes hint-in {
+  from {
+    opacity: 0;
+  }
 }

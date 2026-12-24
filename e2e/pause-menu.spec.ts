@@ -3,14 +3,20 @@ import {
   type Locator,
   type Page,
   type Route,
-  test,
   type WebSocketRoute,
 } from "@playwright/test";
 import {
   BOARD_HALF,
+  facingPlayer,
+  LAWN_TOP,
   LOT_TOP,
   tilePoint,
 } from "../src/client/scene/board-layout.js";
+import {
+  DICE_REST,
+  DIE_WIDTH,
+  TOTAL_SIZE,
+} from "../src/client/scene/town-layout.js";
 import { DECISION_TIMING } from "../src/shared/board/index.js";
 import {
   createGame,
@@ -30,8 +36,15 @@ import {
   DEBUG_PING_RESPONSE,
   type RoomDiagnostics,
 } from "../src/shared/protocol/room-diagnostics.js";
-import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
+import {
+  boardScreenPoint,
+  clickBoardSpace,
+  expectQuarterTurn,
+  QUARTER_DRAG,
+} from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { chooseLanguage } from "./language.js";
+import { test } from "./test.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -85,6 +98,7 @@ type MatchFixtureOptions = {
   observePongs?: boolean;
   flatBoard?: boolean;
   realClock?: boolean;
+  lastRoll?: PublicState["lastRoll"];
 };
 
 const workerHealthRequests = new WeakMap<Page, string[]>();
@@ -151,6 +165,7 @@ async function enterMatch(page: Page, options: MatchFixtureOptions = {}) {
   const snapshot: PublicState = {
     ...initial,
     activeSeat: 0,
+    lastRoll: options.lastRoll ?? initial.lastRoll,
     pending: { kind: "roll", seat: 0, deadline: now + 60_000 },
   };
   let socket: WebSocketRoute | undefined;
@@ -220,6 +235,7 @@ async function enterMatch(page: Page, options: MatchFixtureOptions = {}) {
               control: player.control,
               online: player.seat === 0,
               controller: null,
+              pawn: null,
             })),
           },
         };
@@ -302,11 +318,16 @@ async function freezeClock(page: Page) {
     const now = await page.evaluate(() => Date.now());
     try {
       await page.clock.pauseAt(now + 1000);
-      return;
+      break;
     } catch (error) {
       if (attempt >= 4) throw error;
     }
   }
+  // The jump may have started a network check. Requests leave in order, so the
+  // test has counted it by the time this later one is answered.
+  await page.evaluate(async () => {
+    await (await fetch("/favicon.svg", { cache: "no-store" })).text();
+  });
 }
 
 async function completeProbe(page: Page, trigger: () => Promise<unknown>) {
@@ -364,7 +385,7 @@ for (const viewport of DESKTOP_SIZES.slice(0, 3)) {
     await expect(badge).toHaveAccessibleName("Débogage réseau");
     await expect(badge).toHaveText(/^FRA · \d+ ms$/);
     await expect(page.locator(".lobby-credit")).toContainText(
-      "Crée par Poli & GJJS",
+      "Créé par Poli & GJJS",
     );
     await freezeClock(page);
     const beforeOpening = probes;
@@ -437,12 +458,8 @@ test("the match network button opens Debug directly without requesting a multipl
   const previousTime = await page.locator(".match-clock").innerText();
   await page.clock.runFor(1000);
   await expect(page.locator(".match-clock")).not.toHaveText(previousTime);
-  await page.keyboard.press("Escape");
-  const gear = modal.getByRole("button", { name: "Réglages", exact: true });
-  await expect(gear).toBeFocused();
-  await expect(gear).toHaveText("Réglages");
-  await expect(gear.locator("svg + span")).toBeVisible();
-  await expect(gear.locator("svg")).toBeVisible();
+  // Opened from its badge, it never leads to a menu nobody asked for.
+  await expect(modal.locator(".pause-back")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(modal).toHaveCount(0);
   await expect(badge).toBeFocused();
@@ -1541,17 +1558,26 @@ test("the rules icon is read only, invitations stay separate, and leaving needs 
   for (const control of await controls.all())
     await expect(control).toBeDisabled();
   await expect(page.locator(".pause-dialog")).toHaveCount(1);
-  await page.keyboard.press("Escape");
-  await expect(
-    page
-      .locator(".pause-dialog")
-      .getByRole("button", { name: "Réglages", exact: true }),
-  ).toBeFocused();
+  // Opened from their own tool, they never lead to a menu nobody asked for.
+  await expect(page.locator(".pause-back")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.locator(".pause-dialog")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Règles de la partie", exact: true }),
   ).toBeFocused();
+  // Opened from the pause menu, the settings go back to it first.
+  const pause = page.getByRole("button", { name: "Menu pause", exact: true });
+  const settings = page
+    .locator(".pause-dialog")
+    .getByRole("button", { name: "Réglages", exact: true });
+  await pause.click();
+  await settings.click();
+  await expect(page.locator(".pause-back")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".pause-dialog")).toHaveCount(0);
+  await expect(pause).toBeFocused();
   await page
     .getByRole("button", { name: "Inviter des joueurs", exact: true })
     .click();
@@ -1825,7 +1851,7 @@ test("board pinch and rotation preserve click inspection and Default view resets
     type: "touchStart",
     touchPoints: [{ x, y, id: 3 }],
   });
-  for (const dx of [15, 75]) {
+  for (const dx of [15, QUARTER_DRAG]) {
     await touch.send("Input.dispatchTouchEvent", {
       type: "touchMove",
       touchPoints: [{ x: x + dx, y: y + 10, id: 3 }],
@@ -1835,9 +1861,7 @@ test("board pinch and rotation preserve click inspection and Default view resets
     type: "touchEnd",
     touchPoints: [],
   });
-  await expect
-    .poll(async () => Number(await board.getAttribute("data-board-yaw")))
-    .toBeGreaterThan(0.12);
+  await expectQuarterTurn(page);
   await touch.send("Emulation.setTouchEmulationEnabled", { enabled: false });
   await touch.detach();
   await page.mouse.move(x, y);
@@ -1845,8 +1869,9 @@ test("board pinch and rotation preserve click inspection and Default view resets
   await page.mouse.move(x + 120, y + 60, { steps: 8 });
   await page.mouse.up();
   await expect
-    .poll(async () => Number(await board.getAttribute("data-board-yaw")))
-    .not.toBe(0);
+    .poll(async () => Number(await board.getAttribute("data-board-pitch")))
+    .toBeGreaterThan(0.05);
+  await expectQuarterTurn(page);
   await expect(page.locator(".city-card-dialog[open]")).toHaveCount(0);
   await openSettings(page);
   await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
@@ -1949,6 +1974,162 @@ for (const viewport of DESKTOP_SIZES) {
   });
 }
 
+test("the match timer stands in the top bar, clear of the rest of the screen", async ({
+  page,
+}) => {
+  await enterMatch(page, { realClock: true });
+  const timer = page
+    .locator(".match-topbar")
+    .getByRole("timer", { name: "Temps de partie restant", exact: true });
+  for (const viewport of DESKTOP_SIZES) {
+    await page.setViewportSize(viewport);
+    await expect(timer).toBeVisible();
+    await expect(page.locator(".match-clock")).toHaveCount(1);
+    const { time, fontSize, others } = await timer.evaluate((element) => {
+      const box = (target: Element) => {
+        const { left, right, top, bottom } = target.getBoundingClientRect();
+        return { left, right, top, bottom };
+      };
+      return {
+        time: box(element),
+        fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
+        others: [
+          ...document.querySelectorAll(".game-tool-button, .player-card"),
+        ].map(box),
+      };
+    });
+    expect(fontSize).toBeGreaterThanOrEqual(18);
+    expect(others.length).toBeGreaterThanOrEqual(12);
+    for (const other of others)
+      expect(
+        time.right <= other.left ||
+          other.right <= time.left ||
+          time.bottom <= other.top ||
+          other.bottom <= time.top,
+      ).toBe(true);
+  }
+  await page.setViewportSize(DESKTOP_SIZES[0]);
+  await chooseLanguage(page, "en");
+  await expect(
+    page.getByRole("timer", { name: "Time remaining", exact: true }),
+  ).toBeVisible();
+});
+
+test("the dice total stays over the dice at every board angle", async ({
+  page,
+}) => {
+  await enterMatch(page, {
+    realClock: true,
+    lastRoll: { seat: 0, dice: [6, 4] },
+  });
+  const board = page.locator(".canvas-layer");
+  /** The scoreboard's size on the board and its lower half on the page. */
+  const totalOnPage = () =>
+    page.evaluate(async () => {
+      const modulePath = performance
+        .getEntriesByType("resource")
+        .find((entry) => entry.name.includes("/@react-three_fiber.js"))?.name;
+      if (!modulePath) throw new Error("Expected the loaded R3F module");
+      const { _roots } = (await import(
+        modulePath
+      )) as typeof import("@react-three/fiber");
+      const canvas = document.querySelector<HTMLCanvasElement>(
+        ".canvas-layer canvas",
+      );
+      const scene = canvas && _roots.get(canvas)?.store.getState();
+      const sprite = scene?.scene.getObjectByName("dice-total");
+      if (!canvas || !scene || !sprite?.visible)
+        throw new Error("Expected the dice total on the board");
+      const camera = scene.camera as import("three").OrthographicCamera;
+      sprite.updateWorldMatrix(true, false);
+      const spot = camera.position
+        .clone()
+        .setFromMatrixPosition(sprite.matrixWorld)
+        .project(camera);
+      const rect = canvas.getBoundingClientRect();
+      const scale = (rect.height * camera.zoom) / (camera.top - camera.bottom);
+      const middle = rect.y + ((1 - spot.y) * rect.height) / 2;
+      const half = (sprite.scale.y * scale) / 2;
+      const x = rect.x + ((spot.x + 1) * rect.width) / 2;
+      return {
+        size: sprite.scale.y,
+        left: x - half,
+        right: x + half,
+        bottom: middle + half,
+      };
+    });
+  const views = [
+    { name: "default", yaw: 0, pitch: 0, grabs: 0 },
+    { name: "tilted", yaw: 0, pitch: 180, grabs: 2 },
+    { name: "overhead", yaw: 0, pitch: 180, grabs: 4 },
+    { name: "low", yaw: 0, pitch: -180, grabs: 4 },
+    // Past half a quarter turn, the board settles on the next side.
+    { name: "overhead-turned", yaw: 400, pitch: 180, grabs: 4 },
+  ];
+  // The smallest screen is the tightest; dice-total.test.ts covers every angle.
+  await page.setViewportSize(DESKTOP_SIZES[0]);
+  for (const view of views) {
+    await page
+      .getByRole("button", { name: "Recentrer le plateau", exact: true })
+      .click();
+    await expect(board).toHaveAttribute("data-board-pitch", "0");
+    for (let grab = 0; grab < view.grabs; grab++)
+      await dragBoard(
+        page,
+        await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),
+        grab ? 0 : view.yaw,
+        view.pitch,
+      );
+    await expect
+      .poll(async () => Number(await board.getAttribute("data-board-yaw")))
+      .toBe(view.yaw ? Math.PI / 2 : 0);
+    // The dice face the player however far the board has turned.
+    const yaw = Number(await board.getAttribute("data-board-yaw"));
+    const faces: { x: number; y: number }[] = [];
+    for (const [x, z] of DICE_REST)
+      for (const [dx, dz] of [
+        [-1, -1],
+        [-1, 1],
+        [1, 1],
+        [1, -1],
+      ]) {
+        const corner = facingPlayer(
+          [
+            x + (dx * DIE_WIDTH) / 2,
+            LAWN_TOP + DIE_WIDTH,
+            z + (dz * DIE_WIDTH) / 2,
+          ],
+          yaw,
+        );
+        faces.push(
+          await boardScreenPoint(page, {
+            x: corner[0],
+            y: corner[1],
+            z: corner[2],
+          }),
+        );
+      }
+    const total = await totalOnPage();
+    expect(total.size).toBe(TOTAL_SIZE);
+    // No point on the edges of a die's top face lies behind the total.
+    for (let index = 0; index < faces.length; index++) {
+      const from = faces[index];
+      const to = faces[index - (index % 4) + ((index + 1) % 4)];
+      for (let step = 0; step <= 20; step++) {
+        const x = from.x + ((to.x - from.x) * step) / 20;
+        const y = from.y + ((to.y - from.y) * step) / 20;
+        if (x > total.left && x < total.right)
+          expect(y, `${view.name}: die under the total`).toBeGreaterThan(
+            total.bottom,
+          );
+      }
+    }
+    await page.screenshot({
+      path: `.local/verification/dice-total-${view.name}.png`,
+    });
+  }
+});
+
 test("the accessible flat board keeps camera controls inert", async ({
   page,
 }) => {
@@ -1967,6 +2148,14 @@ test("the accessible flat board keeps camera controls inert", async ({
     );
   });
   await enterMatch(page, { flatBoard: true });
+  // The timer is there without the 3D board too.
+  await expect(
+    page.locator(".match-topbar").getByRole("timer", {
+      name: "Temps de partie restant",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.locator(".match-clock")).toHaveCount(1);
   await openSettings(page);
   await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   for (const name of [
@@ -2113,11 +2302,19 @@ test("grabbing tiles, the center and edges rotates gently while clicks and float
     { x: 0, y: LOT_TOP, z: 0 },
     { x: BOARD_HALF - 0.08, y: LOT_TOP, z: 0 },
   ]) {
-    const before = Number(await board.getAttribute("data-board-yaw"));
-    await dragBoard(page, await boardScreenPoint(page, spot), 80, 20);
-    const after = Number(await board.getAttribute("data-board-yaw"));
-    expect(Math.abs(after - before)).toBeGreaterThan(0.05);
-    expect(Math.abs(after - before)).toBeLessThan(0.5);
+    const grab = await boardScreenPoint(page, spot);
+    await page.mouse.move(grab.x, grab.y);
+    await page.mouse.down();
+    await page.mouse.move(grab.x + 80, grab.y + 20, { steps: 8 });
+    // The board follows the hand, then returns to its diagonal on release.
+    await expect
+      .poll(async () => Number(await board.getAttribute("data-board-yaw")))
+      .toBeGreaterThan(0.05);
+    expect(Number(await board.getAttribute("data-board-yaw"))).toBeLessThan(
+      0.5,
+    );
+    await page.mouse.up();
+    await expect(board).toHaveAttribute("data-board-yaw", "0");
     await expect(page.locator(".city-card-dialog[open]")).toHaveCount(0);
   }
   const reset = page.getByRole("button", {
@@ -2143,6 +2340,12 @@ test("grabbing tiles, the center and edges rotates gently while clicks and float
   await page.mouse.move(center.x, center.y, { steps: 8 });
   await page.mouse.up();
   expect(await boardView(page)).toEqual(beforeEmpty);
+  await clickBoardSpace(page, 1);
+  await expect(page.locator(".city-card-dialog[open]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  // A tile stays under its printed face once the board shows its next side.
+  await dragBoard(page, center, QUARTER_DRAG, 0);
+  await expectQuarterTurn(page);
   await clickBoardSpace(page, 1);
   await expect(page.locator(".city-card-dialog[open]")).toBeVisible();
   expect(
@@ -2249,9 +2452,10 @@ test("locked board freezes every gesture and zoom preference but toolbar reset r
   await dragBoard(
     page,
     await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),
-    90,
+    QUARTER_DRAG,
     30,
   );
+  await expectQuarterTurn(page);
   await openSettings(page);
   await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   await page
@@ -2386,10 +2590,10 @@ test("the center map toolbar button explains itself without pinning help", async
   await dragBoard(
     page,
     await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),
-    80,
+    QUARTER_DRAG,
     20,
   );
-  expect(Number(await board.getAttribute("data-board-yaw"))).not.toBe(0);
+  await expectQuarterTurn(page);
   await reset.hover();
   await expect(hint).toBeVisible();
   await reset.click();
@@ -2413,6 +2617,16 @@ test("center map eases the whole view home", async ({ page }) => {
     "data-reduced-motion",
     "false",
   );
+  // The move must show its middle even when the renderer takes a third of a
+  // second per frame: each frame then advances it by one small step.
+  await page.evaluate(async () => {
+    const modulePath = performance
+      .getEntriesByType("resource")
+      .find((entry) => /\/gsap\.js/.test(entry.name))?.name;
+    if (!modulePath) throw new Error("Expected the loaded GSAP module");
+    const { gsap } = (await import(modulePath)) as typeof import("gsap");
+    gsap.ticker.lagSmoothing(40, 40);
+  });
   for (const viewport of DESKTOP_SIZES.slice(0, 3)) {
     await page.setViewportSize(viewport);
     await board.focus();
@@ -2421,9 +2635,10 @@ test("center map eases the whole view home", async ({ page }) => {
     await dragBoard(
       page,
       await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),
-      100,
+      QUARTER_DRAG,
       60,
     );
+    await expectQuarterTurn(page);
     await dragBoard(
       page,
       await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 }),
@@ -2441,8 +2656,8 @@ test("center map eases the whole view home", async ({ page }) => {
         new Promise<number[][]>((resolve) => {
           const frames: number[][] = [];
           const started = performance.now();
-          // GSAP advances 33 ms per frame once frames take over 500 ms, so a
-          // slow software renderer can need many seconds for this 0.55 s move.
+          // At 40 ms per frame, a slow software renderer can need many seconds
+          // for this 0.55 s move.
           const sample = () => {
             const data = (element as HTMLElement).dataset;
             frames.push(
@@ -2512,11 +2727,11 @@ test("new zoom input interrupts an active center map transition", async ({
   await dragBoard(
     page,
     { x: box.x + box.width / 2, y: box.y + box.height / 2 },
-    140,
+    QUARTER_DRAG,
     60,
   );
+  await expectQuarterTurn(page);
   const beforeReset = await boardView(page);
-  expect(Number(beforeReset[3])).toBeGreaterThan(0);
   // Control time only for interruption: runner latency can outlast the reset.
   await freezeClock(page);
   await reset.click();
@@ -2530,8 +2745,97 @@ test("new zoom input interrupts an active center map transition", async ({
   expect(Number(interrupted[0])).toBeGreaterThan(Number(duringReset[0]));
   expect(Number(interrupted[3])).toBeGreaterThan(0);
   // Wait beyond the old reset's duration and verify it cannot overwrite new input.
+  // Only the turn moves on: it finishes on the nearest diagonal.
   await page.clock.runFor(700);
-  expect(await boardView(page)).toEqual(interrupted);
+  await expectQuarterTurn(page);
+  const [zoom, panX, panY, , pitch] = interrupted;
+  expect(await boardView(page)).toEqual([
+    zoom,
+    panX,
+    panY,
+    String(Math.PI / 2),
+    pitch,
+  ]);
+  expect(
+    match.messages
+      .filter((raw) => raw.startsWith("{"))
+      .map((raw) => (JSON.parse(raw) as { type: string }).type),
+  ).toEqual(["sync"]);
+});
+
+test("a released board settles on its diagonal and a new grab takes over", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() =>
+    localStorage.setItem("polytour.lowGraphics", "true"),
+  );
+  const match = await enterMatch(page);
+  const board = page.locator(".canvas-layer");
+  const yaw = async () => Number(await board.getAttribute("data-board-yaw"));
+  const expectSettling = async (from: number) => {
+    await expect.poll(yaw).toBeGreaterThan(from + 0.001);
+    expect(await yaw()).toBeLessThan(Math.PI / 2);
+  };
+
+  // The controlled clock hides the module list that boardScreenPoint reads.
+  const box = await board.boundingBox();
+  if (!box) throw new Error("Expected the mounted board");
+  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down();
+  await page.mouse.move(center.x + QUARTER_DRAG, center.y, { steps: 8 });
+  await expect.poll(yaw).toBeCloseTo(1, 6);
+  await freezeClock(page);
+  // Holding the board still never settles it.
+  expect(await yaw()).toBeCloseTo(1, 6);
+  await page.mouse.up();
+  await page.clock.runFor(100);
+  await expectSettling(1);
+
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down();
+  const held = await yaw();
+  await page.clock.runFor(500);
+  expect(await yaw()).toBe(held);
+  await page.mouse.up();
+  await page.clock.runFor(500);
+  await expectQuarterTurn(page);
+
+  // Zooming leaves a running settle alone.
+  await dragBoard(page, center, -100, 0);
+  await expect.poll(yaw).toBeCloseTo(Math.PI / 2 - 0.25, 6);
+  await page.clock.runFor(100);
+  await expectSettling(Math.PI / 2 - 0.25);
+  await zoomBoard(page, -100, 1.1);
+  await page.clock.runFor(500);
+  await expectQuarterTurn(page);
+  await expect(board).toHaveAttribute("data-board-zoom", "1.1");
+
+  // Reduced motion needs no animation frame.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator("main")).toHaveAttribute(
+    "data-reduced-motion",
+    "true",
+  );
+  await dragBoard(page, center, -QUARTER_DRAG, 0);
+  await expect(board).toHaveAttribute("data-board-yaw", "0");
+
+  // A turn that springs back also returns to the same place on a close view.
+  for (let step = 12; step <= 20; step++)
+    await zoomBoard(page, -100, step / 10);
+  await dragBoard(page, center, 500, 0, true);
+  const pan = async () => Number(await board.getAttribute("data-board-pan-x"));
+  await expect.poll(pan).toBeGreaterThan(2);
+  const chosen = await pan();
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down();
+  await page.mouse.move(center.x + 300, center.y, { steps: 8 });
+  await expect.poll(pan).toBeLessThan(chosen - 0.5);
+  await page.mouse.up();
+  await expect(board).toHaveAttribute("data-board-yaw", "0");
+  await expect.poll(pan).toBeCloseTo(chosen, 6);
+
   expect(
     match.messages
       .filter((raw) => raw.startsWith("{"))

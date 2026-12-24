@@ -1,0 +1,60 @@
+/* Someone else is choosing: one quiet bar where their own cards would be. */
+.decision-watch {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 14px;
+  padding: 8px 18px 12px 10px;
+  border: var(--outline);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: inset 0 -5px 0 var(--surface-deep);
+}
+.decision-watch .player-avatar {
+  flex-shrink: 0;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+}
+.decision-watch-text {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.decision-watch-text strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 1.15;
+}
+.decision-watch-text span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+}
+.decision-watch-text b {
+  color: var(--mint-text);
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+.decision-watch-debt {
+  flex-shrink: 0;
+  display: grid;
+  justify-items: end;
+  padding-left: 16px;
+  border-left: 2px solid var(--line);
+}
+.decision-watch-debt small {
+  font-size: 15px;
+  font-weight: 700;
+}
+.decision-watch-debt strong {
+  color: var(--red-text);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1.1;
+}

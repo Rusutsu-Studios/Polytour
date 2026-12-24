@@ -1,0 +1,62 @@
+/* Pictures, not drawings: the board's own models and the painted subjects of
+   the cards. Both are cut out, so they stand on whatever holds them. */
+.space-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+/* The Surprise space is a deck: three cards fanned out. */
+.space-fan {
+  container-type: inline-size;
+  position: relative;
+  aspect-ratio: 6 / 5;
+}
+.space-fan .card-art {
+  position: absolute;
+  left: 23%;
+  top: 19%;
+  width: 54%;
+  border: var(--line-w) solid #ffffff;
+  border-radius: 14%;
+  box-shadow: 0 0 0 var(--line-w-s) var(--nuit);
+}
+.space-fan .card-art:nth-child(1) {
+  translate: -40% 8%;
+  rotate: -14deg;
+}
+.space-fan .card-art:nth-child(2) {
+  translate: 40% 8%;
+  rotate: 14deg;
+}
+/* The seal of the drawn card, in the same corner as on the board. */
+.space-fan i {
+  position: absolute;
+  right: 16%;
+  bottom: 9%;
+  display: grid;
+  place-items: center;
+  width: 22%;
+  aspect-ratio: 1;
+  border: var(--outline-s);
+  border-radius: 50%;
+  background: var(--yellow);
+  color: var(--nuit);
+  font: 400 14cqw / 1 var(--font-display);
+}
+/* No wider than a finger, a fan is a knot of lines: the top card stands alone. */
+@container (max-width: 64px) {
+  .space-fan :is(i, .card-art:nth-child(-n + 2)) {
+    display: none;
+  }
+  .space-fan .card-art {
+    inset: 0;
+    width: auto;
+    height: 100%;
+    aspect-ratio: 1;
+    margin-inline: auto;
+    border: var(--outline-s);
+    border-radius: 22%;
+    box-shadow: none;
+  }
+}

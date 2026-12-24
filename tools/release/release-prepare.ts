@@ -13,7 +13,7 @@ try {
   }
   const version = prepareRelease(process.cwd(), bump as Bump | undefined);
   console.log(
-    `Prepared release ${version} from changelog.d/. Review package.json and CHANGELOG.md, then commit, merge, and tag explicitly.`,
+    `Prepared release ${version} from changelog.d/. Review package.json, CHANGELOG.md and CHANGELOG.fr.md, then commit, merge, and tag explicitly.`,
   );
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));

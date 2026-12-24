@@ -1,0 +1,146 @@
+/* One picture card per middle of the board, like the graphics choices. */
+.center-tiles {
+  display: flex;
+  gap: 10px;
+}
+.center-tile {
+  position: relative;
+  display: grid;
+  width: var(--tile);
+  border: var(--outline);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 -4px 0 var(--surface-deep);
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--fast) var(--ease-out);
+}
+.center-tile img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-bottom: var(--outline);
+  border-radius: 11px 11px 0 0;
+}
+.center-tile span {
+  padding: 3px 2px 8px;
+}
+.center-tile:hover {
+  background: var(--surface-soft);
+}
+.center-tile:active {
+  transform: translateY(2px);
+}
+.center-tile:has(input:checked) {
+  background: var(--yellow);
+  box-shadow: inset 0 -4px 0 var(--yellow-lip);
+}
+.center-tile:has(input:focus-visible) {
+  outline: 4px solid var(--nuit);
+  outline-offset: 2px;
+}
+.center-tile input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+/* Under the board of the home page. The caption stands before the row, on the
+   sky: above it, it would take its height from the board. The row grows with the
+   window, as far as the sky beside the console holds it with air at both ends. */
+.board-center-picker {
+  --caption: 78px;
+  --gap: 10px;
+  --row: calc((100vw - var(--world-left)) / var(--ui-zoom) - 72px);
+  --tile: min(
+    clamp(84px, 13 * var(--uvh), 132px),
+    (var(--row) - var(--caption) - 14px - 5 * var(--gap)) /
+    6
+  );
+  position: relative;
+  align-self: center;
+  min-width: 0;
+  margin: 0 0 2px;
+  padding: 0 0 0 calc(var(--caption) + 14px);
+  border: 0;
+  zoom: var(--ui-zoom);
+}
+.board-center-picker legend {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: var(--caption);
+  padding: 0;
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.25;
+  text-align: right;
+  translate: 0 -50%;
+}
+.board-center-picker .center-tiles {
+  gap: var(--gap);
+}
+/* The chosen one is picked up from the row. */
+.board-center-picker .center-tile:has(input:checked) {
+  transform: translateY(-5px);
+}
+
+/* In the settings, the name stands on the left as on every row. */
+.center-setting {
+  --tile: 78px;
+}
+.center-setting .center-tiles {
+  gap: 7px;
+}
+.center-setting .center-tile {
+  border-width: var(--line-w-s);
+  border-radius: 11px;
+  font-size: 14px;
+}
+.center-setting .center-tile img {
+  border-width: var(--line-w-s);
+  border-radius: 9px 9px 0 0;
+}
+.center-setting .center-tile span {
+  padding: 1px 0 6px;
+}
+
+/* On a narrow window the tiles keep their picture, and the caption goes above. */
+@media (max-width: 1150px) {
+  .board-center-picker {
+    --gap: 5px;
+    --tile: min(74px, (var(--row) - 5 * var(--gap)) / 6);
+    padding: 0;
+  }
+  .board-center-picker legend {
+    position: static;
+    width: auto;
+    margin: 0 auto 6px;
+    translate: none;
+  }
+  .board-center-picker .center-tile {
+    font-size: 13px;
+  }
+}
+@media (max-width: 460px) {
+  .board-center-picker .center-tile span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 760px) {
+  .center-setting .center-tiles {
+    flex-wrap: wrap;
+  }
+}

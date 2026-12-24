@@ -1,0 +1,338 @@
+.lobby-shell:has(> .room-lobby) {
+  --main: clamp(690px, 48vw / var(--ui-zoom), 900px);
+  --rays-x: calc(
+    (100vw + var(--gutter) + (var(--main) + 18px) * var(--ui-zoom)) /
+    2
+  );
+  --rays-y: 50%;
+}
+.room-lobby {
+  position: relative;
+  flex: 1;
+  display: grid;
+  grid-template-columns: calc(var(--main) * var(--ui-zoom)) minmax(0, 1fr);
+  gap: calc(18px * var(--ui-zoom));
+  padding: 0 0 0 var(--gutter);
+}
+.room-lobby-main {
+  position: relative;
+  z-index: 1;
+  align-self: center;
+  width: var(--main);
+  display: grid;
+  /* Everything a leader needs fits a 1280 by 720 window without scrolling. */
+  gap: clamp(13px, 8 * var(--uvh) - 45px, 28px);
+}
+.lobby-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.lobby-head h1 {
+  font-size: clamp(38px, 5.6 * var(--uvh), 54px);
+  line-height: 1.05;
+}
+/* The door, right next to the code that opens it. */
+.lobby-head .room-lock {
+  margin-top: clamp(3px, 0.8 * var(--uvh), 9px);
+}
+
+/* The room code is a ticket: click anywhere to copy it. The notches are cut
+   out, and a ring drawn at the same place outlines each cut. */
+.room-code-block {
+  --stub: 142px;
+  --notch: 11px;
+  position: relative;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: minmax(216px, 1fr) var(--stub);
+  border: var(--outline);
+  border-radius: 20px;
+  /* Each half paints its own ground: a dark one here, so no pale hairline shows
+     between a half and the outline. */
+  background: var(--violet-deep);
+  transform: rotate(-1deg);
+  transition: transform var(--medium) var(--ease-spring);
+  mask:
+    radial-gradient(
+      circle at calc(100% - var(--stub) - 3px) 0,
+      transparent calc(var(--notch) - 0.5px),
+      #000 var(--notch)
+    )
+    top / 100% 51% no-repeat border-box,
+    radial-gradient(
+      circle at calc(100% - var(--stub) - 3px) 100%,
+      transparent calc(var(--notch) - 0.5px),
+      #000 var(--notch)
+    )
+    bottom / 100% 51% no-repeat border-box;
+}
+.room-code-block:hover {
+  transform: scale(1.02);
+}
+.room-code-block:active {
+  transform: scale(0.985);
+}
+.room-code-block::before,
+.room-code-block::after {
+  content: "";
+  position: absolute;
+  right: calc(var(--stub) - var(--notch) - 3px);
+  width: calc(var(--notch) * 2 + 6px);
+  height: calc(var(--notch) * 2 + 6px);
+  border-radius: 50%;
+  background: var(--nuit);
+  pointer-events: none;
+}
+.room-code-block::before {
+  top: calc(var(--notch) * -1 - 6px);
+}
+.room-code-block::after {
+  bottom: calc(var(--notch) * -1 - 6px);
+}
+.room-code-block > div {
+  padding: 9px 20px 14px;
+  border-radius: 17px 0 0 17px;
+  background: var(--surface);
+  box-shadow: inset 0 -7px 0 var(--surface-deep);
+}
+.room-code-block > div > span {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+}
+.room-code-block strong {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 44px;
+  line-height: 1;
+}
+.room-code-block strong[data-hidden] {
+  padding-block: 7px;
+  font-size: 30px;
+}
+.ticket-stub {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  padding: 8px 10px 14px;
+  border: 0;
+  border-left: 3px dashed var(--nuit);
+  border-radius: 0 17px 17px 0;
+  background: var(--violet);
+  box-shadow: inset 0 -7px 0 var(--violet-deep);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1.05;
+  --icon-tone: var(--yellow);
+}
+.ticket-stub::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.room-code-block:hover .ticket-stub {
+  background: var(--violet-high);
+}
+.room-code-block[data-copied] .ticket-stub {
+  background: var(--mint);
+  box-shadow: inset 0 -7px 0 var(--mint-lip);
+  color: var(--nuit);
+}
+.ticket-stub:focus-visible {
+  outline-color: #ffffff;
+  outline-offset: -9px;
+}
+
+/* The way in: the biggest piece on the page, always above the fold. */
+.lobby-launch {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 14px;
+  /* The tab on the rules stands clear of the cards above. */
+  margin-top: 10px;
+}
+.lobby-launch .welcome-play {
+  min-height: clamp(76px, 11.5 * var(--uvh) - 7px, 116px);
+  margin: 0;
+  font-size: clamp(28px, min(4.6 * var(--uvh), 2.15 * var(--uvw)), 42px);
+}
+.settings-trigger {
+  --depth: 6px;
+  justify-content: flex-start;
+  gap: 14px;
+  /* The words stand a little low: the tab hangs over them. */
+  padding: 13px 18px;
+  border-radius: 22px;
+  text-align: left;
+}
+.settings-trigger-title {
+  font-size: 22px;
+}
+.settings-trigger-title small {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.settings-trigger-hint {
+  position: absolute;
+  top: -20px;
+  right: 14px;
+  background: var(--yellow);
+  transform: rotate(2.5deg);
+}
+:is(.waiting-host, .lobby-launch .waiting-notice) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: clamp(76px, 11.5 * var(--uvh) - 7px, 116px);
+  padding: 10px 22px;
+  border: var(--outline);
+  border-style: dashed;
+  border-radius: 22px;
+  background: color-mix(in srgb, #ffffff 34%, transparent);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+/* Who can still come, and how many will play. */
+.lobby-notes {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 14px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+.lobby-count {
+  font-weight: 900;
+}
+/* People at the door wait over the sky, next to the cards they want to join. */
+.lobby-side {
+  position: absolute;
+  z-index: 2;
+  top: 6px;
+  right: var(--page-x);
+  width: min(430px, 100 * var(--uvw) - var(--main) - 2 * var(--page-x) - 24px);
+}
+.lobby-side .waiting-room {
+  max-height: calc(44 * var(--uvh));
+  padding: 14px 18px 18px;
+  border: var(--outline);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
+  overflow-y: auto;
+  animation: door-in var(--slow) var(--ease-spring) both;
+}
+@keyframes door-in {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.94);
+  }
+}
+.room-preview {
+  position: relative;
+  min-width: 0;
+  min-height: 510px;
+  margin: calc(-60px * var(--ui-zoom)) 0 calc(-40px * var(--ui-zoom));
+}
+/* Under the board, over the sky. */
+.lobby-connection {
+  position: absolute;
+  z-index: 2;
+  right: var(--page-x);
+  bottom: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-s);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* A small laptop's browser window: the lobby gives up its air, never a line. */
+@media (max-height: 719px) and (min-width: 1001px) {
+  .room-lobby-main {
+    margin-top: -11px;
+  }
+  .lobby-head h1 {
+    font-size: 30px;
+  }
+  .room-code-block > div {
+    padding-block: 6px 11px;
+  }
+  .room-code-block strong {
+    font-size: 34px;
+  }
+  .room-code-block strong[data-hidden] {
+    padding-block: 3px;
+  }
+  /* The icon stands beside its two lines of words. */
+  .ticket-stub {
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    text-align: left;
+  }
+  .lobby-launch .welcome-play,
+  :is(.waiting-host, .lobby-launch .waiting-notice) {
+    min-height: 68px;
+  }
+  .settings-trigger {
+    padding-bottom: 8px;
+  }
+  .settings-trigger-title small {
+    margin-top: 2px;
+  }
+  .lobby-notes {
+    margin-top: -6px;
+  }
+}
+
+@media (max-width: 1000px) {
+  .lobby-shell:has(> .room-lobby) {
+    --rays-x: 50%;
+  }
+  .room-lobby {
+    grid-template-columns: minmax(0, 1fr);
+    padding-right: var(--gutter);
+  }
+  .room-lobby-main {
+    width: auto;
+  }
+  .lobby-side {
+    position: static;
+    width: auto;
+  }
+  .room-preview {
+    margin: 0 calc(-1 * var(--gutter));
+  }
+}
+@media (max-width: 720px) {
+  .lobby-head {
+    display: grid;
+  }
+  .lobby-launch,
+  .lobby-notes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .room-code-block {
+    --stub: 116px;
+    grid-template-columns: minmax(0, 1fr) var(--stub);
+  }
+  .room-code-block strong {
+    font-size: 36px;
+  }
+}

@@ -1,15 +1,19 @@
 # Game design (new-room rules v0.4; v0.2–v0.3 saved rooms retained)
 
-Polytour is a fast, aggressive property game for two to four players. A room has
-four seats; its leader can seat server bots in empty places, and two people can
-share one screen. A player who takes over a bot mid-match inherits that seat's
-cash, cities, cards and turn (`PlayerControlChanged`); nothing else changes. Compared to classic
+Polytour is a fast, aggressive property game for two to eight players. A room has
+eight seats (four in rooms opened before rules version 15) and opens with its creator
+alone: its leader can seat server bots in empty places, and several people can share one
+screen. A friend takes an empty place, or a bot's once the room is full. A player who
+takes over a bot, or a player who is gone, mid-match inherits that seat's cash, cities,
+cards and turn (`PlayerControlChanged`); nothing else changes, except that a decision
+that seat was making starts its clock again. The board, the prices and the limits are the same at
+every table size. Compared to classic
 Monopoly: a smaller board (32 tiles), bigger rents, **buyouts** (you can take an
 opponent's city), several **instant-win monopolies**, and a round limit so a match
 has a configurable duration. The user's default is a two-hour maximum; instant
 wins and bankruptcies can end a match earlier.
 
-New rooms (rules version 14, `economyRule: "reference"`) follow the reference
+New rooms (rules version 15, `economyRule: "reference"`) follow the reference
 game's economy: its rent grid laid side by side on Polytour's board, its fees and
 its protections. Rooms saved under rules versions 2–3 keep the original
 **prototype** economy; the differences are noted where they apply. All numbers live
@@ -44,7 +48,8 @@ the tie.
 
 1. The server chooses a random occupied starting seat with the match PRNG, then
    keeps a fixed cycle around the board: bottom-right → bottom-left → top-left →
-   top-right (table seats 3 → 0 → 1 → 2), skipping empty and bankrupt places.
+   top-right (table seats 3 → 0 → 4 → 6 → 1 → 2 → 5 → 7), skipping empty and
+   bankrupt places. Up to four players sit in the corners and read 3 → 0 → 1 → 2.
    `turnOrder` rotates that cycle so the selected starter comes first. The opening
    wheel reveals the server's choice before the first decision clock and bot move.
    Every player starts on Start with configured cash (default 2,000,000), no property,
@@ -56,12 +61,13 @@ the tie.
    never twice. From rules version 13 that landing pays **150% of the salary**
    (600,000 by default) instead of the flat amount, rounded down as a payout; a move
    that crosses Start and stops anywhere else pays the flat salary, and saved rooms
-   through version 12 always pay it flat. Every clockwise move (dice, World Tour,
+   through version 12 always pay it flat. From rules version 15 the pawn that stops
+   on Start also earns one extra roll (see Corners and special tiles). Every clockwise move (dice, World Tour,
    forward movement cards) pays salary exactly when its path crosses Start.
    Backward movement and "go to Island" never pay salary or count a lap.
 3. A **round** ends when every non-bankrupt seat that was still in `turnOrder` at
-   the start of that round has completed one turn. Extra rolls from doubles remain
-   part of that same turn. Bankrupt seats are skipped thereafter.
+   the start of that round has completed one turn. Extra rolls (a double, a stop on
+   Start, Roll Again) remain part of that same turn. Bankrupt seats are skipped thereafter.
 4. The match's wall-clock deadline is `startedAt + timeLimitMinutes * 60,000`.
    A persistent server alarm ends it at the configured 20/60/120-minute limit.
    Pending landing effects and owed payments settle deterministically without a
@@ -124,8 +130,8 @@ stay unchanged. Saved legacy boards retain their original destination names.
 | Starting cash | 2,000,000 (configurable) |
 | Salary for crossing Start | 400,000 (configurable) |
 | Salary for landing exactly on Start | 150% of the salary; 600,000 by default |
-| Players | 2–4; empty seats stay empty or take a bot |
-| Time limit | Whole minutes, minimum 15, or ∞; exact entry also accepts durations above 120 (e.g. 200); shortcuts 20/60/120; default 120 (then highest net worth wins) |
+| Players | 2-8; empty seats stay empty or take a bot |
+| Time limit | Whole minutes, from 15 to 1,440 (one day), or ∞; exact entry also accepts durations above 120 (e.g. 200); shortcuts 20/60/120; default 120 (then highest net worth wins) |
 | Round limit | 10,000 safety cap for timed games; none for ∞; custom tests/simulations use shorter caps |
 | Initial festivals | 3 (configurable); cities only with ×2 rent (saved reference rooms: cities or resorts) |
 | Sell-back to bank | 100% of invested value (prototype: 50%) |
@@ -185,7 +191,11 @@ the player has completed a lap. An owned city
 with fewer than three houses also stops at House III for that landing. Hotel is
 available on a later landing when the city already has three houses and the player
 has completed at least one lap. The explicit `hotelsDirectly` custom setting bypasses
-these hotel prerequisites. In prototype rooms, the Landmark is only available when
+these hotel prerequisites. The `hotelsAllowed` room option (on by default; missing
+on older saves counts as on) removes Hotels altogether when it is off: every city
+stops at three houses for purchases, later visits, the build after a buyout,
+Contractor, Patron, bots and timeouts, and `hotelsDirectly` is ignored. Such a room
+has no city protected from buyouts and swaps. In prototype rooms, the Landmark is only available when
 that player lands on their own Hotel; reference rooms stop at the Hotel. An action
 is legal only when its full cost leaves the buyer with cash of at least zero.
 
@@ -197,7 +207,7 @@ pending choice cannot bypass the new cap. See
 [REFERENCE_PARITY.md](REFERENCE_PARITY.md#hotel-progression-and-source-checks--1-october-2026)
 for the historical reference evidence and the retained Polytour lap condition.
 
-Three modifiers raise rent: owning every city of a country (×2), a festival (×2)
+Three modifiers raise rent: a monopoly, every city of one country (×2), a festival (×2)
 and the Championship host (×2 and up, defined below). In reference rooms they
 **add up**: each adds its bonus to ×1, so a full country with a ×2 championship
 pays ×3, and a festival on top pays ×4. The total is capped at ×10. Prototype rooms
@@ -223,6 +233,14 @@ it to the bank.
 - **Start:** collect salary when passing or landing (once per crossing, see laps
   above). A clockwise landing exactly on Start pays 150% of the salary from rules
   version 13, so Grand Tour collects it too; saved rooms before that pay it flat.
+  From rules version 15 (`startExtraRoll: true`) the active player whose pawn
+  **stops** on Start also rolls again, whether dice or a card brought it there
+  (Grand Tour, Tailwind, or a Detour on the legacy board). Crossing Start gives no
+  roll. It is one extra roll at most: a double that lands on Start does not add a
+  second one. It does not depend on `extraRollOnDouble`, and like Roll Again it
+  leaves the count of consecutive doubles as it is, so a third double in the turn
+  still leads to the Island. The roll decision carries `again: "start"` so the
+  interface can say why. Rooms through version 14 end the turn there.
 - **Island:** landing here, a "go to Island" effect, or a third consecutive double
   sends the pawn to tile 8 with `islandTurns = 0` and **ends the turn immediately**,
   forfeiting any pending doubles roll; it does not pass Start or resolve Island
@@ -292,7 +310,11 @@ it to the bank.
    rules version 14 the phase does not close the moment the debt clears: a
    solvent seller may keep selling as many properties as they like and ends the
    phase themselves by declining, which resumes the interrupted resolution.
-   Rooms through version 13 close the phase as soon as cash reaches zero.
+   In those rooms they may also select several properties and sell them together
+   with one confirmation. All of them are sold, even if the first already covers
+   the debt, with the same result as selling them one by one in that order.
+   Rooms through version 13 close the phase as soon as cash reaches zero, so they
+   keep selling one property at a time.
 4. If selling every property they own could not bring cash back to zero, the engine
    skips the forced-sell decision and the player is bankrupt immediately; otherwise
    they are bankrupt if cash is still negative once no properties remain. A bankrupt
@@ -300,8 +322,9 @@ it to the bank.
    discarded, and they are removed from turn order. Their negative balance is set
    to zero: the bank absorbs that amount, and the bankruptcy event records it as
    `writtenOff` so that money conservation (player cash + bank ledger) still holds.
-   The creditor is recorded for presentation only; it receives no extra property or
-   payment. This is deliberately simple and prevents debt cascades from making
+   The creditor has already received the full amount, so the bank pays what the
+   bankrupt player could not. It is recorded for presentation only and receives no
+   extra property. This is deliberately simple and prevents debt cascades from making
    games unwinnable.
 
 ## Turn flow
@@ -332,7 +355,7 @@ flowchart TD
   D -- no --> W{Win condition?}
   SELL --> W
   W -- yes --> END[Game over]
-  W -- no --> DB{"Extra roll earned? (dice double, not escape roll, turn not ended)"}
+  W -- no --> DB{"Extra roll earned? (dice double but not escape roll, stop on Start, or Roll Again; turn not ended)"}
   DB -- yes --> R
   DB -- no --> E[End turn]
 ```
@@ -374,14 +397,14 @@ properties to *block* a monopoly, which is where the tension comes from.
 Rules version 10 holds 36 cards: the twenty-five below, with extra copies of bad
 cards (Parking Fine, Audit, Charity, Detour and Stranded ×3; Gift ×2), so bad
 cards make up 18 of 36 draws, exactly half. Fan Trip stays a rare single copy. Bad cards are those that cost the drawer
-(`BAD_CHANCE_CARDS`); the in-game card shows them in a wooden frame, good cards
-in a gold one. Version-9 rooms keep sixteen single cards plus Escape, a 3-tile
+(`BAD_CHANCE_CARDS`); the in-game card shows them on a red band, good cards
+on a pink one. Version-9 rooms keep sixteen single cards plus Escape, a 3-tile
 Detour and a 10% Audit, and never draw the cards marked v10; older rooms also
 lack Escape.
 
 | Card | Effect | Keep? |
 | --- | --- | --- |
-| Grand Tour | Advance to Start, collect the landing salary | |
+| Grand Tour | Advance to Start, collect the landing salary and roll again (before v15: no extra roll) | |
 | Stranded | Go to Island | |
 | Jet Set | Move to World Tour | |
 | Stadium Call | Move to Championship | |
@@ -399,7 +422,7 @@ lack Escape.
 | Charity | Give 100,000 to the poorest player | |
 | Escape | Leave the Island for free at the start of your trapped turn, then roll normally (v9) | ✅ |
 | Tailwind | Roll one die and move forward that many tiles (v10) | |
-| Power Cut | An opponent's city earns no rent until its owner has passed Start 3 more times; a new owner restores it (v10) | |
+| Power Cut | An opponent's city earns no rent until its owner next passes Start (before v15: 3 more times); a new owner restores it (v10) | |
 | Forced Sale | An opponent's property returns to the bank and its owner gets the sale refund; a Hotel only loses its top level, refunded the same way (v10) | |
 | Shield | One of your properties absorbs the next Earthquake, Power Cut, Forced Sale or Land Swap aimed at it; the shield then breaks. Buyouts are not blocked (v10) | |
 | Patron | One of your cities gains a level; the opponent with the most cash pays the bank for it (v10) | |
@@ -418,13 +441,14 @@ lack Escape.
   uses fresh cryptographic rejection sampling, including from previously saved
   seeded decks. Seeded simulations shuffle on refill and remain reproducible.
 - A movement card moves and resolves its destination as though the pawn landed there.
-  It cannot grant a doubles roll. Grand Tour, Jet Set, and Stadium Call move
+  It cannot grant a doubles roll, but a pawn it stops on Start rolls again from
+  rules version 15. Grand Tour, Jet Set, and Stadium Call move
   **clockwise** along the board, so the lap rule applies: Grand Tour always pays
   salary once and counts a lap, and Stadium Call drawn on tile 19 goes all the way
   round and does too. (The client walks the pawn along that clockwise path, faster
   on a long move.) Tailwind moves clockwise and pays Start when it passes it.
   Detour moves counter-clockwise and never pays Start, even when it lands on
-  Start. The die of Detour and Tailwind is rolled with the draw, from the same
+  Start (it cannot reach Start on the current board). The die of Detour and Tailwind is rolled with the draw, from the same
   live Chance entropy as the draw itself, and shown on the card. Jet Set ends the turn on World Tour, and Stranded sends the
   pawn to Island; both use those tiles' rules.
 - A card with no legal target (or no legal effect) does nothing and is discarded.
@@ -439,7 +463,8 @@ lack Escape.
   The drawer may decline the swap. This preserves a single-tile target decision.
   The championship stays on its tile (prototype: a swapped host is cleared).
 - Contractor targets one of the drawer's non-Landmark cities and raises it exactly
-  one legal level for free (Hotel still requires a completed lap); the free level
+  one legal level for free (Hotel still requires a completed lap, and a room that
+  allows Hotels); the free level
   counts toward invested value. It cannot create a Landmark, so a Hotel is not a
   legal target. Rescue Boat clears Island status without moving pawns.
 - Birthday payments resolve one payer at a time in `turnOrder`, and each payer may
@@ -492,6 +517,14 @@ act through `botAction` at their difficulty. A disconnected human seat becomes a
 bot seat at the match's frozen room default (Medium for unmarked saves) when its
 grace period ends, until the player reconnects.
 
+A player counts as absent once that grace has ended, or when they are connected but
+let two or more of their decisions in a row expire, over at least a minute, without a
+click or a key. Their own screen asks whether they are still there from the first one.
+An agreed pause starts this count over. The leader may
+then give the place to a friend. A present player never loses their place: any sign
+of life clears the mark, up to the moment of the change. When the leader is absent,
+the next person clockwise with their own device leads the room.
+
 Opening the pause menu in a match with one human immediately pauses play. In a
 match with multiple humans, any non-bankrupt human may request a pause; every
 non-bankrupt human must accept, including local players sharing one screen and
@@ -502,7 +535,9 @@ declined or expired. Bots and spectators never vote.
 
 A confirmed pause freezes decisions, bot moves and the match clock. Any eligible
 human can resume; the engine adds the paused duration to both deadlines so every
-remaining second is preserved. Closing the solo menu resumes; closing a multiplayer
+remaining second is preserved. A pause that cuts a roll, a walk or a card short
+also gives back what was already shown of it, 8 seconds at most, because the screen
+plays it again from its beginning. Bots wait for it too. Closing the solo menu resumes; closing a multiplayer
 menu merely returns to the paused board. If all humans exhaust their disconnect
 grace while paused, the room resumes its match clock so abandoned rooms can expire.
 
@@ -521,14 +556,14 @@ to the saved room default, or Medium when neither marker exists.
   and tile modulo four; it never reads private entropy or changes dice.
 - **Medium:** retains the existing development and buyout policy with a simple
   cash margin.
-- **Hard:** uses public-state heuristics for collections, instant wins, blocking,
+- **Hard:** uses public-state heuristics for monopolies, instant wins, blocking,
   probable next-roll rent exposure and the strategic loss of a forced sale.
 
 All levels use the same authoritative rules, legal actions and random sources.
 Hard neither knows future dice nor reads the private deck. It is a strategic
-heuristic, with no claim of human-level play or guaranteed victory. Disabling
-`botCanBuild` still restricts every level. The proposal and reproducible
-comparison live in [BOT_DIFFICULTY.md](BOT_DIFFICULTY.md).
+heuristic, with no claim of human-level play or guaranteed victory. Bots build like
+players at every level. The proposal and reproducible comparison live in
+[BOT_DIFFICULTY.md](BOT_DIFFICULTY.md).
 
 ## Engine contract
 
@@ -606,11 +641,11 @@ choice; neither the UI nor a bot may infer it from board state.
   block Resort Monopoly and its side's Line Monopoly for good; if either rate is
   near zero, revisit that rule.
 - Prototype rooms: Landmark build rate and rent earned per Landmark vs.
-  full-country or hosted Hotels (see the balance question under Economy).
+  monopoly or hosted Hotels (see the balance question under Economy).
 
 Change one parameter at a time and commit the sim output alongside the config change.
 `pnpm sim -- --rules prototype|reference --rounds N` selects the rule set and round
-cap. The reference rules were adopted together at the user's request; their
+cap; `--no-hotels` plays rooms whose leader turned Hotels off. The reference rules were adopted together at the user's request; their
 20-round and 60-round results are in `tools/sim/reference.json`.
 
 `--difficulty easy|medium|hard` selects one policy for all simulator seats.
@@ -619,6 +654,21 @@ seats for comparison; `--seed-start N` selects the first deterministic seed.
 Report interpretation must account for repeated levels, such as two Medium bots
 in a four-player run. See [BOT_DIFFICULTY.md](BOT_DIFFICULTY.md) and
 `tools/sim/bot-difficulty.json` for the current comparison and its limits.
+
+### Table size
+
+The 32-tile board stays the same for eight players: 28 cities and resorts still give
+everyone something to own, and a second board would split the prices, art and saved
+rooms. Simulated bot matches with the default two-hour limit (300 per size, version
+15) give this estimated length:
+
+| Players | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Median minutes | 37 | 48 | 62 | 74 | 86 | 103 | 115 |
+
+At eight players about 45% of matches reach the time limit and are decided on net
+worth, so a large table that wants a knock-out finish should pick a longer duration
+or ∞. These are bot matches; people take longer to decide.
 
 ## Modes (roadmap)
 

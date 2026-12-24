@@ -5,6 +5,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import type { PawnId } from "../../shared/board/index.js";
 import type { Action, BotDifficulty, Seat } from "../../shared/engine/index.js";
 import type {
   ClientMessage,
@@ -15,15 +16,24 @@ import type {
   RoomCredentials,
   ServerMessage,
 } from "../../shared/protocol/index.js";
-import { PROTOCOL_VERSION } from "../../shared/protocol/index.js";
+import {
+  NOT_ADMITTED_CODE,
+  OPENED_ELSEWHERE_CODE,
+  PROTOCOL_VERSION,
+  REMOVED_REASON,
+  SEAT_GIVEN_CODE,
+} from "../../shared/protocol/index.js";
 import { DEBUG_PING_RESPONSE } from "../../shared/protocol/room-diagnostics.js";
 import { director } from "../director/director.js";
 import { translate } from "../i18n.js";
+import { sellerKeepsLooking } from "./considering.js";
 import { RoomDebugController } from "./room-debug.js";
 import { parseRoomResponse, RoomCredentialsSchema } from "./room-response.js";
 import { parseServerMessage } from "./server-message.js";
 
 const STORAGE_KEY = "polytour-room-v1";
+/** How long controls stay still after the room asked to slow down. */
+const SLOW_DOWN_MS = 2_000;
 export type Connection = "connecting" | "online" | "reconnecting" | "offline";
 
 export function readCredentials(): RoomCredentials | null {
@@ -43,14 +53,13 @@ export async function enterRoom(
   name: string,
   config?: RoomConfig,
   code?: string,
-  bots = 0,
 ): Promise<RoomCredentials> {
   let response: Response;
   try {
     response = await fetch(code ? `/api/rooms/${code}/join` : "/api/rooms", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(code ? { name } : { name, config, bots }),
+      body: JSON.stringify(code ? { name } : { name, config }),
     });
   } catch {
     throw new Error(
@@ -74,6 +83,15 @@ export function useRoom(credentials: RoomCredentials | null) {
   const [connection, setConnection] = useState<Connection>("offline");
   const [error, setError] = useState<string | null>(null);
   const [randomness, setRandomness] = useState<RandomnessStatus | null>(null);
+  /** Who plays in this browser's place, given away while nobody was here. */
+  const [replacedBy, setReplacedBy] = useState<string | null>(null);
+  /** This browser is out of the room for good: only the home screen is left. */
+  const [dismissed, setDismissed] = useState(false);
+  /** What the deciding player looks at on another device, until they act. */
+  const [considering, setConsidering] = useState<{
+    seat: Seat;
+    tile: number | null;
+  } | null>(null);
   // What awaits the room's answer: a lobby operation's type, or "intent".
   // Screens show waiting only for their own command, not for every quick one.
   const [pendingOp, setPendingOp] = useState<string | null>(null);
@@ -126,6 +144,8 @@ export function useRoom(credentials: RoomCredentials | null) {
       setConnection(value);
       debugController.setConnection(value);
     }
+    setReplacedBy(null);
+    setDismissed(false);
     if (!credentials) {
       setLobby(null);
       setYou(null);
@@ -221,6 +241,7 @@ export function useRoom(credentials: RoomCredentials | null) {
             setError(null);
             sequence.current = message.seq;
             setLobby(message.lobby);
+            setConsidering(null);
             // A waiting member can be welcomed again into a seat, and the
             // leader's return to the lobby welcomes everyone without a game.
             setYou(message.you);
@@ -245,6 +266,14 @@ export function useRoom(credentials: RoomCredentials | null) {
               break;
             }
             sequence.current = message.toSeq;
+            // Something happened, so what they were looking at is settled.
+            if (
+              !sellerKeepsLooking(
+                message.events,
+                director.getSnapshot().serverState,
+              )
+            )
+              setConsidering(null);
             director.receive(message.events);
             if (message.proofs?.length)
               setRandomness({
@@ -263,9 +292,17 @@ export function useRoom(credentials: RoomCredentials | null) {
           case "ack":
           case "reject":
             if (message.id === pendingId.current) {
-              pendingId.current = null;
-              setPendingOp(null);
               if (requestTimer.current) clearTimeout(requestTimer.current);
+              const settle = () => {
+                pendingId.current = null;
+                setPendingOp(null);
+              };
+              if (
+                message.type === "reject" &&
+                message.reason === "rate-limited"
+              )
+                requestTimer.current = setTimeout(settle, SLOW_DOWN_MS);
+              else settle();
             }
             if (message.type === "reject") {
               const reasons: Record<string, readonly [string, string]> = {
@@ -293,6 +330,14 @@ export function useRoom(credentials: RoomCredentials | null) {
                   "Le lancer attend son signal aléatoire. Patientez un instant.",
                   "The roll is waiting for its random result. Wait a moment.",
                 ],
+                "rate-limited": [
+                  "Trop de changements à la suite. Patientez quelques secondes puis réessayez.",
+                  "Too many changes in a row. Wait a few seconds, then try again.",
+                ],
+                "not-removable": [
+                  "Cette personne n’a plus cette place.",
+                  "That person no longer has this seat.",
+                ],
                 "not-host": [
                   "Seul l’hôte peut démarrer ou régler la partie.",
                   "Only the host can start the game or change its settings.",
@@ -315,11 +360,23 @@ export function useRoom(credentials: RoomCredentials | null) {
                 ],
                 "not-transferable": [
                   "Le rôle de chef ne peut aller qu’à une autre personne connectée avec son propre appareil.",
-                  "The leader role can only go to another person on their own device.",
+                  "The leader role can only go to another connected person on their own device.",
                 ],
                 "member-not-found": [
                   "Cette personne n’attend plus dans la salle.",
                   "That person is no longer waiting in this room.",
+                ],
+                "already-seated": [
+                  "Vous avez déjà une place dans cette partie.",
+                  "You already have a seat in this game.",
+                ],
+                "not-admitted": [
+                  "Le chef de salle doit d’abord vous laisser entrer.",
+                  "The room leader has to let you in first.",
+                ],
+                "pause-in-progress": [
+                  "Une pause est en cours de vote. Réessayez après le vote.",
+                  "A pause vote is under way. Try again after the vote.",
                 ],
                 "game-not-started": [
                   "La partie n’a pas encore commencé. Attendez le départ.",
@@ -337,13 +394,21 @@ export function useRoom(credentials: RoomCredentials | null) {
                   "Cette place vient d’être prise. La salle est à jour.",
                   "That seat was just taken. The room is up to date.",
                 ],
-                "seat-order": [
-                  "Remplissez d’abord la première place libre.",
-                  "Fill the first open seat first.",
+                "pawn-taken": [
+                  "Ce pion est déjà pris. Choisissez-en un autre.",
+                  "That pawn is already taken. Choose another one.",
+                ],
+                "unknown-seat": [
+                  "Cette salle n’a pas autant de places.",
+                  "This room does not have that many seats.",
                 ],
                 "not-a-bot": [
                   "Cette place n’est plus occupée par un bot.",
                   "That seat is no longer held by a bot.",
+                ],
+                "player-present": [
+                  "Cette personne joue toujours : elle garde sa place.",
+                  "That person is still playing and keeps their seat.",
                 ],
                 "game-over": [
                   "La partie est terminée. Revenez à l’accueil pour en créer une autre.",
@@ -379,6 +444,10 @@ export function useRoom(credentials: RoomCredentials | null) {
             }
             break;
           case "presence":
+            // A screen that leaves or comes back has nothing chosen yet.
+            setConsidering((current) =>
+              current?.seat === message.seat ? null : current,
+            );
             setLobby((current) =>
               current
                 ? {
@@ -397,6 +466,9 @@ export function useRoom(credentials: RoomCredentials | null) {
                 : current,
             );
             break;
+          case "considering":
+            setConsidering({ seat: message.seat, tile: message.tile });
+            break;
           case "pong":
             break;
         }
@@ -413,14 +485,38 @@ export function useRoom(credentials: RoomCredentials | null) {
           updateConnection("offline");
           return;
         }
+        // This place is gone for good: trying again would change nothing.
+        if (event.code === SEAT_GIVEN_CODE) {
+          updateConnection("offline");
+          setError(null);
+          setReplacedBy(event.reason);
+          return;
+        }
+        // Trying again here would only close that other window in turn.
+        if (event.code === OPENED_ELSEWHERE_CODE) {
+          updateConnection("offline");
+          setError(
+            translate(
+              "La partie continue dans une autre fenêtre. Reconnectez-vous pour la reprendre ici.",
+              "The game goes on in another window. Reconnect to continue here.",
+            ),
+          );
+          return;
+        }
         if (
           event.code === 1008 ||
-          event.code === 4003 ||
+          event.code === NOT_ADMITTED_CODE ||
           event.reason === "Room expired"
         ) {
           updateConnection("offline");
           // The leave response may arrive after the server closes our socket.
           if (event.reason === "Left room" && leavingRequest.current) return;
+          // Other 1008 refusals are about one connection: the place is kept.
+          if (event.code !== 1008 || event.reason === "Left room") {
+            // A reload must not try this dead capability again.
+            forgetCredentials();
+            setDismissed(true);
+          }
           setError(
             event.reason === "Left room"
               ? translate(
@@ -432,15 +528,20 @@ export function useRoom(credentials: RoomCredentials | null) {
                     "Cette salle a expiré. Revenez à l’accueil pour créer une partie.",
                     "This room has expired. Return to the home screen to create a game.",
                   )
-                : event.code === 4003
+                : event.reason === REMOVED_REASON
                   ? translate(
-                      "Le chef de salle n’a pas accepté votre entrée. Revenez à l’accueil pour rejoindre une autre partie.",
-                      "The room leader did not let you in. Return to the home screen to join another game.",
+                      "Le chef de salle vous a retiré de la salle. Revenez à l’accueil pour créer ou rejoindre une autre partie.",
+                      "The room leader removed you from the room. Return to the home screen to create or join another game.",
                     )
-                  : translate(
-                      "La connexion à cette salle a été refusée. Actualisez la page ou revenez à l’accueil.",
-                      "The room refused the connection. Refresh the page or return to the home screen.",
-                    ),
+                  : event.code === NOT_ADMITTED_CODE
+                    ? translate(
+                        "Le chef de salle n’a pas accepté votre entrée. Revenez à l’accueil pour rejoindre une autre partie.",
+                        "The room leader did not let you in. Return to the home screen to join another game.",
+                      )
+                    : translate(
+                        "La connexion à cette salle a été refusée. Actualisez la page ou revenez à l’accueil.",
+                        "The room refused the connection. Refresh the page or return to the home screen.",
+                      ),
           );
           return;
         }
@@ -566,6 +667,16 @@ export function useRoom(credentials: RoomCredentials | null) {
     }
     socket.current.send(JSON.stringify(message));
   }
+  /** Hints never wait for an answer, and are worth nothing once late. */
+  function hint(
+    message: Extract<ClientMessage, { type: "consider" | "here" }>,
+  ) {
+    if (
+      connection === "online" &&
+      socket.current?.readyState === WebSocket.OPEN
+    )
+      socket.current.send(JSON.stringify(message));
+  }
   const lobbyOp = (op: LobbyOp) =>
     send({ type: "lobby", id: crypto.randomUUID(), op });
   return {
@@ -593,6 +704,14 @@ export function useRoom(credentials: RoomCredentials | null) {
         action,
         ...(seat === undefined ? {} : { seat }),
       }),
+    /** Lets the others see the space this player is looking at. */
+    consider: (tile: number | null, seat: Seat) =>
+      hint({ type: "consider", tile, seat }),
+    /** Somebody is behind this screen after all. */
+    here: () => hint({ type: "here" }),
+    replacedBy,
+    dismissed,
+    considering,
     start: (fillBots = true) => lobbyOp({ type: "start", fillBots }),
     settings: (config: RoomConfig) => lobbyOp({ type: "settings", config }),
     addBot: (seat: Seat) => lobbyOp({ type: "add-bot", seat }),
@@ -601,13 +720,23 @@ export function useRoom(credentials: RoomCredentials | null) {
       lobbyOp({ type: "bot-difficulty", seat, difficulty }),
     addLocal: (seat: Seat, name: string) =>
       lobbyOp({ type: "add-local", seat, name }),
+    choosePawn: (seat: Seat, pawn: PawnId) =>
+      lobbyOp({ type: "choose-pawn", seat, pawn }),
     removeLocal: (seat: Seat) => lobbyOp({ type: "remove-local", seat }),
+    /** Frees the place of someone with their own device and locks the room. */
+    removePlayer: (seat: Seat) => lobbyOp({ type: "remove-player", seat }),
     transferHost: (seat: Seat) => lobbyOp({ type: "transfer-host", seat }),
     lock: (locked: boolean) => lobbyOp({ type: "lock", locked }),
     admit: (member: string) => lobbyOp({ type: "admit", member }),
     deny: (member: string) => lobbyOp({ type: "deny", member }),
     replaceBot: (member: string, seat: Seat) =>
       lobbyOp({ type: "replace-bot", member, seat }),
+    replaceBotLocally: (seat: Seat, name: string) =>
+      lobbyOp({ type: "replace-bot-local", seat, name }),
+    /** Someone waiting asks for a place; null withdraws the request. */
+    claimSeat: (seat: Seat | null) => lobbyOp({ type: "claim-seat", seat }),
+    declineClaim: (member: string) =>
+      lobbyOp({ type: "decline-claim", member }),
     returnToLobby: () => lobbyOp({ type: "return-to-lobby" }),
   };
 }

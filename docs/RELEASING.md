@@ -10,7 +10,8 @@ and Worker import it through `src/shared/version.ts`; the welcome footer display
 The initial `0.1.0` entry records the playable prototype and workflow adoption on
 3 October 2026; it is a starting record, not a published release. Every ordinary
 pull request, including documentation-only and maintenance changes, adds a
-changelog fragment in `changelog.d/` and does not touch the version or `CHANGELOG.md`.
+changelog fragment in `changelog.d/` and does not touch the version, `CHANGELOG.md` or
+`CHANGELOG.fr.md`.
 The version advances only when a release is prepared (see below). Codex and
 Claude Code follow the same [shared workflow](../AGENTS.md#release-notes-required-for-every-pull-request).
 CI rejects a pull request or merge-queue entry without a valid fragment, or that
@@ -54,8 +55,13 @@ and [PROTOCOL.md](PROTOCOL.md).
 
 ## Release notes for every pull request
 
-An ordinary pull request never edits `CHANGELOG.md` or the `package.json` version.
-Those two spots are the same for every open pull request, so editing them made
+The release history exists twice: `CHANGELOG.md` in English and `CHANGELOG.fr.md` in
+French. The in-game "What's new" window loads the file of the player's language.
+Both have the same releases, dates and `### Added`, `### Changed`, `### Fixed`
+headings (the game translates these), with one French note for each English note.
+
+An ordinary pull request never edits the changelogs or the `package.json` version.
+Those spots are the same for every open pull request, so editing them made
 concurrent pull requests conflict whenever another one merged. Each pull request
 instead adds one fragment file, so nothing collides.
 
@@ -63,12 +69,14 @@ instead adds one fragment file, so nothing collides.
    `### Changed` or `### Fixed` headings with concrete player-facing bullet notes.
    The changelog is displayed in game: describe gameplay, visuals, controls and
    saved-match behavior without implementation details, issue numbers or CI logs.
+   After the English notes, add a `<!-- fr -->` line and the same headings with the
+   same notes in French.
    Use `<!-- internal -->` for internal-only documentation, tooling or CI changes;
    these still need valid notes and count toward the version bump, but their text
-   is omitted from the game's release history. Wrap a long note by indenting its
-   continuation lines. A first line `<!-- bump: minor -->` (or `major`) asks for
-   that bump at the next release; patch is the default. Choose the bump with the
-   table above. See [changelog.d/README.md](../changelog.d/README.md).
+   is omitted from the game's release history, so they need no French.
+   Wrap a long note by indenting its continuation lines. A first line
+   `<!-- bump: minor -->` (or `major`) asks for that bump at the next release;
+   patch is the default. Choose the bump with the table above. See [changelog.d/README.md](../changelog.d/README.md).
 2. Run:
 
    ```sh
@@ -78,7 +86,7 @@ instead adds one fragment file, so nothing collides.
 
    `pnpm check:fragments --base origin/main` runs the same check CI does: it adds
    the rule that the pull request contains a new fragment and does not edit
-   `CHANGELOG.md` or the version. It compares committed changes through `HEAD`,
+   the changelogs or the version. It compares committed changes through `HEAD`,
    so run it after committing the fragment and fetching the latest base with
    `git fetch origin main`.
 3. Complete [the checks required for the changes](../AGENTS.md#verification-before-calling-something-done),
@@ -86,10 +94,10 @@ instead adds one fragment file, so nothing collides.
    edit its fragment. Wait for the exact `main` commit's required CI checks and
    production deployment, and record the commit, deployment URL and results.
 
-CI checks fragment syntax everywhere, and on pull requests and the merge queue
-requires a new fragment, rejects edits to the version or changelog, and checks
-that dated base history is unchanged. Pushed `v*` tags must exactly match the
-package version. The existing test job also runs the focused tooling tests. Keep
+CI checks fragment syntax and French notes everywhere, and that both changelogs
+agree. On pull requests and the merge queue it also requires a new fragment, rejects
+edits to the version or changelogs, and checks that dated base history is unchanged
+in both languages. Pushed `v*` tags must exactly match the package version. The existing test job also runs the focused tooling tests. Keep
 `main` protected with required `verify` checks and an up-to-date base, including
 for administrators. Require pull requests with zero mandatory review approvals so
 agents can still complete the normal workflow themselves.
@@ -98,7 +106,7 @@ agents can still complete the normal workflow themselves.
 
 The `Release PR` workflow (`.github/workflows/release-pr.yml`) does this for you: on
 every push to `main` it rebuilds one rolling `release/next` pull request that folds
-the pending fragments into the changelog and version. Merge it to ship. If GitHub
+the pending fragments into both changelogs and the version. Merge it to ship. If GitHub
 policy blocks automatic PR creation, the job warns and leaves a link in its
 summary to open the prepared `release/next` PR manually. Other API and push errors
 still fail the job. An existing open release PR is updated normally.
@@ -119,22 +127,45 @@ pnpm test:version
 ```
 
 `release:prepare` groups every fragment's notes under `### Added`, `### Changed`
-and `### Fixed` in a new dated `CHANGELOG.md` section, excluding internal-only
-fragments. Internal-only releases get a short maintenance note stating that
-gameplay and room rules are unchanged. The command updates `package.json`,
-deletes the fragments it consumed and leaves `## [Unreleased]` empty. It refuses
-to run with no fragments or with notes left under `Unreleased`. It performs no Git
+and `### Fixed` in a new dated section of `CHANGELOG.md`, and their French twins in the
+same section of `CHANGELOG.fr.md`, excluding internal-only fragments. Internal-only
+releases get a short maintenance note stating that gameplay and room rules are
+unchanged. The command updates `package.json`, deletes the fragments it consumed and
+leaves `## [Unreleased]` empty. It refuses to run with no fragments, with a player
+fragment that has no French notes, or with notes left under `Unreleased`. It performs no Git
 commits, tags, publication or deployment; review the updated files and consumed
 fragment deletions, commit them together and merge the release pull request,
-which is the only kind allowed to change the version and changelog.
-The lower-level `pnpm version:bump patch` remains for manual use.
+which is the only kind allowed to change the version and changelogs.
+The lower-level `pnpm version:bump patch` remains for manual use; it dates the notes
+written under `## [Unreleased]` in both files.
+
+### A release inside a feature pull request
+
+A pull request may also carry features and the release that announces them.
+`pnpm check:fragments --base` recognises a release by its result, comparing the
+whole pull request with its base:
+
+- the version or a changelog changed;
+- at least one fragment of the base is gone;
+- no fragment is new, so the pull request's own fragments were folded in too.
+
+`pnpm check:version --base` then requires the package version to be the newest
+section of both changelogs, and every dated section of the base to be unchanged.
+Make the release the last commit. To replace many small notes with a shorter list,
+delete the pending fragments, write one fragment that covers them all and run
+`pnpm release:prepare` on it, in the same commit. If `main` receives another pull
+request meanwhile, its fragment simply waits for the next release. For 0.9.0 only, a
+fragment written before French notes were required first gets its French half in the
+release branch, or the `lint` job fails.
 
 The 0.8.0 release includes a one-time editorial rewrite of the full in-game history,
 based on merged commits and PRs. Historical versions and dates are unchanged.
 The base check accepts only the exact old and new historical texts pinned by
 SHA-256 digests in `tools/release/release.ts`; it continues to reject all other
 historical edits. The original text is retained solely as a regression fixture
-in `tools/release/fixtures/changelog-before-player-notes.md`.
+in `tools/release/fixtures/changelog-before-player-notes.md`. The French history was
+translated in one go for 0.9.0; once `main` has it, its dated sections are as
+immutable as the English ones.
 
 ## Tagging and publishing
 
@@ -174,10 +205,10 @@ have been verified.
 ## Browser checks
 
 GitHub CI keeps the complete Playwright suite, excluding the separate `@live`
-randomness check. It distributes individual scenarios across four isolated
-runners using `--fully-parallel --workers 1 --shard N/4`. Each runner has one
+randomness check. It distributes individual scenarios across six isolated
+runners using `--fully-parallel --workers 1 --shard N/6`. Each runner has one
 browser worker, so graphics-heavy scenarios do not compete on that machine.
-The required `verify` check waits for all four shards; failures retain separate
+The required `verify` check waits for all six shards; failures retain separate
 `playwright-report-N` artifacts. New feature-branch pushes cancel obsolete runs;
 main and release-tag runs always finish.
 

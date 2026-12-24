@@ -73,6 +73,58 @@ describe("local settings", () => {
     });
   });
 
+  it("remembers the chosen board center and falls back to the garden", async () => {
+    const store = await setup();
+    const changed = vi.fn();
+    store.subscribeSettings(changed);
+    store.updateSettings({ boardCenter: "map" });
+    expect(changed).toHaveBeenCalledOnce();
+    const saved = store.saved.get(KEY) ?? "";
+    const restored = await setup({ values: { [KEY]: saved } });
+    expect(restored.getSettings().boardCenter).toBe("map");
+    // Another preference leaves the choice alone.
+    restored.updateSettings({ muted: true });
+    expect(JSON.parse(restored.saved.get(KEY) ?? "null")).toMatchObject({
+      boardCenter: "map",
+      boardCenterChosen: true,
+    });
+    // A save from before this choice, or from a center that no longer exists.
+    for (const boardCenter of [undefined, "volcano"]) {
+      const value = JSON.stringify({ ...JSON.parse(saved), boardCenter });
+      const old = await setup({ values: { [KEY]: value } });
+      expect(old.getSettings().boardCenter).toBe("garden");
+    }
+  });
+
+  it("follows the default center until the player picks one", async () => {
+    const fresh = await setup();
+    fresh.updateSettings({ boardZoom: 1.2 });
+    expect(JSON.parse(fresh.saved.get(KEY) ?? "null")).toMatchObject({
+      boardCenter: "garden",
+      boardCenterChosen: false,
+    });
+    fresh.updateSettings({ boardCenter: "town" });
+    const chosen = JSON.parse(fresh.saved.get(KEY) ?? "null");
+    const load = async (saved: object) => {
+      const value = JSON.stringify({ version: 1, ...saved });
+      return (await setup({ values: { [KEY]: value } })).getSettings();
+    };
+    // An earlier default, written down along with another preference.
+    expect(await load({ boardCenter: "town" })).toMatchObject({
+      boardCenter: "garden",
+      boardCenterChosen: false,
+    });
+    expect(
+      await load({ boardCenter: "sky", boardCenterChosen: false }),
+    ).toMatchObject({ boardCenter: "garden" });
+    // Any other center can only have been picked.
+    expect(await load({ boardCenter: "sky" })).toMatchObject({
+      boardCenter: "sky",
+      boardCenterChosen: true,
+    });
+    expect((await load(chosen)).boardCenter).toBe("town");
+  });
+
   it("keeps the French fallback outside a browser even when navigator exists", async () => {
     vi.resetModules();
     vi.stubGlobal("window", undefined);
@@ -92,6 +144,8 @@ describe("local settings", () => {
     expect(store.getSettings()).toEqual({
       version: 1,
       graphics: "low",
+      boardCenter: "garden",
+      boardCenterChosen: false,
       boardZoom: 1,
       boardViewLocked: false,
       reducedMotion: "off",
@@ -134,6 +188,8 @@ describe("local settings", () => {
       expect(store.getSettings()).toEqual({
         version: 1,
         graphics: "high",
+        boardCenter: "garden",
+        boardCenterChosen: false,
         boardZoom: 1,
         boardViewLocked: false,
         reducedMotion: "system",
@@ -161,6 +217,7 @@ describe("local settings", () => {
     });
     expect(store.getSettings()).toMatchObject({
       graphics: "high",
+      boardCenter: "garden",
       boardZoom: 1,
       boardViewLocked: false,
       reducedMotion: "system",

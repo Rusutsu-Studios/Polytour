@@ -1,0 +1,251 @@
+/* The board stands in what the console leaves; the rays start behind it. */
+.lobby-shell:has(> .welcome-grid) {
+  --console: clamp(420px, 33vw / var(--ui-zoom), 540px);
+  --world-left: calc(var(--gutter) + var(--console) * var(--ui-zoom) - 14px);
+  --rays-x: calc((100vw + var(--world-left)) / 2);
+  --rays-y: 50%;
+}
+.welcome-grid {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--gutter);
+}
+/* The console: a white piece on the sky with a violet head, the four
+   figurines watching over its edge. */
+.welcome-copy {
+  --crew-height: clamp(56px, 10 * var(--uvh), 104px);
+  --pad: clamp(16px, 2.6 * var(--uvh), 28px);
+  position: relative;
+  z-index: 2;
+  width: var(--console);
+  margin-top: calc(var(--crew-height) - 10px);
+  border: var(--outline);
+  border-radius: 30px;
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
+}
+.welcome-head {
+  position: relative;
+  padding: clamp(10px, 1.8 * var(--uvh), 18px) var(--pad)
+    clamp(12px, 2 * var(--uvh), 20px);
+  border-bottom: var(--outline);
+  border-radius: 26px 26px 0 0;
+  background: var(--violet);
+  box-shadow: inset 0 -5px 0 var(--violet-deep);
+  color: #ffffff;
+}
+.welcome-head h1 {
+  font-size: clamp(32px, 5 * var(--uvh), 44px);
+}
+.welcome-intro {
+  margin-top: 3px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.welcome-seats {
+  position: absolute;
+  right: 18px;
+  bottom: -17px;
+  z-index: 1;
+  background: var(--yellow);
+  transform: rotate(-2.5deg);
+}
+.welcome-form {
+  position: relative;
+  display: grid;
+  padding: clamp(12px, 2.2 * var(--uvh), 24px) var(--pad) 0;
+}
+.welcome-form label,
+.join-form label {
+  font-weight: 800;
+  font-size: 16px;
+}
+.welcome-form input {
+  margin-top: 4px;
+  min-height: clamp(50px, 6.6 * var(--uvh), 60px);
+  font-size: 20px;
+}
+/* The one thing to press on this page. */
+.welcome-play {
+  --depth: var(--lip-l);
+  min-height: clamp(70px, 10 * var(--uvh), 96px);
+  margin-top: clamp(10px, 1.6 * var(--uvh), 18px);
+  gap: 14px;
+  border-radius: 22px;
+  font-size: clamp(32px, 5 * var(--uvh), 44px);
+}
+.welcome-play:active {
+  transform: translateY(5px);
+}
+.welcome-form .welcome-play[aria-disabled="true"]:where(:not([data-brief])) {
+  font-size: 24px;
+}
+.welcome-play:not([aria-disabled="true"]):hover .icon {
+  animation: die-wobble 420ms var(--ease-out);
+}
+@keyframes die-wobble {
+  30% {
+    transform: rotate(-18deg) translateY(-4px);
+  }
+  65% {
+    transform: rotate(12deg);
+  }
+}
+/* An answer from the page, spoken from beside the form that caused it. */
+.error-message {
+  padding: 11px 15px 13px;
+  border: var(--outline);
+  border-radius: 18px;
+  background: var(--red-text);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+:is(.welcome-form, .join-form) > .error-message {
+  position: absolute;
+  z-index: 3;
+  left: calc(100% + 20px);
+  bottom: 6px;
+  width: 280px;
+}
+:is(.welcome-form, .join-form) > .error-message::before {
+  content: "";
+  position: absolute;
+  left: -13px;
+  bottom: 24px;
+  width: 20px;
+  height: 20px;
+  border: var(--outline);
+  border-width: 0 0 var(--line-w) var(--line-w);
+  background: inherit;
+  transform: rotate(45deg);
+}
+.welcome-quick-settings {
+  padding: clamp(12px, 2.2 * var(--uvh), 24px) var(--pad);
+}
+/* Joining a friend: a separate drawer at the foot of the console. */
+.join-form {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px var(--pad) calc(12px + var(--lip-l));
+  border-top: 3px dashed var(--surface-deep);
+  border-radius: 0 0 26px 26px;
+  background: var(--surface-soft);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
+}
+.join-form label {
+  line-height: 1.2;
+}
+.join-form .button {
+  min-height: 52px;
+  padding-inline: 18px;
+}
+.code-input {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 20px;
+  text-transform: uppercase;
+}
+/* What the console leaves, from the header to the footer: the middles to choose
+   from take their room at the foot, and the board fills all the rest. */
+.welcome-world {
+  position: absolute;
+  z-index: 1;
+  /* The header ends with a little air, and the board brings its own. */
+  top: calc(-14px * var(--ui-zoom));
+  bottom: 0;
+  left: var(--world-left);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+}
+.welcome-board-preview {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Someone arriving by a link only has their name to give. */
+.invitation-entry .welcome-form {
+  padding-bottom: calc(var(--pad) + var(--lip-l));
+}
+.invitation-entry .welcome-copy > .error-message {
+  margin: var(--pad) var(--pad) calc(var(--pad) + var(--lip-l));
+}
+
+/* A small laptop's browser window: the console gives up its air, never a line,
+   so the page still does not scroll. */
+@media (max-height: 719px) and (min-width: 901px) {
+  .welcome-copy {
+    --crew-height: 50px;
+    --pad: 14px;
+  }
+  .welcome-head {
+    padding-block: 7px 10px;
+  }
+  .welcome-head h1 {
+    font-size: 30px;
+  }
+  .welcome-form {
+    padding-top: 9px;
+  }
+  .welcome-form input {
+    min-height: 46px;
+  }
+  .welcome-play {
+    min-height: 62px;
+    margin-top: 9px;
+  }
+  .welcome-quick-settings {
+    padding-block: 9px;
+  }
+  .join-form {
+    padding-block: 8px calc(8px + var(--lip-l));
+  }
+  .join-form .button {
+    min-height: 46px;
+  }
+}
+@media (max-width: 900px) {
+  .lobby-shell:has(> .welcome-grid) {
+    --world-left: 0px;
+  }
+  .welcome-grid {
+    flex-direction: column;
+    align-items: stretch;
+    padding-block: 8px 20px;
+  }
+  .welcome-copy {
+    width: min(100%, 540px);
+    margin-inline: auto;
+  }
+  :is(.welcome-form, .join-form) > .error-message {
+    position: static;
+    grid-column: 1 / -1;
+    width: auto;
+    margin-top: 14px;
+  }
+  :is(.welcome-form, .join-form) > .error-message::before {
+    display: none;
+  }
+  .welcome-world {
+    position: static;
+    height: 380px;
+    margin: 12px calc(-1 * var(--gutter)) 0;
+  }
+}
+@media (max-width: 460px) {
+  .join-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .join-form label {
+    grid-column: 1 / -1;
+  }
+}

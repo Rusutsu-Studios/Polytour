@@ -1,3 +1,4 @@
+import { ECONOMY } from "../../src/shared/board/index.js";
 import type {
   Action,
   GameConfig,
@@ -9,9 +10,12 @@ import type {
 import {
   applyAction,
   applyEvent,
+  applyTimeout,
   boardRule,
   botAction,
+  botDecisionAt,
   chanceDeck,
+  cityTopLevel,
   createGame,
   DEFAULT_GAME_CONFIG,
   economyRule,
@@ -23,9 +27,16 @@ import {
   toPublic,
 } from "../../src/shared/engine/index.js";
 
-export const SIM_SEATS: readonly SeatInfo[] = ["Ada", "Bea", "Cy", "Dan"].map(
-  (name, index) => ({ playerId: `sim-${index}`, name, control: "bot" }),
-);
+export const SIM_SEATS: readonly SeatInfo[] = [
+  "Ada",
+  "Bea",
+  "Cy",
+  "Dan",
+  "Eve",
+  "Flo",
+  "Gus",
+  "Hal",
+].map((name, index) => ({ playerId: `sim-${index}`, name, control: "bot" }));
 /** The first `players` simulator seats, at their own table seats. */
 export function simSeats(players: number): readonly SeatInfo[] {
   return SIM_SEATS.slice(0, players);
@@ -95,6 +106,8 @@ export function assertInvariants(state: GameState, expectedCash: number): void {
         throw new Error("Owner and property membership disagree");
   }
   for (const property of state.properties) {
+    if (property.level > cityTopLevel(state.config))
+      throw new Error("City built above the room's limit");
     if (!Number.isSafeInteger(propertyInvestedValue(state, property.tile)))
       throw new Error("Noninteger investment");
     if (
@@ -116,6 +129,12 @@ export type SimulationResult = {
   landmarkBuilds: number;
   landmarkRent: number;
   modifiedHotelRent: number;
+  /** Rounds in which each bankrupt player left, in order. */
+  bankruptcyRounds: readonly number[];
+  /** How long the match lasts at 1x speed, including `thinkingMs`. */
+  minutes: number;
+  /** Properties still unowned after the third round. */
+  freeAfterThreeRounds: number;
 };
 export function simulateGame(
   seed: number,
@@ -125,7 +144,9 @@ export function simulateGame(
     actions: readonly Action[],
     index: number,
   ) => Action,
-  seats: readonly SeatInfo[] = SIM_SEATS,
+  seats: readonly SeatInfo[] = simSeats(ECONOMY.standardPlayers),
+  /** Extra time each decision takes, for a table of people instead of bots. */
+  thinkingMs = 0,
 ): SimulationResult {
   let state = createGame(config, seats, seed, { now: 0 }).state;
   const expectedCash = cashTotal(state);
@@ -133,6 +154,9 @@ export function simulateGame(
   let landmarkBuilds = 0;
   let landmarkRent = 0;
   let modifiedHotelRent = 0;
+  let now = 0;
+  let freeAfterThreeRounds = state.properties.length;
+  const bankruptcyRounds: number[] = [];
   assertInvariants(state, expectedCash);
   while (state.status === "active") {
     if (++decisions > config.roundLimit * 400)
@@ -144,13 +168,22 @@ export function simulateGame(
     const action = choose
       ? choose(publicBefore, actions, decisions - 1)
       : botAction(publicBefore, pending.seat);
-    const result = applyAction(state, pending.seat, action, { now: decisions });
+    // Plays on the real clock: every animation at 1x, then a bot's short pause.
+    now = Math.max(now, botDecisionAt(state) ?? now) + thinkingMs;
+    if (state.matchDeadline !== null && now >= state.matchDeadline) {
+      state = applyTimeout(state, { now: state.matchDeadline }).state;
+      now = state.matchDeadline ?? now;
+      assertInvariants(state, expectedCash);
+      break;
+    }
+    const result = applyAction(state, pending.seat, action, { now });
     if (!result.ok)
       throw new Error(
         `Illegal bot decision in game ${seed}: ${result.error.message}`,
       );
     let replay = publicBefore;
     for (const event of result.events) {
+      if (event.type === "PlayerBankrupt") bankruptcyRounds.push(state.round);
       if (event.type === "PropertyUpgraded" && event.level === 5)
         landmarkBuilds++;
       if (event.type === "RentPaid") {
@@ -177,6 +210,10 @@ export function simulateGame(
     if (JSON.stringify(replay) !== JSON.stringify(toPublic(result.state)))
       throw new Error(`Replay diverged in game ${seed}`);
     state = result.state;
+    if (state.round <= 3)
+      freeAfterThreeRounds = state.properties.filter(
+        (property) => property.owner === null,
+      ).length;
     assertInvariants(state, expectedCash);
   }
   if (!state.result) throw new Error("Finished match lacks result");
@@ -190,5 +227,8 @@ export function simulateGame(
     landmarkBuilds,
     landmarkRent,
     modifiedHotelRent,
+    bankruptcyRounds,
+    freeAfterThreeRounds,
+    minutes: now / 60_000,
   };
 }

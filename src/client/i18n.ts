@@ -37,3 +37,7 @@ export function useLocale() {
   );
   return { locale: current, setLocale, t: translate };
 }
+
+/** "de" before a French name, shortened before a vowel: d’Atlas, de Milo. */
+export const ofName = (name: string) =>
+  /^[aeiouyàâéèêëîïôöùûü]/i.test(name) ? `d’${name}` : `de ${name}`;

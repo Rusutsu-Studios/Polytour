@@ -5,6 +5,7 @@ import type {
   ServerMessage,
 } from "../src/shared/protocol/index.js";
 import { chooseLanguage } from "./language.js";
+import { addBots } from "./lobby.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -104,8 +105,6 @@ for (const locale of ["fr", "en"] as const) {
             close: "Fermer les réglages",
             settings: "Règles de la partie",
             festivals: "Festivals initiaux",
-            building: "Les bots peuvent construire",
-            noBuilding: "Construction désactivée pour tous les niveaux.",
             easyDescription: "profite moins bien de certaines occasions",
             hardDescription: "garde une réserve pour les loyers",
           }
@@ -120,8 +119,6 @@ for (const locale of ["fr", "en"] as const) {
             close: "Close settings",
             settings: "Game rules",
             festivals: "Starting festivals",
-            building: "Bots can build",
-            noBuilding: "Building is disabled at every level.",
             easyDescription: "occasionally misses opportunities",
             hardDescription: "keeps cash for rent",
           };
@@ -166,6 +163,7 @@ for (const locale of ["fr", "en"] as const) {
     await page.getByLabel(words.name).fill(`Difficulty ${locale}`);
     await page.getByRole("button", { name: words.play, exact: true }).click();
     await expect.poll(() => room.lobby()?.config.botDifficulty).toBe("easy");
+    await addBots(page, 3);
     await expect(page.locator(".lobby-seat.bot .seat-status")).toHaveText([
       `Bot · ${words.easy}`,
       `Bot · ${words.easy}`,
@@ -235,19 +233,9 @@ for (const locale of ["fr", "en"] as const) {
     await expect(page.locator("#disabled-action-hint")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(sheet).toBeVisible();
-    // The custom building rule remains an independent restriction on every level.
-    await sheet.getByLabel(words.building, { exact: true }).uncheck();
-    await hardHelp.hover();
-    await expect(page.locator("#disabled-action-hint")).toContainText(
-      words.noBuilding,
-    );
-    await expect(page.locator("#disabled-action-hint")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(sheet).toBeVisible();
     await expect(
       settingsDifficulty.getByRole("radio", { name: words.hard }),
     ).toBeChecked();
-    await sheet.getByLabel(words.building, { exact: true }).check();
     for (const viewport of [
       { width: 1280, height: 720 },
       { width: 1440, height: 900 },
@@ -273,7 +261,9 @@ for (const locale of ["fr", "en"] as const) {
       page.getByRole("button", { name: words.start }).click(),
     );
     await expect.poll(() => room.state()?.config.botDifficulty).toBe("hard");
-    await expect(page.locator(".player-name-row > span")).toContainText([
+    await expect(
+      page.locator(".player-tags > :is([data-status], .bot-swap)"),
+    ).toContainText([
       locale === "fr" ? "Vous" : "You",
       `Bot · ${words.medium}`,
       `Bot · ${words.hard}`,
@@ -290,6 +280,11 @@ for (const locale of ["fr", "en"] as const) {
     await expect(
       page.locator(".player-roster .seat-bot-difficulty"),
     ).toHaveCount(0);
+    // The opening wheel waits for the board, then owns the keyboard until it
+    // closes by itself.
+    const wheel = page.locator(".start-order-dialog[open]");
+    await expect(wheel).toBeVisible();
+    await expect(wheel).toHaveCount(0);
     // Escape minimizes any purchase offered while the board catches up.
     await page.keyboard.press("Escape");
     const rulesTrigger = page.getByRole("button", {
@@ -311,14 +306,24 @@ for (const locale of ["fr", "en"] as const) {
     ]) {
       await page.setViewportSize(viewport);
       await frozen.scrollIntoViewIfNeeded();
-      for (const card of await page.locator(".player-card").all())
-        await expectContained(card, viewport.width, viewport.height);
+      // The property count and the turn label sit on the card's edge on purpose:
+      // the name row and cash must fit inside, those two only on the screen.
+      const bodies = page.locator(".player-card-body");
+      await expect(bodies).toHaveCount(4);
+      for (const body of await bodies.all())
+        await expectContained(body, viewport.width, viewport.height);
+      for (const edge of await page
+        .locator(".player-card, .player-lots, .player-turn")
+        .all())
+        await expect(edge).toBeInViewport({ ratio: 0.99 });
       await page.screenshot({
         path: `.local/verification/bot-difficulty-match-${locale}-${viewport.width}.png`,
       });
     }
     await page.reload();
-    await expect(page.locator(".player-name-row > span")).toContainText([
+    await expect(
+      page.locator(".player-tags > :is([data-status], .bot-swap)"),
+    ).toContainText([
       locale === "fr" ? "Vous" : "You",
       `Bot · ${words.medium}`,
       `Bot · ${words.hard}`,
@@ -337,7 +342,7 @@ test("a guest can read each bot level but cannot cycle it", async ({
   await chooseLanguage(page, "en");
   await page.getByLabel("Player name").fill("Difficulty leader");
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  await expect(page.locator(".seat-bot-difficulty")).toHaveCount(3);
+  await addBots(page, 2);
   const roomCode = hostRoom.lobby()?.roomCode;
   if (!roomCode) throw new Error("Expected the created room code");
   const context = await browser.newContext({
@@ -384,6 +389,9 @@ test("a guest can read each bot level but cannot cycle it", async ({
     const help = defaults
       .getByRole("radio", { name: "Hard", exact: true })
       .locator("..");
+    // The click that opened the settings left the pointer over this row, and a
+    // hovered level would explain itself instead of the focused one.
+    await guest.mouse.move(1, 1);
     await help.focus();
     await expect(guest.locator("#disabled-action-hint strong")).toHaveText(
       "Hard",

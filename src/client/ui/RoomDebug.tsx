@@ -146,7 +146,12 @@ export default function RoomDebug({
             </ul>
             {!diagnostics.peers.length && (
               <p className="room-debug-note">
-                {t("Aucun joueur connecté.", "No connected players.")}
+                {ownSeat === null
+                  ? t(
+                      "Les trajets s’affichent une fois que vous avez une place.",
+                      "Routes appear once you have a seat.",
+                    )
+                  : t("Aucun joueur connecté.", "No connected players.")}
               </p>
             )}
             <div className="room-debug-object">

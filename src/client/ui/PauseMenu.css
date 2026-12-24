@@ -1,241 +1,221 @@
 .pause-dialog {
   position: fixed;
   inset: 0;
-  width: min(480px, calc(100vw / var(--ui-zoom) - 48px));
+  width: min(480px, 100 * var(--uvw) - 48px);
   max-width: none;
-  max-height: calc(100svh / var(--ui-zoom) - 48px);
+  max-height: calc(100 * var(--uvh) - 48px);
   margin: auto;
   padding: 0;
-  border: 0;
-  border-radius: 16px;
   overflow: visible;
-  color: #173b45;
-  background: #fffaf0;
-  box-shadow:
-    0 5px 0 #8b9879,
-    0 20px 58px #173b454d;
+  border: var(--outline);
+  border-radius: var(--radius-panel);
+  background: var(--violet);
+  color: #ffffff;
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--violet-deep);
 }
-
-.pause-dialog::backdrop {
-  background: #173b456b;
+/* The crew needs its headroom above the plate, so the plate sits lower. */
+.pause-dialog:has(> .player-crew) {
+  --crew-height: 92px;
+  translate: 0 34px;
 }
-
-.pause-dialog-frame {
-  border-radius: inherit;
+.pause-dialog[data-page="confirm-leave"] {
+  background: var(--red-text);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--red-text-lip);
 }
-
+.pause-dialog[data-page="settings"] {
+  background: var(--surface);
+  color: var(--nuit);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
+}
 .pause-dialog-header {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 64px;
-  margin: -8px -8px 0;
-  padding: 12px 64px;
-  border-radius: 6px;
-  color: #fffaf0;
-  background: #236cce;
-  box-shadow: 0 4px 0 #e5b344;
+  padding: 20px 76px 8px;
 }
-
 .pause-dialog-header h2 {
-  margin: 0;
-  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
-  font-size: 25px;
-  line-height: 1.15;
-  font-weight: 900;
-  letter-spacing: -0.02em;
+  font-size: 40px;
+  line-height: 1.05;
   text-align: center;
   text-wrap: balance;
+  rotate: -2deg;
 }
-
+.pause-dialog[data-page="settings"] .pause-dialog-header {
+  min-height: 66px;
+  padding-block: 10px 15px;
+  border-bottom: var(--outline);
+  border-radius: 22px 22px 0 0;
+  background: var(--violet);
+  box-shadow: inset 0 -5px 0 var(--violet-deep);
+  color: #ffffff;
+}
+.pause-dialog[data-page="settings"] .pause-dialog-header h2 {
+  font-size: 32px;
+  rotate: none;
+}
 .pause-dialog-header h2:focus {
   outline: none;
 }
-
 .pause-close,
 .pause-back {
   position: absolute;
-  top: 10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  color: #fffaf0;
-  background: #1856a7;
+  top: 9px;
 }
-
 .pause-close {
-  right: 10px;
+  right: 11px;
 }
-
 .pause-back {
-  left: 10px;
+  left: 11px;
 }
-
 .pause-back svg {
   rotate: 180deg;
 }
-
-.pause-close:hover,
-.pause-back:hover {
-  background: #114886;
-}
-
 .pause-dialog-body {
-  max-height: calc(100svh / var(--ui-zoom) - 120px);
-  padding: 26px 28px 28px;
+  max-height: calc(100 * var(--uvh) - 210px);
+  padding: 10px 28px 34px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-
-.pause-note {
-  margin: 0 0 24px;
-  color: #47666c;
-  font-size: 14px;
-  line-height: 1.45;
+.pause-note,
+.pause-leave-confirmation > p {
+  margin-bottom: 18px;
+  font-weight: 700;
   text-align: center;
   text-wrap: balance;
 }
-
-.pause-menu-actions,
+.pause-error {
+  margin-bottom: 16px;
+  padding: 8px 14px 10px;
+  border: var(--outline-s);
+  border-radius: 14px;
+  background: var(--red-soft);
+  color: var(--red-text);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+/* Play on is the large piece; the other two share a row below it. */
+.pause-menu-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.pause-menu-actions > :first-child {
+  grid-column: 1 / -1;
+}
+.pause-action {
+  width: 100%;
+}
+.pause-menu-actions .pause-primary.primary,
+.pause-leave-confirmation .pause-primary {
+  --depth: 8px;
+  min-height: 74px;
+  font-size: 28px;
+}
 .pause-leave-confirmation {
   display: grid;
   gap: 14px;
 }
-
-.pause-vote,
-.pause-request {
-  margin-bottom: 24px;
-  font-size: 14px;
-  line-height: 1.45;
+.pause-leave {
+  --on: var(--red-text);
 }
 
-.pause-vote p,
+.pause-request {
+  margin-top: 14px;
+}
 .pause-request p {
-  margin: 8px 0 12px;
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 700;
   text-align: center;
+}
+
+.pause-vote {
+  margin-bottom: 20px;
+}
+.pause-vote > p {
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
-
+.pause-vote > p:last-child {
+  font-size: 15px;
+}
+/* Who has answered: one figurine each, on a ring that turns green. */
 .pause-vote ul {
-  display: grid;
+  display: flex;
+  justify-content: center;
   gap: 12px;
+  margin: 16px 0;
   padding: 0;
   list-style: none;
 }
-
 .pause-vote li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 12px;
-  align-items: center;
+  flex: 0 1 120px;
+  justify-items: center;
+  min-width: 0;
 }
-
-.pause-vote :where(li > span) {
-  overflow-wrap: anywhere;
+.pause-vote .player-avatar {
+  width: 76px;
+  height: 76px;
+  border: var(--outline);
+  border-radius: 50%;
 }
-
+.pause-vote li[data-accepted="false"] .player-avatar {
+  filter: saturate(0.25);
+}
+.pause-vote li > span:not(.player-avatar) {
+  max-width: 100%;
+  margin-top: 4px;
+  overflow: hidden;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pause-vote li > strong {
+  order: 1;
+  margin-top: 2px;
+  padding: 1px 10px 3px;
+  border: var(--outline-s);
+  border-radius: var(--radius-tag);
+  background: var(--surface);
+  color: var(--nuit);
+  font-size: 14px;
+}
+.pause-vote li[data-accepted="true"] > strong {
+  background: var(--mint-text);
+  color: #ffffff;
+}
 .pause-vote-actions {
   display: flex;
-  gap: 12px;
-  grid-column: 1 / -1;
-}
-
-.pause-vote-actions :where(.pause-action) {
-  flex: 1;
-  padding-inline: 12px;
-}
-
-.pause-action:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.pause-error {
-  color: #98291a;
-  font-size: 14px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
-.pause-action {
-  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 48px;
-  padding: 12px 20px;
-  border: 0;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: 750;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.pause-vote-actions b {
+  flex: 0 1 110px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pause-vote-actions .pause-action {
+  flex: 1;
+  min-width: 0;
 }
 
-.pause-primary {
-  color: #fffaf0;
-  background: #236cce;
-  box-shadow: 0 4px 0 #1856a7;
-}
-
-.pause-primary:hover {
-  background: #185dbb;
-}
-
-.pause-secondary {
-  color: #173b45;
-  background: #e4f2e8;
-  box-shadow: 0 3px 0 #a9cabc;
-}
-
-.pause-secondary:hover {
-  background: #d6eade;
-}
-
-.pause-leave {
-  color: #98291a;
-  background: transparent;
-}
-
-.pause-leave:hover {
-  background: #fae9e0;
-}
-
-.pause-action:active {
-  translate: 0 1px;
-}
-
-.pause-leave-confirmation > p {
-  margin: 0 0 8px;
-  font-size: 16px;
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-
-.pause-dialog :is(button, select, input, .pause-vote):focus-visible {
-  outline: 3px solid #173b45;
-  outline-offset: 3px;
-}
-
-.pause-dialog .pause-dialog-header button:focus-visible {
-  outline-color: #fffaf0;
+.pause-dialog .pause-dialog-header button:focus-visible,
+.pause-dialog:not([data-page="settings"]) button:focus-visible {
+  outline-color: #ffffff;
 }
 
 @media (max-width: 480px) {
   .pause-dialog {
-    width: calc(100vw - 32px);
+    width: calc(100 * var(--uvw) - 24px);
   }
-
   .pause-dialog-body {
-    padding-inline: 18px;
+    padding-inline: 16px;
   }
-
   .pause-dialog-header h2 {
-    font-size: 23px;
+    font-size: 30px;
   }
 }

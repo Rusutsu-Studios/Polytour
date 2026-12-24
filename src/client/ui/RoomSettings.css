@@ -1,148 +1,58 @@
-.room-settings {
-  --settings-blue: #236cce;
-  --settings-track: #cde1e4;
-  --settings-lime: #d5e698;
-  color: var(--ink);
-  font-size: 14px;
-  line-height: 1.45;
-}
-
 .room-settings-main {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 20px 24px;
+  gap: 20px 26px;
 }
-
 .room-setting {
   min-width: 0;
 }
-
-.room-setting--wide {
+:is(.room-setting--wide, .room-setting-bots) {
   grid-column: 1 / -1;
 }
-
 .room-setting-heading {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
 }
-
-.room-setting-heading label {
-  font-size: 14px;
-  font-weight: 650;
+.room-setting-label,
+.room-settings-rules legend {
+  font-weight: 800;
+  font-size: 16px;
 }
-
-.room-setting-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .room-setting-heading output {
-  color: var(--ink);
+  font-family: var(--font-display);
   font-size: 26px;
-  font-weight: 850;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
   white-space: nowrap;
 }
-
 .room-setting-range {
-  display: block;
-  width: 100%;
-  height: 32px;
-  padding: 0;
-  margin: 7px 0 0;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
+  margin-top: 4px;
 }
-
-.room-setting-range::-webkit-slider-runnable-track {
-  height: 9px;
-  border-radius: 99px;
-  background: linear-gradient(
-    to right,
-    var(--settings-blue) 0%,
-    var(--settings-blue) var(--setting-progress),
-    var(--settings-track) var(--setting-progress),
-    var(--settings-track) 100%
-  );
-}
-
-.room-setting-range::-moz-range-track {
-  height: 9px;
-  border-radius: 99px;
-  background: var(--settings-track);
-}
-
-.room-setting-range::-moz-range-progress {
-  height: 9px;
-  border-radius: 99px;
-  background: var(--settings-blue);
-}
-
-.room-setting-range::-webkit-slider-thumb {
-  width: 24px;
-  height: 24px;
-  margin-top: -7.5px;
-  border: 3px solid var(--settings-blue);
-  border-radius: 50%;
-  appearance: none;
-  background: var(--paper);
-  box-shadow: 0 2px 3px #173b4526;
-}
-
-.room-setting-range::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
-  border: 3px solid var(--settings-blue);
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow: 0 2px 3px #173b4526;
-}
-
-.room-setting-range:hover:not(:disabled)::-webkit-slider-thumb {
-  background: var(--settings-lime);
-}
-
-.room-setting-range:hover:not(:disabled)::-moz-range-thumb {
-  background: var(--settings-lime);
-}
-
 .room-setting-bounds {
   display: flex;
   justify-content: space-between;
-  color: var(--muted);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
+  color: var(--nuit-soft);
+  font-size: var(--text-s);
 }
-
 .room-setting-precise {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   margin-top: 8px;
-  color: var(--muted);
-  font-size: 14px;
+  font-size: var(--text-s);
 }
-
-.room-setting-precise input {
-  width: 116px;
-  max-width: 52%;
-  min-height: 32px;
-  padding: 4px 7px;
-  border: 1px solid #7999a2;
-  border-radius: 6px;
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
+.room-setting-precise input,
+.room-setting-time-value input {
+  width: 122px;
+  min-height: 40px;
+  padding: 6px 8px 3px;
+  border-width: var(--line-w-s);
+  border-radius: 12px;
+  font-size: 16px;
   text-align: right;
 }
-
 .room-setting-choice,
 .room-settings-rules {
   min-width: 0;
@@ -150,254 +60,148 @@
   padding: 0;
   border: 0;
 }
-
 .room-setting-choice legend,
 .room-settings-rules legend {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   padding: 0;
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 650;
 }
-
-.room-setting-pills {
-  display: flex;
-  gap: 6px;
+.room-setting-bot-option {
+  display: contents;
 }
-
 .room-setting-pill {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  cursor: pointer;
-}
-
-.room-setting-pill input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.room-setting-pill > span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-height: 42px;
-  padding: 8px 5px;
-  border: 1px solid #7999a2;
-  border-radius: 8px;
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-
+/* The label takes the pointer, so its help can come back after a click. */
+.room-setting-pill input {
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 1px;
+}
 .room-setting-pill > span > span {
-  font-size: 14px;
-  font-weight: 500;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: var(--text-s);
 }
-
-.room-setting-choice--time .room-setting-pill > span {
-  flex-direction: column;
-  gap: 0;
-  padding: 4px 3px;
-  line-height: 1.2;
-  height: 44px;
-}
-
 .room-setting-time-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: 8px;
 }
-
 .room-setting-time-row .room-setting-range {
   flex: 1;
   min-width: 0;
   margin: 0;
 }
-
 .room-setting-time-value {
   display: flex;
   align-items: center;
-  gap: 4px;
-  color: var(--muted);
-  font-size: 12px;
+  gap: 6px;
+  font-size: var(--text-s);
 }
-
 .room-setting-time-value input {
-  width: 66px;
-  min-height: 36px;
-  padding: 4px;
-  border: 1px solid #7999a2;
-  border-radius: 6px;
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
+  width: 72px;
   text-align: center;
 }
-
-.room-setting-time-value input:disabled {
-  color: #47666c;
-  background: #e2e9df;
-}
-
-.room-setting-pill input:checked + span {
-  border-color: #557122;
-  background: var(--settings-lime);
-}
-
-.room-setting-pill input:focus-visible + span {
-  outline: 3px solid var(--settings-blue);
-  outline-offset: 3px;
-}
-
 .room-settings-rules {
   margin-top: 24px;
 }
-
 .room-settings-toggles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 4px 24px;
+  gap: 6px 26px;
 }
-
 .room-setting-toggle {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 5px 0;
-  color: var(--ink);
-  font-size: 14px;
+  gap: 14px;
+  min-height: 48px;
+  font-weight: 700;
+  line-height: 1.25;
   cursor: pointer;
 }
-
-.room-setting-toggle-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.room-setting-toggle:has(input:disabled) {
+  cursor: not-allowed;
 }
-
-.room-setting-toggle-row .room-setting-toggle {
-  flex: 1;
-}
-
-.room-setting-toggle input {
-  flex: 0 0 auto;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--settings-blue);
-}
-
-.room-setting-toggle:hover:has(input:not(:disabled)) {
-  color: #1858b0;
-}
-
-.room-settings-fairness {
-  margin-top: 20px;
-  padding-top: 14px;
-  border-top: 1px solid #bfd0cf;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.room-settings-fairness summary {
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.room-settings-fairness p {
-  max-width: 65ch;
-  margin-top: 10px;
-  line-height: 1.6;
-}
-
+.room-settings-fairness,
 .room-settings-wins {
   margin-top: 20px;
-  padding-top: 14px;
-  border-top: 1px solid #bfd0cf;
+  padding-top: 16px;
+  border-top: 3px dashed var(--surface-deep);
 }
-
+.room-settings-fairness summary {
+  font-weight: 800;
+  cursor: pointer;
+}
+.room-settings-fairness p {
+  max-width: 65ch;
+  margin-top: 8px;
+}
 .room-settings-wins h3 {
-  margin: 0 0 10px;
-  font-size: 16px;
-  font-weight: 750;
+  margin-bottom: 8px;
+  font-size: var(--title-s);
 }
-
 .room-settings-wins ul {
   margin: 0;
-  padding-left: 20px;
+  padding-left: 22px;
 }
-
 .room-settings-wins li + li {
-  margin-top: 6px;
+  margin-top: 5px;
 }
-
 .room-settings-wins p {
-  margin: 10px 0 0;
-  color: var(--muted);
-  font-size: 14px;
+  margin-top: 10px;
+  color: var(--nuit-soft);
 }
 
-.room-setting-range:disabled,
-.room-setting-pill:has(input:disabled),
-.room-setting-toggle:has(input:disabled) {
-  cursor: default;
+/* The console of the home page: value and slider share one line. */
+.room-settings--quick .room-settings-main {
+  /* The three levels of the bots keep the same air at both ends. */
+  grid-template-columns: minmax(0, 1fr) minmax(min-content, 1fr);
+  gap: clamp(8px, 1.6 * var(--uvh), 18px) 26px;
 }
-
-.room-setting-range:disabled {
-  --settings-blue: #67858c;
+.room-settings--quick .room-setting {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
 }
-
-.room-setting-precise input:disabled,
-.room-setting-pill input:disabled + span {
-  color: #47666c;
-  background: #e2e9df;
+.room-settings--quick .room-setting-heading {
+  display: contents;
 }
-
-.room-setting-pill input:disabled:checked + span {
-  background: var(--settings-lime);
-  color: var(--ink);
-}
-
-.room-setting-pill:hover input:not(:disabled) + span {
-  border-color: var(--settings-blue);
-}
-
-.room-setting-bots {
+.room-settings--quick .room-setting-label {
   grid-column: 1 / -1;
+  margin-bottom: 3px;
+  font-size: 15px;
 }
-
-.room-setting-bot-option {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-  gap: 4px;
+.room-settings--quick output {
+  align-self: center;
+  font-size: 24px;
 }
-
-.room-settings input:focus-visible,
-.room-settings-fairness summary:focus-visible {
-  outline: 3px solid var(--settings-blue);
-  outline-offset: 3px;
+.room-settings--quick .room-setting-range {
+  margin: 0;
+}
+.room-settings--quick .room-setting-bots {
+  grid-column: auto;
+}
+.room-settings--quick legend {
+  margin-bottom: 3px;
+}
+.room-settings--quick .toy-segments {
+  grid-auto-columns: auto;
+  gap: 0;
+  padding: 2px;
+}
+.room-settings--quick .toy-segment {
+  min-height: 30px;
+  padding-inline: 5px;
+  font-size: 15px;
+}
+@media (max-width: 460px) {
+  .room-settings--quick .room-settings-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (forced-colors: active) {
-  .room-setting-range {
+  .toy-slider {
     appearance: auto;
-  }
-
-  .room-setting-pill input:checked + span {
-    outline: 2px solid Highlight;
-    outline-offset: -3px;
   }
 }

@@ -13,6 +13,7 @@ import {
   describeChanceCard,
   describeChanceCardDetails,
 } from "./chance-display.js";
+import DrawnCard from "./DrawnCard.js";
 import Icon from "./Icon.js";
 import "./LuckCardHelp.css";
 
@@ -69,13 +70,10 @@ export default function LuckCardHelp({ config }: { config: GameConfig }) {
                   }
                 >
                   <CardArt className="luck-card-thumb" card={entry} />
-                  <span>
-                    <strong>{presentation.title}</strong>
-                    <span className="luck-card-summary">
-                      {presentation.badge}
-                    </span>
+                  <strong>{presentation.title}</strong>
+                  <span className="luck-card-summary">
+                    {presentation.badge}
                   </span>
-                  <Icon name="arrow" size={14} />
                 </button>
               </li>
             );
@@ -119,12 +117,12 @@ export default function LuckCardHelp({ config }: { config: GameConfig }) {
             <motion.article
               className="luck-card-detail"
               data-tone={card.tone}
-              initial={reducedMotion ? false : { opacity: 0.8, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: reducedMotion ? 0 : 0.24 }}
+              initial={reducedMotion ? false : { opacity: 0, scale: 0.86 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ type: "spring", stiffness: 420, damping: 26 }}
             >
-              <header>
-                <span>{t("Carte Surprise", "Luck card")}</span>
+              <DrawnCard card={selected.card} />
+              <div className="luck-card-copy">
                 <button
                   type="button"
                   className="icon-button luck-card-close"
@@ -133,9 +131,6 @@ export default function LuckCardHelp({ config }: { config: GameConfig }) {
                 >
                   <Icon name="close" />
                 </button>
-              </header>
-              <CardArt className="luck-card-art" card={selected.card} />
-              <div className="luck-card-copy">
                 <h2 ref={heading} id={`${id}-title`} tabIndex={-1}>
                   {card.title}
                 </h2>
@@ -152,7 +147,7 @@ export default function LuckCardHelp({ config }: { config: GameConfig }) {
                 </ul>
                 <button
                   type="button"
-                  className="button blue luck-card-back"
+                  className="button secondary luck-card-back"
                   onClick={() => setSelected(null)}
                 >
                   {t("Retour aux cartes", "Back to cards")}

@@ -148,28 +148,6 @@ describe("bot difficulty", () => {
     });
   });
 
-  it("all difficulties respect the room's disabled building rule", () => {
-    const state = {
-      ...fixture(),
-      config: { ...fixture().config, botCanBuild: false },
-    };
-    const build = {
-      ...own(state, [1], 0),
-      pending: {
-        ...state.pending,
-        kind: "build" as const,
-        tile: 1,
-        seat: 0 as const,
-        maxLevel: 2 as const,
-        deadline: 1000,
-      },
-    };
-    for (const level of ["easy", "medium", "hard"] as const) {
-      expect(botAction(state, 0, level)).toEqual({ type: "Buy", level: 0 });
-      expect(botAction(build, 0, level)).toEqual({ type: "Decline" });
-    }
-  });
-
   it("Hard saves cash for nearby opponent rent", () => {
     const state = own(fixture(400_000), [3, 5, 6, 7, 9, 10, 11], 1, 4);
     expect(botAction(state, 0, "medium")).toEqual({ type: "Buy", level: 2 });

@@ -1,0 +1,149 @@
+/* Your roll: the one big yellow piece at the foot of the board. */
+.contextual-action:has(.roll-button) {
+  width: auto;
+  bottom: 8px;
+}
+/* Why the same player rolls once more: stuck on the button's left end, so the
+   front corner of the board stays in sight above it. */
+.roll-again {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  right: calc(100% - 20px);
+  width: max-content;
+  max-width: 236px;
+  margin: 0;
+  padding: 6px 16px 9px;
+  background: var(--mint);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 1.12;
+  text-align: center;
+  text-wrap: balance;
+  translate: 0 -50%;
+  rotate: -3deg;
+  pointer-events: none;
+}
+/* Two short lines leave the cards in the player's hand in sight. */
+@media (max-width: 1400px) {
+  .roll-again {
+    max-width: 172px;
+    padding: 4px 12px 7px;
+    font-size: 19px;
+  }
+}
+@media (max-width: 1180px) {
+  /* No room beside it: the tag sits on top of the button. */
+  .roll-again {
+    position: relative;
+    top: 0;
+    right: 0;
+    max-width: 100%;
+    margin: 0 auto -9px;
+    translate: none;
+  }
+}
+.decision-actions .roll-button {
+  --depth: 9px;
+  --hover: var(--yellow-high);
+  gap: 12px;
+  width: auto;
+  /* MATCH_FRAME in board-framing.ts keeps the board clear of this height. */
+  min-height: clamp(66px, 9.4 * var(--uvh), 102px);
+  padding: 0 34px var(--depth) 20px;
+  border-width: var(--line-w-l);
+  border-radius: 28px;
+  font-size: clamp(34px, 5 * var(--uvh), 48px);
+  /* Arrives with a bounce, then stays still: only its dice keep moving. */
+  animation: roll-in 420ms var(--ease-spring) both;
+}
+.decision-actions .roll-button:active {
+  transform: translateY(6px);
+}
+.decision-actions .roll-button[aria-disabled="true"] {
+  --rattle: none;
+  animation: none;
+}
+@keyframes roll-in {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.7);
+  }
+}
+@keyframes roll-rattle {
+  0%,
+  78%,
+  100% {
+    rotate: 0deg;
+  }
+  84% {
+    rotate: -11deg;
+  }
+  90% {
+    rotate: 9deg;
+  }
+  95% {
+    rotate: -4deg;
+  }
+}
+.roll-dice {
+  width: clamp(66px, 9.4 * var(--uvh), 96px);
+  height: auto;
+  margin-block: -14px;
+  overflow: visible;
+  pointer-events: none;
+}
+.roll-die {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transform: rotate(-14deg);
+  transition: transform var(--slow) var(--ease-spring);
+  animation: var(--rattle, roll-rattle) 2.6s ease-in-out 900ms infinite;
+}
+.roll-die + .roll-die {
+  transform: rotate(17deg);
+  animation-delay: 1s;
+}
+/* No line around a die: its own thickness sets it off the yellow. */
+.roll-die rect {
+  fill: #ffffff;
+}
+.roll-die .roll-die-side {
+  fill: #c9b8f5;
+}
+/* Forced colours take the yellow away: only a line still shows a white die. */
+@media (forced-colors: active) {
+  .roll-die rect {
+    stroke: #000000;
+    stroke-width: 2;
+  }
+}
+.roll-die path {
+  fill: none;
+  stroke: var(--nuit);
+  stroke-width: 7.5;
+  stroke-linecap: round;
+}
+.roll-button:is(:hover, :focus-visible) .roll-die {
+  transform: rotate(-38deg) translateY(-5px);
+}
+.roll-button:is(:hover, :focus-visible) .roll-die + .roll-die {
+  transform: rotate(52deg) translateY(-7px);
+}
+.roll-button[aria-disabled="true"] .roll-die rect {
+  fill: var(--surface-soft);
+}
+.roll-button[aria-disabled="true"] .roll-die .roll-die-side {
+  fill: var(--off-lip);
+}
+:root[data-reduced-motion="true"] .decision-actions .roll-button {
+  --rattle: none;
+  animation: none;
+}
+@media (max-width: 640px) {
+  /* The two bottom players leave no room between them. */
+  .contextual-action:has(.roll-button) {
+    bottom: 122px;
+  }
+}

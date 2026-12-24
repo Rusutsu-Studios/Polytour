@@ -3,11 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#75d4ed" />
+    <meta name="theme-color" content="#45bdf5" />
     <title>Polytour - Jeu de plateau multijoueur en ligne</title>
     <meta
       name="description"
-      content="Jouez à Polytour, un jeu de plateau immobilier pour 2 à 4 joueurs. Achetez des villes, construisez et jouez entre amis ou contre des bots dans votre navigateur."
+      content="Jouez à Polytour, un jeu de plateau immobilier pour 2 à 8 joueurs. Achetez des villes, construisez et jouez entre amis ou contre des bots dans votre navigateur."
     />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <link rel="canonical" href="https://polytour.fun/" />
@@ -21,7 +21,7 @@
     <meta property="og:title" content="Polytour - Jeu de plateau multijoueur en ligne" />
     <meta
       property="og:description"
-      content="Jouez à Polytour, un jeu de plateau immobilier pour 2 à 4 joueurs. Achetez des villes, construisez et jouez entre amis ou contre des bots dans votre navigateur."
+      content="Jouez à Polytour, un jeu de plateau immobilier pour 2 à 8 joueurs. Achetez des villes, construisez et jouez entre amis ou contre des bots dans votre navigateur."
     />
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:locale:alternate" content="en_GB" />
@@ -34,7 +34,7 @@
     <meta name="twitter:title" content="Polytour - Jeu de plateau multijoueur en ligne" />
     <meta
       name="twitter:description"
-      content="Jouez à Polytour, un jeu de plateau immobilier pour 2 à 4 joueurs. Achetez des villes, construisez et jouez entre amis ou contre des bots dans votre navigateur."
+      content="Jouez à Polytour, un jeu de plateau immobilier pour 2 à 8 joueurs. Achetez des villes, construisez et jouez entre amis ou contre des bots dans votre navigateur."
     />
     <meta name="twitter:image" content="https://polytour.fun/social-card.png" />
     <meta name="twitter:image:alt" content="Plateau de jeu Polytour avec ses villes et ses pions" />
@@ -44,7 +44,7 @@
         "@type": ["VideoGame", "WebApplication"],
         "name": "Polytour",
         "url": "https://polytour.fun/",
-        "description": "Un jeu de plateau immobilier pour 2 à 4 joueurs, entre amis ou contre des bots dans un navigateur.",
+        "description": "Un jeu de plateau immobilier pour 2 à 8 joueurs, entre amis ou contre des bots dans un navigateur.",
         "image": "https://polytour.fun/social-card.png",
         "inLanguage": ["fr", "en"],
         "applicationCategory": "GameApplication",
@@ -53,19 +53,21 @@
         "numberOfPlayers": {
           "@type": "QuantitativeValue",
           "minValue": 2,
-          "maxValue": 4
+          "maxValue": 8
         }
       }
     </script>
     <style>
+      body { background: #45bdf5; }
       .site-intro {
         box-sizing: border-box;
         max-width: 720px;
         margin: 10vh auto;
         padding: 32px;
-        color: #173b45;
-        background: #fffaf0;
-        border-radius: 16px;
+        color: #2a1a5e;
+        background: #ffffff;
+        border: 3px solid #2a1a5e;
+        border-radius: 26px;
         font-family: "Segoe UI", system-ui, sans-serif;
         line-height: 1.6;
       }
@@ -78,16 +80,24 @@
       <main class="site-intro">
         <img src="/favicon.svg" alt="" width="48" height="48" />
         <h1>Polytour</h1>
-        <p>Un jeu de plateau immobilier en ligne pour 2 à 4 joueurs.</p>
+        <p>Un jeu de plateau immobilier en ligne pour 2 à 8 joueurs.</p>
         <p>
           Voyagez de ville en ville, achetez des terrains, construisez des maisons
           et des hôtels, et percevez des loyers. Créez une salle privée pour jouer
-          entre amis ou retrouvez trois bots pour une partie dans votre navigateur.
+          entre amis, ou ajoutez des bots pour une partie dans votre navigateur.
         </p>
         <p>Disponible en français et en anglais, sur un plateau 3D pour ordinateur.</p>
         <noscript><p>Activez JavaScript pour ouvrir le jeu et rejoindre une partie.</p></noscript>
       </main>
     </div>
+    <!-- Hardens a blurred copy of the large lettering: see .stroked in controls.css. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <filter id="ink" x="-0.2" y="-0.4" width="1.4" height="1.8" color-interpolation-filters="sRGB">
+        <feComponentTransfer>
+          <feFuncA type="linear" slope="20" intercept="-7.5" />
+        </feComponentTransfer>
+      </filter>
+    </svg>
     <script type="module" src="/src/client/main.tsx"></script>
   </body>
 </html>

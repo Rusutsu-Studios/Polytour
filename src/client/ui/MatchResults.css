@@ -1,0 +1,484 @@
+/* The last screen of a match: a ceremony over the whole window. Like a moment,
+   it is sized in em from the window. */
+.match-end-panel {
+  position: absolute;
+  z-index: var(--z-action);
+  inset: 0;
+  pointer-events: none;
+}
+/* The podium folded away: who won and how, under the finished board. */
+.end-return {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100 * var(--uvw) - 610px);
+  padding: 7px 8px 12px 10px;
+  border: var(--outline);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-s)) 0 var(--surface-deep);
+  translate: -50% 0;
+  pointer-events: auto;
+}
+.end-return .player-avatar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.end-return p {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+.end-return strong {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.end-return p > span:not(.sr-only) {
+  font-weight: 700;
+  font-size: var(--text-s);
+}
+.end-return .button {
+  --depth: var(--lip-s);
+  flex: none;
+  min-height: 44px;
+  padding: 4px 14px calc(4px + var(--depth));
+  border-radius: 14px;
+  font-size: 17px;
+}
+.end-stage {
+  --stage: clamp(9.6px, min(1vw, 1.6svh), 44px);
+  --line-w: max(3px, var(--stage) * 0.24);
+  --line-w-s: max(2px, var(--stage) * 0.17);
+  --outline: var(--line-w) solid var(--nuit);
+  --outline-s: var(--line-w-s) solid var(--nuit);
+  --sheet: 33em;
+  --step: 12em;
+  /* From the right edge to the middle of the first step, one before the last. */
+  --winner: calc(var(--sheet) + 4em + 1.5 * var(--step));
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  font-size: var(--stage);
+  pointer-events: auto;
+}
+.end-sky {
+  --ray: var(--yellow-high);
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  background: var(--yellow);
+}
+/* The rays fan from the face of the winner, above the highest step. */
+.end-sky .show-rays {
+  top: calc(100% - 30em);
+  left: calc(100% - var(--winner));
+}
+
+/* In the corner of the window, over the sheet: where a window is folded away. */
+.end-tools {
+  position: absolute;
+  z-index: 3;
+  top: 1.2em;
+  right: 3em;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8em;
+  width: var(--sheet);
+}
+.end-tools .button {
+  --depth: 0.33em;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0.5em 0.6em 0.83em;
+  border-radius: 0.8em;
+  font-size: 1.4em;
+}
+.end-tools svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.end-title {
+  position: absolute;
+  z-index: 2;
+  top: 7.4em;
+  left: 4em;
+}
+.victory-call {
+  width: max-content;
+  padding: 0.12em 0.8em 0.32em;
+  border: var(--outline);
+  border-radius: 0.5em;
+  background: var(--pink);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 2.5em;
+  line-height: 1.2;
+  rotate: -4deg;
+}
+.end-title h2 {
+  margin: -0.04em 0 0.1em;
+  color: #ffffff;
+  /* A short name fills the space beside the winner; a long one takes two lines. */
+  max-width: calc(33em / 4.2);
+  font-size: clamp(4.2em, 62em / var(--letters), 8.4em);
+  overflow-wrap: anywhere;
+  rotate: -4deg;
+  transform-origin: 20% 50%;
+}
+.victory-reason {
+  width: max-content;
+  max-width: 16.5em;
+  padding: 0.45em 0.9em 0.5em;
+  border: var(--outline-s);
+  border-radius: 0.35em;
+  background: var(--surface);
+  font-weight: 800;
+  font-size: 1.55em;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+/* The painted champion, printed and pinned under the name. */
+.end-champion {
+  position: absolute;
+  bottom: -2.4em;
+  left: 4.4em;
+  width: 22em;
+}
+
+.podium {
+  position: absolute;
+  right: calc(var(--sheet) + 4em);
+  bottom: 0;
+  left: 4em;
+  display: grid;
+  grid-template-columns: repeat(var(--steps), minmax(0, var(--step)));
+  justify-content: end;
+  align-items: end;
+}
+/* Two players stand in the middle of the room between the picture of the
+   champion and the sheet, the winner last. */
+.end-stage:not(:has(.podium > :nth-child(3))) {
+  --step: 14em;
+  --winner: calc(50% + (var(--sheet) - 23em) / 2 - 0.5 * var(--step));
+}
+.podium:not(:has(> :nth-child(3))) {
+  left: 27em;
+  justify-content: center;
+}
+.podium-place {
+  display: grid;
+  /* A wide figurine sticks out evenly instead of widening its step. */
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+.podium-pawn {
+  position: relative;
+  z-index: 0;
+  width: 9.5em;
+  margin-bottom: -0.6em;
+}
+.podium-pawn .avatar-pawn {
+  position: relative;
+  overflow: visible;
+}
+/* A glow, so a yellow figurine stands out against the yellow sky. */
+.podium-pawn::before {
+  content: "";
+  position: absolute;
+  inset: -12% -16% 0;
+  background: radial-gradient(closest-side, #ffffff 34%, transparent);
+}
+/* A block of the player's own colour, with a lighter top to stand on. */
+/* It goes on under the window, where the bounce of its arrival cannot show
+   its end. */
+.podium-step {
+  --height: 7em;
+  --buried: 4em;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  grid-auto-rows: max-content;
+  width: calc(100% + var(--line-w));
+  height: calc(var(--height) + var(--buried));
+  margin-bottom: calc(var(--buried) * -1);
+  padding-top: 2.6em;
+  border: var(--outline);
+  border-bottom: 0;
+  border-radius: 1em 1em 0 0;
+  background: var(--player-color);
+}
+.podium-step::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1.7em;
+  border-bottom: var(--outline);
+  border-radius: 0.7em 0.7em 0 0;
+  background: color-mix(in srgb, var(--player-color) 62%, #ffffff);
+}
+.podium-step > * {
+  position: relative;
+}
+.podium-place[data-rank="1"] .podium-step {
+  --height: 23em;
+}
+.podium-place[data-rank="2"] .podium-step {
+  --height: 18.5em;
+}
+.podium-place[data-rank="3"] .podium-step {
+  --height: 15.5em;
+}
+.podium-place[data-rank="1"] {
+  z-index: 1;
+}
+.podium-place[data-rank="1"] .podium-pawn {
+  width: 15em;
+}
+.podium-name {
+  max-width: calc(100% - 0.8em);
+  overflow: hidden;
+  color: var(--player-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.7em;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.podium-wealth {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.12em 0.7em 0.28em 0.45em;
+  border: var(--outline-s);
+  border-radius: 99px;
+  background: var(--surface);
+  font-family: var(--font-display);
+  font-size: 1.5em;
+  white-space: nowrap;
+}
+.podium-rank {
+  order: 3;
+  color: var(--player-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 4.6em;
+  line-height: 1.15;
+  opacity: 0.32;
+}
+.podium-place[data-rank="1"] .podium-rank {
+  font-size: 10em;
+}
+.podium-place[data-rank="1"] .podium-wealth {
+  font-size: 1.7em;
+}
+.end-sheet {
+  position: absolute;
+  inset: 7em 3em 3em auto;
+  z-index: 3;
+  width: var(--sheet);
+  height: fit-content;
+  margin-block: auto;
+  padding: 1.6em 1.6em 2.2em;
+  border: var(--outline);
+  border-radius: 1.8em;
+  background: var(--surface);
+  box-shadow: inset 0 -0.6em 0 var(--surface-deep);
+}
+.standings-label {
+  margin-bottom: 0.9em;
+}
+.standings-label h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 2.2em;
+}
+.standings-label > span {
+  font-weight: 700;
+  font-size: 1.15em;
+}
+.standings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.standings li {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  min-height: 6.1em;
+  padding: 0.5em 0.8em;
+  /* Every row keeps the room of the winner's outline, so the columns stay in line. */
+  border: solid transparent;
+  border-width: 2px var(--line-w-s) 0;
+  border-top-color: var(--surface-soft);
+}
+.standing-rank {
+  flex: none;
+  width: 0.8em;
+  font-family: var(--font-display);
+  font-size: 1.7em;
+  text-align: center;
+}
+.standings .player-avatar {
+  flex: none;
+  width: 4.4em;
+  height: 4.4em;
+}
+.standings li > div {
+  flex: 1;
+  min-width: 0;
+}
+.standings small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A long name takes a second line: this is where it can be read in full. */
+.standings b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 800;
+  font-size: 1.4em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.standings small {
+  font-weight: 700;
+  font-size: 1.15em;
+}
+.standings strong {
+  flex: none;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.9em;
+}
+/* A big table: shorter rows, so the buttons stay in view. */
+.standings[data-crowded="true"] {
+  li {
+    min-height: 3.9em;
+    padding-block: 0.25em;
+  }
+  .player-avatar {
+    width: 3.2em;
+    height: 3.2em;
+  }
+  /* One line, up to the amount: a clamp would drop a whole word. */
+  b {
+    display: block;
+    font-size: 1.3em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  strong {
+    font-size: 1.6em;
+  }
+}
+.standings li[data-winner="true"] {
+  border: var(--outline-s);
+  border-radius: 1.1em;
+  background: var(--yellow-soft);
+}
+.standings li[data-winner="true"] + li {
+  border-top-color: transparent;
+}
+.end-actions {
+  display: grid;
+  gap: 0.9em;
+  margin-top: 1.6em;
+}
+.end-actions .button {
+  --depth: 0.36em;
+  width: 100%;
+  min-height: 0;
+  padding: 0.6em 1em 0.96em;
+  border-radius: 0.8em;
+  font-size: 1.5em;
+}
+.end-actions svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+.results-leader-note {
+  font-weight: 700;
+  font-size: 1.15em;
+  text-wrap: balance;
+}
+/* Between the corners of a narrow window only the button fits. */
+@media (max-width: 1000px) {
+  .end-return {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .end-return .player-avatar,
+  .end-return p > :not(.sr-only) {
+    display: none;
+  }
+}
+
+/* The ceremony stacks and scrolls on a narrow window. */
+@media (max-width: 900px) {
+  .end-stage {
+    --sheet: 0em;
+    --stage: clamp(8px, 2.2vw, 13px);
+    display: grid;
+    align-content: start;
+    overflow: hidden auto;
+  }
+  .end-sky {
+    position: fixed;
+  }
+  .end-title,
+  .end-tools,
+  .end-champion,
+  .podium,
+  .end-sheet {
+    position: relative;
+    inset: auto;
+    width: auto;
+    margin: 0 1.6em;
+  }
+  .end-title {
+    margin-top: 12.5em;
+  }
+  .end-champion {
+    width: 20em;
+    margin: 2em auto;
+  }
+  .podium:not(:has(> :nth-child(3))) {
+    left: auto;
+  }
+  .podium {
+    grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
+  }
+  .end-sheet {
+    margin-bottom: 2em;
+    box-sizing: border-box;
+  }
+  .podium-pawn {
+    width: 7em;
+  }
+  .podium-place[data-rank="1"] .podium-pawn {
+    width: 11em;
+  }
+}

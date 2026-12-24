@@ -2,19 +2,26 @@ import * as THREE from "three";
 import { type BoardRule, ECONOMY, getBoard } from "../../shared/board/index.js";
 import type { KeepCard, Seat } from "../../shared/engine/index.js";
 import type { Locale } from "../i18n.js";
-import { PLAYER_COLORS, tileColor, tileName } from "../ui/board-display.js";
+import {
+  PLAYER_COLORS,
+  PLAYER_INKS,
+  PLAYER_TEXTS,
+  tileColor,
+  tileName,
+} from "../ui/board-display.js";
+import { CARD_GROUND, cardSubject, SURPRISE_CARDS } from "../ui/CardArt.js";
 import {
   BUILDING_BAND,
-  INNER_HALF,
   LAWN_HALF,
   LOT_DEPTH,
   LOT_WIDTH,
+  PAWN_BAND,
   PRICE_BAND,
-  ROAD_WIDTH,
   STAR,
   START_BANK_PRINT,
   screenTop,
 } from "./board-layout.js";
+import type { SurprisePictures } from "./surprise-pictures.js";
 import {
   AVENUE_HALF_WIDTH,
   AVENUE_START,
@@ -22,6 +29,7 @@ import {
   CAROUSEL,
   cornerDirection,
   FERRIS_WHEEL,
+  FLOWER_BEDS,
   HELIPAD,
   lawnPoint,
   PLAZA_RADIUS,
@@ -31,6 +39,8 @@ import {
   POND,
   RING_HALF_WIDTH,
   RING_RADIUS,
+  TOWN_HALF,
+  TOWN_SCALE,
   TURNING_CIRCLE,
   TURNING_CIRCLE_PAVED,
   townPlots,
@@ -39,20 +49,12 @@ import {
 // Printed board art, painted once per change into canvas textures. Every
 // canvas keeps one density on both axes so letters are never stretched.
 
-const PIXELS_PER_UNIT = 300;
+export const PIXELS_PER_UNIT = 300;
 export const INK = "#1d3a46";
 export const PAPER = "#fdfaf3";
 const DISPLAY_FONT =
   "'Segoe UI Black', 'Arial Black', 'Segoe UI', system-ui, sans-serif";
 const LABEL_FONT = "'Segoe UI', 'Trebuchet MS', system-ui, sans-serif";
-const WHEEL_COLORS = [
-  "#ef5b74",
-  "#f6b93b",
-  "#5bbf74",
-  "#41a9d8",
-  "#9a6bd0",
-  "#f5874a",
-];
 
 type Context = CanvasRenderingContext2D;
 
@@ -84,7 +86,6 @@ export function mix(color: string, other: string, amount: number) {
 /** Road markings stay close to the asphalt so they never compete with the tiles. */
 const ASPHALT = "#86929a";
 const ROAD_PAINT = mix(ASPHALT, "#eef1ea", 0.9);
-const ROAD_CURB = mix(ASPHALT, "#dfe4dc", 0.55);
 
 /** Board prints use the compact amounts of a printed board: 350K, 1,2M. */
 export function boardAmount(value: number, locale: Locale) {
@@ -95,6 +96,47 @@ export function boardAmount(value: number, locale: Locale) {
   if (Math.abs(value) >= 1_000_000) return `${format(value / 1_000_000, 2)}M`;
   if (Math.abs(value) >= 1000) return `${format(value / 1000, 1)}K`;
   return format(value, 0);
+}
+
+/** Digits of a rent due, and of the price of a free lot, in print pixels. */
+export const RENT_SIZE = 124;
+/** Rents are printed in ivory on their owner's colour. */
+const PRICE_SIZE = 96;
+/** The unit after a printed amount is smaller, which leaves room for digits. */
+const UNIT_SCALE = 0.68;
+
+/** An amount in large digits followed by its smaller unit, centred on x. */
+function figureText(
+  context: Context,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  size: number,
+) {
+  const unit = /[KM]$/.exec(text)?.[0] ?? "";
+  const digits = unit ? text.slice(0, -1) : text;
+  const font = (scale: number) => `900 ${scale}px ${DISPLAY_FONT}`;
+  const measure = (value: string, scale: number) => {
+    context.font = font(scale);
+    return context.measureText(value).width;
+  };
+  const widthAt = (scale: number) =>
+    measure(digits, scale) + (unit ? measure(unit, scale * UNIT_SCALE) : 0);
+  const scale = Math.min(size, (size * maxWidth) / widthAt(size));
+  const left = x - widthAt(scale) / 2;
+  context.save();
+  context.textAlign = "left";
+  // Digits and unit share one baseline.
+  context.textBaseline = "alphabetic";
+  const baseline = y + scale * 0.355;
+  const split = left + measure(digits, scale);
+  context.fillText(digits, left, baseline);
+  if (unit) {
+    context.font = font(scale * UNIT_SCALE);
+    context.fillText(unit, split, baseline);
+  }
+  context.restore();
 }
 
 /** Largest font size up to `size` that fits `text` within `maxWidth`. */
@@ -118,41 +160,6 @@ function fitText(
   context.fillText(text, x, y, maxWidth);
 }
 
-function wheel(context: Context, x: number, y: number, radius: number) {
-  context.save();
-  context.fillStyle = "#00000014";
-  context.beginPath();
-  context.arc(x + 4, y + 6, radius, 0, Math.PI * 2);
-  context.fill();
-  for (let wedge = 0; wedge < 6; wedge++) {
-    context.fillStyle = WHEEL_COLORS[wedge];
-    context.beginPath();
-    context.moveTo(x, y);
-    context.arc(
-      x,
-      y,
-      radius,
-      (wedge * Math.PI) / 3 - Math.PI / 2,
-      ((wedge + 1) * Math.PI) / 3 - Math.PI / 2,
-    );
-    context.closePath();
-    context.fill();
-  }
-  context.lineWidth = radius * 0.08;
-  context.strokeStyle = "#fffaf0";
-  context.beginPath();
-  context.arc(x, y, radius, 0, Math.PI * 2);
-  context.stroke();
-  context.fillStyle = "#fffaf0";
-  context.beginPath();
-  context.arc(x, y, radius * 0.3, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = INK;
-  context.font = `900 ${Math.round(radius * 0.42)}px ${DISPLAY_FONT}`;
-  context.fillText("?", x, y + radius * 0.02);
-  context.restore();
-}
-
 /** Vivid pennant colors for festival garlands. */
 export const FESTIVAL_COLORS = [
   "#ff4a3d",
@@ -164,7 +171,7 @@ export const FESTIVAL_COLORS = [
 ] as const;
 
 /** Seeded noise, so a lot repaints identically whenever its print changes. */
-function noise(seed: number) {
+export function noise(seed: number) {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -195,6 +202,8 @@ function speckle(
 
 /** Light smooth concrete: the price strips and the special squares. */
 const CONCRETE = "#eeecf0";
+/** The pavement in front of the lots, a shade darker than the price strips. */
+const PAVEMENT = "#d3cdd9";
 
 function paintConcrete(
   context: Context,
@@ -206,7 +215,8 @@ function paintConcrete(
 ) {
   context.fillStyle = base;
   context.fillRect(0, y, width, height);
-  speckle(context, seed, width, height, "#fbfafc", "#dedae3", y);
+  const [light, dark] = [mix(base, "#ffffff", 0.75), mix(base, INK, 0.07)];
+  speckle(context, seed, width, height, light, dark, y);
 }
 
 type Point = readonly [number, number];
@@ -458,13 +468,40 @@ const COUNTRY_PAVEMENTS: readonly Pavement[] = [
   deck,
 ];
 
+/**
+ * The pavement in front of a lot, where the pawns stand: wide slabs in one
+ * neutral stone all around the board. It never takes the owner's colour, so
+ * every pawn stands out on it, even in front of its own city.
+ */
+function paintPavement(
+  context: Context,
+  index: number,
+  width: number,
+  height: number,
+  y: number,
+) {
+  paintConcrete(context, index + 211, width, height, y, PAVEMENT);
+  // A kerb along the lot, then one joint in the middle of it.
+  context.fillStyle = "#1d3a4640";
+  context.fillRect(0, y - 2, width, 4);
+  context.fillStyle = "#ffffffb3";
+  context.fillRect(0, y + 2, width, 4);
+  context.fillStyle = "#1d3a4617";
+  context.fillRect(width / 2 - 1.5, y + 6, 3, height - 6);
+  context.fillStyle = "#1d3a461a";
+  context.fillRect(0, y + height - 6, width, 6);
+}
+
+/** Under the sheets and cards that lie on the concrete of a space. */
+const PRINT_SHADOW = "#1d3a4624";
+
 /** A tax form with a red stamp, lying on the concrete of the tax office. */
 function taxForm(context: Context, x: number, y: number, size: number) {
   const [width, height, fold] = [size * 0.72, size * 0.92, size * 0.17];
   context.save();
   context.translate(x, y);
   context.rotate(-0.14);
-  context.fillStyle = "#1d3a4624";
+  context.fillStyle = PRINT_SHADOW;
   context.fillRect(-width / 2 + 7, -height / 2 + 9, width, height);
   context.fillStyle = "#ffffff";
   context.beginPath();
@@ -498,6 +535,80 @@ function taxForm(context: Context, x: number, y: number, size: number) {
   context.stroke();
   context.font = `900 ${Math.round(size * 0.19)}px ${DISPLAY_FONT}`;
   context.fillText("%", width * 0.14, height * 0.24 + 1);
+  context.restore();
+}
+
+/**
+ * The cards of a Surprise space, in print pixels: two fan out behind the third,
+ * between the edges of the lot and above its name. They are tall, unlike the
+ * square ones of the interface, because the lot is. `lift` raises a subject into
+ * the part of its card that nothing covers.
+ */
+const SURPRISE_HAND = [
+  { x: 98, y: 128, width: 124, height: 204, turn: -0.26, art: 118, lift: 42 },
+  { x: 202, y: 128, width: 124, height: 204, turn: 0.26, art: 118, lift: 42 },
+  { x: 150, y: 183, width: 156, height: 222, turn: 0, art: 144, lift: 26 },
+] as const;
+/** Their white paper border, and the one of the seal. */
+const CARD_BORDER = 9;
+/** The seal of a drawn card, large enough to read "?" from the whole board. */
+const SURPRISE_SEAL = { x: 206, y: 252, radius: 45, color: "#ffc928" } as const;
+
+/** Three cards face up on a Surprise space, plain until their pictures arrive. */
+function surpriseHand(context: Context, pictures: SurprisePictures | null) {
+  const card = (width: number, height: number, inset: number) => {
+    context.beginPath();
+    context.roundRect(
+      inset - width / 2,
+      inset - height / 2,
+      width - inset * 2,
+      height - inset * 2,
+      width * 0.14 - inset / 2,
+    );
+  };
+  context.save();
+  context.imageSmoothingQuality = "high";
+  for (const [index, name] of SURPRISE_CARDS.entries()) {
+    const { x, y, width, height, turn, art, lift } = SURPRISE_HAND[index];
+    context.save();
+    context.translate(x, y);
+    context.rotate(turn);
+    context.translate(6, 8);
+    context.fillStyle = PRINT_SHADOW;
+    card(width, height, 0);
+    context.fill();
+    context.translate(-6, -8);
+    context.fillStyle = "#ffffff";
+    card(width, height, 0);
+    context.fill();
+    card(width, height, CARD_BORDER);
+    context.clip();
+    context.fillStyle = CARD_GROUND[name];
+    context.fill();
+    context.translate(0, -lift);
+    // The same pale disc as behind the subject of every card (CardArt).
+    context.fillStyle = "#ffffff38";
+    context.beginPath();
+    context.arc(0, 0, art * 0.4, 0, Math.PI * 2);
+    context.fill();
+    if (pictures)
+      context.drawImage(pictures[index], -art / 2, -art / 2, art, art);
+    context.restore();
+  }
+  const { x, y, radius, color } = SURPRISE_SEAL;
+  for (const [offset, size, fill] of [
+    [6, radius, PRINT_SHADOW],
+    [0, radius, "#ffffff"],
+    [0, radius - CARD_BORDER, color],
+  ] as const) {
+    context.fillStyle = fill;
+    context.beginPath();
+    context.arc(x + offset, y + offset, size, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.fillStyle = INK;
+  context.font = `900 ${Math.round(radius * 1.45)}px ${DISPLAY_FONT}`;
+  context.fillText("?", x, y + radius * 0.05);
   context.restore();
 }
 
@@ -594,6 +705,23 @@ function paintGround(
   }
 }
 
+/**
+ * A square of a lot's own ground, without its name and its price: what the
+ * pictures of the interface stand their buildings on.
+ */
+export function lotGround(index: number, boardRule: BoardRule) {
+  const size = LOT_WIDTH * PIXELS_PER_UNIT;
+  const band = Math.round(BUILDING_BAND * PIXELS_PER_UNIT);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("This browser draws no pictures.");
+  if (getBoard(boardRule)[index].kind === "resort")
+    paintBeach(context, index, size, size, band);
+  else paintGround(context, index, size, size, band, boardRule);
+  return canvas;
+}
+
 export type LotPrint = {
   /** Purchase price, or the current rent once someone owns the lot. */
   readonly amount: number | null;
@@ -602,27 +730,32 @@ export type LotPrint = {
   /** Eligible sale lots print their strip white, in the owner's ink. */
   readonly forSale?: boolean;
   readonly boardRule?: BoardRule;
+  /** The subjects on the cards of a Surprise space, once they have arrived. */
+  readonly pictures?: SurprisePictures | null;
 };
 
 export function lotTexture(index: number, print: LotPrint) {
   const width = LOT_WIDTH * PIXELS_PER_UNIT;
   const height = LOT_DEPTH * PIXELS_PER_UNIT;
-  const band = Math.round((BUILDING_BAND / LOT_DEPTH) * height);
-  const strip = Math.round((PRICE_BAND / LOT_DEPTH) * height);
-  const ground = height - strip;
-  const { amount, owner, locale, forSale, boardRule = "country" } = print;
+  const band = Math.round(BUILDING_BAND * PIXELS_PER_UNIT);
+  const strip = Math.round(PRICE_BAND * PIXELS_PER_UNIT);
+  const front = Math.round(PAWN_BAND * PIXELS_PER_UNIT);
+  const ground = height - front - strip;
+  const { amount, owner, locale, forSale } = print;
+  const { boardRule = "country", pictures = null } = print;
   return canvasTexture(width, height, (context) => {
     const tile = getBoard(boardRule)[index];
     const name = tileName(index, { boardRule }).toLocaleUpperCase(locale);
     if (tile.kind === "chance") {
       paintConcrete(context, index, width, height);
-      wheel(context, width / 2, height * 0.38, width * 0.36);
+      paintPavement(context, index, width, front, height - front);
+      surpriseHand(context, pictures);
       context.fillStyle = INK;
       fitText(
         context,
         name,
         width / 2,
-        height * 0.79,
+        height * 0.62,
         width - 34,
         50,
         900,
@@ -630,11 +763,16 @@ export function lotTexture(index: number, print: LotPrint) {
       );
       return;
     }
-    // Beaches are one piece of sand; every other lot has a city ground with
-    // its buildings and name, then a separate concrete price strip.
+    // A free beach is one piece of sand; every other lot has a city ground with
+    // its buildings and name, a separate price strip, then the pawns' pavement.
+    // The strip of an owned lot is solid owner colour, so taken and free lots
+    // differ at a glance.
     const beach = tile.kind === "resort";
     if (beach) paintBeach(context, index, width, height, band);
-    else paintGround(context, index, width, ground, band, boardRule);
+    else {
+      paintGround(context, index, width, ground, band, boardRule);
+      paintPavement(context, index, width, front, ground + strip);
+    }
     context.fillStyle = INK;
     fitText(
       context,
@@ -646,41 +784,47 @@ export function lotTexture(index: number, print: LotPrint) {
       800,
       LABEL_FONT,
     );
-    if (!beach) {
+    const ownerColor = owner == null ? null : PLAYER_COLORS[owner];
+    // A city offered for sale turns white, with its rent in the owner's ink.
+    const solid = ownerColor !== null && !forSale;
+    if (!beach || ownerColor) {
+      if (solid) {
+        context.fillStyle = ownerColor;
+        context.fillRect(0, ground, width, strip);
+      } else
+        paintConcrete(
+          context,
+          index + 101,
+          width,
+          strip,
+          ground,
+          forSale ? "#ffffff" : CONCRETE,
+        );
       // A dark seam and the strip's lit edge part it from the ground; a shade
-      // along its far edge finishes the slab.
-      paintConcrete(
-        context,
-        index + 101,
-        width,
-        strip,
-        ground,
-        forSale ? "#ffffff" : CONCRETE,
-      );
+      // along its lower edge finishes the slab.
       context.fillStyle = "#1d3a4666";
       context.fillRect(0, ground - 2, width, 4);
-      context.fillStyle = "#ffffffd9";
+      context.fillStyle = solid ? "#ffffff59" : "#ffffffd9";
       context.fillRect(0, ground + 2, width, 4);
       context.fillStyle = "#1d3a461a";
-      context.fillRect(0, height - 6, width, 6);
+      context.fillRect(0, ground + strip - 6, width, 6);
     }
-    // The purchase price in ink, or the rent in the owner's color.
+    // The purchase price in ink, or the rent on the owner's colour.
     const figure =
       tile.kind === "tax"
         ? `${ECONOMY.taxPercent} %`
         : amount === null
           ? ""
           : boardAmount(amount, locale);
-    context.fillStyle = owner == null ? INK : PLAYER_COLORS[owner];
-    fitText(
+    context.fillStyle =
+      owner == null ? INK : (solid ? PLAYER_INKS : PLAYER_TEXTS)[owner];
+    figureText(
       context,
       figure,
       width / 2,
       ground + strip / 2 + 3,
-      width - 26,
-      96,
-      900,
-      DISPLAY_FONT,
+      width - 20,
+      ownerColor ? RENT_SIZE : PRICE_SIZE,
     );
   });
 }
@@ -931,25 +1075,25 @@ export function cornerTexture(
   });
 }
 
-/** Mown stripes and a chalk circle where the dice land. */
 /**
- * The town ground under the middle of the board, painted in world units: a
- * mown park, a paved plaza for the dice, the roundabout and its avenues, and
- * one street of plots per side, each edged in its city's country color.
+ * The ground of the middle of the board: a mown park up to the lots and, in the
+ * town's own units, a paved plaza for the dice, the roundabout and its avenues,
+ * and one street of plots per side, each edged in its city's country color.
  */
 export function lawnTexture(boardRule: BoardRule = "country") {
   const plots = townPlots(boardRule);
   const size = 1536;
-  const unit = size / (LAWN_HALF * 2);
+  // Pixels per unit of the town, which is drawn larger than the board's units.
+  const unit = (size / (LAWN_HALF * 2)) * TOWN_SCALE;
   return canvasTexture(size, size, (context) => {
     context.fillStyle = "#9fcb59";
     context.fillRect(0, 0, size, size);
-    const stripes = 12;
+    const stripes = 14;
     for (let stripe = 0; stripe < stripes; stripe += 2) {
       context.fillStyle = "#a9d264";
       context.fillRect((stripe * size) / stripes, 0, size / stripes, size);
     }
-    // Canvas x is world x and canvas y is world z, both in board units.
+    // Canvas x is world x and canvas y is world z.
     context.setTransform(unit, 0, 0, unit, size / 2, size / 2);
     const disc = (x: number, z: number, radius: number, fill: string) => {
       context.fillStyle = fill;
@@ -978,18 +1122,30 @@ export function lawnTexture(boardRule: BoardRule = "country") {
       context.fillRect(from, -halfWidth, to - from, halfWidth * 2);
       context.restore();
     };
-    // Footpaths from the board road to the roundabout, between the plots.
+    // Footpaths from the lots to the roundabout, between the plots.
+    const lawnEdge = LAWN_HALF / TOWN_SCALE;
     for (let side = 0; side < 4; side++) {
       // A seven-property street has a middle plot instead of a footpath gap.
       if (plots.filter((plot) => plot.side === side).length % 2 !== 0) continue;
-      const [ax, az] = lawnPoint(side, 0, 0);
-      const [bx, bz] = lawnPoint(side, 0, LAWN_HALF - RING_RADIUS);
+      const [ax, az] = lawnPoint(side, 0, TOWN_HALF - lawnEdge);
+      const [bx, bz] = lawnPoint(side, 0, TOWN_HALF - RING_RADIUS);
       context.strokeStyle = "#eee6d4";
       context.lineWidth = 0.09;
       context.beginPath();
       context.moveTo(ax, az);
       context.lineTo(bx, bz);
       context.stroke();
+    }
+    // The leaves under each bed of flowers.
+    for (const bed of FLOWER_BEDS) {
+      context.save();
+      context.translate(...bed.position);
+      context.rotate(-bed.rotation);
+      context.fillStyle = "#7fb545";
+      context.beginPath();
+      context.ellipse(0, 0, ...bed.size, 0, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
     }
     // Avenues with pale sidewalks and a dashed center line.
     for (let corner = 0; corner < 4; corner++) {
@@ -1132,30 +1288,6 @@ export function lawnTexture(boardRule: BoardRule = "country") {
   });
 }
 
-/** Asphalt ring with curbs and a dashed center line; the lawn covers its middle. */
-export function roadTexture() {
-  const size = 1024;
-  const unit = size / (INNER_HALF * 2);
-  const road = ROAD_WIDTH * unit;
-  return canvasTexture(size, size, (context) => {
-    context.fillStyle = ASPHALT;
-    context.fillRect(0, 0, size, size);
-    context.strokeStyle = ROAD_PAINT;
-    context.lineWidth = 4;
-    context.setLineDash([22, 18]);
-    context.strokeRect(road / 2, road / 2, size - road, size - road);
-    context.setLineDash([]);
-    context.strokeStyle = ROAD_CURB;
-    context.lineWidth = 5;
-    context.strokeRect(
-      road - 3,
-      road - 3,
-      size - road * 2 + 6,
-      size - road * 2 + 6,
-    );
-  });
-}
-
 /** A sign label: bold white letters with a dark outline, like a printed sticker. */
 export function labelTexture(text: string) {
   return canvasTexture(640, 150, (context) => {
@@ -1171,6 +1303,46 @@ export function labelTexture(text: string) {
     context.strokeText(text, 320, 78);
     context.fillStyle = "#fffaf0";
     context.fillText(text, 320, 78);
+  });
+}
+
+/**
+ * The sign over a pawn. The player whose turn it is gets an arrow filled with
+ * their colour; this screen's own player keeps a sign with "You" on it.
+ */
+export function pawnSignTexture(
+  text: string | null,
+  seat: Seat,
+  playing: boolean,
+  /** The word points up at the feet over it, not down at a head. */
+  below = false,
+) {
+  return canvasTexture(256, 160, (context) => {
+    const sign = new Path2D();
+    if (text) sign.roundRect(24, below ? 54 : 14, 208, 88, 40);
+    const tip = new Path2D(
+      !text
+        ? "M58 26h140l-70 108Z"
+        : below
+          ? "M96 64h64l-32 -46Z"
+          : "M96 92h64l-32 46Z",
+    );
+    context.lineJoin = "round";
+    for (const [width, stroke] of [
+      [26, INK],
+      [16, "#fffaf0"],
+    ] as const) {
+      context.lineWidth = width;
+      context.strokeStyle = stroke;
+      context.stroke(tip);
+      context.stroke(sign);
+    }
+    context.fillStyle = playing ? PLAYER_COLORS[seat] : "#fffaf0";
+    context.fill(tip);
+    context.fill(sign);
+    if (!text) return;
+    context.fillStyle = (playing ? PLAYER_INKS : PLAYER_TEXTS)[seat];
+    fitText(context, text, 128, below ? 102 : 62, 176, 72, 900, DISPLAY_FONT);
   });
 }
 
@@ -1234,6 +1406,23 @@ export function shieldTexture() {
   });
 }
 
+/** The host city's tag: what the championship does to the rent, under the cup. */
+export function championshipTagTexture(multiplier: number) {
+  return canvasTexture(256, 128, (context) => {
+    const width = multiplier > 9 ? 212 : 168;
+    context.fillStyle = "#fffaf0";
+    context.strokeStyle = "#d9960f";
+    context.lineWidth = 9;
+    context.beginPath();
+    context.roundRect(128 - width / 2, 12, width, 104, 34);
+    context.fill();
+    context.stroke();
+    context.font = `900 92px ${DISPLAY_FONT}`;
+    context.fillStyle = "#7a4e00";
+    context.fillText(`×${multiplier}`, 128, 68, width - 26);
+  });
+}
+
 export function markerTexture(
   text: string,
   background: string,
@@ -1291,77 +1480,44 @@ export function noteTexture() {
   });
 }
 
-/** The face of a kept Chance card lying beside its holder's cash. */
-export function heldCardTexture(card: KeepCard) {
-  const angel = card === "Guardian Angel";
-  const escapeCard = card === "Escape";
-  const frame = angel ? "#e0a21c" : escapeCard ? "#2b6f9e" : "#1f8f84";
-  return canvasTexture(200, 280, (context) => {
+const HELD_FACES: Record<KeepCard, { frame: string; ground: string }> = {
+  "Guardian Angel": { frame: "#e0a21c", ground: "#ffd965" },
+  Coupon: { frame: "#1f8f84", ground: "#8fe3cf" },
+  Escape: { frame: "#2b6f9e", ground: "#a5e4fa" },
+};
+/**
+ * The face of a kept Chance card lying beside its holder's cash: the painted
+ * subject of the card. `ready` is told when that picture arrives.
+ */
+export function heldCardTexture(card: KeepCard, ready: () => void) {
+  const { frame, ground } = HELD_FACES[card];
+  const subject = new Image();
+  const texture = canvasTexture(200, 280, (context) => {
     context.fillStyle = frame;
     context.fillRect(0, 0, 200, 280);
     context.fillStyle = PAPER;
     context.beginPath();
-    context.roundRect(16, 16, 168, 248, 12);
+    context.roundRect(14, 14, 172, 252, 12);
     context.fill();
-    context.fillStyle = angel ? "#ffd965" : escapeCard ? "#b7edfa" : "#7fd6c8";
+    context.fillStyle = ground;
     context.beginPath();
-    context.roundRect(28, 28, 144, 146, 8);
+    context.roundRect(22, 22, 156, 176, 8);
     context.fill();
-    context.strokeStyle = INK;
-    context.lineWidth = 5;
-    if (angel) {
-      context.fillStyle = "#ffffff";
-      for (const side of [-1, 1]) {
-        context.beginPath();
-        context.ellipse(
-          100 + side * 34,
-          108,
-          34,
-          18,
-          side * -0.5,
-          0,
-          Math.PI * 2,
-        );
-        context.fill();
-        context.stroke();
-      }
-      context.fillStyle = "#f6d68a";
-      context.beginPath();
-      context.arc(100, 104, 18, 0, Math.PI * 2);
-      context.fill();
-      context.stroke();
-      context.strokeStyle = "#e3a422";
-      context.lineWidth = 7;
-      context.beginPath();
-      context.ellipse(100, 68, 26, 8, 0, 0, Math.PI * 2);
-      context.stroke();
-    } else if (escapeCard) {
-      // An open door marks the retained Island escape card.
-      context.strokeRect(68, 54, 64, 100);
-      context.beginPath();
-      context.moveTo(68, 54);
-      context.lineTo(110, 70);
-      context.lineTo(110, 150);
-      context.lineTo(68, 154);
-      context.closePath();
-      context.stroke();
-      context.fillStyle = INK;
-      context.beginPath();
-      context.arc(98, 110, 4, 0, Math.PI * 2);
-      context.fill();
-    } else {
-      context.fillStyle = INK;
-      context.font = `900 104px ${DISPLAY_FONT}`;
-      context.fillText("%", 100, 104);
-    }
     // Printed lines stand in for the card text.
     context.fillStyle = frame;
     for (const [y, width] of [
-      [198, 130],
-      [222, 112],
-      [246, 76],
+      [214, 130],
+      [238, 84],
     ]) {
-      context.fillRect(100 - width / 2, y, width, 9);
+      context.fillRect(100 - width / 2, y, width, 11);
     }
+    subject.onload = () => {
+      context.imageSmoothingQuality = "high";
+      context.drawImage(subject, 16, 26, 168, 168);
+      texture.needsUpdate = true;
+      ready();
+    };
   });
+  subject.src = cardSubject(card);
+  return texture;
 }

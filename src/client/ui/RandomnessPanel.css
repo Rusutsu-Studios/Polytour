@@ -1,0 +1,57 @@
+.proof-panel {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  text-align: center;
+}
+.proof-result {
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1.2;
+}
+/* Rooms saved with a public beacon: the evidence is text to read and copy. */
+.proof-panel[data-mode="drand"] {
+  justify-items: stretch;
+  gap: 12px;
+  text-align: left;
+}
+.proof-panel[data-mode="drand"] .proof-result {
+  font-size: 19px;
+}
+.proof-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+.proof-status[data-verified="true"] {
+  color: var(--mint-text);
+}
+.proof-panel :is(p, dl) {
+  margin: 0;
+}
+.proof-panel dl {
+  display: grid;
+  gap: 8px;
+}
+.proof-panel dt {
+  color: var(--nuit-soft);
+  font-weight: 700;
+}
+.proof-panel dd {
+  margin: 0;
+  font-weight: 800;
+}
+.proof-value {
+  overflow-wrap: anywhere;
+}
+.proof-panel input {
+  min-height: 44px;
+  font-size: 15px;
+}
+.proof-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

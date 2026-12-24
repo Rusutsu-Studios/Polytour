@@ -1,0 +1,171 @@
+/* The rule book: the four rules on the left page, the deck on the right one. */
+.help-dialog {
+  width: min(1160px, 100 * var(--uvw) - 48px);
+  max-width: none;
+  height: min(780px, 100 * var(--uvh) - 48px);
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: var(--outline);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--nuit);
+}
+.help-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.help-pages {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  min-height: 0;
+}
+/* Each page turns on its own: the rules stay in view beside the last card. */
+.help-pages > * {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.help-rules {
+  padding: 24px 30px;
+}
+/* The deck is already in view beside the rules. */
+.help-card-shortcut {
+  display: none;
+}
+.rules-list {
+  display: grid;
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: rules;
+}
+.rules-list li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-content: center;
+  column-gap: 18px;
+  min-height: 112px;
+  counter-increment: rules;
+}
+.rules-list li::before {
+  content: counter(rules);
+  position: absolute;
+  z-index: 1;
+  top: -8px;
+  left: -8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: var(--outline-s);
+  border-radius: 50%;
+  background: var(--yellow);
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1;
+}
+.rule-art {
+  --ground: #ffcf4d;
+  grid-row: 1 / 3;
+  align-self: center;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border: var(--outline-s);
+  border-radius: 20px;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ground) 76%, #ffffff) 57%,
+    var(--ground) 58%
+  );
+}
+.rules-list li:nth-child(2) .rule-art {
+  --ground: #6fe0ea;
+}
+.rules-list li:nth-child(3) .rule-art {
+  --ground: #f6625a;
+}
+.rules-list li:nth-child(4) .rule-art {
+  --ground: #93ecbb;
+}
+.rule-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.rules-list b {
+  align-self: end;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 20px;
+}
+.rules-list b + span {
+  margin-top: 2px;
+  line-height: 1.42;
+}
+.help-dice {
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 2px dashed var(--surface-deep);
+}
+.help-dice h3 {
+  font-size: var(--title-s);
+}
+.help-dice p {
+  margin-top: 8px;
+  font-size: 15px;
+}
+.help-foot {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  padding: 14px 18px 18px;
+  border-top: var(--outline);
+  background: var(--surface-soft);
+}
+.help-foot .button {
+  min-width: 260px;
+}
+@media (max-width: 860px) {
+  .help-pages {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .help-pages > * {
+    overflow: visible;
+  }
+  .help-card-shortcut {
+    display: inline-flex;
+    margin-bottom: 20px;
+  }
+  .help-foot .button {
+    width: 100%;
+  }
+}
+@media (max-width: 480px) {
+  .help-dialog {
+    width: calc(100 * var(--uvw) - 24px);
+  }
+  .help-rules {
+    padding: 20px 18px;
+  }
+  .rules-list li {
+    grid-template-columns: 76px minmax(0, 1fr);
+    column-gap: 12px;
+  }
+}
+/* A very short window scrolls the whole book. */
+@media (max-height: 520px) {
+  .help-dialog[open] {
+    display: block;
+    overflow-y: auto;
+  }
+  .help-pages,
+  .help-pages > * {
+    overflow: visible;
+  }
+}

@@ -1,169 +1,325 @@
-import { motion } from "motion/react";
-import type { CSSProperties, Ref } from "react";
-import type { GameEvent, PublicState } from "../../shared/engine/index.js";
-import { useLocale } from "../i18n.js";
-import { money, PLAYER_COLORS, tileName } from "./board-display.js";
+import type { ReactNode } from "react";
+import { getBoard, ruleEconomy } from "../../shared/board/index.js";
+import {
+  economyRule,
+  type GameEvent,
+  type PublicState,
+  type Seat,
+} from "../../shared/engine/index.js";
+import { translate, useLocale } from "../i18n.js";
+import { money, tileName } from "./board-display.js";
+import EventNote from "./EventNote.js";
+import { PurchasePicture, SoloPicture } from "./NoticePicture.js";
+import type { Mood } from "./PawnPortrait.js";
+import Show, {
+  ShowContinue,
+  ShowDialog,
+  ShowFact,
+  ShowPlayer,
+  ShowTitle,
+  type ShowTone,
+} from "./Show.js";
 import "./Notice.css";
 
 type Unaffordable = Extract<GameEvent, { type: "PurchaseUnaffordable" }>;
+type Bankruptcy = Extract<GameEvent, { type: "PlayerBankrupt" }>;
+type IslandTrip = Extract<GameEvent, { type: "SentToIsland" }>;
 
-/** The stage window: an irregular cloud over the board. */
-const STAGE =
-  "M118 122C150 62 262 74 332 64C424 50 522 42 612 58C706 70 756 132 738 232C728 300 746 360 690 404C600 444 222 446 120 412C60 382 72 302 80 242C86 182 88 150 118 122Z";
-/**
- * Generated scenes (docs/CARD_ART.md), one per player colour:
- * `buy-<seat>` and `buyout-<buyer seat>-<owner seat>`.
- */
-const SCENES = import.meta.glob<string>("./notice/*.webp", {
-  eager: true,
-  import: "default",
-});
-/**
- * Where each kind of scene holds its blank price sign: centre and width in the
- * 800 x 470 stage, where the image covers the stage.
- */
-const SIGNS = {
-  buy: { x: 532, y: 257, width: 236 },
-  buyout: { x: 530, y: 265, width: 231 },
-} as const;
-
-/** The scene in its cloud, with the real price written on its blank sign. */
-function NoticeArt({ scene, price }: { scene: string; price: string }) {
-  const sign = SIGNS[scene.startsWith("buyout") ? "buyout" : "buy"];
-  return (
-    <svg className="notice-art" viewBox="0 0 800 470" aria-hidden="true">
-      <defs>
-        <clipPath id="notice-stage">
-          <path d={STAGE} />
-        </clipPath>
-      </defs>
-      <path d={STAGE} fill="#fffdf6" stroke="#fffdf6" strokeWidth="14" />
-      <image
-        href={SCENES[`./notice/${scene}.webp`]}
-        width="800"
-        height="470"
-        preserveAspectRatio="xMidYMid slice"
-        clipPath="url(#notice-stage)"
-      />
-      <text
-        x={sign.x}
-        y={sign.y}
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontFamily="Trebuchet MS, Segoe UI, sans-serif"
-        // About 0.6 em per character keeps "1,16 M" inside the sign too.
-        fontSize={Math.min(sign.width / 4, (sign.width * 1.3) / price.length)}
-        fontWeight="900"
-        fill="#203c42"
-      >
-        {price}
-      </text>
-    </svg>
-  );
-}
-
-/** Everyone sees when a player cannot pay for the city they landed on. */
-export default function PurchaseNotice({
-  ref,
-  event,
-  state,
-  own,
-  readingMs,
-  reducedMotion,
-  onDone,
-}: {
-  ref: Ref<HTMLDialogElement>;
-  event: Unaffordable;
-  state: PublicState;
-  /** The viewer is this player, so the notice says "you". */
-  own: boolean;
+/** What every moment is given: how long it lasts and how to go on. */
+type NoteProps = {
   readingMs: number;
   reducedMotion: boolean;
   onDone: () => void;
+};
+type StageProps = NoteProps & {
+  /** The only player of this screen, so the notice says "you". */
+  own: boolean;
+  obscured: boolean;
+};
+
+const nameOf = (state: PublicState, seat: Seat | null) =>
+  state.players.find((player) => player.seat === seat)?.name;
+
+/** A painted scene on the stage, with one sentence and what it means. */
+function NoticeShow({
+  kind,
+  tone,
+  art,
+  player,
+  title,
+  children,
+  obscured,
+  readingMs,
+  reducedMotion,
+  onDone,
+}: NoteProps & {
+  kind: "notice" | "bankruptcy" | "doubles";
+  tone: ShowTone;
+  art: ReactNode;
+  player?: ReactNode;
+  title: string;
+  children: ReactNode;
+  obscured: boolean;
 }) {
   const { t } = useLocale();
-  const name =
-    state.players.find((player) => player.seat === event.seat)?.name ??
-    t("Joueur", "Player");
-  const cash =
-    state.players.find((player) => player.seat === event.seat)?.cash ?? 0;
-  const city = tileName(event.tile, state.config);
-  const buyout = event.purchase === "buyout";
-  const owner =
-    state.properties.find((property) => property.tile === event.tile)?.owner ??
-    null;
-  const verbFr = buyout ? "racheter" : "acheter";
-  const verbEn = buyout ? "buy out" : "buy";
-  const headline = own
-    ? t(
-        `Vous n’avez pas assez d’argent pour ${verbFr} ${city}`,
-        `You don’t have enough money to ${verbEn} ${city}`,
-      )
-    : t(
-        `${name} n’a pas assez d’argent pour ${verbFr} ${city}`,
-        `${name} doesn’t have enough money to ${verbEn} ${city}`,
-      );
   return (
-    <dialog
-      ref={ref}
+    <ShowDialog
       className="notice-dialog"
-      data-moment="notice"
+      obscured={obscured}
+      onDone={onDone}
+      data-moment={kind}
       aria-labelledby="notice-title"
       aria-describedby="notice-description"
-      onKeyDown={(keyboard) => {
-        if (keyboard.key === "Escape") keyboard.stopPropagation();
-      }}
-      onCancel={(cancel) => {
-        cancel.preventDefault();
-        onDone();
-      }}
-      style={{ "--notice-player": PLAYER_COLORS[event.seat] } as CSSProperties}
     >
-      <motion.div
-        className="notice-stage"
-        initial={reducedMotion ? false : { opacity: 0, scale: 0.86, y: 30 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ type: "spring", stiffness: 300, damping: 24 }}
-      >
-        <NoticeArt
-          scene={
-            buyout && owner !== null
-              ? `buyout-${event.seat}-${owner}`
-              : `buy-${event.seat}`
-          }
-          price={money(event.price)}
-        />
-        <motion.div
-          className="notice-banner"
-          initial={reducedMotion ? false : { opacity: 0, y: 40, rotate: -2 }}
-          animate={{ opacity: 1, y: 0, rotate: 0 }}
-          transition={{
-            delay: 0.12,
-            type: "spring",
-            stiffness: 380,
-            damping: 26,
-          }}
+      <Show tone={tone} reducedMotion={reducedMotion} art={art}>
+        {player}
+        <ShowTitle
+          id="notice-title"
+          size="sentence"
+          reducedMotion={reducedMotion}
         >
-          <div className="notice-paper">
-            <h2 id="notice-title">{headline}</h2>
-            <p id="notice-description">
-              {buyout ? t("Rachat", "Buyout") : t("Prix", "Price")}{" "}
-              <strong>{money(event.price)}</strong> · {t("Argent", "Cash")}{" "}
-              <strong>{money(cash)}</strong>
-            </p>
-            <div className="notice-reading" aria-hidden="true">
-              <motion.i
-                initial={{ scaleX: 1 }}
-                animate={{ scaleX: 0 }}
-                transition={{ duration: readingMs / 1000, ease: "linear" }}
-              />
-            </div>
-          </div>
-        </motion.div>
-        <button type="button" className="notice-continue" onClick={onDone}>
-          {t("Continuer", "Continue")} <span aria-hidden="true">↗</span>
-        </button>
-      </motion.div>
-    </dialog>
+          {title}
+        </ShowTitle>
+        {children}
+        <ShowContinue readingMs={readingMs} onClick={onDone}>
+          {t("Continuer", "Continue")}
+        </ShowContinue>
+      </Show>
+    </ShowDialog>
+  );
+}
+
+function Face({
+  seat,
+  state,
+  mood,
+}: {
+  seat: Seat;
+  state: PublicState;
+  mood: Mood;
+}) {
+  return (
+    <ShowPlayer seat={seat} name={nameOf(state, seat) ?? ""} mood={mood}>
+      {null}
+    </ShowPlayer>
+  );
+}
+
+/** What a refusal says and shows, on the stage as on a note. */
+function readPurchase(
+  event: Unaffordable,
+  state: PublicState,
+  own: boolean,
+  close = false,
+) {
+  const name = nameOf(state, event.seat) ?? translate("Joueur", "Player");
+  const city = tileName(event.tile, state.config);
+  const buyout = event.purchase === "buyout";
+  const verbFr = buyout ? "racheter" : "acheter";
+  const verbEn = buyout ? "buy out" : "buy";
+  const owner =
+    state.properties.find((entry) => entry.tile === event.tile)?.owner ?? null;
+  return {
+    buyout,
+    title: own
+      ? translate(
+          `Vous n’avez pas assez d’argent pour ${verbFr} ${city}`,
+          `You don’t have enough money to ${verbEn} ${city}`,
+        )
+      : translate(
+          `${name} n’a pas assez d’argent pour ${verbFr} ${city}`,
+          `${name} doesn’t have enough money to ${verbEn} ${city}`,
+        ),
+    art: (
+      <PurchasePicture
+        buyer={event.seat}
+        owner={buyout ? owner : null}
+        beach={getBoard(state.config)[event.tile].kind === "resort"}
+        price={money(event.price)}
+        close={close}
+      />
+    ),
+  };
+}
+
+/** You cannot pay for the city you landed on. */
+export default function PurchaseNotice({
+  event,
+  state,
+  own,
+  ...frame
+}: StageProps & { event: Unaffordable; state: PublicState }) {
+  const { t } = useLocale();
+  const { buyout, title, art } = readPurchase(event, state, own);
+  const cash =
+    state.players.find((player) => player.seat === event.seat)?.cash ?? 0;
+  return (
+    <NoticeShow {...frame} kind="notice" tone="plain" art={art} title={title}>
+      <p id="notice-description" className="show-fact notice-sums">
+        <span>
+          {buyout ? t("Rachat", "Buyout") : t("Prix", "Price")}{" "}
+          <strong>{money(event.price)}</strong>
+        </span>
+        <span className="sr-only"> · </span>
+        <span data-short="true">
+          {t("Argent", "Cash")} <strong>{money(cash)}</strong>
+        </span>
+      </p>
+    </NoticeShow>
+  );
+}
+
+/** The same refusal for somebody else: one sentence beside the picture. */
+export function PurchaseNote({
+  event,
+  state,
+  ...note
+}: NoteProps & { event: Unaffordable; state: PublicState }) {
+  useLocale();
+  const { title, art } = readPurchase(event, state, false, true);
+  return (
+    <EventNote
+      {...note}
+      seat={event.seat}
+      tone="plain"
+      moment="notice"
+      title={<h2 id="notice-title">{title}</h2>}
+      art={art}
+    />
+  );
+}
+
+/**
+ * A player is out: everyone sees who, that their creditor loses nothing, and
+ * what is for sale again. A debt to the bank itself needs no such line.
+ */
+export function BankruptcyNotice({
+  event,
+  previous,
+  own,
+  ...frame
+}: StageProps & {
+  event: Bankruptcy;
+  /** The table just before, while the player still owned their cities. */
+  previous: PublicState;
+}) {
+  const { t } = useLocale();
+  const name = nameOf(previous, event.seat) ?? t("Joueur", "Player");
+  const creditor = nameOf(previous, event.creditor);
+  const debt = money(event.writtenOff);
+  const freed = previous.properties.filter(
+    (property) => property.owner === event.seat,
+  ).length;
+  return (
+    <NoticeShow
+      {...frame}
+      kind="bankruptcy"
+      tone="bad"
+      art={<SoloPicture scene="bankrupt" seat={event.seat} />}
+      player={<Face seat={event.seat} state={previous} mood="dizzy" />}
+      title={
+        own
+          ? t("Vous êtes en faillite", "You are bankrupt")
+          : t(`${name} est en faillite`, `${name} is bankrupt`)
+      }
+    >
+      <ShowFact id="notice-description">
+        {[
+          creditor &&
+            event.writtenOff > 0 &&
+            t(
+              `${creditor} reçoit tout : la banque paie les ${debt} manquants.`,
+              `${creditor} is paid in full: the bank covers the missing ${debt}.`,
+            ),
+          freed === 0
+            ? t("Aucune propriété à reprendre.", "No property left to take.")
+            : freed === 1
+              ? t("1 propriété de nouveau libre.", "1 property is free again.")
+              : t(
+                  `${freed} propriétés de nouveau libres.`,
+                  `${freed} properties are free again.`,
+                ),
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      </ShowFact>
+    </NoticeShow>
+  );
+}
+
+/** Three doubles in a row: read why the pawn leaves for the Island. */
+export function DoublesNotice({
+  event,
+  state,
+  own,
+  ...frame
+}: StageProps & { event: IslandTrip; state: PublicState }) {
+  const { t } = useLocale();
+  const name = nameOf(state, event.seat) ?? t("Joueur", "Player");
+  const fee = money(ruleEconomy(economyRule(state.config)).islandReleaseFee);
+  return (
+    <NoticeShow
+      {...frame}
+      kind="doubles"
+      tone="bad"
+      art={<SoloPicture scene="doubles" seat={event.seat} />}
+      title={
+        own
+          ? t(
+              "Trois doubles de suite\u00a0: direction l’Île paisible",
+              "Three doubles in a row: off to the Island",
+            )
+          : t(
+              `Trois doubles de suite\u00a0: ${name} part sur l’Île paisible`,
+              `Three doubles in a row: ${name} goes to the Island`,
+            )
+      }
+    >
+      <ShowFact id="notice-description">
+        {own
+          ? t(
+              `Vous n’avancez pas et votre tour s’arrête. Au prochain, un double ou ${fee} pour repartir.`,
+              `You do not move and your turn ends. On the next one, doubles or ${fee} to leave.`,
+            )
+          : t(
+              `Le pion n’avance pas et le tour s’arrête. Au prochain, un double ou ${fee} pour repartir.`,
+              `The pawn does not move and the turn ends. On the next one, doubles or ${fee} to leave.`,
+            )}
+      </ShowFact>
+    </NoticeShow>
+  );
+}
+
+/** The same trip for somebody else. */
+export function DoublesNote({
+  event,
+  state,
+  ...note
+}: NoteProps & { event: IslandTrip; state: PublicState }) {
+  const { t } = useLocale();
+  const name = nameOf(state, event.seat) ?? t("Joueur", "Player");
+  return (
+    <EventNote
+      {...note}
+      seat={event.seat}
+      tone="bad"
+      moment="notice"
+      title={
+        <h2 id="notice-title">
+          {t(
+            `Trois doubles de suite\u00a0: ${name} part sur l’Île paisible`,
+            `Three doubles in a row: ${name} goes to the Island`,
+          )}
+        </h2>
+      }
+      art={<SoloPicture scene="doubles" seat={event.seat} close />}
+    >
+      <p id="notice-description">
+        {t(
+          "Le pion n’avance pas, le tour s’arrête.",
+          "The pawn does not move, the turn ends.",
+        )}
+      </p>
+    </EventNote>
   );
 }

@@ -131,6 +131,22 @@ function fade(channels, seconds, direction) {
     }
 }
 
+/** Plays `opening` from its beginning, then `channels` over its last ring. */
+function open(channels, opening, { at, level }, kind) {
+  const start = Math.round(at * RATE);
+  const gain = gainOf(measure(channels, kind) + level - measure(opening, kind));
+  return channels.map((channel, index) => {
+    const first = opening[index] ?? opening[0];
+    const mixed = new Float32Array(
+      Math.max(first.length, start + channel.length),
+    );
+    mixed.set(channel, start);
+    for (let frame = 0; frame < first.length; frame++)
+      mixed[frame] += first[frame] * gain;
+    return mixed;
+  });
+}
+
 async function encode(channels, bitrate) {
   const chunks = [];
   let description = null;
@@ -199,6 +215,13 @@ window.buildAudio = async (url, options) => {
   }
   if (options.fadeIn) fade(channels, options.fadeIn, "in");
   if (options.fadeOut) fade(channels, options.fadeOut, "out");
+  if (options.opening)
+    channels = open(
+      channels,
+      await decode(options.openingUrl),
+      options.opening,
+      options.kind,
+    );
   const before = measure(channels, options.kind);
   const peakBefore = db(peakOf(channels));
   const ceiling = gainOf(options.peak);

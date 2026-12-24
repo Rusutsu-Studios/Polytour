@@ -1,11 +1,21 @@
-import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
-import { LOT_TOP, tilePoint } from "../src/client/scene/board-layout.js";
+import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import {
+  LOT_TOP,
+  priceBandZ,
+  saleQuotePoint,
+  screenTop,
+  tilePoint,
+} from "../src/client/scene/board-layout.js";
+import {
+  type Action,
+  type ApplyActionResult,
   applyAction,
+  changeControl,
   createGame,
   DEFAULT_GAME_CONFIG,
   type GameState,
   propertyRefund,
+  type Seat,
   toPublic,
 } from "../src/shared/engine/index.js";
 import {
@@ -14,9 +24,15 @@ import {
   PROTOCOL_VERSION,
   RoomConfigSchema,
 } from "../src/shared/protocol/index.js";
-import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
+import {
+  boardScreenPoint,
+  clickBoardSpace,
+  expectQuarterTurn,
+  QUARTER_DRAG,
+} from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { chooseLanguage } from "./language.js";
+import { test } from "./test.js";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -131,7 +147,16 @@ async function enterSaleRoom(
       const message = ClientMessageSchema.parse(
         JSON.parse(String(raw)),
       ) as ClientMessage;
-      if (message.type === "sync") ws.send(welcome());
+      if (message.type === "sync") {
+        // The minute to decide starts when the page arrives, however long a
+        // busy computer took to open it.
+        if (sockets.length === 1 && seq === 0 && state.pending)
+          state = {
+            ...state,
+            pending: { ...state.pending, deadline: Date.now() + 60_000 },
+          };
+        ws.send(welcome());
+      }
       if (message.type === "intent") intents.push(message);
     });
   });
@@ -154,6 +179,24 @@ async function enterSaleRoom(
   await expect(page.locator(".sale-tile-quote")).toHaveCount(
     state.players[0].properties.length,
   );
+  /** Any seat's accepted action reaches this screen as the room sends it. */
+  const broadcast = (result: ApplyActionResult) => {
+    if (!result.ok) throw new Error(result.error.message);
+    state = result.state;
+    const fromSeq = seq + 1;
+    seq += result.events.length;
+    const ws = sockets.at(-1);
+    if (!ws) throw new Error("Expected the mock room socket");
+    ws.send(
+      JSON.stringify({
+        type: "events",
+        fromSeq,
+        toSeq: seq,
+        events: result.events,
+      }),
+    );
+    return result;
+  };
   return {
     intents,
     sockets,
@@ -166,31 +209,27 @@ async function enterSaleRoom(
     commit: (index: number) => {
       const intent = intents[index];
       expect(intent.atSeq).toBe(seq);
-      const result = applyAction(state, 0, intent.action, {
-        now: Date.now(),
-      });
-      if (!result.ok) throw new Error(result.error.message);
-      state = result.state;
-      const fromSeq = seq + 1;
-      seq += result.events.length;
-      const ws = sockets.at(-1);
-      if (!ws) throw new Error("Expected the mock room socket");
-      ws.send(JSON.stringify({ type: "ack", id: intent.id }));
-      ws.send(
-        JSON.stringify({
-          type: "events",
-          fromSeq,
-          toSeq: seq,
-          events: result.events,
-        }),
+      sockets.at(-1)?.send(JSON.stringify({ type: "ack", id: intent.id }));
+      return broadcast(
+        applyAction(state, 0, intent.action, { now: Date.now() }),
       );
-      return result;
     },
+    broadcast,
   };
 }
 
 const quote = (page: Page, tile: number) =>
   page.locator(`.sale-tile-quote[data-tile="${tile}"]`);
+const chosenQuotes = (page: Page) =>
+  page.locator('.sale-tile-quote[aria-pressed="true"]');
+/** A recovered snapshot starts the choice again. */
+async function clearSelection(
+  page: Page,
+  room: Awaited<ReturnType<typeof enterSaleRoom>>,
+) {
+  room.snapshot();
+  await expect(chosenQuotes(page)).toHaveCount(0);
+}
 
 test("Potato PC preserves developed properties, sale picking and city inspection", async ({
   page,
@@ -231,14 +270,19 @@ test("Potato PC preserves developed properties, sale picking and city inspection
     await page.screenshot({
       path: `.local/verification/potato-developed-sale-${viewport.width}.png`,
     });
+    // A second click takes the choice back, so each size starts afresh.
+    await clickBoardSpace(page, 11);
+    await expect(quote(page, 11)).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator(".sale-confirm")).toBeDisabled();
   }
+  await clickBoardSpace(page, 11);
   await page.locator(".sale-confirm").click();
   await expect.poll(() => room.intents.length).toBe(1);
   expect(room.intents[0].action).toEqual({ type: "Sell", tile: 11 });
   room.commit(0);
   // The settled sale stays open until its seller says they are done.
   await page
-    .getByRole("button", { name: "Terminer les ventes", exact: true })
+    .getByRole("button", { name: "Continuer la partie", exact: true })
     .click();
   await expect.poll(() => room.intents.length).toBe(2);
   expect(room.intents[1].action).toEqual({ type: "Decline" });
@@ -262,6 +306,9 @@ test("off-turn debtor selects highlighted cities on the board before confirming 
   await expect(confirm).toBeDisabled();
   await expect(page.locator(".sale-selection")).toContainText(
     "Choisissez une ville",
+  );
+  await expect(page.locator(".sale-selection")).toContainText(
+    "Cliquez une ou plusieurs villes en surbrillance",
   );
   await expect(page.locator(".decision-popup[open]")).toHaveCount(0);
   await expect(page.locator(".decision-sale select")).toHaveCount(0);
@@ -297,16 +344,23 @@ test("off-turn debtor selects highlighted cities on the board before confirming 
   await page.keyboard.press("Enter");
   await expect(quote(page, 11)).toBeFocused();
   await expect(quote(page, 11)).toHaveAttribute("aria-pressed", "true");
-  await expect(quote(page, 1)).toHaveAttribute("aria-pressed", "false");
+  // Choosing another property adds it: the panel counts both.
+  await expect(quote(page, 1)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".sale-selection")).toContainText("2 propriétés");
   await expect(page.locator(".sale-selection")).toContainText("Rome");
-  await expect(page.locator(".sale-ledger")).toContainText("260 k");
+  await expect(confirm).toContainText("870 k");
+  await expect(page.locator(".sale-ledger")).toContainText(
+    "Argent après vente",
+  );
+  await expect(page.locator(".sale-ledger")).toContainText("470 k");
   // A nonmodal sale keeps keyboard navigation on the board and its tools.
   await page.keyboard.press("Tab");
   await expect(quote(page, 25)).toBeFocused();
   await page.keyboard.press("Space");
   await expect(quote(page, 25)).toHaveAttribute("aria-pressed", "true");
-  await quote(page, 11).click();
+  await expect(confirm).toContainText(/Vendre les 3 · 1[.,]57\sM/);
 
+  // The panel is at its widest with several properties chosen.
   for (const size of [
     { width: 1280, height: 720 },
     { width: 1440, height: 900 },
@@ -358,6 +412,12 @@ test("off-turn debtor selects highlighted cities on the board before confirming 
       path: `.local/verification/sale-board-${size.width}.png`,
     });
   }
+  await quote(page, 1).click();
+  await quote(page, 25).click();
+  await expect(quote(page, 1)).toHaveAttribute("aria-pressed", "false");
+  await expect(quote(page, 25)).toHaveAttribute("aria-pressed", "false");
+  await expect(confirm).toContainText("Vendre · 660 k");
+  await expect(page.locator(".sale-ledger")).toContainText("260 k");
   expect(room.intents).toHaveLength(0);
   await confirm.click();
   await expect.poll(() => room.intents.length).toBe(1);
@@ -373,18 +433,54 @@ test("off-turn debtor selects highlighted cities on the board before confirming 
   });
   // The debt is settled, so the phase waits for the seller to finish with it.
   expect(room.state().players[0].cash).toBe(260_000);
-  await expect(page.locator(".decision-sale")).toContainText("Vendre encore ?");
+  await expect(page.locator(".decision-sale")).toContainText("Dette réglée !");
   await expect(page.locator(".sale-ledger")).toContainText("Argent");
   await expect(page.locator(".sale-ledger")).toContainText("260 k");
   await expect(page.locator(".sale-tile-quote")).toHaveCount(2);
   await expect(
-    page.getByRole("button", { name: "Terminer les ventes" }),
+    page.getByRole("button", { name: "Continuer la partie" }),
   ).toBeVisible();
+  await expect(page.locator(".sale-confirm")).toHaveCount(0);
   await page.screenshot({ path: ".local/verification/sale-settled-fr.png" });
+  // Playing on stays the big answer; selling more is the small one, and only
+  // for a city the seller went to choose.
+  await quote(page, 25).click();
+  const more = page.locator(".sale-confirm");
+  await expect(more).toContainText("Vendre · 700 k");
+  await expect(more).not.toHaveClass(/primary/);
+  for (const size of DESKTOP_SIZES) {
+    await page.setViewportSize(size);
+    const small = await more.boundingBox();
+    const big = await page
+      .getByRole("button", { name: "Continuer la partie" })
+      .boundingBox();
+    if (!small || !big) throw new Error("Both answers expected");
+    expect(big.width * big.height).toBeGreaterThan(
+      small.width * small.height * 1.5,
+    );
+    const word = await more.locator(".price-verb").boundingBox();
+    const price = await more.locator(".price-tag").boundingBox();
+    if (!word || !price) throw new Error("A word and its amount expected");
+    expect(word.y + word.height).toBeLessThanOrEqual(price.y + 1);
+    await page.screenshot({
+      path: `.local/verification/sale-more-${size.width}.png`,
+    });
+  }
+  await quote(page, 25).click();
+  await expect(more).toHaveCount(0);
+  // The settled panel is taller, yet it clears every price on a small screen.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect
+    .poll(async () => {
+      const price = await quote(page, 1).boundingBox();
+      const dock = await page.locator(".decision-sale").boundingBox();
+      return price && dock ? dock.y - price.y - price.height : -1;
+    })
+    .toBeGreaterThanOrEqual(0);
   await chooseLanguage(page, "en");
-  await expect(page.locator(".decision-sale")).toContainText("Sell more?");
+  await expect(page.locator(".decision-sale")).toContainText("Debt settled!");
   await expect(page.locator(".sale-ledger")).toContainText("Cash");
-  const finish = page.getByRole("button", { name: "Finish selling" });
+  const finish = page.getByRole("button", { name: "Keep playing" });
   await finish.focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => room.intents.length).toBe(2);
@@ -402,6 +498,9 @@ test("off-turn debtor selects highlighted cities on the board before confirming 
 
 test.describe("standard animation playback", () => {
   test.use({ reducedMotion: "no-preference" });
+  // The panel returns once the sale has played. A slow software renderer draws
+  // less than two frames a second, which stretches that animation past 5 s.
+  const salePlayed = { timeout: 30_000 };
 
   test("remaining debt and recovered snapshots require a fresh choice", async ({
     page,
@@ -417,7 +516,7 @@ test.describe("standard animation playback", () => {
     await expect.poll(() => room.intents.length).toBe(1);
     room.commit(0);
     await expect(quote(page, 1)).toHaveCount(0);
-    await expect(page.locator(".sale-tile-quote")).toHaveCount(2);
+    await expect(page.locator(".sale-tile-quote")).toHaveCount(2, salePlayed);
     await expect(page.locator(".decision-sale")).toBeVisible();
     await expect(page.locator(".sale-selection")).toContainText(
       "Choisissez une ville",
@@ -425,6 +524,17 @@ test.describe("standard animation playback", () => {
     await expect(confirm).toBeDisabled();
     await expect(page.locator(".sale-ledger")).toContainText("190 k");
     expect(room.state().players[0].cash).toBe(-190_000);
+    // The button went out of use under a still pointer: nobody asked why, and an
+    // explanation would hide the clock. It answers as soon as it is pressed.
+    const reason = page.locator("#disabled-action-hint");
+    await expect(reason).not.toBeVisible();
+    await page.mouse.down();
+    await expect(reason).toBeVisible();
+    await page.mouse.up();
+    await page.mouse.move(5, 5);
+    await expect(reason).not.toBeVisible();
+    await confirm.hover();
+    await expect(reason).toBeVisible();
 
     await quote(page, 11).click();
     await expect(confirm).toBeEnabled();
@@ -463,10 +573,11 @@ test.describe("standard animation playback", () => {
     expect(room.state().players[0].cash).toBe(510_000);
     // One city is left and the debt is gone: selling on is the seller's call.
     await expect(page.locator(".decision-sale")).toContainText(
-      "Vendre encore ?",
+      "Dette réglée !",
+      salePlayed,
     );
     await expect(page.locator(".sale-tile-quote")).toHaveCount(1);
-    await page.getByRole("button", { name: "Terminer les ventes" }).click();
+    await page.getByRole("button", { name: "Continuer la partie" }).click();
     await expect.poll(() => room.intents.length).toBe(3);
     expect(room.intents[2].action).toEqual({ type: "Decline" });
     room.commit(2);
@@ -478,6 +589,123 @@ test.describe("standard animation playback", () => {
     expect(room.state().players[0].cash).toBe(510_000);
     expect(room.errors).toEqual([]);
   });
+
+  test("several properties sell with one confirmation, and a lost connection sells none", async ({
+    page,
+  }) => {
+    const room = await enterSaleRoom(page);
+    const confirm = page.locator(".sale-confirm");
+    for (const tile of [1, 11, 25]) await quote(page, tile).click();
+    await expect(chosenQuotes(page)).toHaveCount(3);
+    await room.sockets[0].close({
+      code: 1011,
+      reason: "Test sale reconnection",
+    });
+    await expect.poll(() => room.sockets.length).toBe(2);
+    await expect(page.locator(".match-connection")).toHaveAttribute(
+      "data-state",
+      "online",
+    );
+    await expect(chosenQuotes(page)).toHaveCount(0);
+    await expect(confirm).toBeDisabled();
+    expect(room.intents).toHaveLength(0);
+
+    for (const tile of [1, 25, 11]) await quote(page, tile).click();
+    await expect(confirm).toContainText(/Vendre les 3 · 1[.,]57\sM/);
+    await quote(page, 25).click();
+    await expect(quote(page, 25)).toHaveAttribute("aria-pressed", "false");
+    await expect(confirm).toContainText("Vendre les 2 · 870 k");
+    await confirm.click();
+    await expect.poll(() => room.intents.length).toBe(1);
+    expect(room.intents[0].action).toEqual({
+      type: "SellMany",
+      tiles: [1, 11],
+    });
+    room.commit(0);
+    // Both leave the board, one after the other; the third is still for sale.
+    await expect(quote(page, 1)).toHaveCount(0);
+    await expect(quote(page, 11)).toHaveCount(0);
+    await expect(page.locator(".decision-sale")).toContainText(
+      "Dette réglée !",
+    );
+    await expect(page.locator(".sale-ledger")).toContainText("470 k");
+    await expect(page.locator(".sale-tile-quote")).toHaveCount(1);
+    await expect(quote(page, 25)).toHaveAttribute("aria-pressed", "false");
+    expect(room.intents).toHaveLength(1);
+    expect(room.state().players[0].cash).toBe(470_000);
+    expect(room.errors).toEqual([]);
+  });
+
+  for (const granted of [false, true]) {
+    test(`a pause the others ${granted ? "grant and end" : "refuse"} keeps the chosen properties`, async ({
+      page,
+    }) => {
+      const room = await enterSaleRoom(page);
+      const confirm = page.locator(".sale-confirm");
+      const menu = page.locator(".pause-dialog");
+      for (const tile of [1, 11, 25]) await quote(page, tile).click();
+      await expect(chosenQuotes(page)).toHaveCount(3);
+      const move = (seat: Seat, action: Action, now = Date.now()) =>
+        room.broadcast(applyAction(room.state(), seat, action, { now }));
+
+      move(1, { type: "RequestPause" });
+      await expect(menu).toBeVisible();
+      await expect(chosenQuotes(page)).toHaveCount(3);
+      if (granted) {
+        for (const seat of [0, 2, 3] as const)
+          move(seat, { type: "VotePause", accept: true });
+        await expect(page.locator(".match-paused")).toBeVisible();
+        const { pending } = room.state();
+        move(1, { type: "ResumeGame" }, Date.now() + 5_000);
+        // The same decision carries on, with the time the pause took.
+        expect(room.state().pending?.deadline).toBeGreaterThan(
+          pending?.deadline ?? Number.POSITIVE_INFINITY,
+        );
+        await expect(page.locator(".match-paused")).toHaveCount(0);
+      } else {
+        move(2, { type: "VotePause", accept: false });
+        room.broadcast(changeControl(room.state(), 3, "bot", Date.now()));
+      }
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await expect(chosenQuotes(page)).toHaveCount(3);
+      await expect(confirm).toContainText(/Vendre les 3 · 1[.,]57\sM/);
+      await confirm.click();
+      await expect.poll(() => room.intents.length).toBe(1);
+      expect(room.intents[0].action).toEqual({
+        type: "SellMany",
+        tiles: [1, 11, 25],
+      });
+      expect(room.errors).toEqual([]);
+    });
+  }
+});
+
+test("a room whose sale closes with the debt keeps one choice at a time", async ({
+  page,
+}) => {
+  const room = await enterSaleRoom(page);
+  const { sellBeyondDebt: _marker, ...config } = room.state().config;
+  room.snapshot({ ...room.state(), config });
+  await expect(page.locator(".sale-selection")).toContainText(
+    "Cliquez une ville en surbrillance",
+  );
+  await quote(page, 1).click();
+  await expect(quote(page, 1)).toHaveAttribute("aria-pressed", "true");
+  await quote(page, 11).click();
+  await expect(quote(page, 11)).toHaveAttribute("aria-pressed", "true");
+  await expect(chosenQuotes(page)).toHaveCount(1);
+  // A second click on the only choice keeps it.
+  await quote(page, 11).click();
+  await expect(quote(page, 11)).toHaveAttribute("aria-pressed", "true");
+  await page.locator(".sale-confirm").click();
+  await expect.poll(() => room.intents.length).toBe(1);
+  expect(room.intents[0].action).toEqual({ type: "Sell", tile: 11 });
+  room.commit(0);
+  // The debt is covered, so this sale ends there.
+  await expect(page.locator(".decision-sale")).toHaveCount(0);
+  expect(room.state().players[0].properties).toEqual([1, 25]);
+  expect(room.errors).toEqual([]);
 });
 
 test("every city and resort sale quote remains clickable at each desktop size", async ({
@@ -513,9 +741,99 @@ test("every city and resort sale quote remains clickable at each desktop size", 
       await target.click();
       await expect(target).toHaveAttribute("aria-pressed", "true");
     }
+    await expect(page.locator(".sale-selection")).toContainText(
+      "24 propriétés",
+    );
     await page.screenshot({
       path: `.local/verification/sale-all-properties-${size.width}.png`,
     });
+    await clearSelection(page, room);
+  }
+  expect(room.intents).toHaveLength(0);
+  expect(room.errors).toEqual([]);
+});
+
+test("a seller reads the name, the rent and the price tag of every city", async ({
+  page,
+}) => {
+  const room = await enterSaleRoom(page, true, true);
+  const tiles = room.state().players[0].properties;
+  /** The middle and both ends of a name and of a rent, as the board prints them. */
+  const prints = tiles.flatMap((tile) =>
+    [screenTop(tile) * 0.203, priceBandZ(tile)].flatMap((across) =>
+      [-0.38, 0, 0.38].map((along) => tilePoint(tile, along, across)),
+    ),
+  );
+  const covered = async () => {
+    const marks = await Promise.all(
+      prints.map(([x, z]) => boardScreenPoint(page, { x, y: LOT_TOP, z })),
+    );
+    return page.locator(".sale-tile-quote").evaluateAll((quotes, points) => {
+      // A chosen tag leans: its own size says more than the box around it.
+      const boxes = quotes.map((quote) => {
+        const { x, y, width, height } = quote.getBoundingClientRect();
+        const tag = quote as HTMLElement;
+        return new DOMRect(
+          x + (width - tag.offsetWidth) / 2,
+          y + (height - tag.offsetHeight) / 2,
+          tag.offsetWidth,
+          tag.offsetHeight,
+        );
+      });
+      const frame = [
+        ...document.querySelectorAll(
+          ".strip-ribbon, .scoreboard, .match-topbar",
+        ),
+      ].map((piece) => piece.getBoundingClientRect());
+      return {
+        prints: points.filter(({ x, y }) =>
+          [...boxes, ...frame].some(
+            (box) =>
+              x > box.left && x < box.right && y > box.top && y < box.bottom,
+          ),
+        ).length,
+        neighbours: boxes.filter((box, index) =>
+          [...boxes.slice(index + 1), ...frame].some(
+            (other) =>
+              other.left < box.right &&
+              other.right > box.left &&
+              other.top < box.bottom &&
+              other.bottom > box.top,
+          ),
+        ).length,
+      };
+    }, marks);
+  };
+  // Many chosen cities: the strip is at its tallest, and the board at its highest.
+  for (const tile of tiles.slice(0, 8)) await quote(page, tile).click();
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 1440, height: 900 },
+    { width: 1536, height: 730 },
+    { width: 1920, height: 1080 },
+    // A browser window on a small laptop: the board slides up to the bar.
+    { width: 1366, height: 650 },
+  ]) {
+    await page.setViewportSize(size);
+    // Quotes follow the board a little after a resize.
+    await expect
+      .poll(covered, { timeout: 20_000, message: `${size.width} px` })
+      .toEqual({ prints: 0, neighbours: 0 });
+  }
+  const center = await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 });
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.down();
+  await page.mouse.move(center.x + QUARTER_DRAG, center.y, { steps: 6 });
+  await page.mouse.up();
+  await expectQuarterTurn(page);
+  for (const size of [
+    { width: 1366, height: 650 },
+    { width: 1920, height: 1080 },
+  ]) {
+    await page.setViewportSize(size);
+    await expect
+      .poll(covered, { timeout: 20_000, message: `turned, ${size.width} px` })
+      .toEqual({ prints: 0, neighbours: 0 });
   }
   expect(room.intents).toHaveLength(0);
   expect(room.errors).toEqual([]);
@@ -582,6 +900,7 @@ test("combined country and reference sale targets stay usable through 4K", async
     await page.screenshot({
       path: `.local/verification/combined-reference-sale-${size.width}.png`,
     });
+    await clearSelection(page, room);
   }
   expect(room.intents).toHaveLength(0);
   expect(room.errors).toEqual([]);
@@ -765,14 +1084,11 @@ for (const viewport of DESKTOP_SIZES) {
         const center = await boardScreenPoint(page, { x: 0, y: LOT_TOP, z: 0 });
         await page.mouse.move(center.x, center.y);
         await page.mouse.down();
-        await page.mouse.move(center.x + 60, center.y + 12, { steps: 6 });
+        await page.mouse.move(center.x + QUARTER_DRAG, center.y + 12, {
+          steps: 6,
+        });
         await page.mouse.up();
-        await expect
-          .poll(
-            async () => Number(await board.getAttribute("data-board-yaw")),
-            { timeout: 20_000 },
-          )
-          .not.toBe(0);
+        await expectQuarterTurn(page);
         const shifted = await boardScreenPoint(page, {
           x: 0,
           y: LOT_TOP,
@@ -792,8 +1108,8 @@ for (const viewport of DESKTOP_SIZES) {
           .not.toBe(0);
       }
       const world = [1, 11, 25].map((tile) => {
-        const [x, z] = tilePoint(tile, 0, 0.3);
-        return { tile, x, y: LOT_TOP + 0.08, z };
+        const [x, y, z] = saleQuotePoint(tile, zoom === 2 ? Math.PI / 2 : 0);
+        return { tile, x, y, z };
       });
       await expect
         .poll(

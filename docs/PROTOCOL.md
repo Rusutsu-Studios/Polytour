@@ -22,7 +22,13 @@ debug socket has been removed; `/api/health` remains.
   without a location mapping. This endpoint does not locate the room's DO.
 
 - `POST /api/rooms {name, config?, bots?}` returns 201 and `{roomCode, seat, token}`.
-  `bots` (0–3, default 0) seats server bots after the creator; Play asks for three.
+  `bots` (0–7, default 0) seats server bots after the creator. The app leaves it out:
+  Play opens a room with its creator alone.
+  A `name` keeps every script and emoji, up to 24 characters. Control and text
+  direction characters are taken out, and a name with nothing to see is
+  `invalid-room` (400). The same rule covers joining and local players.
+  `timeLimitMinutes` goes up to 1,440 (one day): a longer one is stored as one day.
+  A room saved with a longer match keeps it while its other settings change.
   Creation attempts first pass the fixed `room-creation` edge key (120/minute per
   Cloudflare location), then the Matchmaker named `room-admission` (burst 60,
   refill 1/second, at most 1,000 admissions per UTC day in one persisted record).
@@ -33,9 +39,19 @@ debug socket has been removed; `/api/health` remains.
 - `POST /api/rooms/:code/join {name}` returns 200 and another capability. An open
   lobby seats the newcomer in the first empty place, otherwise in the first bot's
   place. A locked room, a match in progress (or finished) puts them in the waiting
-  list instead and returns `seat: null`. `room-full` (409) means four people already
-  hold the places, or six people already wait. Creation limits do not apply to
-  joining, reconnecting or moves.
+  list instead and returns `seat: null`. `room-full` (409) means people already hold
+  every place of a lobby, or eight people already wait. During a match people can
+  wait even when every place is held: any player can go away and leave one.
+  When eight people wait, a newcomer takes the place in line of the one who asked
+  first and did not connect once within ten seconds.
+  Creation limits do not apply to joining, reconnecting or moves.
+- `GET /api/rooms/:code` returns 200 and `{status, locked}`, or `room-not-found`
+  (404). Who is in the room is only told to its people, in `lobby`.
+- Joining and looking up a room share two edge limits with keys of our own: the
+  room code (120/minute) and one fixed key per Cloudflare location (6,000/minute).
+  Above them the answer is 429 `rate-limited` with `Retry-After: 60` and `no-store`.
+  When the limiter itself fails, the request goes on. Connections and departures of
+  people already in a room are not counted.
 - `POST /api/rooms/:code/leave`, authenticated with `Authorization: Bearer <token>`,
   returns 200 and `{ok:true}` after departure. In a lobby it releases the device's
   seat and local players, revokes its capability and closes all its sockets with
@@ -47,7 +63,9 @@ debug socket has been removed; `/api/health` remains.
   During a match, seated devices retain their places and capability, close all
   their sockets and receive the usual grace for every local player too. Temporary
   socket disconnection keeps lobby seats and leadership for reconnect. The client
-  clears credentials only after confirmation (or 401/404 when already unavailable).
+  clears credentials only after confirmation (or 401 when already unavailable). An
+  unknown room and an unknown capability get the same 401 `unauthorized`, here and
+  on the WebSocket.
 - `/api/health`, `/api/rooms/:code/health` and `/api/queues/:mode/health` report
   service liveness directly from the Worker, without a Durable Object lookup.
   Room health validates the code format but does not establish that a room exists.
@@ -61,12 +79,16 @@ debug socket has been removed; `/api/health` remains.
   watch the match) but cannot act. When they get a place, the same socket gets a
   fresh `welcome` with its new seat; when the leader returns to the lobby, every
   socket gets a `welcome` with `seq: 0` and no snapshot.
-  Replay then sends the contiguous events and any persisted dice proof receipts.
+  Replay then sends the contiguous events and any persisted dice proof receipts. One
+  person gets a replay at most every five seconds; in between, the `welcome` carries
+  a snapshot instead. The others receive `lobby` and `presence` on the first `sync`
+  of a socket, or when it gave somebody a place, not each time it asks again.
 - New servers optionally advertise `roomDebugVersion: 1` in `welcome`. Only then,
   while Debug is open, the client requests `debug-info` once on open/reconnect.
   The socket-specific `room-diagnostics {value}` response is validated by
   `shared/protocol/room-diagnostics.ts`. It contains the requesting socket's saved
-  Worker ingress metadata, connected seats' ingress POPs, the `GameRoom` class,
+  Worker ingress metadata, connected seats' ingress POPs (an empty list for someone
+  without a seat), the `GameRoom` class,
   local SQLite storage and an optional enforced jurisdiction. Exact physical DO
   location is always null: it is not exposed by the runtime. No IP, capability,
   DO identifier or database contents are exposed. Diagnostics are neither game
@@ -79,36 +101,119 @@ debug socket has been removed; `/api/health` remains.
   cannot be attributed to a new measurement. Socket replacement resets that FIFO.
   Old servers without the capability are never sent these new debug messages.
 - The room leader is `lobby.hostSeat`: the creator, until they hand the role on.
+  During a match, and on its results, a leader who is gone (see `absent` below)
+  loses the role to the first person clockwise who is there with their own device.
+  With nobody there it passes when somebody comes back. A former leader returns as
+  an ordinary player, and a waiting member never leads.
   Leader operations are `start {fillBots}`, `settings {config}`, `add-bot {seat}`,
-  `remove-bot {seat}` (these four in the lobby only), `transfer-host {seat}`,
-  `lock {locked}`, `admit {member}`, `deny {member}`, `replace-bot {member, seat}`
-  (during a match) and `return-to-lobby` (during or after a match). Anyone else
-  gets `host-only`; a waiting member gets `not-seated` for any operation.
-  A room has four places and starts with two to four players. `add-bot` seats a
-  server bot on an empty place (`seat-taken` otherwise) and `remove-bot` frees a
-  bot's place (`not-a-bot` otherwise). `start {fillBots: true}` seats bots in every
-  empty place; `start {fillBots: false}` starts with the occupied places and is
-  rejected with `players-required` below two. Each player keeps its lobby seat
-  number (colour and corner) in the match, so a smaller match can have gaps such
-  as seats 0, 1 and 3. Settings are validated and freeze when the match starts.
+  `remove-bot {seat}`, `remove-player {seat}` (these five in the lobby only),
+  `transfer-host {seat}`,
+  `lock {locked}`, `admit {member}`, `deny {member}`, `replace-bot {member, seat}`,
+  `replace-bot-local {seat, name}`, `decline-claim {member}` (these three during a match) and `return-to-lobby` (during or after a match). Anyone else
+  gets `host-only`; a waiting member gets `not-seated` for any operation except
+  `claim-seat`.
+  A room has eight places (four when it was opened before rules version 15) and
+  starts with two to eight players. `lobby.seats` has one entry per place. `add-bot` seats a
+  server bot on any empty place (`seat-taken` if someone has it, `unknown-seat` if a
+  four-place room does not have it) and `remove-bot` frees a bot's place (`not-a-bot`
+  otherwise). Nobody else changes place in the lobby. `start {fillBots: true}` completes a
+  smaller table to four players with bots; `start {fillBots: false}` starts with the occupied places and is
+  rejected with `players-required` below two. A match needs its four corners (seats 0
+  to 3) first: at the start, players from seats 4 to 7 take the empty ones in seat order,
+  with their figurine, and their devices get a new `welcome` just before the match
+  events. Everyone else keeps their lobby seat number (colour and corner), so a smaller
+  match can have gaps such as seats 0, 1 and 3. Settings are validated and freeze when the match starts.
 - `transfer-host` needs another person with their own device (`not-transferable`
-  for the leader's seat, a bot, an empty place or a local player). `lock` holds
+  for the leader's seat, a bot, an empty place, a local player or, once the match
+  started and until everyone is back in the lobby, a player who is gone or not
+  connected). `lock` holds
   newcomers as `approved: false` members; unlocking admits them all. `admit` seats
-  an admitted member at once in a lobby (if a place is free and they are
-  connected); `deny` removes a member and closes their sockets with code 4003
-  (`Not admitted`), so their capability stops working. `replace-bot` hands a bot's
-  place to an admitted member: the engine emits `PlayerControlChanged {seat,
+  an admitted member at once in a lobby (in an empty place, else instead of a bot,
+  while they are connected); `deny` removes a member and closes their sockets with code 4003
+  (`Not admitted`), so their capability stops working. A later connection with it is
+  accepted, then closed the same way on its first message, so someone who was offline
+  hears it too. `replace-bot` hands the
+  place of a bot, or of a player who is gone, to an admitted member: the engine emits `PlayerControlChanged {seat,
   control: "human", name}` and the seat keeps its money, cities, cards and turn.
-  It is refused while dice, a pause vote or an accepted pause are pending.
-  `return-to-lobby` discards the match
-  (state, event log, commands, timers) and keeps places, bots, settings and the
-  frozen rules version; admitted members then take empty places, then bots' places.
+  If that seat was deciding, `DecisionOpened` gives the newcomer the whole decision
+  window. It is refused while dice or a pause vote are pending; an accepted pause
+  allows it. `replace-bot-local` does the same for someone sharing the leader's
+  screen, who becomes a local player.
+- `remove-player {seat}` takes a person with their own device out of the lobby
+  (`not-removable` for the leader's seat, a bot, an empty place or a local player).
+  In one step it frees the seat and its local players, revokes the capability and
+  locks the room, so that person can only come back if the leader lets them in. Their
+  sockets close with code 4003 (`Removed`), as does a later connection with that
+  capability, on its first message, and an admitted person who waits takes the place.
+  The room remembers the last 32 people it removed or denied; older capabilities get
+  the plain 401.
+- An operation that asks for what the room already has (`settings`, `lock`,
+  `choose-pawn`, `bot-difficulty`, `admit`, `claim-seat`, `decline-claim`) gets its
+  `ack` and changes nothing: no write, no `lobby` for the others.
+- Operations that change the room are counted. A device can make 40 at once and gets
+  one back every three seconds; the room as a whole 90, and one back every second.
+  The leader counts towards the room but is only held up by their own 40. Beyond that
+  the answer is `rate-limited`: nothing changes and the socket stays open. The room
+  stores the count, so reconnecting does not reset it. Game actions are not counted,
+  except `RequestPause` from someone who plays alone: 20 in a row, then one every ten
+  seconds (`ResumeGame` always works).
+- `claim-seat {seat | null}` belongs to admitted waiting members during a match:
+  they ask for the place of a live bot or of a player who is gone, change their mind
+  or withdraw (`already-seated`, `not-admitted`, `game-not-started`, `game-over`,
+  `not-a-bot`, `player-present`). The request shows
+  as `lobby.waiting[n].wants`, survives a reload and grants nothing by itself: the
+  leader answers with `replace-bot` or `decline-claim`. Filling a place clears every
+  request for it, and so does the return of the player it belongs to.
+- `lobby.seats[n].absent: true` marks a player of an active match who is gone; the
+  field is omitted otherwise. Only the room decides it, for a whole device: every
+  socket stayed closed through the 60-second grace, or the device is connected but
+  let its last two decisions or more run out without a sign of life, over at least 60
+  seconds from the opening of the first, or from a later sign of life, to the end of
+  the last. With short decisions that takes more than two. A decision that ran out
+  before the device connected or gave its last sign of life does not count.
+  `lobby.seats[n].missed` (on a device's own seat, omitted at zero) counts
+  those decisions, and the client asks its player from the first one, as long as the
+  match is active and somebody on that screen is not bankrupt. Any message a
+  person causes is a sign of life, even a refused one; `sync`, `ping`, `debug-info`
+  and `consider {tile: null}` are not. `here`, with no other field and no answer, is
+  the sign for a click or key that sends nothing else. A sign of life or a
+  reconnection clears the count, the mark and the requests for those places. An
+  agreed pause clears every count.
+- `replace-bot` and `replace-bot-local` check this again at the moment of the change
+  and answer `player-present` when the player is there: a present player never loses
+  their place. Other people sharing the screen of a replaced device become server
+  bots in the same change (`PlayerControlChanged {control: "bot"}`); replacing a
+  local player alone changes only that seat. The former capability stops working:
+  open sockets close with code 4004 and the newcomer's name as the reason, and a
+  later connection is accepted, then closed the same way on its first message. (A
+  close sent along with the upgrade can be lost.) That person can join again with
+  the code like anybody else.
+- `choose-pawn {seat, pawn}` (lobby only) picks a cosmetic figurine for the sender's
+  own seat or local players (`not-your-seat`). Bots give theirs up; another person's
+  is refused with `pawn-taken`. `lobby.seats[n].pawn` is the resolved figurine,
+  unique at the table, and freezes when the match starts.
+- `consider {tile | null, seat?}` tells the others which space the deciding player
+  looks at before confirming. The room relays it as `considering {seat, tile}` to the
+  other synced sockets only when that seat owes the pending decision, the sender
+  controls it and the tile is among its `legalActions`. Anything else is dropped
+  silently. It is never stored, acknowledged, replayed or part of the event
+  sequence; clients clear it on the next `events` or `welcome`, and on a `presence`
+  of that seat. During a `sell` decision they keep it through a batch made only of
+  `PauseChanged`, `GameResumed` and `PlayerControlChanged` for other seats, because
+  the seller keeps their choice too and does not send it again.
+- `return-to-lobby` discards the match
+  (state, event log, commands, timers, requests) and keeps places, bots, settings and
+  the frozen rules version; admitted members then take empty places, then bots'.
 - Local players share a device: `add-local {seat, name}` (lobby only, any seated
-  device, an empty place) and `remove-local {seat}` (its device or the leader;
+  device, any empty place) and `remove-local {seat}` (its device or the leader;
   `not-local` for any other seat). `lobby.seats[n].controller` names the device's
   seat. Intents carry an optional `seat` for a local player; a device may only name
   its own seat or its local players (`not-your-seat`). Local players connect,
   disconnect and get their 60-second grace together with their device.
+- Protocol version 11 opens seats 4 to 7 and adds `claim-seat`, `decline-claim`,
+  `replace-bot-local`, `choose-pawn`, `consider` / `considering`,
+  `lobby.waiting[n].wants`, `lobby.seats[n].pawn`, `absent` and `missed`, the
+  `here` message and close codes 4004 and 4005; older clients reload.
 - Protocol version 10 adds the public `PurchaseUnaffordable {seat, tile,
   purchase: "buy" | "buyout", price}` event, which changes no state; older
   clients reload.
@@ -116,7 +221,7 @@ debug socket has been removed; `/api/health` remains.
   `difficulty: "easy" | "medium" | "hard"`. Only the leader can change a real
   bot before starting (`host-only`, `not-a-bot`, `game-already-started`). A lobby
   bot reports its effective `botDifficulty`; humans and empty places omit it.
-  Explicit seat choices survive room-default changes, compaction, reload and
+  Explicit seat choices survive room-default changes, a new place at the start, reload and
   return to the lobby. Unselected bots follow the room default until starting;
   each bot's actual level is then frozen in `players[n].botDifficulty`. Human
   replacements clear an individual level and disconnect takeover uses the
@@ -149,12 +254,13 @@ debug socket has been removed; `/api/health` remains.
   (nullable
   `you.seat`, `lobby.locked`, `lobby.waiting`, `seats[n].controller`); older
   clients reload. Version 3 reloaded clients before the regrouped board.
-  New rooms freeze rules version 14 with `boardRule: "country"`,
+  New rooms freeze rules version 15 (eight places) with `boardRule: "country"`,
   `economyRule: "reference"`, `hotelPurchaseRule: "staged-hotels"`,
   `sellBackPercent: 100`, `sellBeyondDebt: true`, `worldTourRule: "free-and-own"`,
   `resortFestivals: false`,
   `fourResortRent: true`, `buildAfterBuyout: true`, `escapeCard: true`,
-  `chanceRule: "reworked"`, `startLandingBonus: true`, `turnOrderRule: "clockwise"` and
+  `chanceRule: "reworked"`, `startLandingBonus: true`, `startExtraRoll: true`,
+  `powerCutLaps: 1`, `turnOrderRule: "clockwise"` and
   `festivalDistribution: "spread"`. The optional open-ended sale marker is
   server-owned: version-13 and older lobbies report `false` and end a forced sale at
   zero cash. No new protocol version is required, because the extra decision
@@ -166,7 +272,7 @@ debug socket has been removed; `/api/health` remains.
   selector is server-owned: version-10 and older lobbies report `"shuffled"`.
   `GameCreated.state.startingTurnOrder` contains the selected starter first,
   followed by the fixed clockwise cycle. Its initial pending deadline reserves
-  the seven-second opening wheel before the ordinary decision window; reconnect
+  the 4.5-second opening wheel before the ordinary decision window; reconnect
   snapshots do not replay that reveal. Version-9 lobbies report
   `chanceRule: "original"`;
   older rooms also omit or freeze `escapeCard: false` and retain the original
@@ -177,12 +283,27 @@ debug socket has been removed; `/api/health` remains.
   prototype economy and their original construction, travel and sale rules.
   The optional `startLandingBonus` marker is server-owned: rooms through version
   12 omit it or report `false`, preserving their flat Start salary.
+  The optional `startExtraRoll` and `powerCutLaps` markers are server-owned too:
+  rooms through version 14 omit them or report `false` and `3`. A `roll` pending may
+  carry `again: "double" | "start" | "card"`, the reason for an extra roll; it is
+  absent on a turn's first roll and on decisions saved before the field existed.
+  The `hotelsAllowed` room setting defaults to `true`; a saved room or snapshot
+  without it keeps Hotels.
   Lobby snapshots expose their frozen rule markers separately from room settings.
   The strict room-setting schema never accepts internal rule markers; clients
   derive legal construction, travel and sale choices from the shared engine.
 - Game actions use PascalCase: `Roll`, `PayIsland`, `UseEscapeCard`, `Travel`, `Decline`, `Buy`,
-  `Build`, `Buyout`, `Sell`, `ChooseHost`, `ChooseTarget`, `UseRentCard`. The engine's
+  `Build`, `Buyout`, `Sell`, `SellMany`, `ChooseHost`, `ChooseTarget`, `UseRentCard`. The engine's
   `legalActions` supplies the choices; tile indices are 0..31; reference rooms use levels 0..4 and legacy prototype rooms retain 0..5.
+- `SellMany {tiles}` sells two or more properties of a forced sale with one
+  confirmation, in the given order; a single property keeps `Sell`. It is all or
+  nothing: one unknown, repeated or foreign tile refuses the whole intent, and the
+  accepted group is one persisted batch with one `PropertySold` per property and one
+  next decision. Everything named is sold, even past the debt, so a room that closes
+  a sale at zero cash (`sellBeyondDebt` false or missing) answers `illegal-action`.
+  Its combinations stay out of `legalActions`; `isLegalAction` checks them, for the
+  room and the client alike. Bots and timeouts keep selling one property at a time.
+  It only adds an accepted intent, so it needs no new protocol version.
 - Each intent has an id and `atSeq`; duplicates, stale state, wrong seats, malformed
   actions, and actions during pending entropy are rejected. Pause actions keep
   these checks and device/local-seat authorization, but may be sent off turn.
@@ -211,9 +332,15 @@ debug socket has been removed; `/api/health` remains.
   session token. Replay restores saved draws rather than drawing again.
 - Presence derives from live hibernatable sockets. A disconnected human has a
   60-second grace period before server bot takeover; reconnect restores control.
+  After a restart that dropped every socket, the grace of those who are missing
+  starts when the first player reconnects or at the next alarm. An accepted pause
+  schedules no alarm of its own: with no grace already running, it starts when a
+  player reconnects.
 - With no open player sockets, a room sleeps instead of simulating bots. The match
   still ends at its original deadline. An accepted pause retains its decision and
-  match budgets: resume shifts both deadlines by the elapsed pause duration.
+  match budgets: resume shifts both deadlines by the elapsed pause duration. When the pause cut an
+  animation short, the decision deadline also moves by what must play again (8 s at
+  most; see [GAME_DESIGN.md](GAME_DESIGN.md)).
   Grace still runs; after every eligible human has disconnected for 60 seconds,
   the server resumes the pause and restores unattended match expiry. Reconnect
   within grace restores the persisted pause. Reconnect restores the pending timers
@@ -223,10 +350,18 @@ debug socket has been removed; `/api/health` remains.
   verified Cloudflare SQLite free-tier write-limit error; other internal failures
   use `room-service-unavailable` (503). A platform response can still be text or
   HTML, so the client validates all responses before storing seat credentials.
+- One person has at most two sockets in a room, and a new one always gets in. The
+  one it replaces never sent `sync`, or else has been silent for the longest; it
+  closes with code 4005, and the client then offers to reconnect instead of trying
+  by itself. A dropped network can leave dead sockets behind, which must not keep
+  their owner out.
 - A WebSocket upgrade is not a successful reconnect: only a valid `welcome`
   enables actions and resets the retry budget. Failed attempts stop after five
-  retries. Expired/refused sockets stop immediately; recovery requests coalesce
-  until the snapshot arrives and pending command timers clear on disconnect.
+  retries. Expired/refused sockets stop immediately. After 4003, `Left room` or
+  `Room expired` the client also forgets the capability and offers only the home
+  screen; other 1008 closes keep the place, so it still offers to reconnect. Recovery
+  requests coalesce until the snapshot arrives and pending command timers clear on
+  disconnect.
 
 The prototype client requests a fresh snapshot on reconnect rather than buffering
 offline actions. Chat, emotes, accounts, matchmaking and spectator messages in the

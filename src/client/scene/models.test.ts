@@ -1,16 +1,24 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import type { Seat } from "../../shared/engine/index.js";
+import { PAWNS } from "../../shared/board/index.js";
 import {
   BUILDING_BAND,
   buildingBandZ,
   LOT_DEPTH,
   LOT_WIDTH,
 } from "./board-layout.js";
+import {
+  BAR_COLUMN_PITCH,
+  BAR_LAYER_PITCH,
+  PILE_CAPACITY,
+} from "./cash-pile.js";
+import { BUNGALOW_LIMITS } from "./hotels/bungalow.js";
 import type { Model } from "./ModelBatch.js";
 import {
+  barGeometry,
   coinGeometry,
   crownGeometry,
+  HATS,
   HEAD_TOP,
   hatParts,
   lotModels,
@@ -23,7 +31,6 @@ import {
 } from "./models.js";
 import { PLOT_DEPTH, PLOT_WIDTH, TOWN_MAX_HEIGHT } from "./town-layout.js";
 
-const SEATS: readonly Seat[] = [0, 1, 2, 3];
 /** The camera framing reserves this height above every ordinary lot. */
 const LOT_ENVELOPE = 0.8;
 
@@ -55,6 +62,14 @@ describe("board models", () => {
       );
       expect(box.min.y, kind).toBeCloseTo(0, 5);
       expect(box.max.y, kind).toBeLessThan(LOT_ENVELOPE);
+      if (kind !== "hut") continue;
+      // The bungalow leaves the parasol its room and stays a low, light model.
+      expect(reach, kind).toBeLessThanOrEqual(BUNGALOW_LIMITS.reach);
+      expect(depth, kind).toBeLessThanOrEqual(BUNGALOW_LIMITS.depth);
+      expect(box.max.y, kind).toBeLessThanOrEqual(BUNGALOW_LIMITS.top);
+      expect(triangles(model.body) + triangles(model.trim)).toBeLessThanOrEqual(
+        BUNGALOW_LIMITS.triangles,
+      );
     }
   });
 
@@ -83,9 +98,9 @@ describe("board models", () => {
     const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
     const ray = new THREE.Raycaster();
     const down = new THREE.Vector3(0, -1, 0);
-    for (const seat of SEATS) {
+    for (const id of HATS) {
       const hat = new THREE.Group();
-      for (const { geometry, position, rotation } of hatParts(seat, "#fff")) {
+      for (const { geometry, position, rotation } of hatParts(id, "#fff")) {
         const mesh = new THREE.Mesh(geometry, material);
         if (position) mesh.position.set(...position);
         if (rotation) mesh.rotation.set(...rotation);
@@ -100,22 +115,50 @@ describe("board models", () => {
           ray.set(new THREE.Vector3(x, 2, z), down);
           const [hit] = ray.intersectObject(hat);
           const head = HEAD_TOP - 0.155 + Math.sqrt(0.155 ** 2 - radius ** 2);
-          expect(
-            hit?.point.y ?? 0,
-            `seat ${seat} at ${radius}`,
-          ).toBeGreaterThan(head);
+          expect(hit?.point.y ?? 0, `${id} at ${radius}`).toBeGreaterThan(head);
         }
     }
   });
 
   it("draws each pawn as one light mesh standing on its base", () => {
-    for (const seat of SEATS) {
-      const pawn = pawnGeometry(seat, "#be3d24");
+    for (const id of PAWNS) {
+      const pawn = pawnGeometry(id, "#be3d24");
       pawn.computeBoundingBox();
-      expect(pawn.boundingBox?.min.y).toBeCloseTo(-0.03, 5);
-      expect(pawn.boundingBox?.max.y).toBeLessThan(0.85);
+      const box = pawn.boundingBox;
+      if (!box) throw new Error("Bounds expected");
+      expect(box.min.y, id).toBeCloseTo(-0.03, 5);
+      // Tall enough to spot, and never wider than the room between two pawns.
+      expect(box.max.y, id).toBeGreaterThan(0.55);
+      expect(box.max.y, id).toBeLessThan(0.85);
+      for (const side of [box.max.x, -box.min.x, box.max.z, -box.min.z])
+        expect(side, id).toBeLessThan(0.32);
       expect(pawn.getAttribute("color")).toBeDefined();
-      expect(triangles(pawn)).toBeLessThan(2100);
+      expect(triangles(pawn), id).toBeLessThan(2700);
+    }
+  });
+
+  it("paints a large part of every figurine in its player's colour", () => {
+    const owner = new THREE.Color("#8151b5");
+    for (const id of PAWNS) {
+      const pawn = pawnGeometry(id, "#8151b5");
+      const position = pawn.getAttribute("position");
+      const color = pawn.getAttribute("color");
+      const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
+      const seen = new THREE.Color();
+      let own = 0;
+      let total = 0;
+      for (let vertex = 0; vertex < position.count; vertex += 3) {
+        a.fromBufferAttribute(position, vertex);
+        b.fromBufferAttribute(position, vertex + 1);
+        c.fromBufferAttribute(position, vertex + 2);
+        const area = b.sub(a).cross(c.sub(a)).length();
+        seen.fromBufferAttribute(color, vertex);
+        const hue = seen.getHSL({ h: 0, s: 0, l: 0 }).h;
+        total += area;
+        if (Math.abs(hue - owner.getHSL({ h: 0, s: 0, l: 0 }).h) < 0.03)
+          own += area;
+      }
+      expect(own / total, id).toBeGreaterThan(0.35);
     }
   });
 
@@ -134,8 +177,23 @@ describe("board models", () => {
       expect(strap.boundingBox?.max[axis]).toBeGreaterThan(
         notes.boundingBox?.max[axis] ?? Number.POSITIVE_INFINITY,
       );
-    // Up to 24 coins lie on the table, each drawn again for its shadow.
-    expect(triangles(coinGeometry())).toBeLessThanOrEqual(110);
+  });
+
+  it("keeps a full pile of money light, its bars stacked without touching", () => {
+    const bar = barGeometry();
+    bar.computeBoundingBox();
+    const box = bar.boundingBox as THREE.Box3;
+    expect(box.min.y).toBeCloseTo(0, 5);
+    expect(box.max.y).toBeLessThan(BAR_LAYER_PITCH);
+    expect(box.max.x - box.min.x).toBeLessThan(BAR_COLUMN_PITCH);
+    expect(triangles(bar)).toBeLessThanOrEqual(30);
+    // Up to four piles lie on the table, each drawn again for its shadow.
+    const { coin, notes, silver, gold } = PILE_CAPACITY;
+    const pile =
+      coin * triangles(coinGeometry()) +
+      notes * (triangles(notesGeometry()) + triangles(strapGeometry())) +
+      (silver + gold) * triangles(bar);
+    expect(pile).toBeLessThanOrEqual(1_500);
   });
 
   it("keeps tree crowns inside the radius the layout reserves", () => {

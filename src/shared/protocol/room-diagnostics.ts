@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SEATS } from "../board/index.js";
 
 export const ROOM_DEBUG_VERSION = 1;
 export const DEBUG_PING_REQUEST = "polytour-debug-ping-v1";
@@ -42,17 +43,12 @@ export const RoomDiagnosticsSchema = z
       .array(
         z
           .object({
-            seat: z.union([
-              z.literal(0),
-              z.literal(1),
-              z.literal(2),
-              z.literal(3),
-            ]),
+            seat: z.literal(SEATS),
             ...point,
           })
           .strict(),
       )
-      .max(4),
+      .max(SEATS.length),
   })
   .strict();
 

@@ -1,0 +1,34 @@
+/* A real card, dealt onto the band with the rest of the deck behind it. */
+.drawn-card {
+  position: relative;
+  width: 28em;
+}
+.drawn-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: var(--outline);
+  border-radius: 2.4em;
+  background: var(--yellow);
+  rotate: 4deg;
+}
+.drawn-card-face {
+  position: relative;
+  rotate: -5deg;
+}
+.drawn-card-seal {
+  position: absolute;
+  right: -0.7em;
+  bottom: -0.6em;
+  display: grid;
+  place-items: center;
+  width: 1.9em;
+  height: 1.9em;
+  border: var(--outline);
+  border-radius: 50%;
+  background: var(--yellow);
+  font-family: var(--font-display);
+  font-style: normal;
+  font-size: 3em;
+  line-height: 1;
+}

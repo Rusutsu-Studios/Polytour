@@ -1,7 +1,10 @@
 import type { CSSProperties } from "react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { BotDifficulty } from "../../shared/engine/index.js";
-import type { RoomConfig } from "../../shared/protocol/index.js";
+import {
+  LONGEST_MATCH_MINUTES,
+  type RoomConfig,
+} from "../../shared/protocol/index.js";
 import { useLocale } from "../i18n.js";
 import { money } from "./board-display.js";
 import { botDifficultyName } from "./bot-display.js";
@@ -18,14 +21,15 @@ const TOGGLES = [
   ["lineMonopoly", "Victoire par ligne complète", "Win with a full side"],
   [
     "tripleMonopoly",
-    "Victoire par trois collections",
-    "Win with three complete sets",
+    "Victoire par trois monopoles",
+    "Win with three monopolies",
   ],
   [
     "resortMonopoly",
     "Victoire par les quatre plages",
     "Win with all four beaches",
   ],
+  ["hotelsAllowed", "Hôtels autorisés", "Allow hotels"],
   ["hotelsDirectly", "Hôtels directement achetables", "Buy hotels directly"],
   ["extraRollOnDouble", "Rejouer après un double", "Roll again on doubles"],
   [
@@ -33,7 +37,6 @@ const TOGGLES = [
     "Troisième double : direction l'île",
     "Third double goes to the island",
   ],
-  ["botCanBuild", "Les bots peuvent construire", "Bots can build"],
   [
     "giftCanBankrupt",
     "Les cadeaux peuvent causer une faillite",
@@ -93,7 +96,7 @@ function NumberSetting({
         </output>
       </div>
       <input
-        className="room-setting-range"
+        className="room-setting-range toy-slider"
         id={`${id}-range`}
         type="range"
         min={0}
@@ -162,32 +165,23 @@ function NumberSetting({
 }
 
 function botDifficultyHelp(
-  config: RoomConfig,
   difficulty: BotDifficulty,
   t: (fr: string, en: string) => string,
 ) {
   const description =
     difficulty === "easy"
       ? t(
-          config.botCanBuild
-            ? "Construit et rachète, mais profite moins bien de certaines occasions."
-            : "Achète des terrains et rachète, mais manque certaines occasions.",
-          config.botCanBuild
-            ? "Builds and buys out cities, but occasionally misses opportunities."
-            : "Buys land and takes buyouts, but occasionally misses opportunities.",
+          "Construit et rachète, mais profite moins bien de certaines occasions.",
+          "Builds and buys out cities, but occasionally misses opportunities.",
         )
       : difficulty === "hard"
         ? t(
-            "Vise les collections, bloque vos victoires et garde une réserve pour les loyers.",
-            "Targets collections, blocks your wins and keeps cash for rent.",
+            "Vise les monopoles, bloque vos victoires et garde une réserve pour les loyers.",
+            "Targets monopolies, blocks your wins and keeps cash for rent.",
           )
         : t(
-            config.botCanBuild
-              ? "Construit et rachète en gardant une petite réserve d’argent."
-              : "Achète des terrains nus et rachète les villes abordables.",
-            config.botCanBuild
-              ? "Builds and buys out while keeping a small cash reserve."
-              : "Buys bare land and affordable cities.",
+            "Construit et rachète en gardant une petite réserve d’argent.",
+            "Builds and buys out while keeping a small cash reserve.",
           );
   return [
     t(
@@ -195,15 +189,7 @@ function botDifficultyHelp(
       "The level used for new bots. Click a bot’s level on its card to change it individually.",
     ),
     description,
-    !config.botCanBuild
-      ? t(
-          "Construction désactivée pour tous les niveaux.",
-          "Building is disabled at every level.",
-        )
-      : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  ].join(" ");
 }
 
 function BotDifficultySetting({
@@ -227,13 +213,13 @@ function BotDifficultySetting({
           </span>
         </span>
       </legend>
-      <div className="room-setting-pills">
+      <div className="toy-segments">
         {(["easy", "medium", "hard"] as const).map((option: BotDifficulty) => (
           <div className="room-setting-bot-option" key={option}>
             <label
-              className="room-setting-pill"
+              className="room-setting-pill toy-segment"
               data-help-title={botDifficultyName(option)}
-              data-help-message={botDifficultyHelp(config, option, t)}
+              data-help-message={botDifficultyHelp(option, t)}
               data-help-pin="false"
               tabIndex={disabled ? 0 : undefined}
             >
@@ -267,7 +253,7 @@ export function QuickSettings({
     if (!disabled) onChange({ ...config, ...patch });
   };
   return (
-    <div className="room-settings">
+    <div className="room-settings room-settings--quick">
       <div className="room-settings-main">
         <NumberSetting
           label={t("Capital de départ", "Starting cash")}
@@ -315,6 +301,7 @@ function TimeSetting({
   choices,
   min,
   max,
+  longest = max,
   suffix,
   unlimitedLabel,
   disabled,
@@ -325,6 +312,8 @@ function TimeSetting({
   choices: readonly (number | null)[];
   min: number;
   max: number;
+  /** The highest value the box takes, when the slider stops before it. */
+  longest?: number;
   suffix: string;
   unlimitedLabel?: string;
   disabled: boolean;
@@ -339,6 +328,8 @@ function TimeSetting({
     if (!editing.current) setDraft(String(value ?? ""));
   }, [value, disabled]);
   const finiteMax = unlimitedLabel ? Math.max(max, value ?? max) : max;
+  // A room saved with a longer match keeps it until somebody changes it.
+  const boxMax = Math.max(longest, finiteMax);
   const sliderMax = finiteMax + (unlimitedLabel ? 1 : 0);
   const sliderValue = value ?? sliderMax;
   const commit = () => {
@@ -347,7 +338,7 @@ function TimeSetting({
     const entered = Math.round(Number(draft));
     const next =
       draft.trim() !== "" && Number.isSafeInteger(entered)
-        ? Math.max(min, unlimitedLabel ? entered : Math.min(max, entered))
+        ? Math.max(min, Math.min(boxMax, entered))
         : value;
     setDraft(String(next ?? ""));
     if (next !== value) onChange(next);
@@ -364,7 +355,7 @@ function TimeSetting({
       </legend>
       <div className="room-setting-time-row">
         <input
-          className="room-setting-range"
+          className="room-setting-range toy-slider"
           type="range"
           min={min}
           max={sliderMax}
@@ -389,7 +380,7 @@ function TimeSetting({
           <input
             type="number"
             min={min}
-            max={unlimitedLabel ? undefined : max}
+            max={boxMax}
             step={1}
             value={draft}
             placeholder={value === null ? "∞" : undefined}
@@ -414,7 +405,7 @@ function TimeSetting({
                 text !== "" &&
                 Number.isSafeInteger(entered) &&
                 entered >= min &&
-                (unlimitedLabel || entered <= max)
+                entered <= boxMax
               )
                 onChange(entered);
             }}
@@ -422,9 +413,12 @@ function TimeSetting({
           <span>{suffix}</span>
         </div>
       </div>
-      <div className="room-setting-pills">
+      <div className="toy-segments">
         {choices.map((option) => (
-          <label className="room-setting-pill" key={option ?? "unlimited"}>
+          <label
+            className="room-setting-pill toy-segment"
+            key={option ?? "unlimited"}
+          >
             <input
               type="radio"
               name={id}
@@ -510,6 +504,7 @@ export function RoomSettings({
           choices={[20, 60, 120, null]}
           min={15}
           max={120}
+          longest={LONGEST_MATCH_MINUTES}
           suffix="min"
           unlimitedLabel={t("Durée illimitée", "Unlimited duration")}
           disabled={disabled}
@@ -536,21 +531,33 @@ export function RoomSettings({
       <fieldset className="room-settings-rules">
         <legend>{t("Règles personnalisées", "Custom rules")}</legend>
         <div className="room-settings-toggles">
-          {TOGGLES.map(([key, fr, en]) => (
-            <div className="room-setting-toggle-row" key={key}>
-              <label className="room-setting-toggle">
-                <input
-                  type="checkbox"
-                  disabled={disabled}
-                  checked={config[key]}
-                  onChange={(event) =>
-                    update({ [key]: event.currentTarget.checked })
-                  }
-                />
-                <span>{t(fr, en)}</span>
-              </label>
-            </div>
-          ))}
+          {TOGGLES.map(([key, fr, en]) => {
+            // Without Hotels there is nothing to buy directly.
+            const idle = key === "hotelsDirectly" && !config.hotelsAllowed;
+            return (
+              <div
+                key={key}
+                data-disabled-reason={
+                  idle && !disabled
+                    ? t("Autorisez d’abord les hôtels.", "Allow hotels first.")
+                    : undefined
+                }
+              >
+                <label className="room-setting-toggle">
+                  <input
+                    type="checkbox"
+                    className="toy-switch"
+                    disabled={disabled || idle}
+                    checked={config[key] && !idle}
+                    onChange={(event) =>
+                      update({ [key]: event.currentTarget.checked })
+                    }
+                  />
+                  <span>{t(fr, en)}</span>
+                </label>
+              </div>
+            );
+          })}
         </div>
       </fieldset>
       {config.randomnessMode === "drand" && (
@@ -596,8 +603,8 @@ export function RoomSettings({
           {config.tripleMonopoly && (
             <li>
               {t(
-                "Posséder trois collections de pays complètes.",
-                "Own three complete country sets.",
+                "Posséder trois monopoles : toutes les villes de trois pays.",
+                "Own three monopolies: every city of three countries.",
               )}
             </li>
           )}

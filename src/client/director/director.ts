@@ -17,11 +17,16 @@ export type AnimationContext = {
    * The salary a move earns by crossing Start. The scene credits it with
    * `settle` when the pawn passes Start instead of after the walk.
    */
-  salary?: { event: SalaryPaid; settle: () => void };
+  salary?: { event: SalaryPaid; settle: () => boolean };
   playbackRate: number;
   reducedMotion: boolean;
 };
 export type SceneAnimator = {
+  /** A moment everyone reads before the event itself plays; null for most. */
+  announce?: (
+    event: GameEvent,
+    context: AnimationContext,
+  ) => Promise<void> | null;
   animate: (event: GameEvent, context: AnimationContext) => Promise<void>;
   snap: (state: PublicState | null) => void;
   cancel: () => void;
@@ -30,6 +35,8 @@ type DirectorState = {
   serverState: PublicState | null;
   viewState: PublicState | null;
   busy: boolean;
+  /** The opening wheel still turns: nothing else may tell who plays first. */
+  starterHidden: boolean;
   reducedMotion: boolean;
   history: readonly GameEvent[];
 };
@@ -39,16 +46,22 @@ const CATCH_UP_BATCHES = 2;
 const CATCH_UP_PLAYBACK_RATE = 2.5;
 /** Beyond this backlog, snap to the server state instead of replaying it. */
 const RECOVERY_BACKLOG = 40;
+type Queued = { event: GameEvent; batch: number };
 class Director {
   private value: DirectorState = {
     serverState: null,
     viewState: null,
     busy: false,
+    starterHidden: false,
     reducedMotion: getReducedMotion(),
     history: [],
   };
   private listeners = new Set<() => void>();
-  private queue: { event: GameEvent; batch: number }[] = [];
+  private queue: Queued[] = [];
+  /** What plays now, with the view it started from. */
+  private playing: { entries: Queued[]; from: PublicState } | null = null;
+  /** A paused match keeps what was playing, and all that follows, for later. */
+  private held = false;
   private batch = 0;
   private generation = 0;
   private animator: SceneAnimator | null = null;
@@ -80,19 +93,23 @@ class Director {
       presenter.cancel();
     };
   }
-  reset(state: PublicState | null) {
+  /** Stop everything that moves and stand on one state. */
+  private show(
+    viewState: PublicState | null,
+    patch: Partial<DirectorState> = {},
+  ) {
     this.generation += 1;
-    this.queue = [];
+    this.playing = null;
     this.animator?.cancel();
     for (const presenter of this.presenters) presenter.cancel();
-    this.update({
-      serverState: state,
-      viewState: state,
-      busy: false,
-      history: [],
-    });
-    this.animator?.snap(state);
-    for (const presenter of this.presenters) presenter.snap(state);
+    this.update({ busy: false, starterHidden: false, ...patch, viewState });
+    this.animator?.snap(viewState);
+    for (const presenter of this.presenters) presenter.snap(viewState);
+  }
+  reset(state: PublicState | null) {
+    this.queue = [];
+    this.held = false;
+    this.show(state, { serverState: state, history: [] });
   }
   receive(events: readonly GameEvent[]) {
     let state = this.value.serverState;
@@ -106,13 +123,38 @@ class Director {
     });
     this.batch += 1;
     for (const event of events) this.queue.push({ event, batch: this.batch });
-    if (
-      state?.pause?.kind === "paused" ||
-      this.queue.length > RECOVERY_BACKLOG ||
-      document.hidden
-    )
+    if (this.queue.length > RECOVERY_BACKLOG || document.hidden)
       this.recoverToServer();
+    else if (state?.pause?.kind === "paused") {
+      if (this.playing) this.hold();
+      else if (!this.held) this.recoverToServer();
+    } else if (this.held) this.release();
     else if (!this.value.busy) void this.drain(this.generation);
+  }
+  /**
+   * A pause stops the table: what was playing goes back in the queue, so nobody
+   * finds a roll already over behind the menu.
+   */
+  private hold() {
+    if (!this.playing) return;
+    const { entries, from } = this.playing;
+    this.queue.unshift(...entries);
+    this.held = true;
+    this.show(from, {
+      busy: true,
+      starterHidden: this.value.starterHidden,
+    });
+  }
+  /** Play it again from its beginning, at its normal rate. */
+  private release() {
+    this.held = false;
+    for (const entry of this.queue) entry.batch = this.batch;
+    // Again, for a handler that went on a little after it was stopped.
+    this.show(this.value.viewState, {
+      busy: true,
+      starterHidden: this.value.starterHidden,
+    });
+    void this.drain(this.generation);
   }
   private async drain(generation: number) {
     this.update({ busy: true });
@@ -131,7 +173,7 @@ class Director {
         following.seat === event.seat
           ? following
           : undefined;
-      if (salary) this.queue.shift();
+      const paid = salary && this.queue.shift();
       const moved =
         event.type === "GameCreated"
           ? event.state
@@ -141,16 +183,26 @@ class Director {
       if (!moved) continue;
       // Creation supplies the first view immediately, beneath its opening moment.
       if (event.type === "GameCreated") {
-        this.update({ viewState: moved });
+        this.update({
+          viewState: moved,
+          starterHidden: event.state.config.turnOrderRule === "clockwise",
+        });
         this.animator?.snap(moved);
       }
+      this.playing = {
+        entries: paid ? [entry, paid] : [entry],
+        from: previous ?? moved,
+      };
       const next = salary ? applyEvent(moved, salary) : moved;
       let settled = false;
       const settle = () => {
         const view = this.value.viewState;
-        if (!salary || settled || !view) return;
+        // A walk stopped by a pause plays again later: it pays then.
+        if (!salary || settled || !view || generation !== this.generation)
+          return false;
         settled = true;
         this.update({ viewState: applyEvent(view, salary) });
+        return true;
       };
       if (this.animator || this.presenters.size) {
         const context = {
@@ -161,6 +213,11 @@ class Director {
           reducedMotion: this.value.reducedMotion,
           salary: salary && { event: salary, settle },
         };
+        for (const presenter of this.presenters) {
+          const announcement = presenter.announce?.(event, context);
+          if (announcement) await announcement;
+        }
+        if (generation !== this.generation) return;
         await Promise.all([
           this.animator?.animate(event, context),
           ...Array.from(this.presenters, (presenter) =>
@@ -172,20 +229,26 @@ class Director {
       const view = this.value.viewState;
       this.update({
         viewState: settled && view ? applyEvent(view, event) : next,
+        starterHidden: false,
       });
     }
-    if (generation === this.generation) this.update({ busy: false });
+    if (generation !== this.generation) return;
+    this.playing = null;
+    this.update({ busy: false });
   }
   recoverToServer = () => {
-    this.generation += 1;
     this.queue = [];
-    this.animator?.cancel();
-    for (const presenter of this.presenters) presenter.cancel();
-    this.update({ viewState: this.value.serverState, busy: false });
-    this.animator?.snap(this.value.serverState);
-    for (const presenter of this.presenters)
-      presenter.snap(this.value.serverState);
+    this.held = false;
+    this.show(this.value.serverState);
   };
+  /** The page is looked at again: what it missed is over, a pause is not. */
+  returnToView = () => {
+    if (!this.held) this.recoverToServer();
+  };
+  /** The wheel has stopped: the board and the players may show who starts. */
+  revealStarter() {
+    if (this.value.starterHidden) this.update({ starterHidden: false });
+  }
   setReducedMotion(reducedMotion: boolean) {
     updateSettings({ reducedMotion: reducedMotion ? "on" : "off" });
   }
@@ -193,7 +256,7 @@ class Director {
     const reducedMotion = getReducedMotion();
     if (reducedMotion === this.value.reducedMotion) return;
     this.update({ reducedMotion });
-    if (reducedMotion) this.recoverToServer();
+    if (reducedMotion) this.returnToView();
   };
 }
 
@@ -203,6 +266,6 @@ export function useDirector() {
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) director.recoverToServer();
+  if (!document.hidden) director.returnToView();
 });
 subscribeReducedMotion(director.syncReducedMotion);

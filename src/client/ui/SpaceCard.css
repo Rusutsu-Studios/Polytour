@@ -1,0 +1,99 @@
+/* A space nobody can buy: one line, a few figures and what is true right now. */
+.space-card {
+  display: grid;
+  gap: 16px;
+}
+.space-card .tile-rule {
+  margin: 0;
+  padding-right: 44px;
+  font-family: var(--font-display);
+  font-size: 25px;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.space-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.space-facts li {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.space-facts strong {
+  margin-right: 4px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 27px;
+}
+.space-fact-icon {
+  --icon-tone: var(--yellow);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+.space-fact-icon img {
+  width: 28px;
+  height: auto;
+}
+.space-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 14px 12px;
+  border-radius: 14px;
+  background: var(--yellow-soft);
+  font-size: 16px;
+  font-weight: 700;
+}
+.space-now strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 18px;
+}
+.space-now-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--violet);
+}
+/* The rent climbs one step per edition; the current one stands taller. */
+.space-ladder {
+  display: grid;
+  grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
+  gap: 5px;
+  align-items: end;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.space-ladder li {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--surface-soft);
+  font-family: var(--font-display);
+  font-size: 16px;
+}
+.space-ladder li[data-reached="true"] {
+  background: var(--yellow-soft);
+}
+.space-ladder li[aria-current="step"] {
+  height: 44px;
+  border: var(--outline-s);
+  background: var(--yellow);
+  font-size: 20px;
+}

@@ -10,7 +10,8 @@ preview, room lobby and match, and synchronizes across open tabs.
 Potato PC uses DPR 0.75 and Low's disabled shadows and ambient animation. It
 removes the central town, cash reserves, beach parasols and the three corner
 models. Corner names, property levels and ownership, festival and championship
-markers, shields, kept cards, dice, pawns and legal board selection remain.
+markers, shields, kept cards, dice, pawns and legal board
+selection remain.
 Switching preserves the Canvas, WebGL context, zoom and camera framing. While
 the reduced-motion answer is System, Potato PC also reduces motion. An explicit
 On or Off wins, and no graphics tier changes the saved answer. Game rules and
@@ -157,6 +158,95 @@ drew bursts of four frames in turn, each followed by a pixel readback. Fresh pag
 measured one after the other varied by more than this difference, so they cannot
 settle it. With the D3D11 GPU of the same desktop PC both versions took about 2-3 ms,
 too short to rank them. No older or integrated GPU was measured.
+
+## See-through pawns - 23 December 2026
+
+A waiting pawn takes four draws instead of one: its solid base, the depth of its
+figure, its pale rim and its colours. Potato PC leaves the rim out. Only the base
+casts a shadow, so on High each waiting pawn adds three draw calls to the two of a
+solid one: nine with four players, 21 with eight. The rim's shape is a copy of the
+figure with shared corners, made once per pawn. The inner road and its 1024 x 1024
+texture are gone. These are counts, not measured frame times: no comparison was
+timed for this change.
+
+## Drawn look - 23 December 2026
+
+Toys are shaded in three flat steps (`meshToonMaterial`), under one ambient light and
+one sun instead of three lights. An ink line around the pawn in turn, the buildings on
+the lots and the corner models adds one draw per kind of model, one for all the city
+Hotels and none for shadows. Same boards at 1440 x 900, DPR 1, compared with `e6ea9c2`,
+shadow pass included:
+
+| | Before | After |
+| --- | ---: | ---: |
+| High, four players, every building level | 170 calls, 94,230 triangles | 180 calls, 104,838 triangles |
+| High, eight players, a Hotel in every city | 159 calls, 126,314 triangles | 167 calls, 143,163 triangles |
+| Low, four players, every building level | 120 calls, 58,758 triangles | 130 calls, 69,366 triangles |
+| Potato PC, four players, every building level | 69 calls, 23,702 triangles | 69 calls, 23,702 triangles |
+
+Potato PC leaves the lines out. On High, three runs of each version in turn, each on a
+fresh page with 40 frames read back, gave a median SwiftShader frame of 83.6-97.1 ms
+before and 79.9-90.0 ms after with four players, and 80.7-97.4 ms before and
+83.9-92.7 ms after with eight. One version varies by more than the two differ, so this
+shows no large cost and ranks neither.
+
+A pawn's line takes 1 to 10 ms to build on the test PC, so each pawn keeps the shapes
+of both its looks. With eight players on High, a production build and the processor
+slowed four times, the longest frame while the turn passes had a median of 71-76 ms
+in three runs of 12 turns, against 115-131 ms when every turn built the two pawns
+again. This ran on the physical GPU of one PC. In SwiftShader, drawing takes most of
+the frame and the two overlap: 99-122 ms against 110-117 ms.
+
+The line was removed again on the same day, and the draws it added with it. The flat
+shades and the two lights stay.
+
+## Opening a match - 24 December 2026
+
+The home page, the lobby and the match each make their own WebGL context, so each one
+builds its shaders again. The first frame used to wait for some forty of them in turn.
+`gl.compile` now asks for all of them before that frame, and the driver builds them
+side by side.
+
+Once the first board is drawn, `client/preload.ts` fetches the rest of a match one item
+at a time, when the browser is idle: its code, the building pictures, the sound code
+unless muted, then every card, item and notice picture. It opens no audio context and
+fetches no sound file. A browser with `saveData` gets nothing ahead. The match code used
+to load with the page itself, beside the board; it now waits for the board, or for the
+player to join a room.
+
+Two production builds measured in turn on one PC (RTX 3080 Ti, headless Chromium, 1440 x
+900, cold cache, 3D town in both, 4 seconds on the home page), before and after, three
+runs each, in milliseconds:
+
+| | Before | After |
+| --- | ---: | ---: |
+| Home board drawn, local server | 2054, 2104, 1856 | 1629, 1559, 1470 |
+| Home board drawn, 10 Mbit/s and 40 ms | 3582, 3655, 3573 | 3021, 2964, 2926 |
+| Start button to the match board, local server | 591, 606, 546 | 525, 505, 484 |
+| Start button to the match board, 10 Mbit/s and 40 ms | 585, 580, 603 | 478, 490, 499 |
+| Start button to the first moment, local server | 646, 659, 590 | 559, 541, 524 |
+| Start button to the first moment, 10 Mbit/s and 40 ms | 636, 629, 658 | 521, 524, 540 |
+
+The first paint of the page does not change beyond the spread of the runs. The home page
+downloads 2.3 MB before its board instead of 2.5 MB, then 2.4 MB of match files behind
+it. At 10 Mbit/s that queue is not finished after 4 seconds; what is missing then loads
+when it is shown, as before. A slower or integrated GPU was not measured.
+
+Keeping one scene alive from the home page to the match would remove the rest of that
+wait. It needs one board above the three pages, with its view reset between them, and
+has not been tried.
+
+## Living home and lobby boards - 24 December 2026
+
+The boards of the home page, the lobby and an invitation now draw 30 frames a second
+like a match, where they used to draw none at rest. Processor use over 12 seconds of
+the home page at 1440 x 900, as a share of one core, on a PC with an RTX 3080 Ti and 16
+threads: 4 to 6% for the graphics process and as much for the page, against 2% and 1%
+for the still board. In software rendering the graphics process went from 2% to over
+six cores, more when the PC was otherwise idle. `useAmbientLife` therefore rests as
+long as a frame took once frames take over 40 ms, which about halved that cost: 607%
+against 1076% at 1440 x 900, and 525% against 1044% at 2560 x 1440. A physical
+integrated GPU was not measured; Low graphics and Potato PC keep every board still.
 
 ## Further work worth considering
 

@@ -1,15 +1,9 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import type { Model } from "./model.js";
+import { SHADES } from "./toon.js";
 
-/**
- * One model in two vertex-coloured halves that share every instance matrix:
- * a body in its own colours, and a trim (roof, awning, flag) whose light
- * shades are multiplied by the owner's colour.
- */
-export type Model = {
-  readonly body: THREE.BufferGeometry;
-  readonly trim: THREE.BufferGeometry;
-};
+export type { Model };
 
 export type ModelBatchHandle<Kind extends string> = {
   /** Forgets every placed model; `commit` uploads what was placed since. */
@@ -29,17 +23,20 @@ export function ModelBatch<Kind extends string>({
   make,
   capacity,
   handle,
+  name,
 }: {
   /** Builds the geometries; must be a stable module-level function. */
   make: () => Record<Kind, Model>;
   capacity: Record<Kind, number>;
   handle: { current: ModelBatchHandle<Kind> | null };
+  /** Names each kind in the scene: "lot" gives "lot-house". */
+  name?: string;
 }) {
   const models = useMemo(make, [make]);
   const kinds = useMemo(() => Object.keys(models) as Kind[], [models]);
   const bodies = useRef(new Map<Kind, THREE.InstancedMesh>());
   const trims = useRef(new Map<Kind, THREE.InstancedMesh>());
-  useEffect(() => {
+  useLayoutEffect(() => {
     const color = new THREE.Color();
     const counts = new Map<Kind, number>();
     handle.current = {
@@ -88,20 +85,20 @@ export function ModelBatch<Kind extends string>({
   return (
     <>
       {kinds.map((kind) => (
-        <group key={kind}>
+        <group key={kind} name={name && `${name}-${kind}`}>
           <instancedMesh
             ref={register(bodies.current, kind)}
             args={[models[kind].body, undefined, capacity[kind]]}
             castShadow
           >
-            <meshStandardMaterial vertexColors roughness={0.9} />
+            <meshToonMaterial gradientMap={SHADES} vertexColors />
           </instancedMesh>
           <instancedMesh
             ref={register(trims.current, kind)}
             args={[models[kind].trim, undefined, capacity[kind]]}
             castShadow
           >
-            <meshStandardMaterial vertexColors roughness={0.75} />
+            <meshToonMaterial gradientMap={SHADES} vertexColors />
           </instancedMesh>
         </group>
       ))}

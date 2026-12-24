@@ -1,0 +1,588 @@
+/* Shared toy pieces. A control is an outline around a flat fill, with its lip
+   drawn inside the outline; pressing moves the piece down and flattens the lip.
+   Variants and states only set --fill, --hover, --lip, --on and --depth. */
+.button,
+.text-button,
+.icon-button,
+.toy-button {
+  --fill: var(--surface);
+  --hover: var(--surface-soft);
+  --lip: var(--surface-deep);
+  --on: var(--nuit);
+  --depth: var(--lip-m);
+  --icon-tone: var(--yellow);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: var(--outline);
+  border-radius: var(--radius-control);
+  background: var(--fill);
+  color: var(--on);
+  box-shadow: inset 0 calc(-1 * var(--depth)) 0 var(--lip);
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.1;
+  text-decoration: none;
+  text-align: center;
+  user-select: none;
+  transition:
+    transform var(--fast) var(--ease-out),
+    box-shadow var(--fast) var(--ease-out),
+    background-color var(--fast) var(--ease-out);
+}
+.button {
+  min-height: 56px;
+  padding: 10px 22px calc(10px + var(--depth));
+  font-size: 19px;
+}
+/* Small labelled button: the header, and secondary actions inside panels. */
+.text-button {
+  --depth: var(--lip-s);
+  min-height: 44px;
+  padding: 6px 14px calc(6px + var(--depth));
+  gap: 8px;
+  border-width: var(--line-w-s);
+  border-radius: 14px;
+  font-size: 16px;
+}
+/* Square piece that holds a single icon. */
+.icon-button {
+  --depth: var(--lip-s);
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0 0 var(--depth);
+  border-width: var(--line-w-s);
+  border-radius: 14px;
+}
+:is(.button, .text-button, .icon-button, .toy-button) svg {
+  flex-shrink: 0;
+}
+.button.primary {
+  --fill: var(--yellow);
+  --hover: var(--yellow-high);
+  --lip: var(--yellow-lip);
+  --icon-tone: var(--surface);
+}
+.button.ink {
+  --fill: var(--violet);
+  --hover: var(--violet-high);
+  --lip: var(--violet-deep);
+  --on: #ffffff;
+}
+.button.quiet {
+  --fill: var(--surface-soft);
+  --hover: var(--surface);
+}
+:is(.button.secondary, .text-button, .toy-button)[aria-pressed="true"] {
+  --fill: var(--yellow);
+  --hover: var(--yellow-high);
+  --lip: var(--yellow-lip);
+  --icon-tone: var(--surface);
+}
+:is(.button, .text-button, .icon-button, .toy-button):hover {
+  background: var(--hover);
+  transform: translateY(-2px);
+}
+:is(.button, .text-button, .icon-button, .toy-button):active {
+  background: var(--fill);
+  box-shadow: inset 0 -1px 0 var(--lip);
+  transform: translateY(3px);
+}
+:is(.button, .text-button, .icon-button, .toy-button):is(
+  :disabled,
+  [aria-disabled="true"]:where(:not([data-brief]))
+) {
+  --fill: var(--off);
+  --hover: var(--off);
+  --lip: var(--off-lip);
+  --on: var(--off-text);
+  --icon-tone: var(--off-lip);
+  box-shadow: inset 0 -2px 0 var(--off-lip);
+  transform: none;
+}
+
+/* A piece that moves under the pointer keeps the ground it stood on, so it
+   never flickers at its edge and a press on its top edge still counts. */
+:where(
+  .button,
+  .text-button,
+  .icon-button,
+  .toy-button,
+  .game-tool-button,
+  .held-mini,
+  .room-leader-choice,
+  .luck-card-button
+):is(:hover, :active)::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--moves, 4px) - var(--line-w)) 0;
+  border-radius: inherit;
+}
+
+/* Fields are carved in: the shade sits at the top instead of the bottom. */
+:where(input:not([type="range"], [type="checkbox"], [type="radio"]), select) {
+  width: 100%;
+  min-height: 52px;
+  padding: 11px 16px 7px;
+  border: var(--outline);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--nuit);
+  box-shadow: inset 0 4px 0 var(--surface-soft);
+  font-weight: 700;
+  font-size: 18px;
+}
+input[aria-invalid="true"] {
+  border-color: var(--red-text);
+  background: var(--red-soft);
+  box-shadow: none;
+}
+input::placeholder {
+  color: #75699f;
+  opacity: 1;
+}
+:where(input):is(:disabled, [readonly]) {
+  background: var(--surface-soft);
+  color: var(--off-text);
+}
+
+/* Oversized toy switch, drawn on a native checkbox. */
+.toy-switch {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 62px;
+  height: 36px;
+  margin: 0;
+  border: var(--outline);
+  border-radius: 999px;
+  background: var(--off);
+  box-shadow: inset 0 4px 0 var(--off-lip);
+  cursor: pointer;
+  transition: background-color var(--medium) var(--ease-out);
+}
+.toy-switch::before {
+  content: "";
+  box-sizing: border-box;
+  position: absolute;
+  top: -6px;
+  left: -5px;
+  width: 42px;
+  height: 42px;
+  border: var(--outline);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 -4px 0 var(--surface-deep);
+  transition: transform var(--medium) var(--ease-spring);
+}
+.toy-switch:checked {
+  background: var(--mint);
+  box-shadow: inset 0 4px 0 var(--mint-lip);
+}
+.toy-switch:checked::before {
+  transform: translateX(24px);
+}
+.toy-switch:is(:disabled, [aria-disabled="true"]:where(:not([data-brief]))) {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+/* Slider: a thick outlined groove and a big round knob. --progress is a
+   percentage set by the component. */
+.toy-slider {
+  --knob: 28px;
+  appearance: none;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  background: none;
+  cursor: grab;
+}
+.toy-slider:active {
+  cursor: grabbing;
+}
+.toy-slider::-webkit-slider-runnable-track {
+  height: 16px;
+  border: var(--outline-s);
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--violet) var(--setting-progress, 0%),
+    var(--surface-soft) var(--setting-progress, 0%)
+  );
+}
+.toy-slider::-moz-range-track {
+  height: 12px;
+  border: var(--outline-s);
+  border-radius: 999px;
+  background: var(--surface-soft);
+}
+.toy-slider::-moz-range-progress {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--violet);
+}
+.toy-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--knob);
+  height: var(--knob);
+  margin-top: calc((12px - var(--knob)) / 2);
+  border: var(--outline);
+  border-radius: 50%;
+  background: var(--yellow);
+  box-shadow: inset 0 -4px 0 var(--yellow-lip);
+  transition: transform var(--fast) var(--ease-out);
+}
+.toy-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: var(--outline);
+  border-radius: 50%;
+  background: var(--yellow);
+  box-shadow: inset 0 -4px 0 var(--yellow-lip);
+}
+.toy-slider:is(:hover, :focus-visible)::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+.toy-slider:focus-visible {
+  outline-offset: 0;
+  border-radius: 999px;
+}
+.toy-slider:disabled {
+  cursor: not-allowed;
+}
+.toy-slider:disabled::-webkit-slider-thumb {
+  background: var(--off);
+  box-shadow: inset 0 -4px 0 var(--off-lip);
+  transform: none;
+}
+.toy-slider:disabled::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to right,
+    var(--off-lip) var(--setting-progress, 0%),
+    var(--surface-soft) var(--setting-progress, 0%)
+  );
+}
+
+/* Segmented control: a tray whose chosen piece is raised and yellow. The
+   options are labels around visually hidden radios. */
+.toy-segments {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 3px;
+  gap: 3px;
+  border: var(--outline-s);
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+.toy-segment {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  padding: 4px 8px 6px;
+  border: var(--line-w-s) solid transparent;
+  border-radius: 10px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 1.1;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease-out);
+}
+.toy-segment input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: inherit;
+}
+.toy-segment:hover {
+  background: var(--surface);
+}
+.toy-segment:has(input:checked) {
+  border-color: var(--nuit);
+  background: var(--yellow);
+  box-shadow: inset 0 -3px 0 var(--yellow-lip);
+}
+.toy-segment:has(input:focus-visible) {
+  outline: 4px solid var(--nuit);
+  outline-offset: 2px;
+}
+.toy-segment:has(input:disabled) {
+  color: var(--off-text);
+  cursor: not-allowed;
+}
+
+/* A title with a line round its letters, 0.09em wide, and a drop of 0.075em
+   under it. Copies in a ring, every fifteen degrees: a text stroke cannot round
+   its corners, so a 4 or a k would grow spikes, and fewer copies leave steps.
+   Their soft edge follows the size, or the tips of a large X would show teeth. */
+.stroked {
+  --edge: max(1px, 0.012em) var(--nuit);
+  color: #ffffff;
+  text-shadow:
+    0.09em 0 var(--edge),
+    0.087em 0.023em var(--edge),
+    0.078em 0.045em var(--edge),
+    0.064em 0.064em var(--edge),
+    0.045em 0.078em var(--edge),
+    0.023em 0.087em var(--edge),
+    0 0.09em var(--edge),
+    -0.023em 0.087em var(--edge),
+    -0.045em 0.078em var(--edge),
+    -0.064em 0.064em var(--edge),
+    -0.078em 0.045em var(--edge),
+    -0.087em 0.023em var(--edge),
+    -0.09em 0 var(--edge),
+    -0.087em -0.023em var(--edge),
+    -0.078em -0.045em var(--edge),
+    -0.064em -0.064em var(--edge),
+    -0.045em -0.078em var(--edge),
+    -0.023em -0.087em var(--edge),
+    0 -0.09em var(--edge),
+    0.023em -0.087em var(--edge),
+    0.045em -0.078em var(--edge),
+    0.064em -0.064em var(--edge),
+    0.078em -0.045em var(--edge),
+    0.087em -0.023em var(--edge),
+    0.09em 0.075em var(--edge),
+    0.087em 0.098em var(--edge),
+    0.078em 0.12em var(--edge),
+    0.064em 0.139em var(--edge),
+    0.045em 0.153em var(--edge),
+    0.023em 0.162em var(--edge),
+    0 0.165em var(--edge),
+    -0.023em 0.162em var(--edge),
+    -0.045em 0.153em var(--edge),
+    -0.064em 0.139em var(--edge),
+    -0.078em 0.12em var(--edge),
+    -0.087em 0.098em var(--edge),
+    -0.09em 0.075em var(--edge);
+}
+/* The line closes over the opening of a C or the middle of an O and leaves a
+   scrap of the background in there. A dark copy behind the letters fills it: it
+   is blurred, and #ink (index.html) keeps what is at least two fifths covered.
+   Along an edge that stops well under the line; in a pocket, even between a K and
+   a J, it covers everything. Words and lines stand a little apart, or it would
+   join them. */
+.stroked[data-lettering] {
+  position: relative;
+  isolation: isolate;
+  line-height: 1.12;
+  word-spacing: 0.1em;
+}
+.stroked[data-lettering]::before {
+  content: attr(data-lettering) / "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  color: var(--nuit);
+  filter: blur(0.07em) url("#ink");
+  pointer-events: none;
+}
+@media (forced-colors: active) {
+  .stroked[data-lettering]::before {
+    display: none;
+  }
+}
+
+/* The violet plate at the head of a large sheet, with its title and close. */
+.toy-plate {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px 20px 30px;
+  border-bottom: var(--outline);
+  background: var(--violet);
+  box-shadow: inset 0 -6px 0 var(--violet-deep);
+  color: #ffffff;
+}
+.toy-plate h2 {
+  font-size: 40px;
+  line-height: 1.05;
+}
+.toy-plate p {
+  margin-top: 5px;
+  font-weight: 700;
+}
+.toy-plate button {
+  align-self: flex-start;
+}
+@media (max-width: 860px) {
+  .toy-plate {
+    padding-left: 18px;
+  }
+  .toy-plate h2 {
+    font-size: 30px;
+  }
+}
+.toy-plate button:focus-visible {
+  outline-color: #ffffff;
+}
+
+/* Small physical label. Text in it stays short, one or two words. */
+.toy-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 4px;
+  border: var(--outline-s);
+  border-radius: var(--radius-tag);
+  background: var(--surface);
+  color: var(--nuit);
+  font-weight: 800;
+  font-size: var(--text-s);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* The part of a card that holds its picture. The card sets --card-radius; the
+   line between the two parts is the bay's own border, which reaches the outline
+   at both ends and stays smooth. */
+.bay {
+  --bay-radius: calc(var(--card-radius) - var(--line-w));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0 solid var(--nuit);
+  background: var(--tint, var(--sky-soft));
+}
+.bay[data-side="left"] {
+  border-right-width: var(--line-w);
+  border-radius: var(--bay-radius) 0 0 var(--bay-radius);
+}
+.bay[data-side="top"] {
+  border-bottom-width: var(--line-w);
+  border-radius: var(--bay-radius) var(--bay-radius) 0 0;
+}
+
+/* A printed picture to hold: white paper with a lip, and a line round the
+   print. Sized in em by what carries it. */
+.print {
+  padding: 1.1em 1.1em 1.7em;
+  border: var(--outline);
+  border-radius: 2.4em;
+  background: var(--surface);
+  box-shadow: inset 0 -0.7em 0 var(--surface-deep);
+}
+.print > :is(svg, img) {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: var(--outline);
+  border-radius: 1.5em;
+}
+
+/* The point of a bubble, on its top edge or its foot: one shape for the line
+   and one for the fill, which opens the outline cleanly where the two meet. The
+   bubble sets --point, its place along the edge, --point-fill and --half, the
+   half width. */
+.pointed {
+  --half: 17px;
+}
+.pointed::before,
+.pointed::after {
+  --cut: calc(var(--line-w) * 1.414);
+  content: "";
+  position: absolute;
+  left: calc(var(--point) - var(--half));
+  width: calc(var(--half) * 2);
+  height: var(--half);
+  background: var(--nuit);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.pointed::after {
+  height: calc(var(--half) + 1px);
+  background: var(--point-fill);
+  clip-path: polygon(
+    var(--cut) 0,
+    calc(100% - var(--cut)) 0,
+    calc(100% - var(--cut)) 1px,
+    50% calc(100% - var(--cut)),
+    var(--cut) 1px
+  );
+}
+.pointed[data-point="down"]::before {
+  top: 100%;
+}
+.pointed[data-point="down"]::after {
+  top: calc(100% - 1px);
+}
+.pointed[data-point="up"]::before {
+  bottom: 100%;
+  scale: 1 -1;
+}
+.pointed[data-point="up"]::after {
+  bottom: calc(100% - 1px);
+  scale: 1 -1;
+}
+/* Forced colours empty both shapes: the fill would only cut the outline. */
+@media (forced-colors: active) {
+  .pointed::after {
+    display: none;
+  }
+  .pointed::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}
+
+dialog::backdrop {
+  background: var(--scrim);
+}
+
+.field-note {
+  margin-top: 8px;
+  font-size: var(--text-s);
+  font-weight: 700;
+}
+
+/* Digits that change sit in cells of one width, because Lilita One has no
+   tabular figures. See ui/Digits.tsx. */
+.digit {
+  display: inline-block;
+  width: 0.6em;
+  text-align: center;
+}
+
+/* Icons are filled shapes in the text colour, with a part in --icon-tone. Only
+   what is a line by nature, like an arrow, is drawn as one. */
+.icon {
+  flex-shrink: 0;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* A pressed control moves its icon: the pointer must keep the control itself. */
+:is(button, a) > .icon {
+  pointer-events: none;
+}
+/* The thin stroke of a shape, in its own colour, only rounds its corners. */
+.icon :is(.solid, .flat, .tone) {
+  fill: currentColor;
+  fill-rule: evenodd;
+  stroke-width: 1.2;
+}
+.icon .flat {
+  stroke: none;
+}
+.icon .tone {
+  fill: var(--icon-tone, color-mix(in srgb, currentColor 45%, transparent));
+  /* A see-through tone would show its corners twice. */
+  stroke: var(--icon-tone, transparent);
+}
+.icon .bold {
+  stroke-width: 3.4;
+}

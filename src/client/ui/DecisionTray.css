@@ -1,0 +1,589 @@
+/* A native dialog owns focus and hit testing. It stays at the foot of the board
+   between the two bottom players and never takes half the window, so the board
+   and the space being decided remain in sight. From top to bottom: the title
+   piece with its accounts, the cards to pick, then the same bar of answers. */
+.decision-popup {
+  position: fixed;
+  inset: auto 0 12px;
+  width: max(
+    min(820px, 100 * var(--uvw) - 610px),
+    min(660px, 100 * var(--uvw) - 20px)
+  );
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nuit);
+  overflow: visible;
+}
+.decision-popup::backdrop {
+  background: none;
+}
+
+/* The title piece: the city stands out of it, over its top edge. */
+.decision-sheet {
+  --art: 194px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px 18px;
+  min-height: 90px;
+  margin: 0 -18px -14px;
+  padding: 17px 16px 12px calc(var(--art) + 6px);
+}
+.decision-head {
+  top: -31px;
+  right: 142px;
+  left: calc(var(--art) - 8px);
+}
+.decision-corner {
+  position: absolute;
+  z-index: 2;
+  top: -31px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* The line of the clock beside it. */
+.decision-corner .icon-button {
+  border-width: var(--line-w);
+}
+.decision-art {
+  position: absolute;
+  left: var(--air);
+  bottom: 14px;
+  width: calc(var(--art) - 2 * var(--air));
+  animation: art-pop 380ms var(--ease-spring) backwards;
+}
+@keyframes art-pop {
+  from {
+    transform: translateY(16px) scale(0.86);
+  }
+}
+.decision-names {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+  min-width: 0;
+}
+.decision-names h2 {
+  flex: 1 1 100%;
+  font-size: 32px;
+  line-height: 1;
+  text-wrap: balance;
+}
+.decision-names h2:focus {
+  outline: none;
+}
+.decision-preview-name {
+  font-family: var(--font-display);
+  font-size: 19px;
+  line-height: 1.15;
+  color: var(--violet-deep);
+}
+.decision-owner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+}
+.decision-names .rent-effects {
+  flex-wrap: nowrap;
+}
+/* The bonuses keep their figure: the icon says which one, the total counts. */
+.decision-names .rent-effect-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.decision-names .rent-effects .toy-tag {
+  position: relative;
+  gap: 3px;
+  padding: 1px 6px 2px 5px;
+}
+#decision-description {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+/* The stubs of a ticket, torn along the dashes: one account on each. */
+.decision-sheet .decision-ledger {
+  display: flex;
+  flex-shrink: 0;
+  align-self: stretch;
+}
+.decision-sheet .decision-ledger > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  padding-inline: 12px;
+  border-left: 3px dashed var(--line);
+}
+.decision-sheet .decision-ledger > div:last-child {
+  padding-right: 0;
+}
+.decision-sheet .decision-ledger dt {
+  max-width: 98px;
+  font-size: var(--text-s);
+  line-height: 1.12;
+}
+.decision-sheet .decision-ledger dd {
+  font-size: 23px;
+}
+.decision-transfer {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+}
+.decision-transfer .player-avatar {
+  width: 56px;
+  height: 56px;
+}
+
+.decision-hand {
+  display: grid;
+  gap: 9px;
+  padding: 17px 10px 14px;
+}
+.decision-actions {
+  min-width: 0;
+}
+:is(.decision-construction-steps, .decision-other-choices) {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A card to pick, with its picture in a bay. It lies straight, like the text it
+   carries; the chosen one is lifted out of the hand. */
+.choice-card {
+  --drop: 0px;
+  --art-floor: 73px;
+  --card-radius: 20px;
+  --tint: var(--sky-soft);
+  --tint-lip: #b5e0f5;
+  --face: var(--surface);
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  align-content: start;
+  justify-items: center;
+  min-width: 0;
+  margin-top: 14px;
+  padding: 0 0 10px;
+  border: var(--outline);
+  border-radius: var(--card-radius);
+  background: var(--face);
+  color: var(--nuit);
+  box-shadow: inset 0 -5px 0 var(--card-lip, var(--surface-deep));
+  transform: translateY(var(--drop));
+  transition: transform var(--medium) var(--ease-spring);
+  animation: card-deal 340ms var(--ease-spring) backwards;
+  animation-delay: calc(var(--index) * 45ms + 90ms);
+}
+:root[data-reduced-motion="true"] .choice-card {
+  animation-delay: 0s;
+}
+@keyframes card-deal {
+  from {
+    opacity: 0;
+    transform: translateY(80px) rotate(6deg);
+  }
+}
+.choice-card:hover {
+  --drop: -5px;
+}
+.choice-card:active {
+  --drop: 3px;
+}
+.choice-card[aria-pressed="true"] {
+  --drop: -10px;
+  --tint: var(--yellow);
+  --tint-lip: var(--yellow-lip);
+  --face: var(--yellow-soft);
+  --card-lip: var(--yellow-high);
+}
+.choice-card[data-locked="true"] {
+  --tint: var(--off);
+  --tint-lip: var(--off-lip);
+  --face: var(--surface-soft);
+  --tag: var(--off);
+  color: var(--off-text);
+}
+.choice-card:focus-visible {
+  outline-color: #ffffff;
+}
+/* The picture stays inside its bay, whatever the building. In a full hand it
+   stands whole above the price that hangs across the line. */
+.choice-art {
+  align-items: flex-end;
+  width: 100%;
+  height: var(--art-floor);
+  overflow: clip;
+}
+.choice-art > :is(svg, img) {
+  flex-shrink: 0;
+  width: 80px;
+  max-width: calc(100% - 2 * var(--air));
+  height: auto;
+  margin-bottom: 9px;
+}
+.construction-choice[data-level="4"] .choice-art > svg {
+  width: 68px;
+}
+.choice-card[data-locked="true"] .choice-art > :is(svg, img) {
+  filter: grayscale(0.85);
+  opacity: 0.62;
+}
+/* The price hangs across the line between the picture and the words. */
+.choice-card .price-tag {
+  --tag: var(--yellow);
+  --coin: 11px;
+  grid-row: 2;
+  align-self: center;
+  margin-top: -10px;
+  border-width: var(--line-w-s);
+  font-size: 21px;
+}
+.choice-card[data-locked="true"] .price-tag {
+  --tag: var(--off);
+  color: var(--off-text);
+}
+.choice-card[aria-pressed="true"] .price-tag {
+  --tag: var(--surface);
+}
+.construction-name,
+.choice-label {
+  font-family: var(--font-display);
+  font-size: 19px;
+  line-height: 1.1;
+}
+.construction-name {
+  margin-top: 4px;
+}
+.construction-rent {
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.construction-rent b {
+  font-weight: 900;
+  white-space: nowrap;
+}
+.choice-mark {
+  --icon-tone: var(--off);
+  position: absolute;
+  top: -11px;
+  left: -9px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: var(--outline);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--nuit);
+}
+.choice-card[aria-pressed="true"] .choice-mark {
+  background: var(--mint);
+}
+
+/* Three cards or fewer lie down: the picture on the left, the words beside it,
+   which leaves the board one more row. */
+.decision-popup[data-layout="wide"] .choice-card {
+  --art-side: 112px;
+  align-content: center;
+  max-width: 396px;
+  min-height: 100px;
+  padding: 5px 8px 11px calc(var(--art-side) + 8px);
+}
+.decision-popup[data-layout="wide"] .choice-art {
+  position: absolute;
+  inset: 0 auto 0 0;
+  align-items: center;
+  width: var(--art-side);
+  height: auto;
+  padding-bottom: 5px;
+  box-shadow: inset 0 -5px 0 var(--tint-lip);
+}
+.decision-popup[data-layout="wide"] .choice-art > :is(svg, img) {
+  width: var(--picture, 92px);
+  margin: 0;
+}
+/* Houses leave the head of their picture empty; a tower needs all of it. */
+.decision-popup[data-layout="wide"] .choice-art > .city-art {
+  margin-top: -10px;
+}
+.decision-popup[data-layout="wide"] .choice-art > .city-art[data-level="4"] {
+  width: calc(var(--picture, 92px) - 10px);
+  margin-top: 0;
+}
+.decision-popup[data-layout="wide"] .choice-card .price-tag {
+  margin: 3px 0;
+}
+.decision-popup[data-layout="wide"] .construction-name {
+  margin: 0;
+}
+.decision-popup[data-layout="wide"] .construction-rent {
+  margin: 0;
+}
+.choice-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  gap: 5px;
+  text-align: center;
+  text-wrap: balance;
+}
+.decision-popup[data-layout="wide"] .choice-card:only-child {
+  max-width: 520px;
+}
+/* A held card is the card itself: its picture fills the bay. */
+.decision-popup[data-layout="wide"] .choice-art:has(> .choice-luck) {
+  padding: 0;
+}
+.decision-popup[data-layout="wide"] .choice-art > .choice-luck {
+  width: 100%;
+  max-width: none;
+}
+
+.decision-confirmation {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+.decision-confirmation > .button {
+  --depth: 7px;
+  min-height: 60px;
+  padding-block: 4px calc(4px + var(--depth));
+  border-width: var(--line-w-l);
+  border-radius: 22px;
+  font-size: 28px;
+}
+.decision-confirmation .decision-confirm {
+  flex: 1;
+  gap: 16px;
+}
+.decision-confirmation .decision-confirm[data-refusal] {
+  --fill: var(--surface);
+  --hover: var(--surface-soft);
+  --lip: var(--surface-deep);
+}
+.decision-confirmation .decision-decline {
+  min-width: 164px;
+  font-size: 23px;
+}
+
+/* The low desktop, 1280x720 first: the cards already draw the city, so the
+   title piece keeps the names and the accounts that only it has. */
+@media (max-height: 800px) {
+  .decision-popup {
+    bottom: 5px;
+  }
+  .decision-sheet {
+    --art: 158px;
+    min-height: 70px;
+    padding-block: 12px 6px;
+  }
+  .decision-sheet:has(+ .decision-hand .decision-construction-steps) {
+    --art: 18px;
+    padding-left: 20px;
+  }
+  .decision-sheet:has(+ .decision-hand .decision-construction-steps)
+    .decision-art {
+    display: none;
+  }
+  .decision-head {
+    top: -26px;
+  }
+  .decision-popup-ribbon {
+    padding: 4px 15px 8px;
+    font-size: 19px;
+  }
+  .decision-corner {
+    top: -26px;
+  }
+  .decision-corner .tray-timer {
+    padding-block: 4px 7px;
+    font-size: 19px;
+  }
+  .decision-corner .icon-button {
+    width: 40px;
+    height: 40px;
+  }
+  .decision-names h2 {
+    font-size: 26px;
+  }
+  .decision-preview-name {
+    font-size: 17px;
+  }
+  .decision-owner {
+    font-size: 15px;
+  }
+  #decision-description {
+    font-size: 14.5px;
+    line-height: 1.25;
+  }
+  .decision-sheet .decision-ledger dt {
+    font-size: var(--text-xs);
+  }
+  .decision-sheet .decision-ledger dd {
+    font-size: 21px;
+  }
+  .decision-hand {
+    gap: 6px;
+    padding: 12px 8px 7px;
+  }
+  .choice-card {
+    --art-floor: 57px;
+    --card-radius: 17px;
+    margin-top: 9px;
+    padding-bottom: 6px;
+  }
+  .choice-art > :is(svg, img) {
+    width: 62px;
+    margin-bottom: 7px;
+  }
+  .construction-choice[data-level="4"] .choice-art > svg {
+    width: 51px;
+  }
+  .choice-card[aria-pressed="true"] {
+    --drop: -6px;
+  }
+  .choice-card .price-tag {
+    margin-top: -8px;
+    font-size: 19px;
+  }
+  .construction-name,
+  .choice-label {
+    font-size: 17px;
+  }
+  .construction-name {
+    margin-top: 2px;
+  }
+  .construction-rent {
+    margin-top: 0;
+    font-size: var(--text-s);
+  }
+  .choice-mark {
+    top: -8px;
+    width: 32px;
+    height: 32px;
+  }
+  .decision-popup[data-layout="wide"] .choice-card {
+    --art-side: 94px;
+    --picture: 72px;
+    min-height: 80px;
+    padding: 3px 6px 7px calc(var(--art-side) + 6px);
+  }
+  .decision-confirmation > .button {
+    --depth: 6px;
+    min-height: 48px;
+    padding-block: 3px calc(3px + var(--depth));
+    border-width: var(--line-w);
+    border-radius: 19px;
+    font-size: 24px;
+  }
+  .decision-confirmation .price-tag {
+    font-size: 0.9em;
+  }
+  .decision-confirmation .decision-decline {
+    min-width: 148px;
+    font-size: 20px;
+  }
+  .decision-transfer .player-avatar {
+    width: 48px;
+    height: 48px;
+  }
+  /* A plain tray has no row of cards: the names may take the room. */
+  .decision-preview-name {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 760px) {
+  .decision-sheet {
+    --art: 132px;
+    flex-wrap: wrap;
+    margin-inline: 0;
+    padding: 30px 14px 14px calc(var(--art) + 6px);
+  }
+  .decision-head {
+    left: 10px;
+  }
+  .decision-popup-ribbon {
+    padding-inline: 13px;
+    font-size: 19px;
+  }
+  .decision-names {
+    min-height: 74px;
+  }
+  .decision-names h2 {
+    font-size: var(--title-m);
+  }
+  .decision-names .rent-effects {
+    flex-wrap: wrap;
+  }
+  .decision-sheet .decision-ledger {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 8px 0;
+    margin-left: calc(var(--art) * -1 + 8px);
+    padding-top: 8px;
+    border-top: 3px dashed var(--line);
+  }
+  .decision-art {
+    top: 22px;
+    bottom: auto;
+  }
+  :is(.decision-construction-steps, .decision-other-choices) {
+    flex-wrap: wrap;
+  }
+  .construction-choice {
+    flex: 0 1 calc(33% - 7px);
+  }
+  .decision-popup[data-layout="wide"] .choice-card {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .decision-transfer {
+    display: none;
+  }
+  .decision-confirmation .decision-decline {
+    min-width: 92px;
+    padding-inline: 12px;
+  }
+  .decision-confirmation .decision-confirm {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 4px 10px;
+    min-width: 0;
+    font-size: 24px;
+  }
+}
+/* A low window: the whole decision scrolls, its overhangs included. */
+@media (max-height: 560px), (max-width: 760px) {
+  .decision-popup {
+    inset: 0;
+    width: 100%;
+    max-height: calc(100 * var(--uvh));
+    padding: 64px max(16px, (100% - 700px) / 2) 12px;
+    overflow-y: auto;
+  }
+}

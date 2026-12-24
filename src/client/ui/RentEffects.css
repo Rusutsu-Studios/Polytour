@@ -1,0 +1,32 @@
+.rent-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rent-effects .toy-tag {
+  --icon-tone: var(--yellow);
+  gap: 4px;
+  padding: 2px 7px 3px 6px;
+}
+.rent-effects .toy-tag[data-source="festival"] {
+  --icon-tone: var(--pink);
+  background: var(--pink-soft);
+}
+.rent-effects .toy-tag[data-source="country"] {
+  background: var(--surface-soft);
+}
+.rent-effects .toy-tag[data-source="championship"] {
+  background: var(--yellow-soft);
+}
+/* The total is a figure, not one more bonus. */
+.rent-effects .toy-tag[data-source="combined"] {
+  background: var(--nuit);
+  color: #ffffff;
+}
+.rent-effects .toy-tag[data-source="power-cut"] {
+  --icon-tone: var(--off-lip);
+  background: var(--off);
+}

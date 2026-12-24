@@ -6,6 +6,105 @@ application updates, independently of GitHub tags or release publication.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-24
+
+### Added
+
+- Up to eight players can now share a room, on the same board and at the same prices.
+- A friend can join a match that has already started. They take over a bot, or a player
+  who is gone, with that place's cash, cities, cards and turn, once the leader agrees.
+- The game now has music and sounds: a tune before the match, five pieces during it, and
+  short real sounds for the dice, the pawns, sales and rent. One button mutes everything,
+  and music and sounds have separate volumes.
+- A World Tour takes off with a cabin chime, then a plane passes right overhead.
+- Choose what fills the middle of the board, on the home page or in the Video settings,
+  even during a match. The garden comes first; 3D town, Classic, Map, Mat and Sky are the
+  other choices, and each player keeps their own.
+- Choose your pawn in the lobby: twelve figurines, including a dog, a cat, a rocket and a
+  dinosaur. Two players never share the same one.
+- In new rooms, stopping exactly on Start also lets you roll again. A tag beside the dice
+  button always says why you play again.
+- A new room rule plays without Hotels: cities stop at three houses.
+- Slower computers can choose the new Potato PC graphics. The board stays in 3D and fully
+  playable, with less scenery and fewer animations.
+- A player counts as gone after a minute offline or without an answer. The game asks
+  whether they are still there first, and one click keeps their place.
+- When someone sells to pay a debt, or chooses a destination, a host city or a target,
+  everyone sees which space they are looking at.
+- A large painted picture tells everyone when a player goes bankrupt. Another one explains
+  why three doubles in a row send you to the Island.
+- The leader can remove a player from the lobby. The room then locks itself, so the leader
+  decides who comes in next.
+- These notes can now be read in French as well as in English, from the very first
+  version on. They follow the language of the game.
+
+### Changed
+
+- The whole game has a new look: chunky buttons that sink when you press them, new
+  lettering, redrawn icons, a new logo and a sunburst sky.
+- The board looks drawn, in flat and cheerful colours, and it is larger. Pawns, houses,
+  the stadium, the airport and the island are all new.
+- Each city's Hotel is now a famous building of that city, and a bought beach gets a
+  bungalow on stilts, both in their owner's colour. Saved rooms on the very first board
+  keep their previous Hotel.
+- Pawns now stand on the spaces themselves. Only the player in turn is solid and the others
+  are see-through, so you can read every name and every price.
+- Spaces go down a little under a walking pawn and come back up behind it, one after the
+  other like the keys of a piano.
+- The board of the home page is alive like in a match: the cup turns, the flags and the
+  plane move, and in the 3D town so do the cars, the boat and the big wheel.
+- A match opens faster, because the game prepares it while you are on the home page.
+- During a match, players are round portraits in the corners of the board. The ring around
+  a portrait is that player's turn clock, and what they pay or receive shows on it.
+- Decisions rise from the bottom of the board like a hand of cards, with the price and the
+  rent of each building level. During a forced sale, the price of each of your properties
+  hangs on it.
+- Your cards, your taxes and the purchases you cannot afford take the whole screen for a
+  moment. Those of the others are told in a small note beside their portrait.
+- The lobby shows eight clear places, with a card for each player and a room code you copy
+  with one click. A new room starts with you alone, and you add bots where you want them.
+- During a forced sale, you can choose several properties and sell them all at once.
+- Once a forced sale has cleared the debt, the big button is "Keep playing", and a small one
+  sells more if you choose another city.
+- The end of a match shows the champion on a podium, with the final standings. One button
+  folds the podium away: you see the finished board, with the winning spaces lit up.
+- All Chance cards and special spaces have new painted pictures. Click a special space, such
+  as Start, the Island or World Tour, to see the few figures that matter.
+- The host city of the championship carries a golden cup with its rent multiplier, and the
+  top of the screen always names it.
+- Bots always build, like players: the "Bots can build" rule is gone.
+- In new rooms, a Power Cut ends the next time the city's owner passes Start, instead of
+  lasting three laps.
+- A country owned by one player is now called a monopoly everywhere, and the card of each
+  city says that it doubles the rent.
+- Player colours are much easier to tell apart, and rents stand on their owner's colour.
+- Cash beside the board is made of coins, notes, silver bars and gold bars. The piles grow
+  and shrink as the money flies.
+- The wheel that draws the first player shows everyone's portrait, gives each an equal
+  share and closes by itself.
+- When you turn the board, it settles on the nearest diagonal view, and the dice stay in
+  front of you.
+- The settings are easier to use: categories with icons on the left and one row for each
+  setting. Streamer mode is now under Accessibility, with a shortcut on the home page.
+- The time limit of a new match can now be one day at most, and unlimited matches stay
+  possible. An unlimited match that everyone has left is kept for a week.
+- The Polytour logo and the name of the studio, Rusutsu Studios®, are printed along the
+  sides of the board.
+- Rooms opened before this update get the new look, and keep their four places and their
+  own rules. A friend can replace a bot or a missing player there too.
+
+### Fixed
+
+- Coming back to a room always works, even after several lost connections or reloads in a
+  row.
+- A pause during a roll keeps the roll: the dice and the pawn start again when you resume,
+  and you still have all your time to choose.
+- The dice no longer sink into the board while they tumble.
+- Rules changed while the connection drops are sent once the room is back, instead of
+  leaving the Start game button greyed out.
+- When a room has expired, or its leader turns you away, the message leads back to the home
+  page instead of offering a reconnection that cannot work.
+
 ## [0.8.0] - 2026-10-08
 
 ### Added

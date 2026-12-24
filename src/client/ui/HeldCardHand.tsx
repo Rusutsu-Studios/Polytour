@@ -6,9 +6,19 @@ import { useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import CardArt from "./CardArt.js";
 import { cardName, describeChanceCard } from "./chance-display.js";
+import coupon from "./held/coupon.webp";
+import raft from "./held/escape.webp";
+import angel from "./held/guardian-angel.webp";
 import "./HeldCardHand.css";
 
-const PREVIEW_WIDTH = 210;
+/** The heart of each large picture, cut out for a card two fingers high. */
+const MINI_PICTURES: Record<KeepCard, string> = {
+  "Guardian Angel": angel,
+  Coupon: coupon,
+  Escape: raft,
+};
+
+const PREVIEW_WIDTH = 236;
 
 /** Kept cards beside a player's name; hovering or focusing one shows it large. */
 export default function HeldCardHand({
@@ -110,7 +120,9 @@ export default function HeldCardHand({
               hide();
             }
           }}
-        />
+        >
+          <img src={MINI_PICTURES[card]} alt="" draggable={false} />
+        </button>
       ))}
       {createPortal(preview, document.body)}
     </span>

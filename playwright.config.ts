@@ -10,6 +10,8 @@ const productionURL = `http://127.0.0.1:${previewPort}`;
 export default defineConfig({
   testDir: "./e2e",
   timeout: 120_000,
+  // Software rendering on a busy machine can take over 5 s to open the 3D board.
+  expect: { timeout: 15_000 },
   fullyParallel: false,
   workers: 1,
   forbidOnly: isCI,
@@ -26,6 +28,13 @@ export default defineConfig({
       name: "desktop-ui",
       testMatch: [
         "client-flow.spec.ts",
+        "absent-player.spec.ts",
+        "big-table.spec.ts",
+        "board-room.spec.ts",
+        "match-end.spec.ts",
+        "pause-roll.spec.ts",
+        "pawns.spec.ts",
+        "lobby-seats.spec.ts",
         "ui-clarity.spec.ts",
         "settings-help.spec.ts",
         "network-flow.spec.ts",
@@ -36,6 +45,7 @@ export default defineConfig({
         "privacy-flow.spec.ts",
         "turn-order.spec.ts",
         "settings-flow.spec.ts",
+        "home-board.spec.ts",
       ],
       use: { baseURL: remoteBaseURL ?? devURL },
     },
@@ -50,6 +60,7 @@ export default defineConfig({
         "not-found.spec.ts",
         "audio-flow.spec.ts",
         "settings-flow.spec.ts",
+        "home-board.spec.ts",
       ],
       use: { baseURL: remoteBaseURL ?? productionURL },
     },

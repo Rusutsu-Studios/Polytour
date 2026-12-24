@@ -1,0 +1,5 @@
+/* A subject on its flat ground; whatever holds it draws the frame. */
+.card-art {
+  display: block;
+  overflow: hidden;
+}

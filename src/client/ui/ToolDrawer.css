@@ -1,0 +1,267 @@
+/* The panel a tool opens, a violet cover over a white page: under the
+   scoreboard, or above your own corner for the journal, so the board stays
+   readable while it is open. */
+.tool-drawer {
+  position: absolute;
+  z-index: var(--z-drawer);
+  top: 92px;
+  left: 50%;
+  translate: -50% 0;
+  width: min(440px, 100 * var(--uvw) - 48px);
+  /* Never down to the roll button. */
+  max-height: min(640px, 100 * var(--uvh) - 190px);
+  padding: 0 22px;
+  overflow-y: auto;
+  border: var(--outline-l);
+  border-radius: 28px;
+  background: var(--surface);
+}
+/* The lip stays in front of what scrolls, like the head. */
+.tool-drawer::after {
+  content: "";
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  display: block;
+  height: var(--lip-l);
+  margin: 22px -22px 0;
+  background: var(--surface-deep);
+}
+.tool-drawer-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 -22px 20px;
+  padding: 9px 12px 11px 22px;
+  border-bottom: var(--outline);
+  background: var(--violet);
+  color: #ffffff;
+}
+.tool-drawer-head h2 {
+  font-size: var(--title-m);
+}
+
+/* The travel log is a spiral notebook. */
+.tool-drawer--journal {
+  top: auto;
+  /* Above your own corner and the bubble over it. */
+  bottom: 178px;
+  left: 14px;
+  translate: none;
+  display: flex;
+  flex-direction: column;
+  width: min(372px, 50 * var(--uvw) - 24px);
+  height: min(384px, 50 * var(--uvh) - 12px);
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+}
+.tool-drawer--journal::after {
+  flex-shrink: 0;
+  margin: 0;
+}
+.game-shell:has(.match-network) .tool-drawer--journal {
+  bottom: 192px;
+}
+/* On the podium no player card stands below it, and the winner's name above. */
+.game-shell:has(.end-sheet) .tool-drawer--journal {
+  bottom: 14px;
+}
+/* It takes the place of the cup, which would stick out all around it. */
+.game-shell:has(.tool-drawer--journal) .end-champion {
+  visibility: hidden;
+}
+.tool-drawer--journal .tool-drawer-head {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 5px 8px 15px 18px;
+}
+.tool-drawer--journal .tool-drawer-head h2 {
+  font-size: 22px;
+}
+.journal-rings {
+  position: absolute;
+  z-index: 2;
+  top: 48px;
+  right: 24px;
+  left: 24px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.journal-rings i {
+  width: 13px;
+  height: 27px;
+  border: var(--outline-s);
+  border-radius: 7px;
+  background: var(--surface);
+  box-shadow: inset -3px 0 0 var(--surface-deep);
+}
+.journal {
+  flex: 1;
+  min-height: 0;
+  padding: 20px 14px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.journal ol {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.journal li {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 11px;
+  padding: 7px 0;
+}
+/* The ruled lines of the page. */
+.journal li + li {
+  border-top: 2px solid var(--surface-soft);
+}
+.journal-icon {
+  --chip: var(--surface-soft);
+  --icon-tone: var(--yellow);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: var(--outline-s);
+  border-radius: 50%;
+  background: var(--chip);
+}
+.journal-icon:is([data-icon="buy"], [data-icon="build"]) {
+  --chip: #b9ecff;
+}
+.journal-icon:is([data-icon="people"], [data-icon="sell"]) {
+  --chip: var(--pink-soft);
+  --icon-tone: var(--pink);
+}
+.journal-icon[data-icon="bank"] {
+  --chip: var(--mint-soft);
+}
+.journal-icon:is([data-icon="trophy"], [data-icon="crown"]) {
+  --chip: var(--yellow-soft);
+}
+.journal-player {
+  font-weight: 900;
+}
+.journal-empty {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* The room: its door on the left, its people on the right. */
+.tool-drawer--room {
+  /* Between the two top players, whose tags hang lower than the scoreboard. */
+  width: min(760px, 100 * var(--uvw) - 590px);
+}
+.room-tool {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: 24px;
+}
+.room-tool > div {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+  min-width: 0;
+}
+.room-tool-people {
+  padding-left: 22px;
+  border-left: 3px dashed var(--line);
+}
+/* The same ticket as in the lobby: the code, then the piece that copies it. */
+.room-tool-code {
+  display: grid;
+  gap: 2px;
+}
+.room-tool-code > span {
+  font-weight: 800;
+}
+.room-tool-code strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 44px;
+  line-height: 1.1;
+}
+.room-tool-code .button {
+  margin-top: 8px;
+}
+/* Everyone at the table in rows of four, however many they are. */
+.room-tool .room-leader-picker ul {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.room-tool .room-leader-choice {
+  gap: 2px;
+  min-height: 0;
+  padding: 7px 3px 10px;
+}
+.room-tool .room-leader-choice .player-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.room-tool .room-leader-name {
+  padding-inline: 2px;
+  font-size: 14px;
+}
+.room-tool .waiting-room li {
+  position: relative;
+}
+.room-tool .waiting-name {
+  padding-right: 56px;
+}
+.room-tool .waiting-actions .icon-button {
+  position: absolute;
+  top: 8px;
+  right: 0;
+}
+
+@media (max-width: 1000px), (max-height: 560px) {
+  .tool-drawer--journal {
+    bottom: 100px;
+    left: 8px;
+    height: min(360px, 100 * var(--uvh) - 214px);
+  }
+}
+@media (max-width: 1100px) {
+  .tool-drawer--room {
+    width: min(620px, 100 * var(--uvw) - 48px);
+  }
+}
+@media (max-width: 760px) {
+  .room-tool {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .room-tool-people {
+    padding: 18px 0 0;
+    border: 0;
+    border-top: 3px dashed var(--line);
+  }
+}
+@media (max-width: 640px) {
+  .tool-drawer {
+    top: 176px;
+    width: calc(100 * var(--uvw) - 24px);
+  }
+  .tool-drawer--journal {
+    top: auto;
+    width: calc(100 * var(--uvw) - 16px);
+  }
+}

@@ -1,0 +1,30 @@
+/* Sized in em, like everything on the stage of a moment; .print frames it. */
+.notice-picture {
+  width: 46em;
+  rotate: -2.5deg;
+}
+.notice-price {
+  fill: var(--nuit);
+  font-family: var(--font-display);
+}
+/* A wide picture beside a narrower column of words. */
+.show:has(.notice-picture) {
+  --words: 23em;
+}
+.show:has(.notice-picture) .show-stage {
+  grid-template-columns: 46em 32em;
+  gap: 3em;
+}
+/* As large as the drawn card that takes its place in other notes. */
+.notice-picture[data-close] {
+  width: 28em;
+  rotate: -5deg;
+}
+@media (max-width: 760px) {
+  .show:has(.notice-picture) .show-stage {
+    grid-template-columns: min(36em, 100vw - 32px);
+  }
+  .show .notice-picture {
+    width: min(38em, 100vw - 32px);
+  }
+}

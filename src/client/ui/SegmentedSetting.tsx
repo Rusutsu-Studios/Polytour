@@ -1,15 +1,19 @@
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
+import Icon, { type IconName } from "./Icon.js";
 
 /** One row of the settings sheet whose answer is a short list of choices. */
 export default function SegmentedSetting<Value extends string>({
+  icon,
   label,
   options,
   value,
   onChange,
   className = "",
 }: {
+  icon: IconName;
   label: string;
-  options: readonly { value: Value; label: string }[];
+  /** Choices with a picture become large cards. */
+  options: readonly { value: Value; label: string; art?: ReactNode }[];
   value: Value;
   onChange: (value: Value) => void;
   className?: string;
@@ -17,10 +21,17 @@ export default function SegmentedSetting<Value extends string>({
   const name = useId();
   return (
     <fieldset className={`settings-row settings-choice ${className}`}>
-      <legend>{label}</legend>
-      <div className="settings-segments">
+      <legend>
+        <Icon name={icon} size={24} />
+        {label}
+      </legend>
+      <div className="settings-segments toy-segments">
         {options.map((option) => (
-          <label key={option.value} data-selected={value === option.value}>
+          <label
+            key={option.value}
+            className="toy-segment"
+            data-selected={value === option.value}
+          >
             <input
               type="radio"
               name={name}
@@ -28,6 +39,7 @@ export default function SegmentedSetting<Value extends string>({
               checked={value === option.value}
               onChange={() => onChange(option.value)}
             />
+            {option.art}
             <span>{option.label}</span>
           </label>
         ))}

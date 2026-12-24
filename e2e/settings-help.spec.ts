@@ -51,10 +51,9 @@ for (const locale of ["fr", "en"] as const) {
             streamer: "Mode streamer",
             accessibility: "Accessibilité",
             rules: "Règles",
-            building: "Les bots peuvent construire",
+            gifts: "Les cadeaux peuvent causer une faillite",
             easyCopy: "profite moins bien de certaines occasions",
             hardCopy: "garde une réserve pour les loyers",
-            noBuilding: "Construction désactivée pour tous les niveaux.",
           }
         : {
             cash: "Starting cash",
@@ -67,10 +66,9 @@ for (const locale of ["fr", "en"] as const) {
             streamer: "Streamer mode",
             accessibility: "Accessibility",
             rules: "Rules",
-            building: "Bots can build",
+            gifts: "Gifts can cause bankruptcy",
             easyCopy: "occasionally misses opportunities",
             hardCopy: "keeps cash for rent",
-            noBuilding: "Building is disabled at every level.",
           };
     const popup = page.locator("#disabled-action-hint");
     await page.goto("/");
@@ -148,7 +146,6 @@ for (const locale of ["fr", "en"] as const) {
     await expect(easy).toBeChecked();
     await page.getByLabel(words.player).fill(`Setting help ${locale}`);
     await page.getByRole("button", { name: words.play, exact: true }).click();
-    await expect(page.locator(".lobby-seat.bot")).toHaveCount(3);
     await page.locator(".settings-trigger").click();
     const dialog = page.locator(".pause-dialog");
     await expect(
@@ -174,12 +171,12 @@ for (const locale of ["fr", "en"] as const) {
     await dialog.getByRole("tab", { name: words.rules, exact: true }).click();
     await dialog.getByRole("slider", { name: words.cash, exact: true }).focus();
     await expect(popup).not.toBeVisible();
-    const building = dialog.getByRole("checkbox", {
-      name: words.building,
+    const gifts = dialog.getByRole("checkbox", {
+      name: words.gifts,
       exact: true,
     });
-    await building.hover();
-    await building.focus();
+    await gifts.hover();
+    await gifts.focus();
     await expect(popup).not.toBeVisible();
     const defaults = dialog.getByRole("group", {
       name: words.defaults,
@@ -187,7 +184,6 @@ for (const locale of ["fr", "en"] as const) {
     });
     const hard = defaults.getByRole("radio", { name: words.hard, exact: true });
     await hard.check();
-    await building.uncheck();
     for (const viewport of DESKTOP_SIZES) {
       await page.setViewportSize(viewport);
       await hard.locator("..").scrollIntoViewIfNeeded();
@@ -195,7 +191,6 @@ for (const locale of ["fr", "en"] as const) {
       await hard.locator("..").hover();
       await expect(popup.locator("strong")).toHaveText(words.hard);
       await expect(popup).toContainText(words.hardCopy);
-      await expect(popup).toContainText(words.noBuilding);
       await expect(hard).toBeChecked();
       await expectHelpBeside(page, hard.locator(".."));
       await page.screenshot({
@@ -205,6 +200,33 @@ for (const locale of ["fr", "en"] as const) {
     }
   });
 }
+
+test("turning Hotels off also turns direct Hotels off and says why", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByLabel("Votre nom de joueur").fill("No hotels");
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await page.locator(".settings-trigger").click();
+  const dialog = page.locator(".pause-dialog");
+  const box = (name: string) =>
+    dialog.getByRole("checkbox", { name, exact: true });
+  const allowed = box("Hôtels autorisés");
+  const direct = box("Hôtels directement achetables");
+  await expect(allowed).toBeChecked();
+  await direct.check();
+  await allowed.uncheck();
+  await expect(direct).toBeDisabled();
+  await expect(direct).not.toBeChecked();
+  await direct.locator("..").hover();
+  await expect(page.locator("#disabled-action-hint")).toContainText(
+    "Autorisez d’abord les hôtels.",
+  );
+  await page.keyboard.press("Escape");
+  await allowed.check();
+  await expect(direct).toBeEnabled();
+  await expect(direct).toBeChecked();
+});
 
 test("help stays under the pointer after its page scrolled, and leaves with its setting", async ({
   page,

@@ -1,9 +1,17 @@
 import { useSyncExternalStore } from "react";
+import {
+  type BoardCenter,
+  DEFAULT_BOARD_CENTER,
+  isBoardCenter,
+} from "../board-center.js";
 import { BOARD_ZOOM, clampBoardZoom } from "../board-view.js";
 
 export type ClientSettings = {
   version: 1;
   graphics: "high" | "low" | "potato";
+  boardCenter: BoardCenter;
+  /** Without a choice of their own, a player follows the game's default. */
+  boardCenterChosen: boolean;
   boardZoom: number;
   /** Keeps the board still: no orbit, pan or zoom while it is on. */
   boardViewLocked: boolean;
@@ -33,6 +41,8 @@ function defaults(): ClientSettings {
   return {
     version: 1,
     graphics: "high",
+    boardCenter: DEFAULT_BOARD_CENTER,
+    boardCenterChosen: false,
     boardZoom: BOARD_ZOOM.default,
     boardViewLocked: false,
     reducedMotion: "system",
@@ -49,11 +59,24 @@ function volume(value: unknown, fallback: number): number {
     : fallback;
 }
 
+/**
+ * The center this player picked, or null. The first saves with a center wrote the
+ * town, the default of the time, along with any other setting: without the mark of
+ * a choice it proves nothing, while any other center was picked.
+ */
+function chosenCenter(record: Record<string, unknown>): BoardCenter | null {
+  const { boardCenter, boardCenterChosen = boardCenter !== "town" } = record;
+  return boardCenterChosen === true && isBoardCenter(boardCenter)
+    ? boardCenter
+    : null;
+}
+
 function validate(value: unknown, fallback: ClientSettings): ClientSettings {
   if (!value || typeof value !== "object" || !("version" in value))
     return fallback;
   if (value.version !== 1) return fallback;
   const record = value as Record<string, unknown>;
+  const center = chosenCenter(record);
   return {
     version: 1,
     graphics:
@@ -62,6 +85,8 @@ function validate(value: unknown, fallback: ClientSettings): ClientSettings {
       record.graphics === "potato"
         ? record.graphics
         : fallback.graphics,
+    boardCenter: center ?? fallback.boardCenter,
+    boardCenterChosen: center !== null || fallback.boardCenterChosen,
     boardZoom:
       typeof record.boardZoom === "number" && Number.isFinite(record.boardZoom)
         ? clampBoardZoom(record.boardZoom)
@@ -151,6 +176,8 @@ function notifyMotion(previous: boolean) {
 function apply(next: ClientSettings) {
   if (
     next.graphics === settings.graphics &&
+    next.boardCenter === settings.boardCenter &&
+    next.boardCenterChosen === settings.boardCenterChosen &&
     next.boardZoom === settings.boardZoom &&
     next.boardViewLocked === settings.boardViewLocked &&
     next.reducedMotion === settings.reducedMotion &&
@@ -167,9 +194,14 @@ function apply(next: ClientSettings) {
 }
 
 export function updateSettings(
-  patch: Partial<Omit<ClientSettings, "version">>,
+  patch: Partial<Omit<ClientSettings, "version" | "boardCenterChosen">>,
 ) {
-  const next = validate({ ...settings, ...patch, version: 1 }, settings);
+  const boardCenterChosen =
+    settings.boardCenterChosen || patch.boardCenter !== undefined;
+  const next = validate(
+    { ...settings, ...patch, boardCenterChosen, version: 1 },
+    settings,
+  );
   save(next);
   apply(next);
 }

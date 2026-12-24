@@ -1,0 +1,301 @@
+:root {
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--nuit);
+  background: var(--sky);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-width: 320px;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button,
+select,
+summary,
+label {
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  cursor: pointer;
+}
+button:is(:disabled, [aria-disabled="true"]:where(:not([data-brief]))) {
+  cursor: not-allowed;
+}
+input,
+select {
+  min-width: 0;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.1;
+}
+a {
+  color: var(--violet-deep);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+/* The night outline stays readable on the sky, on white and on every fill. */
+:is(button, input, select, summary, a, [tabindex]):focus-visible {
+  outline: 4px solid var(--nuit);
+  outline-offset: 3px;
+}
+/* A field already has the outline: writing in it thickens that one. */
+:is(
+  input:not([type="range"], [type="checkbox"], [type="radio"]),
+  select
+):focus-visible {
+  outline-color: var(--violet);
+  outline-offset: 0;
+}
+::selection {
+  background: var(--yellow);
+  color: var(--nuit);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The sky behind the transparent canvas: broad rays fanning from the board.
+   Each page moves the centre with --rays-x and --rays-y. */
+.sunburst,
+.game-shell,
+.lobby-shell {
+  --rays-x: 50%;
+  --rays-y: 48%;
+  background: repeating-conic-gradient(
+    from 6deg at var(--rays-x) var(--rays-y),
+    var(--sky) 0deg 11.9deg,
+    var(--sky-ray) 12.1deg 23.9deg,
+    var(--sky) 24deg
+  );
+}
+.game-shell {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.spinner {
+  flex-shrink: 0;
+  width: 1.15em;
+  height: 1.15em;
+  border: 0.2em solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* The player's own answer wins over the device, so styles follow this attribute.
+   Loops and travel stop; a surface whose timing carries meaning opts back in.
+   The second :root outweighs a component's own two-class selector. */
+:root:root[data-reduced-motion="true"] {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s;
+    animation-duration: 0s;
+    scroll-behavior: auto;
+  }
+  .spinner {
+    animation: none;
+  }
+}
+
+/* DOM layers that grow with the interface zoom. */
+.topbar,
+.lobby-footer,
+.lobby-connection,
+.welcome-copy,
+.room-lobby-main,
+.lobby-side,
+.network-error,
+.pause-dialog,
+.help-dialog,
+.luck-card-dialog,
+.changelog-dialog,
+.lobby-shell .flat-board {
+  zoom: var(--ui-zoom);
+}
+/* Around the board, with a little more where there is room. */
+:is(
+  .scoreboard,
+  .player-card,
+  .contextual-action,
+  .decision-popup,
+  .event-note,
+  .match-alerts,
+  .tool-drawer,
+  .city-card-dialog,
+  .game-shell .flat-board
+) {
+  --uvw: calc(1vw / var(--hud-zoom));
+  --uvh: calc(1svh / var(--hud-zoom));
+  zoom: var(--hud-zoom);
+}
+
+/* The page frame outside a match. --gutter is in window pixels, --page-x is
+   the same edge measured inside a zoomed layer. */
+.lobby-shell {
+  --gutter: max(16px, 3.2vw);
+  --page-x: calc(var(--gutter) / var(--ui-zoom));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  overflow-x: clip;
+}
+
+/* The canvas always fills the box its page gives it. */
+.canvas-layer,
+.scene-loading {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* The dice roll in the sky until the board is ready. */
+.scene-loading {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  font-family: var(--font-display);
+  font-size: 24px;
+}
+.scene-loading .space-art {
+  width: 190px;
+}
+.scene-lost {
+  gap: 14px;
+}
+.scene-lost p {
+  margin: 0;
+}
+:root:not([data-reduced-motion="true"])
+  .scene-loading:not(.scene-lost)
+  .space-art {
+  animation: dice-hop 900ms var(--ease-out) infinite;
+}
+@keyframes dice-hop {
+  40% {
+    transform: translateY(-26px) rotate(14deg);
+  }
+  80%,
+  100% {
+    transform: none;
+  }
+}
+
+/* What AnimatePresence has let go is only a picture of itself, for the 160 ms
+   of its `leave-` animation. See useLeaving. */
+[data-leaving] {
+  pointer-events: none;
+}
+@keyframes leave-fade {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+.connection-dot {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border: var(--outline-s);
+  border-radius: 50%;
+  background: var(--yellow);
+}
+.connection-dot[data-state="online"] {
+  background: var(--mint);
+}
+.connection-dot[data-state="offline"] {
+  background: var(--red);
+}
+@media (forced-colors: active) {
+  /* Forced colours take the fills away, and they carried every chosen state:
+     what is chosen takes the system's own selection colours. The rules are named
+     from the page down, so they outrank each component's own. */
+  html:root[lang]
+  :is(
+    .toy-segment:has(input:checked),
+    .center-tile:has(input:checked),
+    .settings-tabs [aria-selected="true"]
+  ) {
+    border-color: ButtonText;
+    background: Highlight;
+    box-shadow: none;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+  html:root[lang] .toy-switch,
+  html:root[lang] .toy-switch::before {
+    border-color: ButtonText;
+    background: Canvas;
+    box-shadow: none;
+    forced-color-adjust: none;
+  }
+  html:root[lang] .toy-switch:checked {
+    background: Highlight;
+  }
+  html:root[lang] .sale-gauge {
+    background: linear-gradient(
+      to right,
+      Highlight var(--covered),
+      Canvas var(--covered)
+    );
+    forced-color-adjust: none;
+  }
+  /* Pictures and several lines of text: these keep their paper and take a thick
+     frame instead. */
+  html:root[lang]
+  :is(
+    .choice-card[aria-pressed="true"],
+    .sale-tile-quote[aria-pressed="true"],
+    .flat-board button:is([aria-pressed="true"], [data-won="true"]),
+    .text-button[aria-pressed="true"],
+    .game-tool-button:is([aria-expanded="true"], [aria-pressed="true"])
+  ) {
+    border-color: Highlight;
+    outline: 4px solid Highlight;
+    outline-offset: 0;
+  }
+}

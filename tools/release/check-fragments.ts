@@ -1,10 +1,11 @@
 import { parseArgs } from "node:util";
-import { checkFragments, collectFragments } from "./fragments.ts";
+import { checkFragments, checkPendingFragments } from "./fragments.ts";
 
 try {
   const { values } = parseArgs({ options: { base: { type: "string" } } });
   if (values.base === undefined) {
-    const count = collectFragments(process.cwd()).length;
+    const { count, warning } = checkPendingFragments(process.cwd());
+    if (warning !== null) console.warn(`Before the next release: ${warning}\n`);
     console.log(`${count} changelog fragment(s) are valid.`);
   } else {
     checkFragments(process.cwd(), values.base);

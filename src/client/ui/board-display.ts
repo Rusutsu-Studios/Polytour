@@ -1,7 +1,9 @@
+import type { CSSProperties } from "react";
 import {
   ECONOMY,
   getBoard,
   getTileLandPrice,
+  type PawnId,
 } from "../../shared/board/index.js";
 import {
   boardRule,
@@ -12,13 +14,83 @@ import {
 } from "../../shared/engine/index.js";
 import { getLocale, translate } from "../i18n.js";
 
+/**
+ * One colour per place: red, blue, yellow and green for the first four, then
+ * mint, black, orange and pink. They differ in lightness as well as in hue, also
+ * for people who confuse red with green, so half of them carry dark text.
+ */
 export const PLAYER_COLORS = [
-  "#be3d24",
-  "#236cce",
-  "#8151b5",
-  "#26764c",
+  "#d4141c",
+  "#2a5de8",
+  "#ffd91a",
+  "#137c46",
+  "#70e6cf",
+  "#21252d",
+  "#f7861f",
+  "#f67ac8",
 ] as const;
-export const PLAYER_LABELS = ["Corail", "Océan", "Lavande", "Forêt"] as const;
+const LIGHT_INK = "#fffaf0";
+const DARK_INK = "#173b45";
+/** Text and marks printed on a player's colour. */
+export const PLAYER_INKS = [
+  LIGHT_INK,
+  LIGHT_INK,
+  DARK_INK,
+  LIGHT_INK,
+  DARK_INK,
+  LIGHT_INK,
+  DARK_INK,
+  DARK_INK,
+] as const;
+/** The same colours as text on ivory: the light ones are too pale to read. */
+export const PLAYER_TEXTS = [
+  "#c4121a",
+  "#2454d6",
+  "#7d5f00",
+  "#117040",
+  "#0a7265",
+  "#21252d",
+  "#ab4700",
+  "#b3267c",
+] as const;
+/** The same colours in the shade, for painted figurines and lips. */
+export const PLAYER_SHADES = [
+  "#8f0a1e",
+  "#1a35a8",
+  "#e39200",
+  "#0b5233",
+  "#27a295",
+  "#0d0f16",
+  "#c94f04",
+  "#c93d98",
+] as const;
+/** The dark ink of the interface; the board prints with its own. */
+const NUIT = "#2a1a5e";
+/** A player's colours for the styles of an element and everything inside it. */
+export const playerStyle = (seat: Seat) =>
+  ({
+    "--player-color": PLAYER_COLORS[seat],
+    "--player-ink": PLAYER_INKS[seat] === DARK_INK ? NUIT : PLAYER_INKS[seat],
+    "--player-text": PLAYER_TEXTS[seat],
+    "--player-shade": PLAYER_SHADES[seat],
+  }) as CSSProperties;
+const PAWN_NAMES: Readonly<Record<PawnId, readonly [string, string]>> = {
+  cap: ["Casquette", "Cap"],
+  beanie: ["Bonnet", "Beanie"],
+  wizard: ["Magicien", "Wizard"],
+  "top-hat": ["Haut-de-forme", "Top hat"],
+  dog: ["Chien", "Dog"],
+  car: ["Voiture", "Car"],
+  cat: ["Chat", "Cat"],
+  rocket: ["Fusée", "Rocket"],
+  duck: ["Canard", "Duck"],
+  robot: ["Robot", "Robot"],
+  boat: ["Bateau", "Boat"],
+  dino: ["Dinosaure", "Dinosaur"],
+};
+export function pawnName(pawn: PawnId) {
+  return translate(...PAWN_NAMES[pawn]);
+}
 // Six vivid hues spread around the wheel and two muted concrete tones, so
 // groups stay apart even as the light tints printed on the board. Look-alike
 // pairs (orange and yellow, blue and teal) sit on different sides, yellow
@@ -198,16 +270,6 @@ export function tileName(index: number, config?: BoardConfig): string {
 export function levelName(level: number): string {
   return translate(LEVEL_NAMES[level] ?? "", ENGLISH_LEVEL_NAMES[level] ?? "");
 }
-export const TILE_ICONS: Record<string, string> = {
-  start: "↗",
-  island: "☀",
-  championship: "★",
-  "world-tour": "✈",
-  chance: "?",
-  tax: "¤",
-  resort: "☂",
-  city: "⌂",
-};
 export function tileColor(index: number, config?: BoardConfig) {
   const tile = getBoard(config)[index];
   return tile.kind === "city"
@@ -250,11 +312,12 @@ export function fullMoney(value: number) {
     maximumFractionDigits: 0,
   }).format(value);
 }
+/** Compact amount (1,2 M, 80 k). The unit never starts a line on its own. */
 export function money(value: number) {
   const locale = getLocale() === "fr" ? "fr-CH" : "en-GB";
   if (Math.abs(value) >= 1_000_000)
-    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value / 1_000_000)} M`;
+    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value / 1_000_000)}\u00a0M`;
   if (Math.abs(value) >= 1000)
-    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value / 1000)} k`;
+    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value / 1000)}\u00a0k`;
   return new Intl.NumberFormat(locale).format(value);
 }

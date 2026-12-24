@@ -1,18 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { BOARD, getBoard } from "../../shared/board/index.js";
-import type { Seat } from "../../shared/engine/index.js";
+import { BOARD, getBoard, SEATS } from "../../shared/board/index.js";
 import {
   CAMERA_OFFSET,
-  isCorner,
   LAWN_HALF,
   LAWN_TOP,
   LOT_TOP,
-  passingSpot,
   pawnSpot,
-  ROAD_TOP,
-  ROAD_WIDTH,
   screenPoint,
-  sideFrame,
   tilePoint,
   tileSide,
   tileSize,
@@ -21,9 +15,14 @@ import {
 import {
   AVENUE_HALF_WIDTH,
   AVENUE_START,
+  blossoms,
   CAROUSEL,
   cornerDirection,
+  DICE_REST,
+  DIE_WIDTH,
   FERRIS_WHEEL,
+  FLOWER_BEDS,
+  FLOWER_HEIGHT,
   FOUNTAINS,
   HELIPAD,
   LANE_OFFSET,
@@ -33,8 +32,10 @@ import {
   POND,
   RING_HALF_WIDTH,
   RING_RADIUS,
+  TOWN_HALF,
   TOWN_MAX_HEIGHT,
   type TOWN_PLOTS,
+  TOWN_SCALE,
   TOWN_TREES,
   TREE_RADIUS,
   TURNING_CIRCLE,
@@ -43,13 +44,8 @@ import {
   townPlots,
 } from "./town-layout.js";
 
-const SEATS: readonly Seat[] = [0, 1, 2, 3];
-// Where the dice rest on the plaza. A die at rest sits square to the world
-// axes, 0.75 wide; a small margin covers its rounded edges and shadow.
-const DICE: readonly Vec2[] = [
-  [-0.56, 0.56],
-  [0.56, -0.56],
-];
+// A die at rest sits square to the world axes; a small margin covers its
+// rounded edges and shadow.
 const DIE_HALF = 0.4;
 
 type Box = {
@@ -83,6 +79,18 @@ function squareBox(
   return { center, halfX: radius, halfZ: radius, height, name };
 }
 
+function flowerBox(bed: (typeof FLOWER_BEDS)[number]): Box {
+  const alongX = Math.abs(Math.cos(bed.rotation)) > 0.5;
+  const [along, across] = bed.size;
+  return {
+    center: bed.position,
+    halfX: alongX ? along : across,
+    halfZ: alongX ? across : along,
+    height: FLOWER_HEIGHT,
+    name: "flower bed",
+  };
+}
+
 const FEATURES = {
   "ferris wheel": FERRIS_WHEEL,
   carousel: CAROUSEL,
@@ -99,6 +107,7 @@ function envelopes(plots: typeof TOWN_PLOTS): readonly Box[] {
     ...Object.entries(FEATURES).map(([name, feature]) =>
       squareBox(feature.position, feature.radius, feature.height, name),
     ),
+    ...FLOWER_BEDS.map(flowerBox),
     ...FOUNTAINS.map((fountain) =>
       squareBox(
         fountain.position,
@@ -108,6 +117,17 @@ function envelopes(plots: typeof TOWN_PLOTS): readonly Box[] {
       ),
     ),
   ];
+}
+
+/** The scene draws the town larger than its own units, around the middle. */
+function drawn(box: Box): Box {
+  return {
+    ...box,
+    center: [box.center[0] * TOWN_SCALE, box.center[1] * TOWN_SCALE],
+    halfX: box.halfX * TOWN_SCALE,
+    halfZ: box.halfZ * TOWN_SCALE,
+    height: box.height * TOWN_SCALE,
+  };
 }
 
 function corners(box: Box) {
@@ -191,19 +211,16 @@ function protectedPoints(): Spot[] {
   const points: { at: [number, number, number]; name: string }[] = [];
   for (const tile of BOARD) {
     for (const seat of SEATS) {
-      const [x, z] = pawnSpot(seat, tile.index);
-      points.push({
-        at: [x, isCorner(tile.index) ? LOT_TOP : ROAD_TOP, z],
-        name: `pawn ${seat} on ${tile.index}`,
-      });
-      // Walking pawns turn corners on the road's corner square.
-      const [px, pz] = passingSpot(seat, tile.index);
-      points.push({
-        at: [px, ROAD_TOP, pz],
-        name: `pawn ${seat} passing ${tile.index}`,
-      });
+      const crowds = seat < 4 ? [false, true] : [true];
+      for (const crowded of crowds) {
+        const [x, z] = pawnSpot(seat, tile.index, crowded);
+        points.push({
+          at: [x, LOT_TOP, z],
+          name: `pawn ${seat} on ${tile.index}`,
+        });
+      }
     }
-    // The whole printed lot: name, price, plot and buildings.
+    // The whole printed lot: buildings, name, price and pavement.
     const [along, depth] = tileSize(tile.index);
     for (let i = -2; i <= 2; i++)
       for (let j = -3; j <= 3; j++) {
@@ -215,23 +232,7 @@ function protectedPoints(): Spot[] {
         points.push({ at: [x, LOT_TOP, z], name: `lot ${tile.index}` });
       }
   }
-  // The board road from just outside the lawn to the lots.
-  for (let side = 0; side < 4; side++) {
-    const { along, inward } = sideFrame(side);
-    for (let step = -34; step <= 34; step++)
-      for (const out of [0.06, ROAD_WIDTH / 2, ROAD_WIDTH - 0.02]) {
-        const distance = LAWN_HALF + out;
-        points.push({
-          at: [
-            along[0] * step * 0.1 - inward[0] * distance,
-            ROAD_TOP,
-            along[1] * step * 0.1 - inward[1] * distance,
-          ],
-          name: `road of side ${side}`,
-        });
-      }
-  }
-  for (const [index, [dx, dz]] of DICE.entries())
+  for (const [index, [dx, dz]] of DICE_REST.entries())
     for (let i = -4; i <= 4; i++)
       for (let j = -4; j <= 4; j++)
         points.push({
@@ -326,7 +327,7 @@ describe.each(["country", "legacy"] as const)("%s town layout", (rule) => {
         [box.center[0] + box.halfX, box.center[1] + box.halfZ],
       ])
         expect(Math.max(Math.abs(x), Math.abs(z)), box.name).toBeLessThan(
-          LAWN_HALF,
+          TOWN_HALF,
         );
       if (box.name !== "fountain") {
         expect(onAvenue(box), box.name).toBe(false);
@@ -341,11 +342,16 @@ describe.each(["country", "legacy"] as const)("%s town layout", (rule) => {
     }
   });
 
-  it("never hides a pawn, a lot, the board road or the dice", () => {
+  it("fits the drawn town on the lawn, under the top of the dice", () => {
+    expect(TOWN_HALF * TOWN_SCALE).toBeLessThan(LAWN_HALF);
+    expect(TOWN_MAX_HEIGHT * TOWN_SCALE).toBeLessThan(DIE_WIDTH);
+  });
+
+  it("never hides a pawn, a lot or the dice", () => {
     // About 200,000 box/point pairs: one expect per pair took over a second,
     // so collect every hidden pair and assert once.
     const hidden: string[] = [];
-    for (const box of boxes.map(silhouette))
+    for (const box of boxes.map((box) => silhouette(drawn(box))))
       for (const point of PROTECTED_POINTS)
         if (hides(box, point)) hidden.push(`${box.name} hides ${point.name}`);
     expect(hidden).toEqual([]);
@@ -368,6 +374,20 @@ describe.each(["country", "legacy"] as const)("%s town layout", (rule) => {
       expect(onRing || onAvenueLane || onTurningCircle, `${x}, ${z}`).toBe(
         true,
       );
+    }
+  });
+});
+
+describe("flower beds", () => {
+  it("keep every blossom on their leaves", () => {
+    for (const bed of FLOWER_BEDS) {
+      const { center, halfX, halfZ } = flowerBox(bed);
+      const flowers = blossoms(bed);
+      expect(flowers.length).toBeGreaterThan(5);
+      for (const [x, z] of flowers)
+        expect(
+          Math.hypot((x - center[0]) / halfX, (z - center[1]) / halfZ),
+        ).toBeLessThan(1);
     }
   });
 });

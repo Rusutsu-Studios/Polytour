@@ -1,0 +1,646 @@
+/* A player is a physical set in a corner: a medallion whose ring is the turn
+   clock, a ribbon with the name, and a money capsule tucked behind it with
+   small tags hanging from its edge. Right corners mirror the left ones. */
+.player-roster {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-hud);
+  pointer-events: none;
+}
+.player-card {
+  --tone: var(--player-color);
+  --medallion: 92px;
+  --edge: 14px;
+  --hang: 112px;
+  position: absolute;
+  display: flex;
+  align-items: center;
+  height: var(--medallion);
+  max-width: 358px;
+  /* Room for the leaning ribbon, inside the box. */
+  padding-right: 8px;
+  pointer-events: auto;
+  /* It steps aside for the note of its neighbour: see EventNote.css. */
+  transition: translate var(--medium) var(--ease-out);
+}
+.player-card[data-own] {
+  --medallion: 104px;
+}
+.player-card[data-corner^="top"] {
+  top: calc(var(--edge) + var(--stack) * var(--hang));
+}
+.player-card[data-corner^="bottom"] {
+  bottom: calc(var(--edge) + var(--stack) * var(--hang));
+}
+.player-card[data-corner$="left"] {
+  left: var(--edge);
+}
+.player-card[data-corner$="right"] {
+  /* The padding holds the medallion that grows when its player decides. */
+  right: calc(var(--edge) - 8px);
+  flex-direction: row-reverse;
+}
+
+.player-medallion {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  width: var(--medallion);
+  height: var(--medallion);
+  transition: transform var(--slow) var(--ease-spring);
+}
+.player-card.active .player-medallion {
+  transform: scale(1.13);
+}
+.player-timer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.player-timer-edge {
+  fill: var(--nuit);
+}
+.player-timer-disc {
+  fill: color-mix(in srgb, var(--tone) 24%, #ffffff);
+}
+.player-timer-track,
+.player-timer-fill {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 10;
+}
+.player-card.active .player-timer-track:has(+ .player-timer-fill) {
+  stroke: #ffffff;
+}
+.player-timer-fill {
+  stroke: var(--yellow);
+  stroke-dasharray: 100 100;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+  animation: timer-drain var(--timer-window) linear var(--timer-delay) both;
+}
+@keyframes timer-drain {
+  0%,
+  60% {
+    stroke: var(--yellow);
+  }
+  72% {
+    stroke: #ff8a3c;
+  }
+  88% {
+    stroke: var(--red);
+  }
+  to {
+    stroke: var(--red);
+    stroke-dashoffset: 100;
+  }
+}
+/* An essential deadline keeps real time when decorative motion is reduced. */
+:root[data-reduced-motion="true"] .player-timer-fill {
+  animation: timer-drain var(--timer-window) linear var(--timer-delay) both;
+}
+/* The bust stands in the ring and its hat passes over it. */
+.player-medallion .player-avatar {
+  position: absolute;
+  inset: -7% 10.5% 16%;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0 0 999px 999px;
+  background: none;
+}
+
+/* Whose turn it is: the figurine says it, from above in the bottom corners
+   and from below in the top ones, so no face is covered. */
+.player-turn {
+  /* A little off centre, so the longest words stay inside the window. */
+  --tail: 43%;
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: calc(100% + 3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 56px;
+  min-height: 30px;
+  padding: 3px 11px 5px;
+  border: var(--outline);
+  border-radius: 13px;
+  background: var(--yellow);
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(calc(-1 * var(--tail))) rotate(-3deg);
+  animation: turn-in var(--slow) var(--ease-spring) both;
+}
+.player-turn::before {
+  content: "";
+  position: absolute;
+  /* Under the words, over the bubble's own edge. */
+  z-index: -1;
+  bottom: -9px;
+  left: calc(var(--tail) - 7px);
+  width: 14px;
+  height: 14px;
+  border: var(--outline);
+  border-width: 0 var(--line-w) var(--line-w) 0;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.player-card[data-corner^="top"] .player-turn {
+  top: calc(100% + 3px);
+  bottom: auto;
+}
+.player-card[data-corner$="right"] .player-turn {
+  --tail: 57%;
+}
+.player-card[data-corner^="top"] .player-turn::before {
+  top: -9px;
+  bottom: auto;
+  border-width: var(--line-w) 0 0 var(--line-w);
+}
+@keyframes turn-tag {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+@keyframes turn-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--tail))) translateY(8px) scale(0.5);
+  }
+}
+.player-card-body {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-left: -20px;
+}
+.player-card[data-corner$="right"] .player-card-body {
+  align-items: flex-end;
+  margin: 0 -20px 0 0;
+}
+.player-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  max-width: 100%;
+}
+.player-card[data-corner$="right"] .player-head {
+  flex-direction: row-reverse;
+}
+.player-name {
+  /* Stops short of the scoreboard in the narrowest desktop window. */
+  max-width: clamp(150px, 50 * var(--uvw) - 410px, 260px);
+  margin: 0 4px -5px 22px;
+  padding: 3px 10px 6px;
+  border: var(--outline);
+  border-radius: 12px;
+  background: var(--player-color);
+  color: var(--player-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: rotate(-1.6deg);
+}
+/* Beside the tray, which stands between the two bottom players. */
+.player-card[data-corner^="bottom"] .player-name {
+  max-width: clamp(172px, 50 * var(--uvw) - 540px, 260px);
+}
+.player-card[data-corner$="right"] .player-name {
+  margin: 0 22px -5px 4px;
+  transform: rotate(1.6deg);
+}
+.player-cash {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 190px;
+  height: 52px;
+  padding: 0 18px 4px 30px;
+  border: var(--outline);
+  border-radius: 0 20px 20px 0;
+  background: var(--surface);
+  box-shadow: inset 0 -5px 0 var(--surface-deep);
+  font-family: var(--font-display);
+  /* A fortune in tens of millions, or a debt, keeps the width of a usual one:
+     the tray beside it would hide its last digits. */
+  font-size: calc(27px * min(1, 9 / var(--glyphs, 9)));
+  line-height: 1;
+  white-space: nowrap;
+}
+.player-card[data-corner$="right"] .player-cash {
+  flex-direction: row;
+  justify-content: flex-end;
+  padding: 0 30px 4px 16px;
+  border-radius: 20px 0 0 20px;
+}
+.player-card.active .player-cash {
+  background: var(--yellow-soft);
+  box-shadow: inset 0 -5px 0 var(--yellow);
+}
+.coin-symbol {
+  flex-shrink: 0;
+  width: 0.92em;
+  height: 0.92em;
+}
+.coin-symbol .coin-shine {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.player-money {
+  transition: color var(--medium) var(--ease-out);
+}
+.player-money[data-change="gain"] {
+  color: var(--mint-text);
+}
+.player-money:is([data-change="loss"], [data-debt]) {
+  color: var(--red-text);
+}
+
+/* What the event being played takes or gives, large enough to be the news. It
+   stands over the name in the bottom corners and under the capsule in the top
+   ones, where the sky is empty. */
+.money-tag {
+  --tag: var(--red-text);
+  position: absolute;
+  z-index: 3;
+  left: 118px;
+  color: #ffffff;
+  font-size: 34px;
+  pointer-events: none;
+}
+.money-tag[data-gain="true"] {
+  --tag: var(--mint-text);
+}
+.player-card[data-corner$="right"] .money-tag {
+  right: 118px;
+  left: auto;
+  rotate: 2.5deg;
+}
+.player-card[data-corner^="top"] .money-tag {
+  top: calc(100% + 6px);
+}
+.player-card[data-corner^="bottom"] .money-tag {
+  bottom: calc(100% + 2px);
+}
+:root:not([data-reduced-motion="true"]) .money-tag[data-leaving] {
+  animation: leave-fade 150ms linear both;
+}
+
+/* Tags hanging from the capsule. */
+.player-tags {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: -9px 0 0 36px;
+}
+.player-card[data-corner$="right"] .player-tags {
+  flex-direction: row-reverse;
+  margin: -9px 36px 0 0;
+}
+.player-tags > :is(span:not(.held-hand), button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 9px 3px;
+  border: var(--outline-s);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--nuit);
+  font-size: var(--text-s);
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.player-tags > .player-lots {
+  --icon-tone: var(--yellow);
+  padding-inline: 5px 8px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 16px;
+  line-height: 1.1;
+}
+.player-tags > span[data-status="own"] {
+  background: var(--yellow);
+}
+.player-tags > :is(span[data-status="bot"], .bot-swap) {
+  background: var(--surface-soft);
+}
+.player-tags > :is(span[data-status="bankrupt"], span[data-status="absent"]) {
+  background: var(--red-text);
+  color: #ffffff;
+}
+.player-tags > .bot-swap {
+  cursor: pointer;
+}
+.player-tags > .absent-swap {
+  background: var(--yellow);
+}
+.player-tags > .bot-swap:is(:hover, [aria-expanded="true"]) {
+  background: var(--yellow-high);
+}
+.player-tags > .player-held-cards {
+  padding-inline: 7px;
+  background: var(--yellow);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 15px;
+}
+/* Somebody away sleeps in a paler medallion until they are back. */
+.player-card[data-absent] .player-medallion {
+  filter: saturate(0.45);
+}
+
+/* Out of the game: the colour is gone and the medallion lies dark. */
+.player-card.bankrupt {
+  --tone: #8a83a6;
+}
+.player-card.bankrupt .player-timer-disc {
+  fill: #bdb6d3;
+}
+.player-card.bankrupt .player-avatar {
+  filter: grayscale(1) brightness(0.92);
+  transform: translateY(13%) rotate(-9deg);
+}
+.player-card.bankrupt .player-cash {
+  background: var(--off);
+  box-shadow: inset 0 -3px 0 var(--off-lip);
+  color: var(--off-text);
+}
+.player-card.bankrupt .coin-symbol {
+  filter: grayscale(1);
+}
+.player-card.bankrupt .player-name {
+  background: #6d6690;
+}
+
+/* The tray of a decision opens right beside the bottom corners. The bubble says
+   whose turn it is and every card is drawn: the words leave them the room. */
+@media (max-width: 1640px) {
+  body:has(:is(.decision-popup[open], .decision-strip))
+    .player-card[data-corner^="bottom"]
+    .player-tags
+    > :is(span[data-status="own"], span[data-status="bot"], .player-held-cards),
+  /* Behind an open tray nothing can be pressed: replacing somebody can wait. */
+    body:has(.decision-popup[open])
+    .player-card[data-corner^="bottom"]
+    .player-tags
+    > .bot-swap {
+    display: none;
+  }
+}
+@media (max-width: 1520px) {
+  .player-card[data-corner] .player-cash {
+    min-width: 172px;
+    padding-inline: 30px 12px;
+    font-size: calc(25px * min(1, 9 / var(--glyphs, 9)));
+  }
+  .player-card[data-corner$="right"] .player-cash {
+    padding-inline: 12px 30px;
+  }
+}
+@media (max-width: 1360px) {
+  .player-card[data-corner] .player-cash {
+    gap: 5px;
+    padding-inline: 30px 9px;
+    font-size: calc(24px * min(1, 9 / var(--glyphs, 9)));
+  }
+  .player-card[data-corner$="right"] .player-cash {
+    padding-inline: 9px 30px;
+  }
+}
+
+/* Two players share a corner: smaller sets, one above the other. */
+.player-roster[data-crowded="true"] {
+  .player-card {
+    --medallion: 74px;
+    --hang: 98px;
+  }
+  .player-card[data-own] {
+    --medallion: 80px;
+  }
+  .player-card.active .player-medallion {
+    transform: scale(1.18);
+  }
+  .player-name {
+    max-width: clamp(130px, 50 * var(--uvw) - 420px, 200px);
+    font-size: 16px;
+  }
+  .player-cash {
+    min-width: 160px;
+    height: 44px;
+    font-size: calc(23px * min(1, 9 / var(--glyphs, 9)));
+  }
+  /* What the player does is said right after their name, like a bubble. */
+  .player-turn {
+    position: relative;
+    inset: auto;
+    flex: none;
+    align-self: center;
+    min-width: 0;
+    min-height: 0;
+    margin: -8px 0 0 4px;
+    padding: 3px 10px 5px;
+    border-width: 2px;
+    border-radius: 11px;
+    font-size: 15px;
+    line-height: 1.1;
+    transform: none;
+    transform-origin: 0 50%;
+    animation-name: turn-tag;
+  }
+  .player-card[data-corner$="right"] .player-turn {
+    margin: -8px 4px 0 0;
+    transform-origin: 100% 50%;
+  }
+  .player-turn::before {
+    top: calc(50% - 5px);
+    bottom: auto;
+    left: -6px;
+    width: 9px;
+    height: 9px;
+    border-width: 0 0 2px 2px;
+  }
+  .player-card[data-corner$="right"] .player-turn::before {
+    right: -6px;
+    left: auto;
+    border-width: 2px 2px 0 0;
+  }
+  .player-away {
+    background: var(--red-text);
+    color: #ffffff;
+  }
+  .player-card:is(.active, [data-absent]) .player-name {
+    max-width: clamp(118px, 50 * var(--uvw) - 520px, 200px);
+  }
+  .player-card .player-head > .player-name:not(:last-child) {
+    margin-inline: 22px 4px;
+  }
+  /* What they win or lose lands on their own row, never on their neighbour. */
+  .player-card[data-corner] .money-tag {
+    top: auto;
+    bottom: -11px;
+    left: calc(var(--hang) - 4px);
+    font-size: 18.5px;
+    rotate: -1.5deg;
+  }
+  .player-card[data-corner$="right"] .money-tag {
+    right: calc(var(--hang) - 4px);
+    left: auto;
+    rotate: 1.5deg;
+  }
+  /* Held cards stand taller than the other tags, and so does their row. */
+  .player-card[data-corner]:has(.held-mini) .money-tag {
+    bottom: -6px;
+  }
+  .player-card[data-corner$="right"]
+    .player-head
+    > .player-name:not(:last-child) {
+    margin-inline: 4px 22px;
+  }
+}
+/* The tray of a decision starts right beside the bottom corners. */
+.player-roster[data-crowded="true"]
+  .player-card[data-corner^="bottom"]:is(.active, [data-absent])
+  .player-name {
+  max-width: 112px;
+}
+/* A larger window gives the eight of them more of the sky. */
+@media (min-width: 1400px) and (min-height: 860px) {
+  .player-roster[data-crowded="true"] {
+    .player-card {
+      --medallion: 84px;
+      --hang: 110px;
+    }
+    .player-card[data-own] {
+      --medallion: 92px;
+    }
+    .player-name {
+      font-size: 18px;
+    }
+    .player-card[data-corner^="bottom"] .player-name {
+      max-width: 190px;
+    }
+    .player-card[data-corner^="bottom"]:is(.active, [data-absent])
+      .player-name {
+      max-width: 102px;
+    }
+    .player-cash {
+      min-width: 176px;
+      height: 48px;
+      font-size: calc(25px * min(1, 9 / var(--glyphs, 9)));
+    }
+  }
+}
+
+/* A note beside a medallion replaces the bubble. */
+.game-shell:has(.event-note[data-corner="top-left"])
+  [data-corner="top-left"]
+  .player-turn,
+.game-shell:has(.event-note[data-corner="top-right"])
+  [data-corner="top-right"]
+  .player-turn,
+.game-shell:has(.event-note[data-corner="bottom-left"])
+  [data-corner="bottom-left"]
+  .player-turn,
+.game-shell:has(.event-note[data-corner="bottom-right"])
+  [data-corner="bottom-right"]
+  .player-turn {
+  visibility: hidden;
+}
+/* A band or the preview of a held card never slices it. */
+.player-roster
+  .player-card[data-corner]:has(.held-mini:is(:hover, :focus-visible))
+  .player-turn,
+body:has(.show-dialog[open])
+  .player-roster
+  .player-card[data-corner]
+  .player-turn {
+  visibility: hidden;
+}
+
+/* The network reading keeps the last line of the screen for itself. */
+.game-shell:has(.match-network) .player-card[data-corner^="bottom"] {
+  --edge: 28px;
+}
+.game-shell:has(.match-network) .player-card[data-corner="bottom-left"] {
+  left: 14px;
+}
+.game-shell:has(.match-network) .player-card[data-corner="bottom-right"] {
+  right: 6px;
+}
+.match-network {
+  position: absolute;
+  z-index: 3;
+  right: 12px;
+  bottom: 3px;
+}
+
+@media (max-width: 1360px) {
+  .player-name {
+    font-size: 17px;
+  }
+}
+@media (max-width: 1000px), (max-height: 560px) {
+  .player-card,
+  .player-card[data-own] {
+    --medallion: 72px;
+    --edge: 8px;
+  }
+  .player-card[data-corner] .player-name {
+    max-width: 150px;
+    font-size: 16px;
+  }
+  .player-cash {
+    min-width: 0;
+    height: 42px;
+    font-size: 22px;
+  }
+}
+@media (max-width: 640px) {
+  .player-card,
+  .player-card[data-own] {
+    --medallion: 54px;
+    max-width: calc(50vw - 10px);
+  }
+  .player-card[data-corner^="top"] {
+    top: 112px;
+  }
+  .player-card[data-corner] .player-name {
+    max-width: 112px;
+    margin-inline: 14px 0;
+    padding-inline: 7px;
+    font-size: 14px;
+  }
+  .player-cash {
+    height: 34px;
+    padding: 0 8px 3px 24px;
+    border-width: var(--line-w-s);
+    font-size: 16px;
+  }
+  .player-card[data-corner$="right"] .player-cash {
+    padding: 0 24px 3px 8px;
+  }
+  .player-tags > :is(span[data-status], .player-lots) {
+    display: none;
+  }
+  .player-turn {
+    font-size: 12px;
+  }
+}

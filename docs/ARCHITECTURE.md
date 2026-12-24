@@ -3,7 +3,7 @@
 ## Implemented prototype boundary
 
 The first playable slice uses a Worker and one SQLite-backed GameRoom per private
-room of two to four seats. A room outlives its matches: its leader can return
+room of two to eight seats. A room outlives its matches: its leader can return
 everyone to the lobby and start again. It stores state, events, proof receipts, commands and timers in
 that room. Create/join issues a cryptographically random seat capability; only its
 hash is stored. The WebSocket sends the token in `Sec-WebSocket-Protocol`, never
@@ -12,13 +12,16 @@ that browser session. Accounts, Turnstile, signed cookies, D1 results and R2 rep
 archives below remain the planned launch architecture rather than implemented auth.
 
 `POST /api/rooms` first uses the `ROOM_CREATION_RATE_LIMIT` binding with the fixed
-server key `room-creation`: 120 requests per minute per Cloudflare location. After
-Origin/body validation, the existing Matchmaker named `room-admission` atomically
+server key `room-creation`: 120 requests per minute per Cloudflare location. A
+request from another Origin is refused before it is counted; one without an Origin
+header is allowed. After body validation, the existing Matchmaker named `room-admission` atomically
 enforces a burst of 60, refill of one admission per second, and at most 1,000
 admissions per UTC day. It persists one `room-creation-budget` record, independent
 of caller IPs, cookies and headers. An admission is spent on the creation attempt,
 even if room initialization later fails; collision retries share that admission.
-These gates do not apply to joins, reconnects or gameplay. Denials return JSON 429
+These gates do not apply to joins, reconnects or gameplay. Joining and looking up a
+room have two edge limits of their own, `ROOM_ENTRY_RATE_LIMIT` per room code and
+`ROOM_SEARCH_RATE_LIMIT` per location; connecting and leaving have none. Denials return JSON 429
 with `Retry-After` and `Cache-Control: no-store`; gate failures return JSON 503.
 Health endpoints answer in the Worker without looking up any Durable Object.
 The edge limit is location-local and eventually consistent; the durable budget
@@ -27,10 +30,21 @@ or fair admission: abusive callers can exhaust the shared budget. See
 [CLOUDFLARE_OPERATIONS.md](CLOUDFLARE_OPERATIONS.md#room-allocation-controls).
 
 Besides `seats`, the room stores a `members` table (people waiting for a place:
-an approval, a bot's seat or the next game, each with a capability hash) and a
+an approval, the seat of a bot or an absent player, or the next game, each with a
+capability hash) and a
 `local_seats` table (players sharing a device with a controller seat; they have no
 token of their own). `meta` holds the leader seat (`host`, default 0 for older
-rooms) and the `locked` flag. Both tables are created with the room; a room
+rooms) and the `locked` flag, plus four kinds of keys about people who are gone:
+`takeover:<seat>` once a grace ran out, `missed:<seat>` for the decisions a connected
+device let run out in a row (how many, since when and until when),
+`replaced:<token hash>` with the name of whoever has that person's place now, and
+`removed:<token hash>` with the reason the leader sent that person away. The last two
+stay until the room is deleted, and only the 32 newest `removed:` keys are kept; they
+answer that one capability, so coming back with a new one is not affected.
+`arriving:<member>` marks someone who joined the
+waiting list and has not connected yet, and `allowances` holds what each device and the
+room may still change (`change-allowance.ts`): it is written with the change it pays
+for, so it survives a reconnection and a sleep of the room. Both tables are created with the room; a room
 saved before them gains them with `IF NOT EXISTS` when it next wakes (unknown
 rooms still allocate nothing), so saved rooms need no state migration. Sockets are matched to seats and
 members through their attachments rather than tags, so a waiting member's socket
@@ -40,15 +54,20 @@ audience: with only them connected, the room sleeps like an abandoned match.
 Explicit departure uses a capability-authenticated HTTP request, even while the
 socket reconnects. In a lobby it releases the device's own and local places,
 revokes its capability, closes all its sockets and transfers the persisted leader
-to another person with their own device. Remaining occupied lobby places shift
-left after departure or removal of a bot/local player. Capabilities remain valid;
-the leader, local controllers, commands and socket attachments follow their
-players, and connected devices receive a new welcome with their current seat.
-Bots and local players can only be added in the first open place. Waiting members
-may leave too. Released places admit connected, approved members; with no devices left, the room unlocks
-and its next seated person becomes leader. Ordinary socket disconnection keeps
+to another person with their own device. The others keep their lobby places, and
+bots and local players can be added in any open one. A match needs its four corners
+first, so its start moves players from the last four places into the corners nobody
+chose. Capabilities remain valid; the leader, local controllers, commands and socket
+attachments follow their players, and connected devices receive a new welcome with
+their current seat. Waiting members may leave too. Released places admit connected,
+approved members; with no devices left, the room unlocks and its next seated person
+becomes leader. Ordinary socket disconnection keeps
 places and leadership for recovery. During a match, departure closes the device's
-sockets but preserves its places, match state and usual reconnect grace.
+sockets but preserves its places, match state and usual reconnect grace. The leader
+can then give the place of a device that is gone to somebody else. The room checks
+it in the same synchronous step that stores the change, so a player who comes back
+is either seen in time or arrives after it. A leader who is gone during a match, or
+on its results, passes the role on clockwise. See [PROTOCOL.md](PROTOCOL.md).
 
 Persisted alarms drive bots, decision deadlines, disconnect grace, real-time match
 expiry and pause-vote expiry. New-room rolls resolve immediately through server Web Crypto, without a
@@ -57,8 +76,8 @@ survives retry/reconnect and keeps its original source. See [RANDOMNESS.md](RAND
 Each lobby bot can keep an individual `botDifficulty` choice on its seat row.
 Unselected bots follow the room default; changing that default preserves explicit
 choices. Starting freezes each bot's effective level in its public player state
-and seat row, so returning to the lobby retains it. Compaction moves the entire
-seat row, including its level. Humans carry no individual bot level; taking a bot's
+and seat row, so returning to the lobby retains it. Taking a corner at the start
+moves the entire seat row, including its level. Humans carry no individual bot level; taking a bot's
 place clears that field, and temporary disconnect replacements use the frozen
 match default. The same engine `botAction` policy reads only public state and
 legal actions. Missing player fields use match config, then Medium.
@@ -87,28 +106,33 @@ engine-owned 30-second vote requires every human seat, including local players a
 disconnected humans under temporary bot takeover. The game continues until they
 all accept; rejection or expiry clears the vote. Multiplayer requests share a
 five-minute room cooldown measured in real time from the request. Waiting members
-and permanent bots cannot vote. A bot cannot be handed to a waiting member during
-a vote or pause, so the consenting roster stays fixed.
+and permanent bots cannot vote. A place cannot change hands during a vote, so the
+people it asked stay the same; an accepted pause allows it.
 
 An accepted pause persists its start time and removes gameplay alarms: match end,
 decision, bot and entropy. The engine rejects gameplay intents while paused. On
 resume it emits the replacement decision and match deadlines shifted by the pause
-duration; any eligible human can resume, on or off turn. Grace alarms keep running.
+duration, the decision's also by the animation that plays again; any eligible human can resume, on or off turn. Grace alarms keep running.
 A reconnect or eviction restores the same pause; if every eligible human completes
 its usual 60-second disconnect grace, the server resumes the match and restores
 match expiry while unattended gameplay remains asleep. This also covers leaving a
-paused room explicitly, without retaining paused room storage indefinitely.
+paused room explicitly, without retaining paused room storage indefinitely. A pause
+schedules no alarm of its own: after a restart that dropped every socket, only a grace
+that was already running wakes the room. Otherwise it sleeps, still paused, until a
+seated player reconnects, which starts the grace of the others.
 
 Pending legacy dice block all pause intents. While a commitment is unresolved,
 vote expiry waits as well, keeping the committed event sequence unchanged. Dice
 resolution clears an expired vote in the same persisted event batch as its result;
 no late acceptance can count and the commitment/proof remains unchanged.
-New rooms freeze rules version 14: country-grouped board, reference economy,
+New rooms freeze rules version 15: eight places, country-grouped board, reference economy,
 staged hotels, World Tour flights to free or own properties, a 200 k rent for
 four resorts, a build offer after a buyout, a keepable Island Escape card,
 the reworked Chance deck, clockwise seat order from a random starter,
-country-spread festivals, 150% salary for landing exactly on Start and optional
-extra sales after clearing a debt. Rooms through version 13 stop selling once solvent.
+country-spread festivals, 150% salary and an extra roll for landing exactly on
+Start, a one-lap Power Cut and optional extra sales after clearing a debt. Rooms through version 14 keep the four places
+they were created with (`placesOf()`), in the lobby and in their next matches.
+Rooms through version 13 stop selling once solvent.
 Rooms through version 12 retain their flat Start salary. Rooms through version 11
 retain their unrestricted festival shuffle.
 Rooms through version 10 keep their original shuffled order. Version-9 rooms
@@ -123,7 +147,9 @@ The competing unshipped version-4 definitions are not silently guessed. Unknown
 or contradictory saved markers are rejected before a room can change rules.
 
 The React client lazy-loads the Three.js/R3F board and uses a Director to advance
-the rendered state separately from authoritative state. Original procedural
+the rendered state separately from authoritative state. Once a board is drawn and the
+page is calm, `client/preload.ts` fetches what a match needs, one file at a time (see
+[PERFORMANCE.md](PERFORMANCE.md#opening-a-match---24-december-2026)). Original procedural
 geometry avoids an external asset dependency. No production deploy is implied by
 local verification.
 
@@ -144,17 +170,20 @@ favicon, share-image and crawler policy.
 
 ## Browser diagnostics
 
-The app measures the full HTTP round trip to the same-origin static asset
+Settings always offer a Debug tab, in the lobby and in a match, in production too.
+Nothing is measured until somebody opens it. While it is open, the app measures the
+full HTTP round trip to the same-origin static asset
 `GET /connection-probe.txt`, without browser caching, every five seconds while
 the browser page is visible and the browser is online. Only
 one request can be pending; a five-second timeout releases it even if the
 transport never settles after cancellation. Browser connectivity changes,
 game reconnects and returning to a visible page immediately restart measurement,
 discarding superseded responses. Commit-phase teardown removes timers and listeners
-and aborts pending work. The `AMS · 42 ms` button beside the welcome credits or at
-the bottom right of a match opens settings directly on Debug. These buttons and
-the Debug tab share this stream; closing Debug or leaving a match keeps the
-welcome probe running. The probe validates its complete sentinel
+and aborts pending work. In development or with `?debug` in the address, an
+`AMS · 42 ms` button beside the welcome credits or at
+the bottom right of a match opens settings directly on Debug. That button and
+the Debug tab share this stream; with it on screen, closing Debug or leaving a match
+keeps the probe running. The probe validates its complete sentinel
 body before accepting a sample, so an SPA fallback cannot look like a successful
 measurement. The response's `Cf-Ray` suffix identifies the current Cloudflare
 entry point, and its URL identifies the contacted hostname, including a branch
@@ -318,7 +347,7 @@ WebSocket hijacking on top of `SameSite=Lax`.
 ```mermaid
 stateDiagram-v2
   [*] --> Lobby: init() from POST /api/rooms or the Matchmaker
-  Lobby --> Playing: host starts (2–4 seats filled by players or host-added bots)
+  Lobby --> Playing: host starts (2–8 seats filled by players or host-added bots)
   Playing --> Playing: intents → engine → events
   Playing --> Finished: win condition or round limit
   Finished --> Archived: results → D1, log → R2
@@ -391,10 +420,11 @@ info is added later, redact per socket using the seat in the attachment.
 | --- | --- | --- |
 | `pause-vote` | `state.pause.deadline` during voting | Clear an expired vote; gameplay continues. Deferred during a pending dice commitment. |
 | `match-end` | `state.matchDeadline` | Finish an active unpaused match, including an unattended match. |
-| `decision` | `state.pending.deadline` (computed by the engine) | `applyTimeout` applies the rule-defined default for a human seat (auto-roll, decline purchase, auto-sell cheapest to cover debt). |
-| `grace:<seat>` | 60 s after socket close | A bot uses the match's frozen default for the human's seat until the player reconnects. |
+| `decision` | `state.pending.deadline` (computed by the engine) | `applyTimeout` applies the rule-defined default for a human seat (auto-roll, decline purchase, auto-sell cheapest to cover debt). A connected device that lets two or more in a row run out, over at least 60 s, without a sign of life counts as absent. |
+| `grace:<seat>` | 60 s after socket close, or after the room finds a human seat without a socket | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
 | `bot` | `botDecisionAt`: once the events that opened the decision have played at 1×, plus 0.7 s (roll) or 1.4 s (choice); 0.9 s after a wake-up | Bot picks an action via `botAction`; bot seats never hit the `decision` timeout. |
 | `cleanup` | 10 min after `Finished` | `deleteAll()` storage. |
+| `abandoned` | 7 days after the last player left a match without a time limit, or with more than 7 days to go | `deleteAll()` storage. The timer goes as soon as a player connects. |
 
 During an accepted pause, only disconnect grace and existing cleanup work remain
 scheduled. Starting a pause after an already expired decision applies that decision's
@@ -430,7 +460,9 @@ game:
 - Clients reconnect on their own and resync through `welcome` + `lastSeq`; a
   protocol mismatch reloads the page ([PROTOCOL.md → Versioning](PROTOCOL.md#versioning)).
 - The 60 s `grace:<seat>` timer is far longer than a deploy reconnect, so a deploy
-  never hands a seat to a bot.
+  never hands a seat to a bot. A restart can drop sockets without `webSocketClose`,
+  so each time a player reconnects and at the start of every alarm the room starts
+  the grace of every human seat that has no socket, no grace and no takeover yet.
 - **New code must load games saved by the previous version.** `meta` stores a
   `stateVersion`; on load the DO climbs the ladder in `worker/state-migrations.ts`
   one version at a time before handing the state to the engine, then persists the
@@ -439,15 +471,18 @@ game:
   `incompatible-saved-match` rather than played under a shape the engine does not
   understand; that includes a save written by a newer build, which is what a
   rollback meets.
-- **Rule and balance changes never rewrite a match in progress.** Metadata records
+- **Rule and balance changes never rewrite a match in progress.** (One exception,
+  decided for 0.9.0 while no match was running: a saved "Bots can build" choice is
+  read and ignored, since bots always build now.) Metadata records
   `rulesVersion`; public config freezes the board and economy selectors. New rooms
-  use version 14 with country-grouped tiles, reference economy, staged hotels, full
+  use version 15 with eight places, country-grouped tiles, reference economy, staged hotels, full
   nominal sale refunds, `worldTourRule: "free-and-own"`, `resortFestivals: false`,
   `fourResortRent: true`, `buildAfterBuyout: true`, `chanceRule: "reworked"`,
-  `sellBeyondDebt: true`, `startLandingBonus: true`,
-  `turnOrderRule: "clockwise"` and `festivalDistribution: "spread"`. The server chooses a random starter, then cycles
-  seats bottom-right → bottom-left → top-left → top-right, skipping empty and
-  bankrupt places. Saved version-10 and older lobbies use `turnOrderRule: "shuffled"`;
+  `sellBeyondDebt: true`, `startLandingBonus: true`, `startExtraRoll: true`,
+  `powerCutLaps: 1`, `turnOrderRule: "clockwise"` and `festivalDistribution: "spread"`. The server chooses a random starter, then cycles
+  seats clockwise around the screen (`TABLE_ORDER`), skipping empty and
+  bankrupt places. Places 0 to 3 keep their colours, corners and relative order, so
+  version-14 and older rooms look and play as before: they never offer places 4 to 7. Saved version-10 and older lobbies use `turnOrderRule: "shuffled"`;
   running matches keep their persisted `startingTurnOrder` without a migration.
   Version-11 and older lobbies use `festivalDistribution: "random"`; an absent
   marker on an older active save retains its recorded festival tiles. New rooms
@@ -457,7 +492,14 @@ game:
   omit or freeze `startLandingBonus: false` and keep a flat salary.
   Version-13 and older rooms omit or freeze `sellBeyondDebt: false`: their forced
   sale closes as soon as the debt clears, while version-14 rooms leave it open
-  until the seller declines.
+  until the seller declines. Rooms through version 14 omit or freeze
+  `startExtraRoll: false` and `powerCutLaps: 3`: a stop on Start ends the turn and
+  a Power Cut lasts three laps of the owner. A cut already on a saved property keeps
+  its recorded `powerCutUntilLap`. A version-15 save must carry both markers.
+  `hotelsAllowed` is a room setting, not a marker: a saved room or match without it
+  keeps Hotels.
+  The optional `pawn` seat column (a cosmetic figurine) is added when a lobby changes
+  or starts, never on lookup; without it each place keeps its default figurine.
   Saves without the Chance marker keep the original deck. Version-4/5/6 rooms retain
   their resort festivals and rent; an absent festival marker on those saved matches
   follows the original economy. A version-4/5 save without the World Tour selector
@@ -469,8 +511,8 @@ game:
   original 50% refunds and unrestricted travel. Board selection reaches the engine,
   economy helpers, client labels, textures, town plots and tile inspection, so an
   old tile index never becomes a different property after deployment.
-- The protocol is version 5, forcing old browser clients to reload before they
-  interpret pause state and events. Internal rule markers are server-owned and cannot
+- A protocol bump forces old browser clients to reload before they interpret new
+  places, state or events (see [PROTOCOL.md](PROTOCOL.md)). Internal rule markers are server-owned and cannot
   be submitted as room settings. The state migration ladder checks older shapes
   before engine access; no Durable Object class migration is introduced.
 - Fresh live Chance selection preserves the saved remaining deck, discard and held
@@ -521,9 +563,9 @@ cached for 60 s with Workers Cache.
 
 - Validate every inbound message with Zod; drop sockets that send malformed frames repeatedly.
 - Check `Origin` on every WebSocket upgrade; reject upgrades to uninitialized rooms.
-- Cap message size (e.g. 4 KB) and rate (e.g. 20 msgs/s per socket) in the DO.
+- Cap message size (e.g. 4 KB) and rate (e.g. 20 msgs/s per socket) in the DO. Room operations that write have a stored allowance per device and per room; see [PROTOCOL.md](PROTOCOL.md).
 - Chat: length limit, rate limit, profanity filter, per-player mute. Emotes preferred over free text for quick-match.
-- Room codes: 6 chars from an unambiguous alphabet (no 0/O/1/I), ~1B combinations; rate-limit join attempts.
+- Room codes: 6 chars from an unambiguous alphabet (no 0/O/1/I), ~1B combinations; joining and looking up are rate-limited per code and per location.
 - Never expose the PRNG seed, other players' session tokens, or internal user ids beyond what the UI needs.
 
 ## Environments and deploys

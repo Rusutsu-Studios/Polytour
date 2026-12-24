@@ -1,0 +1,275 @@
+/* A newcomer takes over a bot: their choice, the leader's answer, and the
+   leader's own list. Nothing here blocks the running match. */
+.take-seat {
+  position: fixed;
+  z-index: 7;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  width: min(780px, calc(100 * var(--uvw) - 40px));
+  max-height: calc(100 * var(--uvh) - 40px);
+  padding: 20px 24px 32px;
+  overflow: auto;
+  border: var(--outline);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
+  zoom: var(--ui-zoom);
+}
+.take-seat header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.take-seat h2 {
+  font-size: var(--title-l);
+  line-height: 1.1;
+}
+.take-seat h2:focus {
+  outline: none;
+}
+.take-seat-news {
+  margin: 6px 0 16px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.take-seat ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(226px, 1fr));
+  gap: 14px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The same card as in the lobby, lying down: the place's colour, and the
+   figurine on its lit part. */
+.take-seat li {
+  display: grid;
+}
+.take-seat-choice {
+  --card-radius: 22px;
+  display: grid;
+  grid-template-columns: 95px minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  min-height: 108px;
+  padding: 0;
+  border: var(--outline);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  box-shadow: inset 0 -6px 0 var(--surface-deep);
+  color: var(--nuit);
+  text-align: left;
+  transition:
+    transform var(--fast) var(--ease-out),
+    background-color var(--fast) var(--ease-out);
+}
+.take-seat-choice:hover:not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--player-color) 14%, #ffffff);
+  transform: translateY(-3px);
+}
+.take-seat-choice:active:not([aria-disabled="true"]) {
+  transform: translateY(2px);
+}
+.take-seat-choice .player-avatar {
+  align-self: stretch;
+  width: auto;
+  height: auto;
+  padding: 10px 6px 0;
+  border-width: 0 var(--line-w) 0 0;
+  border-radius: calc(var(--card-radius) - var(--line-w)) 0 0
+    calc(var(--card-radius) - var(--line-w));
+  background: radial-gradient(
+    ellipse 90% 66% at 50% 56%,
+    color-mix(in srgb, var(--player-color) 20%, #ffffff) 30%,
+    color-mix(in srgb, var(--player-color) 55%, #ffffff) 78%,
+    var(--player-color)
+  );
+}
+/* The lip of the card runs under the figurine too, in its own colour. */
+.take-seat-choice .player-avatar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 -6px 0 var(--player-shade);
+}
+.take-seat-facts .take-seat-status {
+  color: var(--nuit-soft);
+}
+.take-seat-facts .take-seat-rival {
+  color: var(--violet-deep);
+  line-height: 1.25;
+  white-space: normal;
+}
+.take-seat-facts {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.take-seat-facts > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.take-seat-facts :is(strong, b) {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 19px;
+  line-height: 1.15;
+}
+.take-seat-facts b {
+  color: var(--mint-text);
+}
+.take-seat-facts small {
+  font-size: 15px;
+  font-weight: 700;
+}
+.take-seat-choice .take-seat-facts {
+  padding: 8px 10px 14px 13px;
+}
+/* One line about people: it stands where the decision would be, or over the
+   board for the leader. */
+.take-seat-bar,
+.seat-requests li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 14px 13px 11px;
+  border: var(--outline);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: inset 0 -5px 0 var(--surface-deep);
+}
+.take-seat-bar {
+  max-width: 640px;
+  margin: 0 auto 14px;
+}
+:is(.take-seat-bar, .seat-requests) .player-avatar {
+  flex-shrink: 0;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+}
+.take-seat-bar p {
+  flex: 1;
+  display: grid;
+  gap: 1px;
+  padding-left: 6px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.take-seat-bar strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 19px;
+  line-height: 1.15;
+}
+:is(.take-seat-bar, .seat-requests) .button {
+  flex-shrink: 0;
+  min-height: 48px;
+  padding-inline: 16px;
+  font-size: 17px;
+}
+.seat-requests {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.seat-requests p {
+  flex: 1;
+  min-width: 150px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.seat-requests p small {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
+}
+.replace-bots h3 {
+  font-size: var(--title-s);
+}
+.replace-bots > p {
+  margin: 6px 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.replace-bots ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.replace-bots li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 16px;
+  background: var(--surface-soft);
+}
+.replace-bots li[data-absent] {
+  background: var(--yellow-soft);
+}
+.replace-bots .take-seat-facts small {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.replace-bots .take-seat-facts small > b {
+  color: var(--red-text);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 900;
+}
+.take-seat-lots {
+  --icon-tone: var(--yellow);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.replace-bots .player-avatar {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+.replace-bots .button {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 6px 13px calc(6px + var(--depth));
+  font-size: 16px;
+}
+.replace-bots form {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+}
+.replace-bots label {
+  grid-column: 1 / -1;
+  font-weight: 800;
+}
+.replace-bots input {
+  min-height: 46px;
+  padding: 8px 13px 6px;
+}
+.pause-dialog-body .seat-requests {
+  margin-bottom: 14px;
+}
+.pause-dialog-body .seat-requests li {
+  flex-wrap: wrap;
+}

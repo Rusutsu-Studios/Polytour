@@ -1,69 +1,61 @@
 .not-found {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: end;
+  gap: 26px 40px;
   min-height: 100svh;
-  padding: 32px 24px 48px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  text-align: center;
-  background: #b7edfa;
+  padding: 24px max(24px, (100% - min(1040px, 150svh)) / 2);
 }
 .not-found nav {
   position: absolute;
-  top: 24px;
-  right: 32px;
+  top: 20px;
+  right: 24px;
 }
-.not-found-roundabout {
-  width: min(420px, 80vw);
-  height: auto;
+.not-found-sign {
+  grid-column: 1 / -1;
+  width: 100%;
+  overflow: visible;
+  stroke: var(--nuit);
+  stroke-width: 5;
+  stroke-linejoin: round;
 }
-.not-found-code {
-  color: #98291a;
-  font-size: 28px;
-  font-weight: 900;
+.not-found-sign text {
+  fill: var(--yellow);
+  stroke-width: 17;
+  paint-order: stroke;
+  font-family: var(--font-display);
+  font-size: 420px;
+  text-anchor: middle;
+}
+/* A printed picture like the others: line, white paper, line, lip. */
+.not-found-lip {
+  fill: var(--surface-deep);
+}
+.not-found-paper {
+  fill: var(--surface);
+}
+.not-found-rim {
+  fill: none;
 }
 .not-found h1 {
-  max-width: 24ch;
-  font-size: clamp(28px, 4vw, 44px);
-  line-height: 1.15;
+  font-size: clamp(30px, 4.2vw, 56px);
+  line-height: 1.05;
   text-wrap: balance;
 }
-.not-found > p:last-of-type {
-  max-width: 48ch;
-  line-height: 1.5;
+.not-found-copy p {
+  margin-top: 10px;
+  font-size: 18px;
+  font-weight: 700;
 }
 .not-found-home {
-  display: inline-flex;
-  align-items: center;
-  gap: 24px;
-  margin-top: 12px;
-  padding: 16px 24px;
-  border-radius: 8px;
-  color: #fffaf0;
-  background: #c74024;
-  box-shadow: 0 4px 0 #98291a;
-  text-decoration: none;
-  font-weight: 750;
+  --depth: 8px;
+  min-height: 74px;
+  padding-inline: 30px;
+  font-size: 25px;
 }
-.not-found-home:hover {
-  background: #b8331b;
-}
-.not-found-car {
-  animation: car-idle 2s ease-in-out infinite;
-}
-@keyframes car-idle {
-  50% {
-    transform: translateY(-2px);
-  }
-}
-:root[data-reduced-motion="true"] {
-  .not-found-car {
-    animation: none;
-  }
-}
-@media (max-height: 720px) {
-  .not-found-roundabout {
-    width: min(320px, 70vw);
+@media (max-width: 720px) {
+  .not-found {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

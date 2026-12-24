@@ -1,12 +1,19 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { APP_VERSION } from "../../shared/version.js";
-import { useLocale } from "../i18n.js";
+import { type Locale, useLocale } from "../i18n.js";
 import Icon from "./Icon.js";
 import "./Changelog.css";
 
-// The release notebook extends the game's ivory sheets and coral controls.
-// Read: newest release first, generous text measure, one protected scroll area.
+/** The release notes of each language, fetched when a player opens them. */
+const NOTES = {
+  fr: {
+    file: "CHANGELOG.fr.md",
+    load: () => import("../../../CHANGELOG.fr.md?raw"),
+  },
+  en: { file: "CHANGELOG.md", load: () => import("../../../CHANGELOG.md?raw") },
+} satisfies Record<Locale, unknown>;
+
 function releases(source: string) {
   return [
     ...source.matchAll(
@@ -18,7 +25,11 @@ function releases(source: string) {
 }
 
 function inlineNote(text: string) {
-  return text.split(/(`[^`]+`)/g).map((part, index) =>
+  // French puts a space before these signs and inside numbers: no line ends there.
+  const unbroken = text
+    .replace(/ (?=[:;!?%»])/g, "\u00a0")
+    .replace(/(\d) (?=\d{3}\b)/g, "$1\u00a0");
+  return unbroken.split(/(`[^`]+`)/g).map((part, index) =>
     part.startsWith("`") ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: Static source tokens never reorder independently.
       <code key={index}>{part.slice(1, -1)}</code>
@@ -32,7 +43,7 @@ export default function Changelog() {
   const { t, locale } = useLocale();
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [source, setSource] = useState<string | null>(null);
+  const [notes, setNotes] = useState<{ locale: Locale; text: string }>();
   const [failed, setFailed] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -43,11 +54,19 @@ export default function Changelog() {
     const element = dialog.current;
     element?.showModal();
     heading.current?.focus();
+    return () => {
+      element?.close();
+      trigger.current?.focus();
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     let cancelled = false;
     setFailed(false);
-    import("../../../CHANGELOG.md?raw").then(
-      (module) => {
-        if (!cancelled) setSource(module.default);
+    NOTES[locale].load().then(
+      ({ default: text }) => {
+        if (!cancelled) setNotes({ locale, text });
       },
       () => {
         if (!cancelled) setFailed(true);
@@ -55,10 +74,8 @@ export default function Changelog() {
     );
     return () => {
       cancelled = true;
-      element?.close();
-      trigger.current?.focus();
     };
-  }, [open]);
+  }, [open, locale]);
 
   const category = (label: string) => {
     if (label === "Added") return t("Ajouts", "Added");
@@ -107,9 +124,14 @@ export default function Changelog() {
             }}
             onClose={() => setOpen(false)}
           >
-            <header className="changelog-header">
+            <header className="toy-plate">
               <div>
-                <h2 ref={heading} tabIndex={-1} id={`${id}-title`}>
+                <h2
+                  ref={heading}
+                  tabIndex={-1}
+                  id={`${id}-title`}
+                  className="stroked"
+                >
                   {t("Nouveautés", "What's new")}
                 </h2>
                 <p id={`${id}-note`}>
@@ -121,7 +143,7 @@ export default function Changelog() {
               </div>
               <button
                 type="button"
-                className="changelog-close"
+                className="icon-button"
                 aria-label={t("Fermer les nouveautés", "Close changelog")}
                 onClick={() => setOpen(false)}
               >
@@ -134,12 +156,6 @@ export default function Changelog() {
               tabIndex={0}
               aria-label={t("Historique des versions", "Release history")}
             >
-              <p className="changelog-language">
-                {t(
-                  "Les notes de version sont conservées en anglais, dans leur texte original.",
-                  "Release notes are shown in their original English.",
-                )}
-              </p>
               {failed ? (
                 <p role="alert">
                   {t(
@@ -147,24 +163,23 @@ export default function Changelog() {
                     "Could not load release notes. Close and reopen this window to try again.",
                   )}
                 </p>
-              ) : source === null ? (
+              ) : notes?.locale !== locale ? (
                 <p role="status">
                   {t("Chargement des notes…", "Loading release notes…")}
                 </p>
               ) : (
-                releases(source).map((release) => (
-                  <section key={release.version} className="changelog-release">
+                releases(notes.text).map((release) => (
+                  <section
+                    key={release.version}
+                    className="changelog-release"
+                    data-current={release.version === APP_VERSION}
+                  >
                     <div className="changelog-release-heading">
                       <h3>
                         {release.date
                           ? `v${release.version}`
                           : t("À venir", "Upcoming")}
                       </h3>
-                      {release.version === APP_VERSION && (
-                        <span className="changelog-current">
-                          {t("Version actuelle", "Current version")}
-                        </span>
-                      )}
                       {release.date && (
                         <time dateTime={release.date}>
                           {new Intl.DateTimeFormat(locale, {
@@ -173,15 +188,20 @@ export default function Changelog() {
                           }).format(new Date(`${release.date}T00:00:00Z`))}
                         </time>
                       )}
+                      {release.version === APP_VERSION && (
+                        <span className="changelog-current">
+                          {t("Version actuelle", "Current version")}
+                        </span>
+                      )}
                     </div>
-                    <div lang="en">
+                    <div>
                       {release.body
                         .trim()
                         .split(/\r?\n\s*\r?\n/)
                         .map((block) => {
                           if (block.startsWith("### "))
                             return (
-                              <h4 key={block} lang={locale}>
+                              <h4 key={block} data-kind={block.slice(4).trim()}>
                                 {category(block.slice(4).trim())}
                               </h4>
                             );
@@ -210,14 +230,14 @@ export default function Changelog() {
             </section>
             <footer className="changelog-footer">
               <span>
-                {t("Notes issues de CHANGELOG.md", "Notes from CHANGELOG.md")}
+                {t("Notes issues de", "Notes from")} {NOTES[locale].file}
               </span>
               <a
-                href="https://github.com/Rusutsu-Studios/Polytour/blob/main/CHANGELOG.md"
+                href={`https://github.com/Rusutsu-Studios/Polytour/blob/main/${NOTES[locale].file}`}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {t("Voir sur GitHub ↗", "View on GitHub ↗")}
+                {t("Voir sur GitHub", "View on GitHub")}
               </a>
             </footer>
           </dialog>,

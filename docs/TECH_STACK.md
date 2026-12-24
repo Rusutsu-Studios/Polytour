@@ -23,6 +23,7 @@ versions at scaffold time and record them in `package.json`; this doc records th
 | UI animation | **Motion** (`motion/react`) | Layout animations, `AnimatePresence`, gestures for DOM HUD and menus. | GSAP for DOM too (possible, but Motion is more idiomatic in React UI). |
 | Dice physics (Phase 5) | **Rapier** (`@react-three/rapier` / `@dimforge/rapier3d-compat`) | Fast, stable WASM physics; used for the "pre-simulate, record, remap faces, play back" dice trick. Lazy-loaded. | cannon-es (unmaintained-ish, less stable). |
 | Styling | **Tailwind CSS v4** | Fast iteration on HUD/menus; design tokens as CSS vars. | CSS modules (fine, slower to iterate). |
+| Fonts | **`@fontsource/lilita-one`**, **`@fontsource-variable/nunito`** | The two typefaces of the interface, served from our own origin so no request leaves for a font host, and pinned like any other package. `styles/fonts.css` declares only the Latin subsets. Both fonts are under the SIL Open Font License 1.1, which allows bundling and commercial use. | Google Fonts at runtime (third-party request, late swap), files copied by hand (no versions, no licence trail). |
 | Client state | **Zustand** | Tiny; works inside and outside React (Director and R3F `useFrame` read it without re-renders). | Redux Toolkit (more ceremony), Jotai (fine, but Zustand fits the two-store model better). |
 | Networking | **`partysocket`** client | Reconnecting WebSocket with backoff; made for DO-backed rooms. Use it with `maxEnqueuedMessages: 0`: its offline buffer would replay stale intents before `sync` (see PROTOCOL.md). | Hand-rolled reconnect logic. |
 | Audio | **Howler.js** | Audio sprites, pooling, mobile unlock quirks handled. Sound effects only: the music streams through a bare media element (see ANIMATION.md, Sound). | Raw Web Audio (more work), Tone.js (music-focused, overkill). |
@@ -69,7 +70,7 @@ a flag; don't depend on it for launch.
 | Desktop viewport | 1280×720 minimum; review at 1440×900 and 1920×1080 as well |
 | Frame rate | Aim for 60 fps on a documented PC/GPU during active animation; record the measured hardware and result before claiming it |
 | Draw calls | < 150 in the main board view (instance tiles, houses, coins) |
-| Initial JS (lobby) | < 250 KB gzipped; 3D scene, Rapier, and audio are lazy chunks |
+| Initial JS (lobby) | < 250 KB gzipped; 3D scene, the match interface, Rapier, and audio are lazy chunks |
 | First match download | < 12 MB total (models + textures + audio) |
 | Per-file asset size | < 25 MiB (hard Workers Static Assets limit) |
 | Device pixel ratio | clamp to `[1, 2]` on desktop; tune against measured GPU cost |

@@ -1,29 +1,26 @@
-import type { CSSProperties, FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
-import type { BotDifficulty, Seat } from "../../shared/engine/index.js";
+import type { Seat } from "../../shared/engine/index.js";
 import type { LobbyState } from "../../shared/protocol/index.js";
-import { useLocale } from "../i18n.js";
+import { ofName, useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
-import { PLAYER_COLORS } from "./board-display.js";
-import { botDifficultyName, nextBotDifficulty } from "./bot-display.js";
 import Icon from "./Icon.js";
 import PlayerAvatar from "./PlayerAvatar.js";
+import { useLasting } from "./useLasting.js";
 import "./RoomPeople.css";
-
-const SEATS = [0, 1, 2, 3] as const;
-
-export { PlayerAvatar };
 
 /** The same avatar renderer is used in the lobby, HUD and leader choices. */
 export function RoomLeaderPicker({
   lobby,
   leader,
   disabled,
+  pending,
   onTransferHost,
 }: {
   lobby: LobbyState;
   leader: boolean;
   disabled: boolean;
+  /** A room command awaits its answer. */
+  pending: boolean;
   onTransferHost: (seat: Seat) => void;
 }) {
   const { t } = useLocale();
@@ -43,14 +40,17 @@ export function RoomLeaderPicker({
               leader &&
               !current &&
               entry.control === "human" &&
-              entry.controller === null;
+              entry.controller === null &&
+              !entry.absent &&
+              // Only a lobby can wait for its leader to connect.
+              (lobby.status === "lobby" || entry.online);
             const status = current
-              ? t("Chef de salle", "Room leader")
+              ? t("Chef", "Leader")
               : entry.control === "bot"
                 ? t("Bot", "Bot")
-                : entry.controller !== null
+                : entry.controller !== null && !entry.absent
                   ? t("Joueur local", "Local player")
-                  : !entry.online
+                  : !entry.online || entry.absent
                     ? t("Absent", "Away")
                     : t("Joueur", "Player");
             return (
@@ -61,6 +61,7 @@ export function RoomLeaderPicker({
                   data-seat={entry.seat}
                   data-leader={current}
                   disabled={disabled || !eligible}
+                  waiting={pending}
                   disabledReason={
                     disabled
                       ? t(
@@ -78,8 +79,8 @@ export function RoomLeaderPicker({
                               "This player is already the room leader.",
                             )
                           : t(
-                              "Choisissez un joueur humain qui dispose de sa propre connexion.",
-                              "Choose a human player with their own connection.",
+                              "Choisissez un joueur humain connecté avec son propre appareil.",
+                              "Choose a human player who is connected with their own device.",
                             )
                   }
                   aria-pressed={current}
@@ -98,7 +99,7 @@ export function RoomLeaderPicker({
                     {entry.name}
                   </strong>
                   <small className="room-leader-status">
-                    {current && <Icon name="crown" size={12} />}
+                    {current && <Icon name="crown" size={26} />}
                     {status}
                   </small>
                 </ActionButton>
@@ -121,320 +122,38 @@ export function deviceSeats(lobby: LobbyState | null, seat: Seat | null) {
   ];
 }
 
-// Four table places, like the cards of a tabletop lobby. The leader seats a
-// bot in an open place or sends it away; any player can seat a friend who
-// shares their screen, and every card shows who leads the room.
-export function LobbySeats({
-  lobby,
-  you,
-  leader,
-  disabled,
-  pending,
-  onAddBot,
-  onRemoveBot,
-  onBotDifficulty,
-  onAddLocal,
-  onRemoveLocal,
-  onTransferHost,
-}: {
-  lobby: LobbyState | null;
-  you: Seat | null;
-  leader: boolean;
-  disabled: boolean;
-  pending: boolean;
-  onAddBot: (seat: Seat) => void;
-  onRemoveBot: (seat: Seat) => void;
-  onBotDifficulty: (seat: Seat, difficulty: BotDifficulty) => void;
-  onAddLocal: (seat: Seat, name: string) => void;
-  onRemoveLocal: (seat: Seat) => void;
-  onTransferHost: (seat: Seat) => void;
-}) {
-  const { t } = useLocale();
-  const [naming, setNaming] = useState<Seat | null>(null);
-  const [localName, setLocalName] = useState("");
-  const firstOpen = SEATS.find(
-    (seat) => !lobby?.seats.find((entry) => entry.seat === seat)?.control,
-  );
-  const orderReason = t(
-    "Remplissez d’abord la première place libre.",
-    "Fill the first open seat first.",
-  );
-  function addLocal(event: FormEvent, seat: Seat) {
-    event.preventDefault();
-    const name = localName.trim();
-    if (!name || disabled || seat !== firstOpen) return;
-    onAddLocal(seat, name);
-    setNaming(null);
-    setLocalName("");
-  }
-  return (
-    <ul className="lobby-seats">
-      {SEATS.map((seat) => {
-        const player = lobby?.seats.find((item) => item.seat === seat);
-        const style = {
-          "--player-color": PLAYER_COLORS[seat],
-        } as CSSProperties;
-        if (
-          !player?.control &&
-          naming === seat &&
-          seat === firstOpen &&
-          you !== null
-        )
-          return (
-            <li key={seat} className="lobby-seat empty" style={style}>
-              <form
-                className="seat-local-form"
-                onSubmit={(event) => addLocal(event, seat)}
-              >
-                <label htmlFor={`local-player-${seat}`}>
-                  {t("Joueur sur ce PC", "Player on this PC")}
-                </label>
-                <input
-                  id={`local-player-${seat}`}
-                  value={localName}
-                  maxLength={24}
-                  // biome-ignore lint/a11y/noAutofocus: the field is the only control of the form the player just opened.
-                  autoFocus
-                  autoComplete="off"
-                  placeholder={t("Son pseudo", "Their nickname")}
-                  onChange={(event) => setLocalName(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape") setNaming(null);
-                  }}
-                />
-                <div>
-                  <ActionButton
-                    type="submit"
-                    className="button primary"
-                    disabled={disabled || !localName.trim()}
-                    disabledReason={
-                      disabled
-                        ? t(
-                            "En attente de la connexion au serveur.",
-                            "Waiting for the server connection.",
-                          )
-                        : t(
-                            "Saisissez le nom du joueur.",
-                            "Enter the player’s name.",
-                          )
-                    }
-                  >
-                    {t("Ajouter", "Add")}
-                  </ActionButton>
-                  <button
-                    type="button"
-                    className="text-button"
-                    onClick={() => setNaming(null)}
-                  >
-                    {t("Annuler", "Cancel")}
-                  </button>
-                </div>
-              </form>
-            </li>
-          );
-        if (!player?.control)
-          return (
-            <li key={seat} className="lobby-seat empty" style={style}>
-              <div className="seat-open">
-                {you === null ? (
-                  <span className="seat-plus seat-color" aria-hidden="true" />
-                ) : (
-                  <span className="seat-plus" aria-hidden="true">
-                    +
-                  </span>
-                )}
-                <strong>{t("Place libre", "Open seat")}</strong>
-                {you === null ? (
-                  <span>
-                    {t("En attente d’un joueur", "Waiting for a player")}
-                  </span>
-                ) : (
-                  <div className="seat-choices">
-                    {leader && (
-                      <ActionButton
-                        type="button"
-                        className="seat-choice"
-                        disabled={disabled || seat !== firstOpen}
-                        disabledReason={
-                          seat !== firstOpen ? orderReason : undefined
-                        }
-                        aria-label={t(
-                          `Ajouter un bot à la place ${seat + 1}`,
-                          `Add a bot to seat ${seat + 1}`,
-                        )}
-                        onClick={() => onAddBot(seat)}
-                      >
-                        <Icon name="bot" size={16} />
-                        Bot
-                      </ActionButton>
-                    )}
-                    <ActionButton
-                      type="button"
-                      className="seat-choice"
-                      disabled={disabled || seat !== firstOpen}
-                      disabledReason={
-                        seat !== firstOpen ? orderReason : undefined
-                      }
-                      aria-label={t(
-                        `Ajouter un joueur sur ce PC à la place ${seat + 1}`,
-                        `Add a player on this PC to seat ${seat + 1}`,
-                      )}
-                      onClick={() => {
-                        setLocalName("");
-                        setNaming(seat);
-                      }}
-                    >
-                      <Icon name="screen" size={16} />
-                      {t("Sur ce PC", "On this PC")}
-                    </ActionButton>
-                  </div>
-                )}
-              </div>
-            </li>
-          );
-        const local = player.controller !== null;
-        const controllerName = lobby?.seats.find(
-          (entry) => entry.seat === player.controller,
-        )?.name;
-        const removable =
-          (leader && player.control === "bot") ||
-          (local && (leader || player.controller === you));
-        const difficulty =
-          player.botDifficulty ?? lobby?.config.botDifficulty ?? "medium";
-        const nextDifficulty = nextBotDifficulty(difficulty);
-        const currentLevel = botDifficultyName(difficulty);
-        const nextLevel = botDifficultyName(nextDifficulty);
-        return (
-          <li
-            key={seat}
-            className={`lobby-seat filled ${player.control}`}
-            data-local={local || undefined}
-            data-seat={seat}
-            style={style}
-          >
-            <PlayerAvatar seat={seat} />
-            <strong>{player.name}</strong>
-            {player.control === "bot" ? (
-              <ActionButton
-                type="button"
-                className="seat-status seat-bot-difficulty"
-                aria-label={t(
-                  `${player.name} : Bot · ${currentLevel}. Passer à ${nextLevel}`,
-                  `${player.name}: Bot · ${currentLevel}. Switch to ${nextLevel}`,
-                )}
-                disabled={disabled || pending || !leader}
-                disabledReason={
-                  !leader
-                    ? t(
-                        "Seul le chef de salle peut changer le niveau de ce bot.",
-                        "Only the room leader can change this bot's level.",
-                      )
-                    : pending
-                      ? t(
-                          "En attente de confirmation.",
-                          "Waiting for confirmation.",
-                        )
-                      : t(
-                          "Reconnectez-vous pour changer le niveau de ce bot.",
-                          "Reconnect to change this bot's level.",
-                        )
-                }
-                onClick={() => onBotDifficulty(seat, nextDifficulty)}
-              >
-                {`Bot · ${currentLevel}`}
-                <Icon name="arrow" size={13} />
-              </ActionButton>
-            ) : (
-              <span className="seat-status">
-                {local
-                  ? player.controller === you
-                    ? t("Sur votre PC", "On your PC")
-                    : t(
-                        `Sur le PC de ${controllerName}`,
-                        `On ${controllerName}’s PC`,
-                      )
-                  : !player.online
-                    ? t("Connexion…", "Connecting…")
-                    : seat === you
-                      ? t("Vous", "You")
-                      : t("En ligne", "Online")}
-              </span>
-            )}
-            {seat === lobby?.hostSeat && (
-              <span className="host-label">
-                <Icon name="crown" size={13} />
-                {t("Chef", "Leader")}
-              </span>
-            )}
-            {removable && (
-              <ActionButton
-                type="button"
-                className="seat-remove"
-                disabled={disabled}
-                aria-label={
-                  player.control === "bot"
-                    ? t(
-                        `Retirer le bot ${player.name}`,
-                        `Remove bot ${player.name}`,
-                      )
-                    : t(`Retirer ${player.name}`, `Remove ${player.name}`)
-                }
-                onClick={() =>
-                  player.control === "bot"
-                    ? onRemoveBot(seat)
-                    : onRemoveLocal(seat)
-                }
-              >
-                <Icon name="close" size={15} />
-              </ActionButton>
-            )}
-            {leader && player.control === "human" && !local && seat !== you && (
-              <ActionButton
-                type="button"
-                className="seat-promote"
-                disabled={disabled}
-                aria-label={t(
-                  `Nommer ${player.name} chef de salle`,
-                  `Make ${player.name} the room leader`,
-                )}
-                onClick={() => onTransferHost(seat)}
-              >
-                <Icon name="crown" size={13} />
-                {t("Nommer chef", "Make leader")}
-              </ActionButton>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 /**
  * People without a place: they asked to enter a locked room, joined during a
- * match or found every place taken. The leader admits or turns them away,
- * and during a match can hand one of them a bot's place.
+ * match or found every place taken. The leader admits or turns them away, and
+ * during a match can hand one of them the place of a bot or an absent player.
  */
 export function WaitingRoom({
   lobby,
-  bots = [],
+  places = [],
   leader,
   disabled,
+  pending,
   onAdmit,
   onDeny,
   onReplaceBot,
+  onDeclineClaim,
 }: {
   lobby: LobbyState | null;
-  /** Server bots still playing the match, whose place someone can take. */
-  bots?: readonly { seat: Seat; name: string }[];
+  /** Absent players and bots of the match, whose place someone can take. */
+  places?: readonly { seat: Seat; name: string; control: "human" | "bot" }[];
   leader: boolean;
   disabled: boolean;
+  /** A room command awaits its answer. */
+  pending: boolean;
   onAdmit: (member: string) => void;
   onDeny: (member: string) => void;
   onReplaceBot: (member: string, seat: Seat) => void;
+  onDeclineClaim: (member: string) => void;
 }) {
   const { t } = useLocale();
   if (!lobby?.waiting.length) return null;
+  const nameOf = (seat: Seat) =>
+    lobby.seats.find((entry) => entry.seat === seat)?.name ?? "";
   return (
     <section className="waiting-room" aria-labelledby="waiting-room-heading">
       <h2 id="waiting-room-heading">{t("Salle d’attente", "Waiting room")}</h2>
@@ -446,15 +165,25 @@ export function WaitingRoom({
               <small>
                 {!member.approved
                   ? t("Demande à entrer", "Asks to join")
-                  : lobby.status === "lobby"
-                    ? t("Attend une place libre", "Waiting for an open seat")
-                    : t(
-                        "Attend la prochaine partie",
-                        "Waiting for the next game",
-                      )}
+                  : member.wants !== null
+                    ? t(
+                        `Veut remplacer ${nameOf(member.wants)}`,
+                        `Wants to replace ${nameOf(member.wants)}`,
+                      )
+                    : lobby.status === "lobby"
+                      ? t("Attend une place libre", "Waiting for an open seat")
+                      : t("Regarde la partie", "Watching the game")}
                 {!member.online && t(" · absent", " · away")}
               </small>
             </span>
+            {leader &&
+              member.approved &&
+              member.wants === null &&
+              places.length > 0 && (
+                <span className="waiting-question">
+                  {t("Lui donner la place de :", "Give them the seat of:")}
+                </span>
+              )}
             {leader && (
               <span className="waiting-actions">
                 {!member.approved ? (
@@ -463,6 +192,7 @@ export function WaitingRoom({
                       type="button"
                       className="button primary"
                       disabled={disabled}
+                      waiting={pending}
                       aria-label={t(
                         `Accepter ${member.name}`,
                         `Accept ${member.name}`,
@@ -475,6 +205,7 @@ export function WaitingRoom({
                       type="button"
                       className="button secondary"
                       disabled={disabled}
+                      waiting={pending}
                       aria-label={t(
                         `Refuser ${member.name}`,
                         `Decline ${member.name}`,
@@ -486,26 +217,52 @@ export function WaitingRoom({
                   </>
                 ) : (
                   <>
-                    {bots.map((bot) => (
+                    {(member.wants === null
+                      ? places
+                      : places.filter(({ seat }) => seat === member.wants)
+                    ).map(({ seat, name }) => (
                       <ActionButton
                         type="button"
-                        key={bot.seat}
-                        className="button secondary"
+                        key={seat}
+                        className={`button ${member.wants === null ? "secondary waiting-place" : "primary"}`}
                         disabled={disabled}
+                        waiting={pending}
                         aria-label={t(
-                          `Donner la place de ${bot.name} à ${member.name}`,
-                          `Give ${bot.name}’s seat to ${member.name}`,
+                          `Donner la place ${ofName(name)} à ${member.name}`,
+                          `Give ${name}’s seat to ${member.name}`,
                         )}
-                        onClick={() => onReplaceBot(member.id, bot.seat)}
+                        onClick={() => onReplaceBot(member.id, seat)}
                       >
-                        <Icon name="bot" size={15} />
-                        {t(`Place de ${bot.name}`, `${bot.name}’s seat`)}
+                        {member.wants === null ? (
+                          <>
+                            <PlayerAvatar seat={seat} />
+                            <span>{name}</span>
+                          </>
+                        ) : (
+                          t("Accepter", "Accept")
+                        )}
                       </ActionButton>
                     ))}
+                    {member.wants !== null && (
+                      <ActionButton
+                        type="button"
+                        className="button secondary"
+                        disabled={disabled}
+                        waiting={pending}
+                        aria-label={t(
+                          `Refuser que ${member.name} remplace ${nameOf(member.wants)}`,
+                          `Do not let ${member.name} replace ${nameOf(member.wants)}`,
+                        )}
+                        onClick={() => onDeclineClaim(member.id)}
+                      >
+                        {t("Refuser", "Decline")}
+                      </ActionButton>
+                    )}
                     <ActionButton
                       type="button"
                       className="icon-button"
                       disabled={disabled}
+                      waiting={pending}
                       aria-label={t(
                         `Retirer ${member.name} de la salle d’attente`,
                         `Remove ${member.name} from the waiting room`,
@@ -545,33 +302,46 @@ export function RoomLock({
   useEffect(() => {
     if (!pending) setDraft(null);
   }, [pending]);
+  const waiting = pending && !disabled;
+  const lasting = useLasting(waiting);
   return (
     <label
       className="checkbox-label room-lock"
-      data-disabled-reason={t(
-        "En attente de la connexion au serveur.",
-        "Waiting for the server connection.",
-      )}
+      data-disabled-reason={
+        disabled
+          ? t(
+              "En attente de la connexion au serveur.",
+              "Waiting for the server connection.",
+            )
+          : lasting
+            ? t(
+                "En attente de la réponse de la salle.",
+                "Waiting for the room.",
+              )
+            : undefined
+      }
     >
       <input
         type="checkbox"
+        className="toy-switch"
         checked={draft ?? locked}
         disabled={disabled}
+        // The switch keeps the keyboard while its own answer is on its way.
+        aria-disabled={waiting || undefined}
+        data-brief={(waiting && !lasting) || undefined}
         onChange={(event) => {
+          if (waiting) return;
           setDraft(event.target.checked);
           onChange(event.target.checked);
         }}
       />
       <span>
         <strong>
-          <Icon name="lock" size={14} />
+          <Icon name="lock" size={18} />
           {t("Verrouiller la salle", "Lock the room")}
         </strong>
         <small>
-          {t(
-            "Vous acceptez ou refusez chaque nouvel arrivant.",
-            "You accept or decline each newcomer.",
-          )}
+          {t("Vous acceptez chaque arrivant.", "You let each newcomer in.")}
         </small>
       </span>
     </label>
@@ -605,8 +375,8 @@ export function WaitingNotice({
               "Every seat is taken. You will get the next one that opens.",
             )
           : t(
-              "Vous regardez la partie. Le chef de salle peut vous donner la place d’un bot, sinon vous jouerez à la suivante.",
-              "You are watching this game. The room leader can give you a bot’s seat; otherwise you play in the next one.",
+              "Vous regardez la partie. Le chef de salle peut vous donner la place d’un bot ou d’un absent, sinon vous jouerez à la suivante.",
+              "You are watching this game. The room leader can give you the seat of a bot or an absent player; otherwise you play in the next one.",
             )}
     </p>
   );
@@ -619,10 +389,13 @@ export function WaitingNotice({
 export function ReturnToLobby({
   finished,
   disabled,
+  pending,
   onConfirm,
 }: {
   finished: boolean;
   disabled: boolean;
+  /** A room command awaits its answer. */
+  pending: boolean;
   onConfirm: () => void;
 }) {
   const { t } = useLocale();
@@ -639,6 +412,7 @@ export function ReturnToLobby({
         type="button"
         className="button primary"
         disabled={disabled}
+        waiting={pending}
         onClick={onConfirm}
       >
         {t("Retour au salon", "Back to the lobby")}
@@ -669,6 +443,7 @@ export function ReturnToLobby({
         type="button"
         className="button primary"
         disabled={disabled}
+        waiting={pending}
         onClick={() => {
           setConfirming(false);
           onConfirm();

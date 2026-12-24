@@ -25,6 +25,12 @@ export const AUDIO_TIMING = {
   cut: 120,
   /** Every action is heard at least this long before the next one takes over. */
   minimumHeard: 600,
+  /** A sound that would come later than this after its action is dropped. */
+  longestWait: 1_200,
+  /** The salary may wait longer: the plane of a flight past Start plays first. */
+  salaryWait: 2_500,
+  /** How often a sound worth waiting for checks that its file has arrived. */
+  retry: 100,
   /** The same action repeated sooner than this makes no second sound. */
   repeatGap: 1_500,
   /** Two knocks of a walking pawn are never closer than this. */

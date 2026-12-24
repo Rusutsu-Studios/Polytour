@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { BOARD, BOARD_SIZE } from "../../shared/board/index.js";
+import {
+  BOARD,
+  BOARD_SIZE,
+  PAWNS,
+  type PawnId,
+  SEAT_PLACES,
+  SEATS,
+} from "../../shared/board/index.js";
 import type { Seat } from "../../shared/engine/index.js";
 import {
   BOARD_HALF,
@@ -9,11 +16,16 @@ import {
   INNER_HALF,
   LOT_DEPTH,
   LOT_TOP,
+  LOT_WIDTH,
+  NAME_BAND,
+  NAME_GAP,
+  namedAbove,
+  PAWN_BAND,
   PRICE_BAND,
-  passingSpot,
+  pawnBandZ,
+  pawnScale,
   pawnSpot,
   priceBandZ,
-  ROAD_WIDTH,
   reserveAnchor,
   screenPoint,
   screenTop,
@@ -23,8 +35,70 @@ import {
   tileSize,
   visibleFaces,
 } from "./board-layout.js";
+import { pawnGeometry } from "./models.js";
+import { DICE_REST, DIE_WIDTH } from "./town-layout.js";
 
-const SEATS: readonly Seat[] = [0, 1, 2, 3];
+/** The roomy layout of up to four pawns, and the crowded one of up to eight. */
+const TABLES = [
+  { crowded: false, seats: SEATS.slice(0, 4) },
+  { crowded: true, seats: SEATS },
+] as const;
+/** Radius of a pawn's base, before scaling. */
+const BASE = 0.203;
+/** Two pawns may touch, never merge. */
+const spacing = (crowded: boolean) => pawnScale(crowded) * BASE * 2 * 0.85;
+
+function standing(): [Seat, boolean][] {
+  return TABLES.flatMap(({ crowded, seats }) =>
+    seats.map((seat): [Seat, boolean] => [seat, crowded]),
+  );
+}
+
+/** Tile-local x and z of the ground a screen point lies over. */
+function lotPoint(tile: number, [x, y]: readonly [number, number]) {
+  const at = (localX: number, localZ: number) => {
+    const [wx, wz] = tilePoint(tile, localX, localZ);
+    return screenPoint(wx, LOT_TOP, wz);
+  };
+  const [ox, oy] = at(0, 0);
+  const [ax, ay] = at(1, 0);
+  const [bx, by] = at(0, 1);
+  const [ux, uy, vx, vy] = [ax - ox, ay - oy, bx - ox, by - oy];
+  const [px, py] = [x - ox, y - oy];
+  const determinant = ux * vy - uy * vx;
+  return [
+    (px * vy - py * vx) / determinant,
+    (ux * py - uy * px) / determinant,
+  ] as const;
+}
+
+/** The faces of a pawn turned to the camera, as weighted screen points. */
+function drawnFigure(pawn: PawnId, crowded: boolean) {
+  const geometry = pawnGeometry(pawn, "#be3d24");
+  const size = pawnScale(crowded);
+  // The figurine faces the camera, as in Pawn.tsx.
+  geometry.rotateY(Math.PI / 4).scale(size, size, size);
+  const position = geometry.getAttribute("position");
+  const corner = (vertex: number) =>
+    screenPoint(
+      position.getX(vertex),
+      position.getY(vertex),
+      position.getZ(vertex),
+    );
+  const faces: { at: readonly [number, number]; area: number }[] = [];
+  for (let vertex = 0; vertex < position.count; vertex += 3) {
+    const [a, b, c] = [corner(vertex), corner(vertex + 1), corner(vertex + 2)];
+    const area =
+      ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+    if (area > 0)
+      faces.push({
+        at: [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3],
+        area,
+      });
+  }
+  geometry.dispose();
+  return faces;
+}
 
 function screen(index: number) {
   const [x, z] = tileCenter(index);
@@ -128,25 +202,33 @@ describe("board layout", () => {
     }
   });
 
-  it("prints the price strip below the city ground, clear of its buildings", () => {
-    // The name sits on the ground between the building plot and the strip.
-    expect(BUILDING_BAND + PRICE_BAND).toBeLessThan(LOT_DEPTH - 0.3);
+  it("stacks four bands that fill each lot from its top to its bottom", () => {
+    expect(BUILDING_BAND + NAME_BAND + PRICE_BAND + PAWN_BAND).toBeCloseTo(
+      LOT_DEPTH,
+      9,
+    );
     for (const tile of BOARD) {
       if (tile.index % 8 === 0) continue;
-      const [bandX, bandZ] = tilePoint(
-        tile.index,
-        0,
-        buildingBandZ(tile.index),
-      );
-      const [priceX, priceZ] = tilePoint(tile.index, 0, priceBandZ(tile.index));
-      expect(screenPoint(priceX, LOT_TOP, priceZ)[1]).toBeLessThan(
-        screenPoint(bandX, LOT_TOP, bandZ)[1],
-      );
-      // The strip ends exactly at the lot's screen-bottom edge.
-      expect(Math.abs(priceBandZ(tile.index)) + PRICE_BAND / 2).toBeCloseTo(
-        LOT_DEPTH / 2,
+      const height = (localZ: number) => {
+        const [x, z] = tilePoint(tile.index, 0, localZ);
+        return screenPoint(x, LOT_TOP, z)[1];
+      };
+      const plot = buildingBandZ(tile.index);
+      const price = priceBandZ(tile.index);
+      const pawns = pawnBandZ(tile.index);
+      expect(height(plot)).toBeGreaterThan(height(price));
+      expect(height(price)).toBeGreaterThan(height(pawns));
+      // The name takes the rest of the ground between the plot and the price.
+      expect(Math.abs(plot - price)).toBeCloseTo(
+        BUILDING_BAND / 2 + NAME_BAND + PRICE_BAND / 2,
         9,
       );
+      // The price strip starts where the pavement ends, never under it.
+      expect(Math.abs(price - pawns)).toBeCloseTo(
+        (PRICE_BAND + PAWN_BAND) / 2,
+        9,
+      );
+      expect(Math.abs(pawns) + PAWN_BAND / 2).toBeCloseTo(LOT_DEPTH / 2, 9);
     }
   });
 
@@ -166,27 +248,144 @@ describe("board layout", () => {
     }
   });
 
-  it("stands lot pawns on the road in front of their own lot", () => {
+  it("stands lot pawns on the pavement of their own lot", () => {
     for (const tile of BOARD) {
       if (tile.index % 8 === 0) continue;
-      for (const seat of SEATS) {
-        const [x, z] = pawnSpot(seat, tile.index);
-        const ring = Math.max(Math.abs(x), Math.abs(z));
-        expect(ring).toBeGreaterThan(INNER_HALF - ROAD_WIDTH + 0.1);
-        expect(ring).toBeLessThan(INNER_HALF - 0.1);
-        // Measured along the side, the pawn stays within its own lot.
-        const [cx, cz] = tileCenter(tile.index);
-        const along = Math.min(Math.abs(x - cx), Math.abs(z - cz));
-        expect(along).toBeLessThan(0.5);
+      const [cx, cz] = tilePoint(tile.index, 0, pawnBandZ(tile.index));
+      for (const [seat, crowded] of standing()) {
+        const [x, z] = pawnSpot(seat, tile.index, crowded);
+        const alongX = Math.floor(tile.index / 8) % 2 === 0;
+        const along = Math.abs(alongX ? x - cx : z - cz);
+        const across = Math.abs(alongX ? z - cz : x - cx);
+        const at = `${seat} on ${tile.index}`;
+        expect(across, at).toBeLessThan(PAWN_BAND / 2);
+        // The whole base stays between the lines of the space.
+        const base = pawnScale(crowded) * BASE;
+        expect(along + base, at).toBeLessThanOrEqual(LOT_WIDTH / 2);
       }
     }
+  });
+
+  it("draws most of every figure over its own space", () => {
+    for (const { crowded, seats } of TABLES) {
+      const figures = PAWNS.map((pawn) => drawnFigure(pawn, crowded));
+      // One lot on each side; the others only repeat them.
+      for (const tile of [4, 12, 20, 28])
+        for (const seat of seats) {
+          const [x, z] = pawnSpot(seat, tile, crowded);
+          const foot = screenPoint(x, LOT_TOP, z);
+          const over = figures.map((figure) => {
+            let own = 0;
+            let all = 0;
+            for (const { at, area } of figure) {
+              const [across, deep] = lotPoint(tile, [
+                foot[0] + at[0],
+                foot[1] + at[1],
+              ]);
+              all += area;
+              if (
+                Math.abs(across) < LOT_WIDTH / 2 &&
+                Math.abs(deep) < LOT_DEPTH / 2
+              )
+                own += area;
+            }
+            return own / all;
+          });
+          expect(
+            over.reduce((sum, share) => sum + share, 0) / over.length,
+            `${seat} on ${tile}${crowded ? " (crowded)" : ""}`,
+          ).toBeGreaterThan(crowded ? 0.5 : 0.65);
+        }
+    }
+  });
+
+  it("keeps the four pawns of a full lot apart on screen", () => {
+    const [{ crowded, seats }] = TABLES;
+    for (const tile of [4, 12, 20, 28]) {
+      const columns = seats
+        .map((seat) => {
+          const [x, z] = pawnSpot(seat, tile, crowded);
+          return screenPoint(x, LOT_TOP, z)[0];
+        })
+        .sort((a, b) => a - b);
+      // Closer than this, the one in front hides the one behind it.
+      for (const [index, column] of columns.slice(1).entries())
+        expect(column - columns[index], `on ${tile}`).toBeGreaterThan(0.11);
+    }
+  });
+
+  it("names a pawn over its head only behind somebody on Start", () => {
+    const table = SEATS.slice(0, 4);
+    // The first player starts in the back row, the fourth one in front.
+    expect(namedAbove(0, 0, table)).toBe(true);
+    expect(namedAbove(0, 0, [0])).toBe(false);
+    expect(namedAbove(3, 0, table)).toBe(false);
+    // Everywhere else a price stands behind the head.
+    for (let tile = 1; tile < BOARD_SIZE; tile += 1)
+      expect(namedAbove(0, tile, table)).toBe(false);
+  });
+
+  it("stands pawns at the same place before the price on every side", () => {
+    const offset = (seat: Seat, tile: number, crowded: boolean) => {
+      const [x, z] = pawnSpot(seat, tile, crowded);
+      const [px, pz] = tilePoint(tile, 0, priceBandZ(tile));
+      const pawn = screenPoint(x, LOT_TOP, z);
+      const price = screenPoint(px, LOT_TOP, pz);
+      return [pawn[0] - price[0], pawn[1] - price[1]] as const;
+    };
+    for (const [seat, crowded] of standing()) {
+      const [across, up] = offset(seat, 4, crowded);
+      // The prints of sides 1 and 3 slant the other way: their pawns mirror.
+      for (const [tile, mirror] of [
+        [12, -1],
+        [20, 1],
+        [28, -1],
+      ] as const) {
+        const at = offset(seat, tile, crowded);
+        expect(at[0], `${seat} on ${tile}`).toBeCloseTo(across * mirror, 9);
+        expect(at[1], `${seat} on ${tile}`).toBeCloseTo(up, 9);
+      }
+    }
+  });
+
+  it("never stands a pawn in front of its own space's buildings", () => {
+    for (const tile of BOARD) {
+      if (tile.index % 8 === 0) continue;
+      const [bx, bz] = tilePoint(
+        tile.index,
+        0,
+        buildingBandZ(tile.index) - screenTop(tile.index) * (BUILDING_BAND / 2),
+      );
+      const plot = screenPoint(bx, LOT_TOP, bz);
+      for (const [seat, crowded] of standing()) {
+        const [x, z] = pawnSpot(seat, tile.index, crowded);
+        const head = screenPoint(x, LOT_TOP + pawnScale(crowded) * 0.72, z);
+        // The front edge of the plot, followed to the pawn's own column. On
+        // screen, every side of the board rises one unit for each √3 across.
+        const lean = tile.index % 16 < 8 ? -1 : 1;
+        const edge = plot[1] + ((head[0] - plot[0]) * lean) / Math.sqrt(3);
+        expect(head[1], `${seat} on ${tile.index}`).toBeLessThan(edge);
+      }
+    }
+  });
+
+  it("walks from space to space without a detour or a long jump", () => {
+    for (const tile of BOARD)
+      for (const [seat, crowded] of standing()) {
+        const [x, z] = pawnSpot(seat, tile.index, crowded);
+        const next = (tile.index + 1) % BOARD_SIZE;
+        const [nx, nz] = pawnSpot(seat, next, crowded);
+        const hop = Math.hypot(nx - x, nz - z);
+        expect(hop, `${seat} from ${tile.index}`).toBeGreaterThan(0.5);
+        expect(hop, `${seat} from ${tile.index}`).toBeLessThan(2.4);
+      }
   });
 
   it("stands corner pawns on the free inner quarter of the corner", () => {
     for (const index of [0, 8, 16, 24]) {
       const [cx, cz] = tileCenter(index);
-      for (const seat of SEATS) {
-        const [x, z] = pawnSpot(seat, index);
+      for (const [seat, crowded] of standing()) {
+        const [x, z] = pawnSpot(seat, index, crowded);
         // Closer to the board center than the corner's own center, on both axes.
         expect(Math.abs(x)).toBeLessThan(Math.abs(cx));
         expect(Math.abs(z)).toBeLessThan(Math.abs(cz));
@@ -195,69 +394,70 @@ describe("board layout", () => {
     }
   });
 
-  it("never lets two different players' pawns collide", () => {
-    const spots = BOARD.flatMap((tile) =>
-      SEATS.map((seat) => ({
-        seat,
-        tile: tile.index,
-        at: pawnSpot(seat, tile.index),
-      })),
-    );
-    for (const [index, a] of spots.entries())
-      for (const b of spots.slice(index + 1)) {
-        if (a.seat === b.seat) continue;
-        const distance = Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]);
-        expect(
-          distance,
-          `${a.seat}@${a.tile} / ${b.seat}@${b.tile}`,
-        ).toBeGreaterThan(0.3);
-      }
-  });
+  it.each(TABLES)(
+    "never lets two different players' pawns collide (crowded: $crowded)",
+    ({ crowded, seats }) => {
+      const spots = BOARD.flatMap((tile) =>
+        seats.map((seat) => ({
+          seat,
+          tile: tile.index,
+          at: pawnSpot(seat, tile.index, crowded),
+        })),
+      );
+      const collisions = spots.flatMap((a, index) =>
+        spots.slice(index + 1).flatMap((b) => {
+          const distance = Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]);
+          return a.seat === b.seat || distance > spacing(crowded)
+            ? []
+            : [`${a.seat}@${a.tile} / ${b.seat}@${b.tile}: ${distance}`];
+        }),
+      );
+      expect(collisions).toEqual([]);
+    },
+  );
 
-  it("turns passing pawns on the road, clear of every standing pawn", () => {
-    const standing = BOARD.flatMap((tile) =>
-      SEATS.map((seat) => pawnSpot(seat, tile.index)),
-    );
-    for (const index of [0, 8, 16, 24]) {
-      const [cx, cz] = tileCenter(index);
-      for (const seat of SEATS) {
-        const [x, z] = passingSpot(seat, index);
-        // On the road's corner square, beside its own corner, never on it.
-        for (const at of [x, z]) {
-          expect(Math.abs(at)).toBeGreaterThan(INNER_HALF - ROAD_WIDTH);
-          expect(Math.abs(at)).toBeLessThan(INNER_HALF - 0.15);
+  it("rests the dice inside the printed name, clear of its letters", () => {
+    for (const [x, z] of DICE_REST)
+      for (const dx of [-0.5, 0.5])
+        for (const dz of [-0.5, 0.5]) {
+          const [right] = screenPoint(
+            x + dx * DIE_WIDTH,
+            0,
+            z + dz * DIE_WIDTH,
+          );
+          expect(Math.abs(right)).toBeLessThan(NAME_GAP - 0.2);
         }
-        expect(Math.sign(x)).toBe(Math.sign(cx));
-        expect(Math.sign(z)).toBe(Math.sign(cz));
-        for (const [sx, sz] of standing)
-          expect(Math.hypot(x - sx, z - sz)).toBeGreaterThan(0.34);
-      }
-    }
-  });
-
-  it("passes lots on the spot where a pawn would stop", () => {
-    for (const tile of BOARD) {
-      if (tile.index % 8 === 0) continue;
-      for (const seat of SEATS)
-        expect(passingSpot(seat, tile.index)).toEqual(
-          pawnSpot(seat, tile.index),
-        );
-    }
   });
 
   it("puts each cash reserve beside its corner HUD", () => {
-    const [left, right, bottom, top] = [-1, 1, -1, 1];
-    const expected: readonly (readonly [number, number])[] = [
-      [left, bottom],
-      [left, top],
-      [right, top],
-      [right, bottom],
-    ];
-    for (const seat of SEATS) {
-      const [x, z] = reserveAnchor(seat).position;
-      const [sx, sy] = screenPoint(x, 0, z);
-      expect(Math.sign(sx)).toBe(expected[seat][0]);
-      expect(Math.sign(sy)).toBe(expected[seat][1]);
+    for (const table of [[], SEATS])
+      for (const seat of SEATS) {
+        const [x, z] = reserveAnchor(seat, table).position;
+        const [sx, sy] = screenPoint(x, 0, z);
+        const { side, edge } = SEAT_PLACES[seat];
+        expect(sx < 0 ? "left" : "right").toBe(side);
+        expect(sy < 0 ? "bottom" : "top").toBe(edge);
+      }
+  });
+
+  it("lays two reserves of one side apart, in the order of the table", () => {
+    const at = (seat: Seat) => {
+      const [x, z] = reserveAnchor(seat, SEATS).position;
+      return screenPoint(x, 0, z);
+    };
+    for (const [corner, beside] of [
+      [0, 4],
+      [1, 6],
+      [2, 5],
+      [3, 7],
+    ] as const) {
+      const [ax, ay] = at(corner);
+      const [bx, by] = at(beside);
+      expect(Math.hypot(ax - bx, ay - by)).toBeGreaterThan(1.7);
+      // Alone on its side, each reserve keeps the middle.
+      expect(reserveAnchor(corner, [corner]).position).toEqual(
+        reserveAnchor(beside, [beside]).position,
+      );
     }
   });
 });

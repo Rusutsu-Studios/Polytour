@@ -24,6 +24,12 @@ type Actor = {
   commitmentReceivedAt: number | null;
 };
 
+/** A picture to look at afterwards: a busy machine may need a second try. */
+const picture = (page: Page, name: string) =>
+  expect(async () => {
+    await page.screenshot({ path: `.local/verification/${name}.png` });
+  }).toPass({ timeout: 20_000 });
+
 async function connect(
   browser: Browser,
   credentials: RoomCredentials,
@@ -228,9 +234,7 @@ for (const viewport of [
         2,
       );
       await expect(guestPage.locator(".waiting-host")).toBeVisible();
-      await hostPage.screenshot({
-        path: `.local/verification/lobby-before-leave-${viewport.width}.png`,
-      });
+      await picture(hostPage, `lobby-before-leave-${viewport.width}`);
 
       const leaveResponse = hostPage.waitForResponse(
         (response) =>
@@ -272,7 +276,7 @@ for (const viewport of [
       await expect(guestPage.locator(".host-label")).toHaveCount(1);
       await expect(guestPage.locator(".waiting-host")).toHaveCount(0);
       await expect(
-        guestPage.getByRole("button", { name: "Add a bot to seat 2" }),
+        guestPage.getByRole("button", { name: "Add a bot to seat 1" }),
       ).toBeEnabled();
       // The promoted host and freed seat must survive snapshot recovery too.
       await guestPage.reload();
@@ -280,7 +284,7 @@ for (const viewport of [
         "Room connected",
       );
       await expect(
-        guestPage.getByRole("button", { name: "Add a bot to seat 2" }),
+        guestPage.getByRole("button", { name: "Add a bot to seat 1" }),
       ).toBeEnabled();
 
       const replacementResponse = await request.post(
@@ -289,8 +293,8 @@ for (const viewport of [
       );
       expect(replacementResponse.status()).toBe(200);
       const replacement: RoomCredentials = await replacementResponse.json();
-      expect(replacement.seat).toBe(1);
-      await expect(guestPage.locator(".lobby-seat").first()).toContainText(
+      expect(replacement.seat).toBe(host.seat);
+      await expect(guestPage.locator('[data-seat="1"]')).toContainText(
         "Next host",
       );
       expect(replacement.token).not.toBe(host.token);
@@ -329,9 +333,7 @@ for (const viewport of [
         exact: true,
       });
       await expect(start).toBeEnabled();
-      await guestPage.screenshot({
-        path: `.local/verification/lobby-promoted-host-${viewport.width}.png`,
-      });
+      await picture(guestPage, `lobby-promoted-host-${viewport.width}`);
       await start.click();
       await expect(guestPage.locator(".game-shell")).toBeVisible();
       await expect(guestPage.locator(".player-card")).toHaveCount(3);
@@ -340,9 +342,7 @@ for (const viewport of [
         "data-scene-ready",
         "true",
       );
-      await guestPage.screenshot({
-        path: `.local/verification/lobby-promoted-host-game-${viewport.width}.png`,
-      });
+      await picture(guestPage, `lobby-promoted-host-game-${viewport.width}`);
       if (viewport.width === 1440) {
         const saved = await guestPage.evaluate(() =>
           sessionStorage.getItem("polytour-room-v1"),

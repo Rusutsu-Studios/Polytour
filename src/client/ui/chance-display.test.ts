@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  CHANCE_CARDS,
+  type ChanceCard,
   createGame,
   DEFAULT_GAME_CONFIG,
   type GameConfig,
@@ -22,8 +24,10 @@ describe("luck-card descriptions without a draw", () => {
       const config = { ...DEFAULT_GAME_CONFIG, startSalary: 760_000 };
       // Grand Tour lands on Start, so it collects 150% of the configured salary.
       const description = describeChanceCard("Grand Tour", config);
-      expect(description.text).toContain(locale === "fr" ? "1,14 M" : "1.14 M");
-      expect(description.text).not.toContain("400 k");
+      expect(description.text).toContain(
+        locale === "fr" ? "1,14\u00a0M" : "1.14\u00a0M",
+      );
+      expect(description.text).not.toContain("400\u00a0k");
     },
   );
 
@@ -37,7 +41,7 @@ describe("luck-card descriptions without a draw", () => {
         startLandingBonus: false,
       };
       const description = describeChanceCard("Grand Tour", config);
-      expect(description.text).toContain("760 k");
+      expect(description.text).toContain("760\u00a0k");
     },
   );
 
@@ -70,10 +74,10 @@ describe("luck-card descriptions without a draw", () => {
       );
       expect(
         describeChanceCard("Stadium Call", DEFAULT_GAME_CONFIG).text,
-      ).toContain("50 k");
+      ).toContain("50\u00a0k");
       expect(
         describeChanceCard("Stadium Call", savedConfig).text,
-      ).not.toContain("50 k");
+      ).not.toContain("50\u00a0k");
     },
   );
 
@@ -127,13 +131,13 @@ describe("luck-card descriptions without a draw", () => {
       for (const { config, fee, failures, escapeCard } of [
         {
           config: DEFAULT_GAME_CONFIG,
-          fee: "200 k",
+          fee: "200\u00a0k",
           failures: 3,
           escapeCard: true,
         },
         {
           config: { ...DEFAULT_GAME_CONFIG, escapeCard: false },
-          fee: "200 k",
+          fee: "200\u00a0k",
           failures: 3,
           escapeCard: false,
         },
@@ -143,7 +147,7 @@ describe("luck-card descriptions without a draw", () => {
             economyRule: undefined,
             escapeCard: undefined,
           },
-          fee: "100 k",
+          fee: "100\u00a0k",
           failures: 2,
           escapeCard: false,
         },
@@ -250,6 +254,82 @@ describe("luck-card descriptions without a draw", () => {
           locale === "fr" ? "défaussée sans effet" : "discarded without effect",
         );
       }
+    },
+  );
+
+  it.each(["fr", "en"] as const)(
+    "gives the Power Cut length of the room in %s",
+    (locale) => {
+      setLocale(locale);
+      const read = (powerCutLaps: 1 | 3 | undefined) => {
+        const config = { ...DEFAULT_GAME_CONFIG, powerCutLaps };
+        const card = describeChanceCard("Power Cut", config);
+        return [
+          card.badge,
+          card.text,
+          ...describeChanceCardDetails("Power Cut", config),
+        ].join(" ");
+      };
+      const now = read(1);
+      expect(now).toContain(
+        locale === "fr" ? "Aucun loyer pendant 1 tour " : "No rent for 1 lap ",
+      );
+      expect(now).toContain(
+        locale === "fr" ? "pendant un tour de son" : "owner’s next lap.",
+      );
+      expect(now).not.toMatch(/3|1 tours|1 laps/);
+      // Matches saved before the change, marked or not, keep three laps.
+      for (const saved of [read(3), read(undefined)]) {
+        expect(saved).toContain(
+          locale === "fr" ? "pendant 3 tours de son" : "owner’s next 3 laps.",
+        );
+        expect(saved).toContain(locale === "fr" ? "3 fois" : "3 times");
+      }
+    },
+  );
+
+  it.each(["fr", "en"] as const)(
+    "announces the extra roll on Start only where it exists in %s",
+    (locale) => {
+      setLocale(locale);
+      const again = locale === "fr" ? /rejoue[zr]/ : /roll again/;
+      const read = (card: ChanceCard, startExtraRoll?: boolean) => {
+        const config = { ...DEFAULT_GAME_CONFIG, startExtraRoll };
+        const { short, text } = describeChanceCard(card, config);
+        return [short, text, ...describeChanceCardDetails(card, config)].join(
+          " ",
+        );
+      };
+      for (const card of ["Grand Tour", "Tailwind"] as const) {
+        expect(read(card, true)).toMatch(again);
+        expect(read(card, false)).not.toMatch(again);
+        expect(read(card)).not.toMatch(again);
+      }
+    },
+  );
+
+  it.each(["fr", "en"] as const)(
+    "never mentions a Hotel in %s when the room has none",
+    (locale) => {
+      setLocale(locale);
+      const config = {
+        ...DEFAULT_GAME_CONFIG,
+        hotelsAllowed: false,
+        hotelsDirectly: true,
+      };
+      for (const card of CHANCE_CARDS) {
+        const { short, text, badge } = describeChanceCard(card, config);
+        const copy = [
+          badge,
+          short,
+          text,
+          ...describeChanceCardDetails(card, config),
+        ].join(" ");
+        expect(copy, card).not.toMatch(/h[oô]tel/i);
+      }
+      expect(describeChanceCardDetails("Contractor", config)[0]).toContain(
+        locale === "fr" ? "elle est de 3 maisons" : "the limit is 3 houses",
+      );
     },
   );
 });

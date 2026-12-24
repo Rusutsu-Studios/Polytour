@@ -8,13 +8,16 @@ import {
   DEFAULT_BOARD_ORIENTATION,
   frameBoard,
   initializeBoardCamera,
+  nearestDiagonalYaw,
   rotateBoardOrientation,
 } from "./board-framing.js";
 import {
   BOARD_HALF,
   CAMERA_OFFSET,
+  facingPlayer,
   LAWN_TOP,
   LOT_TOP,
+  saleQuotePoint,
   tilePoint,
 } from "./board-layout.js";
 
@@ -64,6 +67,25 @@ describe("player board framing", () => {
     frameBoard(camera, 1440, 900, false, 1.346);
     expect(camera.zoom).toBe(1.346);
   });
+  it("keeps a point that faces the player in place while the board turns", () => {
+    const die = [-0.56, 0.4, 0.56] as const;
+    for (const pitch of [-0.2, 0, 0.3]) {
+      const still = new THREE.Vector3(...die).applyQuaternion(
+        boardViewRotation({ yaw: 0, pitch }),
+      );
+      for (const yaw of [-Math.PI, -Math.PI / 2, 0.4, Math.PI / 2]) {
+        const seen = new THREE.Vector3(
+          ...facingPlayer(die, yaw),
+        ).applyQuaternion(boardViewRotation({ yaw, pitch }));
+        expect(seen.distanceTo(still)).toBeCloseTo(0);
+      }
+    }
+    // Turning back by the same angle returns the original point.
+    const [x, y, z] = facingPlayer(facingPlayer(die, 0.7), -0.7);
+    expect([x, y, z].map((value) => Number(value.toFixed(6)))).toEqual([
+      ...die,
+    ]);
+  });
   it("turns gently and bounds pitch without accumulating full turns", () => {
     const gentle = rotateBoardOrientation(DEFAULT_BOARD_ORIENTATION, 120, 60);
     expect(gentle.yaw).toBeGreaterThan(0);
@@ -75,6 +97,66 @@ describe("player board framing", () => {
     expect(rotateBoardOrientation(far, -100_000, -100_000).pitch).toBe(
       BOARD_ELEVATION.min - BOARD_ELEVATION.default,
     );
+  });
+
+  it("settles a released yaw on the nearest quarter turn", () => {
+    for (const [yaw, target] of [
+      [0.2, 0],
+      [-0.2, 0],
+      [1, Math.PI / 2],
+      [-1, -Math.PI / 2],
+      [2.5, Math.PI],
+      [-2.5, -Math.PI],
+      [-Math.PI, -Math.PI],
+      [-Math.PI / 2, -Math.PI / 2],
+      [0, 0],
+      [Math.PI / 2, Math.PI / 2],
+      [Math.PI, Math.PI],
+    ])
+      expect(nearestDiagonalYaw(yaw)).toBe(target);
+    for (let step = 0; step < 720; step++) {
+      const yaw = -Math.PI + (step * Math.PI) / 360;
+      expect(Math.abs(nearestDiagonalYaw(yaw) - yaw)).toBeLessThanOrEqual(
+        Math.PI / 4 + 1e-12,
+      );
+    }
+  });
+  it("shows four equal board sides at every settled yaw and tilt", () => {
+    const camera = initializeBoardCamera(new THREE.OrthographicCamera());
+    const sides = (yaw: number, pitch: number) => {
+      const rotation = boardViewRotation({ yaw, pitch });
+      const corners = [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ].map(([x, z]) => {
+        const corner = new THREE.Vector3(
+          x * BOARD_HALF,
+          LOT_TOP,
+          z * BOARD_HALF,
+        )
+          .applyQuaternion(rotation)
+          .applyMatrix4(camera.matrixWorldInverse);
+        return new THREE.Vector2(corner.x, corner.y);
+      });
+      return corners.map((corner, index) =>
+        corner.distanceTo(corners[(index + 1) % 4]),
+      );
+    };
+    for (const pitch of [
+      BOARD_ELEVATION.min - BOARD_ELEVATION.default,
+      0,
+      BOARD_ELEVATION.max - BOARD_ELEVATION.default,
+    ])
+      for (let step = 0; step < 24; step++) {
+        const yaw = -Math.PI + (step * Math.PI) / 12;
+        const [first, ...others] = sides(nearestDiagonalYaw(yaw), pitch);
+        for (const side of others) expect(side).toBeCloseTo(first, 9);
+      }
+    // Without settling, the same board reads as a rectangle.
+    const free = sides(Math.PI / 6, 0);
+    expect(Math.max(...free) / Math.min(...free)).toBeGreaterThan(1.5);
   });
 
   it("maps downward drag toward overhead and upward drag toward a low viewing dome", () => {
@@ -302,8 +384,7 @@ describe("player board framing", () => {
           frameBoard(sceneCamera, width, height, false, zoom, pan, 1, rotation);
           frameBoard(labelCamera, width, height, false, zoom, pan, 1, rotation);
           const points = Array.from({ length: 32 }, (_, tile) => {
-            const [x, z] = tilePoint(tile, 0, 0.3);
-            return new THREE.Vector3(x, LOT_TOP + 0.08, z);
+            return new THREE.Vector3(...saleQuotePoint(tile));
           });
           points.push(new THREE.Vector3(1.05, LAWN_TOP, 1.05));
           for (const point of points) {
@@ -339,8 +420,7 @@ describe("player board framing", () => {
         frameBoard(sceneCamera, width, height, false, zoom, requestedPan);
         frameBoard(labelCamera, width, height, false, zoom, requestedPan);
         for (let tile = 0; tile < 32; tile++) {
-          const [x, z] = tilePoint(tile, 0, 0.3);
-          const point = new THREE.Vector3(x, LOT_TOP + 0.08, z);
+          const point = new THREE.Vector3(...saleQuotePoint(tile));
           const scene = point.clone().project(sceneCamera);
           const label = point.clone().project(labelCamera);
           expect(label.x).toBeCloseTo(scene.x, 12);

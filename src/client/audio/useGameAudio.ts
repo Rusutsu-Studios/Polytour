@@ -3,14 +3,15 @@ import type { Seat } from "../../shared/engine/index.js";
 import { getSettings, subscribeSettings } from "../settings/store.js";
 import { GESTURES } from "./gestures.js";
 
-function wanted() {
+/** Whether this player lets the game make any sound. */
+export function audioWanted() {
   const { muted, musicVolume, soundVolume } = getSettings();
   return !muted && (musicVolume > 0 || soundVolume > 0);
 }
 
 /**
  * Brings in the audio once the browser allows sound (a first click or key) and
- * the player has not muted it. Until then nothing is downloaded.
+ * the player has not muted it. Until then no sound is downloaded.
  */
 export function useGameAudio(localSeats: readonly Seat[]) {
   const seats = useRef(localSeats);
@@ -21,7 +22,7 @@ export function useGameAudio(localSeats: readonly Seat[]) {
     let state: "idle" | "loading" | "started" | "disposed" = "idle";
     let stop: (() => void) | undefined;
     const start = () => {
-      if (state !== "idle" || !wanted()) return;
+      if (state !== "idle" || !audioWanted()) return;
       if (navigator.userActivation && !navigator.userActivation.hasBeenActive)
         return;
       state = "loading";
@@ -33,7 +34,8 @@ export function useGameAudio(localSeats: readonly Seat[]) {
           stop = startAudio(() => seats.current);
         },
         () => {
-          // The game plays on without sound; the next gesture tries again.
+          // The game plays on without sound. The next gesture tries again, in
+          // the browsers that ask twice for a file they could not fetch.
           if (state === "loading") state = "idle";
         },
       );

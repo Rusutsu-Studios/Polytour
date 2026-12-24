@@ -1,0 +1,21 @@
+/* A lot of the board to hold, drawn from the 3D scene. The buildings stand out
+   over the top edge of whatever carries it. */
+.city-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  /* Its images arrive late: under a still mouse they would count as a move, and
+     close the explanation that a keyboard player is reading. */
+  pointer-events: none;
+}
+/* The block shows its country's colour before the picture arrives. */
+.lot-top {
+  fill: color-mix(in srgb, var(--accent) 52%, #ffffff);
+}
+.lot-side {
+  fill: color-mix(in srgb, var(--accent) 88%, #ffffff);
+}
+.lot-side-shade {
+  fill: color-mix(in srgb, var(--accent) 78%, var(--nuit));
+}

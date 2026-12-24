@@ -1,0 +1,193 @@
+/* The player's hand: a violet tray rising from the bottom of the board, which
+   carries white pieces and cards. Decisions, board picks and sales share it. */
+.tray {
+  position: relative;
+  border: var(--outline-l);
+  border-radius: 28px;
+  background: var(--violet);
+  box-shadow: inset 0 -8px 0 var(--violet-deep);
+}
+.tray-piece {
+  position: relative;
+  border: var(--outline);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: inset 0 -6px 0 var(--surface-deep);
+}
+
+/* Its own shade instead of the dialog's backdrop, which cannot fade out with a
+   dialog that has closed. The space being decided stays in the light. */
+.tray-scrim {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(
+    circle at var(--spot-x, 50%) var(--spot-y, -40%),
+    transparent 46px,
+    var(--scrim-light) 120px
+  );
+}
+:root:not([data-reduced-motion="true"]) .tray-scrim {
+  animation: scrim-in var(--medium) var(--ease-out);
+}
+/* A tray or a strip drops out of sight while the game already goes on. */
+:root:not([data-reduced-motion="true"]) {
+  .decision-popup[data-leaving] {
+    display: block;
+    z-index: var(--z-toast);
+  }
+  :is(
+      .decision-popup[data-leaving] .decision-popup-inner,
+      .decision-strip[data-leaving]
+    ) {
+    animation: leave-drop 160ms cubic-bezier(0.5, 0, 0.9, 0.5) both;
+  }
+  [data-leaving] :is(.tray-scrim, .lot-marker) {
+    animation: leave-fade 160ms linear both;
+  }
+}
+@keyframes leave-drop {
+  to {
+    opacity: 0;
+    transform: translateY(90px);
+  }
+}
+
+/* The name of the space, planted on its lot while the tray is open. */
+.lot-marker {
+  position: fixed;
+  z-index: -1;
+  width: 0;
+  pointer-events: none;
+}
+.lot-marker b {
+  --half: 11px;
+  --point: 50%;
+  --point-fill: var(--yellow-lip);
+  position: absolute;
+  bottom: 9px;
+  left: 0;
+  padding: 3px 13px 7px;
+  border: var(--outline);
+  border-radius: 13px;
+  background: var(--yellow);
+  box-shadow: inset 0 -4px 0 var(--yellow-lip);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 1.1;
+  white-space: nowrap;
+  translate: -50% 0;
+  rotate: -2deg;
+}
+/* It drops onto the lot once the board has come to rest. */
+:root:not([data-reduced-motion="true"]) .lot-marker b {
+  animation: marker-plant 260ms var(--ease-spring) 240ms backwards;
+}
+@keyframes marker-plant {
+  from {
+    opacity: 0;
+    transform: translateY(-34px) scale(0.6);
+  }
+}
+
+/* The title rides the top edge of its piece. */
+.tray-ribbon {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  padding: 6px 18px 11px;
+  border: var(--outline);
+  border-radius: 14px;
+  background: var(--violet);
+  color: #ffffff;
+  box-shadow: inset 0 -5px 0 var(--violet-deep);
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1.1;
+  rotate: -1.5deg;
+}
+.tray-ribbon h2 {
+  font-size: inherit;
+  line-height: inherit;
+}
+.tray-ribbon h2:focus {
+  outline: none;
+}
+.tray-ribbon[data-tone="loss"] {
+  background: var(--red-text);
+  box-shadow: inset 0 -5px 0 var(--red-text-lip);
+}
+.tray-ribbon[data-tone="gain"] {
+  background: var(--mint-text);
+  box-shadow: inset 0 -5px 0 var(--mint-text-lip);
+}
+
+/* The line of the title: a question of the room stands beside it, and a long
+   title makes room for that. */
+.tray-head {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* The board behind its empty part still takes the clicks. */
+  pointer-events: none;
+}
+.tray-head > * {
+  pointer-events: auto;
+}
+.tray-head .tray-ribbon {
+  min-width: 0;
+}
+.tray-head .tray-ribbon > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-wrap: nowrap;
+}
+
+.tray-timer {
+  flex-shrink: 0;
+  min-width: 66px;
+  padding: 5px 12px 9px;
+  border: var(--outline);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--nuit);
+  box-shadow: inset 0 -4px 0 var(--surface-deep);
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1.1;
+  text-align: center;
+  rotate: 1.5deg;
+}
+.tray-timer[data-urgent="true"] {
+  background: var(--red-text);
+  color: #ffffff;
+  box-shadow: inset 0 -4px 0 var(--red-text-lip);
+}
+
+/* Accounts: a small label over a large amount. */
+.decision-ledger {
+  margin: 0;
+}
+.decision-ledger dt {
+  color: var(--nuit-soft);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.decision-ledger dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.ledger-balance dd {
+  color: var(--mint-text);
+}
+.ledger-balance[data-negative="true"] dd {
+  color: var(--red-text);
+}

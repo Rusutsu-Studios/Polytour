@@ -1,0 +1,82 @@
+/* `--crew-height` is what shows of a figurine at rest. Its bust goes on behind
+   the edge, whose outline stays whole in front of it. Only `overflow` cuts on
+   whole pixels, like the outline itself: the cut never moves while they do. The
+   room above is for the hats. */
+.player-crew {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: calc(100% + var(--line-w));
+  box-sizing: content-box;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2%;
+  height: var(--crew-height, 74px);
+  padding-top: var(--crew-height, 74px);
+  overflow-y: clip;
+  pointer-events: none;
+}
+.player-crew > span {
+  --sink: 12%;
+  flex: 0 1 var(--crew-height, 74px);
+  transform: translateY(var(--sink));
+}
+.player-crew > span:nth-child(even) {
+  --sink: 18%;
+}
+.player-crew .avatar-pawn {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+/* They take turns ducking behind the edge and popping back up. */
+:root:not([data-reduced-motion="true"])
+  .player-crew
+  > span:not([data-mood="asleep"]) {
+  animation: crew-look 5.6s ease-in-out calc(var(--place) * -1.7s) infinite;
+}
+@keyframes crew-look {
+  0%,
+  78%,
+  100% {
+    transform: translateY(var(--sink));
+  }
+  84% {
+    transform: translateY(calc(var(--sink) + 36%));
+  }
+  92% {
+    transform: translateY(calc(var(--sink) - 7%));
+  }
+}
+/* Asleep, they only breathe. */
+:root:not([data-reduced-motion="true"])
+  .player-crew
+  > span[data-mood="asleep"] {
+  animation: crew-breathe 3.6s ease-in-out calc(var(--place) * -0.9s) infinite;
+}
+@keyframes crew-breathe {
+  0%,
+  100% {
+    transform: translateY(var(--sink));
+  }
+  50% {
+    transform: translateY(calc(var(--sink) + 6%));
+  }
+}
+/* Pointing at the main button makes them all hop. */
+:root:not([data-reduced-motion="true"])
+  :has(> .player-crew):has(.welcome-play:is(:hover, :focus-visible))
+  > .player-crew
+  > span {
+  animation: crew-hop 460ms var(--ease-out) calc(var(--place) * 70ms) both;
+}
+@keyframes crew-hop {
+  0%,
+  100% {
+    transform: translateY(var(--sink));
+  }
+  45% {
+    transform: translateY(calc(var(--sink) - 16%));
+  }
+}

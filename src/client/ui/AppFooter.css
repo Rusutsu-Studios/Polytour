@@ -1,0 +1,29 @@
+.lobby-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  min-height: 40px;
+  padding: 4px var(--page-x) 10px;
+  font-size: var(--text-s);
+  font-weight: 700;
+  pointer-events: none;
+}
+.lobby-footer > * {
+  pointer-events: auto;
+}
+.lobby-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+}
+.lobby-footer a {
+  color: var(--nuit);
+  text-decoration-thickness: 2px;
+}
+.lobby-footer a:hover {
+  text-decoration-color: var(--pink);
+}

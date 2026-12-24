@@ -1,0 +1,59 @@
+/* The championship hangs from the bar, under the first tools: a city and what
+   the event does to its rent. */
+.championship-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 290px;
+  padding: 4px 11px 6px 7px;
+  border: var(--outline-s);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--nuit);
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.championship-stadium {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  /* The top of the chip lies under the bar. */
+  margin: -1px 0 -6px;
+}
+.championship-chip:hover:not(:disabled) {
+  background: var(--yellow-soft);
+}
+.championship-chip:disabled {
+  cursor: default;
+}
+.championship-city {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.championship-chip[data-empty] {
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
+}
+/* Nobody hosts it yet: only a sign, no stadium. */
+.championship-chip[data-empty] .icon {
+  color: var(--violet);
+}
+/* The price tags of a forced sale and the last cities a World Tour can reach
+   come right under the bar. */
+body:has(.sale-tile-quote, .decision-pick[data-kind="travel"])
+.championship-chip {
+  visibility: hidden;
+}
+.championship-multiplier {
+  color: var(--violet);
+}
+@media (max-width: 1050px) {
+  .championship-chip[data-empty] .championship-city,
+  .championship-word {
+    display: none;
+  }
+}

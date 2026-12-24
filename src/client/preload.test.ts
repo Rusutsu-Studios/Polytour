@@ -1,0 +1,113 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const loaded: string[] = [];
+let boardReady: (() => void) | undefined;
+let wantsSound = true;
+
+const images: { src: string; fetchPriority?: string; onload?: () => void }[] =
+  [];
+
+/** A new visit, whose files say when they are asked for. */
+async function open(browser: object = {}) {
+  const file = (name: string, content: object = {}) => {
+    loaded.push(name);
+    return content;
+  };
+  vi.doMock("./ui/board-ready.js", () => ({
+    whenBoardReady: (_: unknown, ready: () => void) => {
+      boardReady = ready;
+    },
+  }));
+  vi.doMock("./ui/MatchView.js", () =>
+    file("match", { MATCH_PICTURES: ["/one.webp", "/two.webp"] }),
+  );
+  vi.doMock("./ui/board-spots.js", () => file("spots"));
+  vi.doMock("./ui/CityIllustration.js", () => ({
+    preloadBuildings: async () => file("buildings"),
+  }));
+  vi.doMock("./audio/audio.js", () => file("audio"));
+  vi.doMock("./audio/useGameAudio.js", () => ({
+    audioWanted: () => wantsSound,
+  }));
+  vi.stubGlobal("navigator", browser);
+  return (await import("./preload.js")).preloadMatch;
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  loaded.length = 0;
+  images.length = 0;
+  boardReady = undefined;
+  wantsSound = true;
+  const idle = (run: () => void) => setTimeout(run, 0);
+  vi.stubGlobal("window", { requestIdleCallback: idle });
+  vi.stubGlobal("requestIdleCallback", idle);
+  vi.stubGlobal(
+    "Image",
+    class {
+      src = "";
+      constructor() {
+        images.push(this);
+      }
+    },
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("what a match needs", () => {
+  it("comes behind the board, one file at a time and only once", async () => {
+    const preloadMatch = await open();
+    preloadMatch();
+    await new Promise((done) => setTimeout(done, 20));
+    expect(loaded).toEqual([]);
+
+    boardReady?.();
+    await vi.waitFor(() => expect(images).toHaveLength(1));
+    expect(loaded).toEqual(["match", "spots", "buildings", "audio"]);
+    expect(images[0]).toMatchObject({ src: "/one.webp", fetchPriority: "low" });
+    await new Promise((done) => setTimeout(done, 20));
+    expect(images).toHaveLength(1);
+
+    // The second page of the visit asks again.
+    boardReady = undefined;
+    preloadMatch();
+    expect(boardReady).toBeUndefined();
+    images[0].onload?.();
+    await vi.waitFor(() => expect(images).toHaveLength(2));
+    images[1].onload?.();
+    await new Promise((done) => setTimeout(done, 20));
+    expect(images.map(({ src }) => src)).toEqual(["/one.webp", "/two.webp"]);
+  });
+
+  it("leaves the sounds of a muted game alone", async () => {
+    wantsSound = false;
+    (await open())();
+    boardReady?.();
+    await vi.waitFor(() => expect(images).toHaveLength(1));
+    expect(loaded).toEqual(["match", "spots", "buildings"]);
+  });
+
+  it("asks for nothing without a network, then goes on", async () => {
+    let back = () => {};
+    vi.stubGlobal("window", {
+      requestIdleCallback: true,
+      addEventListener: (_: string, resume: () => void) => {
+        back = resume;
+      },
+    });
+    const preloadMatch = await open({ onLine: false });
+    preloadMatch();
+    boardReady?.();
+    await new Promise((done) => setTimeout(done, 20));
+    expect(loaded).toEqual([]);
+    vi.stubGlobal("navigator", { onLine: true });
+    back();
+    await vi.waitFor(() => expect(images).toHaveLength(1));
+    expect(loaded).toEqual(["match", "spots", "buildings", "audio"]);
+  });
+
+  it("waits for its use when the browser asks to save data", async () => {
+    (await open({ connection: { saveData: true } }))();
+    expect(boardReady).toBeUndefined();
+  });
+});
