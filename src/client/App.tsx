@@ -19,6 +19,7 @@ import {
   useRoom,
 } from "./net/room.js";
 import { useCloudflarePing } from "./net/use-cloudflare-ping.js";
+import { preloadMatch } from "./preload.js";
 import { updateSettings } from "./settings/store.js";
 import { SeatGiven } from "./ui/AbsentPlayers.js";
 import AppFooter from "./ui/AppFooter.js";
@@ -44,15 +45,18 @@ type FormError = { from: "play" | "join"; message: string };
 type MatchViewComponent = typeof import("./ui/MatchView.js").default;
 
 /**
- * The match's own interface comes right behind the first page, so that page
- * stays light and the match still opens at once. A start asks again for a
- * download that failed.
+ * The match's own interface stays out of the first page, which is drawn sooner
+ * without it. `preloadMatch` fetches it behind that page, so it is usually there
+ * when a player takes a seat. A start asks again for a download that failed.
  */
-function useMatchView(wanted: boolean): MatchViewComponent | null {
+function useMatchView(
+  seated: boolean,
+  started: boolean,
+): MatchViewComponent | null {
   const [view, setView] = useState<MatchViewComponent | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a start asks again.
   useEffect(() => {
-    if (view) return;
+    if (view || !seated) return;
     let current = true;
     import("./ui/MatchView.js").then(
       (module) => {
@@ -63,7 +67,7 @@ function useMatchView(wanted: boolean): MatchViewComponent | null {
     return () => {
       current = false;
     };
-  }, [view, wanted]);
+  }, [view, seated, started]);
   return view;
 }
 
@@ -276,7 +280,8 @@ function App() {
   }
   const game = viewState ?? serverState;
   const isGame = credentials && game;
-  const MatchView = useMatchView(Boolean(isGame));
+  const MatchView = useMatchView(credentials !== null, Boolean(isGame));
+  useEffect(preloadMatch, []);
   useEffect(() => {
     if (isGame) setHomeSettingsTab(null);
   }, [isGame]);

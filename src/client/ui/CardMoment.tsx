@@ -19,8 +19,6 @@ import {
 } from "../director/director.js";
 import { translate, useLocale } from "../i18n.js";
 import { money } from "./board-display.js";
-import { preloadCardArt } from "./CardArt.js";
-import { preloadBuildings } from "./CityIllustration.js";
 import { cardReach, describeCardNews } from "./card-news.js";
 import { type CardDraw, describeCard } from "./chance-display.js";
 import DrawnCard from "./DrawnCard.js";
@@ -100,14 +98,6 @@ export default function CardMoment({
   const restoreFocus = useRef<HTMLElement | null>(null);
   const needsFocus = useRef(false);
   const { reducedMotion, busy } = useDirector();
-  // Once the board has had the network for itself.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      preloadCardArt();
-      preloadBuildings();
-    }, 3000);
-    return () => clearTimeout(timer);
-  }, []);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let resolve: (() => void) | undefined;

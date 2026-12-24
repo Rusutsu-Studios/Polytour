@@ -23,10 +23,7 @@ const load = async () => {
 const LazyImage = lazy(load);
 
 /** Fetches what draws the lots, so that the first card shows them at once. */
-export function preloadBuildings() {
-  // Without the file, every card keeps its plain block.
-  load().catch(() => {});
-}
+export const preloadBuildings: () => Promise<unknown> = load;
 
 class PictureBoundary extends Component<
   { children: ReactNode; fallback: ReactNode },

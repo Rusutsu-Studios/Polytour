@@ -200,6 +200,42 @@ the frame and the two overlap: 99-122 ms against 110-117 ms.
 The line was removed again on the same day, and the draws it added with it. The flat
 shades and the two lights stay.
 
+## Opening a match - 24 December 2026
+
+The home page, the lobby and the match each make their own WebGL context, so each one
+builds its shaders again. The first frame used to wait for some forty of them in turn.
+`gl.compile` now asks for all of them before that frame, and the driver builds them
+side by side.
+
+Once the first board is drawn, `client/preload.ts` fetches the rest of a match one item
+at a time, when the browser is idle: its code, the building pictures, the sound code
+unless muted, then every card, item and notice picture. It opens no audio context and
+fetches no sound file. A browser with `saveData` gets nothing ahead. The match code used
+to load with the page itself, beside the board; it now waits for the board, or for the
+player to join a room.
+
+Two production builds measured in turn on one PC (RTX 3080 Ti, headless Chromium, 1440 x
+900, cold cache, 3D town in both, 4 seconds on the home page), before and after, three
+runs each, in milliseconds:
+
+| | Before | After |
+| --- | ---: | ---: |
+| Home board drawn, local server | 1763, 1847, 1858 | 1487, 1479, 1478 |
+| Home board drawn, 10 Mbit/s and 40 ms | 3413, 3582, 3580 | 2919, 2882, 2958 |
+| Start button to the match board, local server | 525, 523, 552 | 455, 461, 490 |
+| Start button to the match board, 10 Mbit/s and 40 ms | 555, 564, 583 | 493, 492, 492 |
+| Start button to the first moment, local server | 576, 568, 601 | 488, 505, 521 |
+| Start button to the first moment, 10 Mbit/s and 40 ms | 599, 613, 629 | 538, 545, 526 |
+
+The first paint of the page does not change beyond the spread of the runs. The home page
+downloads 2.3 MB before its board instead of 2.5 MB, then 2.4 MB of match files behind
+it. At 10 Mbit/s that queue is not finished after 4 seconds; what is missing then loads
+when it is shown, as before. A slower or integrated GPU was not measured.
+
+Keeping one scene alive from the home page to the match would remove the rest of that
+wait. It needs one board above the three pages, with its view reset between them, and
+has not been tried.
+
 ## Further work worth considering
 
 Test High and Low on a physical older integrated-GPU PC with an ordinary roll

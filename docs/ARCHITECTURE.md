@@ -147,7 +147,9 @@ The competing unshipped version-4 definitions are not silently guessed. Unknown
 or contradictory saved markers are rejected before a room can change rules.
 
 The React client lazy-loads the Three.js/R3F board and uses a Director to advance
-the rendered state separately from authoritative state. Original procedural
+the rendered state separately from authoritative state. Once a board is drawn and the
+page is calm, `client/preload.ts` fetches what a match needs, one file at a time (see
+[PERFORMANCE.md](PERFORMANCE.md#opening-a-match---24-december-2026)). Original procedural
 geometry avoids an external asset dependency. No production deploy is implied by
 local verification.
 
