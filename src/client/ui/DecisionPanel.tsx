@@ -19,7 +19,6 @@ import {
 import type { RandomnessStatus } from "../../shared/protocol/index.js";
 import { useDirector } from "../director/director.js";
 import { ofName, useLocale } from "../i18n.js";
-import ActionButton from "./ActionButton.js";
 import { money, PLAYER_COLORS, tileName } from "./board-display.js";
 import { boardPickActions } from "./board-pick.js";
 import CityIllustration from "./CityIllustration.js";
@@ -37,7 +36,7 @@ import {
 import { buildShortfall } from "./decision-shortfall.js";
 import { catchFocus } from "./keyboard-focus.js";
 import PickStrip from "./PickStrip.js";
-import RollDice from "./RollDice.js";
+import RollButton from "./RollButton.js";
 import SaleStrip from "./SaleStrip.js";
 import SpaceArt from "./SpaceArt.js";
 import { saleAction } from "./sale-selection.js";
@@ -340,21 +339,20 @@ export default function DecisionPanel({
       <div className="decision-actions">
         {rolling ? (
           actions.map((action) => (
-            <ActionButton
-              type="button"
+            <RollButton
               key={actionKey(action)}
-              className="button primary roll-button"
-              aria-label={actionLabel(action, state)}
-              // Sinks and waits: the dice usually fly before anyone notices.
-              waiting={blocked}
-              waitingReason={unavailableReason}
-              onClick={() => act(action)}
-            >
-              <RollDice />
-              {action.type === "Roll"
-                ? t("Lancer", "Roll")
-                : actionLabel(action, state)}
-            </ActionButton>
+              seat={seat}
+              label={actionLabel(action, state)}
+              blocked={blocked}
+              blockedReason={unavailableReason}
+              onRoll={(power) =>
+                act(
+                  power === undefined || action.type !== "Roll"
+                    ? action
+                    : { type: "Roll", power },
+                )
+              }
+            />
           ))
         ) : (
           <button

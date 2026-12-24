@@ -13,7 +13,7 @@ opponent's city), several **instant-win monopolies**, and a round limit so a mat
 has a configurable duration. The user's default is a two-hour maximum; instant
 wins and bankruptcies can end a match earlier.
 
-New rooms (rules version 15, `economyRule: "reference"`) follow the reference
+New rooms (rules version 16, `economyRule: "reference"`) follow the reference
 game's economy: its rent grid laid side by side on Polytour's board, its fees and
 its protections. Rooms saved under rules versions 2–3 keep the original
 **prototype** economy; the differences are noted where they apply. All numbers live
@@ -300,7 +300,7 @@ it to the bank.
    three-house city once the first lap is complete); earlier rooms wait for a
    later landing.
    A visitor who cannot afford the buyout after rent gets no offer; every player
-   instead sees a public notice with the price and the visitor's cash. The same
+   instead sees a public notice, and the visitor how much is missing. The same
    notice replaces the purchase offer on a free city or resort whose land the
    player cannot pay for.
 3. Cash may become negative only after a mandatory payment. This immediately opens
@@ -312,7 +312,8 @@ it to the bank.
    phase themselves by declining, which resumes the interrupted resolution.
    In those rooms they may also select several properties and sell them together
    with one confirmation. All of them are sold, even if the first already covers
-   the debt, with the same result as selling them one by one in that order.
+   the debt, with the same result as selling them one by one in that order. A bot
+   chooses the same properties as before and names them all at once too.
    Rooms through version 13 close the phase as soon as cash reaches zero, so they
    keep selling one property at a time.
 4. If selling every property they own could not bring cash back to zero, the engine
@@ -322,10 +323,15 @@ it to the bank.
    discarded, and they are removed from turn order. Their negative balance is set
    to zero: the bank absorbs that amount, and the bankruptcy event records it as
    `writtenOff` so that money conservation (player cash + bank ledger) still holds.
-   The creditor has already received the full amount, so the bank pays what the
-   bankrupt player could not. It is recorded for presentation only and receives no
-   extra property. This is deliberately simple and prevents debt cascades from making
-   games unwinnable.
+   From rules version 16 (`debtLimitedToAssets: true`) a debt to another player is
+   paid with what the debtor has left: their cash and the sale price of all their
+   properties, which the bank takes back. The creditor receives exactly that, even if
+   it is nothing, and no property. `PlayerBankrupt.debt` holds what was owed and what
+   was paid, and `writtenOff` is then the sale price of the properties. A debt to the
+   bank changes nothing for anyone else.
+   Rooms through version 15 pay the creditor in full: the bank adds what the bankrupt
+   player could not pay. Both are deliberately simple and prevent debt cascades from
+   making games unwinnable.
 
 ## Turn flow
 
@@ -486,7 +492,8 @@ they are legal and relevant.
   as on) can switch this off: the third double then moves normally.
 - **No biased power gauge.** The user explicitly requires genuinely random dice.
   Holding a button, account history, spending, cosmetics, or bot difficulty must
-  never change the dice distribution. Any future throwing gesture is cosmetic.
+  never change the dice distribution. Holding the roll button makes the dice fly
+  higher and nothing else: the server draws them without looking at the power.
 
 ## Timers (defaults)
 

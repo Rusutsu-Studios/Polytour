@@ -3,10 +3,6 @@
   width: 46em;
   rotate: -2.5deg;
 }
-.notice-price {
-  fill: var(--nuit);
-  font-family: var(--font-display);
-}
 /* A wide picture beside a narrower column of words. */
 .show:has(.notice-picture) {
   --words: 23em;
@@ -15,8 +11,8 @@
   grid-template-columns: 46em 32em;
   gap: 3em;
 }
-/* As large as the drawn card that takes its place in other notes. */
-.notice-picture[data-close] {
+/* As large as the drawn card that takes its place in the note of a tax. */
+.notice-picture[data-view="purchase"] {
   width: 28em;
   rotate: -5deg;
 }

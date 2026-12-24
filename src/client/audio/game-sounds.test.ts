@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DECISION_TIMING } from "../../shared/board/index.js";
 import type {
   GameEvent,
   PublicState,
@@ -9,7 +10,7 @@ import type { AnimationContext } from "../director/director.js";
 import type { SoundId } from "./catalogue.js";
 import { cuesFor } from "./cues.js";
 import { GameSounds, type SoundOutput } from "./game-sounds.js";
-import { AUDIO_TIMING, MIX } from "./mix.js";
+import { MIX } from "./mix.js";
 
 const ME: Seat = 0;
 const state: PublicState = {
@@ -192,17 +193,16 @@ describe("the sound of an event", () => {
     expect(soundOf({ ...closed, available: true })).toBe(undefined);
   });
 
-  it("knocks once per tile on a normal walk and thins out a long one", () => {
+  it("knocks once per tile, as fast as the pawn hops", () => {
     const steps = (count: number) =>
       cuesFor(walk({ steps: count }), context(), [ME]).steps;
     expect(steps(7)).toHaveLength(7);
     expect(steps(-3)).toHaveLength(3);
+    // Across the board the pawn hurries, and so does its sound.
     const long = steps(31);
-    expect(long.length).toBeLessThanOrEqual(12);
-    for (let index = 1; index < long.length; index++)
-      expect(
-        (long[index] ?? 0) - (long[index - 1] ?? 0),
-      ).toBeGreaterThanOrEqual(AUDIO_TIMING.stepGap);
+    expect(long).toHaveLength(31);
+    expect(long.at(-1)).toBeCloseTo(DECISION_TIMING.walkAnimation);
+    expect(long[1] - long[0]).toBeCloseTo(DECISION_TIMING.walkAnimation / 31);
     expect(
       cuesFor(walk(), context({ reducedMotion: true }), [ME]).steps,
     ).toEqual([]);
@@ -314,6 +314,13 @@ describe("one main sound at a time", () => {
     void sounds.animate(walk({ steps: 3 }), context());
     vi.advanceTimersByTime(3_000);
     expect(log).toEqual(["1000 rent"]);
+  });
+
+  it("follows every hop of a pawn that hurries across the board", () => {
+    const { sounds, log } = setup();
+    void sounds.animate(walk({ steps: 31 }), context());
+    vi.advanceTimersByTime(DECISION_TIMING.walkAnimation);
+    expect(log).toHaveLength(31);
   });
 
   it("leaves out a knock that a busy page lets fall on the next one", () => {

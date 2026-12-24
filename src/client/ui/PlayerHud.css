@@ -338,6 +338,24 @@
   font-size: 16px;
   line-height: 1.1;
 }
+/* The house of a player who owns something lights their spaces on the board. */
+.player-tags > button.player-lots {
+  position: relative;
+  cursor: pointer;
+}
+.player-tags > button.player-lots::after {
+  content: "";
+  position: absolute;
+  inset: -7px -3px -8px;
+}
+.player-tags > button.player-lots:hover {
+  background: var(--yellow-high);
+}
+.player-tags > button.player-lots[aria-pressed="true"] {
+  --icon-tone: #ffffff;
+  background: var(--player-color);
+  color: var(--player-ink);
+}
 .player-tags > span[data-status="own"] {
   background: var(--yellow);
 }

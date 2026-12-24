@@ -74,6 +74,10 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   owner's color; a free lot prints its price in ink on concrete, so taken and
   free lots differ before anything is read. `readability.test.ts` keeps rents at
   least 20 px tall at 1280x720 and their contrast at 4.5 or more on every color.
+- **Whose spaces:** the house under a player lights up everything they own and dims the
+  rest of the board, under the pointer or for as long as it stays pressed
+  (`ui/useSpotlight.ts`). It is a local look, never an event; Escape or the next choice
+  ends it.
 - **Whose turn:** the medallion in turn grows inside its yellow clock ring, with a
   short label beside it saying what its player is doing. The label hides when a
   lower-center panel already says it. The pawn in turn stands on a gold disc under an arrow
@@ -174,7 +178,7 @@ flowchart LR
 | `CardDrawn` | A tilted band of rays opens across the window, the card pops onto it (or drops, for a bad one), its title is stamped and it holds for reading. | 0.9 s, then the hold |
 | `SentToIsland` | Pawn launched in an arc onto the Island corner; waves ripple; pawn gets a small life-ring. After three doubles in a row, a painted scene on the band for everyone gives the reason first, then the pawn leaves. | 1.0 s, after 4.0 s of reading for three doubles |
 | `MonopolyThreat` | Missing tiles pulse with a warning glow + a tense sting. | 1.0 s |
-| `PlayerBankrupt` | A painted scene on the band for everyone names the player, says that their creditor is paid in full with the bank covering what was missing, and how many properties are free again; the corner HUD marks bankruptcy while preserving player identity. | 5.0 s |
+| `PlayerBankrupt` | A painted scene on the band for everyone names the player, says what their creditor gets of the debt (all of it in older rooms, where the bank covers what was missing), and how many properties are free again; the corner HUD marks bankruptcy while preserving player identity. | 5.0 s |
 | `GameOver` | A podium takes the window: each player on a step in their colour, the winner larger with the cup, a painted cup with a ribbon in their colour, and the final standings beside it. One button folds it away and shows the finished board, with the spaces that won (`winningTiles`) framed and glowing. | 4-6 s |
 
 Rule of thumb: an ordinary turn (roll → move 7 tiles → pay rent) should read in
@@ -414,6 +418,16 @@ around themselves for half a second while the new color comes up, always with th
 face on top so it never looks like a roll. Nothing waits for that jump, and a roll that
 comes sooner ends it. Reduced motion changes the color at once.
 
+Holding the roll button for more than 180 ms charges the throw (`dice-charge.ts`): the
+button fills up in 900 ms while the dice lean back toward the player and shake more and
+more. Leaving the button or Escape lays them down again; the space bar and a finger
+charge like the mouse. A strong throw starts farther back, flies higher and spins more
+(`scene/dice-throw.ts`), in the same time, so its sound still falls on the first
+bounce. The whole table sees that power. A quick press, a bot and a timeout throw as
+usual, and reduced motion has no charge. A flat ribbon in the player's colour follows
+each die in the air, longer and wider with power, and is gone before the die lies still
+(`scene/dice-trail.ts`).
+
 A roll shakes them briefly on the roller's side of
 the board, then they fly high across the middle, tumbling, and bounce to the
 server's values in its center. A tumbling die always stays on its lowest corner, above the
@@ -464,13 +478,18 @@ Escape, the close button or a backdrop click closes it; it drops away in 160 ms
 while the focus is already back on the board.
 
 The Director has a separate DOM presenter alongside its scene animator.
-`ui/Show.tsx` stages every moment that stops play for the people of this screen: a band of rays opens across the
+`ui/Show.tsx` stages every moment that changes the match, on every screen: any drawn card,
+what its player then chose (`CardAimed`), a sale for a debt (`SaleConfirmed`), three
+doubles in a row and a bankruptcy. It shows one picture, a title of a few words and one
+short line, never more: the header already names the player and the card. A band of rays opens across the
 window (240 ms), the drawing arrives on a spring, the title is stamped at 300 ms and
 its label follows. A bad one drops from above on a red band; a good one is pink
-with a single burst of 24 flat confetti. The reading time runs out along the lip of
+with a single burst of 24 flat confetti; news that does nothing to the players of this
+screen stands on a violet one. The reading time runs out along the lip of
 the Continue button.
-The same event for another player is a note beside their medallion
-(`ui/EventNote.tsx`), held for the same time, that leaves the board in view.
+What changes nothing for the others is a note beside the medallion of its player
+(`ui/EventNote.tsx`) that leaves the board in view: a purchase out of reach, your own
+included, and somebody else's tax.
 In a narrow window the board slides a little sideways while the note is there.
 A drawn card shows only its title, its picture and one short line; How to
 play holds the detailed rules. Card effects land on the board: Earthquake
@@ -487,10 +506,12 @@ bot action. A `MoneyTransferred` event with reason `Tax` opens a matching
 six-second payment moment for every observer: the exact amount is the title, above the
 reason, beside the payer's name.
 Its hold runs alongside the money animation and ends before the next event.
-A `PurchaseUnaffordable` event opens a four-second notice: on the buyer's own screen a
-painted scene in the players' colours, in a frame on the band, with the price and their
-cash; elsewhere a note with the city, its price and one sentence. `PlayerBankrupt` and
-three doubles in a row use the same frame, for everyone. See [CARD_ART.md](CARD_ART.md).
+`CardAimed` and `SaleConfirmed` hold the stage for four seconds with the picture of the
+card (`ui/ChoiceNotice.tsx`; a sale borrows the one of Forced Sale, without its seal),
+before the board shows the effect. Their words are in `ui/choice-news.ts`.
+A `PurchaseUnaffordable` event opens a four-second note with a painted scene in the
+players' colours and one sentence; the buyer also reads how much is missing.
+`PlayerBankrupt` and three doubles in a row show their scene in a frame on the band. See [CARD_ART.md](CARD_ART.md).
 Every piece leaves inside its event's reserved time, in 160 ms at most, so the queue and the
 decision clock never wait for an exit.
 The starting order opens once the board is drawn, after 2.5 seconds at the latest, and
@@ -583,7 +604,7 @@ animation it belongs to; `game-sounds.ts` decides whether it plays.
 | Event | Sound | Heard by |
 | --- | --- | --- |
 | `DiceRolled` | dice on the board, at first impact | everyone |
-| `PlayerMoved` | one soft wooden knock per tile, at least 280 ms apart, pitch climbing | everyone |
+| `PlayerMoved` | one soft wooden knock per tile, as fast as the pawn hops, pitch climbing | everyone |
 | `PropertyBought`, `BoughtOut` | till | everyone |
 | `PropertyUpgraded` | four quick hammer blows | everyone |
 | `PropertySold` | banknote counter | everyone |

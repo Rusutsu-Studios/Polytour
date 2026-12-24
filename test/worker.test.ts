@@ -237,9 +237,18 @@ async function startFour(): Promise<{
   await Promise.all(inboxes.slice(1).map((inbox) => inbox.next("events")));
   return { credentials, inboxes, state, seq: events.toSeq };
 }
+/** Rooms saved through rules version 15 carry no marker for a limited debt. */
+function beforeVersion16(config: GameConfig): GameConfig {
+  const { debtLimitedToAssets: _debt, ...older } = config;
+  return older;
+}
 /** Rooms saved through rules version 14 carry neither of these markers. */
 function beforeVersion15(config: GameConfig): GameConfig {
-  const { startExtraRoll: _roll, powerCutLaps: _laps, ...older } = config;
+  const {
+    startExtraRoll: _roll,
+    powerCutLaps: _laps,
+    ...older
+  } = beforeVersion16(config);
   return older;
 }
 /** A saved room whose active player owes 1 and must sell some of `owned`. */
@@ -2344,6 +2353,15 @@ describe("Authoritative private rooms", () => {
     );
     inboxes[state.activeSeat].send({
       type: "intent",
+      id: "too-hard",
+      atSeq: seq,
+      action: { type: "Roll", power: 101 },
+    });
+    expect((await inboxes[state.activeSeat].next("reject")).reason).toBe(
+      "malformed",
+    );
+    inboxes[state.activeSeat].send({
+      type: "intent",
       id: "roll",
       atSeq: seq,
       action: { type: "Roll" },
@@ -2358,6 +2376,22 @@ describe("Authoritative private rooms", () => {
     ).toBe(true);
     expect(events.proofs?.[0].proof.mode).toBe("secure");
     expect(JSON.stringify(events)).not.toMatch(/rngState|"deck"|token_hash/);
+  });
+
+  it("shows the whole table how hard the dice were thrown", async () => {
+    const { inboxes, state, seq } = await startFour();
+    inboxes[state.activeSeat].send({
+      type: "intent",
+      id: "hard-roll",
+      atSeq: seq,
+      action: { type: "Roll", power: 87 },
+    });
+    for (const inbox of inboxes) {
+      const { events } = await inbox.next("events");
+      expect(events.find((event) => event.type === "DiceRolled")).toMatchObject(
+        { seat: state.activeSeat, power: 87 },
+      );
+    }
   });
 
   it("uses fresh server entropy for a Chance draw from a previously saved seeded deck", async () => {
@@ -3174,6 +3208,7 @@ describe("Authoritative private rooms", () => {
     const sold = await seller.next("events");
     expect(sold.events).toMatchObject([
       { type: "DecisionClosed" },
+      { type: "SaleConfirmed", seat: active, tiles: [3, 1] },
       { type: "PropertySold", seat: active, tile: 3, amount: refund },
       { type: "PropertySold", seat: active, tile: 1 },
       { type: "DecisionOpened", pending: { kind: "sell", targets: [2] } },
@@ -3242,6 +3277,7 @@ describe("Authoritative private rooms", () => {
     expect(game.state.config.festivalDistribution).toBe("spread");
     expect(game.state.config.escapeCard).toBe(true);
     expect(game.state.config.sellBeyondDebt).toBe(true);
+    expect(game.state.config.debtLimitedToAssets).toBe(true);
     expect(game.state.config.startLandingBonus).toBe(true);
     expect(game.state.config.startExtraRoll).toBe(true);
     expect(game.state.config.powerCutLaps).toBe(1);
@@ -3264,7 +3300,7 @@ describe("Authoritative private rooms", () => {
           .exec<{ v: string }>("SELECT v FROM meta WHERE k='rulesVersion'")
           .toArray()[0]?.v,
     );
-    expect(rules).toBe("15");
+    expect(rules).toBe("16");
     await evictDurableObject(stub);
     const resumed = await connect(game.credentials[0]);
     const welcome = await resumed.next("welcome");
@@ -3275,6 +3311,8 @@ describe("Authoritative private rooms", () => {
     expect(welcome.snapshot?.config.resortFestivals).toBe(false);
     expect(welcome.lobby.escapeCard).toBe(true);
     expect(welcome.lobby.sellBeyondDebt).toBe(true);
+    expect(welcome.lobby.debtLimitedToAssets).toBe(true);
+    expect(welcome.snapshot?.config.debtLimitedToAssets).toBe(true);
     expect(welcome.snapshot?.config.escapeCard).toBe(true);
     expect(welcome.snapshot?.config.sellBeyondDebt).toBe(true);
     expect(welcome.snapshot?.config.startLandingBonus).toBe(true);
@@ -3462,7 +3500,9 @@ describe("Authoritative private rooms", () => {
             JSON.stringify({
               ...saved,
               config:
-                version === 14 ? beforeVersion15(saved.config) : saved.config,
+                version === 14
+                  ? beforeVersion15(saved.config)
+                  : beforeVersion16(saved.config),
               activeSeat: active,
               deck: ["Power Cut"],
               discard: [],
@@ -4276,14 +4316,16 @@ describe("Authoritative private rooms", () => {
   it("rejects saved games with unsupported or inconsistent frozen rules versions", async () => {
     const game = await startFour();
     const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
-    for (const rulesVersion of [2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 999]) {
+    for (const rulesVersion of [
+      2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 999,
+    ]) {
       // Versions 2 and 3 cannot use this new match's reference markers, version 5
       // cannot carry its World Tour marker, version 6 cannot exclude resort
       // festivals, version 7 the version-8 markers, version 8 the Escape card,
       // version 9 the reworked Chance deck, versions 10-12 the Start landing
       // bonus, version 11 the spread marker, version 13 the open-ended
       // sale marker, version 14 the extra roll on Start and the one-lap Power
-      // Cut, and 999 is unknown.
+      // Cut, version 15 the limited debt, and 999 is unknown.
       await runInDurableObject(stub, (_instance, durableState) =>
         durableState.storage.sql.exec(
           "UPDATE meta SET v=? WHERE k='rulesVersion'",
@@ -4301,10 +4343,95 @@ describe("Authoritative private rooms", () => {
     // Restore to let normal socket close callbacks finish under the supported rules.
     await runInDurableObject(stub, (_instance, durableState) =>
       durableState.storage.sql.exec(
-        "UPDATE meta SET v='15' WHERE k='rulesVersion'",
+        "UPDATE meta SET v='16' WHERE k='rulesVersion'",
       ),
     );
   });
+
+  it.each([15, 16])(
+    "settles a bankruptcy by the rules a version-%s match started with",
+    async (version) => {
+      const game = await startFour();
+      const active = game.state.activeSeat;
+      const owner = game.state.turnOrder[1];
+      const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
+      // The active player has 30 000 left and owes a rent they cannot cover.
+      await runInDurableObject(stub, (_instance, durableState) => {
+        const sql = durableState.storage.sql;
+        const saved = JSON.parse(
+          sql
+            .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+            .toArray()[0].json,
+        ) as GameState;
+        sql.exec("UPDATE meta SET v=? WHERE k='rulesVersion'", String(version));
+        sql.exec(
+          "UPDATE state SET json=? WHERE id=1",
+          JSON.stringify({
+            ...saved,
+            config:
+              version === 15 ? beforeVersion16(saved.config) : saved.config,
+            players: saved.players.map((player) =>
+              player.seat === active
+                ? { ...player, cash: 30_000, position: 3 }
+                : player,
+            ),
+            pending: {
+              kind: "buy",
+              seat: active,
+              tile: 3,
+              maxLevel: 0,
+              deadline: Date.now() + 30_000,
+            },
+            resolutionQueue: [
+              {
+                kind: "payment",
+                from: active,
+                to: owner,
+                amount: 500_000,
+                reason: "Rent",
+              },
+              { kind: "finish" },
+            ],
+          }),
+        );
+      });
+      await evictDurableObject(stub);
+      const inbox = await connect(game.credentials[active]);
+      const welcome = await inbox.next("welcome");
+      if (!welcome.snapshot) throw new Error("Expected saved match snapshot");
+      expect(welcome.lobby.debtLimitedToAssets).toBe(version === 16);
+      expect(welcome.snapshot.config.debtLimitedToAssets).toBe(
+        version === 16 ? true : undefined,
+      );
+      inbox.send({
+        type: "intent",
+        id: "decline",
+        atSeq: welcome.seq,
+        action: { type: "Decline" },
+      });
+      const { events } = await eventsWith(inbox, "PlayerBankrupt");
+      const received = version === 16 ? 30_000 : 500_000;
+      expect(events).toContainEqual({
+        type: "MoneyTransferred",
+        from: active,
+        to: owner,
+        amount: received,
+        reason: "Rent",
+      });
+      const out = events.find((event) => event.type === "PlayerBankrupt");
+      expect(out).toMatchObject(
+        version === 16
+          ? { writtenOff: 0, debt: { owed: 500_000, paid: 30_000 } }
+          : { writtenOff: 470_000 },
+      );
+      if (version === 15) expect(out).not.toHaveProperty("debt");
+      const cash = (state: PublicState) =>
+        state.players.find(({ seat }) => seat === owner)?.cash ?? 0;
+      expect(cash(events.reduce(applyEvent, welcome.snapshot))).toBe(
+        cash(welcome.snapshot) + received,
+      );
+    },
+  );
 
   it.each(["stateVersion", "rulesVersion"])(
     "refuses unknown lobby %s before connections, settings or start can mutate it",

@@ -17,7 +17,7 @@ a stylized 3D board with juicy, choreographed animations.
 > server bots, persistence/reconnection, a Three.js board, and immediate server
 > Web Crypto dice exist. Drand remains for saved-room compatibility only in the UI.
 > The default is 2 M cash, 400 k salary, 3 festivals, line/triple wins (four-beach win optional, off) and
-> 120 minutes. New rooms (rules version 15) use the reference economy: its rent
+> 120 minutes. New rooms (rules version 16) use the reference economy: its rent
 > grid laid side by side on the board, additive rent modifiers up to ×10, a paid
 > championship, a retained island Escape card, a reworked 36-card Chance deck (half bad
 > cards), Hotels that cannot be bought out and no Landmark. Festivals are
@@ -41,6 +41,8 @@ a stylized 3D board with juicy, choreographed animations.
 > and a Power Cut lasts one lap; rooms through version 14 give no roll there and
 > keep three laps. A room option turns Hotels off, so cities stop at three houses;
 > rooms saved without it keep Hotels.
+> From version 16 a bankrupt player's creditor gets only what is left, properties
+> sold included; rooms through version 15 pay them in full, the bank adding the rest.
 > From version 15 a room has eight places; rooms through version 14 keep the four
 > they were created with. Clockwise order follows `TABLE_ORDER` in
 > [src/shared/board/seats.ts](src/shared/board/seats.ts), and pawns are cosmetic.

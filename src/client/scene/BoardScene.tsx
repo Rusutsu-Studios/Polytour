@@ -41,6 +41,7 @@ import {
   DEFAULT_BOARD_CENTER,
 } from "../board-center.js";
 import { clampBoardZoom, interfaceZoom } from "../board-view.js";
+import { chargeLevel, diceCharge } from "../dice-charge.js";
 import type { AnimationContext } from "../director/director.js";
 import { director, useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
@@ -54,6 +55,7 @@ import {
   tilePrice,
 } from "../ui/board-display.js";
 import Icon from "../ui/Icon.js";
+import type { Spotlight } from "../ui/useSpotlight.js";
 import "./BoardScene.css";
 import "./three-console.js";
 import { BoardCenter } from "./BoardCenter.js";
@@ -135,7 +137,9 @@ import ChampionshipMarker, {
 } from "./ChampionshipMarker.js";
 import { type CashTransfer, cashTransfer } from "./cash-transfer.js";
 import { Downtown, type DowntownHandle } from "./Downtown.js";
+import { diceThrow, flightPoint, throwReach } from "./dice-throw.js";
 import { diceTotalSpot } from "./dice-total.js";
+import { DiceTrail } from "./dice-trail.js";
 import { GardenTrees } from "./GardenTrees.js";
 import { Landmarks } from "./Landmarks.js";
 import {
@@ -190,6 +194,8 @@ type BoardProps = {
   } | null;
   /** The spaces that won a finished match, while its board is looked at again. */
   won?: readonly number[] | null;
+  /** One player's spaces, asked for from their panel: before any choice. */
+  spotlight?: Spotlight | null;
   preview?: boolean;
   zoom?: number;
   onZoom?: (zoom: number) => void;
@@ -256,6 +262,10 @@ const DICE_DEFAULT_COLOR = "#d9473a";
 /** The jump of the dice toward the next player: seconds in the air, and height. */
 const DICE_PASS = { hop: 0.42, apart: 0.06, height: 0.42 } as const;
 const UPRIGHT = new THREE.Vector3(0, 1, 0);
+/** How far a die in the hand is above the lawn when it leaves. */
+const DICE_HAND = 0.55;
+/** The dice go back to their place when nobody throws them, in seconds. */
+const DICE_DROP = 0.2;
 const diceColor = (seat: Seat | null) =>
   seat == null ? DICE_DEFAULT_COLOR : PLAYER_COLORS[seat];
 const [BANK_X, BANK_Z] = startBankPoint();
@@ -433,12 +443,15 @@ function BoardTiles({
   onSelect,
   targets,
   won,
+  spotlight,
   preview,
   saleSeat,
   saleBlocked,
 }: BoardProps) {
-  // The other spaces step back, whether for a choice or for the winning ones.
-  const shown = targets ?? won ?? null;
+  // The other spaces step back, whether for a choice, for the winning ones or
+  // for those of one player.
+  const shown = spotlight?.tiles ?? targets ?? won ?? null;
+  const dim = targets && !spotlight ? "choice" : "win";
   const boardConfig = state?.config ?? config;
   const rule = boardConfig ? boardRule(boardConfig) : "country";
   const board = getBoard(rule);
@@ -474,7 +487,7 @@ function BoardTiles({
         color.set(
           shown.includes(tile.index)
             ? "#ffffff"
-            : targets
+            : dim === "choice"
               ? "#747983"
               : "#a9a6b4",
         );
@@ -488,7 +501,7 @@ function BoardTiles({
     mesh.current.computeBoundingSphere();
     if (mesh.current.instanceColor)
       mesh.current.instanceColor.needsUpdate = true;
-  }, [state, selected, targets, shown, transforms, color, neutral, board]);
+  }, [state, selected, dim, shown, transforms, color, neutral, board]);
   const salary = boardConfig?.startSalary ?? ECONOMY.startSalary;
   const pictures = useSyncExternalStore(onSurprisePictures, surprisePictures);
   return (
@@ -523,13 +536,7 @@ function BoardTiles({
             index={tile.index}
             owner={owner}
             salary={salary}
-            dimmed={
-              !shown || shown.includes(tile.index)
-                ? null
-                : targets
-                  ? "choice"
-                  : "win"
-            }
+            dimmed={!shown || shown.includes(tile.index) ? null : dim}
             unpowered={Boolean(
               state && property && powerCutActive(state, property),
             )}
@@ -557,7 +564,13 @@ function BoardTiles({
   );
 }
 
-function TileFocus({ state, selected, preview, targets }: BoardProps) {
+function TileFocus({
+  state,
+  selected,
+  preview,
+  targets,
+  spotlight,
+}: BoardProps) {
   const outlines = useMemo(
     () => ({
       lot: outlineGeometry(LOT_WIDTH, LOT_DEPTH, 0.06),
@@ -575,7 +588,7 @@ function TileFocus({ state, selected, preview, targets }: BoardProps) {
   if (preview) return null;
   const pending = state?.pending;
   const decisionTile = pending && "tile" in pending ? pending.tile : null;
-  const focused = targets != null ? [] : [decisionTile, selected];
+  const focused = targets != null || spotlight ? [] : [decisionTile, selected];
   return (
     <>
       {focused.map((tile, index) => {
@@ -761,6 +774,7 @@ function unitFrameGeometry(inset: number) {
   return new THREE.ShapeGeometry(shape);
 }
 
+const NO_TILES: readonly number[] = [];
 /** The frame of a chosen lot, like everything that is selected. */
 const PICKED = new THREE.Color("#ffc928");
 
@@ -1210,7 +1224,7 @@ const STADIUM_TILE = 16;
 
 function SceneContent(props: BoardProps) {
   const { state, preview, zoom = 1, pan, onBoardHitTest } = props;
-  const { pawns: chosenPawns } = props;
+  const { pawns: chosenPawns, spotlight } = props;
   const seated = useMemo(() => {
     if (state && !preview) return state.players.map((player) => player.seat);
     if (chosenPawns) return SEATS.filter((seat) => chosenPawns[seat]);
@@ -1272,10 +1286,17 @@ function SceneContent(props: BoardProps) {
         ? []
         : [props.picked];
   const { camera, scene, invalidate, size, gl, viewport } = useThree();
+  const cameraRef = useRef(camera);
+  cameraRef.current = camera;
   const life = useAmbientLife({ state, preview, lowGraphics });
   const pawns = useRef<(THREE.Group | null)[]>([]);
   const dice = useRef<(THREE.Group | null)[]>([]);
   const diceMaterials = useRef<(THREE.MeshToonMaterial | null)[]>([]);
+  const trails = [
+    useDisposable(() => new DiceTrail()),
+    useDisposable(() => new DiceTrail()),
+  ];
+  const trailsRef = useRef(trails);
   const pipMaterial = useDisposable(
     () => new THREE.MeshBasicMaterial({ toneMapped: false }),
   );
@@ -1405,8 +1426,106 @@ function SceneContent(props: BoardProps) {
       sprite.scale.set(TOTAL_SIZE, TOTAL_SIZE, 1);
       sprite.visible = true;
     }
+    /** The dice of a player who holds the roll button: how they lay before. */
+    let held: {
+      still: THREE.Quaternion[];
+      inward: readonly [number, number];
+    } | null = null;
+    const tremble = new THREE.Quaternion();
+    const leans = [
+      new THREE.Vector3(1, 0, 0.4).normalize(),
+      new THREE.Vector3(0.3, 0, 1).normalize(),
+    ];
+    /** They lean back and shake more and more, like dice in a closed hand. */
+    function holdDice() {
+      const charge = diceCharge.get();
+      if (!held || !charge) return;
+      const now = performance.now();
+      const level = chargeLevel(charge, now);
+      const time = now / 1000;
+      const lift = Math.min(1, level * 7);
+      const back = throwReach(level) * (1 - (1 - level) ** 2);
+      const shake = lift * (0.015 + 0.05 * level);
+      for (let index = 0; index < 2; index++) {
+        const die = dice.current[index];
+        if (!die) continue;
+        const rest = DIE_REST[index];
+        die.position.set(
+          rest[0] - held.inward[0] * back + Math.sin(time * 61 + index) * shake,
+          rest[1] +
+            lift * (0.2 + 0.35 * level) +
+            Math.sin(time * 53 + index * 2) * shake,
+          rest[2] - held.inward[1] * back + Math.sin(time * 47 + index) * shake,
+        );
+        tremble.setFromAxisAngle(
+          leans[index],
+          Math.sin(time * 38 + index * 1.7) * lift * (0.05 + 0.2 * level),
+        );
+        die.quaternion.multiplyQuaternions(tremble, held.still[index]);
+        keepDieOnBoard(die);
+      }
+      invalidate();
+    }
+    function takeDice(seat: Seat) {
+      restDice();
+      held = {
+        still: dice.current.map((die) =>
+          (die ?? new THREE.Group()).quaternion.clone(),
+        ),
+        inward: throwDirection(seat),
+      };
+      gsap.ticker.add(holdDice);
+    }
+    /** Out of the hand, wherever they are; false when nobody held them. */
+    function letGoOfDice() {
+      if (!held) return false;
+      gsap.ticker.remove(holdDice);
+      held = null;
+      return true;
+    }
+    /** Nobody threw them after all. */
+    function dropDice() {
+      const before = held;
+      if (!before || !letGoOfDice()) return;
+      const timeline = gsap.timeline({ onUpdate: invalidate });
+      for (const [index, die] of dice.current.entries()) {
+        if (!die) continue;
+        const [x, y, z] = DIE_REST[index];
+        const from = die.quaternion.clone();
+        const back = { share: 0 };
+        timeline.to(
+          die.position,
+          { x, y, z, duration: DICE_DROP, ease: "power2.in" },
+          0,
+        );
+        timeline.to(
+          back,
+          {
+            share: 1,
+            duration: DICE_DROP,
+            ease: "power2.in",
+            onUpdate: () => {
+              die.quaternion.slerpQuaternions(
+                from,
+                before.still[index],
+                back.share,
+              );
+            },
+          },
+          0,
+        );
+      }
+      passing = timeline;
+    }
+    /** From the roller's side of the board to the middle, as the dice see it. */
+    function throwDirection(seat: Seat): readonly [number, number] {
+      const [boardX, boardZ] = seatFrame(seat).inward;
+      const [x, , z] = facingPlayer([boardX, 0, boardZ], -yawRef.current);
+      return [x, z];
+    }
     /** The dice back on the lawn, in the colour they were taking. */
     function restDice() {
+      dropDice();
       passing?.progress(1).kill();
       passing = null;
     }
@@ -1518,9 +1637,13 @@ function SceneContent(props: BoardProps) {
       }
       invalidate();
     }
+    function hideTrails() {
+      for (const trail of trailsRef.current) trail.hide();
+    }
     function snap(next: PublicState | null) {
       restKeys();
       restDice();
+      hideTrails();
       if (destination.current) destination.current.visible = false;
       if (cashFlight.current) cashFlight.current.visible = false;
       const places = pawnPlaces(next?.players ?? []);
@@ -1556,6 +1679,7 @@ function SceneContent(props: BoardProps) {
       timelines.current.clear();
       restKeys();
       restDice();
+      hideTrails();
       if (pulse.current) pulse.current.visible = false;
       if (destination.current) destination.current.visible = false;
       if (sparks.current) sparks.current.visible = false;
@@ -1954,6 +2078,11 @@ function SceneContent(props: BoardProps) {
       passDice(now.viewState, now.reducedMotion ? undefined : 1);
       invalidate();
     });
+    const unfollow = diceCharge.subscribe(() => {
+      const charge = diceCharge.get();
+      if (!charge) dropDice();
+      else if (charge.thrown === null) takeDice(charge.seat);
+    });
     const unregister = director.register({
       snap,
       cancel,
@@ -1985,16 +2114,25 @@ function SceneContent(props: BoardProps) {
           // The roller shakes the dice on their side of the board, throws
           // them high across the lawn, lets them settle, then shows the total.
           // The dice live in a group that faces the player, not the board.
-          const [boardX, boardZ] = seatFrame(event.seat).inward;
-          const [inwardX, , inwardZ] = facingPlayer(
-            [boardX, 0, boardZ],
-            -yawRef.current,
-          );
+          const [inwardX, inwardZ] = throwDirection(event.seat);
+          const shape = diceThrow(event.power);
           const budget = DECISION_TIMING.diceAnimation / 1000;
           const shake = 0.22;
           const throwTime = budget * 0.62;
           const reveal = shake + throwTime + 0.06;
+          // Pulled back with the button, they leave from where they are.
+          const pulled = diceCharge.get()?.seat === event.seat && letGoOfDice();
+          diceCharge.clear();
           paintDice(event.seat);
+          // Toward the camera, in the space of the dice: their trails face it.
+          const view = cameraRef.current
+            .getWorldDirection(new THREE.Vector3())
+            .negate();
+          const space = dice.current[0]?.parent;
+          if (space)
+            view.applyQuaternion(
+              space.getWorldQuaternion(new THREE.Quaternion()).invert(),
+            );
           const sprite = score.current;
           if (sprite) sprite.visible = false;
           await play((timeline) => {
@@ -2004,14 +2142,34 @@ function SceneContent(props: BoardProps) {
               const rest = DIE_REST[index];
               const target = diceRotation(event.dice[index]);
               const start = shake + index * 0.07;
-              const fromX = rest[0] - inwardX * 2.6;
-              const fromZ = rest[2] - inwardZ * 2.6;
-              timeline.set(
-                die.position,
-                { x: fromX, y: DIE_REST_Y + 0.55, z: fromZ },
-                0,
+              const hand = new THREE.Vector3(
+                rest[0] - inwardX * shape.reach,
+                rest[1] + DICE_HAND,
+                rest[2] - inwardZ * shape.reach,
               );
-              timeline.set(die.rotation, { x: 0.3, y: index, z: -0.2 }, 0);
+              const lying = new THREE.Vector3(...rest);
+              const trail = trailsRef.current[index];
+              trail.paint(PLAYER_COLORS[event.seat]);
+              if (pulled)
+                timeline.to(
+                  die.position,
+                  {
+                    x: hand.x,
+                    y: hand.y,
+                    z: hand.z,
+                    duration: start,
+                    ease: "sine.inOut",
+                  },
+                  0,
+                );
+              else {
+                timeline.set(
+                  die.position,
+                  { x: hand.x, y: hand.y, z: hand.z },
+                  0,
+                );
+                timeline.set(die.rotation, { x: 0.3, y: index, z: -0.2 }, 0);
+              }
               timeline.to(
                 die.rotation,
                 {
@@ -2024,43 +2182,35 @@ function SceneContent(props: BoardProps) {
                 },
                 0,
               );
+              const flight = { share: 0 };
               timeline.to(
-                die.position,
+                flight,
                 {
-                  x: rest[0],
-                  z: rest[2],
+                  share: 1,
                   duration: throwTime,
-                  ease: "power3.out",
-                },
-                start,
-              );
-              timeline.to(
-                die.position,
-                {
-                  keyframes: [
-                    {
-                      y: DIE_REST_Y + 2.1,
-                      duration: throwTime * 0.3,
-                      ease: "power2.out",
-                    },
-                    {
-                      y: DIE_REST_Y,
-                      duration: throwTime * 0.7,
-                      ease: "bounce.out",
-                    },
-                  ],
+                  ease: "none",
+                  onUpdate: () => {
+                    flightPoint(
+                      die.position,
+                      hand,
+                      lying,
+                      shape.height,
+                      flight.share,
+                    );
+                    trail.draw(shape, hand, lying, flight.share, view);
+                  },
                 },
                 start,
               );
               timeline.to(
                 die.rotation,
                 {
-                  x: target[0] + Math.PI * 6,
-                  y: target[1] + Math.PI * 4,
-                  z: target[2] + Math.PI * 4,
+                  x: target[0] + Math.PI * 2 * shape.turns[0],
+                  y: target[1] + Math.PI * 2 * shape.turns[1],
+                  z: target[2] + Math.PI * 2 * shape.turns[2],
                   duration: throwTime,
                   ease: "power3.out",
-                  // Runs after the bounce above has set the height.
+                  // Runs after the flight above has set the height.
                   onUpdate: keepDieOnBoard,
                   onUpdateParams: [die],
                 },
@@ -2551,6 +2701,8 @@ function SceneContent(props: BoardProps) {
     return () => {
       stopWatching();
       unregister();
+      unfollow();
+      letGoOfDice();
     };
   }, [
     preview,
@@ -2618,7 +2770,19 @@ function SceneContent(props: BoardProps) {
         <group ref={lots} name="lots">
           <BoardTiles {...props} />
           <TileFocus {...props} />
-          {!preview && props.targets && (
+          {!preview && spotlight && (
+            <group name="spotlight">
+              <PickHighlights
+                state={state}
+                targets={spotlight.tiles}
+                picked={NO_TILES}
+                tagged
+                color={PLAYER_COLORS[spotlight.seat]}
+                lowGraphics={lowGraphics}
+              />
+            </group>
+          )}
+          {!preview && !spotlight && props.targets && (
             <PickHighlights
               key={props.pickKey}
               state={state}
@@ -2629,7 +2793,7 @@ function SceneContent(props: BoardProps) {
               lowGraphics={lowGraphics}
             />
           )}
-          {!preview && !props.targets && props.watch && (
+          {!preview && !spotlight && !props.targets && props.watch && (
             <PickHighlights
               state={state}
               targets={props.watch.targets}
@@ -2639,7 +2803,7 @@ function SceneContent(props: BoardProps) {
               lowGraphics={lowGraphics}
             />
           )}
-          {props.won && (
+          {props.won && !spotlight && (
             <group name="winning-spaces">
               <PickHighlights
                 state={state}
@@ -2718,6 +2882,12 @@ function SceneContent(props: BoardProps) {
             }}
           />
         ))}
+        {/* In the space of the dice, but no part of them. */}
+        <group name="dice-trails" rotation={[0, -yaw, 0]}>
+          {trails.map((trail) => (
+            <primitive key={trail.mesh.id} object={trail.mesh} />
+          ))}
+        </group>
         <group name="dice" rotation={[0, -yaw, 0]}>
           {DIE_REST.map((position, index) => (
             <Die
@@ -2971,6 +3141,7 @@ export default function BoardScene(props: BoardProps) {
       data-low-graphics={lowGraphics}
       data-graphics-quality={graphics}
       data-board-center={props.center ?? DEFAULT_BOARD_CENTER}
+      data-spotlight={props.spotlight?.tiles.join(" ")}
       data-sale-active={
         !props.preview && saleTargets(props.state, props.saleSeat).length > 0
       }

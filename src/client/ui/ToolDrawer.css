@@ -71,6 +71,35 @@
 .game-shell:has(.end-sheet) .tool-drawer--journal {
   bottom: 14px;
 }
+/* With two players in each corner it lies between the two sets of its side. The
+   lengths are those of PlayerHud.css: a set, the one behind it and their edge. */
+.game-shell:has(.player-roster[data-crowded="true"]):not(:has(.end-sheet))
+.tool-drawer--journal {
+  --sets: 196px;
+  --network: 0px;
+  bottom: calc(var(--sets) + var(--network));
+  height: min(
+    384px,
+    100 *
+    var(--uvh) -
+    2 *
+    var(--sets) -
+    var(--network) -
+    12px
+  );
+}
+@media (min-width: 1400px) and (min-height: 860px) {
+  .game-shell:has(.player-roster[data-crowded="true"]):not(:has(.end-sheet))
+    .tool-drawer--journal {
+    --sets: 220px;
+  }
+}
+.game-shell:has(.match-network):has(.player-roster[data-crowded="true"]):not(
+    :has(.end-sheet)
+  )
+  .tool-drawer--journal {
+  --network: 14px;
+}
 /* It takes the place of the cup, which would stick out all around it. */
 .game-shell:has(.tool-drawer--journal) .end-champion {
   visibility: hidden;

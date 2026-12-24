@@ -19,7 +19,6 @@ import Show, {
   ShowTitle,
   type ShowTone,
 } from "./Show.js";
-import "./Notice.css";
 
 type Unaffordable = Extract<GameEvent, { type: "PurchaseUnaffordable" }>;
 type Bankruptcy = Extract<GameEvent, { type: "PlayerBankrupt" }>;
@@ -31,7 +30,7 @@ type NoteProps = {
   reducedMotion: boolean;
   onDone: () => void;
 };
-type StageProps = NoteProps & {
+export type StageProps = NoteProps & {
   /** The only player of this screen, so the notice says "you". */
   own: boolean;
   obscured: boolean;
@@ -41,7 +40,7 @@ const nameOf = (state: PublicState, seat: Seat | null) =>
   state.players.find((player) => player.seat === seat)?.name;
 
 /** A painted scene on the stage, with one sentence and what it means. */
-function NoticeShow({
+export function NoticeShow({
   kind,
   tone,
   art,
@@ -53,7 +52,7 @@ function NoticeShow({
   reducedMotion,
   onDone,
 }: NoteProps & {
-  kind: "notice" | "bankruptcy" | "doubles";
+  kind: "bankruptcy" | "doubles" | "choice";
   tone: ShowTone;
   art: ReactNode;
   player?: ReactNode;
@@ -105,93 +104,88 @@ function Face({
   );
 }
 
-/** What a refusal says and shows, on the stage as on a note. */
-function readPurchase(
-  event: Unaffordable,
-  state: PublicState,
-  own: boolean,
-  close = false,
-) {
-  const name = nameOf(state, event.seat) ?? translate("Joueur", "Player");
+/**
+ * A purchase out of reach changes nothing for the table: a note beside the
+ * medallion of whoever cannot pay, for them as for the others.
+ */
+export function PurchaseNote({
+  event,
+  state,
+  own,
+  ...note
+}: NoteProps & { own: boolean; event: Unaffordable; state: PublicState }) {
+  const { t } = useLocale();
+  const player = state.players.find((entry) => entry.seat === event.seat);
+  const name = player?.name ?? t("Joueur", "Player");
   const city = tileName(event.tile, state.config);
   const buyout = event.purchase === "buyout";
   const verbFr = buyout ? "racheter" : "acheter";
   const verbEn = buyout ? "buy out" : "buy";
   const owner =
     state.properties.find((entry) => entry.tile === event.tile)?.owner ?? null;
-  return {
-    buyout,
-    title: own
-      ? translate(
-          `Vous n’avez pas assez d’argent pour ${verbFr} ${city}`,
-          `You don’t have enough money to ${verbEn} ${city}`,
-        )
-      : translate(
-          `${name} n’a pas assez d’argent pour ${verbFr} ${city}`,
-          `${name} doesn’t have enough money to ${verbEn} ${city}`,
-        ),
-    art: (
-      <PurchasePicture
-        buyer={event.seat}
-        owner={buyout ? owner : null}
-        beach={getBoard(state.config)[event.tile].kind === "resort"}
-        price={money(event.price)}
-        close={close}
-      />
-    ),
-  };
-}
-
-/** You cannot pay for the city you landed on. */
-export default function PurchaseNotice({
-  event,
-  state,
-  own,
-  ...frame
-}: StageProps & { event: Unaffordable; state: PublicState }) {
-  const { t } = useLocale();
-  const { buyout, title, art } = readPurchase(event, state, own);
-  const cash =
-    state.players.find((player) => player.seat === event.seat)?.cash ?? 0;
-  return (
-    <NoticeShow {...frame} kind="notice" tone="plain" art={art} title={title}>
-      <p id="notice-description" className="show-fact notice-sums">
-        <span>
-          {buyout ? t("Rachat", "Buyout") : t("Prix", "Price")}{" "}
-          <strong>{money(event.price)}</strong>
-        </span>
-        <span className="sr-only"> · </span>
-        <span data-short="true">
-          {t("Argent", "Cash")} <strong>{money(cash)}</strong>
-        </span>
-      </p>
-    </NoticeShow>
-  );
-}
-
-/** The same refusal for somebody else: one sentence beside the picture. */
-export function PurchaseNote({
-  event,
-  state,
-  ...note
-}: NoteProps & { event: Unaffordable; state: PublicState }) {
-  useLocale();
-  const { title, art } = readPurchase(event, state, false, true);
+  const missing = event.price - (player?.cash ?? 0);
   return (
     <EventNote
       {...note}
       seat={event.seat}
       tone="plain"
       moment="notice"
-      title={<h2 id="notice-title">{title}</h2>}
-      art={art}
-    />
+      title={
+        <h2 id="notice-title">
+          {own
+            ? t(
+                `Vous n’avez pas assez d’argent pour ${verbFr} ${city}`,
+                `You don’t have enough money to ${verbEn} ${city}`,
+              )
+            : t(
+                `${name} n’a pas assez d’argent pour ${verbFr} ${city}`,
+                `${name} doesn’t have enough money to ${verbEn} ${city}`,
+              )}
+        </h2>
+      }
+      art={
+        <PurchasePicture
+          buyer={event.seat}
+          owner={buyout ? owner : null}
+          beach={getBoard(state.config)[event.tile].kind === "resort"}
+        />
+      }
+    >
+      {own && missing > 0 && (
+        <p id="notice-description">
+          {t(
+            `Il vous manque ${money(missing)}.`,
+            `You are ${money(missing)} short.`,
+          )}
+        </p>
+      )}
+    </EventNote>
   );
 }
 
+/** What the player who was owed money gets; older rooms pay them in full. */
+function creditorShare({ debt, writtenOff }: Bankruptcy, creditor: string) {
+  if (debt)
+    return debt.paid > 0
+      ? translate(
+          `${creditor} reçoit ce qui reste : ${money(debt.paid)} sur ${money(debt.owed)}.`,
+          `${creditor} gets what is left: ${money(debt.paid)} of ${money(debt.owed)}.`,
+        )
+      : translate(
+          `Il ne reste rien pour ${creditor}.`,
+          `Nothing is left for ${creditor}.`,
+        );
+  return writtenOff > 0
+    ? translate(
+        `${creditor} reçoit tout : la banque paie les ${money(writtenOff)} manquants.`,
+        `${creditor} is paid in full: the bank covers the missing ${money(writtenOff)}.`,
+      )
+    : null;
+}
+
 /**
- * A player is out: everyone sees who, that their creditor loses nothing, and
- * what is for sale again. A debt to the bank itself needs no such line.
+ * A player is out: everyone sees who, what their creditor gets, and what is for
+ * sale again. A debt to the bank itself needs no such line.
  */
 export function BankruptcyNotice({
   event,
@@ -206,7 +200,6 @@ export function BankruptcyNotice({
   const { t } = useLocale();
   const name = nameOf(previous, event.seat) ?? t("Joueur", "Player");
   const creditor = nameOf(previous, event.creditor);
-  const debt = money(event.writtenOff);
   const freed = previous.properties.filter(
     (property) => property.owner === event.seat,
   ).length;
@@ -225,19 +218,14 @@ export function BankruptcyNotice({
     >
       <ShowFact id="notice-description">
         {[
-          creditor &&
-            event.writtenOff > 0 &&
-            t(
-              `${creditor} reçoit tout : la banque paie les ${debt} manquants.`,
-              `${creditor} is paid in full: the bank covers the missing ${debt}.`,
-            ),
+          creditor && creditorShare(event, creditor),
           freed === 0
             ? t("Aucune propriété à reprendre.", "No property left to take.")
             : freed === 1
               ? t("1 propriété de nouveau libre.", "1 property is free again.")
               : t(
-                  `${freed} propriétés de nouveau libres.`,
-                  `${freed} properties are free again.`,
+                  `${freed}\u00a0propriétés de nouveau libres.`,
+                  `${freed}\u00a0properties are free again.`,
                 ),
         ]
           .filter(Boolean)
@@ -282,44 +270,10 @@ export function DoublesNotice({
               `You do not move and your turn ends. On the next one, doubles or ${fee} to leave.`,
             )
           : t(
-              `Le pion n’avance pas et le tour s’arrête. Au prochain, un double ou ${fee} pour repartir.`,
-              `The pawn does not move and the turn ends. On the next one, doubles or ${fee} to leave.`,
+              "Le pion n’avance pas, le tour s’arrête.",
+              "The pawn does not move and the turn ends.",
             )}
       </ShowFact>
     </NoticeShow>
-  );
-}
-
-/** The same trip for somebody else. */
-export function DoublesNote({
-  event,
-  state,
-  ...note
-}: NoteProps & { event: IslandTrip; state: PublicState }) {
-  const { t } = useLocale();
-  const name = nameOf(state, event.seat) ?? t("Joueur", "Player");
-  return (
-    <EventNote
-      {...note}
-      seat={event.seat}
-      tone="bad"
-      moment="notice"
-      title={
-        <h2 id="notice-title">
-          {t(
-            `Trois doubles de suite\u00a0: ${name} part sur l’Île paisible`,
-            `Three doubles in a row: ${name} goes to the Island`,
-          )}
-        </h2>
-      }
-      art={<SoloPicture scene="doubles" seat={event.seat} close />}
-    >
-      <p id="notice-description">
-        {t(
-          "Le pion n’avance pas, le tour s’arrête.",
-          "The pawn does not move, the turn ends.",
-        )}
-      </p>
-    </EventNote>
   );
 }

@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from "react";
+import { useId } from "react";
 import type { Seat } from "../../shared/engine/index.js";
 import { PLAYER_COLORS } from "./board-display.js";
 import { tintMatrix } from "./tint.js";
@@ -49,23 +49,14 @@ function castScene(buyer: Seat, owner: Seat | null, beach: boolean) {
   return { scene: `buyout-${buyerScene}-${ownerScene}`, tints };
 }
 /**
- * Where each kind of scene holds its blank price sign: centre and width in the
- * 800 x 470 picture.
- */
-const SIGNS = {
-  buy: { x: 532, y: 257, width: 236 },
-  buyout: { x: 530, y: 265, width: 231 },
-} as const;
-
-/**
- * The part of the 800 x 470 stage to show; `bankrupt` is a little taller, with
- * sky above its cloud. The edges of `doubles` are stretched sky and hedges; a
- * note only has room for the player.
+ * The part of the 800 x 470 stage to show. `bankrupt` is a little taller, with
+ * sky above its cloud, and the edges of `doubles` are stretched sky and hedges.
+ * A purchase only goes on a note: it has room for the player alone.
  */
 const VIEWS = {
-  purchase: { full: "0 0 800 470", close: "100 74 312 312" },
-  bankrupt: { full: "0 0 800 488", close: "168 63 366 366" },
-  doubles: { full: "60 76 671 394", close: "73 30 440 440" },
+  purchase: "100 74 312 312",
+  bankrupt: "0 0 800 488",
+  doubles: "60 76 671 394",
 } as const;
 /**
  * Where a scene lies on the stage: the purchases are a little wider than it.
@@ -82,29 +73,16 @@ const PLACES = {
 function Picture({
   scene,
   view,
-  close,
   tints,
-  children,
 }: {
   scene: string;
   view: keyof typeof VIEWS;
-  /** Cropped to the player, for a note. */
-  close: boolean;
   tints: readonly Tint[];
-  children?: ReactNode;
 }) {
   const id = useId();
   return (
-    <div
-      className="notice-picture print"
-      data-close={close || undefined}
-      aria-hidden="true"
-    >
-      <svg
-        viewBox={VIEWS[view][close ? "close" : "full"]}
-        aria-hidden="true"
-        focusable="false"
-      >
+    <div className="notice-picture print" data-view={view} aria-hidden="true">
+      <svg viewBox={VIEWS[view]} aria-hidden="true" focusable="false">
         <defs>
           {tints.map(({ layer, seat }) => (
             <filter
@@ -129,62 +107,39 @@ function Picture({
             filter={`url(#${id}${layer})`}
           />
         ))}
-        {children}
       </svg>
     </div>
   );
 }
 
-/** A purchase out of reach, with the real price written on its blank sign. */
+/** A purchase out of reach: the player, their purse empty. */
 export function PurchasePicture({
   buyer,
   owner,
   beach,
-  price,
-  close = false,
 }: {
   buyer: Seat;
   /** Whose city it is, in a buyout. */
   owner: Seat | null;
   /** A free beach stands by the sea, not in a village. */
   beach: boolean;
-  price: string;
-  close?: boolean;
 }) {
   const { scene, tints } = castScene(buyer, owner, beach);
-  const sign = SIGNS[scene.startsWith("buyout") ? "buyout" : "buy"];
-  return (
-    <Picture scene={scene} view="purchase" close={close} tints={tints}>
-      <text
-        className="notice-price"
-        x={sign.x}
-        y={sign.y}
-        textAnchor="middle"
-        dominantBaseline="central"
-        // About 0.6 em per character keeps "1,16 M" inside the sign too.
-        fontSize={Math.min(sign.width / 3.6, (sign.width * 1.4) / price.length)}
-      >
-        {price}
-      </text>
-    </Picture>
-  );
+  return <Picture scene={scene} view="purchase" tints={tints} />;
 }
 
 /** A scene painted once, in royal blue, and tinted for every other player. */
 export function SoloPicture({
   scene,
   seat,
-  close = false,
 }: {
   scene: "bankrupt" | "doubles";
   seat: Seat;
-  close?: boolean;
 }) {
   return (
     <Picture
       scene={scene}
       view={scene}
-      close={close}
       tints={seat === BLUE_SEAT ? [] : [{ layer: `tint-${scene}`, seat }]}
     />
   );

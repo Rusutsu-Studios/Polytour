@@ -160,9 +160,10 @@ const PROOF_LOOKBACK = 200;
  * 13 pays 1.5x salary for a clockwise landing exactly on Start;
  * 14 lets a seller who has settled their debt keep selling;
  * 15 opens eight places instead of four, shortens a Power Cut to one lap and
- *    lets a player who stops on Start roll again.
+ *    lets a player who stops on Start roll again;
+ * 16 pays a creditor no more than what the bankrupt player was worth.
  */
-const RULES_VERSION = 15;
+const RULES_VERSION = 16;
 /** Rooms opened before version 15 keep the four places they were created with. */
 function placesOf(version: number | null): readonly Seat[] {
   return version !== null && version >= 15 ? SEATS : SEATS.slice(0, 4);
@@ -182,7 +183,8 @@ function frozenRules(version: number | null) {
     version !== 12 &&
     version !== 13 &&
     version !== 14 &&
-    version !== 15
+    version !== 15 &&
+    version !== 16
   )
     throw new Error("Unsupported saved rules version");
   return {
@@ -192,6 +194,7 @@ function frozenRules(version: number | null) {
       version === 2 ? ("legacy-lap" as const) : ("staged-hotels" as const),
     sellBackPercent: version >= 4 ? (100 as const) : (50 as const),
     sellBeyondDebt: version >= 14,
+    debtLimitedToAssets: version >= 16,
     worldTourRule:
       version >= 6 ? ("free-and-own" as const) : ("free-first" as const),
     fourResortRent: version >= 8,
@@ -396,6 +399,7 @@ export class GameRoom extends DurableObject<Env> {
     const board = state.config.boardRule;
     const sale = state.config.sellBackPercent;
     const extraSales = state.config.sellBeyondDebt;
+    const limitedDebt = state.config.debtLimitedToAssets;
     const tour = state.config.worldTourRule;
     const fourResorts = state.config.fourResortRent;
     const buyoutBuild = state.config.buildAfterBuyout;
@@ -408,6 +412,10 @@ export class GameRoom extends DurableObject<Env> {
     const startRoll = state.config.startExtraRoll;
     const powerCut = state.config.powerCutLaps;
     if (
+      // Saves through version 15 pay a creditor in full.
+      (rulesVersion !== null &&
+        limitedDebt !== frozen.debtLimitedToAssets &&
+        (rulesVersion >= 16 || limitedDebt !== undefined)) ||
       // Saves through version 14 keep their three-lap Power Cut and never roll
       // again after a landing on Start.
       (rulesVersion !== null &&

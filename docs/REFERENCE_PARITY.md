@@ -317,3 +317,12 @@ declines as soon as it is solvent, so the phase never drags on by itself. The
 reference game closes its sale dialog when the payment is covered, so this is an
 explicit Polytour choice about raising a cash buffer, not a parity claim. Rooms
 through version 13 keep the original behaviour and end the phase at zero.
+
+### A bankrupt player pays what is left - rules version 16, 24 December 2026
+
+At the user's request, a creditor no longer receives money that a bankrupt player
+never had. New rooms freeze `rulesVersion: 16` with `debtLimitedToAssets: true`: the
+creditor gets the debtor's cash and the sale price of their properties, and the bank
+adds nothing. It keeps the richest player from running away with money out of nowhere;
+in return, knocking somebody out pays less. This is an explicit Polytour choice, not a
+parity claim. Rooms through version 15 pay the creditor in full.

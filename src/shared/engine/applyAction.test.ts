@@ -135,6 +135,7 @@ const CONFIG: GameConfig = {
   chanceRule: "original",
   startExtraRoll: false,
   powerCutLaps: 3,
+  debtLimitedToAssets: false,
   roundLimit: 20,
   timeLimitMinutes: undefined,
   festivalCount: 0,
@@ -929,10 +930,12 @@ describe("grouped forced sales", () => {
       { type: "Decline" },
       { type: "Sell", tile: 6 },
     ]);
-    // The next clock waits for both properties to leave the board.
+    // The next clock waits for the news of the sale, then for both properties to
+    // leave the board.
     expect(sold.state.pending?.deadline).toBe(
       1 +
         decisionWindow(sold.state.config, "sell") +
+        DECISION_TIMING.choiceAnimation +
         2 *
           (DECISION_TIMING.moneyAnimation + DECISION_TIMING.propertyAnimation),
     );
@@ -1062,6 +1065,92 @@ describe("grouped forced sales", () => {
     expect(isLegalAction(debtor, seat, { type: "Decline" })).toBe(false);
   });
 });
+describe("the news of a choice", () => {
+  it("names the whole sale before any property leaves the board", () => {
+    const debtor = indebted();
+    const seat = debtor.activeSeat;
+    const landlord = other(debtor);
+    const sold = act(debtor, { type: "SellMany", tiles: [6, 1] });
+    const kinds = sold.events.map((event) => event.type);
+    expect(kinds.indexOf("SaleConfirmed")).toBeLessThan(
+      kinds.indexOf("PropertySold"),
+    );
+    expect(
+      sold.events.filter((event) => event.type === "SaleConfirmed"),
+    ).toEqual([
+      {
+        type: "SaleConfirmed",
+        seat,
+        creditor: landlord,
+        tiles: [6, 1],
+        amount: 160_000,
+      },
+    ]);
+    expect(act(debtor, { type: "Sell", tile: 5 }).events).toContainEqual({
+      type: "SaleConfirmed",
+      seat,
+      creditor: landlord,
+      tiles: [5],
+      amount: 200_000,
+    });
+  });
+  it("names the target of a card before its effect", () => {
+    let state = newGame(4, {
+      ...CONFIG,
+      boardRule: "country",
+      chanceRule: "reworked",
+    });
+    const seat = state.activeSeat;
+    state = grant(state, 1, other(state), 2);
+    const cut = act(draw(state, "Power Cut").state, {
+      type: "ChooseTarget",
+      tile: 1,
+    });
+    const aimed = cut.events.findIndex((event) => event.type === "CardAimed");
+    expect(cut.events[aimed]).toEqual({
+      type: "CardAimed",
+      seat,
+      card: "Power Cut",
+      tile: 1,
+    });
+    expect(cut.events[aimed + 1]).toMatchObject({ type: "PowerCut", tile: 1 });
+  });
+});
+
+describe("the power of a throw", () => {
+  it("goes out with the dice and changes nothing else", () => {
+    const state = newGame();
+    const plain = act(state, { type: "Roll" }, [2, 5]);
+    const charged = act(state, { type: "Roll", power: 80 }, [2, 5]);
+    expect(charged.events).toContainEqual(
+      expect.objectContaining({
+        type: "DiceRolled",
+        dice: [2, 5],
+        power: 80,
+      }),
+    );
+    expect(
+      plain.events.find((event) => event.type === "DiceRolled"),
+    ).not.toHaveProperty("power");
+    expect(charged.state).toEqual(plain.state);
+    // Seeded dice are the same ones too, whatever the power.
+    expect(act(state, { type: "Roll", power: 100 }).state).toEqual(
+      act(state, { type: "Roll" }).state,
+    );
+  });
+  it.each([0, 101, 50.5, -1, Number.NaN])("refuses a power of %s", (power) => {
+    const state = newGame();
+    expect(
+      applyAction(
+        state,
+        state.activeSeat,
+        { type: "Roll", power },
+        { now: 1, dice: [1, 2] },
+      ),
+    ).toMatchObject({ ok: false, error: { code: "illegal-action" } });
+  });
+});
+
 describe("forced sales and bankruptcy", () => {
   it("quotes land and every standing building at full investment, independently of toll bonuses", () => {
     let state = newGame();
@@ -1169,6 +1258,150 @@ describe("forced sales and bankruptcy", () => {
     expect(result.state.result).toMatchObject({
       winner: owner,
       kind: "last-standing",
+    });
+  });
+  describe("a debt too large for everything a player has (rules version 16)", () => {
+    const LIMITED = { ...CONFIG, debtLimitedToAssets: true };
+    /** Tile 31 belongs to somebody else and costs a fortune to stop on. */
+    function ruined(cash: number, own: readonly number[], config = LIMITED) {
+      let state = newGame(3, config);
+      const seat = state.activeSeat;
+      const owner = other(state);
+      state = grant(state, 31, owner, 4);
+      for (const tile of own) state = grant(state, tile, seat);
+      state = setPlayer(state, seat, { cash });
+      const worth = own.reduce(
+        (sum, tile) => sum + propertyRefund(state, tile),
+        cash,
+      );
+      const before = getPlayer(state, owner).cash;
+      const result = land(state, 31);
+      return {
+        ...result,
+        seat,
+        worth,
+        got: getPlayer(result.state, owner).cash - before,
+        out: result.events.find((event) => event.type === "PlayerBankrupt"),
+      };
+    }
+    it("gives the creditor what is left, properties sold included", () => {
+      const { state, events, seat, worth, got, out } = ruined(30_000, [1, 6]);
+      expect(worth).toBeGreaterThan(30_000);
+      expect(got).toBe(worth);
+      expect(events).toContainEqual(
+        expect.objectContaining({ type: "RentPaid", tile: 31, amount: worth }),
+      );
+      // The bank buys the properties back for their sale price, nothing more.
+      expect(out).toMatchObject({
+        seat,
+        writtenOff: worth - 30_000,
+        debt: { paid: worth },
+      });
+      expect(getPlayer(state, seat)).toMatchObject({
+        bankrupt: true,
+        cash: 0,
+        properties: [],
+      });
+      expect(propertyOwner(state, 1)).toBeNull();
+      expect(propertyOwner(state, 6)).toBeNull();
+    });
+    it("pays nothing when nothing is left", () => {
+      const { events, got, out } = ruined(0, []);
+      expect(got).toBe(0);
+      expect(events.some((event) => event.type === "RentPaid")).toBe(false);
+      expect(out).toMatchObject({ writtenOff: 0, debt: { paid: 0 } });
+    });
+    it("lets a player who can just pay sell everything and stay", () => {
+      const { out } = ruined(0, []);
+      const owed = out?.type === "PlayerBankrupt" ? (out.debt?.owed ?? 0) : 0;
+      let state = newGame(3, LIMITED);
+      const refund = propertyRefund(grant(state, 1, state.activeSeat), 1);
+      const saved = ruined(owed - refund, [1]);
+      expect(saved.out).toBeUndefined();
+      expect(saved.got).toBe(owed);
+      expect(saved.state.pending).toMatchObject({ kind: "sell", targets: [1] });
+      state = act(saved.state, { type: "Sell", tile: 1 }).state;
+      expect(getPlayer(state, saved.seat)).toMatchObject({
+        bankrupt: false,
+        cash: 0,
+      });
+      // One coin less and they are out.
+      expect(ruined(owed - refund - 1, [1])).toMatchObject({
+        got: owed - 1,
+        out: { debt: { owed, paid: owed - 1 } },
+      });
+    });
+    it.each([false, undefined])(
+      "pays the creditor in full in older rooms (marker %s)",
+      (debtLimitedToAssets) => {
+        const limited = ruined(30_000, [1]);
+        const { debtLimitedToAssets: _marker, ...older } = LIMITED;
+        const created = newGame(3, { ...older, debtLimitedToAssets: false });
+        const { debtLimitedToAssets: _saved, ...bare } = created.config;
+        const seat = created.activeSeat;
+        const owner = other(created);
+        let state: GameState = {
+          ...created,
+          config:
+            debtLimitedToAssets === undefined
+              ? bare
+              : { ...bare, debtLimitedToAssets },
+        };
+        state = grant(grant(state, 31, owner, 4), 1, seat);
+        state = setPlayer(state, seat, { cash: 30_000 });
+        const { events, state: after } = land(state, 31);
+        const out = events.find((event) => event.type === "PlayerBankrupt");
+        const owed =
+          limited.out?.type === "PlayerBankrupt"
+            ? (limited.out.debt?.owed ?? 0)
+            : 0;
+        expect(getPlayer(after, owner).cash).toBe(
+          getPlayer(state, owner).cash + owed,
+        );
+        expect(out).toMatchObject({ writtenOff: owed - 30_000 });
+        expect(out).not.toHaveProperty("debt");
+      },
+    );
+    it("limits a gift between players, not a debt to the bank", () => {
+      let state = newGame(3, { ...LIMITED, boardRule: "country" });
+      const seat = state.activeSeat;
+      const poor = other(state);
+      state = setPlayer(state, poor, { cash: 20_000 });
+      const birthday = draw(state, "Birthday");
+      expect(birthday.events).toContainEqual(
+        expect.objectContaining({
+          type: "PlayerBankrupt",
+          seat: poor,
+          creditor: seat,
+          debt: { owed: 50_000, paid: 20_000 },
+        }),
+      );
+      expect(getPlayer(birthday.state, seat).cash).toBe(2_070_000);
+      const fined = draw(setPlayer(state, seat, { cash: 0 }), "Parking Fine");
+      const out = fined.events.find((event) => event.type === "PlayerBankrupt");
+      expect(out).toMatchObject({ seat, creditor: null });
+      expect(out).not.toHaveProperty("debt");
+    });
+    it("never creates money for the creditor", () => {
+      fc.assert(
+        fc.property(
+          fc.integer({ min: 0, max: 3_000_000 }),
+          fc.uniqueArray(fc.constantFrom(1, 2, 5, 6, 7, 9)),
+          (cash, own) => {
+            const { state, seat, worth, got } = ruined(cash, own);
+            expect(got).toBeLessThanOrEqual(worth);
+            const player = getPlayer(state, seat);
+            if (player.bankrupt) expect(got).toBe(worth);
+            else
+              expect(
+                player.properties.reduce(
+                  (sum, tile) => sum + propertyRefund(state, tile),
+                  player.cash,
+                ),
+              ).toBe(worth - got);
+          },
+        ),
+      );
     });
   });
   it("keeps the next decision closed while the championship moves or a player leaves", () => {
@@ -2277,19 +2510,20 @@ describe("wins, rankings and timeouts", () => {
     );
     expect(botDecisionAt(toPublic(payment))).toBe(
       2 +
+        DECISION_TIMING.choiceAnimation +
         DECISION_TIMING.propertyAnimation +
         DECISION_TIMING.moneyAnimation +
         BOT_TIMING.roll,
     );
   });
-  it("bot choices are always among exposed legal actions", () => {
+  it("bot choices are always legal actions", () => {
     for (const difficulty of ["easy", "medium", "hard"] as const) {
       let state = newGame();
       for (let count = 0; state.status === "active" && count < 300; count++) {
         const seat = state.pending?.seat;
         if (seat === undefined) throw new Error("Missing decision");
         const action = botAction(toPublic(state), seat, difficulty);
-        expect(legalActions(state, seat)).toContainEqual(action);
+        expect(isLegalAction(state, seat, action)).toBe(true);
         state = act(state, action, undefined, count + 1).state;
       }
     }

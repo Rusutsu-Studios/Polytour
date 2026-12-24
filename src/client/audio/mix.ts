@@ -33,9 +33,10 @@ export const AUDIO_TIMING = {
   retry: 100,
   /** The same action repeated sooner than this makes no second sound. */
   repeatGap: 1_500,
-  /** Two knocks of a walking pawn are never closer than this. */
-  stepGap: 280,
-  /** Knocks held up by a busy page or sound card would fall together, louder. */
+  /**
+   * Knocks held up by a busy page or sound card would fall together, louder. A
+   * pawn in a hurry hops faster than this: there, half of its rhythm is enough.
+   */
   lateStepGap: 140,
 } as const;
 

@@ -1950,13 +1950,12 @@ test("illustrated cards play in order and cancel safely on recovery and reconnec
   // Cross the skipped card's old deadline while the new card is still reading.
   await page.clock.runFor(2000);
   await expect(page.locator("#chance-title")).toHaveText("Ange gardien");
-  // Seat 1 drew it: a note about that player, and the board stays in sight.
-  await expect(page.locator(".event-note .chance-impact")).toHaveText(
+  // Seat 1 drew it: the whole table sees the card, in the words of a witness.
+  await expect(page.locator(".chance-dialog[open] .chance-impact")).toHaveText(
     /^\S.* garde cette carte : un loyer offert\.$/,
   );
-  await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(page.locator(".event-note")).toHaveCount(0);
+  await expect(page.locator(".chance-dialog")).toHaveCount(0);
   await page.evaluate(async (state) => {
     const modulePath =
       performance

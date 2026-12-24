@@ -1285,7 +1285,7 @@ async function expectBesideMedallion(page: Page, note: Locator, seat: number) {
 }
 
 for (const size of DESKTOP_SIZES) {
-  test(`everyone sees a fitted notice when a player cannot afford a city at ${size.width}x${size.height}`, async ({
+  test(`a purchase out of reach is a small note beside its player at ${size.width}x${size.height}`, async ({
     page,
   }) => {
     await page.setViewportSize(size);
@@ -1300,119 +1300,161 @@ for (const size of DESKTOP_SIZES) {
       ),
     }));
     await page.keyboard.press("Escape");
-    // Let the board draw a few frames behind the notice.
+    // Let the board draw a few frames behind the note.
     await page.clock.runFor(1500);
-    const notice = page.locator('.notice-dialog[data-moment="notice"][open]');
+    const note = page.locator('.event-note[data-moment="notice"]');
     const title = page.locator("#notice-title");
-    const fits = async () => {
-      const box = await notice.boundingBox();
-      expect(box).not.toBeNull();
-      if (!box) return;
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(size.width);
-      expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    const text = page.locator("#notice-description");
+    const layers = note.locator("image");
+    const refused = async (
+      seat: 0 | 1,
+      tile: number,
+      purchase: "buy" | "buyout",
+      price: number,
+    ) => {
+      room.send([
+        { type: "PurchaseUnaffordable", seat, tile, purchase, price },
+      ]);
+      await expect(note).toBeVisible();
+      await page.clock.runFor(1000);
+      await expectBesideMedallion(page, note, seat);
+      // Never the stage: the board stays in sight.
+      await expect(page.locator("dialog[open]")).toHaveCount(0);
     };
-    room.send([
-      {
-        type: "PurchaseUnaffordable",
-        seat: 0,
-        tile: 1,
-        purchase: "buy",
-        price: 350_000,
-      },
-    ]);
-    await expect(notice).toBeVisible();
+    const leave = async () => {
+      await page
+        .getByRole("button", { name: "Continuer", exact: true })
+        .click();
+      await expect(note).toHaveCount(0);
+    };
+    await refused(0, 1, "buy", 350_000);
     await expect(title).toHaveText(
       /^Vous n’avez pas assez d’argent pour acheter \S/,
     );
-    await expect(page.locator("#notice-description")).toHaveText(
-      "Prix 350 k · Argent 100 k",
-    );
-    await fits();
+    await expect(text).toHaveText("Il vous manque 250 k.");
     // The scene shows the buyer in the colour of seat 0, laid over the painted
-    // clothes, and the price on its sign.
-    const layers = notice.locator("image");
+    // clothes.
     await expect(layers.first()).toHaveAttribute("href", /buy-1/);
     await expect(layers.last()).toHaveAttribute("href", /tint-buy/);
-    await expect(notice.locator(".notice-price")).toHaveText("350 k");
     await page.screenshot({
       path: `.local/verification/notice-buy-${size.width}x${size.height}.png`,
     });
-    await page.getByRole("button", { name: "Continuer", exact: true }).click();
-    await expect(page.locator(".notice-dialog")).toHaveCount(0);
+    await leave();
 
     // A free beach is refused by the sea, not in a village.
-    room.send([
-      {
-        type: "PurchaseUnaffordable",
-        seat: 0,
-        tile: 4,
-        purchase: "buy",
-        price: 200_000,
-      },
-    ]);
+    await refused(0, 4, "buy", 200_000);
     await expect(title).toHaveText(/ pour acheter Seychelles$/);
     await expect(layers.first()).toHaveAttribute("href", /buy-beach/);
     await expect(layers.last()).toHaveAttribute("href", /tint-buy/);
-    await expect(notice.locator(".notice-price")).toHaveText("200 k");
-    await page.getByRole("button", { name: "Continuer", exact: true }).click();
-    await expect(page.locator(".notice-dialog")).toHaveCount(0);
+    await leave();
 
     room.send([
       { type: "PropertyBought", seat: 1, tile: 11, level: 2, amount: 0 },
-      {
-        type: "PurchaseUnaffordable",
-        seat: 0,
-        tile: 11,
-        purchase: "buyout",
-        price: 720_000,
-      },
     ]);
+    await refused(0, 11, "buyout", 720_000);
     await expect(title).toHaveText(
       /^Vous n’avez pas assez d’argent pour racheter \S/,
     );
-    await expect(page.locator("#notice-description")).toHaveText(
-      "Rachat 720 k · Argent 100 k",
-    );
-    await fits();
+    await expect(text).toHaveText("Il vous manque 620 k.");
     // Buyer seat 0 against owner seat 1.
     await expect(layers.first()).toHaveAttribute("href", /buyout-0-1/);
     await expect(layers.last()).toHaveAttribute("href", /tint-buyer/);
-    await expect(notice.locator(".notice-price")).toHaveText("720 k");
-    await page.screenshot({
-      path: `.local/verification/notice-buyout-${size.width}x${size.height}.png`,
-    });
-    await page.clock.runFor(4100);
-    await expect(page.locator(".notice-dialog")).toHaveCount(0);
+    await page.clock.runFor(3100);
+    await expect(note).toHaveCount(0);
 
-    // The same refusal for somebody else is told beside their medallion.
+    // The same refusal for somebody else: what they lack is not your business.
     room.send([
       { type: "PropertyBought", seat: 0, tile: 9, level: 2, amount: 0 },
-      {
-        type: "PurchaseUnaffordable",
-        seat: 1,
-        tile: 9,
-        purchase: "buyout",
-        price: 880_000,
-      },
     ]);
-    const note = page.locator('.event-note[data-moment="notice"]');
-    await expect(note).toBeVisible();
+    await refused(1, 9, "buyout", 880_000);
     await expect(title).toHaveText(
       /^Atlas n’a pas assez d’argent pour racheter \S/,
     );
-    const small = note.locator("image");
-    await expect(small.first()).toHaveAttribute("href", /buyout-1-0/);
-    await expect(small.last()).toHaveAttribute("href", /tint-owner/);
-    await expect(note.locator(".notice-price")).toHaveText("880 k");
-    await page.clock.runFor(1000);
-    await expectBesideMedallion(page, note, 1);
+    await expect(text).toHaveCount(0);
+    await expect(layers.first()).toHaveAttribute("href", /buyout-1-0/);
+    await expect(layers.last()).toHaveAttribute("href", /tint-owner/);
     await page.screenshot({
       path: `.local/verification/notice-note-${size.width}x${size.height}.png`,
     });
     await page.clock.runFor(3100);
     await expect(note).toHaveCount(0);
+  });
+
+  test(`the whole table reads what a player chose at ${size.width}x${size.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    const clockTime = Date.now();
+    await page.clock.install({ time: clockTime - 60 * 60_000 });
+    await page.clock.pauseAt(clockTime);
+    const room = await decisionRoom(page, 2_000_000);
+    await page.keyboard.press("Escape");
+    await page.clock.runFor(1500);
+    const notice = page.locator('.notice-dialog[data-moment="choice"][open]');
+    const title = page.locator("#notice-title");
+    const text = page.locator("#notice-description");
+    const boxes = (selector: string) =>
+      notice.locator(selector).evaluateAll((elements) =>
+        elements.map((element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect();
+          return { left, right, top, bottom };
+        }),
+      );
+    /** One picture beside the words, and a pawn that stays in its circle. */
+    const tidy = async () => {
+      await page.clock.runFor(1000);
+      await expect(notice.locator(".drawn-card")).toHaveCount(1);
+      const [card] = await boxes(".drawn-card");
+      for (const words of await boxes(
+        ".show-player, .show-title, .show-fact, .show-continue",
+      )) {
+        expect(words.left).toBeGreaterThan(card.right);
+        expect(words.top).toBeGreaterThanOrEqual(0);
+        expect(words.right).toBeLessThanOrEqual(size.width);
+        expect(words.bottom).toBeLessThanOrEqual(size.height);
+      }
+      const [circle] = await boxes(".show-player .player-avatar");
+      const [pawn] = await boxes(".show-player .avatar-pawn");
+      const middle = (box: typeof card) => (box.left + box.right) / 2;
+      expect(Math.abs(middle(pawn) - middle(circle))).toBeLessThan(
+        (circle.right - circle.left) * 0.04,
+      );
+    };
+    room.send([
+      { type: "PropertyBought", seat: 0, tile: 3, level: 1, amount: 0 },
+      { type: "PropertyBought", seat: 0, tile: 1, level: 0, amount: 0 },
+      { type: "CardAimed", seat: 1, card: "Forced Sale", tile: 3 },
+      { type: "PropertySold", seat: 0, tile: 3, amount: 240_000 },
+    ]);
+    await expect(notice).toBeVisible();
+    await expect(title).toHaveText("Vous vendez Paris");
+    await expect(text).toHaveText("Vous récupérez 240 k.");
+    await expect(notice.locator(".show-player")).toContainText("Vente forcée");
+    await expect(notice.locator(".show")).toHaveAttribute("data-tone", "bad");
+    await tidy();
+    await page.screenshot({
+      path: `.local/verification/choice-card-${size.width}x${size.height}.png`,
+    });
+    await page.keyboard.press("Escape");
+    await expect(notice).toHaveCount(0);
+
+    room.send([
+      {
+        type: "SaleConfirmed",
+        seat: 1,
+        creditor: 0,
+        tiles: [6, 9, 11],
+        amount: 900_000,
+      },
+    ]);
+    await expect(title).toHaveText("Atlas vend 3 propriétés");
+    await tidy();
+    await page.screenshot({
+      path: `.local/verification/choice-sale-${size.width}x${size.height}.png`,
+    });
+    // It leaves by itself, and the turn goes on.
+    await page.clock.runFor(3100);
+    await expect(notice).toHaveCount(0);
   });
 }
 
@@ -1432,7 +1474,6 @@ for (const size of DESKTOP_SIZES) {
     await page.keyboard.press("Escape");
     await page.clock.runFor(1500);
     const notice = page.locator('.notice-dialog[data-moment="doubles"][open]');
-    const note = page.locator('.event-note[data-moment="notice"]');
     const title = page.locator("#notice-title");
     const text = page.locator("#notice-description");
     const fits = async () => {
@@ -1460,16 +1501,16 @@ for (const size of DESKTOP_SIZES) {
       { type: "SentToIsland", seat: 1, reason: "triple-double" },
       ...nextTurn(0),
     ]);
-    // Somebody else's trip is told beside their medallion.
-    await expect(note).toBeVisible();
+    // Somebody else's trip takes the stage too: it ends a turn.
+    await expect(notice).toBeVisible();
     await expect(title).toHaveText(
       "Trois doubles de suite : Atlas part sur l’Île paisible",
     );
     await expect(text).toHaveText("Le pion n’avance pas, le tour s’arrête.");
     // The picture is painted in Atlas’s blue: every other player tints it.
-    await expect(note.locator("image")).toHaveCount(1);
+    await expect(notice.locator("image")).toHaveCount(1);
     await page.clock.runFor(1000);
-    await expectBesideMedallion(page, note, 1);
+    await fits();
     await page.screenshot({
       path: `.local/verification/notice-doubles-other-${size.width}x${size.height}.png`,
     });
@@ -1477,7 +1518,7 @@ for (const size of DESKTOP_SIZES) {
     const roll = page.locator(".decision-compact .roll-button");
     await expect(roll).toHaveCount(0);
     await page.clock.runFor(3_100);
-    await expect(note).toHaveCount(0);
+    await expect(notice).toHaveCount(0);
     await expect(roll).toBeVisible();
     room.send([
       { type: "DecisionClosed" },
@@ -1517,27 +1558,24 @@ test("own and opponent cards and taxes keep readable holds and cancel on recover
   const room = await decisionRoom(page);
   await page.keyboard.press("Escape");
   for (const seat of [0, 1] as const) {
-    // Your own event takes the stage; Atlas's is a note beside Atlas.
+    // A card takes the stage for everyone; the tax of Atlas is a note.
     const own = seat === 0;
-    const moment = (kind: string) =>
+    const moment = (kind: "card" | "tax") =>
       page.locator(
-        `${own ? ".chance-dialog[open]" : ".event-note"}[data-moment="${kind}"]`,
+        `${own || kind === "card" ? ".chance-dialog[open]" : ".event-note"}[data-moment="${kind}"]`,
       );
     room.send([{ type: "CardDrawn", seat, card: "Windfall", kept: false }]);
     await expect(moment("card")).toBeVisible();
     await page.clock.runFor(4000);
     await expect(moment("card")).toBeVisible();
     await expect(page.locator("#chance-title")).toHaveText("Bonne fortune");
-    if (own)
-      await expect(page.locator(".chance-card header")).toContainText(
-        "Camille",
-      );
-    else {
+    await expect(page.locator(".chance-card header")).toContainText(
+      own ? "Camille" : "Atlas",
+    );
+    if (!own)
       await expect(page.locator("#chance-description")).toHaveText(
         "Atlas reçoit 150 k de la banque.",
       );
-      await expectBesideMedallion(page, moment("card"), seat);
-    }
     await page.getByRole("button", { name: "Continuer", exact: true }).click();
     await expect(moment("card")).toHaveCount(0);
     room.send([
@@ -1552,6 +1590,7 @@ test("own and opponent cards and taxes keep readable holds and cancel on recover
     await expect(moment("tax")).toBeVisible();
     await page.clock.runFor(4000);
     await expect(moment("tax")).toBeVisible();
+    if (!own) await expectBesideMedallion(page, moment("tax"), seat);
     await expect(page.locator("#chance-title")).toHaveText(
       "Paiement des impôts",
     );
@@ -1564,9 +1603,7 @@ test("own and opponent cards and taxes keep readable holds and cancel on recover
     room.send([
       { type: "CardDrawn", seat, card: "Guardian Angel", kept: true },
     ]);
-    const moment = page.locator(
-      seat === 0 ? ".chance-dialog[open]" : ".event-note",
-    );
+    const moment = page.locator(".chance-dialog[open]");
     await expect(moment).toBeVisible();
     await page.evaluate(() =>
       document.dispatchEvent(new Event("visibilitychange")),

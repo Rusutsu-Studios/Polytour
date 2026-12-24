@@ -45,8 +45,10 @@ export class GameSounds implements SceneAnimator {
     const { main, steps } = cuesFor(event, context, this.localSeats());
     // First, so the knock that falls at the same moment gives way.
     if (main) this.schedule(main.at, () => this.request(main));
+    const [first = 0, second = Number.POSITIVE_INFINITY] = steps;
+    const apart = Math.min(AUDIO_TIMING.lateStepGap, (second - first) / 2);
     steps.forEach((at, index) => {
-      this.schedule(at, () => this.step(index));
+      this.schedule(at, () => this.step(index, apart));
     });
     return Promise.resolve();
   };
@@ -82,10 +84,10 @@ export class GameSounds implements SceneAnimator {
       : null;
   }
 
-  private step(index: number) {
+  private step(index: number, apart: number) {
     if (this.playing() || this.waiting) return;
     const now = this.output.heard();
-    if (Math.abs(now - this.lastStep) < AUDIO_TIMING.lateStepGap) return;
+    if (Math.abs(now - this.lastStep) < apart) return;
     this.lastStep = now;
     const sound = STEPS[index % STEPS.length] ?? STEPS[0];
     // The knocks climb a little, like the original wooden tick of the walk.

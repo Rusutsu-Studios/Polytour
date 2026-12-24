@@ -19,16 +19,13 @@ import {
 } from "../director/director.js";
 import { translate, useLocale } from "../i18n.js";
 import { money } from "./board-display.js";
+import ChoiceNotice from "./ChoiceNotice.js";
 import { cardReach, describeCardNews } from "./card-news.js";
 import { type CardDraw, describeCard } from "./chance-display.js";
+import type { CardAim, SaleNews } from "./choice-news.js";
 import DrawnCard from "./DrawnCard.js";
 import EventNote from "./EventNote.js";
-import PurchaseNotice, {
-  BankruptcyNotice,
-  DoublesNote,
-  DoublesNotice,
-  PurchaseNote,
-} from "./Notice.js";
+import { BankruptcyNotice, DoublesNotice, PurchaseNote } from "./Notice.js";
 import Show, {
   ShowContinue,
   ShowDialog,
@@ -48,7 +45,9 @@ type MomentEvent =
   | TaxPayment
   | Unaffordable
   | Bankruptcy
-  | IslandTrip;
+  | IslandTrip
+  | CardAim
+  | SaleNews;
 type Moment = {
   /** Two moments in a row are two pieces, even for the same card. */
   id: number;
@@ -70,6 +69,9 @@ function readingTime(event: MomentEvent, playbackRate: number) {
       );
     case "PurchaseUnaffordable":
       return DECISION_TIMING.noticeAnimation;
+    case "CardAimed":
+    case "SaleConfirmed":
+      return DECISION_TIMING.choiceAnimation;
     case "PlayerBankrupt":
       return DECISION_TIMING.bankruptcyAnimation;
     case "SentToIsland":
@@ -80,10 +82,10 @@ function readingTime(event: MomentEvent, playbackRate: number) {
 }
 
 /**
- * One bounded reading moment in the Director queue, before the card's effects.
- * What concerns a player of this screen takes the stage; the same event for
- * somebody else is a note beside their medallion, for the same time. Somebody
- * leaving the match is news for the whole table.
+ * One bounded reading moment in the Director queue, before what it announces.
+ * Whatever changes the match takes the stage for the whole table: a card, what
+ * its player chose, a sale for a debt, three doubles, a bankruptcy. A purchase
+ * out of reach and somebody else's tax are a note beside their medallion.
  */
 export default function CardMoment({
   obscured = false,
@@ -146,6 +148,8 @@ export default function CardMoment({
         event.type === "CardDrawn" ||
         event.type === "PurchaseUnaffordable" ||
         event.type === "PlayerBankrupt" ||
+        event.type === "CardAimed" ||
+        event.type === "SaleConfirmed" ||
         (event.type === "MoneyTransferred" &&
           event.reason === "Tax" &&
           event.from !== null)
@@ -217,22 +221,28 @@ function MomentPiece({
   const state = context.next;
   const note = { readingMs, reducedMotion, onDone };
   // On a shared screen "you" is nobody.
-  const stage = (seat: Seat) => ({
-    ...note,
-    obscured,
-    own: seats.length === 1 && seats[0] === seat,
-  });
+  const alone = (seat: Seat) => seats.length === 1 && seats[0] === seat;
+  const stage = (seat: Seat) => ({ ...note, obscured, own: alone(seat) });
   if (event.type === "PurchaseUnaffordable")
-    return seats.includes(event.seat) ? (
-      <PurchaseNotice event={event} state={state} {...stage(event.seat)} />
-    ) : (
-      <PurchaseNote event={event} state={state} {...note} />
+    return (
+      <PurchaseNote
+        event={event}
+        state={state}
+        own={alone(event.seat)}
+        {...note}
+      />
     );
   if (event.type === "SentToIsland")
-    return seats.includes(event.seat) ? (
-      <DoublesNotice event={event} state={state} {...stage(event.seat)} />
-    ) : (
-      <DoublesNote event={event} state={state} {...note} />
+    return <DoublesNotice event={event} state={state} {...stage(event.seat)} />;
+  if (event.type === "CardAimed" || event.type === "SaleConfirmed")
+    return (
+      <ChoiceNotice
+        event={event}
+        state={state}
+        upcoming={context.upcoming}
+        seats={seats}
+        {...stage(event.seat)}
+      />
     );
   if (event.type === "PlayerBankrupt")
     return (
@@ -256,12 +266,12 @@ function MomentPiece({
   const title = card?.title ?? t("Paiement des impôts", "Tax payment");
   const bad = drawn ? BAD_CHANCE_CARDS.includes(drawn.card) : true;
   const art = <DrawnCard card={drawn?.card ?? "Taxes"} roll={drawn?.roll} />;
-  if (!mine && !reach)
+  if (!mine && !drawn)
     return (
       <EventNote
         seat={seat}
-        tone={bad ? "bad" : "good"}
-        moment={drawn ? "card" : "tax"}
+        tone="bad"
+        moment="tax"
         title={<h2 id="chance-title">{title}</h2>}
         art={art}
         readingMs={readingMs}
@@ -269,17 +279,17 @@ function MomentPiece({
         onDone={onDone}
       >
         <p id="chance-description" className="chance-impact">
-          {drawn
-            ? describeCardNews(drawn, state, false)
-            : t(
-                `${name} verse ${paid} à la banque.`,
-                `${name} pays ${paid} to the bank.`,
-              )}
+          {t(
+            `${name} verse ${paid} à la banque.`,
+            `${name} pays ${paid} to the bank.`,
+          )}
         </p>
       </EventNote>
     );
-  // Reached by somebody else's card, the band takes the colour it has for you.
-  const tone = (reach ? !reach.good : bad) ? "bad" : "good";
+  // The band takes the colour the news has for this screen: a card that does
+  // nothing to its players is neither good nor bad.
+  const tone =
+    !mine && !reach ? "plain" : (reach ? !reach.good : bad) ? "bad" : "good";
   return (
     <ShowDialog
       className="chance-dialog"
@@ -323,8 +333,12 @@ function MomentPiece({
           id="chance-description"
           className={card ? "chance-impact" : ""}
         >
-          {reach && drawn
-            ? describeCardNews(drawn, state, seats.length === 1)
+          {drawn && !mine
+            ? describeCardNews(
+                drawn,
+                state,
+                reach !== null && seats.length === 1,
+              )
             : (card?.short ?? taxReason(event, state))}
         </ShowFact>
         <ShowContinue readingMs={readingMs} onClick={onDone}>
