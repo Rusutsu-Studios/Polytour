@@ -236,6 +236,18 @@ Keeping one scene alive from the home page to the match would remove the rest of
 wait. It needs one board above the three pages, with its view reset between them, and
 has not been tried.
 
+## Living home and lobby boards - 24 December 2026
+
+The boards of the home page, the lobby and an invitation now draw 30 frames a second
+like a match, where they used to draw none at rest. Processor use over 12 seconds of
+the home page at 1440 x 900, as a share of one core, on a PC with an RTX 3080 Ti and 16
+threads: 4 to 6% for the graphics process and as much for the page, against 2% and 1%
+for the still board. In software rendering the graphics process went from 2% to over
+six cores, more when the PC was otherwise idle. `useAmbientLife` therefore rests as
+long as a frame took once frames take over 40 ms, which about halved that cost: 607%
+against 1076% at 1440 x 900, and 525% against 1044% at 2560 x 1440. A physical
+integrated GPU was not measured; Low graphics and Potato PC keep every board still.
+
 ## Further work worth considering
 
 Test High and Low on a physical older integrated-GPU PC with an ordinary roll

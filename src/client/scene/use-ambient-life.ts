@@ -1,4 +1,4 @@
-import { useFrame, useThree } from "@react-three/fiber";
+import { addAfterEffect, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
 import type { PublicState } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
@@ -6,6 +6,8 @@ import type { AmbientLife } from "./ambient.js";
 
 /** Ambient life renders at this rate between game animations. */
 const AMBIENT_FRAME_MS = 1000 / 30;
+/** A frame that takes longer than the time between two: the computer cannot follow. */
+const SLOW_FRAME_MS = 40;
 /** The longest step of one frame: life goes on after a stop, it never catches up. */
 const LONGEST_STEP_S = 0.1;
 
@@ -41,6 +43,40 @@ function useDialogOpen(watched: boolean) {
 }
 
 /**
+ * Asks for frames at the ambient rate, and never for one while the last is still
+ * being drawn. A computer that cannot follow rests as long as it drew, so that
+ * decor never takes the page from the player. Returns how to stop.
+ */
+function keepDrawing(gl: WebGL2RenderingContext, invalidate: () => void) {
+  let drawing: WebGLSync | null = null;
+  let begun = 0;
+  let restUntil = 0;
+  // The page moves on as soon as a frame is sent; the fence says when it is drawn.
+  const watch = addAfterEffect(() => {
+    if (drawing) return;
+    begun = performance.now();
+    drawing = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  });
+  const timer = window.setInterval(() => {
+    const now = performance.now();
+    if (drawing) {
+      if (gl.getSyncParameter(drawing, gl.SYNC_STATUS) === gl.UNSIGNALED)
+        return;
+      gl.deleteSync(drawing);
+      drawing = null;
+      const took = now - begun;
+      if (took > SLOW_FRAME_MS) restUntil = now + took;
+    }
+    if (now >= restUntil) invalidate();
+  }, AMBIENT_FRAME_MS);
+  return () => {
+    window.clearInterval(timer);
+    watch();
+    gl.deleteSync(drawing);
+  };
+}
+
+/**
  * The board's idle life: the town's traffic and rides, the stadium's trophy and
  * the airport. It plays during a match, and the same on the empty board of the
  * home page and the lobby. It holds its breath, where it stands, while the match
@@ -58,7 +94,7 @@ export function useAmbientLife({
   lowGraphics?: boolean;
 }): AmbientLife {
   const { reducedMotion } = useDirector();
-  const { invalidate } = useThree();
+  const { gl, invalidate } = useThree();
   const visible = useVisible();
   const covered = useDialogOpen(preview);
   const alive = !reducedMotion && !lowGraphics;
@@ -79,8 +115,7 @@ export function useAmbientLife({
       invalidate();
       return;
     }
-    const timer = window.setInterval(() => invalidate(), AMBIENT_FRAME_MS);
-    return () => window.clearInterval(timer);
-  }, [pace, invalidate]);
+    return keepDrawing(gl.getContext() as WebGL2RenderingContext, invalidate);
+  }, [pace, gl, invalidate]);
   return useMemo(() => ({ alive, clock }), [alive, clock]);
 }

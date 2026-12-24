@@ -595,7 +595,9 @@ that allow commercial use and redistribution.
 - Never allocate in `useFrame`; keep temp `Vector3`/`Quaternion` objects module-level.
 - `frameloop="demand"`; call `invalidate()` from GSAP's `onUpdate`. The town's
   ambient life adds a capped 30 fps `invalidate()` loop to every board;
-  Low graphics and reduced motion skip it and render only on demand. A browser test
+  Low graphics and reduced motion skip it and render only on demand. It never asks for
+  a frame while the last one is being drawn, and when frames take over 40 ms it rests
+  as long as each one took, so decor uses at most half of a slow computer. A browser test
   that advances a fake clock by minutes asks for reduced motion, or each minute
   becomes thousands of software renders.
 - The prototype's optional **Low graphics** setting uses DPR 1 and disables live
