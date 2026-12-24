@@ -133,8 +133,9 @@ prompts, seeds and edit chain are in `tools/art/notice-recipe.json`.
 
 Seats 1 and 3 (blue and green) have painted scenes. For the others the game lays the
 player's colour over one of the painted ones: the coral scenes were made for an older red
-and stand only under a layer, and the violet scenes of seat 2 are only the source of the
-recipe since its colour became yellow. The layers `tint-buy.webp`, `tint-buyer.webp` and
+and stand only under a layer. The violet scenes of seat 2, whose colour is now yellow, are
+only the source of the recipe: they are kept out of the game, in `tools/art/violet-scenes`.
+The layers `tint-buy.webp`, `tint-buyer.webp` and
 `tint-owner.webp` hold just the clothes, in grey, and an SVG `feColorMatrix`
 colours them (`castScene` and `tintMatrix` in `NoticePicture.tsx` and `tint.ts`).
 `node tools/art/clothes-layer.mjs out.webp source.webp other.webp...` makes such a

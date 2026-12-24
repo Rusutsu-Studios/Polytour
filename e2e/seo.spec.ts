@@ -140,7 +140,7 @@ test.describe("crawlable production HTML", () => {
       name: "Polytour",
       url: CANONICAL_URL,
       image: SOCIAL_IMAGE_URL,
-      numberOfPlayers: { minValue: 2, maxValue: 4 },
+      numberOfPlayers: { minValue: 2, maxValue: 8 },
     });
     expect(structuredData.description).toContain("2 à 8 joueurs");
     expect(structuredData["@type"]).toEqual(
