@@ -55,6 +55,7 @@ import {
 } from "../ui/board-display.js";
 import Icon from "../ui/Icon.js";
 import "./BoardScene.css";
+import "./three-console.js";
 import { BoardCenter } from "./BoardCenter.js";
 import {
   NAME_OPACITY,

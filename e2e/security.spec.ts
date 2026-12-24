@@ -20,6 +20,9 @@ test("plays a match under the security policy, with a hostile name as text", asy
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.text().startsWith("THREE.")) errors.push(message.text());
+  });
   const refused = await watchPolicy(page);
   const response = await page.goto("/");
   expect(response?.headers()["content-security-policy"]).toMatch(
