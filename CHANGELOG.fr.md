@@ -8,6 +8,53 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-24
+
+### Added
+
+- Racheter une ville fait maintenant sonner la caisse, comme un achat, et construire des
+  maisons ou un hôtel s’entend : quatre petits coups de marteau.
+- Six nouveaux pions au choix : une montgolfière, un voilier, une locomotive à vapeur,
+  un scooter, un globe et une pile de valises.
+
+### Changed
+
+- L’avion du Tour du monde d’un autre joueur s’entend maintenant jusqu’au bout, comme le
+  vôtre.
+- Quand le tour change, les dés font un petit saut et tournent sur eux-mêmes en prenant la
+  couleur du joueur suivant, au lieu d’en changer d’un seul coup.
+- Chaque pion est maintenant une vraie pièce de jeu, laquée dans votre couleur avec des
+  détails dorés. La voiture, le canard, le haut-de-forme, le chat, le chien et le
+  dinosaure ont été resculptés.
+- Les petits visages ont disparu. Un pion montre son humeur en bougeant : il saute quand
+  vous gagnez, penche quand ça va mal et se couche pendant une pause.
+- L'accueil montre les pions en plus grand, posés sur le bord du panneau de nouvelle
+  partie.
+- La casquette, le bonnet, le magicien, la fusée, le robot et le bateau ne sont plus
+  proposés. Dans une partie déjà commencée, chacun est remplacé par un des nouveaux
+  pions, et personne ne se retrouve avec le même qu'un autre joueur.
+- Un pion seul sur une case se tient maintenant au milieu, et non plus au bord. Quand
+  d’autres le rejoignent, ils se font de la place, jusqu’à huit, puis se resserrent quand
+  l’un d’eux repart. Un pion en chemin contourne ceux qui attendent.
+- Le prix d’un Tour du monde va maintenant à la case Tour du monde, et non plus à la banque
+  du Départ.
+
+### Fixed
+
+- Les pas d’un pion ont tous le même volume. De temps en temps, l’un d’eux était beaucoup
+  plus fort que les autres.
+- L’ombre des dés les touche à nouveau : il n’y a plus de trait clair entre un dé et son
+  ombre.
+- La liste des villes s’ouvre de nouveau quand vous cliquez dessus, pour le championnat, un
+  Tour du monde ou une carte. Elle disparaît une fois la seule ville possible choisie.
+- La barre qui montre combien de temps un message reste affiché ne dépasse plus des coins
+  arrondis de son bouton. Les rayons du message continuent jusque dans sa pointe.
+- Le jeu s'ouvre désormais toujours avec une connexion sécurisée : personne sur le
+  même Wi-Fi ne peut lire votre session et jouer à votre place. Si votre partie était
+  ouverte à une adresse qui commence par `http://`, revenez avec le code de la salle.
+- Les pages du jeu n'exécutent plus que le code du jeu, et un autre site ne peut plus
+  afficher le jeu dans sa propre page.
+
 ## [0.9.0] - 2026-12-24
 
 ### Added
