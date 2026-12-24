@@ -220,12 +220,12 @@ runs each, in milliseconds:
 
 | | Before | After |
 | --- | ---: | ---: |
-| Home board drawn, local server | 1763, 1847, 1858 | 1487, 1479, 1478 |
-| Home board drawn, 10 Mbit/s and 40 ms | 3413, 3582, 3580 | 2919, 2882, 2958 |
-| Start button to the match board, local server | 525, 523, 552 | 455, 461, 490 |
-| Start button to the match board, 10 Mbit/s and 40 ms | 555, 564, 583 | 493, 492, 492 |
-| Start button to the first moment, local server | 576, 568, 601 | 488, 505, 521 |
-| Start button to the first moment, 10 Mbit/s and 40 ms | 599, 613, 629 | 538, 545, 526 |
+| Home board drawn, local server | 2054, 2104, 1856 | 1629, 1559, 1470 |
+| Home board drawn, 10 Mbit/s and 40 ms | 3582, 3655, 3573 | 3021, 2964, 2926 |
+| Start button to the match board, local server | 591, 606, 546 | 525, 505, 484 |
+| Start button to the match board, 10 Mbit/s and 40 ms | 585, 580, 603 | 478, 490, 499 |
+| Start button to the first moment, local server | 646, 659, 590 | 559, 541, 524 |
+| Start button to the first moment, 10 Mbit/s and 40 ms | 636, 629, 658 | 521, 524, 540 |
 
 The first paint of the page does not change beyond the spread of the runs. The home page
 downloads 2.3 MB before its board instead of 2.5 MB, then 2.4 MB of match files behind
