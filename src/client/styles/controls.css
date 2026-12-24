@@ -485,15 +485,17 @@ input::placeholder {
 /* The point of a bubble, on its top edge or its foot: one shape for the line
    and one for the fill, which opens the outline cleanly where the two meet. The
    bubble sets --point, its place along the edge, --point-fill and --half, the
-   half width. */
+   half width. The fill lies over the whole bubble, as far beyond its top as beyond
+   its foot, and is cut to the point: a pattern goes on into it. */
 .pointed {
   --half: 17px;
 }
 .pointed::before,
 .pointed::after {
-  --cut: calc(var(--line-w) * 1.414);
   content: "";
   position: absolute;
+}
+.pointed::before {
   left: calc(var(--point) - var(--half));
   width: calc(var(--half) * 2);
   height: var(--half);
@@ -501,29 +503,36 @@ input::placeholder {
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 .pointed::after {
-  height: calc(var(--half) + 1px);
+  --cut: calc(var(--line-w) * 1.414);
+  --from: calc(var(--point) - var(--half) + var(--cut));
+  --to: calc(var(--point) + var(--half) - var(--cut));
+  inset: calc(-1 * var(--half)) 0;
   background: var(--point-fill);
-  clip-path: polygon(
-    var(--cut) 0,
-    calc(100% - var(--cut)) 0,
-    calc(100% - var(--cut)) 1px,
-    50% calc(100% - var(--cut)),
-    var(--cut) 1px
-  );
 }
 .pointed[data-point="down"]::before {
   top: 100%;
 }
 .pointed[data-point="down"]::after {
-  top: calc(100% - 1px);
+  clip-path: polygon(
+    var(--from) calc(100% - var(--half) - 1px),
+    var(--to) calc(100% - var(--half) - 1px),
+    var(--to) calc(100% - var(--half)),
+    var(--point) calc(100% - var(--cut)),
+    var(--from) calc(100% - var(--half))
+  );
 }
 .pointed[data-point="up"]::before {
   bottom: 100%;
   scale: 1 -1;
 }
 .pointed[data-point="up"]::after {
-  bottom: calc(100% - 1px);
-  scale: 1 -1;
+  clip-path: polygon(
+    var(--from) calc(var(--half) + 1px),
+    var(--to) calc(var(--half) + 1px),
+    var(--to) var(--half),
+    var(--point) var(--cut),
+    var(--from) var(--half)
+  );
 }
 /* Forced colours empty both shapes: the fill would only cut the outline. */
 @media (forced-colors: active) {
