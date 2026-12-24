@@ -379,7 +379,12 @@ streets have no trees in front of them, so what is built there stays visible.
 ## Current dice feedback
 
 The resting dice take the color of the player in turn; a total stays above them
-only while it belongs to that player. A roll shakes them briefly on the roller's side of
+only while it belongs to that player. When the turn passes, they jump and turn once
+around themselves for half a second while the new color comes up, always with the same
+face on top so it never looks like a roll. Nothing waits for that jump, and a roll that
+comes sooner ends it. Reduced motion changes the color at once.
+
+A roll shakes them briefly on the roller's side of
 the board, then they fly high across the middle, tumbling, and bounce to the
 server's values in its center. A tumbling die always stays on its lowest corner, above the
 board. A small scoreboard then pops up over the gap

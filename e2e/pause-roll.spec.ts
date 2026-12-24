@@ -1,4 +1,5 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { PLAYER_COLORS } from "../src/client/ui/board-display.js";
 import { SEATS } from "../src/shared/board/index.js";
 import type { GameEvent } from "../src/shared/engine/index.js";
 import { drawnObject } from "./board-interactions.js";
@@ -168,3 +169,96 @@ test("pauses during a walk past Start pay the salary once", async ({
   await page.waitForTimeout(3_000);
   await expect(cash).toContainText(/1\s400\s000/);
 });
+
+type DiceLook = { color: string; height: number; up: string };
+
+/** Notes each colour, height and top face the dice show, frame after frame. */
+async function watchDice(page: Page) {
+  await page.evaluate(async () => {
+    const modulePath = performance
+      .getEntriesByType("resource")
+      .find((entry) => entry.name.includes("/@react-three_fiber.js"))?.name;
+    if (!modulePath) throw new Error("Expected the loaded R3F module");
+    const { _roots } = (await import(
+      modulePath
+    )) as typeof import("@react-three/fiber");
+    const canvas = document.querySelector<HTMLCanvasElement>(
+      ".canvas-layer canvas",
+    );
+    const state = canvas && _roots.get(canvas)?.store.getState();
+    const die = state?.scene.getObjectByName("dice")?.children[0];
+    if (!die) throw new Error("Expected the dice on the board");
+    const material = (die.children[0] as import("three").Mesh)
+      .material as import("three").MeshToonMaterial;
+    const seen: DiceLook[] = [];
+    (window as unknown as { polytourDice: DiceLook[] }).polytourDice = seen;
+    const note = () => {
+      // How far each side of the die points up: 1 for the top face.
+      const { elements } = die.matrix.compose(
+        die.position,
+        die.quaternion,
+        die.scale,
+      );
+      seen.push({
+        color: `#${material.color.getHexString()}`,
+        height: Math.round(die.position.y * 1000) / 1000,
+        up: [1, 5, 9]
+          .map((row) => Math.round(elements[row] / die.scale.x) + 0)
+          .join(),
+      });
+      requestAnimationFrame(note);
+    };
+    note();
+  });
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { polytourDice: DiceLook[] }).polytourDice,
+    );
+}
+
+for (const motion of ["no-preference", "reduce"] as const) {
+  test(`the dice take the next player's colour, motion: ${motion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    const table = await tableOfEight(page, (state) => ({
+      ...state,
+      lastRoll: { seat: 0, dice: [3, 5] },
+    }));
+    await expect(page.locator(".canvas-layer")).toHaveAttribute(
+      "data-scene-ready",
+      "true",
+      { timeout: 30_000 },
+    );
+    const looks = await watchDice(page);
+    const last = async () => (await looks()).at(-1);
+    const [first] = await looks();
+    expect(first.color).toBe(PLAYER_COLORS[0]);
+
+    table.events([
+      { type: "DecisionClosed" },
+      {
+        type: "TurnAdvanced",
+        activeSeat: 1,
+        round: 1,
+        roundSeatsRemaining: SEATS.slice(1),
+      },
+      {
+        type: "DecisionOpened",
+        pending: { kind: "roll", seat: 1, deadline: Date.now() + 60_000 },
+      },
+    ]);
+    // Back on the lawn, on the same face, in the colour of the next player.
+    await expect.poll(last).toEqual({ ...first, color: PLAYER_COLORS[1] });
+    const seen = await looks();
+    const between = seen.filter(
+      ({ color }) => color !== PLAYER_COLORS[0] && color !== PLAYER_COLORS[1],
+    );
+    if (motion === "reduce") expect(between).toEqual([]);
+    else expect(between.length).toBeGreaterThan(0);
+    expect(new Set(seen.map(({ up }) => up))).toEqual(new Set([first.up]));
+    expect(seen.some(({ height }) => height > first.height + 0.05)).toBe(
+      motion !== "reduce",
+    );
+  });
+}
