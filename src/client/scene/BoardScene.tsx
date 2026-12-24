@@ -23,7 +23,6 @@ import {
 } from "../../shared/board/index.js";
 import type {
   GameConfig,
-  GameEvent,
   KeepCard,
   PublicState,
   Seat,
@@ -83,14 +82,12 @@ import {
   facingPlayer,
   INNER_HALF,
   isCorner,
-  isCrowded,
   LAWN_TOP,
   LOT_DEPTH,
   LOT_FLOOR,
   LOT_GAP,
   LOT_TOP,
   LOT_WIDTH,
-  namedAbove,
   RIM_HALF,
   reserveAnchor,
   reserveSpot,
@@ -126,6 +123,7 @@ import ChampionshipMarker, {
   championshipPole,
   championshipSpot,
 } from "./ChampionshipMarker.js";
+import { type CashTransfer, cashTransfer } from "./cash-transfer.js";
 import { Downtown, type DowntownHandle } from "./Downtown.js";
 import { diceTotalSpot } from "./dice-total.js";
 import { GardenTrees } from "./GardenTrees.js";
@@ -141,10 +139,18 @@ import {
 import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
 import { LOT_MODELS, lotModels, parasolGeometry } from "./models.js";
 import { outlineGeometry } from "./outline.js";
-import { type NamePlace, Pawn, pawnPosition } from "./Pawn.js";
+import { type NamePlace, Pawn, pawnFigure, pawnPosition } from "./Pawn.js";
 import PickPin from "./PickPin.js";
 import { hidesPrint } from "./pawn-cover.js";
 import { isSolid } from "./pawn-look.js";
+import {
+  ALONE,
+  namedAbove,
+  passingSpot,
+  pawnPlaces,
+  pawnScale,
+  pawnSpot,
+} from "./pawn-places.js";
 import {
   onSurprisePictures,
   type SurprisePictures,
@@ -247,10 +253,6 @@ const BANK_POSITION: readonly [number, number, number] = [
   LOT_TOP + 0.12,
   BANK_Z,
 ];
-
-/** More than four pawns on the board stand smaller and closer together. */
-const crowdedMatch = (state: PublicState | null | undefined) =>
-  isCrowded(state?.players.length ?? 0);
 
 /** Holds a tumbling die on its lowest corner, so none sinks into the board. */
 function keepDieOnBoard(die: THREE.Object3D) {
@@ -1208,57 +1210,6 @@ function HeldCards({ state, card }: { state: PublicState; card: KeepCard }) {
   );
 }
 
-/**
- * Who pays whom. `null` is the bank, unless `tile` is set: property money
- * moves between a player and that lot, not through the bank.
- */
-type CashTransfer = {
-  from: Seat | null;
-  to: Seat | null;
-  amount: number;
-  tile?: number;
-};
-
-function cashTransfer(event: GameEvent): CashTransfer | null {
-  switch (event.type) {
-    case "SalaryPaid":
-      return { from: null, to: event.seat, amount: event.amount };
-    case "PropertySold":
-      return {
-        from: null,
-        to: event.seat,
-        amount: event.amount,
-        tile: event.tile,
-      };
-    case "RentPaid":
-      return {
-        from: event.seat,
-        to: event.owner,
-        tile: event.tile,
-        amount: event.amount,
-      };
-    case "MoneyTransferred":
-      return { from: event.from, to: event.to, amount: event.amount };
-    case "BoughtOut":
-      return {
-        from: event.seat,
-        to: event.previousOwner,
-        tile: event.tile,
-        amount: event.amount,
-      };
-    case "PropertyBought":
-    case "PropertyUpgraded":
-      return {
-        from: event.seat,
-        to: null,
-        amount: event.amount,
-        tile: event.tile,
-      };
-    default:
-      return null;
-  }
-}
-
 /** Where the cup starts from while no city hosts the championship. */
 const STADIUM_TILE = 16;
 
@@ -1270,10 +1221,9 @@ function SceneContent(props: BoardProps) {
     if (chosenPawns) return SEATS.filter((seat) => chosenPawns[seat]);
     return SEATS.slice(0, ECONOMY.standardPlayers);
   }, [state, preview, chosenPawns]);
-  // A lobby can use its last places before the first ones, and only the smaller
-  // pawns have a spot for those.
-  const crowded = isCrowded(
-    preview ? Math.max(-1, ...seated) + 1 : seated.length,
+  const places = useMemo(
+    () => (state && !preview ? pawnPlaces(state.players) : null),
+    [state, preview],
   );
   const { starterHidden } = useDirector();
   const positionOf = (seat: Seat) =>
@@ -1286,10 +1236,9 @@ function SceneContent(props: BoardProps) {
         )
       : undefined;
   const namePlaceOf = (seat: Seat): NamePlace => {
-    const place = positionOf(seat);
-    const neighbours = seated.filter((other) => positionOf(other) === place);
-    if (!namedAbove(seat, place, neighbours, crowded)) return "feet";
-    const beside = playing?.seat !== seat && playing?.position === place;
+    const tile = positionOf(seat);
+    if (!namedAbove(tile, places?.get(seat) ?? ALONE)) return "feet";
+    const beside = playing?.seat !== seat && playing?.position === tile;
     return beside ? "high" : "head";
   };
   // A tray about the space of the player on this screen hangs its marker there.
@@ -1491,13 +1440,13 @@ function SceneContent(props: BoardProps) {
       restKeys();
       if (destination.current) destination.current.visible = false;
       if (cashFlight.current) cashFlight.current.visible = false;
-      const crowded = crowdedMatch(next);
+      const places = pawnPlaces(next?.players ?? []);
       for (const player of next?.players ?? []) {
         const pawn = pawns.current[player.seat];
         if (!pawn) continue;
-        pawn.position.set(
-          ...pawnPosition(player.seat, player.position, crowded),
-        );
+        const place = places.get(player.seat) ?? ALONE;
+        pawn.position.set(...pawnPosition(player.position, place));
+        pawnFigure(pawn).scale.setScalar(pawnScale(place.count));
         pawn.scale.set(1, 1, 1);
         pawn.visible = !player.bankrupt;
       }
@@ -1574,6 +1523,46 @@ function SceneContent(props: BoardProps) {
       pose(1, 1, 0.3, landing - 0.06);
       pose(1.12, 0.84, landing - 0.06, landing + 0.06);
       pose(1, 1, landing + 0.06, Math.min(1, landing + 0.3));
+    }
+    /** Gives a figurine the size of those that share its space. */
+    function resize(
+      timeline: gsap.core.Timeline,
+      pawn: THREE.Group,
+      count: number,
+      at: number,
+      duration: number,
+    ) {
+      const size = pawnScale(count);
+      timeline.to(
+        pawnFigure(pawn).scale,
+        { x: size, y: size, z: size, duration, ease: "sine.inOut" },
+        at,
+      );
+    }
+    /**
+     * The others slide to the places they have once `mover` has gone or come:
+     * they close up on the space it leaves and make room where it lands.
+     */
+    function shuffle(
+      timeline: gsap.core.Timeline,
+      next: PublicState,
+      mover: Seat,
+      when: (tile: number) => { at: number; duration: number },
+    ) {
+      const places = pawnPlaces(next.players);
+      for (const { seat, position } of next.players) {
+        const pawn = pawns.current[seat];
+        const place = places.get(seat);
+        if (seat === mover || !pawn || !place) continue;
+        const [x, , z] = pawnPosition(position, place);
+        const settled =
+          pawnFigure(pawn).scale.x === pawnScale(place.count) &&
+          Math.hypot(pawn.position.x - x, pawn.position.z - z) < 1e-6;
+        if (settled) continue;
+        const { at, duration } = when(position);
+        timeline.to(pawn.position, { x, z, duration, ease: "sine.inOut" }, at);
+        resize(timeline, pawn, place.count, at, duration);
+      }
     }
     /** Every space, and the last pawn that walked, back in its place. */
     function restKeys() {
@@ -2029,7 +2018,13 @@ function SceneContent(props: BoardProps) {
           const before = context.previous?.players.find(
             (player) => player.seat === event.seat,
           );
-          const crowded = crowdedMatch(context.next);
+          const stop =
+            pawnPlaces(context.next.players).get(event.seat) ?? ALONE;
+          const occupied = new Set(
+            context.next.players
+              .filter(({ seat, bankrupt }) => seat !== event.seat && !bankrupt)
+              .map(({ position }) => position),
+          );
           const from = event.from ?? before?.position ?? 0;
           const steps = event.steps ?? (event.position - from + 32) % 32;
           // The salary is paid the moment the pawn reaches Start, not when
@@ -2050,12 +2045,13 @@ function SceneContent(props: BoardProps) {
           await play((timeline) => {
             if (steps === 0) {
               // A move without a route: one long leap to the destination.
-              const [x, y, z] = pawnPosition(
-                event.seat,
-                event.position,
-                crowded,
-              );
+              const [x, y, z] = pawnPosition(event.position, stop);
               const half = DECISION_TIMING.jumpAnimation / 2000;
+              resize(timeline, pawn, stop.count, half, half);
+              shuffle(timeline, context.next, event.seat, (tile) => ({
+                at: tile === event.position ? half : 0,
+                duration: half,
+              }));
               timeline.to(pawn.position, {
                 x,
                 z,
@@ -2076,9 +2072,10 @@ function SceneContent(props: BoardProps) {
               timeline.call(paySalary, [], half * 2);
             } else {
               // A board-game walk: one hop per tile, a settle on the last.
-              // On every one, the pawn touches down on the very place it would
-              // stop at. World Tour and card moves follow the same way past
-              // Start, hopping faster and lower to fit the longest dice walk.
+              // It touches the middle of each, goes round whoever stands there,
+              // and lands among those of the last one, who make room for it.
+              // World Tour and card moves follow the same way past Start,
+              // hopping faster and lower to fit the longest dice walk.
               const count = Math.abs(steps);
               const pace =
                 Math.min(
@@ -2099,11 +2096,21 @@ function SceneContent(props: BoardProps) {
                     ),
                   )
                 : null;
+              const landing = (count - 1) * duration;
+              if (count > 1) resize(timeline, pawn, 1, 0, duration);
+              resize(timeline, pawn, stop.count, landing, duration);
+              shuffle(timeline, context.next, event.seat, (tile) => ({
+                at: tile === event.position ? landing : 0,
+                duration,
+              }));
               for (let step = 1; step <= count; step++) {
                 const tile =
                   (((from + step * Math.sign(steps)) % 32) + 32) % 32;
                 const last = step === count;
-                const [x, y, z] = pawnPosition(event.seat, tile, crowded);
+                const y = LOT_TOP;
+                const [x, z] = last
+                  ? pawnSpot(tile, stop)
+                  : passingSpot(tile, occupied.has(tile));
                 const at = (step - 1) * duration;
                 if (tile === 0)
                   timeline.call(paySalary, [], at + duration * 0.9);
@@ -2160,12 +2167,7 @@ function SceneContent(props: BoardProps) {
           }, context);
           // A walk that was cut short left its spaces in their place already.
           if (walked && walked === keys.current)
-            settleKey(
-              event.position,
-              pawn,
-              pawnPosition(event.seat, event.position, crowded)[1],
-              context.playbackRate,
-            );
+            settleKey(event.position, pawn, LOT_TOP, context.playbackRate);
           paySalary();
           await Promise.all(pending);
         } else if (
@@ -2183,9 +2185,20 @@ function SceneContent(props: BoardProps) {
                 duration: 0.45,
                 ease: "power2.in",
               });
+              shuffle(timeline, context.next, event.seat, () => ({
+                at: 0.3,
+                duration: 0.3,
+              }));
             }, context);
           else {
-            snap(context.next);
+            restKeys();
+            const player = context.next.players.find(
+              ({ seat }) => seat === event.seat,
+            );
+            const place =
+              pawnPlaces(context.next.players).get(event.seat) ?? ALONE;
+            pawn.position.set(...pawnPosition(player?.position ?? 0, place));
+            pawnFigure(pawn).scale.setScalar(pawnScale(place.count));
             const landing = pawn.position.y;
             await play((timeline) => {
               timeline.fromTo(
@@ -2197,6 +2210,10 @@ function SceneContent(props: BoardProps) {
                   ease: "bounce.out",
                 },
               );
+              shuffle(timeline, context.next, event.seat, () => ({
+                at: 0,
+                duration: 0.3,
+              }));
             }, context);
           }
         } else if (
@@ -2591,7 +2608,7 @@ function SceneContent(props: BoardProps) {
           />
         )}
         {!potato && center === "garden" && <GardenTrees />}
-        {seated.map((seat) => (
+        {seated.map((seat, place) => (
           <Pawn
             key={seat}
             seat={seat}
@@ -2603,9 +2620,14 @@ function SceneContent(props: BoardProps) {
             }
             signed={seat !== marked && seat !== chooser}
             namePlace={namePlaceOf(seat)}
-            crowded={crowded}
+            opening={{ place, count: seated.length }}
             solid={starterHidden || isSolid(state, seat, preview)}
-            hiding={hidesPrint(seat, positionOf(seat), crowded, yaw, pitch)}
+            hiding={hidesPrint(
+              positionOf(seat),
+              places?.get(seat) ?? ALONE,
+              yaw,
+              pitch,
+            )}
             active={seat === playing?.seat}
             groupRef={(group) => {
               pawns.current[seat] = group;

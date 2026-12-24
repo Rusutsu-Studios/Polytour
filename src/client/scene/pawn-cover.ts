@@ -1,17 +1,15 @@
-import type { Seat } from "../../shared/engine/index.js";
 import {
   CAMERA_OFFSET,
   CORNER_NAME,
   isCorner,
   LOT_DEPTH,
   nameLineZ,
-  pawnScale,
-  pawnSpot,
   priceBandZ,
   tileCenter,
   tilePoint,
   type Vec2,
 } from "./board-layout.js";
+import { type PawnPlace, pawnScale, pawnSpot } from "./pawn-places.js";
 
 // What a pawn hides. A waiting pawn is see-through, and more so where it stands
 // before something to read.
@@ -71,14 +69,13 @@ function isPrinted(tile: number, [x, z]: Vec2) {
  * a corner, as the camera sees the board turned by `yaw` and tilted by `pitch`.
  */
 export function hidesPrint(
-  seat: Seat,
   index: number,
-  crowded = false,
+  place: PawnPlace,
   yaw = 0,
   pitch = 0,
 ): boolean {
-  const [x, z] = pawnSpot(seat, index, crowded);
-  const scale = pawnScale(crowded);
+  const [x, z] = pawnSpot(index, place);
+  const scale = pawnScale(place.count);
   const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
   const elevation = ELEVATION + pitch;
   const near = Array.from(
