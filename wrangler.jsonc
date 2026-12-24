@@ -71,8 +71,15 @@
   // takes effect with the next production deploy.
   "workers_dev": true,
   "preview_urls": true,
+  // Errors and the Worker's own logs are kept, but not one log per request: those
+  // keep the request headers, and a WebSocket carries its seat token in
+  // Sec-WebSocket-Protocol, which Cloudflare does not mask.
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false
+    }
   },
   "upload_source_maps": true,
 

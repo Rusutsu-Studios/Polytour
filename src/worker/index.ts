@@ -9,6 +9,7 @@ import {
 import { APP_VERSION } from "../shared/version.js";
 import { GameRoom } from "./GameRoom.js";
 import { Matchmaker } from "./Matchmaker.js";
+import { addSecurityHeaders, httpsRedirect } from "./security.js";
 import { robotsResponse, sitemapResponse, withSeoHeaders } from "./seo.js";
 import { workerDiagnostics } from "./worker-diagnostics.js";
 
@@ -247,9 +248,15 @@ app.notFound(async (context) => {
 
 export default {
   async fetch(request, env, executionContext) {
-    return withSeoHeaders(
-      request,
-      await app.fetch(request, env, executionContext),
+    return (
+      httpsRedirect(request) ??
+      addSecurityHeaders(
+        request,
+        withSeoHeaders(
+          request,
+          await app.fetch(request, env, executionContext),
+        ),
+      )
     );
   },
 } satisfies ExportedHandler<Env>;
