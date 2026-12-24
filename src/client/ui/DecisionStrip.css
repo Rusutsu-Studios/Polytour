@@ -221,9 +221,18 @@
   );
 }
 
-/* Once the debt is settled a second button stands in the tray: the accounts go
-   under the name. */
+/* Once the debt is settled a small second button may stand in the tray: the
+   accounts go under the name. */
 .decision-sale[data-settled="true"] {
+  .strip-side {
+    align-content: center;
+  }
+  /* The amount stands under the word: beside it, it would cover it. */
+  .strip-side .button {
+    flex-direction: column;
+    gap: 2px;
+    text-align: center;
+  }
   .strip-piece {
     flex-wrap: wrap;
     align-content: center;
@@ -320,7 +329,7 @@
   .decision-sale .strip-head {
     left: 132px;
   }
-  .decision-strip .sale-confirm {
+  .decision-strip .strip-confirm.sale-confirm {
     width: 160px;
   }
   .decision-sale .strip-side .button {

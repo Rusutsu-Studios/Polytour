@@ -30,7 +30,8 @@ import "./DecisionStrip.css";
 
 /**
  * A forced sale: prices hang on the board, the strip keeps the accounts. Once
- * the debt is covered it stays open, and the seller decides when to stop.
+ * the debt is covered it stays open: playing on becomes the main answer, and
+ * selling more the small one beside it, offered only for a chosen city.
  */
 export default function SaleStrip({
   state,
@@ -84,6 +85,25 @@ export default function SaleStrip({
   const after = refund === null ? null : cash + refund;
   const covered =
     cash >= 0 ? 100 : Math.min(100, Math.round(((refund ?? 0) / -cash) * 100));
+  const sell = (look: string) => (
+    <ActionButton
+      type="button"
+      className={`button ${look} sale-confirm`}
+      disabled={!selected}
+      disabledReason={unavailableReason}
+      waiting={blocked}
+      waitingReason={unavailableReason}
+      onClick={onConfirm}
+    >
+      {waited && !settled ? (
+        t("Veuillez patienter…", "Please wait…")
+      ) : selected ? (
+        <PriceLabel text={confirmLabel(selected, state)} />
+      ) : (
+        t("Vendre", "Sell")
+      )}
+    </ActionButton>
+  );
   return (
     <motion.section
       ref={strip}
@@ -106,7 +126,7 @@ export default function SaleStrip({
           <h2 id="decision-heading" tabIndex={-1}>
             {named(
               settled
-                ? t("Vendre encore ?", "Sell more?")
+                ? t("Dette réglée !", "Debt settled!")
                 : t("Vendre une ville", "Sell a city"),
             )}
           </h2>
@@ -143,7 +163,9 @@ export default function SaleStrip({
             {several
               ? t(`${tiles.length} propriétés`, `${tiles.length} properties`)
               : tile === null
-                ? t("Choisissez une ville", "Choose a city")
+                ? settled
+                  ? t("Plus besoin de vendre", "No need to sell more")
+                  : t("Choisissez une ville", "Choose a city")
                 : tileName(tile, state.config)}
           </strong>
           <span className={several ? "sale-names" : undefined}>
@@ -152,7 +174,10 @@ export default function SaleStrip({
               : property
                 ? levelName(property.level)
                 : settled
-                  ? t("Dette réglée.", "Debt settled.")
+                  ? t(
+                      "Pour vendre encore, cliquez une ville",
+                      "To sell more, click a city",
+                    )
                   : sellsTogether(state)
                     ? t(
                         "Cliquez une ou plusieurs villes en surbrillance",
@@ -196,36 +221,22 @@ export default function SaleStrip({
           )}
         </div>
       </div>
-      <div className="strip-side">
-        {decline && (
-          <ActionButton
-            type="button"
-            className="button quiet"
-            waiting={blocked}
-            waitingReason={unavailableReason}
-            onClick={() => act(decline)}
-          >
-            {t("Terminer les ventes", "Finish selling")}
-          </ActionButton>
-        )}
-      </div>
-      <ActionButton
-        type="button"
-        className="button primary strip-confirm sale-confirm"
-        disabled={!selected}
-        disabledReason={unavailableReason}
-        waiting={blocked}
-        waitingReason={unavailableReason}
-        onClick={onConfirm}
-      >
-        {waited ? (
-          t("Veuillez patienter…", "Please wait…")
-        ) : selected ? (
-          <PriceLabel text={confirmLabel(selected, state)} />
-        ) : (
-          t("Vendre", "Sell")
-        )}
-      </ActionButton>
+      <div className="strip-side">{settled && selected && sell("quiet")}</div>
+      {decline ? (
+        <ActionButton
+          type="button"
+          className="button primary strip-confirm"
+          waiting={blocked}
+          waitingReason={unavailableReason}
+          onClick={() => act(decline)}
+        >
+          {waited
+            ? t("Veuillez patienter…", "Please wait…")
+            : t("Continuer la partie", "Keep playing")}
+        </ActionButton>
+      ) : (
+        sell("primary strip-confirm")
+      )}
     </motion.section>
   );
 }

@@ -273,7 +273,7 @@ test("Potato PC preserves developed properties, sale picking and city inspection
   room.commit(0);
   // The settled sale stays open until its seller says they are done.
   await page
-    .getByRole("button", { name: "Terminer les ventes", exact: true })
+    .getByRole("button", { name: "Continuer la partie", exact: true })
     .click();
   await expect.poll(() => room.intents.length).toBe(2);
   expect(room.intents[1].action).toEqual({ type: "Decline" });
@@ -424,14 +424,41 @@ test("off-turn debtor selects highlighted cities on the board before confirming 
   });
   // The debt is settled, so the phase waits for the seller to finish with it.
   expect(room.state().players[0].cash).toBe(260_000);
-  await expect(page.locator(".decision-sale")).toContainText("Vendre encore ?");
+  await expect(page.locator(".decision-sale")).toContainText("Dette réglée !");
   await expect(page.locator(".sale-ledger")).toContainText("Argent");
   await expect(page.locator(".sale-ledger")).toContainText("260 k");
   await expect(page.locator(".sale-tile-quote")).toHaveCount(2);
   await expect(
-    page.getByRole("button", { name: "Terminer les ventes" }),
+    page.getByRole("button", { name: "Continuer la partie" }),
   ).toBeVisible();
+  await expect(page.locator(".sale-confirm")).toHaveCount(0);
   await page.screenshot({ path: ".local/verification/sale-settled-fr.png" });
+  // Playing on stays the big answer; selling more is the small one, and only
+  // for a city the seller went to choose.
+  await quote(page, 25).click();
+  const more = page.locator(".sale-confirm");
+  await expect(more).toContainText("Vendre · 700 k");
+  await expect(more).not.toHaveClass(/primary/);
+  for (const size of DESKTOP_SIZES) {
+    await page.setViewportSize(size);
+    const small = await more.boundingBox();
+    const big = await page
+      .getByRole("button", { name: "Continuer la partie" })
+      .boundingBox();
+    if (!small || !big) throw new Error("Both answers expected");
+    expect(big.width * big.height).toBeGreaterThan(
+      small.width * small.height * 1.5,
+    );
+    const word = await more.locator(".price-verb").boundingBox();
+    const price = await more.locator(".price-tag").boundingBox();
+    if (!word || !price) throw new Error("A word and its amount expected");
+    expect(word.y + word.height).toBeLessThanOrEqual(price.y + 1);
+    await page.screenshot({
+      path: `.local/verification/sale-more-${size.width}.png`,
+    });
+  }
+  await quote(page, 25).click();
+  await expect(more).toHaveCount(0);
   // The settled panel is taller, yet it clears every price on a small screen.
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect
@@ -442,9 +469,9 @@ test("off-turn debtor selects highlighted cities on the board before confirming 
     })
     .toBeGreaterThanOrEqual(0);
   await chooseLanguage(page, "en");
-  await expect(page.locator(".decision-sale")).toContainText("Sell more?");
+  await expect(page.locator(".decision-sale")).toContainText("Debt settled!");
   await expect(page.locator(".sale-ledger")).toContainText("Cash");
-  const finish = page.getByRole("button", { name: "Finish selling" });
+  const finish = page.getByRole("button", { name: "Keep playing" });
   await finish.focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => room.intents.length).toBe(2);
@@ -537,11 +564,11 @@ test.describe("standard animation playback", () => {
     expect(room.state().players[0].cash).toBe(510_000);
     // One city is left and the debt is gone: selling on is the seller's call.
     await expect(page.locator(".decision-sale")).toContainText(
-      "Vendre encore ?",
+      "Dette réglée !",
       salePlayed,
     );
     await expect(page.locator(".sale-tile-quote")).toHaveCount(1);
-    await page.getByRole("button", { name: "Terminer les ventes" }).click();
+    await page.getByRole("button", { name: "Continuer la partie" }).click();
     await expect.poll(() => room.intents.length).toBe(3);
     expect(room.intents[2].action).toEqual({ type: "Decline" });
     room.commit(2);
@@ -590,7 +617,7 @@ test.describe("standard animation playback", () => {
     await expect(quote(page, 1)).toHaveCount(0);
     await expect(quote(page, 11)).toHaveCount(0);
     await expect(page.locator(".decision-sale")).toContainText(
-      "Vendre encore ?",
+      "Dette réglée !",
     );
     await expect(page.locator(".sale-ledger")).toContainText("470 k");
     await expect(page.locator(".sale-tile-quote")).toHaveCount(1);
