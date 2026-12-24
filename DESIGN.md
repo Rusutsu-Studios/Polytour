@@ -145,8 +145,7 @@ of that side. An unsold plot stays an empty outline in its country's color, with
 no tree; a bought one shows the lot's own level (flag, house, town house, block,
 hotel tower, landmark with a gold spire) under the owner's color. A crane works
 beside a plot while the Director plays its construction. Cars, a big wheel, a
-carousel, a sailing pond, a helicopter and four fountains add ambient motion
-during a match; lobby previews stay still.
+carousel, a sailing pond, a helicopter and four fountains add ambient motion.
 Nothing in the town may hide a pawn, a lot or a die at rest;
 layout tests project every town envelope through the camera to prove it.
 
@@ -156,10 +155,10 @@ capped, while the figures on screen remain exact.
 
 On 23 December 2026 the user found the middle too busy for a property board game,
 which traditionally has nothing in 3D there, and asked for flat alternatives
-chosen on the home page, with the town kept as the default. Four flat prints join
-it: Classic (an ivory sheet with the game's name around the dice), Map (a simple
-world map with the board's countries on one dotted route), Mat (a plain dark mat
-with a circle for the dice) and Sky (white clouds). A flat print has flat inks
+chosen on the home page. Four flat prints join it: Classic (an ivory sheet with the
+game's name around the dice), Map (a simple world map with the board's countries on
+one dotted route), Mat (a plain dark mat with a circle for the dice) and Sky (white
+clouds). A flat print has flat inks
 only: no object, no relief, no grain, no drawn shading. Its middle never carries
 a rule, a price or an ownership mark. The same day the user also chose the open lawn
 as a middle: Garden, mown grass with a chalk ring round the dice, stepping stones to
@@ -168,6 +167,12 @@ is a row of six cards under the home board, its caption before them on the sky, 
 row of the Video settings. Each
 card is a picture of the real board with that middle, never a symbol of it. It changes
 this player's screen only.
+
+On 24 December 2026 the user made the Garden the default and put the 3D town second,
+before Classic, Map, Mat and Sky: the town is lively, but somebody who has never played
+gets lost in it. The board of the home page also lives like the one of a real match, and
+so do the ones of the lobby and of an invitation. It stays empty: the pawns wait on
+Start, and no game plays by itself. A dialog over it holds the life still.
 
 The thick outer side of the board carries the game's logo and the studio's name,
 which alternate, so every view shows one of each. Both use the same heavy, widely
@@ -489,10 +494,10 @@ drawn; a paler or darker side gives them their thickness, not a contour.
   the corners. No road runs inside the lots.
 - **Corners** are recognizable silhouettes: a palm island, a festival arena, an airport.
   Start is printed flat, so nothing tall stands at the front.
-- **Centre.** A small town builds up with the match around a paved plaza where the dice
-  land, or a flat print the player prefers. An object is no taller than its distance to
-  the lawn edge behind it, so pawns, lots and the dice always stay in view; layout tests
-  prove it.
+- **Centre.** A mown garden with a chalk ring where the dice land, unless the player
+  prefers the small town that builds up with the match or a flat print. An object is no
+  taller than its distance to the lawn edge behind it, so pawns, lots and the dice always
+  stay in view; layout tests prove it.
 - **Money.** A reserve of banknotes lies beside the board edge nearest each HUD. It is
   illustrative and capped; the HUD is exact.
 - A festival city hangs a garland between two masts; a championship host adds two

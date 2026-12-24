@@ -2,7 +2,7 @@
 
 The PC game should feel like a **premium toy diorama**: a chunky, softly lit 3D board
 filling the play viewport, pieces with weight and bounce, money that *flies*. A
-sunburst sky, a small living town in the center and a pale track support
+sunburst sky, a garden or a small living town in the center and a pale track support
 the original geometry.
 Compact player HUDs sit at the corners, two per corner from five players on; only the
 current decision opens a
@@ -303,11 +303,12 @@ whichever lot hosts. Reduced motion and Low graphics keep it still.
 
 ## Choice of board center
 
-`client/board-center.ts` lists what can fill the middle of the board: the 3D
-`town` (default), a mown `garden`, or a flat print (`classic`, `map`, `mat`, `sky`).
-It is the `boardCenter` browser preference, picked under the board of the home page or
-in the Video settings, also during a match. It never reaches the server: each player
-sees their own.
+`client/board-center.ts` lists what can fill the middle of the board, in the order of
+the picker: a mown `garden` (default), the 3D `town`, or a flat print (`classic`, `map`,
+`mat`, `sky`). It is the `boardCenter` browser preference, picked under the board of the
+home page or in the Video settings, also during a match. It never reaches the server:
+each player sees their own. `boardCenterChosen` is saved beside it: until a player picks
+one, they follow the game's default, whatever their other settings wrote down.
 
 - `client/scene/BoardCenter.tsx` draws the ground inside the lots. A flat print is
   one 2048 px texture from `client/scene/center-prints.ts`, unlit like the lots,
