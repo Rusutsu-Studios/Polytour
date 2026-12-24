@@ -8,6 +8,18 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-24
+
+### Changed
+
+- L’argent que vous payez pour quitter l’île, organiser un championnat ou régler les
+  impôts vole maintenant vers cette case du plateau. Seuls les paiements des cartes
+  Surprise passent encore par la banque du Départ.
+
+### Fixed
+
+- L’image d’un lien partagé suit maintenant le jeu au lieu de rester une ancienne.
+
 ## [0.10.0] - 2026-12-24
 
 ### Added

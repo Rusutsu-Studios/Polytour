@@ -6,6 +6,17 @@ application updates, independently of GitHub tags or release publication.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-24
+
+### Changed
+
+- The money you pay to leave the island, host a championship or settle a tax now flies to
+  that space on the board. Only the payments of Chance cards still go to the bank on Start.
+
+### Fixed
+
+- The picture of a shared link now follows the game instead of staying an old one.
+
 ## [0.10.0] - 2026-12-24
 
 ### Added
