@@ -240,6 +240,11 @@ const DIE_REST = DICE_REST.map(([x, z]): [number, number, number] => [
   z,
 ]);
 const DICE_DEFAULT_COLOR = "#d9473a";
+/** The jump of the dice toward the next player: seconds in the air, and height. */
+const DICE_PASS = { hop: 0.42, apart: 0.06, height: 0.42 } as const;
+const UPRIGHT = new THREE.Vector3(0, 1, 0);
+const diceColor = (seat: Seat | null) =>
+  seat == null ? DICE_DEFAULT_COLOR : PLAYER_COLORS[seat];
 const [BANK_X, BANK_Z] = startBankPoint();
 // Bank money leaves and lands just above the bank printed on Start.
 const BANK_POSITION: readonly [number, number, number] = [
@@ -1144,6 +1149,9 @@ function Die({
           gradientMap={SHADES}
           ref={materialRef}
           color={DICE_DEFAULT_COLOR}
+          // The sunlit faces cast the shadow. By default the far ones do, and
+          // the one lying on the lawn left a bright line along the die.
+          shadowSide={THREE.FrontSide}
         />
       </mesh>
       <instancedMesh ref={pips} args={[undefined, pipMaterial, 21]}>
@@ -1438,6 +1446,9 @@ function SceneContent(props: BoardProps) {
     let propertyEffectGeneration = 0;
     let cashEffectGeneration = 0;
     let settling: gsap.core.Tween | null = null;
+    /** Whose colour the dice have, and their jump while they take it. */
+    let diceSeat: Seat | null = null;
+    let passing: gsap.core.Timeline | null = null;
     function showScore(roll: PublicState["lastRoll"]) {
       const sprite = score.current;
       if (!sprite) return;
@@ -1458,16 +1469,100 @@ function SceneContent(props: BoardProps) {
       sprite.scale.set(TOTAL_SIZE, TOTAL_SIZE, 1);
       sprite.visible = true;
     }
+    /** The dice back on the lawn, in the colour they were taking. */
+    function restDice() {
+      passing?.progress(1).kill();
+      passing = null;
+    }
     function paintDice(seat: Seat | null) {
-      const color = seat == null ? DICE_DEFAULT_COLOR : PLAYER_COLORS[seat];
-      for (const material of diceMaterials.current) material?.color.set(color);
+      restDice();
+      diceSeat = seat;
+      for (const material of diceMaterials.current)
+        material?.color.set(diceColor(seat));
       pipMaterial.color.set(PLAYER_INKS[seat ?? 0]);
     }
-    /** The dice wait in the colour of whoever plays; the last total goes away. */
-    function passDice(view: PublicState | null) {
+    /**
+     * The dice jump and turn once around themselves while the next colour comes
+     * up. The same face stays on top, so it never looks like a roll. Nothing
+     * waits for it: a roll that comes sooner ends it.
+     */
+    function spinDice(seat: Seat | null, rate: number) {
+      if (seat === diceSeat) return;
+      restDice();
+      diceSeat = seat;
+      const timeline = gsap.timeline({ onUpdate: invalidate });
+      const { hop, apart, height } = DICE_PASS;
+      const fade = { value: 0 };
+      const inks = [
+        ...diceMaterials.current.map((material) => ({
+          color: material?.color,
+          to: new THREE.Color(diceColor(seat)),
+        })),
+        {
+          color: pipMaterial.color,
+          to: new THREE.Color(PLAYER_INKS[seat ?? 0]),
+        },
+      ].map((ink) => ({ ...ink, from: ink.color?.clone() }));
+      timeline.to(
+        fade,
+        {
+          value: 1,
+          duration: hop,
+          ease: "sine.inOut",
+          onUpdate: () => {
+            for (const { color, from, to } of inks)
+              if (from) color?.lerpColors(from, to, fade.value);
+          },
+        },
+        apart / 2,
+      );
+      for (const [index, die] of dice.current.entries()) {
+        if (!die) continue;
+        const at = index * apart;
+        const still = die.quaternion.clone();
+        const turn = { angle: 0 };
+        timeline.to(
+          turn,
+          {
+            angle: Math.PI * 2,
+            duration: hop,
+            ease: "sine.inOut",
+            onUpdate: () => {
+              die.quaternion
+                .setFromAxisAngle(UPRIGHT, turn.angle)
+                .multiply(still);
+            },
+          },
+          at,
+        );
+        timeline.to(
+          die.position,
+          {
+            keyframes: [
+              {
+                y: DIE_REST_Y + height,
+                duration: hop / 2,
+                ease: "power2.out",
+              },
+              { y: DIE_REST_Y, duration: hop / 2, ease: "power2.in" },
+            ],
+          },
+          at,
+        );
+      }
+      timeline.timeScale(rate);
+      passing = timeline;
+    }
+    /**
+     * The dice wait in the colour of whoever plays; the last total goes away.
+     * They jump to it at this `rate`, or have it at once without one.
+     */
+    function passDice(view: PublicState | null, rate?: number) {
       const roll = view?.lastRoll ?? null;
       const hidden = director.getSnapshot().starterHidden;
-      paintDice(hidden ? null : (view?.activeSeat ?? null));
+      const seat = hidden ? null : (view?.activeSeat ?? null);
+      if (rate) spinDice(seat, rate);
+      else paintDice(seat);
       showScore(roll?.seat === view?.activeSeat ? roll : null);
     }
     /** Outlines the space a thrown pawn is about to reach, in the roller's colour. */
@@ -1489,6 +1584,7 @@ function SceneContent(props: BoardProps) {
     }
     function snap(next: PublicState | null) {
       restKeys();
+      restDice();
       if (destination.current) destination.current.visible = false;
       if (cashFlight.current) cashFlight.current.visible = false;
       const crowded = crowdedMatch(next);
@@ -1523,6 +1619,7 @@ function SceneContent(props: BoardProps) {
       }
       timelines.current.clear();
       restKeys();
+      restDice();
       if (pulse.current) pulse.current.visible = false;
       if (destination.current) destination.current.visible = false;
       if (sparks.current) sparks.current.visible = false;
@@ -1878,7 +1975,7 @@ function SceneContent(props: BoardProps) {
       if (starterHidden === now.starterHidden) return;
       starterHidden = now.starterHidden;
       if (starterHidden) return;
-      passDice(now.viewState);
+      passDice(now.viewState, now.reducedMotion ? undefined : 1);
       invalidate();
     });
     const unregister = director.register({
@@ -2404,7 +2501,7 @@ function SceneContent(props: BoardProps) {
             ),
           ]);
         } else if (event.type === "TurnAdvanced") {
-          passDice(context.next);
+          passDice(context.next, context.playbackRate);
           invalidate();
         } else if (event.type === "ChampionshipChanged") {
           if (event.host) await moveChampionship(event.host, context);
