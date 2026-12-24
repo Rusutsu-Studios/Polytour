@@ -164,6 +164,14 @@
   border-radius: 50%;
   background: color-mix(in srgb, var(--player-color) 30%, #ffffff);
 }
+/* A tall piece fills its picture from edge to edge: smaller, and swaying around
+   its middle, it never leaves the circle. */
+.show-player .avatar-pawn {
+  width: 80%;
+  height: 80%;
+  margin: auto;
+  transform-origin: 50% 50%;
+}
 .show-player strong {
   max-width: 13em;
   margin: 0 0.6em 0 -0.6em;

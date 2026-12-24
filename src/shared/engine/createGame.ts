@@ -88,6 +88,7 @@ export const DEFAULT_GAME_CONFIG = {
   turnOrderRule: "clockwise",
   sellBackPercent: 100,
   sellBeyondDebt: true,
+  debtLimitedToAssets: true,
   extraRollOnDouble: true,
   tripleDoubleToIsland: true,
   botDifficulty: "medium",
@@ -861,6 +862,9 @@ function animationBudget(events: readonly GameEvent[]): number {
         );
       case "PurchaseUnaffordable":
         return total + DECISION_TIMING.noticeAnimation;
+      case "CardAimed":
+      case "SaleConfirmed":
+        return total + DECISION_TIMING.choiceAnimation;
       case "PropertyDowngraded":
         return total + DECISION_TIMING.wreckAnimation;
       case "ChampionshipChanged":
@@ -1004,7 +1008,11 @@ function resolver(
     }
     return false;
   };
-  const bankrupt = (seat: Seat, creditor: Seat | null) => {
+  const bankrupt = (
+    seat: Seat,
+    creditor: Seat | null,
+    debt?: { readonly owed: number; readonly paid: number },
+  ) => {
     const player = getPlayer(state, seat);
     clearHost(player.properties);
     secrets({ discard: [...state.discard, ...player.heldCards] });
@@ -1012,21 +1020,24 @@ function resolver(
       type: "PlayerBankrupt",
       seat,
       creditor,
-      writtenOff: -Math.min(0, player.cash),
+      writtenOff: Math.max(0, -player.cash),
+      ...(debt ? { debt } : {}),
       turnOrder: state.turnOrder.filter((candidate) => candidate !== seat),
       roundSeatsRemaining: state.roundSeatsRemaining.filter(
         (candidate) => candidate !== seat,
       ),
     });
   };
+  /** What a player could pay at most: their cash and every property sold. */
+  const assets = (player: PlayerState) =>
+    player.properties.reduce(
+      (sum, tile) => sum + propertyRefund(state, tile),
+      player.cash,
+    );
   const insolvency = (seat: Seat, creditor: Seat | null) => {
     const player = getPlayer(state, seat);
     if (player.bankrupt || player.cash >= 0) return;
-    const refund = player.properties.reduce(
-      (sum, tile) => sum + propertyRefund(state, tile),
-      0,
-    );
-    if (player.cash + refund < 0 || player.properties.length === 0)
+    if (assets(player) < 0 || player.properties.length === 0)
       bankrupt(seat, creditor);
     else open({ kind: "sell", seat, targets: player.properties, creditor });
   };
@@ -1044,10 +1055,18 @@ function resolver(
       ["Birthday", "Charity", "Patron"].includes(reason)
     )
       amount = Math.min(amount, Math.max(0, getPlayer(state, from).cash));
-    if (tile !== undefined && to !== null)
-      emit({ type: "RentPaid", seat: from, owner: to, tile, amount });
-    else emit({ type: "MoneyTransferred", from, to, amount, reason });
-    insolvency(from, to);
+    // Another player never gets more than the debtor is worth. The bank buys back
+    // the properties for it, which is what `writtenOff` then records.
+    const owed = amount;
+    if (to !== null && state.config.debtLimitedToAssets === true)
+      amount = Math.min(amount, Math.max(0, assets(getPlayer(state, from))));
+    if (amount > 0 || amount === owed) {
+      if (tile !== undefined && to !== null)
+        emit({ type: "RentPaid", seat: from, owner: to, tile, amount });
+      else emit({ type: "MoneyTransferred", from, to, amount, reason });
+    }
+    if (amount < owed) bankrupt(from, to, { owed, paid: amount });
+    else insolvency(from, to);
   };
   /** Reference flights reach unowned and own properties; see WorldTourRule. */
   const travelTargets = (player: PlayerState): number[] => {
@@ -1155,7 +1174,7 @@ function resolver(
   const moveTo = (seat: Seat, target: number) => {
     move(seat, clockwiseSteps(getPlayer(state, seat).position, target));
   };
-  const roll = (seat: Seat) => {
+  const roll = (seat: Seat, power?: number) => {
     const player = getPlayer(state, seat);
     let dice = context.dice;
     if (!dice) {
@@ -1172,6 +1191,7 @@ function resolver(
       dice,
       isDouble,
       purpose: isEscapeRoll ? "escape" : "move",
+      ...(power === undefined ? {} : { power }),
     });
     emit({ type: "TurnPhaseChanged", phase: "resolve" });
     if (isEscapeRoll && !isDouble) {
@@ -1626,7 +1646,7 @@ function resolver(
       case "Roll":
         if (getPlayer(state, seat).travelPending)
           emit({ type: "TravelOptionChanged", seat, available: false });
-        roll(seat);
+        roll(seat, action.power);
         break;
       case "PayIsland":
         if (pending.kind === "island")
@@ -1701,6 +1721,16 @@ function resolver(
       case "SellMany":
         if (pending.kind === "sell") {
           const tiles = action.type === "Sell" ? [action.tile] : action.tiles;
+          emit({
+            type: "SaleConfirmed",
+            seat,
+            creditor: pending.creditor,
+            tiles,
+            amount: tiles.reduce(
+              (sum, tile) => sum + propertyRefund(state, tile),
+              0,
+            ),
+          });
           for (const tile of tiles) {
             const amount = propertyRefund(state, tile);
             clearHost([tile]);
@@ -1734,6 +1764,7 @@ function resolver(
           const property = getProperty(state, action.tile);
           if (!property) throw new Error("Card target requires property");
           const tile = action.tile;
+          emit({ type: "CardAimed", seat, card: pending.card, tile });
           if (SHIELDED_CARDS.includes(pending.card) && property.shielded)
             emit({ type: "ShieldBroken", seat, tile });
           else if (pending.card === "Earthquake")
@@ -2108,6 +2139,18 @@ function applyActionWithContext(
       error: {
         code: "invalid-dice",
         message: "Dice must be two integers from 1 to 6",
+      },
+    };
+  if (
+    action.type === "Roll" &&
+    action.power !== undefined &&
+    (!Number.isInteger(action.power) || action.power < 1 || action.power > 100)
+  )
+    return {
+      ok: false,
+      error: {
+        code: "illegal-action",
+        message: "The power of a throw is an integer from 1 to 100",
       },
     };
   if (!isLegalAction(state, seat, action))
@@ -2517,6 +2560,36 @@ function botReserve(state: PublicState, seat: Seat): number {
   );
 }
 
+/**
+ * What a bot sells for its debt, the least useful property first. Where the room
+ * takes several at once it confirms them all together, the same ones as one by
+ * one, so the table reads a single sale.
+ */
+function botSale(state: PublicState, seat: Seat, hard: boolean): Action {
+  const tiles: number[] = [];
+  let left = state;
+  for (;;) {
+    const { cash, properties } = getPlayer(left, seat);
+    if (tiles.length > 0 && (cash >= 0 || properties.length === 0)) break;
+    const refund = (tile: number) => propertyRefund(left, tile);
+    const loss = (tile: number) =>
+      hard
+        ? acquisitionValue(left, tile, seat) / Math.max(1, refund(tile))
+        : refund(tile);
+    const tile = [...properties].sort((a, b) => loss(a) - loss(b) || a - b)[0];
+    tiles.push(tile);
+    if (state.config.sellBeyondDebt !== true) break;
+    left = applyEvent(left, {
+      type: "PropertySold",
+      seat,
+      tile,
+      amount: refund(tile),
+    });
+  }
+  return tiles.length === 1
+    ? { type: "Sell", tile: tiles[0] }
+    : { type: "SellMany", tiles };
+}
 export function botAction(
   state: PublicState,
   seat: Seat,
@@ -2646,16 +2719,9 @@ export function botAction(
         : timeoutAction(state);
     }
     case "sell":
-      if (optionalSale(state, seat)) return { type: "Decline" };
-      if (difficulty === "hard")
-        return [...actions].sort((a, b) => {
-          if (a.type !== "Sell" || b.type !== "Sell") return 0;
-          const loss = (tile: number) =>
-            acquisitionValue(state, tile, seat) /
-            Math.max(1, propertyRefund(state, tile));
-          return loss(a.tile) - loss(b.tile) || a.tile - b.tile;
-        })[0];
-      return timeoutAction(state);
+      return optionalSale(state, seat)
+        ? { type: "Decline" }
+        : botSale(state, seat, difficulty === "hard");
     case "card-target":
       if (difficulty === "hard" && pending.card === "Land Swap")
         return hardSwapTarget(state, seat, actions);
@@ -2756,6 +2822,11 @@ export function createGame(
     typeof config.sellBeyondDebt !== "boolean"
   )
     throw new RangeError("Extra sale rule must be a boolean");
+  if (
+    config.debtLimitedToAssets !== undefined &&
+    typeof config.debtLimitedToAssets !== "boolean"
+  )
+    throw new RangeError("Limited debt rule must be a boolean");
   if (
     config.startLandingBonus !== undefined &&
     typeof config.startLandingBonus !== "boolean"
@@ -2906,6 +2977,7 @@ export function createGame(
       turnOrderRule,
       sellBackPercent: config.sellBackPercent ?? economy.sellBackPercent,
       sellBeyondDebt: config.sellBeyondDebt ?? true,
+      debtLimitedToAssets: config.debtLimitedToAssets ?? true,
     },
     players,
     properties: board

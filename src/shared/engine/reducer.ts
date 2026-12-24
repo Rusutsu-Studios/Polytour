@@ -202,6 +202,8 @@ export function applyEvent(state: PublicState, event: GameEvent): PublicState {
         event.seat,
       );
     case "PurchaseUnaffordable":
+    case "CardAimed":
+    case "SaleConfirmed":
       return state;
     case "RentPaid":
       return cashChange(

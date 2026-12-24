@@ -31,7 +31,8 @@ House rules for a new picture:
 
 `DrawnCard.tsx` frames the picture in white with a yellow deck behind it and a
 question mark seal, on its lower right corner like on the board and on the fan of a
-Surprise space. The same card appears on the stage of a moment, in How to play
+Surprise space. The same card appears on the stage of a moment, again when its player has
+chosen a target, in How to play
 and, cropped, over a card held in a hand. In a match, a drawn card shows only its
 title, its picture and one short line; How to play keeps the full description and
 rule notes. Good cards stand on a pink band, bad ones on a red band.
@@ -40,6 +41,10 @@ The same pictures stand wherever the interface talks about the same thing: the f
 rules of How to play (Roll Again, Contractor, Taxes, Stadium Call), the three ways off
 the island (`SpaceArt.tsx`), a forced sale before a city is chosen (Forced Sale) and the
 news of the championship (Stadium Call).
+
+`sale.webp`, a house turned into coins, is a card that nobody draws, like Taxes: it
+stands in the news of what a player sells for a debt (`ChoiceNotice.tsx`), on lilac and
+without a question mark. The strip of a sale is too low for its arrow, which is white too.
 
 The small cards beside a player's name use `src/client/ui/held/<card>.webp` (66x90):
 the heart of the three kept cards, cut from the large pictures at x, y, width, height =
@@ -97,10 +102,10 @@ change a rule.
 
 ## Generated notice scenes
 
-The "cannot afford" notice (#98) shows a generated cartoon scene in a
-frame on the band, chosen by the player's colour (`src/client/ui/notice/buy-<seat>.webp`,
-`buyout-<buyer>-<owner>.webp`). The images hold no text: the game writes the
-real price on the blank sign, and every word beside it stays HTML in both languages.
+The "cannot afford" note (#98) shows a generated cartoon scene, cropped
+around its people, chosen by the player's colour (`src/client/ui/notice/buy-<seat>.webp`,
+`buyout-<buyer>-<owner>.webp`). The images hold no text: their sign
+stays blank, and every word beside them is HTML in both languages.
 No competitor artwork, name or composition is used in prompts or images.
 
 **Recipe**, so later scenes and cards keep exactly this style. The full
@@ -128,8 +133,8 @@ prompts, seeds and edit chain are in `tools/art/notice-recipe.json`.
   pockets, wallets and coins are what they claim to be. Thumbnails hide
   extra arms and floating objects.
 - Run the tools with ComfyUI's bundled Python (it has Pillow, NumPy and
-  SciPy). `find-sign.py image.png` measures the blank sign; its
-  stage centre and width go in `SIGNS` in `src/client/ui/NoticePicture.tsx`.
+  SciPy). `find-sign.py image.png` measures the blank sign, for a
+  scene that would write on it.
 
 Seats 1 and 3 (blue and green) have painted scenes. For the others the game lays the
 player's colour over one of the painted ones: the coral scenes were made for an older red

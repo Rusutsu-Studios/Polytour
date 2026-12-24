@@ -59,6 +59,7 @@ import { sellsTogether, toggleSale } from "./sale-selection.js";
 import { useSeatPawns } from "./seat-pawns.js";
 import { loadBoardSpots } from "./useBoardFocus.js";
 import { useMoneyMoves } from "./useMoneyMoves.js";
+import { useSpotlight } from "./useSpotlight.js";
 import "./MatchView.css";
 import "./ToolDrawer.css";
 
@@ -449,6 +450,10 @@ export default function MatchView({
     }, 90);
     return () => clearTimeout(timer);
   });
+  const { spotlight, pinned, hover, pin } = useSpotlight(
+    game,
+    salePending !== null || picking || ended,
+  );
   const pending = authoritative.pending;
   // Your own choice already has the place where the question goes.
   const ownChoice = pending !== null && mySeats.includes(pending.seat);
@@ -622,6 +627,7 @@ export default function MatchView({
               saleSelected={saleSelected}
               saleBlocked={saleBlocked}
               won={lit}
+              spotlight={spotlight}
             />
           }
         >
@@ -649,6 +655,7 @@ export default function MatchView({
               saleSelected={saleSelected}
               saleBlocked={saleBlocked}
               won={lit}
+              spotlight={spotlight}
             />
           </Suspense>
         </SceneBoundary>
@@ -928,6 +935,9 @@ export default function MatchView({
                 if (gone) replaceAbsent(player.seat, player.name, button);
                 else showTool("room", button);
               }}
+              spotlit={pinned === player.seat}
+              onSpotlight={hover}
+              onPinSpotlight={pin}
               pausedAt={pausedAt}
               moves={moves}
             />

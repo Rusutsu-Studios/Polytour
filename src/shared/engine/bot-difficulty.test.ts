@@ -7,8 +7,10 @@ import {
   botAction,
   createGame,
   DEFAULT_GAME_CONFIG,
+  isLegalAction,
   legalActions,
   propertyInvestedValue,
+  propertyRefund,
   toPublic,
 } from "./index.js";
 
@@ -229,6 +231,41 @@ describe("bot difficulty", () => {
     expect(botAction(state, 0, "hard")).toEqual({ type: "Sell", tile: 31 });
   });
 
+  it("a bot names every property its debt needs at once", () => {
+    const debtor = (sellBeyondDebt: boolean): PublicState => {
+      const state = own(own(fixture(-700_000), [13, 15], 0, 2), [31], 0);
+      return {
+        ...state,
+        config: { ...state.config, sellBeyondDebt },
+        pending: {
+          kind: "sell",
+          seat: 0,
+          targets: [13, 15, 31],
+          creditor: null,
+          deadline: 1000,
+        },
+      };
+    };
+    for (const difficulty of ["easy", "medium", "hard"] as const) {
+      const grouped = botAction(debtor(true), 0, difficulty);
+      expect(isLegalAction(debtor(true), 0, grouped)).toBe(true);
+      // Rooms that close the sale at zero still sell one by one, and start with
+      // the same property.
+      const single = botAction(debtor(false), 0, difficulty);
+      if (grouped.type !== "SellMany" || single.type !== "Sell")
+        throw new Error("Expected one grouped and one single sale");
+      expect(grouped.tiles[0]).toBe(single.tile);
+      // Never one more than the debt needs.
+      const refund = (tiles: readonly number[]) =>
+        tiles.reduce(
+          (sum, tile) => sum + propertyRefund(debtor(true), tile),
+          0,
+        );
+      expect(refund(grouped.tiles)).toBeGreaterThanOrEqual(700_000);
+      expect(refund(grouped.tiles.slice(0, -1))).toBeLessThan(700_000);
+    }
+  });
+
   it("every difficulty stops selling once the debt is settled", () => {
     const state = {
       ...own(own(fixture(0), [13, 15], 0, 2), [31], 0),
@@ -391,7 +428,7 @@ describe("bot difficulty", () => {
             const seat = state.pending?.seat;
             if (seat === undefined) throw new Error("Missing decision");
             const action = botAction(state, seat, level);
-            expect(legalActions(state, seat)).toContainEqual(action);
+            expect(isLegalAction(state, seat, action)).toBe(true);
             return action;
           },
         );

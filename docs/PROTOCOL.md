@@ -210,6 +210,11 @@ debug socket has been removed; `/api/health` remains.
   seat. Intents carry an optional `seat` for a local player; a device may only name
   its own seat or its local players (`not-your-seat`). Local players connect,
   disconnect and get their 60-second grace together with their device.
+- Protocol version 13 adds two public events that change no state and come right before
+  what they announce: `CardAimed {seat, card, tile}` when a card has its target, and
+  `SaleConfirmed {seat, creditor, tiles, amount}` when a seller confirms. `Roll` takes an
+  optional `power`, an integer from 1 to 100, which `DiceRolled` repeats to the table: it
+  only changes how the throw looks, never the dice. Older clients reload.
 - Protocol version 12 changes the values of `pawn`: six figurines made way for six
   pieces (`scooter`, `suitcase`, `balloon`, `train`, `globe`, `ship`). Older clients
   reload; a room saved with a former value sends the piece that replaces it.
@@ -257,9 +262,9 @@ debug socket has been removed; `/api/health` remains.
   (nullable
   `you.seat`, `lobby.locked`, `lobby.waiting`, `seats[n].controller`); older
   clients reload. Version 3 reloaded clients before the regrouped board.
-  New rooms freeze rules version 15 (eight places) with `boardRule: "country"`,
+  New rooms freeze rules version 16 (eight places) with `boardRule: "country"`,
   `economyRule: "reference"`, `hotelPurchaseRule: "staged-hotels"`,
-  `sellBackPercent: 100`, `sellBeyondDebt: true`, `worldTourRule: "free-and-own"`,
+  `sellBackPercent: 100`, `sellBeyondDebt: true`, `debtLimitedToAssets: true`, `worldTourRule: "free-and-own"`,
   `resortFestivals: false`,
   `fourResortRent: true`, `buildAfterBuyout: true`, `escapeCard: true`,
   `chanceRule: "reworked"`, `startLandingBonus: true`, `startExtraRoll: true`,
@@ -290,6 +295,8 @@ debug socket has been removed; `/api/health` remains.
   rooms through version 14 omit them or report `false` and `3`. A `roll` pending may
   carry `again: "double" | "start" | "card"`, the reason for an extra roll; it is
   absent on a turn's first roll and on decisions saved before the field existed.
+  The optional `debtLimitedToAssets` marker is server-owned: rooms through version 15
+  omit it or report `false`, and their `PlayerBankrupt` never carries `debt`.
   The `hotelsAllowed` room setting defaults to `true`; a saved room or snapshot
   without it keeps Hotels.
   Lobby snapshots expose their frozen rule markers separately from room settings.
@@ -496,7 +503,8 @@ type GameEvent =
   | { type: "SentToIsland"; seat: Seat; reason: "tile" | "card" | "triple-double" }
   | { type: "IslandEscapeFailed"; seat: Seat; islandTurns: number }
   | { type: "LeftIsland"; seat: Seat; method: "pay" | "doubles" | "released" | "card" }
-  | { type: "PlayerBankrupt"; seat: Seat; creditor: Seat | "bank"; writtenOff: number } // bank absorbs writtenOff
+  | { type: "PlayerBankrupt"; seat: Seat; creditor: Seat | null; writtenOff: number; // bank absorbs writtenOff
+      debt?: { owed: number; paid: number } } // another player received only what was left
   | { type: "MonopolyThreat"; seat: Seat; kind: InstantWinKind; missingTiles: TileId[] } // UI warning
   | { type: "GameOver"; winner: Seat; kind: WinKind; standings: Standing[] };        // always exactly one winner
 ```

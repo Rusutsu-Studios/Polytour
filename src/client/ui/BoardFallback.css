@@ -111,6 +111,15 @@
   color: var(--off-text);
   filter: grayscale(1);
 }
+/* The spaces of one player, asked for from their panel. */
+.flat-board button[data-lit="true"] {
+  outline: 4px solid var(--owner);
+  outline-offset: -4px;
+}
+.flat-board[data-spotlight] button:not([data-lit="true"]) {
+  background: var(--off);
+  color: var(--off-text);
+}
 .flat-board-note {
   display: grid;
   grid-area: 2 / 2 / 9 / 9;

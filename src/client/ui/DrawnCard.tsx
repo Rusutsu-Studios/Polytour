@@ -9,11 +9,13 @@ export default function DrawnCard({
   card: Card;
   roll?: number;
 }) {
+  // The question mark belongs to the Surprise cards.
+  const seal = card !== "Taxes" && card !== "Sale";
   return (
     <div className="drawn-card" aria-hidden="true">
       <div className="drawn-card-face print">
         <CardArt className="chance-art" card={card} roll={roll} />
-        {card !== "Taxes" && <i className="drawn-card-seal">?</i>}
+        {seal && <i className="drawn-card-seal">?</i>}
       </div>
     </div>
   );

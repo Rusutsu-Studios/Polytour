@@ -18,6 +18,7 @@ import {
 } from "./board-display.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import SpaceArt from "./SpaceArt.js";
+import type { Spotlight } from "./useSpotlight.js";
 import "./BoardFallback.css";
 
 /** Where a space sits on the ring: Start at the bottom right, then clockwise. */
@@ -45,6 +46,7 @@ export default function BoardFallback({
   targets,
   picked,
   won,
+  spotlight,
   config,
 }: {
   state: PublicState | null;
@@ -56,6 +58,8 @@ export default function BoardFallback({
   picked?: number | null;
   /** The spaces that won a finished match. */
   won?: readonly number[] | null;
+  /** The spaces of the player whose panel is asked about. */
+  spotlight?: Spotlight | null;
   config?: GameConfig;
 }) {
   const choices = targets ?? saleTargets;
@@ -66,6 +70,7 @@ export default function BoardFallback({
       className="flat-board"
       data-sale-active={saleTargets !== undefined}
       data-pick-active={targets != null}
+      data-spotlight={spotlight?.seat}
       aria-label={t("Plateau accessible", "Accessible board")}
     >
       <div className="flat-board-note">
@@ -95,6 +100,7 @@ export default function BoardFallback({
             data-sale={saleTargets?.includes(tile.index) || undefined}
             data-pick={targets?.includes(tile.index) || undefined}
             data-won={won?.includes(tile.index) || undefined}
+            data-lit={spotlight?.tiles.includes(tile.index) || undefined}
             aria-pressed={
               choices?.includes(tile.index)
                 ? Boolean(chosen?.includes(tile.index))

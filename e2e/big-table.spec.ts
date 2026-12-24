@@ -257,7 +257,7 @@ test("the player in turn and your own card stand out among eight", async ({
   await expect(page.locator(".player-card[data-own]")).toHaveCount(1);
   await expect(label).toHaveText("À vous !");
   await expect(
-    card(6).getByRole("img", { name: "2 propriétés" }),
+    card(6).getByRole("button", { name: "2 propriétés de Cleo" }),
   ).toBeVisible();
   await expect(card(0).getByRole("img", { name: "0 propriété" })).toBeVisible();
 
@@ -432,6 +432,70 @@ test("a decision and a rent leave every card of a full table readable", async ({
   expect(await read()).not.toContain(false);
 });
 
+test("the house of a player lights their spaces on the board", async ({
+  page,
+}) => {
+  await tableOfEight(page, (state) => owning(state, 6));
+  const board = page.locator(".canvas-layer");
+  await expect(board).toHaveAttribute("data-scene-ready", "true");
+  const lots = page
+    .locator('.player-card[data-seat="6"]')
+    .getByRole("button", { name: "2 propriétés de Cleo" });
+  await expect(board).not.toHaveAttribute("data-spotlight", /./);
+  // Under the pointer they light up, for as long as it stays.
+  await lots.hover();
+  await expect(board).toHaveAttribute("data-spotlight", "1 6");
+  await page.mouse.move(720, 450);
+  await expect(board).not.toHaveAttribute("data-spotlight", /./);
+  // A press keeps them lit, with the keyboard too, until the next one.
+  await lots.focus();
+  await page.keyboard.press("Enter");
+  await expect(lots).toHaveAttribute("aria-pressed", "true");
+  await expect(board).toHaveAttribute("data-spotlight", "1 6");
+  await page.keyboard.press("Escape");
+  await expect(lots).toHaveAttribute("aria-pressed", "false");
+});
+
+for (const count of [5, 6, 8]) {
+  test(`the game log hides none of ${count} players`, async ({ page }) => {
+    await tableOfEight(page, (state) => ({
+      ...state,
+      players: state.players.slice(0, count),
+    }));
+    await page.getByRole("button", { name: "Carnet de voyage" }).click();
+    const journal = page.locator(".tool-drawer--journal");
+    await expect(journal).toBeVisible();
+    for (const size of [...DESKTOP_SIZES, { width: 1366, height: 650 }]) {
+      await page.setViewportSize(size);
+      await expect(async () => {
+        const box = await journal.boundingBox();
+        if (!box) throw new Error("The log has no box");
+        // Still tall enough to read a few lines.
+        expect(box.height).toBeGreaterThan(200);
+        const parts = await page
+          .locator(
+            ".player-medallion, .player-name, .player-cash, .player-tags, .player-turn",
+          )
+          .evaluateAll((elements) =>
+            elements.map((element) => {
+              const { left, right, top, bottom } =
+                element.getBoundingClientRect();
+              return { left, right, top, bottom };
+            }),
+          );
+        expect(parts.length).toBeGreaterThanOrEqual(count * 4);
+        for (const part of parts)
+          expect(
+            box.x + box.width <= part.left ||
+              part.right <= box.x ||
+              box.y + box.height <= part.top ||
+              part.bottom <= box.y,
+          ).toBe(true);
+      }).toPass({ timeout: 5_000 });
+    }
+  });
+}
+
 for (const count of [4, 8]) {
   test(`a note about any of ${count} players hides nobody and no space`, async ({
     page,
@@ -460,8 +524,16 @@ for (const count of [4, 8]) {
     ]) {
       await page.setViewportSize(size);
       for (const seat of SEATS.slice(1, count)) {
-        // The longest note of all, by its two sentences.
-        table.events([{ type: "SentToIsland", seat, reason: "triple-double" }]);
+        // The longest note of all, by the name of the city.
+        table.events([
+          {
+            type: "PurchaseUnaffordable",
+            seat,
+            tile: 4,
+            purchase: "buy",
+            price: 9_000_000,
+          },
+        ]);
         await expect(note).toBeVisible();
         await expect(async () => {
           const [box] = await boxes(".event-note");
@@ -538,7 +610,8 @@ test("everyone follows a sale, then sees who goes bankrupt", async ({
       type: "PlayerBankrupt",
       seat: 6,
       creditor: 0,
-      writtenOff: 350_000,
+      writtenOff: 240_000,
+      debt: { owed: 650_000, paid: 300_000 },
       turnOrder: [0, 1, 2, 3, 4, 5, 7],
       roundSeatsRemaining: [0, 1, 2, 3, 4, 5, 7],
     },
@@ -546,7 +619,7 @@ test("everyone follows a sale, then sees who goes bankrupt", async ({
   const notice = page.locator(".notice-dialog");
   await expect(notice.getByRole("heading")).toHaveText("Cleo est en faillite");
   await expect(page.locator("#notice-description")).toHaveText(
-    "Camille reçoit tout : la banque paie les 350 k manquants. 2 propriétés de nouveau libres.",
+    "Camille reçoit ce qui reste : 300 k sur 650 k. 2 propriétés de nouveau libres.",
   );
   // The seventh colour has no picture of its own: it is tinted over another.
   await expect(notice.locator("image")).toHaveCount(2);
@@ -565,8 +638,34 @@ test("everyone follows a sale, then sees who goes bankrupt", async ({
   ]);
   await expect(notice.getByRole("heading")).toHaveText("Hugo est en faillite");
   await expect(page.locator("#notice-description")).toHaveText(
-    /^(Aucune propriété à reprendre|\d+ propriétés? de nouveau libres?)\.$/,
+    /^(Aucune propriété à reprendre|\d+\s(?:propriété|propriétés) de nouveau libres?)\.$/,
   );
+  await page.getByRole("button", { name: "Continuer", exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  // Not a coin left, then a room opened when the bank still added the rest.
+  for (const [seat, share, text] of [
+    [
+      5,
+      { writtenOff: 0, debt: { owed: 90_000, paid: 0 } },
+      /^Il ne reste rien/,
+    ],
+    [4, { writtenOff: 350_000 }, /la banque paie les 350\sk manquants/],
+  ] as const) {
+    const left = ([0, 1, 2, 3, 4] as const).filter((other) => other < seat);
+    table.events([
+      {
+        type: "PlayerBankrupt",
+        seat,
+        creditor: 0,
+        ...share,
+        turnOrder: left,
+        roundSeatsRemaining: left,
+      },
+    ]);
+    await expect(page.locator("#notice-description")).toHaveText(text);
+    await page.getByRole("button", { name: "Continuer", exact: true }).click();
+    await expect(notice).toHaveCount(0);
+  }
 });
 
 test("a seller shares the city they look at before confirming", async ({

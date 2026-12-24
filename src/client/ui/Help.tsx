@@ -94,6 +94,10 @@ export default function Help({
                     " S’arrêter sur le départ vous fait aussi rejouer.",
                     " Landing on Start also lets you roll again.",
                   )}
+                {t(
+                  " Gardez le bouton appuyé pour lancer plus fort : c’est pour le spectacle, le résultat reste au hasard.",
+                  " Hold the button to throw harder: it is only for show, the result stays random.",
+                )}
               </span>
             </li>
             <li>
@@ -119,6 +123,11 @@ export default function Help({
                   "Un rachat peut renverser la partie. Vendez des propriétés si vous devez payer plus que votre trésorerie.",
                   "A buyout can change ownership. Sell properties if a payment exceeds your cash.",
                 )}
+                {config.debtLimitedToAssets === true &&
+                  t(
+                    " Si tout vendre ne suffit pas, c’est la faillite : l’autre joueur reçoit seulement ce qu’il vous reste.",
+                    " If selling everything is not enough, you go bankrupt: the other player gets only what you have left.",
+                  )}
               </span>
             </li>
             <li>

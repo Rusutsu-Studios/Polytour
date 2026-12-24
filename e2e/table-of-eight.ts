@@ -1,6 +1,7 @@
 import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { PAWNS, SEATS } from "../src/shared/board/index.js";
 import {
+  type Action,
   createGame,
   DEFAULT_GAME_CONFIG,
   type GameEvent,
@@ -46,14 +47,18 @@ export function lobbyOf(
     fourResortRent: DEFAULT_GAME_CONFIG.fourResortRent,
     buildAfterBuyout: DEFAULT_GAME_CONFIG.buildAfterBuyout,
     chanceRule: DEFAULT_GAME_CONFIG.chanceRule,
-    seats: players.map((player, index) => ({
-      seat: SEATS[index],
-      name: player.name,
-      control: player.control,
-      controller: null,
-      online: true,
-      pawn: PAWNS[index],
-    })),
+    // A room has four places or eight; those nobody took stay empty.
+    seats: SEATS.slice(0, players.length > 4 ? 8 : 4).map((seat) => {
+      const player = players[seat];
+      return {
+        seat,
+        name: player?.name ?? "",
+        control: player?.control ?? null,
+        controller: null,
+        online: player !== undefined,
+        pawn: player ? PAWNS[seat] : null,
+      };
+    }),
   };
 }
 
@@ -83,7 +88,7 @@ export async function tableOfEight(
   });
   let socket: WebSocketRoute | undefined;
   let seq = 0;
-  const sent: { type: string; tile?: number | null }[] = [];
+  const sent: { type: string; tile?: number | null; action?: Action }[] = [];
   await page.route("**/api/rooms", (route) =>
     route.fulfill({
       status: 201,

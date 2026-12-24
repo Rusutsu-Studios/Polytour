@@ -1,8 +1,8 @@
 import type { ChanceCard } from "../../shared/engine/index.js";
 import "./CardArt.css";
 
-/** Taxes are paid on a card like any other, but nobody draws it. */
-export type Card = ChanceCard | "Taxes";
+/** Taxes and the sale for a debt look like a card, but nobody draws them. */
+export type Card = ChanceCard | "Taxes" | "Sale";
 
 /** One cut-out subject per card (docs/CARD_ART.md), named after the card. */
 const SUBJECTS = import.meta.glob<string>("./cards/*.webp", {
@@ -36,6 +36,7 @@ export const CARD_GROUND: Readonly<Record<Card, string>> = {
   Earthquake: LILAC,
   "Land Swap": LILAC,
   "Forced Sale": LILAC,
+  Sale: LILAC,
   "Power Cut": LILAC,
   Shield: MINT,
   "Guardian Angel": GOLD,

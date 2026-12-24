@@ -69,6 +69,11 @@ export type GameConfig = {
   readonly sellBackPercent?: 50 | 100;
   /** Missing on saves before rules version 14: a forced sale stops at zero. */
   readonly sellBeyondDebt?: boolean;
+  /**
+   * Missing on saves before rules version 16: the bank makes up what a bankrupt
+   * player cannot pay another player.
+   */
+  readonly debtLimitedToAssets?: boolean;
   readonly extraRollOnDouble?: boolean;
   /** Missing on existing saves: the third consecutive double sends you to the island. */
   readonly tripleDoubleToIsland?: boolean;
@@ -325,6 +330,8 @@ export type DiceRolledEvent = {
   readonly dice: readonly [number, number];
   readonly isDouble: boolean;
   readonly purpose: "move" | "escape";
+  /** How hard the player threw, from 1 to 100. For show: never moves a die. */
+  readonly power?: number;
 };
 export type PlayerMovedEvent = {
   readonly type: "PlayerMoved";
@@ -462,6 +469,27 @@ export type GameEvent =
       readonly roll?: number;
     }
   | { readonly type: "CardUsed"; readonly seat: Seat; readonly card: KeepCard }
+  /**
+   * Where a player aims the card they drew, just before its effect. Public notice
+   * only; no state change.
+   */
+  | {
+      readonly type: "CardAimed";
+      readonly seat: Seat;
+      readonly card: TargetCard;
+      readonly tile: number;
+    }
+  /**
+   * What a player sells in one confirmation to settle a debt, just before the
+   * properties go. Public notice only; no state change.
+   */
+  | {
+      readonly type: "SaleConfirmed";
+      readonly seat: Seat;
+      readonly creditor: Seat | null;
+      readonly tiles: readonly number[];
+      readonly amount: number;
+    }
   | {
       readonly type: "PropertyDowngraded";
       readonly tile: number;
@@ -501,7 +529,10 @@ export type GameEvent =
       readonly type: "PlayerBankrupt";
       readonly seat: Seat;
       readonly creditor: Seat | null;
+      /** What the bank puts in to bring the player back to zero. */
       readonly writtenOff: number;
+      /** Set when another player received only what was left. */
+      readonly debt?: { readonly owed: number; readonly paid: number };
       readonly turnOrder: readonly Seat[];
       readonly roundSeatsRemaining: readonly Seat[];
     }
@@ -512,7 +543,11 @@ export type GameEvent =
       /** The new controller's name, when a person takes over a bot's place. */
       readonly name?: string;
     };
-export type RollAction = { readonly type: "Roll" };
+export type RollAction = {
+  readonly type: "Roll";
+  /** How hard the dice are thrown, from 1 to 100, for everyone to see. */
+  readonly power?: number;
+};
 export type Action =
   | RollAction
   | { readonly type: "RequestPause" }
