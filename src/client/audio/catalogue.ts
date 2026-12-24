@@ -63,12 +63,7 @@ export const SOUNDS = {
     source: "https://bigsoundbank.com/splash-big-1-s1519.html",
     license: "CC0 1.0",
   },
-  travel: {
-    title: "Airplane, Pass #5",
-    author: "Dj Lio",
-    source: "https://bigsoundbank.com/airplane-pass-5-s3008.html",
-    license: "CC0 1.0",
-  },
+  travel: freesound("airliner_approach_2.aif", "Heigh-hoo", 51491),
   championship: freesound("metal whistle.wav", "strongbot", 568995),
   turn: freesound("Service Bell ringing (Angry)", "EpicWizard", 325193),
   victory: freesound("cheering and clapping crowd 1", "AlaskaRobotics", 221568),
@@ -76,6 +71,16 @@ export const SOUNDS = {
 export type SoundId = keyof typeof SOUNDS;
 
 export const SOUND_IDS = Object.keys(SOUNDS) as SoundId[];
+
+/** A second recording that opens a sound, mixed into the same file. */
+export const OPENINGS: { readonly [id in SoundId]?: AudioCredit } = {
+  travel: freesound("Airplane Cabin Chime", "Qvantor", 879806),
+};
+/** Every recording heard in a sound, in the order they are heard. */
+export const recordingsOf = (id: SoundId): AudioCredit[] => {
+  const opening = OPENINGS[id];
+  return opening ? [opening, SOUNDS[id]] : [SOUNDS[id]];
+};
 
 export const audioUrl = (id: MusicId | SoundId) =>
   `/assets/audio/${id in MUSIC ? "music-" : ""}${id}.webm`;

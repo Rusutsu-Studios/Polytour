@@ -4,8 +4,8 @@ import {
   type AudioCredit,
   LICENSE_LINKS,
   MUSIC,
+  recordingsOf,
   SOUND_IDS,
-  SOUNDS,
 } from "../audio/catalogue.js";
 import { useLocale } from "../i18n.js";
 import { updateSettings, useSettings } from "../settings/store.js";
@@ -122,7 +122,7 @@ export default function AudioSettings() {
           </a>
           ).
         </p>
-        <CreditList credits={SOUND_IDS.map((sound) => SOUNDS[sound])} />
+        <CreditList credits={SOUND_IDS.flatMap(recordingsOf)} />
       </details>
       <div className="settings-floor">
         <PlayerCrew mood={() => (muted ? "asleep" : "joy")} />

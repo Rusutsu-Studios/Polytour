@@ -549,7 +549,7 @@ animation it belongs to; `game-sounds.ts` decides whether it plays.
 | `PropertyBought`, `PropertySold` | till, banknote counter | everyone |
 | `RentPaid`, `SalaryPaid` | coins, slot machine (as the pawn reaches Start) | the player who earns it |
 | `SentToIsland` | splash | everyone |
-| World Tour departure | plane | everyone |
+| World Tour departure | cabin chime, then a plane passing overhead | everyone |
 | `ChampionshipChanged` with a host | whistle | everyone |
 | `TurnAdvanced` | desk bell | the screen whose turn begins |
 | `GameOver` | crowd | everyone |
@@ -561,9 +561,9 @@ Rules that keep it quiet:
 
 - One main sound at a time. The next one takes over after the current one has been
   heard for 600 ms; only the latest one waits. Nothing interrupts the final crowd.
-- The traveller hears their own plane to its end (1.8 s): the salary of a flight past
-  Start waits for it. Any sound that would come more than 1.2 s after its moment is
-  dropped instead, as that salary is with reduced motion.
+- The traveller hears their own plane to its end (3.1 s, chime included): the salary
+  of a flight past Start waits for it, up to 2.5 s. Any other sound that would come more
+  than 1.2 s after its moment is dropped instead, as that salary is with reduced motion.
 - A sound whose file is not there yet is skipped, except one's own plane, which may
   still start within 1.2 s.
 - The same action within 1.5 s makes no second sound.
@@ -588,9 +588,10 @@ browsers require before any sound anyway. The code alone may come before, with w
 `client/preload.ts` prepares for a match; muted, nothing is downloaded.
 
 To add or replace a sound: declare it with its source and licence in
-`catalogue.ts`, map it in `cues.ts`, give its cut in `tools/audio/build.ts`, then
-run `node tools/audio/build.ts <folder of originals> <id>`. Accept only licences
-that allow commercial use and redistribution.
+`catalogue.ts` (a second recording mixed in front goes in `OPENINGS`), map it in
+`cues.ts`, give its cut in `tools/audio/build.ts`, then run
+`node tools/audio/build.ts <folder of originals> <id>`. Accept only licences that
+allow commercial use and redistribution.
 
 ## Performance rules for the scene
 

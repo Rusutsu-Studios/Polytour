@@ -304,7 +304,7 @@ describe("one main sound at a time", () => {
   });
 
   describe("a World Tour departure", () => {
-    const PLANE = 1_800;
+    const PLANE = 3_100;
     const plane = (sound: SoundId) => (sound === "travel" ? PLANE : 1_000);
     const fly = (
       sounds: GameSounds,
@@ -322,6 +322,15 @@ describe("one main sound at a time", () => {
       fly(sounds, ME);
       vi.advanceTimersByTime(8_000);
       // 28 hops in 3.6 s: the pawn reaches Start after about a second.
+      expect(main(log)).toEqual(["0 travel", `${PLANE} salary`]);
+    });
+
+    it("lets nothing but the salary wait that long for its end", () => {
+      const { sounds, log } = setup(plane);
+      fly(sounds, ME);
+      vi.advanceTimersByTime(1_000);
+      void sounds.animate(buy(1), context());
+      vi.advanceTimersByTime(8_000);
       expect(main(log)).toEqual(["0 travel", `${PLANE} salary`]);
     });
 
@@ -358,7 +367,7 @@ describe("one main sound at a time", () => {
       const began = Date.now();
       fly(sounds, ME);
       vi.advanceTimersByTime(8_000);
-      expect(main(log)).toEqual(["400 travel", "2200 salary"]);
+      expect(main(log)).toEqual(["400 travel", "3500 salary"]);
 
       // Past the walk it would announce, the plane is given up.
       loaded = 9_500;

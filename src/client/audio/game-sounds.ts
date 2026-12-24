@@ -102,7 +102,11 @@ export class GameSounds implements SceneAnimator {
       ? playing.end
       : playing.start + AUDIO_TIMING.minimumHeard;
     if (!victory(cue.sound)) {
-      if (free - due > AUDIO_TIMING.longestWait) return;
+      const patience =
+        cue.sound === "salary"
+          ? AUDIO_TIMING.salaryWait
+          : AUDIO_TIMING.longestWait;
+      if (free - due > patience) return;
       const first = this.waiting?.cue;
       if (first && (first.whole || victory(first.sound))) return;
     }

@@ -16,6 +16,7 @@ application updates, independently of GitHub tags or release publication.
 - The game now has music and sounds: a tune before the match, five pieces during it, and
   short real sounds for the dice, the pawns, sales and rent. One button mutes everything,
   and music and sounds have separate volumes.
+- A World Tour takes off with a cabin chime, then a plane passes right overhead.
 - Choose what fills the middle of the board, on the home page or in the Video settings,
   even during a match. The garden comes first; 3D town, Classic, Map, Mat and Sky are the
   other choices, and each player keeps their own.

@@ -20,6 +20,8 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
 - Le jeu a maintenant de la musique et des bruitages : un air avant la partie, cinq
   morceaux pendant, et de vrais sons courts pour les dés, les pions, les ventes et les
   loyers. Un bouton coupe tout, et la musique et les bruitages ont chacun leur volume.
+- Un Tour du monde commence par le carillon de la cabine, puis un avion passe juste
+  au-dessus de vous.
 - Choisissez ce qui remplit le centre du plateau, à l’accueil ou dans les réglages Vidéo,
   même en pleine partie. Le jardin est proposé d’office ; Ville 3D, Classique, Carte, Tapis
   et Ciel sont les autres choix, et chaque joueur garde le sien.

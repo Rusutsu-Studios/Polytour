@@ -1,6 +1,7 @@
 // Builds public/assets/audio from the original recordings: trims each one,
 // brings them all to the same loudness, encodes them as Opus and writes the
-// credits next to them. The originals stay out of the repository.
+// credits next to them. The originals stay out of the repository; Chromium has
+// to be able to read them, so convert an AIFF to WAV first.
 //
 // Usage: node tools/audio/build.ts [folder of originals] [id ...]
 //        (default folder: .local/audio-sources; default ids: all)
@@ -17,8 +18,8 @@ import {
   LICENSE_LINKS,
   MUSIC,
   type MusicId,
+  recordingsOf,
   SOUND_IDS,
-  SOUNDS,
   type SoundId,
 } from "../../src/client/audio/catalogue.ts";
 import { writeWebm } from "./webm.ts";
@@ -31,6 +32,12 @@ type Cut = {
   fadeOut?: number;
   /** Plays a short loop several times, one pass every so many seconds. */
   loop?: { every: number; times: number };
+  /**
+   * Plays the original named `<id>-opening` first, from its beginning: this one
+   * starts over its last ring, `at` seconds in. `level` is how much louder the
+   * opening is, in decibels.
+   */
+  opening?: { at: number; level: number };
 };
 
 // One loudness for every file, in LUFS: nothing is louder than the rest by
@@ -55,7 +62,14 @@ const CUTS: Record<MusicId | SoundId, Cut> = {
   rent: {},
   salary: { duration: 1.8, fadeOut: 0.5 },
   island: { start: 0.14, duration: 1.06, fadeOut: 0.3 },
-  travel: { start: 4, duration: 1.8, fadeIn: 0.15, fadeOut: 0.6 },
+  // A cabin chime, then the airliner as it passes right overhead.
+  travel: {
+    start: 7.6,
+    duration: 1.8,
+    fadeIn: 0.35,
+    fadeOut: 0.68,
+    opening: { at: 1.3, level: -1.8 },
+  },
   // The first of eight whistles.
   championship: { start: 0.77, duration: 0.6, fadeOut: 0.1 },
   // The first ring, up to just before the second one.
@@ -105,20 +119,22 @@ async function openPage() {
 const missing: string[] = [];
 async function build(page: Page, id: MusicId | SoundId) {
   const original = originals.get(id);
-  if (!original) {
-    missing.push(id);
-    return;
-  }
+  const opening = originals.get(`${id}-opening`);
+  if (!original) missing.push(id);
+  if (CUTS[id].opening && !opening) missing.push(`${id}-opening`);
+  if (!original || (CUTS[id].opening && !opening)) return;
+  const urlOf = (file: string) => `/original/${encodeURIComponent(file)}`;
   const kind = isMusic(id) ? "music" : "effect";
   const options = {
     ...CUTS[id],
+    openingUrl: opening && urlOf(opening),
     kind,
     loudness: LOUDNESS,
     peak: PEAK,
     bitrate: kind === "music" ? 80_000 : 96_000,
   };
   const built = (await page.evaluate(
-    `buildAudio(${JSON.stringify(`/original/${encodeURIComponent(original)}`)}, ${JSON.stringify(options)})`,
+    `buildAudio(${JSON.stringify(urlOf(original))}, ${JSON.stringify(options)})`,
   )) as Built;
   const file = basename(audioUrl(id));
   writeFileSync(
@@ -150,13 +166,13 @@ await Promise.all(
 );
 await browser.close();
 
-const row = ([id, credit]: [string, AudioCredit]) =>
+const row = ([id, credit]: readonly [string, AudioCredit]) =>
   `| \`${basename(audioUrl(id as MusicId | SoundId))}\` | [${credit.title}](${credit.source}) | ${credit.author} | [${credit.license}](${LICENSE_LINKS[credit.license]}) |`;
-const table = (entries: Record<string, AudioCredit>) =>
+const table = (entries: (readonly [string, AudioCredit])[]) =>
   [
     "| File | Original | Author | Licence |",
     "| --- | --- | --- | --- |",
-    ...Object.entries(entries).map(row),
+    ...entries.map(row),
   ].join("\n");
 writeFileSync(
   join(out, "CREDITS.md"),
@@ -174,13 +190,13 @@ Music by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By
 Attribution 4.0, <https://creativecommons.org/licenses/by/4.0/>. This credit has
 to stay visible in the game. "Bassa Island Game Loop" is repeated four times.
 
-${table(MUSIC)}
+${table(Object.entries(MUSIC))}
 
 ## Sound effects
 
 Public domain dedication (CC0): no credit is required, these are given anyway.
 
-${table(Object.fromEntries(SOUND_IDS.map((id) => [id, SOUNDS[id]])))}
+${table(SOUND_IDS.flatMap((id) => recordingsOf(id).map((credit) => [id, credit] as const)))}
 `,
 );
 if (missing.length)

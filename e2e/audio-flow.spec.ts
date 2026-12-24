@@ -3,8 +3,8 @@ import {
   audioUrl,
   MUSIC,
   type MusicId,
+  recordingsOf,
   SOUND_IDS,
-  SOUNDS,
 } from "../src/client/audio/catalogue.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { addBots } from "./lobby.js";
@@ -179,7 +179,7 @@ test("sets both volumes and shows the music credits in the audio settings", asyn
   ).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/");
   for (const { title } of [
     ...Object.values(MUSIC),
-    ...SOUND_IDS.map((sound) => SOUNDS[sound]),
+    ...SOUND_IDS.flatMap(recordingsOf),
   ])
     await expect(panel).toContainText(title);
   for (const viewport of DESKTOP_SIZES.slice(0, 3)) {

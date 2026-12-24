@@ -27,6 +27,8 @@ export const AUDIO_TIMING = {
   minimumHeard: 600,
   /** A sound that would come later than this after its action is dropped. */
   longestWait: 1_200,
+  /** The salary may wait longer: the plane of a flight past Start plays first. */
+  salaryWait: 2_500,
   /** How often a sound worth waiting for checks that its file has arrived. */
   retry: 100,
   /** The same action repeated sooner than this makes no second sound. */
