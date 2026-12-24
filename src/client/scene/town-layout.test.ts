@@ -5,13 +5,13 @@ import {
   LAWN_HALF,
   LAWN_TOP,
   LOT_TOP,
-  pawnSpot,
   screenPoint,
   tilePoint,
   tileSide,
   tileSize,
   type Vec2,
 } from "./board-layout.js";
+import { pawnSpot } from "./pawn-places.js";
 import {
   AVENUE_HALF_WIDTH,
   AVENUE_START,
@@ -210,16 +210,14 @@ function hides(box: Silhouette, point: Spot) {
 function protectedPoints(): Spot[] {
   const points: { at: [number, number, number]; name: string }[] = [];
   for (const tile of BOARD) {
-    for (const seat of SEATS) {
-      const crowds = seat < 4 ? [false, true] : [true];
-      for (const crowded of crowds) {
-        const [x, z] = pawnSpot(seat, tile.index, crowded);
+    for (const { length: count } of SEATS.map((seat) => SEATS.slice(seat)))
+      for (let place = 0; place < count; place++) {
+        const [x, z] = pawnSpot(tile.index, { place, count });
         points.push({
           at: [x, LOT_TOP, z],
-          name: `pawn ${seat} on ${tile.index}`,
+          name: `pawn ${place} of ${count} on ${tile.index}`,
         });
       }
-    }
     // The whole printed lot: buildings, name, price and pavement.
     const [along, depth] = tileSize(tile.index);
     for (let i = -2; i <= 2; i++)

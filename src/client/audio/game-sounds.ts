@@ -11,6 +11,8 @@ export type SoundOutput = {
   /** Fades the main sound out and stops it. */
   stop: (sound: SoundId) => void;
   now: () => number;
+  /** The clock of the sound itself: it stops whenever nothing can be heard. */
+  heard: () => number;
   /** Calls back later; the returned function cancels it. */
   after: (delay: number, callback: () => void) => () => void;
   random: () => number;
@@ -29,6 +31,7 @@ export class GameSounds implements SceneAnimator {
   private current: { cue: Cue; start: number; end: number } | null = null;
   private waiting: { cue: Cue; cancel: () => void } | null = null;
   private lastStart = new Map<SoundId, number>();
+  private lastStep = Number.NEGATIVE_INFINITY;
   private timers = new Set<() => void>();
   private output: SoundOutput;
   private localSeats: () => readonly Seat[];
@@ -81,6 +84,9 @@ export class GameSounds implements SceneAnimator {
 
   private step(index: number) {
     if (this.playing() || this.waiting) return;
+    const now = this.output.heard();
+    if (Math.abs(now - this.lastStep) < AUDIO_TIMING.lateStepGap) return;
+    this.lastStep = now;
     const sound = STEPS[index % STEPS.length] ?? STEPS[0];
     // The knocks climb a little, like the original wooden tick of the walk.
     this.output.play(sound, MIX.step, 1 + Math.min(index, 11) * 0.03);

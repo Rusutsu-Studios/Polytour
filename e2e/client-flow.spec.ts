@@ -2127,6 +2127,13 @@ test("travel, rent protections and exchanges show the complete legal choice", as
     "Roubaix · ×4 · 50 k",
     "Tokyo · ×4",
   ]);
+  // The list opens under a real pointer, which first hovers its button.
+  await hostCity.hover();
+  const list = await hostCity.boundingBox();
+  if (!list) throw new Error("Expected the list of cities");
+  await page.mouse.click(list.x + list.width / 2, list.y + list.height / 2);
+  await expect(hostCity).toBeFocused();
+  await page.keyboard.press("Escape");
   await hostCity.selectOption("31");
   await expect(page.locator(".decision-confirm")).toContainText(
     "Renouveler le championnat",

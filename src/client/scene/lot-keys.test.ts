@@ -5,11 +5,11 @@ import {
   INNER_HALF,
   LOT_FLOOR,
   LOT_TOP,
-  pawnSpot,
   tileCenter,
   tilePoint,
 } from "./board-layout.js";
 import { KEY_DEPTH, lotAt, lotKeys } from "./lot-keys.js";
+import { ALONE, passingSpot, pawnSpot } from "./pawn-places.js";
 
 const TILES = Array.from({ length: BOARD_SIZE }, (_, tile) => tile);
 
@@ -19,8 +19,9 @@ describe("the spaces as keys", () => {
       expect(lotAt(...tileCenter(tile))).toBe(tile);
       expect(lotAt(...tilePoint(tile, 0.4, 0.8))).toBe(tile);
       expect(lotAt(...tilePoint(tile, -0.4, -0.8))).toBe(tile);
-      expect(lotAt(...pawnSpot(0, tile))).toBe(tile);
-      expect(lotAt(...pawnSpot(7, tile, true))).toBe(tile);
+      expect(lotAt(...pawnSpot(tile, ALONE))).toBe(tile);
+      expect(lotAt(...pawnSpot(tile, { place: 7, count: 8 }))).toBe(tile);
+      expect(lotAt(...passingSpot(tile, true))).toBe(tile);
     }
     expect(lotAt(0, 0)).toBeNull();
     expect(lotAt(INNER_HALF - 0.1, 0)).toBeNull();
@@ -94,7 +95,7 @@ describe("the spaces as keys", () => {
     island.userData.lot = 8;
     board.add(layer, print, island);
     const waiting = new THREE.Group();
-    const [pawnX, pawnZ] = pawnSpot(1, 3);
+    const [pawnX, pawnZ] = pawnSpot(3, { place: 1, count: 2 });
     waiting.position.set(pawnX, 0.32, pawnZ);
 
     const heights = () => {

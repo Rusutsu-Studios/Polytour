@@ -36,9 +36,11 @@ export function startAudio(localSeats: () => readonly Seat[]) {
       play: (sound, gain, rate) => {
         const howl = effects.get(sound);
         if (howl?.state() !== "loaded" || soundGain === 0) return 0;
+        // Before it starts: Howler starts a sound at the level of its file, and
+        // a level given just after can miss the attack, all there is to a knock.
+        howl.rate(rate);
+        howl.volume(gain * soundGain);
         const id = howl.play();
-        howl.rate(rate, id);
-        howl.volume(gain * soundGain, id);
         playing.set(sound, id);
         const length = (howl.duration() * 1000) / rate;
         if (sound === "victory") music.duck(MIX.duck, length);
@@ -52,6 +54,8 @@ export function startAudio(localSeats: () => readonly Seat[]) {
         howl.once("fade", () => howl.stop(id), id);
       },
       now: () => performance.now(),
+      heard: () =>
+        Howler.ctx ? Howler.ctx.currentTime * 1000 : performance.now(),
       after,
       random: Math.random,
     },

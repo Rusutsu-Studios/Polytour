@@ -7,7 +7,14 @@
   --band: var(--violet);
   --ray: #785cec;
   --point: 48px;
-  --point-fill: var(--band);
+  /* The rays go on into the point. */
+  --point-fill: repeating-conic-gradient(
+      from 4deg at 54px 50%,
+      var(--ray) 0deg 8.8deg,
+      transparent 9.2deg 17.8deg,
+      var(--ray) 18deg
+    )
+    var(--band);
   position: absolute;
   z-index: var(--z-action);
   display: flex;
@@ -17,13 +24,7 @@
   padding: 9px 9px 9px 0;
   border: var(--outline);
   border-radius: 24px;
-  background: repeating-conic-gradient(
-      from 4deg at 54px 50%,
-      var(--ray) 0deg 8.8deg,
-      transparent 9.2deg 17.8deg,
-      var(--ray) 18deg
-    )
-    var(--band);
+  background: var(--point-fill);
   transform-origin: var(--point) 0;
 }
 .event-note[data-tone="good"] {
@@ -150,10 +151,6 @@
   outline-offset: -5px;
   outline-width: 3px;
 }
-.event-note-skip .show-clock {
-  height: var(--depth);
-  border-radius: 0 0 12px 0;
-}
 
 /* A ticket: the same pieces one above the other, in the column of sky that is
    left between the side corner of the board and the edge of the window. */
@@ -197,9 +194,6 @@
   height: 32px;
   margin: 6px -10px 0;
   border-width: var(--line-w-s) 0 0;
-  border-radius: 0 0 12px 12px;
-}
-.event-note[data-shape="ticket"] .event-note-skip .show-clock {
   border-radius: 0 0 12px 12px;
 }
 /* Between the two sets of a side, in a low window, every line counts. */

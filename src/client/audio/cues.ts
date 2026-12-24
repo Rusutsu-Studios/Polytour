@@ -67,9 +67,9 @@ function departing(event: GameEvent, upcoming: readonly GameEvent[]) {
 
 /**
  * What an event sounds like on this screen. At most one main sound each, and
- * nothing at all while the view is catching up, except the flight somebody here
- * just paid for. Money earned is only heard by the player who earns it; events
- * left out here are silent on purpose.
+ * nothing at all while the view is catching up, except the plane of a World Tour,
+ * whoever flies: it is always heard to its end. Money earned is only heard by the
+ * player who earns it; events left out here are silent on purpose.
  */
 export function cuesFor(
   event: GameEvent,
@@ -87,8 +87,7 @@ export function cuesFor(
   const still = context.reducedMotion;
   const local = (seat: Seat) => localSeats.includes(seat);
   const traveller = departing(event, context.upcoming);
-  const flight = traveller !== null && local(traveller);
-  if (context.playbackRate > 1 && !flight) return SILENT;
+  if (context.playbackRate > 1 && traveller === null) return SILENT;
   const main = (sound: SoundId, at = 0, own = true): EventCues => ({
     main: { sound, at: still ? 0 : at, own },
     steps: [],
@@ -125,11 +124,20 @@ export function cuesFor(
       return traveller === null
         ? SILENT
         : {
-            main: { sound: "travel", at: 0, own: flight, whole: flight },
+            main: {
+              sound: "travel",
+              at: 0,
+              own: local(traveller),
+              whole: true,
+            },
             steps: [],
           };
+    // A buyout is a purchase too, with the same till.
     case "PropertyBought":
+    case "BoughtOut":
       return main("buy", 0, local(event.seat));
+    case "PropertyUpgraded":
+      return main("build", 0, local(event.seat));
     case "PropertySold":
       return main("sell", 0, local(event.seat));
     case "RentPaid":

@@ -56,6 +56,7 @@ export default defineConfig({
         "bot-difficulty.spec.ts",
         "pause-game.spec.ts",
         "smoke.spec.ts",
+        "security.spec.ts",
         "seo.spec.ts",
         "not-found.spec.ts",
         "audio-flow.spec.ts",

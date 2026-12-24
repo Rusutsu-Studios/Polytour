@@ -265,15 +265,15 @@ only while that kind stands on the board.
   it: only the board shows through, and the colours of two players never mix. The
   look follows `viewState`, so it changes when the Director passes the turn, never
   before. Once the match is over the winner is the solid one.
-- **Places on a space:** `pawnSpot` gives each seat one fixed place on the pavement
-  of every lot, so an arriving pawn never pushes another aside. On screen a figure
-  rises toward the upper left of its lot by about its own height, so the places lie
-  to the right: the base stays inside the lines and most of the figure is drawn over
-  its own space, or the pawn would seem to stand on the next one. At a table of up
-  to four, three seats share the front row, before the price; the fourth stands
-  behind them, over the middle of it. Four pawns on one lot all stay in view; eight
-  leave some with little more than a hat. `board-layout.test.ts` and
-  `pawn-cover.test.ts` hold these rules.
+- **Places on a space:** `pawn-places.ts` tells where pawns stand from how many share
+  the space. A pawn alone stands in the middle of the pavement, its gold disc wholly
+  inside the lines and the price readable behind it. From two to eight, each number has
+  its own formation, a little smaller as it grows: a row up to three, then two rows.
+  Places run from left to right and are taken in the order of the seats, so nobody
+  crosses when somebody comes or goes. On a corner they fill the free inner quarter.
+  Bankrupt players keep no place. Up to four pawns all stay in view; eight leave some
+  with little more than a hat. `pawn-places.test.ts` and `pawn-cover.test.ts` hold these
+  rules.
 - **Limits:** `models.test.ts` keeps each model on its plot and under the height that
   the framing and the town's visibility tests assume, and bounds triangle counts.
   Small details use few segments: software rendering pays for every triangle.
@@ -391,7 +391,9 @@ board. A small scoreboard then pops up over the gap
 between them with their total (gold for a double) and holds long enough to read
 before the pawn sets off. The shake, throw and reveal fit the shared 1.7 s dice budget. Pawns hop one tile per 0.3 s,
 stretching in the air and squashing on landing within that hop; they land on every
-space they pass, corners included, each seat always on its own place (`pawnSpot`).
+space they pass, corners included, in its middle, or round whoever stands there
+(`passingSpot`). The pawns of the space it leaves close up during the first hop, and
+those of the last one make room during the last hop.
 Under each landing the space goes down like a piano key (`lot-keys.ts`), with
 everything on it: houses, garland, landmark, waiting pawns. It comes back up over the
 next two hops, so two or three spaces move at once, and the last one lifts the pawn
@@ -500,7 +502,8 @@ outside a flight the piles follow view state. Cancelled timelines cannot hide a
 later effect. Salaries, taxes, fees and card payments fly to and from a small bank
 printed on Start's right-hand side, clear of the pawns' inner quarter, so system
 money has a visible home. Purchase, building and sale money flies between the player
-and that lot instead.
+and that lot instead, and the ticket of a World Tour is paid at its own space
+(`cash-transfer.ts`).
 At the same time each payer and receiver gets the amount on a tag at their medallion,
 and their cash counts to its new value (`ui/useMoneyMoves.ts`); a salary counts when the
 pawn crosses Start. A recovered view shows no tag.
@@ -551,7 +554,9 @@ animation it belongs to; `game-sounds.ts` decides whether it plays.
 | --- | --- | --- |
 | `DiceRolled` | dice on the board, at first impact | everyone |
 | `PlayerMoved` | one soft wooden knock per tile, at least 280 ms apart, pitch climbing | everyone |
-| `PropertyBought`, `PropertySold` | till, banknote counter | everyone |
+| `PropertyBought`, `BoughtOut` | till | everyone |
+| `PropertyUpgraded` | four quick hammer blows | everyone |
+| `PropertySold` | banknote counter | everyone |
 | `RentPaid`, `SalaryPaid` | coins, slot machine (as the pawn reaches Start) | the player who earns it |
 | `SentToIsland` | splash | everyone |
 | World Tour departure | cabin chime, then a plane passing overhead | everyone |
@@ -559,23 +564,28 @@ animation it belongs to; `game-sounds.ts` decides whether it plays.
 | `TurnAdvanced` | desk bell | the screen whose turn begins |
 | `GameOver` | crowd | everyone |
 
-Construction is silent on purpose. Rent paid, taxes, Chance cards, buyouts and
-bankruptcy have no sound yet.
+A city bought with its houses is one purchase: the till alone. Rent paid, taxes,
+Chance cards and bankruptcy have no sound yet.
 
 Rules that keep it quiet:
 
 - One main sound at a time. The next one takes over after the current one has been
   heard for 600 ms; only the latest one waits. Nothing interrupts the final crowd.
-- The traveller hears their own plane to its end (3.1 s, chime included): the salary
-  of a flight past Start waits for it, up to 2.5 s. Any other sound that would come more
-  than 1.2 s after its moment is dropped instead, as that salary is with reduced motion.
-- A sound whose file is not there yet is skipped, except one's own plane, which may
+- Everyone hears the plane of a World Tour to its end (3.1 s, chime included): the
+  salary of a flight past Start waits for it, up to 2.5 s. Any other sound that would
+  come more than 1.2 s after its moment is dropped instead, as that salary is with
+  reduced motion.
+- A sound whose file is not there yet is skipped, except the plane, which may
   still start within 1.2 s.
 - The same action within 1.5 s makes no second sound.
-- Knocks are about 13 dB below the dice and stop under any main sound.
+- Knocks are about 13 dB below the dice and stop under any main sound. One that a busy
+  page or sound card holds up until the next is left out, by the clock of the sound:
+  together they would sound twice as loud.
+- A sound gets its level before it starts, never just after: Howler starts it at full
+  volume, and a knock is over within 10 ms.
 - Other players' actions play at 60% of the volume of one's own.
-- Nothing plays while the view catches up, except the plane of a flight paid for on
-  this screen, and recovery cancels what was pending.
+- Nothing plays while the view catches up, except the plane, and recovery cancels what
+  was pending.
 - Muting or hiding the tab stops the current sound and everything planned after it.
 
 Music: one piece in the lobby, a shuffled playlist of five in a match, 3 s

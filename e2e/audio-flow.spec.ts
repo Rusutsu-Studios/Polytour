@@ -6,6 +6,7 @@ import {
   recordingsOf,
   SOUND_IDS,
 } from "../src/client/audio/catalogue.js";
+import { MIX, volumeGain } from "../src/client/audio/mix.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { addBots } from "./lobby.js";
 
@@ -128,8 +129,9 @@ test("resumes a piece where it was, however slowly it starts again", async ({
   await expect
     .poll(async () => (await music()).at, { timeout: 20_000 })
     .toBeGreaterThan(3);
-  const { volume } = await music();
-  expect(volume).toBeGreaterThan(0);
+  // A busy machine is still fading in here: wait for the full level.
+  const volume = MIX.music * volumeGain(0.5);
+  await expect.poll(async () => (await music()).volume).toBeCloseTo(volume, 2);
 
   const mute = page.locator(".sound-toggle");
   const hide = (hidden: boolean) =>

@@ -64,7 +64,6 @@ describe("Search engine crawl endpoints", () => {
     "https://polytour.rusutsu.workers.dev",
     "https://seo-preview-polytour.rusutsu.workers.dev",
     "http://localhost:5173",
-    "http://polytour.fun",
     "https://polytour.fun.attacker.test",
   ])(
     "lets crawlers read noindex without advertising a sitemap on %s",

@@ -6,7 +6,6 @@ import {
   LAWN_HALF,
   LAWN_TOP,
   LOT_TOP,
-  pawnSpot,
   tilePoint,
   tileSize,
 } from "./board-layout.js";
@@ -19,6 +18,7 @@ import {
   STONES,
 } from "./garden-layout.js";
 import { GARDEN_TREE as TREE } from "./models.js";
+import { pawnSpot } from "./pawn-places.js";
 import { DICE_REST, DIE_WIDTH } from "./town-layout.js";
 
 const QUARTERS = [0, 1, 2, 3] as const;
@@ -34,9 +34,12 @@ function pointsToRead() {
   const add = (name: string, [x, z]: readonly [number, number]) =>
     points.push({ name, at: new THREE.Vector3(x, LOT_TOP, z) });
   for (const { index } of BOARD) {
-    for (const seat of SEATS)
-      for (const crowded of seat < 4 ? [false, true] : [true])
-        add(`pawn ${seat} on ${index}`, pawnSpot(seat, index, crowded));
+    for (const { length: count } of SEATS.map((seat) => SEATS.slice(seat)))
+      for (let place = 0; place < count; place++)
+        add(
+          `pawn ${place} of ${count} on ${index}`,
+          pawnSpot(index, { place, count }),
+        );
     const [along, depth] = tileSize(index);
     for (let i = -2; i <= 2; i++)
       for (let j = -3; j <= 3; j++)

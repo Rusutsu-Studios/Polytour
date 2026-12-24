@@ -58,6 +58,21 @@ const buy = (seat: Seat): GameEvent =>
     level: 0,
     amount: 60_000,
   }) as GameEvent;
+const buyout = (seat: Seat): GameEvent => ({
+  type: "BoughtOut",
+  seat,
+  previousOwner: 2,
+  tile: 3,
+  amount: 120_000,
+});
+const upgrade = (seat: Seat): GameEvent => ({
+  type: "PropertyUpgraded",
+  seat,
+  tile: 3,
+  level: 2,
+  amount: 60_000,
+  free: false,
+});
 const sell: GameEvent = {
   type: "PropertySold",
   seat: 1,
@@ -102,6 +117,8 @@ describe("the sound of an event", () => {
   it("gives each chosen action its sound", () => {
     expect(soundOf(roll)).toBe("dice");
     expect(soundOf(buy(1))).toBe("buy");
+    expect(soundOf(buyout(1))).toBe("buy");
+    expect(soundOf(upgrade(1))).toBe("build");
     expect(soundOf(sell)).toBe("sell");
     expect(soundOf({ type: "SentToIsland", seat: 1, reason: "tile" })).toBe(
       "island",
@@ -120,8 +137,7 @@ describe("the sound of an event", () => {
       undefined,
     );
     for (const event of [
-      { type: "PropertyUpgraded", seat: ME, tile: 3, level: 1, amount: 1 },
-      { type: "BoughtOut", seat: 1, previousOwner: ME, tile: 3, amount: 1 },
+      { type: "PropertyDowngraded", tile: 3, level: 1 },
       {
         type: "MoneyTransferred",
         from: ME,
@@ -199,13 +215,13 @@ describe("the sound of an event", () => {
       });
   });
 
-  it("still plays the flight this screen paid for, and only that one", () => {
+  it("still plays the plane of a World Tour, whoever flies", () => {
     const late = (seat: Seat) => {
       const { leave, leaving } = flight(seat);
       return cuesFor(leave, context({ ...leaving, playbackRate: 2.5 }), [ME]);
     };
     expect(late(ME).main).toMatchObject({ sound: "travel", own: true });
-    expect(late(1)).toEqual({ steps: [] });
+    expect(late(1).main).toMatchObject({ sound: "travel", own: false });
   });
 });
 
@@ -226,6 +242,7 @@ describe("one main sound at a time", () => {
       },
       stop: (sound) => void log.push(`${Date.now() - start} stop ${sound}`),
       now: () => Date.now(),
+      heard: () => Date.now(),
       after: (delay, callback) => {
         const timer = setTimeout(callback, delay);
         return () => clearTimeout(timer);
@@ -243,6 +260,17 @@ describe("one main sound at a time", () => {
     void sounds.animate(sell, context());
     vi.advanceTimersByTime(3_000);
     expect(log).toEqual(["0 buy", "600 stop buy", "600 sell"]);
+  });
+
+  it("plays the till, then the hammer, for a buyout followed by a build", () => {
+    const { sounds, log, gains } = setup();
+    void sounds.animate(buyout(ME), context());
+    vi.advanceTimersByTime(2_500);
+    void sounds.animate(upgrade(ME), context());
+    vi.advanceTimersByTime(3_000);
+    void sounds.animate(upgrade(1), context());
+    expect(log).toEqual(["0 buy", "2500 build", "5500 build"]);
+    expect(gains).toEqual([MIX.effect, MIX.effect, MIX.effect * MIX.others]);
   });
 
   it("keeps only the latest of several sounds that would wait", () => {
@@ -286,6 +314,70 @@ describe("one main sound at a time", () => {
     void sounds.animate(walk({ steps: 3 }), context());
     vi.advanceTimersByTime(3_000);
     expect(log).toEqual(["1000 rent"]);
+  });
+
+  it("leaves out a knock that a busy page lets fall on the next one", () => {
+    let held: (() => void)[] | null = [];
+    const played: number[] = [];
+    const sounds = new GameSounds(
+      {
+        play: () => played.push(Date.now()),
+        stop: () => {},
+        now: () => Date.now(),
+        heard: () => Date.now(),
+        after: (_, callback) => {
+          held?.push(callback);
+          return () => {};
+        },
+        random: () => 0.5,
+      },
+      () => [ME],
+    );
+    void sounds.animate(walk({ steps: 3 }), context());
+    // Two of them are late and come at once; the third is on time.
+    const [first, second, third] = held;
+    held = null;
+    first?.();
+    second?.();
+    expect(played).toHaveLength(1);
+    vi.advanceTimersByTime(300);
+    third?.();
+    expect(played).toHaveLength(2);
+  });
+
+  it("leaves out the knocks of a walk while the sound of the computer hangs", () => {
+    // It plays all it was given at once when it comes back.
+    let hanging = false;
+    let heard = 0;
+    const played: number[] = [];
+    const sounds = new GameSounds(
+      {
+        play: () => played.push(Date.now()),
+        stop: () => {},
+        now: () => Date.now(),
+        heard: () => heard,
+        after: (delay, callback) => {
+          const timer = setTimeout(callback, delay);
+          return () => clearTimeout(timer);
+        },
+        random: () => 0.5,
+      },
+      () => [ME],
+    );
+    const clock = setInterval(() => {
+      if (!hanging) heard += 10;
+    }, 10);
+    void sounds.animate(walk({ steps: 9 }), context());
+    vi.advanceTimersByTime(700);
+    const before = played.length;
+    expect(before).toBeGreaterThan(0);
+    hanging = true;
+    vi.advanceTimersByTime(1_000);
+    expect(played.length).toBeLessThanOrEqual(before + 1);
+    hanging = false;
+    vi.advanceTimersByTime(3_000);
+    expect(played.length).toBeGreaterThan(before + 1);
+    clearInterval(clock);
   });
 
   it("gives way to the salary on the very step that reaches Start", () => {
@@ -350,13 +442,17 @@ describe("one main sound at a time", () => {
       expect(main(log)).toEqual(["0 turn", "600 stop turn", "600 travel"]);
     });
 
-    it("gives way as usual when somebody else flies", () => {
-      const { sounds, log } = setup(plane);
+    it("is heard to its end when somebody else flies, only more quietly", () => {
+      const { sounds, log, gains } = setup(plane);
       fly(sounds, 1);
       vi.advanceTimersByTime(1_000);
+      void sounds.animate(buy(1), context());
+      vi.advanceTimersByTime(1_000);
+      // Close enough to the end of the plane to wait for it.
       void sounds.animate(turn(ME), context());
       vi.advanceTimersByTime(8_000);
-      expect(main(log)).toEqual(["0 travel", "1000 stop travel", "1000 turn"]);
+      expect(main(log)).toEqual(["0 travel", `${PLANE} turn`]);
+      expect(gains[0]).toBe(MIX.others);
     });
 
     it("starts a little late when its file has only just been requested", () => {
@@ -418,6 +514,7 @@ describe("with the Director", () => {
         },
         stop: () => {},
         now: () => performance.now(),
+        heard: () => performance.now(),
         after: (delay, callback) => {
           const timer = setTimeout(callback, delay);
           return () => clearTimeout(timer);

@@ -53,6 +53,7 @@ export const SOUNDS = {
   "step-2": kenney("impactWood_light_001 (Impact Sounds)", "impact-sounds"),
   "step-3": kenney("impactWood_light_002 (Impact Sounds)", "impact-sounds"),
   buy: freesound("Cash Register Fake.wav", "CapsLok", 184438),
+  build: freesound("hammer pounding on wood.wav", "Ryujin95", 394891),
   sell: freesound("banknote-counter.wav", "madvedj", 178097),
   rent: freesound("Coins", "Mateusz_Chenc", 512216),
   // Made by its author from freesound.org/s/320006 (DisasterServices), CC0 too.

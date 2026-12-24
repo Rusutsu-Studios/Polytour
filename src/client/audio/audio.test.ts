@@ -1,25 +1,39 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameEvent } from "../../shared/engine/index.js";
 import type { AnimationContext, SceneAnimator } from "../director/director.js";
+import { MIX, volumeGain } from "./mix.js";
 
 /** Every effect started or stopped, by file name. */
 const heard = vi.hoisted(() => ({
   started: [] as string[],
   stopped: [] as string[],
+  /** The level and the pitch each effect had as it started. */
+  levels: [] as (readonly [volume: number, rate: number])[],
   loaded: true,
 }));
 vi.mock("howler", () => ({
   Howler: { unload: () => {} },
   Howl: class {
     private name: string;
+    private level = 1;
+    private pitch = 1;
     constructor({ src }: { src: string[] }) {
       this.name = src[0]?.match(/([^/]+)\.webm$/)?.[1] ?? "";
     }
     state = () => (heard.loaded ? "loaded" : "loading");
     duration = () => 5;
-    play = () => heard.started.push(this.name);
-    rate = () => {};
-    volume = () => 1;
+    play = () => {
+      heard.levels.push([this.level, this.pitch]);
+      return heard.started.push(this.name);
+    };
+    rate = (rate: number) => {
+      this.pitch = rate;
+    };
+    volume = (level: number) => {
+      // Called with the id of a sound, it only reads or fades that one.
+      if (level <= 1) this.level = level;
+      return this.level;
+    };
     once = (_: string, callback: () => void) => callback();
     fade = () => {};
     stop = () => heard.stopped.push(this.name);
@@ -74,7 +88,7 @@ async function setup() {
   );
   vi.stubGlobal("Audio", SilentAudio);
   const { director } = await import("../director/director.js");
-  const { updateSettings } = await import("../settings/store.js");
+  const { getSettings, updateSettings } = await import("../settings/store.js");
   const { startAudio } = await import("./audio.js");
   let sounds: SceneAnimator | undefined;
   vi.spyOn(director, "registerPresenter").mockImplementation((presenter) => {
@@ -94,6 +108,7 @@ async function setup() {
   return {
     play,
     stop,
+    gain: () => volumeGain(getSettings().soundVolume),
     mute: (muted: boolean) => updateSettings({ muted }),
     hide: (hidden: boolean) => {
       page.hidden = hidden;
@@ -115,12 +130,27 @@ beforeEach(() => {
   vi.useFakeTimers();
   heard.started.length = 0;
   heard.stopped.length = 0;
+  heard.levels.length = 0;
   heard.loaded = true;
 });
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+it("starts every knock of a walk at its own level, never at full volume", async () => {
+  const game = await setup();
+  game.play(walk);
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(heard.levels).toHaveLength(8);
+  expect(new Set(heard.levels.map(([level]) => level))).toEqual(
+    new Set([MIX.step * game.gain()]),
+  );
+  expect(heard.levels.map(([, rate]) => rate)).toEqual(
+    heard.levels.map((_, index) => 1 + index * 0.03),
+  );
+  game.stop();
 });
 
 describe.each(["mute", "hide"] as const)("to %s the game", (silence) => {
