@@ -1,7 +1,7 @@
 name: Release PR
 
 # Keeps one rolling "Release vX.Y.Z" pull request up to date with the pending
-# changelog.d/ fragments. Merging it publishes the changelog and version. Feature
+# changelog.d/ fragments. Merging it publishes both changelogs and the version. Feature
 # PRs still only add fragments, so nothing here can collide with them.
 on:
   push:
@@ -55,7 +55,7 @@ jobs:
             gh pr edit "$pr" --title "Release v$VERSION"
           else
             if gh pr create --base main --head release/next --title "Release v$VERSION" \
-              --body "Updates the in-game release notes and application version from the pending changelog fragments. Review and merge to release; this PR is rebuilt on every push to main." \
+              --body "Updates the in-game release notes, in English and in French, and the application version from the pending changelog fragments. Review and merge to release; this PR is rebuilt on every push to main." \
               2> "$RUNNER_TEMP/release-pr-error"; then
               echo "Release PR created."
             else

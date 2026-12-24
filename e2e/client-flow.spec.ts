@@ -2739,8 +2739,21 @@ for (const locale of ["fr", "en"] as const) {
     await expect(
       dialog.getByRole("heading", { name: `v${APP_VERSION}`, exact: true }),
     ).toBeVisible();
-    await expect(dialog).toContainText("The Championship corner has a stadium");
-    await expect(dialog).toContainText("Landing exactly on Start pays 150%");
+    const [own, other] =
+      locale === "fr"
+        ? [
+            ["Le coin du Championnat a un stade", "rapporte 150 % du salaire"],
+            "The Championship corner has a stadium",
+          ]
+        : [
+            [
+              "The Championship corner has a stadium",
+              "Landing exactly on Start pays 150%",
+            ],
+            "Le coin du Championnat a un stade",
+          ];
+    for (const note of own) await expect(dialog).toContainText(note);
+    await expect(dialog).not.toContainText(other);
     await expect(dialog).not.toContainText("Protocol version");
     await expect(dialog).not.toContainText("CI runner");
     await expect(dialog).not.toContainText("changelog.d/");
@@ -2769,6 +2782,24 @@ for (const locale of ["fr", "en"] as const) {
       expect(bounds.y).toBeGreaterThanOrEqual(0);
       expect(bounds.x + bounds.width).toBeLessThanOrEqual(size.width);
       expect(bounds.y + bounds.height).toBeLessThanOrEqual(size.height);
+      // Long lines wrap inside the sheet, down to its last note.
+      expect(
+        await dialog.evaluate((sheet) => {
+          const right = sheet.getBoundingClientRect().right;
+          return [
+            ...sheet.querySelectorAll("h2, h3, h4, li, p, time, footer *"),
+          ]
+            .filter(
+              (element) => element.getBoundingClientRect().right > right - 4,
+            )
+            .map((element) => element.textContent);
+        }),
+      ).toEqual([]);
+      expect(
+        await dialog
+          .getByRole("region")
+          .evaluate((notes) => notes.scrollWidth - notes.clientWidth),
+      ).toBe(0);
       await page.screenshot({
         path: `.local/verification/changelog-${locale}-${size.width}.png`,
       });

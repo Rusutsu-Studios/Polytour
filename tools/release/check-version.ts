@@ -15,7 +15,7 @@ try {
     validateBase(directory, release, values.base);
   }
   console.log(
-    `Release ${release.version}: package.json and CHANGELOG.md agree.`,
+    `Release ${release.version}: package.json, CHANGELOG.md and CHANGELOG.fr.md agree.`,
   );
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));

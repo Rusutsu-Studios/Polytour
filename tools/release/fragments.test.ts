@@ -14,14 +14,24 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   checkFragments,
+  checkPendingFragments,
   collectFragments,
   parseFragment,
   prepareRelease,
 } from "./fragments.ts";
+import { readRelease, validateBase, validateRelease } from "./release.ts";
 
 const NOW = new Date("2026-10-04T12:00:00Z");
 const CHANGELOG =
   "# Changelog\n\n## [Unreleased]\n\n## [1.2.3] - 2026-10-01\n\n- First playable prototype.\n";
+const FRENCH_CHANGELOG =
+  "# Nouveautés\n\n## [Unreleased]\n\n## [1.2.3] - 2026-10-01\n\n- Premier prototype jouable.\n";
+const FIX_ONE =
+  "### Fixed\n\n- Fix one.\n\n<!-- fr -->\n\n### Fixed\n\n- Correction un.\n";
+const FIX_TWO =
+  "### Fixed\n\n- Fix two.\n\n<!-- fr -->\n\n### Fixed\n\n- Correction deux.\n";
+const FEATURE =
+  "### Added\n\n- Feature.\n\n<!-- fr -->\n\n### Added\n\n- Nouveauté.\n";
 
 function write(directory: string, file: string, content: string): void {
   mkdirSync(dirname(join(directory, file)), { recursive: true });
@@ -58,6 +68,7 @@ function fixture(): string {
     `${JSON.stringify({ name: "fixture", version: "1.2.3" }, null, 2)}\n`,
   );
   write(directory, "CHANGELOG.md", CHANGELOG);
+  write(directory, "CHANGELOG.fr.md", FRENCH_CHANGELOG);
   write(directory, "changelog.d/README.md", "How to write a fragment.\n");
   return directory;
 }
@@ -102,14 +113,137 @@ test("empty, headingless or oddly headed fragments are rejected", () => {
   );
 });
 
+test("a fragment holds the same notes in English and in French", () => {
+  const fragment = parseFragment(
+    "a.md",
+    "<!-- bump: minor -->\r\n### Added\r\n\r\n- One.\r\n- Two.\r\n\r\n### Fixed\r\n\r\n- Three.\r\n\r\n<!-- fr -->\r\n\r\n### Added\r\n\r\n- Un, qui passe\r\n  à la ligne.\r\n- Deux.\r\n\r\n### Fixed\r\n\r\n- Trois.\r\n",
+  );
+  assert.equal(fragment.bump, "minor");
+  assert.deepEqual(fragment.notes, {
+    Added: ["- One.", "- Two."],
+    Changed: [],
+    Fixed: ["- Three."],
+  });
+  assert.deepEqual(fragment.french, {
+    Added: ["- Un, qui passe\n  à la ligne.", "- Deux."],
+    Changed: [],
+    Fixed: ["- Trois."],
+  });
+});
+
+test("French notes that do not match the English ones are rejected", () => {
+  const english = "### Added\n\n- One.\n- Two.\n";
+  for (const [french, reason] of [
+    ["### Added\n\n- Un.\n", /2 English note\(s\) but 1 French note\(s\)/],
+    [
+      "### Added\n\n- Un.\n- Deux.\n\n### Fixed\n\n- Trois.\n",
+      /### Fixed has 0 English note\(s\) but 1 French/,
+    ],
+    ["### Changed\n\n- Un.\n- Deux.\n", /### Added has 2 English/],
+    ["### Ajouts\n\n- Un.\n- Deux.\n", /in French too: the game translates/],
+    ["", /has no French release notes/],
+    [
+      "### Added\n\n- Un.\n- Deux.\n\n<!-- fr -->\n",
+      /more than one <!-- fr --> line/,
+    ],
+  ] as const) {
+    assert.throws(
+      () => parseFragment("a.md", `${english}\n<!-- fr -->\n\n${french}`),
+      reason,
+    );
+  }
+});
+
+test("a player fragment without French is refused with the lines to write", () => {
+  const directory = fixture();
+  try {
+    write(
+      directory,
+      "changelog.d/internal.md",
+      "<!-- internal -->\n### Fixed\n\n- Repair CI.\n",
+    );
+    write(directory, "changelog.d/one.md", FIX_ONE);
+    assert.deepEqual(checkPendingFragments(directory), {
+      count: 2,
+      warning: null,
+    });
+    const base = commit(directory, "base");
+    write(
+      directory,
+      "changelog.d/english.md",
+      "### Added\n\n- Bots now greet every player who enters the room\n  with a wave.\n\n### Fixed\n\n- A bug.\n",
+    );
+    commit(directory, "English only");
+    const refusal = (error: Error) => {
+      assert.match(
+        error.message,
+        /no French notes: changelog\.d\/english\.md\./,
+      );
+      assert.ok(
+        error.message.includes(
+          "<!-- fr -->\n\n### Added\n\n- (in French) Bots now greet every player who enters the ...\n\n### Fixed\n\n- (in French) A bug.\n",
+        ),
+        error.message,
+      );
+      return true;
+    };
+    assert.throws(() => checkPendingFragments(directory), refusal);
+    assert.throws(() => checkFragments(directory, base), refusal);
+    assert.throws(() => prepareRelease(directory, undefined, NOW), refusal);
+    assert.equal(collectFragments(directory).length, 3);
+    assert.equal(readRelease(directory).version, "1.2.3");
+  } finally {
+    cleanup(directory);
+  }
+});
+
+test("until 0.9.0 is out, waiting English fragments are only reported, never released", () => {
+  const directory = fixture();
+  try {
+    for (const [file, content] of [
+      ["package.json", JSON.stringify({ name: "fixture", version: "0.8.0" })],
+      ["CHANGELOG.md", CHANGELOG.replace("1.2.3", "0.8.0")],
+      ["CHANGELOG.fr.md", FRENCH_CHANGELOG.replace("1.2.3", "0.8.0")],
+    ]) {
+      write(directory, file, content);
+    }
+    const base = commit(directory, "base");
+    write(
+      directory,
+      "changelog.d/english.md",
+      "<!-- bump: minor -->\n### Added\n\n- Feature.\n",
+    );
+    commit(directory, "English only");
+    const { count, warning } = checkPendingFragments(directory);
+    assert.equal(count, 1);
+    assert.match(warning ?? "", /changelog\.d\/english\.md/);
+    checkFragments(directory, base);
+    assert.throws(
+      () => prepareRelease(directory, undefined, NOW),
+      /no French notes/,
+    );
+
+    write(
+      directory,
+      "changelog.d/english.md",
+      `<!-- bump: minor -->\n${FEATURE}`,
+    );
+    assert.equal(prepareRelease(directory, undefined, NOW), "0.9.0");
+    write(directory, "changelog.d/next.md", "### Added\n\n- Feature.\n");
+    assert.throws(() => checkPendingFragments(directory), /no French notes/);
+  } finally {
+    cleanup(directory);
+  }
+});
+
 test("release prepare folds fragments into a dated section, bumps and deletes them", () => {
   const directory = fixture();
   try {
-    write(directory, "changelog.d/one.md", "### Fixed\n\n- Fix one.\n");
+    write(directory, "changelog.d/one.md", FIX_ONE);
     write(
       directory,
       "changelog.d/two.md",
-      "<!-- bump: minor -->\n### Added\n\n- Add two.\n\n### Fixed\n\n- Fix two.\n",
+      "<!-- bump: minor -->\n### Added\n\n- Add two.\n\n### Fixed\n\n- Fix two.\n\n<!-- fr -->\n\n### Added\n\n- Ajout deux.\n\n### Fixed\n\n- Correction deux.\n",
     );
     assert.equal(prepareRelease(directory, undefined, NOW), "1.3.0");
     assert.equal(
@@ -120,6 +254,11 @@ test("release prepare folds fragments into a dated section, bumps and deletes th
       readFileSync(join(directory, "CHANGELOG.md"), "utf8"),
       "# Changelog\n\n## [Unreleased]\n\n## [1.3.0] - 2026-10-04\n\n### Added\n\n- Add two.\n\n### Fixed\n\n- Fix one.\n- Fix two.\n\n## [1.2.3] - 2026-10-01\n\n- First playable prototype.\n",
     );
+    assert.equal(
+      readFileSync(join(directory, "CHANGELOG.fr.md"), "utf8"),
+      "# Nouveautés\n\n## [Unreleased]\n\n## [1.3.0] - 2026-10-04\n\n### Added\n\n- Ajout deux.\n\n### Fixed\n\n- Correction un.\n- Correction deux.\n\n## [1.2.3] - 2026-10-01\n\n- Premier prototype jouable.\n",
+    );
+    validateRelease(readRelease(directory));
     assert.equal(collectFragments(directory).length, 0);
     assert.ok(existsSync(join(directory, "changelog.d/README.md")));
   } finally {
@@ -134,17 +273,19 @@ test("release prepare honours an explicit bump and refuses to run empty or with 
       () => prepareRelease(directory, "patch", NOW),
       /No fragments/,
     );
-    write(directory, "changelog.d/one.md", "### Fixed\n\n- Fix one.\n");
+    write(directory, "changelog.d/one.md", FIX_ONE);
     assert.equal(prepareRelease(directory, "major", NOW), "2.0.0");
-    write(directory, "changelog.d/two.md", "### Fixed\n\n- Fix two.\n");
-    write(
-      directory,
-      "CHANGELOG.md",
-      readFileSync(join(directory, "CHANGELOG.md"), "utf8").replace(
-        "## [Unreleased]\n",
-        "## [Unreleased]\n\n- Legacy note.\n",
-      ),
-    );
+    write(directory, "changelog.d/two.md", FIX_TWO);
+    for (const file of ["CHANGELOG.md", "CHANGELOG.fr.md"]) {
+      write(
+        directory,
+        file,
+        readFileSync(join(directory, file), "utf8").replace(
+          "## [Unreleased]\n",
+          "## [Unreleased]\n\n- Legacy note.\n",
+        ),
+      );
+    }
     assert.throws(
       () => prepareRelease(directory, undefined, NOW),
       /Move them into/,
@@ -166,13 +307,16 @@ test("internal fragments count for the bump but stay out of mixed player notes",
     write(
       directory,
       "changelog.d/player.md",
-      "### Fixed\n\n- Restore room reconnection.\n",
+      "### Fixed\n\n- Restore room reconnection.\n\n<!-- fr -->\n\n### Fixed\n\n- Le retour dans une salle marche à nouveau.\n",
     );
     assert.equal(collectFragments(directory)[0].internal, true);
     assert.equal(prepareRelease(directory, undefined, NOW), "1.3.0");
     const notes = readFileSync(join(directory, "CHANGELOG.md"), "utf8");
     assert.match(notes, /Restore room reconnection/);
     assert.doesNotMatch(notes, /Repair CI|Maintenance release/);
+    const french = readFileSync(join(directory, "CHANGELOG.fr.md"), "utf8");
+    assert.match(french, /Le retour dans une salle marche à nouveau/);
+    assert.doesNotMatch(french, /Repair CI|Version de maintenance/);
     assert.equal(collectFragments(directory).length, 0);
   } finally {
     cleanup(directory);
@@ -198,6 +342,10 @@ test("internal-only releases get a truthful maintenance note and still require v
       /Maintenance release. Gameplay and room rules are unchanged/,
     );
     assert.doesNotMatch(notes, /Repair CI/);
+    assert.match(
+      readFileSync(join(directory, "CHANGELOG.fr.md"), "utf8"),
+      /Version de maintenance\. Le jeu et les règles des salles ne changent pas/,
+    );
   } finally {
     cleanup(directory);
   }
@@ -211,13 +359,19 @@ test("a feature pull request needs a fragment and must leave the changelog and v
     commit(directory, "no notes");
     assert.throws(() => checkFragments(directory, base), /needs release notes/);
 
-    write(directory, "changelog.d/feature.md", "### Added\n\n- Feature.\n");
-    commit(directory, "fragment");
+    write(directory, "changelog.d/feature.md", FEATURE);
+    const feature = commit(directory, "fragment");
     checkFragments(directory, base);
 
-    write(directory, "CHANGELOG.md", `${CHANGELOG}\n- sneaky edit\n`);
-    commit(directory, "edit changelog");
-    assert.throws(() => checkFragments(directory, base), /add a fragment/);
+    for (const [file, text] of [
+      ["CHANGELOG.md", `${CHANGELOG}\n- sneaky edit\n`],
+      ["CHANGELOG.fr.md", `${FRENCH_CHANGELOG}\n- modification discrète\n`],
+    ]) {
+      write(directory, file, text);
+      commit(directory, `edit ${file}`);
+      assert.throws(() => checkFragments(directory, base), /add a fragment/);
+      git(directory, "reset", "--quiet", "--hard", feature);
+    }
   } finally {
     cleanup(directory);
   }
@@ -226,7 +380,7 @@ test("a feature pull request needs a fragment and must leave the changelog and v
 test("a version bump in a feature pull request is rejected but a release pull request passes", () => {
   const directory = fixture();
   try {
-    write(directory, "changelog.d/feature.md", "### Added\n\n- Feature.\n");
+    write(directory, "changelog.d/feature.md", FEATURE);
     const base = commit(directory, "base with a pending fragment");
 
     write(
@@ -234,7 +388,7 @@ test("a version bump in a feature pull request is rejected but a release pull re
       "package.json",
       `${JSON.stringify({ name: "fixture", version: "1.2.4" }, null, 2)}\n`,
     );
-    write(directory, "changelog.d/other.md", "### Fixed\n\n- Other.\n");
+    write(directory, "changelog.d/other.md", FIX_TWO);
     commit(directory, "bump while adding a fragment");
     assert.throws(() => checkFragments(directory, base), /add a fragment/);
 
@@ -242,6 +396,78 @@ test("a version bump in a feature pull request is rejected but a release pull re
     prepareRelease(directory, undefined, NOW);
     commit(directory, "release");
     checkFragments(directory, base);
+  } finally {
+    cleanup(directory);
+  }
+});
+
+test("a pull request may carry features and the release that announces them", () => {
+  const directory = fixture();
+  try {
+    write(directory, "changelog.d/pending.md", FIX_ONE);
+    const base = commit(directory, "base with a pending fragment");
+
+    write(directory, "src.txt", "feature");
+    write(directory, "changelog.d/feature.md", FEATURE);
+    commit(directory, "feature with its own fragment");
+    checkFragments(directory, base);
+
+    // One consolidated fragment may replace all the pending ones.
+    rmSync(join(directory, "changelog.d/pending.md"));
+    rmSync(join(directory, "changelog.d/feature.md"));
+    write(
+      directory,
+      "changelog.d/release.md",
+      `<!-- bump: minor -->\n\n${FEATURE}`,
+    );
+    assert.equal(prepareRelease(directory, undefined, NOW), "1.3.0");
+    commit(directory, "release");
+    checkFragments(directory, base);
+    const release = readRelease(directory);
+    validateRelease(release);
+    validateBase(directory, release, base);
+
+    // Main moved on meanwhile: its new fragment waits for the next release.
+    const branch = git(directory, "rev-parse", "HEAD").trim();
+    git(directory, "switch", "--quiet", "--detach", base);
+    write(directory, "changelog.d/later.md", FIX_TWO);
+    const main = commit(directory, "another pull request");
+    git(directory, "switch", "--quiet", "--detach", branch);
+    checkFragments(directory, main);
+
+    write(directory, "changelog.d/late.md", FIX_TWO);
+    commit(directory, "a fragment after the release");
+    assert.throws(
+      () => checkFragments(directory, base),
+      /Still pending here: changelog\.d\/late\.md/,
+    );
+  } finally {
+    cleanup(directory);
+  }
+});
+
+test("adding the French history is no release, changing it afterwards is refused", () => {
+  const directory = fixture();
+  try {
+    rmSync(join(directory, "CHANGELOG.fr.md"));
+    const base = commit(directory, "English only");
+    write(directory, "CHANGELOG.fr.md", FRENCH_CHANGELOG);
+    write(directory, "changelog.d/feature.md", FEATURE);
+    const adopted = commit(directory, "French history");
+    checkFragments(directory, base);
+
+    rmSync(join(directory, "changelog.d/feature.md"));
+    write(directory, "changelog.d/other.md", FIX_TWO);
+    write(
+      directory,
+      "CHANGELOG.fr.md",
+      FRENCH_CHANGELOG.replace("Premier", "Tout premier"),
+    );
+    commit(directory, "reword");
+    assert.throws(
+      () => checkFragments(directory, adopted),
+      /CHANGELOG\.fr\.md/,
+    );
   } finally {
     cleanup(directory);
   }
@@ -261,7 +487,7 @@ test("the CLIs report usage errors and a clean fragment directory", () => {
       );
     assert.notEqual(run("./release-prepare.ts", ["huge"]).status, 0);
     assert.notEqual(run("./release-prepare.ts", []).status, 0);
-    write(directory, "changelog.d/ok.md", "### Fixed\n\n- Ok.\n");
+    write(directory, "changelog.d/ok.md", FIX_ONE);
     assert.match(
       run("./check-fragments.ts", []).stdout,
       /1 changelog fragment/,

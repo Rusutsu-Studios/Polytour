@@ -104,6 +104,73 @@ test.describe("browser storage unavailable", () => {
   });
 });
 
+test("release notes load in the player's language and follow it while open", async ({
+  page,
+  context,
+}) => {
+  const loaded: string[] = [];
+  page.on("request", (request) => {
+    const file = /CHANGELOG(?:\.fr)?\.md/.exec(request.url())?.[0];
+    if (file) loaded.push(file);
+  });
+  await page.goto("/");
+  await page.locator(".version-trigger").click();
+  const dialog = page.locator(".changelog-dialog");
+  const french = "Rejouez";
+  const english = "Roll Again";
+  await expect(dialog.getByRole("heading", { level: 2 })).toHaveText(
+    "Nouveautés",
+  );
+  await expect(dialog).toContainText(french);
+  await expect(dialog).not.toContainText(english);
+  await expect(dialog.getByRole("contentinfo")).toContainText(
+    "CHANGELOG.fr.md",
+  );
+  expect(new Set(loaded)).toEqual(new Set(["CHANGELOG.fr.md"]));
+
+  // The dialog covers the page's own buttons, but another tab shares the choice.
+  const otherTab = await context.newPage();
+  await otherTab.goto("/");
+  await chooseLanguage(otherTab, "en");
+  await expect(dialog.getByRole("heading", { level: 2 })).toHaveText(
+    "What's new",
+  );
+  await expect(dialog).toContainText(english);
+  await expect(dialog).not.toContainText(french);
+  await expect(
+    dialog.getByRole("heading", { name: "Changed", exact: true }).first(),
+  ).toBeVisible();
+  await expect(dialog.getByRole("contentinfo")).toContainText("CHANGELOG.md");
+  expect(new Set(loaded)).toEqual(new Set(["CHANGELOG.fr.md", "CHANGELOG.md"]));
+
+  await chooseLanguage(otherTab, "fr");
+  await expect(dialog).toContainText(french);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".version-trigger")).toBeFocused();
+});
+
+test("release notes that cannot load say so in either language", async ({
+  page,
+  context,
+}) => {
+  await page.route(/CHANGELOG\.fr\.md/, (route) => route.abort());
+  await page.goto("/");
+  await page.locator(".version-trigger").click();
+  const alert = page.locator(".changelog-dialog").getByRole("alert");
+  await expect(alert).toHaveText(
+    "Impossible de charger les notes. Fermez puis rouvrez cette fenêtre pour réessayer.",
+  );
+  const otherTab = await context.newPage();
+  await otherTab.goto("/");
+  await chooseLanguage(otherTab, "en");
+  await expect(alert).toHaveCount(0);
+  await expect(page.locator(".changelog-dialog")).toContainText("Roll Again");
+  await chooseLanguage(otherTab, "fr");
+  await expect(alert).toContainText("Impossible de charger les notes");
+});
+
 test("home sliders, language persistence and readable HTTP failure", async ({
   page,
 }) => {

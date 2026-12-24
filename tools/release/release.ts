@@ -1,10 +1,19 @@
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const RELEASE_HEADING = /^## \[([^\]]+)\](?: - (\d{4}-\d{2}-\d{2}))?$/;
+export const CHANGELOG = "CHANGELOG.md";
+/** The French twin: the same releases, dates, headings and number of notes. */
+export const FRENCH_CHANGELOG = "CHANGELOG.fr.md";
 
 export type Bump = "patch" | "minor" | "major";
 export type Section = {
@@ -14,14 +23,22 @@ export type Section = {
   start: number;
   end: number;
 };
+/** One language of the release notes. */
+export type History = {
+  file: string;
+  /** The file as it is on disk, for a faithful rollback. */
+  original: string;
+  text: string;
+  sections: Section[];
+};
 export type Release = {
   packageText: string;
   packageData: Record<string, unknown>;
-  changelogText: string;
-  changelog: string;
   version: string;
-  sections: Section[];
+  english: History;
+  french: History;
 };
+export type FileChange = { file: string; before: string; after: string };
 
 type FileOperations = {
   write: (path: string, content: string) => void;
@@ -78,19 +95,21 @@ export function hasNotes(body: string): boolean {
     });
 }
 
-export function parseChangelog(text: string): Section[] {
+export function parseChangelog(text: string, file = CHANGELOG): Section[] {
   const normalized = text.replace(/\r\n/g, "\n");
   const headings = [...normalized.matchAll(/^## .+$/gm)];
   const sections = headings.map((match, index) => {
     const heading = match[0];
     const parsed = RELEASE_HEADING.exec(heading);
     if (!parsed) {
-      throw new Error(`Invalid CHANGELOG.md release heading: ${heading}`);
+      throw new Error(`Invalid ${file} release heading: ${heading}`);
     }
     const [, version, date] = parsed;
     if (version === "Unreleased") {
       if (date !== undefined) {
-        throw new Error("The Unreleased section must not have a release date.");
+        throw new Error(
+          `The Unreleased section of ${file} must not have a release date.`,
+        );
       }
     } else {
       parseVersion(version);
@@ -100,7 +119,7 @@ export function parseChangelog(text: string): Section[] {
         new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date
       ) {
         throw new Error(
-          `Release ${version} must have a valid YYYY-MM-DD date.`,
+          `Release ${version} in ${file} must have a valid YYYY-MM-DD date.`,
         );
       }
     }
@@ -119,56 +138,111 @@ export function parseChangelog(text: string): Section[] {
     sections.filter((section) => section.version === "Unreleased").length !== 1
   ) {
     throw new Error(
-      "CHANGELOG.md must start with exactly one ## [Unreleased] section.",
+      `${file} must start with exactly one ## [Unreleased] section.`,
     );
   }
   const seen = new Set<string>();
   for (const [index, section] of sections.entries()) {
     if (seen.has(section.version)) {
-      throw new Error(`Duplicate CHANGELOG.md section ${section.version}.`);
+      throw new Error(`Duplicate ${file} section ${section.version}.`);
     }
     seen.add(section.version);
     if (
       index > 1 &&
       compareVersions(sections[index - 1].version, section.version) <= 0
     ) {
-      throw new Error(
-        "CHANGELOG.md releases must be in decreasing version order.",
-      );
+      throw new Error(`${file} releases must be in decreasing version order.`);
     }
   }
   return sections;
+}
+
+function readHistory(directory: string, file: string): History {
+  const path = join(directory, file);
+  if (!existsSync(path)) {
+    throw new Error(
+      `${file} is missing. ${CHANGELOG} holds the English release notes and ${FRENCH_CHANGELOG} the same notes in French.`,
+    );
+  }
+  const original = readFileSync(path, "utf8");
+  const text = original.replace(/\r\n/g, "\n");
+  return { file, original, text, sections: parseChangelog(text, file) };
 }
 
 export function readRelease(directory: string): Release {
   const packageText = readFileSync(join(directory, "package.json"), "utf8");
   const packageData = parsePackage(packageText);
   parseVersion(packageData.version);
-  const version = packageData.version as string;
-  const changelogText = readFileSync(join(directory, "CHANGELOG.md"), "utf8");
-  const changelog = changelogText.replace(/\r\n/g, "\n");
-  const sections = parseChangelog(changelog);
   return {
     packageText,
     packageData,
-    version,
-    changelogText,
-    changelog,
-    sections,
+    version: packageData.version as string,
+    english: readHistory(directory, CHANGELOG),
+    french: readHistory(directory, FRENCH_CHANGELOG),
   };
 }
 
+/** The headings of a release, each with its number of notes or paragraphs. */
+function outline(body: string): { heading: string; notes: number }[] {
+  const groups = [{ heading: "", notes: 0 }];
+  let previous = "";
+  for (const line of body.replace(/<!--[\s\S]*?-->/g, "").split("\n")) {
+    if (/^#{1,6}\s/.test(line)) {
+      groups.push({ heading: line.trim(), notes: 0 });
+    } else if (
+      /^[-*+]\s/.test(line) ||
+      (/^\S/.test(line) && (previous === "" || previous.startsWith("#")))
+    ) {
+      groups[groups.length - 1].notes += 1;
+    }
+    previous = line.trim();
+  }
+  return groups.filter(({ heading, notes }) => heading !== "" || notes > 0);
+}
+
+/** Players read either file, so both must tell the same releases note for note. */
+function validateTwins({ english, french }: Release): void {
+  const length = Math.max(english.sections.length, french.sections.length);
+  for (let index = 0; index < length; index += 1) {
+    const original = english.sections[index];
+    const translated = french.sections[index];
+    if (original?.heading !== translated?.heading) {
+      throw new Error(
+        `${french.file} must list the same releases and dates as ${english.file}: expected ${original ? `"${original.heading}"` : "nothing more"}, found ${translated ? `"${translated.heading}"` : "nothing"}.`,
+      );
+    }
+    const wanted = outline(original.body);
+    const found = outline(translated.body);
+    const headings = (groups: typeof wanted) =>
+      groups.map(({ heading }) => heading || "notes without a heading");
+    if (headings(wanted).join() !== headings(found).join()) {
+      throw new Error(
+        `${french.file} section ${original.version} must keep the English headings of ${english.file}, in the same order: expected ${headings(wanted).join(", ") || "no notes"}, found ${headings(found).join(", ") || "no notes"}.`,
+      );
+    }
+    for (const [group, { heading, notes }] of wanted.entries()) {
+      if (found[group].notes !== notes) {
+        throw new Error(
+          `${french.file} section ${original.version} has ${found[group].notes} note(s)${heading && ` under ${heading}`} where ${english.file} has ${notes}. Write one French note for each English note.`,
+        );
+      }
+    }
+  }
+}
+
 export function validateRelease(release: Release, tag?: string): void {
-  if (release.sections[1]?.version !== release.version) {
+  const newest = release.english.sections[1];
+  if (newest?.version !== release.version) {
     throw new Error(
-      `package.json version ${release.version} must match the newest CHANGELOG.md release section.`,
+      `package.json version ${release.version} must match the newest ${CHANGELOG} release section.`,
     );
   }
-  if (!hasNotes(release.sections[1].body)) {
+  if (!hasNotes(newest.body)) {
     throw new Error(
-      `CHANGELOG.md release ${release.version} has no release notes.`,
+      `${CHANGELOG} release ${release.version} has no release notes.`,
     );
   }
+  validateTwins(release);
   if (tag !== undefined && tag !== `v${release.version}`) {
     throw new Error(
       `Release tag must be v${release.version}; received ${JSON.stringify(tag)}.`,
@@ -211,15 +285,21 @@ export function validateBase(
       `Release version cannot decrease from ${baseVersion} to ${release.version}.`,
     );
   }
+  const sectionsAtBase = (file: string): Section[] | null => {
+    let text: string;
+    try {
+      text = git(directory, "show", `${revision}:${file}`);
+    } catch {
+      return null;
+    }
+    return parseChangelog(text, file);
+  };
   // The initial adoption of this release workflow can add a changelog to a
-  // repository that previously had only package.json's placeholder version.
-  let baseChangelog: string;
-  try {
-    baseChangelog = git(directory, "show", `${revision}:CHANGELOG.md`);
-  } catch {
-    return baseVersion;
-  }
-  const baseSections = parseChangelog(baseChangelog);
+  // repository that previously had only package.json's placeholder version, and
+  // the French notes were added to a history that was already written.
+  const baseSections = sectionsAtBase(CHANGELOG);
+  if (baseSections === null) return baseVersion;
+  const { sections } = release.english;
   const digest = (sections: Section[]) =>
     createHash("sha256")
       .update(
@@ -233,24 +313,30 @@ export function validateBase(
     digest(baseSections.slice(1)) ===
       "d39871c1a8328262f0e28eba177479f95dccae6bad3ced391523415804fb8f41" &&
     digest(
-      release.sections.filter((section) =>
+      sections.filter((section) =>
         baseSections.slice(1).some((base) => base.version === section.version),
       ),
     ) === "574f999efbd56d2b33fff952ec890d35b5b622f893c2d83f5612ea149e129bb8";
-  for (const shipped of baseSections.slice(1)) {
-    const current = release.sections.find(
-      (section) => section.version === shipped.version,
-    );
-    if (
-      !current ||
-      current.heading !== shipped.heading ||
-      (!playerNotesRewrite && current.body !== shipped.body)
-    ) {
-      throw new Error(
-        `Released CHANGELOG.md section ${shipped.version} differs from ${ref}; released entries are immutable.`,
-      );
+  const keepsHistory = (
+    { file, sections: current }: History,
+    base: Section[],
+    rewritten = false,
+  ) => {
+    for (const shipped of base.slice(1)) {
+      const kept = current.find(({ version }) => version === shipped.version);
+      if (
+        !kept ||
+        kept.heading !== shipped.heading ||
+        (!rewritten && kept.body !== shipped.body)
+      ) {
+        throw new Error(
+          `Released ${file} section ${shipped.version} differs from ${ref}; released entries are immutable.`,
+        );
+      }
     }
-  }
+  };
+  keepsHistory(release.english, baseSections, playerNotesRewrite);
+  keepsHistory(release.french, sectionsAtBase(FRENCH_CHANGELOG) ?? []);
   if (
     compareVersions(release.version, baseVersion) > 0 &&
     baseSections[1]?.version !== baseVersion
@@ -276,6 +362,47 @@ export function nextVersion(version: string, bump: Bump): string {
   }
 }
 
+/** Dates a new release in one language and leaves its Unreleased section empty. */
+function insertRelease(
+  { file, original, text, sections: [unreleased] }: History,
+  heading: string,
+  body: string,
+): FileChange {
+  return {
+    file,
+    before: original,
+    after: `${text.slice(0, unreleased.start)}## [Unreleased]\n\n${heading}\n\n${body}\n\n${text.slice(unreleased.end)}`,
+  };
+}
+
+/** Writes the version and its notes, in both languages, all together. */
+export function publishRelease(
+  directory: string,
+  release: Release,
+  version: string,
+  notes: { english: string; french: string },
+  now: Date,
+  files: FileOperations = FILE_OPERATIONS,
+): void {
+  if (release.english.sections.some((section) => section.version === version)) {
+    throw new Error(`${CHANGELOG} already contains release ${version}.`);
+  }
+  const heading = `## [${version}] - ${now.toISOString().slice(0, 10)}`;
+  replaceFiles(
+    directory,
+    [
+      {
+        file: "package.json",
+        before: release.packageText,
+        after: `${JSON.stringify({ ...release.packageData, version }, null, 2)}\n`,
+      },
+      insertRelease(release.english, heading, notes.english),
+      insertRelease(release.french, heading, notes.french),
+    ],
+    files,
+  );
+}
+
 export function bumpVersion(
   directory: string,
   bump: Bump,
@@ -285,58 +412,45 @@ export function bumpVersion(
   const release = readRelease(directory);
   validateRelease(release);
   const version = nextVersion(release.version, bump);
-  if (release.sections.some((section) => section.version === version)) {
-    throw new Error(`CHANGELOG.md already contains release ${version}.`);
-  }
-  const unreleased = release.sections[0];
-  if (!hasNotes(unreleased.body)) {
+  const english = release.english.sections[0].body;
+  const french = release.french.sections[0].body;
+  if (!hasNotes(english) || !hasNotes(french)) {
     throw new Error(
-      "Add release notes under ## [Unreleased] before bumping the version.",
+      `Add release notes under ## [Unreleased] in ${CHANGELOG} and ${FRENCH_CHANGELOG} before bumping the version.`,
     );
   }
-  const date = now.toISOString().slice(0, 10);
-  const changelog = `${release.changelog.slice(0, unreleased.start)}## [Unreleased]\n\n## [${version}] - ${date}\n\n${unreleased.body}\n\n${release.changelog.slice(unreleased.end)}`;
-  const packageData = { ...release.packageData, version };
-  const packageText = `${JSON.stringify(packageData, null, 2)}\n`;
-  writeRelease(directory, release, packageText, changelog, files);
+  publishRelease(directory, release, version, { english, french }, now, files);
   return version;
 }
 
-export function writeRelease(
+function replaceFiles(
   directory: string,
-  release: Release,
-  packageText: string,
-  changelog: string,
-  files: FileOperations = FILE_OPERATIONS,
+  changes: FileChange[],
+  files: FileOperations,
 ): void {
   const suffix = randomUUID();
-  const packagePath = join(directory, "package.json");
-  const changelogPath = join(directory, "CHANGELOG.md");
-  const stagedPackage = join(directory, `.package.json.${suffix}.new`);
-  const stagedChangelog = join(directory, `.CHANGELOG.md.${suffix}.new`);
-  const originalPackage = join(directory, `.package.json.${suffix}.backup`);
-  const originalChangelog = join(directory, `.CHANGELOG.md.${suffix}.backup`);
+  const staged = changes.map(({ file, before, after }) => ({
+    path: join(directory, file),
+    next: join(directory, `.${file}.${suffix}.new`),
+    backup: join(directory, `.${file}.${suffix}.backup`),
+    before,
+    after,
+  }));
   let replacing = false;
   let rollbackFailed = false;
-  // Stage complete new files and recoverable originals before replacing either
-  // destination. Each rename is atomic; the pair is not crash-proof as a unit.
+  // Stage complete new files and recoverable originals before replacing any
+  // destination. Each rename is atomic; the set is not crash-proof as a unit.
   try {
-    files.write(stagedPackage, packageText);
-    files.write(stagedChangelog, changelog);
-    files.write(originalPackage, release.packageText);
-    files.write(originalChangelog, release.changelogText);
+    for (const { next, after } of staged) files.write(next, after);
+    for (const { backup, before } of staged) files.write(backup, before);
     replacing = true;
-    files.rename(stagedPackage, packagePath);
-    files.rename(stagedChangelog, changelogPath);
+    for (const { next, path } of staged) files.rename(next, path);
   } catch (error) {
     if (replacing) {
       const rollbackErrors: unknown[] = [];
-      for (const [backup, destination] of [
-        [originalPackage, packagePath],
-        [originalChangelog, changelogPath],
-      ]) {
+      for (const { backup, path } of staged) {
         try {
-          files.rename(backup, destination);
+          files.rename(backup, path);
         } catch (rollbackError) {
           rollbackErrors.push(rollbackError);
         }
@@ -345,19 +459,15 @@ export function writeRelease(
         rollbackFailed = true;
         throw new AggregateError(
           [error, ...rollbackErrors],
-          `Release files could not be restored. Recover the remaining backups ${originalPackage} and ${originalChangelog}.`,
+          `Release files could not be restored. Recover the remaining backups ${staged.map(({ backup }) => backup).join(", ")}.`,
         );
       }
     }
     throw error;
   } finally {
-    for (const path of [stagedPackage, stagedChangelog]) {
-      rmSync(path, { force: true });
-    }
-    if (!rollbackFailed) {
-      for (const path of [originalPackage, originalChangelog]) {
-        rmSync(path, { force: true });
-      }
+    for (const { next, backup } of staged) {
+      rmSync(next, { force: true });
+      if (!rollbackFailed) rmSync(backup, { force: true });
     }
   }
 }

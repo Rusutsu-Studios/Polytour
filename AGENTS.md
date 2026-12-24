@@ -71,7 +71,7 @@ changing `RULES_VERSION`, update the Status block and the saved-room notes in
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | Any client↔server message change |
 | [docs/ANIMATION.md](docs/ANIMATION.md) | Any rendering, VFX, sound, or UI motion work |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Picking the next task |
-| [docs/RELEASING.md](docs/RELEASING.md), [CHANGELOG.md](CHANGELOG.md) | Application version, release preparation or milestone planning |
+| [docs/RELEASING.md](docs/RELEASING.md), [CHANGELOG.md](CHANGELOG.md), [CHANGELOG.fr.md](CHANGELOG.fr.md) | Application version, release preparation or milestone planning |
 | [docs/RANDOMNESS.md](docs/RANDOMNESS.md) | Dice, entropy, commitments and proof verification |
 | [docs/REFERENCE_PARITY.md](docs/REFERENCE_PARITY.md) | Confirmed values versus provisional balance |
 
@@ -129,7 +129,7 @@ pnpm check:wrangler # DO migrations append-only vs origin/main, SQLite-only, Pre
 pnpm check:version # package version/changelog agreement; --tag vX.Y.Z; --base <git-ref>
 pnpm test:version  # focused changelog/release-tooling tests
 pnpm check:fragments # normal PRs: validate changelog.d/; --base <git-ref> checks committed PR notes
-pnpm release:prepare # release only: fold changelog.d/ fragments into CHANGELOG.md and bump the version
+pnpm release:prepare # release only: fold changelog.d/ fragments into CHANGELOG.md and CHANGELOG.fr.md, bump the version
 pnpm version:bump patch # release only: low-level manual bump; normally use release:prepare
 pnpm sim -- --games 1000 # deterministic bot simulations (--players 2 to 8, default 4;
                     # --rules reference|prototype, default reference; --rounds N, default 20;
@@ -320,18 +320,24 @@ every branch, PR head, commit message, PR body, and review or issue comment.
 
 Codex and Claude Code follow the same changelog-fragment workflow. Every ordinary
 pull request, including documentation-only and maintenance changes, adds one
-unique `changelog.d/<short-name>.md` file and leaves `CHANGELOG.md` and the
-`package.json` version unchanged. CI enforces this on pull requests and the merge
-queue. Only release pull requests consume fragments and advance the version.
+unique `changelog.d/<short-name>.md` file and leaves `CHANGELOG.md`,
+`CHANGELOG.fr.md` and the `package.json` version unchanged. CI enforces this on pull
+requests and the merge queue. Only release pull requests consume fragments and
+advance the version. Players read the notes in French or in English, so a fragment
+holds both languages.
 
 For an ordinary pull request:
 
 1. Add concrete bullet notes under `### Added`, `### Changed` or `### Fixed` in
-   its fragment, describing what changes for players. The notes appear in game:
+   its fragment, describing what changes for players. Then add a `<!-- fr -->` line
+   and the same headings, in English, with one French note for each English note:
+   simple, natural French with "vous" and the words of the interface. The notes
+   appear in game:
    omit Git, CI, protocol/state/rules version numbers, code paths and test counts.
    Explain saved-match compatibility in ordinary language. Mark documentation,
    CI and other internal-only changes with `<!-- internal -->`; they still need
-   valid notes and count toward the version bump but are omitted from player notes.
+   valid notes and count toward the version bump but are omitted from player notes
+   and need no French.
    Keep issue/PR references in internal fragments or PR descriptions. Indent
    continuation lines for long notes. Patch is the default for fixes, maintenance
    and documentation. An optional first line `<!-- bump: minor -->` requests a
@@ -349,9 +355,9 @@ For an ordinary pull request:
    If targeting another branch, fetch it and use its remote ref instead.
 
 Iterations of the same open pull request update its fragment. Preserve dated
-changelog history; record corrections in the new fragment. Release preparation
-uses `pnpm release:prepare` to fold pending fragments into a dated changelog
-section, bump the version and remove the consumed fragments. The rolling
+changelog history in both languages; record corrections in the new fragment. Release
+preparation uses `pnpm release:prepare` to fold pending fragments into a dated section
+of both changelogs, bump the version and remove the consumed fragments. The rolling
 `release/next` pull request is maintained by `.github/workflows/release-pr.yml`;
 manual preparation and publication are covered in
 [docs/RELEASING.md](docs/RELEASING.md). Preparation never commits, tags, publishes
@@ -368,7 +374,7 @@ queue. `verify` is the one check to require: it fails if any job fails.
 
 | Job | What fails it |
 | --- | --- |
-| `lint` | CLAUDE.md lost `@AGENTS.md`; a Unicode minus, en dash or em dash in `src/`, `e2e/`, `tools/`, `test/`, `public/` or `index.html`; invalid changelog fragments; a PR/merge-queue entry without a new fragment or editing the version/changelog outside a release; release version/changelog mismatch or altered dated base history; a tag that does not match the package version; `biome ci` format/lint errors, including the rules above encoded in `biome.json`: `shared/`↔`client/`↔`worker/` import boundaries, `Math.random` or `Date` in `shared/`, `setTimeout`/`setInterval`/`accept()`/`addEventListener` in `worker/` |
+| `lint` | CLAUDE.md lost `@AGENTS.md`; a Unicode minus, en dash or em dash in `src/`, `e2e/`, `tools/`, `test/`, `public/` or `index.html`; invalid changelog fragments or player notes without their French twin; a PR/merge-queue entry without a new fragment or editing the version/changelogs outside a release; release version/changelog mismatch, a French changelog that differs from the English one in versions, dates, headings or number of notes, or altered dated base history; a tag that does not match the package version; `biome ci` format/lint errors, including the rules above encoded in `biome.json`: `shared/`↔`client/`↔`worker/` import boundaries, `Math.random` or `Date` in `shared/`, `setTimeout`/`setInterval`/`accept()`/`addEventListener` in `worker/` |
 | `typecheck` | `pnpm typecheck`, covering `src/`, `test/`, `e2e/` and `tools/` |
 | `test` | `pnpm test:version`, `pnpm test` or the quick bot simulation |
 | `build` | `vite build`, `pnpm check:bundle` (job summary shows the sizes), `wrangler deploy --dry-run` |

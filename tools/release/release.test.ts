@@ -24,18 +24,34 @@ import {
 const NOTE =
   "### Fixed\n\n- Restore room reconnection.\n- Keep saved games compatible.";
 const RELEASED_NOTE = "- First playable prototype.";
+const FRENCH_NOTE =
+  "### Fixed\n\n- Le retour dans une salle marche à nouveau.\n- Les parties enregistrées restent jouables.";
+const FRENCH_RELEASED_NOTE = "- Premier prototype jouable.";
+const FILES = ["package.json", "CHANGELOG.md", "CHANGELOG.fr.md"];
 
 function changelog(version = "1.2.3", notes = NOTE): string {
   return `# Changelog\n\n## [Unreleased]\n\n${notes}\n\n## [${version}] - 2026-10-01\n\n${RELEASED_NOTE}\n`;
 }
 
-function fixture(version = "1.2.3", notes = NOTE): string {
+function frenchChangelog(version = "1.2.3", notes = FRENCH_NOTE): string {
+  return changelog(version, notes).replace(RELEASED_NOTE, FRENCH_RELEASED_NOTE);
+}
+
+function fixture(
+  version = "1.2.3",
+  notes = NOTE,
+  frenchNotes = FRENCH_NOTE,
+): string {
   const directory = mkdtempSync(join(tmpdir(), "polytour-version-test-"));
   writeFileSync(
     join(directory, "package.json"),
     `${JSON.stringify({ name: "fixture", version, scripts: { dev: "vite" } }, null, 2)}\n`,
   );
   writeFileSync(join(directory, "CHANGELOG.md"), changelog(version, notes));
+  writeFileSync(
+    join(directory, "CHANGELOG.fr.md"),
+    frenchChangelog(version, frenchNotes),
+  );
   return directory;
 }
 
@@ -47,9 +63,7 @@ function cleanupFixture(directory: string): void {
 }
 
 function snapshot(directory: string): string[] {
-  return ["package.json", "CHANGELOG.md"].map((file) =>
-    readFileSync(join(directory, file), "utf8"),
-  );
+  return FILES.map((file) => readFileSync(join(directory, file), "utf8"));
 }
 
 function cli(directory: string, script: string, args: string[]) {
@@ -71,9 +85,9 @@ function git(directory: string, ...args: string[]): string {
   });
 }
 
-function commitBase(directory: string): string {
+function commitBase(directory: string, files = FILES): string {
   git(directory, "init", "--quiet");
-  git(directory, "add", "package.json", "CHANGELOG.md");
+  git(directory, "add", ...files);
   execFileSync("git", ["commit", "--quiet", "-m", "Release fixture"], {
     cwd: directory,
     stdio: "ignore",
@@ -127,14 +141,17 @@ for (const [bump, expected] of [
       const release = readRelease(directory);
       validateRelease(release);
       assert.equal(release.version, expected);
-      assert.equal(release.sections[0].body, "");
-      assert.equal(
-        release.sections[1].heading,
-        `## [${expected}] - 2026-10-02`,
-      );
-      assert.equal(release.sections[1].body, NOTE);
-      assert.equal(release.sections[2].heading, before.sections[1].heading);
-      assert.equal(release.sections[2].body, before.sections[1].body);
+      for (const [language, note] of [
+        ["english", NOTE],
+        ["french", FRENCH_NOTE],
+      ] as const) {
+        const { sections } = release[language];
+        assert.equal(sections[0].body, "");
+        assert.equal(sections[1].heading, `## [${expected}] - 2026-10-02`);
+        assert.equal(sections[1].body, note);
+        assert.equal(sections[2].heading, before[language].sections[1].heading);
+        assert.equal(sections[2].body, before[language].sections[1].body);
+      }
       assert.deepEqual(release.packageData.scripts, { dev: "vite" });
       assert.deepEqual(
         Object.keys(release.packageData),
@@ -154,7 +171,7 @@ test("empty, heading-only, or commented Unreleased notes reject the bump without
     "<!-- Draft notes only. -->",
     "### Added\n\n<!-- TODO -->",
   ]) {
-    const directory = fixture("1.2.3", notes);
+    const directory = fixture("1.2.3", notes, notes);
     try {
       const before = snapshot(directory);
       assert.throws(() => bumpVersion(directory, "patch"), /Add release notes/);
@@ -166,7 +183,7 @@ test("empty, heading-only, or commented Unreleased notes reject the bump without
 });
 
 test("partial staging writes preserve both original files and clean temporary files", () => {
-  for (const failAt of [1, 2, 3, 4]) {
+  for (const failAt of [1, 2, 3, 4, 5, 6]) {
     const directory = fixture();
     try {
       writeFileSync(
@@ -191,10 +208,7 @@ test("partial staging writes preserve both original files and clean temporary fi
         /disk-full staging failure/,
       );
       assert.deepEqual(snapshot(directory), before);
-      assert.deepEqual(readdirSync(directory).sort(), [
-        "CHANGELOG.md",
-        "package.json",
-      ]);
+      assert.deepEqual(readdirSync(directory).sort(), [...FILES].sort());
     } finally {
       cleanupFixture(directory);
     }
@@ -202,7 +216,7 @@ test("partial staging writes preserve both original files and clean temporary fi
 });
 
 test("failed atomic replacements restore both originals without rewriting their contents", () => {
-  for (const failAt of [1, 2]) {
+  for (const failAt of [1, 2, 3]) {
     const directory = fixture();
     try {
       writeFileSync(
@@ -226,10 +240,7 @@ test("failed atomic replacements restore both originals without rewriting their 
         /replacement failure/,
       );
       assert.deepEqual(snapshot(directory), before);
-      assert.deepEqual(readdirSync(directory).sort(), [
-        "CHANGELOG.md",
-        "package.json",
-      ]);
+      assert.deepEqual(readdirSync(directory).sort(), [...FILES].sort());
     } finally {
       cleanupFixture(directory);
     }
@@ -338,6 +349,10 @@ test("base check permits ordinary Unreleased edits and valid bumps, without maki
       join(directory, "CHANGELOG.md"),
       changelog("1.2.3", `${NOTE}\n- Another fix.`),
     );
+    writeFileSync(
+      join(directory, "CHANGELOG.fr.md"),
+      frenchChangelog("1.2.3", `${FRENCH_NOTE}\n- Une autre correction.`),
+    );
     validateBase(directory, readRelease(directory), base);
     bumpVersion(directory, "patch");
     validateBase(directory, readRelease(directory), base);
@@ -401,7 +416,11 @@ test("only the exact reviewed player-notes rewrite can change historical notes",
       "utf8",
     );
     writeFileSync(join(directory, "CHANGELOG.md"), original);
-    const base = commitBase(directory);
+    const base = commitBase(directory, ["package.json", "CHANGELOG.md"]);
+    writeFileSync(
+      join(directory, "CHANGELOG.fr.md"),
+      readFileSync(new URL("../../CHANGELOG.fr.md", import.meta.url), "utf8"),
+    );
     const version = /## \[([^\]]+)\] -/.exec(rewritten)?.[1];
     assert.ok(version);
     writeFileSync(join(directory, "package.json"), JSON.stringify({ version }));
@@ -434,6 +453,91 @@ test("only the exact reviewed player-notes rewrite can change historical notes",
     assert.throws(
       () => validateBase(directory, readRelease(directory), newBase),
       /immutable/,
+    );
+  } finally {
+    cleanupFixture(directory);
+  }
+});
+
+test("version check refuses a French history that tells other releases or another number of notes", () => {
+  const directory = fixture();
+  const french = join(directory, "CHANGELOG.fr.md");
+  try {
+    const intact = frenchChangelog();
+    validateRelease(readRelease(directory));
+    for (const [text, reason] of [
+      [
+        intact.replace("## [1.2.3]", "## [1.2.4]"),
+        /CHANGELOG\.fr\.md must list the same releases and dates/,
+      ],
+      [
+        intact.replace("2026-10-01", "2026-10-02"),
+        /expected "## \[1\.2\.3\] - 2026-10-01", found "## \[1\.2\.3\] - 2026-10-02"/,
+      ],
+      [
+        `${intact}\n## [1.2.2] - 2026-09-30\n\n- Une version de trop.\n`,
+        /expected nothing more, found "## \[1\.2\.2\]/,
+      ],
+      [
+        intact.replace(/\n## \[1\.2\.3\][\s\S]*/, ""),
+        /expected "## \[1\.2\.3\] - 2026-10-01", found nothing/,
+      ],
+      [
+        intact.replace("### Fixed", "### Corrections"),
+        /must keep the English headings .* expected ### Fixed, found ### Corrections/,
+      ],
+      [
+        intact.replace(
+          FRENCH_RELEASED_NOTE,
+          `${FRENCH_RELEASED_NOTE}\n- Une note de trop.`,
+        ),
+        /section 1\.2\.3 has 2 note\(s\) where CHANGELOG\.md has 1/,
+      ],
+      [
+        intact.replace(/\n- Les parties[^\n]*/, ""),
+        /section Unreleased has 1 note\(s\) under ### Fixed where CHANGELOG\.md has 2/,
+      ],
+    ] as const) {
+      writeFileSync(french, text);
+      assert.throws(() => validateRelease(readRelease(directory)), reason);
+      assert.equal(cli(directory, "check-version.ts", []).status, 1);
+    }
+    // Wrapped lines and comments are not notes.
+    writeFileSync(
+      french,
+      intact.replace(
+        FRENCH_RELEASED_NOTE,
+        "<!-- Relu. -->\n\n- Premier\n  prototype\n  jouable.",
+      ),
+    );
+    validateRelease(readRelease(directory));
+    rmSync(french);
+    assert.throws(() => readRelease(directory), /CHANGELOG\.fr\.md is missing/);
+  } finally {
+    cleanupFixture(directory);
+  }
+});
+
+test("base check protects the released French notes once the base has them", () => {
+  const directory = fixture();
+  const french = join(directory, "CHANGELOG.fr.md");
+  const reworded = frenchChangelog().replace(
+    FRENCH_RELEASED_NOTE,
+    "- Histoire réécrite.",
+  );
+  try {
+    const before = commitBase(directory, ["package.json", "CHANGELOG.md"]);
+    writeFileSync(french, reworded);
+    validateBase(directory, readRelease(directory), before);
+
+    writeFileSync(french, frenchChangelog());
+    const base = commitBase(directory);
+    bumpVersion(directory, "patch");
+    validateBase(directory, readRelease(directory), base);
+    writeFileSync(french, reworded);
+    assert.throws(
+      () => validateBase(directory, readRelease(directory), base),
+      /Released CHANGELOG\.fr\.md section 1\.2\.3 differs .* immutable/,
     );
   } finally {
     cleanupFixture(directory);
