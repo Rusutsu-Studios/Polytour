@@ -8,6 +8,24 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-24
+
+### Added
+
+- Chaque pays a sa propre maison : un toit mansardé en France, des colombages en
+  Allemagne, un chalet en bois en Suisse, des tuiles courbes en Corée et au Japon, etc.
+
+### Changed
+
+- Les hôtels des vingt villes sont de nouveaux modèles très détaillés : la cathédrale de
+  Milan, le château de Naples, le pont de Porto, les entrepôts de Hambourg et tous les
+  autres.
+- Les bâtiments ressemblent maintenant à des pièces en bois peint, avec des ombres
+  douces et des touches dorées, dans la même lumière que les pions. Les cartes des villes
+  et la fenêtre d'achat montrent les mêmes.
+- Le grand hôtel et le monument des anciennes parties enregistrées ont aussi ce nouveau
+  style. Leurs règles ne changent pas.
+
 ## [0.9.2] - 2026-12-24
 
 ### Added
