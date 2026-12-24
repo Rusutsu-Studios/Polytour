@@ -8,6 +8,37 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-24
+
+### Added
+
+- Passez sur la maison sous un joueur, ou cliquez dessus, pour éclairer toutes
+  ses propriétés sur le plateau.
+- Gardez le bouton « Lancer » appuyé pour charger votre lancer : les dés
+  reculent, volent plus haut et laissent une traînée plus longue à votre
+  couleur. Toute la table le voit, et le résultat reste au hasard.
+- Quand un joueur choisit la cible d’une carte, ou vend des propriétés pour
+  payer une dette, une grande annonce dit à toute la table ce qui va se passer.
+
+### Changed
+
+- Toutes les cartes Surprise et les trois doubles de suite s’affichent
+  maintenant en grand pour tout le monde. Un achat trop cher devient une petite
+  note à côté du joueur, et vous dit combien il vous manque.
+- Les bots vendent maintenant en une fois tout ce qu’il faut pour une dette,
+  comme vous pouvez le faire.
+- Quand un joueur fait faillite, celui à qui il doit de l’argent reçoit
+  maintenant seulement ce qui reste, ventes comprises : la banque n’ajoute plus
+  la différence. Les salles déjà ouvertes gardent l’ancienne règle.
+- Vendre des propriétés pour payer une dette a maintenant sa propre image.
+
+### Fixed
+
+- À partir de cinq joueurs, le carnet de voyage ne cache plus personne.
+- Le bruit des pas suit maintenant le pion sur les longs déplacements, comme le
+  Tour du monde.
+- Les pions ne sortent plus de leur rond dans les grandes annonces.
+
 ## [0.9.1] - 2026-12-24
 
 ### Added
