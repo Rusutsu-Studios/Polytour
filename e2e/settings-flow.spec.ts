@@ -1,7 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { countFrames } from "./frames.js";
 import { chooseLanguage } from "./language.js";
 import { addBots } from "./lobby.js";
+
+type Pictures = Window & {
+  polytourFrames: number;
+  polytourPictures: string[];
+};
 
 test.use({ reducedMotion: "no-preference" });
 
@@ -128,6 +134,63 @@ test("the home page opens on the garden and remembers another board center", asy
   await page.goto("/?room=ABCD23");
   await expect(board).toHaveAttribute("data-board-center", "map");
   await expect(picker).toHaveCount(0);
+});
+
+test("a chosen middle is complete in the first picture drawn of it", async ({
+  context,
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const drawn = await countFrames(page);
+  await page.addInitScript(() => {
+    const surface = window as unknown as Pictures;
+    surface.polytourPictures = [];
+    const nextFrame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) =>
+      nextFrame((time) => {
+        const before = surface.polytourFrames;
+        callback(time);
+        const board = document.querySelector<HTMLCanvasElement>(
+          ".canvas-layer canvas",
+        );
+        if (board && surface.polytourFrames !== before)
+          surface.polytourPictures.push(board.toDataURL());
+      });
+    // A busy computer: React's later work comes after the next picture.
+    const { postMessage } = MessagePort.prototype;
+    MessagePort.prototype.postMessage = function (...message: unknown[]) {
+      setTimeout(() => Reflect.apply(postMessage, this, message), 50);
+    };
+  });
+  await page.goto("/");
+  const board = page.locator('.canvas-layer[data-scene-ready="true"]');
+  await expect(board).toBeVisible();
+  // Chosen in another tab: no click here for the board to answer at once.
+  const other = await context.newPage();
+  await other.goto("/");
+  await page.bringToFront();
+  for (const [name, center] of [
+    ["Ville 3D", "town"],
+    ["Jardin", "garden"],
+    ["Ville 3D", "town"],
+    ["Jardin", "garden"],
+    ["Ville 3D", "town"],
+  ]) {
+    await drawn.rests();
+    await page.evaluate(() => {
+      const surface = window as unknown as Pictures;
+      surface.polytourPictures = surface.polytourPictures.slice(-1);
+    });
+    await other.getByRole("radio", { name, exact: true }).check();
+    await expect(board).toHaveAttribute("data-board-center", center);
+    await drawn.rests();
+    // The middle shown before, then the new one: never one half in its place.
+    expect(
+      await page.evaluate(
+        () => new Set((window as unknown as Pictures).polytourPictures).size,
+      ),
+    ).toBe(2);
+  }
 });
 
 test("the home page has its final layout before the board arrives", async ({

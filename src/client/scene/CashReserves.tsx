@@ -1,5 +1,11 @@
 import { useThree } from "@react-three/fiber";
-import { type RefObject, useCallback, useEffect, useMemo, useRef } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import * as THREE from "three";
 import { SEATS } from "../../shared/board/index.js";
 import type { PlayerState, PublicState } from "../../shared/engine/index.js";
@@ -166,13 +172,13 @@ export function CashReserves({
     },
     [transform, color, invalidate],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     handle.current = { draw };
     return () => {
       handle.current = null;
     };
   }, [handle, draw]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!flowing.current) draw(state, null);
   }, [state, draw]);
   return (

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { Model } from "./model.js";
 import { SHADES } from "./toon.js";
@@ -36,7 +36,7 @@ export function ModelBatch<Kind extends string>({
   const kinds = useMemo(() => Object.keys(models) as Kind[], [models]);
   const bodies = useRef(new Map<Kind, THREE.InstancedMesh>());
   const trims = useRef(new Map<Kind, THREE.InstancedMesh>());
-  useEffect(() => {
+  useLayoutEffect(() => {
     const color = new THREE.Color();
     const counts = new Map<Kind, number>();
     handle.current = {

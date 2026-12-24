@@ -147,7 +147,16 @@ async function enterSaleRoom(
       const message = ClientMessageSchema.parse(
         JSON.parse(String(raw)),
       ) as ClientMessage;
-      if (message.type === "sync") ws.send(welcome());
+      if (message.type === "sync") {
+        // The minute to decide starts when the page arrives, however long a
+        // busy computer took to open it.
+        if (sockets.length === 1 && seq === 0 && state.pending)
+          state = {
+            ...state,
+            pending: { ...state.pending, deadline: Date.now() + 60_000 },
+          };
+        ws.send(welcome());
+      }
       if (message.type === "intent") intents.push(message);
     });
   });

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
 import { LAWN_TOP } from "./board-layout.js";
 import { GARDEN_TREES } from "./garden-layout.js";
@@ -10,7 +10,7 @@ import { useDisposable } from "./use-disposable.js";
 export function GardenTrees() {
   const trees = useRef<THREE.InstancedMesh>(null);
   const shape = useDisposable(gardenTreeGeometry);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mesh = trees.current;
     if (!mesh) return;
     const transform = new THREE.Object3D();

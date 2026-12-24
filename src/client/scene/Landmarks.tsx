@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { type BoardRule, getBoard } from "../../shared/board/index.js";
 import {
@@ -678,7 +678,7 @@ function Stadium({
   const hostColor = hostSeat !== null ? PLAYER_COLORS[hostSeat] : null;
   const glow = hostColor ? mix(hostColor, "#ffffff", 0.35) : "#ffe7a8";
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mesh = flags.current;
     if (!mesh) return;
     const color = new THREE.Color();

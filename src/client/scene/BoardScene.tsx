@@ -441,7 +441,7 @@ function BoardTiles({
     },
     [],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!mesh.current) return;
     for (const tile of board) {
       const [x, z] = tileCenter(tile.index);
@@ -690,13 +690,13 @@ function Towns({
     },
     [preview, dummy, board, rule, maxLevel],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     handle.current = { draw };
     return () => {
       handle.current = null;
     };
   }, [handle, draw]);
-  useEffect(() => draw(state, null), [state, draw]);
+  useLayoutEffect(() => draw(state, null), [state, draw]);
   return (
     <>
       <ModelBatch
@@ -719,7 +719,7 @@ function ResortProps({ boardRule }: { boardRule: BoardRule }) {
     () => getBoard(boardRule).filter((tile) => tile.kind === "resort"),
     [boardRule],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mesh = parasols.current;
     if (!mesh) return;
     const transform = new THREE.Object3D();
@@ -817,7 +817,7 @@ function PickHighlights({
     },
     [frame, fillMaterial],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     fillMaterial.color.set(color);
     const outlines = frames.current;
     const glow = fills.current;
@@ -968,7 +968,7 @@ function FestivalMarkers({ state }: { state: PublicState | null }) {
       ? hostTile
       : null;
   useEffect(() => () => pennant.dispose(), [pennant]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mastMesh = masts.current;
     const cordMesh = cords.current;
     const flagMesh = flags.current;
@@ -1116,7 +1116,7 @@ function Die({
   position: readonly [number, number, number];
 }) {
   const pips = useRef<THREE.InstancedMesh>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mesh = pips.current;
     if (!mesh) return;
     // All 21 pips of a die share one draw call.
@@ -1166,7 +1166,7 @@ function HeldCards({ state, card }: { state: PublicState; card: KeepCard }) {
     [card, invalidate],
   );
   useEffect(() => () => texture.dispose(), [texture]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const mesh = cards.current;
     if (!mesh) return;
     let count = 0;

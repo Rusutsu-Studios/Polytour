@@ -1,6 +1,12 @@
 import { useFrame } from "@react-three/fiber";
 import gsap from "gsap";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import * as THREE from "three";
 import { type BoardRule, getBoard } from "../../shared/board/index.js";
 import type { GameConfig, PublicState } from "../../shared/engine/index.js";
@@ -237,13 +243,13 @@ function TownBuildings({
     },
     [preview, dummy, color, facades, plots, board, rule, maxLevel],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     handle.current = { draw };
     return () => {
       handle.current = null;
     };
   }, [handle, draw]);
-  useEffect(() => draw(state, null), [state, draw]);
+  useLayoutEffect(() => draw(state, null), [state, draw]);
   return (
     <>
       <ModelBatch make={townModels} capacity={TOWN_MODELS} handle={batch} />
@@ -328,7 +334,7 @@ function TownLife({ life }: { life: AmbientLife }) {
   const basin = useDisposable(basinGeometry);
   const jetShape = useDisposable(jetGeometry);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const body = bodies.current;
     const gondola = gondolas.current;
     const color = new THREE.Color();
@@ -453,7 +459,7 @@ function TownLife({ life }: { life: AmbientLife }) {
   });
 
   const fountainBasins = useRef<THREE.InstancedMesh>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const basins = fountainBasins.current;
     if (!basins) return;
     const object = new THREE.Object3D();
