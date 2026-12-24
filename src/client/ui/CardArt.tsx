@@ -97,14 +97,7 @@ const PIPS: Record<number, readonly (readonly [number, number])[]> = {
 function Die({ value }: { value: number | undefined }) {
   return (
     <g transform="translate(69 69)">
-      <rect
-        width="41"
-        height="41"
-        rx="9"
-        fill="#fff3d9"
-        stroke="#6b3a1e"
-        strokeWidth="1.6"
-      />
+      <rect width="41" height="41" rx="9" fill="#fff3d9" />
       {value === undefined ? (
         <text
           x="20.5"

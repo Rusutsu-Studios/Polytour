@@ -121,8 +121,6 @@ export function PurchaseNote({
   const buyout = event.purchase === "buyout";
   const verbFr = buyout ? "racheter" : "acheter";
   const verbEn = buyout ? "buy out" : "buy";
-  const owner =
-    state.properties.find((entry) => entry.tile === event.tile)?.owner ?? null;
   const missing = event.price - (player?.cash ?? 0);
   return (
     <EventNote
@@ -146,7 +144,6 @@ export function PurchaseNote({
       art={
         <PurchasePicture
           buyer={event.seat}
-          owner={buyout ? owner : null}
           beach={getBoard(state.config)[event.tile].kind === "resort"}
         />
       }
