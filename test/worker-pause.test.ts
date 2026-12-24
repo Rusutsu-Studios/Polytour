@@ -206,7 +206,8 @@ describe("Authoritative game pause", () => {
     await editState(game.code, (state) => ({
       ...state,
       activeSeat: 1,
-      pending: { kind: "roll", seat: 1, deadline: Date.now() + 20_000 },
+      // Opens in a minute: the bot cannot play before the test reads the room.
+      pending: { kind: "roll", seat: 1, deadline: Date.now() + 120_000 },
       matchDeadline: Date.now() + 40_000,
     }));
     const paused = await intent(game.code, game.inboxes[0], "pause", {
@@ -235,6 +236,8 @@ describe("Authoritative game pause", () => {
       return {
         ...state,
         pause: { ...state.pause, startedAt: state.pause.startedAt - 120_000 },
+        // Nothing was on screen when the pause began, so no replay is added.
+        presentedSince: state.pause.startedAt - 120_000,
         pending: {
           ...state.pending,
           deadline: state.pending.deadline - 120_000,

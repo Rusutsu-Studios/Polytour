@@ -3,10 +3,16 @@
  * it always shows the current board and pawns. Needs the game running:
  *
  *   node tools/art/social-card.mjs http://127.0.0.1:5173 [public/social-card.png]
+ *
+ * index.html then names the new picture with a new `?v=`: messaging services keep
+ * a picture for as long as its address stays the same.
  */
+import { createHash } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
 import { chromium } from "@playwright/test";
 
-const [url, out = "public/social-card.png"] = process.argv.slice(2);
+const CARD = "public/social-card.png";
+const [url, out = CARD] = process.argv.slice(2);
 if (!url) throw new Error("Usage: social-card.mjs <address of the game> [out]");
 
 const browser = await chromium.launch({
@@ -50,5 +56,17 @@ await page.evaluate(() => {
 });
 // The board follows its new frame, then draws once more.
 await page.waitForTimeout(2500);
-await page.screenshot({ path: out });
+const picture = await page.screenshot({ path: out });
 await browser.close();
+
+if (out === CARD) {
+  const version = createHash("sha256")
+    .update(picture)
+    .digest("hex")
+    .slice(0, 8);
+  const html = await readFile("index.html", "utf8");
+  await writeFile(
+    "index.html",
+    html.replace(/social-card\.png\?v=\w+/g, `social-card.png?v=${version}`),
+  );
+}

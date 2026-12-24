@@ -7,7 +7,11 @@ preview services can read these without running React. The share image is the
 1200 × 630 PNG at `/social-card.png`; its URL is absolute in the metadata. It is a
 picture of the real home page: after a change to the board, the pawns or the
 number of players, take it again with
-`node tools/art/social-card.mjs http://127.0.0.1:5173` while `pnpm dev` runs.
+`node tools/art/social-card.mjs http://127.0.0.1:5173` while `pnpm dev` runs. The tool
+also writes the start of the picture's SHA-256 after its address in `index.html`
+(`?v=`), because messaging services keep a picture for as long as its address stays the
+same; `seo.test.ts` checks that they agree. A service can still keep the whole preview of
+a page it has already read: Telegram reads it again when its `@WebpageBot` gets the link.
 
 The same HTML includes readable introductory content inside `#root`, followed
 by a JavaScript requirement notice for browsers with scripting disabled. React

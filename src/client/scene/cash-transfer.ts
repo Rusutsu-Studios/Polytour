@@ -1,3 +1,8 @@
+import {
+  type BoardRule,
+  getBoard,
+  type Tile,
+} from "../../shared/board/index.js";
 import type { GameEvent, Seat } from "../../shared/engine/index.js";
 
 /**
@@ -11,10 +16,21 @@ export type CashTransfer = {
   tile?: number;
 };
 
-/** The airport, on every board. */
-const WORLD_TOUR_TILE = 24;
+/**
+ * What a player pays because of the space they stand on goes to that space. The
+ * other reasons are Chance cards, settled with the bank.
+ */
+const PAID_AT = new Map<string, Tile["kind"]>([
+  ["Island release", "island"],
+  ["Championship", "championship"],
+  ["World Tour", "world-tour"],
+  ["Tax", "tax"],
+]);
 
-export function cashTransfer(event: GameEvent): CashTransfer | null {
+export function cashTransfer(
+  event: GameEvent,
+  rule: BoardRule,
+): CashTransfer | null {
   switch (event.type) {
     case "SalaryPaid":
       return { from: null, to: event.seat, amount: event.amount };
@@ -32,14 +48,16 @@ export function cashTransfer(event: GameEvent): CashTransfer | null {
         tile: event.tile,
         amount: event.amount,
       };
-    case "MoneyTransferred":
+    case "MoneyTransferred": {
+      const kind = PAID_AT.get(event.reason);
+      const place = kind && getBoard(rule).find((tile) => tile.kind === kind);
       return {
         from: event.from,
         to: event.to,
         amount: event.amount,
-        // The ticket is bought at the airport.
-        ...(event.reason === "World Tour" && { tile: WORLD_TOUR_TILE }),
+        ...(place && { tile: place.index }),
       };
+    }
     case "BoughtOut":
       return {
         from: event.seat,

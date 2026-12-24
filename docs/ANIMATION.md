@@ -550,11 +550,11 @@ along the actual payer/recipient path within `DECISION_TIMING.moneyAnimation`. T
 same flight changes the piles: spent pieces leave, the last ones first, as the money
 sets off, and earned ones drop into place as it lands. The Director draws both;
 outside a flight the piles follow view state. Cancelled timelines cannot hide a
-later effect. Salaries, taxes, fees and card payments fly to and from a small bank
-printed on Start's right-hand side, clear of the pawns' inner quarter, so system
-money has a visible home. Purchase, building and sale money flies between the player
-and that lot instead, and the ticket of a World Tour is paid at its own space
-(`cash-transfer.ts`).
+later effect. Salaries and card payments fly to and from a small bank printed on
+Start's right-hand side, clear of the pawns' inner quarter, so system money has a
+visible home. What a space asks for goes to that space instead: a purchase, a building
+or a sale at its lot, the way off the island, the championship, the ticket of a World
+Tour and the tax (`cash-transfer.ts`).
 At the same time each payer and receiver gets the amount on a tag at their medallion,
 and their cash counts to its new value (`ui/useMoneyMoves.ts`); a salary counts when the
 pawn crosses Start. A recovered view shows no tag.
