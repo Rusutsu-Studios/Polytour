@@ -202,51 +202,62 @@ instances the buildings of the lots and of the town: each kind has a body in its
 colours and a trim (roof, awning, flag) multiplied by the owner's colour, drawn
 only while that kind stands on the board.
 
-- **Drawn look:** toys are shaded like an illustration, in flat steps, not like
+- **Drawn look:** the scenery is shaded like an illustration, in flat steps, not like
   plastic. `client/scene/toon.ts` holds the board's two lights and the three shades
   a face can take by its turn to the sun: roofs, walls toward the sun, walls away
-  from it. Give every new toy `meshToonMaterial` with `gradientMap={SHADES}`; the
-  players' pieces have their own lacquer (see Pawns below), and tiles,
-  lawn and the board's edge stay `meshStandardMaterial`, because they are flat prints.
+  from it. Give new scenery `meshToonMaterial` with `gradientMap={SHADES}`; the
+  players' pieces have their own lacquer and the buildings their own paint (see
+  below), and tiles, lawn and the board's edge stay `meshStandardMaterial`, because
+  they are flat prints.
   The ambient light reaches every side alike: a hemisphere light would put a gradient
   back into each step. It is set so that printed tiles look as bright as they did before.
 - **No outline:** nothing on the board has a line drawn around it, and neither have
   the pictures of buildings and corners in the interface. On a full board, dark lines
-  turned small buildings into noise. Shapes stand apart by their colours, their three
+  turned small buildings into noise. Shapes stand apart by their colours, their
   shades and their shadows. A waiting pawn has no line either.
-- **Levels:** a waving flag on a round stone for bare land, one to three gabled
-  houses, then the city's own Hotel. A house is ivory on a pale step, under one thick
-  roof in its owner's colour. That roof is low enough for the camera to see both of its
-  slopes: a steeper one shows the far slope from below, as a plank in the air. Saved rooms on the first board, which has
-  other cities, keep one grand hotel with two wings, an awning and a golden finial.
-  Rooms with the prototype economy keep their stepped landmark under a golden
-  spire. A bought beach gets a bungalow on stilts over a small lagoon, under a
-  roof in its owner's colour, beside its parasol.
-- **City Hotels:** each of the twenty cities has a building of its own in
-  `client/scene/hotels/`, one file per city: original low-poly shapes, without a
-  building's name or logo anywhere in the product. `plinth.ts` gives them all the
-  same base in the owner's colour, which says "Hotel", and each building adds at
-  least one large part in that colour. `cities.ts` ties cities to tiles without
-  three.js, so the interface can read it. `HotelBatch.tsx` holds them all in one
-  batched mesh: one draw call for every Hotel on the board and one for their shadows.
-  In it, a spare triangle without any area compiles the mesh's shaders with the
-  board's first two frames, so
-  the first Hotel of a match does not wait for them as it grows. It takes two because
-  three.js compiles the shader of the shadows again once it knows the lights.
-- **Pictures:** the city card, the decision tray and the strips show the same models:
-  houses, Hotels, the grand hotel and landmark of older rooms, and the bungalow.
-  `hotels/HotelImage.tsx` draws a model once per owner's colour with the small
-  rasteriser of `hotels/picture.ts`, with the lights and shades of `toon.ts`.
+- **Levels:** a waving flag on a round stone for bare land, one to three houses, then
+  the city's own Hotel. Each country has a house of its own, from the slate mansard of
+  France to the tiled roofs of Japan: small, pale, under one large roof in its owner's
+  colour. Saved rooms on the first board have other cities under the same country
+  letters: they share these houses, and keep one grand hotel for every city. Rooms with
+  the prototype economy keep their stepped landmark under a golden spire. A bought beach
+  gets a bungalow on stilts over a small lagoon, beside its parasol.
+- **City Hotels:** each of the twenty cities has a famous silhouette of its own, an
+  original small model without a building's name or logo anywhere in the product. All
+  stand on the same base in the owner's colour under a gold line, which says "Hotel",
+  and carry more of that colour above it: roofs, domes, flags, awnings.
+- **How buildings are made:** each one is put together in code in
+  `tools/buildings/figures/`, from the blocks of `kit.ts`: walls with bevelled edges,
+  roofs, arches, trees. `sculpt.ts` joins them and works out how open every corner is, the
+  soft shadow in a doorway or under a roof. `pnpm exec tsx tools/buildings/build.ts`
+  drops the triangles nobody would miss and those only seen from below, then packs all
+  32 into `scene/buildings/buildings.bin`. A building that has not changed is not
+  sculpted again. `cities.ts` ties buildings to tiles without three.js.
+- **Paint of the buildings:** `scene/buildings/paint.ts` holds the colour and the gloss
+  of each part. `satin.ts` lights them with the same pictures as the pawns (see Gloss of
+  the pawns), so a piece and the house behind it belong to one set: matte walls, satin
+  roofs, shiny windows, gold trims. The yellow player's trims are copper, like their
+  pawn's.
+- **One batch:** `BuildingBatch.tsx` holds every building in one batched mesh: one draw
+  call for all that stands on the lots and one for its shadows. A place changes from
+  houses to a Hotel by changing the shape it shows. A spare triangle without any area
+  compiles the shaders with the board's first two frames, so the first construction of
+  a match does not wait for them. It takes two because three.js compiles the shader of
+  the shadows again once it knows the lights.
+- **Pictures:** the city card, the decision tray and the strips show the same models.
+  `buildings/card.ts` draws one once per owner's colour with the small rasteriser of
+  `buildings/picture.ts`, which gives each pixel the colour WebGL does.
   `LotImage.tsx` stands these buildings, a tree, a palm, a parasol or a
   sign on a block with the lot's own print from `board-textures.ts` and lays their
   shadows on it, inside `ui/CityIllustration.tsx`. A change to those files reaches the
-  board and the cards together; the colours of the models match WebGL exactly.
-  Each picture is drawn once and shared by every size, about 80 ms for the four levels
-  of a city the first time.
-  It loads lazily, because it brings three.js along: a few seconds into a match, or
-  with the first card opened before that. A plain block in the country's colour stays in
-  its place meanwhile, and for good if loading fails. Never import it, or
-  `hotels/index.ts`, statically from `ui/`.
+  board and the cards together. Each picture is drawn once and shared by every size.
+  It loads lazily, because it brings three.js and the buildings along: a few seconds
+  into a match, or with the first card opened before that. A plain block in the
+  country's colour stays in its place meanwhile, and for good if loading fails. Never
+  import it, or `buildings/files.ts`, statically from `ui/`.
+- **Pictures of the board:** the six pictures of `client/ui/center/` and
+  `public/social-card.png` are screenshots. Take them again when the look of the lots
+  changes.
 - **All sides:** every building has windows on four sides because the player can turn
   the board. The front door faces the default camera.
 - **Pawns:** twelve pieces of a classic board game (car, balloon, duck, top hat, sailing
@@ -293,15 +304,15 @@ only while that kind stands on the board.
   rules.
 - **Limits:** `pawns/pieces.test.ts` keeps each piece on its base, under 0.86 high and
   under 2,700 triangles, with more than a third of it in the player's own colour.
-  `models.test.ts` keeps each model on its plot and under the height that
-  the framing and the town's visibility tests assume, and bounds triangle counts.
-  Small details use few segments: software rendering pays for every triangle.
-  `hotels/hotels.test.ts` holds the city Hotels to the rules of `hotels/measure.ts`:
-  900 triangles each and 14,000 for all twenty, at most 0.79 high, clear of the
-  festival garland behind, at least 30% of the visible building in the owner's
-  colour, and no more board hidden than behind the grand hotel. Judge a model with
-  `pnpm exec tsx tools/hotels/sheet.ts <city>`, which draws it on all four sides, at
-  real size and in the owners' colours, and prints these figures.
+  `models.test.ts` keeps each model of the town under the height that the town's
+  visibility tests assume, and bounds triangle counts.
+  `buildings/buildings.test.ts` keeps every building on its plot, closed on all four
+  sides and in its owner's colour, and holds the Hotels to the rules of
+  `buildings/measure.ts`: 7,000 triangles each and 90,000 for all twenty, at most 0.79
+  high, clear of the festival garland behind, at least 18% of the visible building in
+  the owner's colour. Judge one with `pnpm exec tsx tools/buildings/sheet.ts <name>`,
+  which draws it on all four sides, at real size and in the owners' colours, and prints
+  these figures.
 - **Light:** the lights stay put while the board turns under them, so a building has
   its bright roof, its sunny wall on the left and its shaded wall on the right on
   every side of the board.

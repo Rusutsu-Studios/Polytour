@@ -271,6 +271,35 @@ long as a frame took once frames take over 40 ms, which about halved that cost: 
 against 1076% at 1440 x 900, and 525% against 1044% at 2560 x 1440. A physical
 integrated GPU was not measured; Low graphics and Potato PC keep every board still.
 
+## Painted buildings - 24 December 2026
+
+Every building of the lots is now a sculpted mesh with soft shadows and gloss, in one
+batch. One draw call shows them all and one more draws their shadows, so a board counts
+116 draw calls whatever stands on it, against 120 to 122 before. It draws more triangles,
+shadows included: 302,000 with a Hotel in all twenty cities (142,000 before) and 254,000
+with three houses in each (133,000 before).
+
+Time to draw one frame with its shadows at 1440 x 900, both versions in turn in one
+browser on one PC (RTX 3080 Ti), median in milliseconds:
+
+| | Before | After |
+| --- | ---: | ---: |
+| Graphics card, three houses in every city, High | 1.8 | 1.9 |
+| Software rendering, a Hotel in every city, High | 95 | 119 |
+| Software rendering, a Hotel in every city, Low | 68 | 95 |
+| Software rendering, a Hotel in every city, Potato PC | 31 | 53 |
+| Software rendering, half the cities bought, High | 102 | 114 |
+| Software rendering, half the cities bought, Potato PC | 25 | 29 |
+
+The difference is in the triangles themselves: the shadows of the buildings take 8 ms of
+the 119. Lighter shapes for the shadows alone were tried and left out, because they looked
+lumpy for that little. An older or integrated GPU was not measured.
+
+`buildings.bin` weighs 531 kB, fetched with the 3D scene and kept by the browser. The home
+page downloads 3.25 MB before its board instead of 2.78 MB. Its board shows after the same
+1.0 s from a local server, and after 3.4 s instead of 3.0 s at 10 Mbit/s and 40 ms, on a
+first visit.
+
 ## Further work worth considering
 
 Test High and Low on a physical older integrated-GPU PC with an ordinary roll

@@ -114,6 +114,15 @@ import {
   shieldTexture,
 } from "./board-textures.js";
 import {
+  BuildingBatch,
+  type BuildingBatchHandle,
+} from "./buildings/BuildingBatch.js";
+import {
+  type BuildingName,
+  COUNTRY_HOUSES,
+  hotelOf,
+} from "./buildings/cities.js";
+import {
   CashBundles,
   CashReserves,
   type CashReservesHandle,
@@ -128,8 +137,6 @@ import { type CashTransfer, cashTransfer } from "./cash-transfer.js";
 import { Downtown, type DowntownHandle } from "./Downtown.js";
 import { diceTotalSpot } from "./dice-total.js";
 import { GardenTrees } from "./GardenTrees.js";
-import { hotelCity } from "./hotels/cities.js";
-import { HotelBatch, type HotelBatchHandle } from "./hotels/HotelBatch.js";
 import { Landmarks } from "./Landmarks.js";
 import {
   KEY_DEPTH,
@@ -137,8 +144,7 @@ import {
   type LotKeys,
   lotKeys,
 } from "./lot-keys.js";
-import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
-import { LOT_MODELS, lotModels, parasolGeometry } from "./models.js";
+import { parasolGeometry } from "./models.js";
 import { outlineGeometry } from "./outline.js";
 import { type NamePlace, Pawn, pawnFigure, pawnPosition } from "./Pawn.js";
 import PickPin from "./PickPin.js";
@@ -608,7 +614,6 @@ type TownsHandle = {
 const GROWTH_STAGGER = 0.16;
 const GROWTH_SPAN = 0.6;
 const growthEase = gsap.parseEase("back.out(2.2)");
-type LotModel = keyof typeof LOT_MODELS;
 /** Where one, two and three houses stand along a lot. */
 const HOUSE_SPOTS = [[0], [-0.2, 0.2], [-0.3, 0, 0.3]] as const;
 
@@ -624,19 +629,15 @@ function Towns({
   const rule = boardConfig ? boardRule(boardConfig) : "country";
   const board = getBoard(rule);
   const maxLevel = boardConfig ? cityTopLevel(boardConfig) : 4;
-  const batch = useRef<ModelBatchHandle<LotModel> | null>(null);
-  const cityHotels = useRef<HotelBatchHandle | null>(null);
+  const batch = useRef<BuildingBatchHandle | null>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const draw = useCallback(
     (view: PublicState | null, growth: Growth | null) => {
-      const models = batch.current;
-      const hotels = cityHotels.current;
-      if (!models || !hotels) return;
-      models.begin();
-      hotels.begin();
+      const buildings = batch.current;
+      if (!buildings) return;
+      buildings.begin();
       for (const tile of board) {
-        const resort = tile.kind === "resort";
-        if (tile.kind !== "city" && !resort) continue;
+        if (tile.kind !== "city" && tile.kind !== "resort") continue;
         const property = view ? getProperty(view, tile.index) : null;
         const owner = property?.owner;
         // The lobby preview shows a busy board in the countries' colours.
@@ -656,7 +657,7 @@ function Towns({
           tileRotation(tile.index) + (faceZ > 0 ? 0 : Math.PI),
           0,
         );
-        const place = (kind: LotModel, plotX: number, order = 0) => {
+        const place = (name: BuildingName, plotX: number, order = 0) => {
           let width = 1;
           let height = 1;
           if (growing) {
@@ -678,23 +679,18 @@ function Towns({
           dummy.position.set(x, LOT_TOP, z);
           dummy.scale.set(width, height, width);
           dummy.updateMatrix();
-          // Older saved rooms have other cities: they keep the grand hotel.
-          const city = kind === "hotel" ? hotelCity(tile.index, rule) : null;
-          if (city) hotels.place(city, dummy.matrix, trim);
-          else models.place(kind, dummy.matrix, trim);
+          buildings.place(name, dummy.matrix, trim);
         };
         // A beach never builds: its bungalow says it has been bought.
-        if (resort) place("hut", 0.2);
+        if (tile.kind === "resort") place("hut", 0.2);
         else if (level === 0) place("claim", 0);
-        else if (level === 4) place("hotel", 0);
+        else if (level === 4) place(hotelOf(tile.index, rule), 0);
         else if (level === 5) place("landmark", 0);
         else
-          HOUSE_SPOTS[level - 1].forEach((x, order) => {
-            place("house", x, order);
-          });
+          for (const [order, x] of HOUSE_SPOTS[level - 1].entries())
+            place(COUNTRY_HOUSES[tile.country], x, order);
       }
-      models.commit();
-      hotels.commit();
+      buildings.commit();
     },
     [preview, dummy, board, rule, maxLevel],
   );
@@ -705,17 +701,7 @@ function Towns({
     };
   }, [handle, draw]);
   useLayoutEffect(() => draw(state, null), [state, draw]);
-  return (
-    <>
-      <ModelBatch
-        make={lotModels}
-        capacity={LOT_MODELS}
-        handle={batch}
-        name="lot"
-      />
-      <HotelBatch handle={cityHotels} />
-    </>
-  );
+  return <BuildingBatch handle={batch} />;
 }
 
 // The parasol keeps its coral canvas on every beach: it says "beach", and the

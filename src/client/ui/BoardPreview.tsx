@@ -7,11 +7,14 @@ import { useSettings } from "../settings/store.js";
 import BoardFallback from "./BoardFallback.js";
 import SpaceArt from "./SpaceArt.js";
 
-/** The board, with every piece it may have to stand on it. */
+/** The board, with every piece and building it may have to stand on it. */
 export const BoardScene = lazy(async () => {
   const [scene] = await Promise.all([
     import("../scene/BoardScene.js"),
     import("../scene/pawns/files.js").then(({ loadPawns }) => loadPawns()),
+    import("../scene/buildings/files.js").then(({ loadBuildings }) =>
+      loadBuildings(),
+    ),
   ]);
   return scene;
 });

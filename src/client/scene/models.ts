@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { bake, type Part } from "./bake.js";
 import { STAR, type Vec3 } from "./board-layout.js";
-import { bungalow } from "./hotels/bungalow.js";
 import type { Model } from "./model.js";
 import { blossoms, FLOWER_BEDS, FLOWER_HEIGHT } from "./town-layout.js";
 
@@ -12,16 +11,16 @@ import { blossoms, FLOWER_BEDS, FLOWER_HEIGHT } from "./town-layout.js";
 // board stays calm, and has a facade on all four sides because the player can
 // turn the board. `models.test.ts` checks the room each one may take.
 
-export const IVORY = "#fffaf4";
-export const SHADE = "#eadfce";
-export const STONE = "#efe6d6";
-export const GLASS = "#3d6584";
+const IVORY = "#fffaf4";
+const SHADE = "#eadfce";
+const STONE = "#efe6d6";
+const GLASS = "#3d6584";
 /** The windows of the houses: they stay friendly in the shade. */
 const PANE = "#5f9cc0";
 export const WOOD = "#8b5a3c";
 export const PLANK = "#d9ab70";
-export const GOLD = "#f4c24f";
-export const CORAL = "#ef6a55";
+const GOLD = "#f4c24f";
+const CORAL = "#ef6a55";
 export const INK = "#173b45";
 
 export const box = (width: number, height: number, depth: number) =>
@@ -32,7 +31,7 @@ export const tube = (
   height: number,
   segments = 12,
 ) => new THREE.CylinderGeometry(top, bottom, height, segments);
-export const ball = (radius: number, detail = 14) =>
+const ball = (radius: number, detail = 14) =>
   new THREE.SphereGeometry(radius, detail, Math.ceil(detail * 0.7));
 
 function lathe(points: readonly (readonly [number, number])[], segments = 16) {
@@ -57,12 +56,7 @@ export function prism() {
 }
 
 /** A four-sided roof on y = 0 whose top edges are `top` times its base. */
-export function hipRoof(
-  width: number,
-  height: number,
-  depth: number,
-  top: number,
-) {
+function hipRoof(width: number, height: number, depth: number, top: number) {
   const roof = new THREE.CylinderGeometry(
     top * Math.SQRT1_2,
     Math.SQRT1_2,
@@ -94,7 +88,7 @@ type Wall = {
 };
 
 /** Flat panes on all four walls of a block. */
-export function panes(wall: Wall): Part[] {
+function panes(wall: Wall): Part[] {
   const { x = 0, width, depth, rows, front, side, pane, door } = wall;
   const { color = GLASS } = wall;
   const parts: Part[] = [];
@@ -120,7 +114,7 @@ export function panes(wall: Wall): Part[] {
 }
 
 /** A walled block standing on `y`, shaded softly toward the ground. */
-export function block(
+function block(
   width: number,
   height: number,
   depth: number,
@@ -261,7 +255,7 @@ const smallHouse = () =>
   });
 
 /** A solid flag rippling away from its pole along +x. */
-export function flag(width: number, height: number) {
+function flag(width: number, height: number) {
   const cloth = new THREE.BoxGeometry(width, height, 0.012, 8, 1, 1).translate(
     width / 2,
     0,
@@ -307,173 +301,6 @@ function claim(scale: number): Model {
         position: [0.008 * scale, pole - 0.045 * scale, 0],
       },
     ]),
-  };
-}
-
-/** The grand hotel: a tall main house between two lower wings. */
-function hotel(): Model {
-  const [width, depth, height] = [0.42, 0.3, 0.42];
-  const wing = { width: 0.19, depth: 0.24, height: 0.23, x: 0.295 };
-  const base = 0.03;
-  const top = base + height;
-  return {
-    body: bake([
-      block(width, height, depth, base),
-      ...panes({
-        width,
-        depth,
-        rows: [base + 0.08, base + 0.21, base + 0.34],
-        front: [-0.31, 0, 0.31],
-        side: [-0.24, 0.24],
-        pane: [0.062, 0.07],
-        door: true,
-      }),
-      // A string course above the ground floor.
-      {
-        geometry: box(width + 0.014, 0.014, depth + 0.014),
-        color: "#e2d3ba",
-        position: [0, base + 0.145, 0],
-      },
-      {
-        geometry: box(0.1, 0.1, 0.012),
-        color: WOOD,
-        position: [0, base + 0.05, depth / 2 + 0.004],
-      },
-      ...[-1, 1].flatMap((side): Part[] => [
-        {
-          geometry: new THREE.PlaneGeometry(0.062, 0.07),
-          color: GLASS,
-          position: [side * 0.31 * width, base + 0.08, depth / 2 + 0.003],
-        },
-        block(wing.width, wing.height, wing.depth, base, side * wing.x),
-        ...panes({
-          x: side * wing.x,
-          width: wing.width,
-          depth: wing.depth,
-          rows: [base + 0.075, base + 0.175],
-          front: [-0.02 + side * 0.03 - 0.22, 0.02 + side * 0.03 + 0.22],
-          side: [-0.22, 0.22],
-          pane: [0.042, 0.05],
-        }),
-      ]),
-      // The golden finial sets a hotel apart from every house.
-      {
-        geometry: tube(0.008, 0.01, 0.07, 8),
-        color: GOLD,
-        position: [0, top + 0.16, 0],
-      },
-      {
-        geometry: ball(0.024, 6),
-        color: GOLD,
-        position: [0, top + 0.2, 0],
-      },
-    ]),
-    trim: bake([
-      {
-        geometry: box(0.82, base, 0.34),
-        color: "#c8c8c8",
-        position: [0, base / 2, 0],
-      },
-      {
-        geometry: box(width + 0.05, 0.02, depth + 0.05),
-        color: "#dcdcdc",
-        position: [0, top + 0.01, 0],
-      },
-      {
-        geometry: hipRoof(width + 0.04, 0.115, depth + 0.04, 0.42),
-        color: "#ffffff",
-        position: [0, top + 0.02, 0],
-      },
-      ...[-1, 1].map(
-        (side): Part => ({
-          geometry: hipRoof(wing.width + 0.03, 0.075, wing.depth + 0.04, 0.45),
-          color: "#ffffff",
-          position: [side * (wing.x + 0.004), base + wing.height, 0],
-        }),
-      ),
-      // An awning over the front door.
-      {
-        geometry: box(0.15, 0.014, 0.07),
-        color: "#ffffff",
-        position: [0, base + 0.122, depth / 2 + 0.032],
-        rotation: [0.35, 0, 0],
-      },
-    ]),
-  };
-}
-
-/** The landmark of saved rooms: a stepped tower under a golden spire. */
-function landmark(): Model {
-  const tiers = [
-    {
-      width: 0.6,
-      depth: 0.36,
-      height: 0.17,
-      columns: [-0.36, -0.12, 0.12, 0.36],
-    },
-    { width: 0.4, depth: 0.28, height: 0.24, columns: [-0.28, 0, 0.28] },
-    { width: 0.24, depth: 0.2, height: 0.14, columns: [-0.22, 0.22] },
-  ];
-  const body: Part[] = [];
-  const trim: Part[] = [
-    {
-      geometry: box(0.66, 0.03, 0.4),
-      color: "#c8c8c8",
-      position: [0, 0.015, 0],
-    },
-  ];
-  let y = 0.03;
-  for (const { width, depth, height, columns } of tiers) {
-    body.push(block(width, height, depth, y));
-    const rows = height > 0.2 ? [0.3, 0.72] : [0.5];
-    body.push(
-      ...panes({
-        width,
-        depth,
-        rows: rows.map((row) => y + row * height),
-        front: columns,
-        side: [-0.24, 0.24],
-        pane: [0.046, 0.06],
-      }),
-    );
-    y += height;
-    trim.push({
-      geometry: hipRoof(width + 0.05, 0.035, depth + 0.05, 0.84),
-      color: "#ffffff",
-      position: [0, y, 0],
-    });
-    y += 0.02;
-  }
-  body.push(
-    {
-      geometry: tube(0.002, 0.026, 0.13, 12),
-      color: GOLD,
-      position: [0, y + 0.075, 0],
-    },
-    {
-      geometry: box(0.1, 0.1, 0.012),
-      color: WOOD,
-      position: [0, 0.08, 0.184],
-    },
-  );
-  return { body: bake(body), trim: bake(trim) };
-}
-
-export const LOT_MODELS = {
-  claim: 32,
-  house: 96,
-  hotel: 32,
-  landmark: 32,
-  hut: 32,
-} as const;
-/** What stands on the lots around the board. */
-export function lotModels(): Record<keyof typeof LOT_MODELS, Model> {
-  return {
-    claim: claim(1),
-    house: smallHouse(),
-    hotel: hotel(),
-    landmark: landmark(),
-    hut: bungalow(),
   };
 }
 

@@ -667,7 +667,7 @@ for (const size of DESKTOP_SIZES.slice(0, 3)) {
       .last()
       .locator("svg image");
     await expect(lot).toHaveCount(3);
-    await expect(lot.last()).toHaveAttribute("href", /^data:image\/png/);
+    await expect(lot.last()).toHaveAttribute("href", /^data:image\//);
     await dialog.locator(".construction-choice").first().focus();
     await page.keyboard.press("Enter");
     const hint = page.getByRole("tooltip");

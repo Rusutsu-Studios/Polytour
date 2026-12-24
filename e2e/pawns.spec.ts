@@ -82,8 +82,7 @@ const expectDrawn = async (page: Page, quality: string) => {
   const potato = quality === "potato";
   const drawn = { ink: false, shaded: true };
   const expected: Record<string, typeof drawn | null> = {
-    "lot-house": drawn,
-    "city-hotels": drawn,
+    buildings: drawn,
   };
   for (const seat of SEATS) expected[`pawn-${seat}`] = drawn;
   // Potato PC leaves these out altogether.

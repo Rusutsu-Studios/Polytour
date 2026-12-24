@@ -3,7 +3,13 @@ import { reflectionsImage } from "./files.js";
 import { lacquer, reflectionsTexture } from "./lacquer.js";
 import type { Metal } from "./paint.js";
 
-let reflections: THREE.Texture | undefined;
+let texture: THREE.Texture | undefined;
+/** The picture of the gloss as one texture, shared with the buildings. */
+export function reflections() {
+  texture ??= reflectionsTexture(reflectionsImage());
+  return texture;
+}
+
 const looks = new Map<string, THREE.ShaderMaterial>();
 
 /**
@@ -14,8 +20,7 @@ export function gloss(metal: Metal, opacity = 1) {
   const look = `${metal} ${opacity}`;
   let material = looks.get(look);
   if (!material) {
-    reflections ??= reflectionsTexture(reflectionsImage());
-    material = lacquer(reflections, metal, opacity);
+    material = lacquer(reflections(), metal, opacity);
     looks.set(look, material);
   }
   return material;
