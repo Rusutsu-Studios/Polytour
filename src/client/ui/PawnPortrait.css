@@ -1,0 +1,91 @@
+/* A portrait stands on the middle of its bottom edge, and turns around it. */
+.avatar-pawn {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  transform-origin: 50% 96%;
+}
+/* A mood is a way of standing first, so it also reads without any movement. */
+.avatar-pawn[data-mood="joy"] {
+  transform: translateY(-5%) rotate(-5deg);
+}
+.avatar-pawn[data-mood="sad"] {
+  transform: rotate(11deg) scale(0.94);
+}
+.avatar-pawn[data-mood="shock"] {
+  transform: rotate(-13deg);
+}
+.avatar-pawn[data-mood="dizzy"] {
+  filter: saturate(0.6);
+  transform: rotate(15deg) scale(0.94);
+}
+/* Asleep, the piece lies on its side. */
+.avatar-pawn[data-mood="asleep"] {
+  filter: saturate(0.7) brightness(0.94);
+  transform-origin: 50% 50%;
+  transform: translateY(17%) rotate(-82deg) scale(0.92);
+}
+:root:not([data-reduced-motion="true"]) .avatar-pawn[data-mood="joy"] {
+  animation: pawn-joy 0.9s ease-in-out infinite;
+}
+:root:not([data-reduced-motion="true"]) .avatar-pawn[data-mood="shock"] {
+  animation: pawn-shock 520ms ease-out both;
+}
+:root:not([data-reduced-motion="true"]) .avatar-pawn[data-mood="dizzy"] {
+  animation: pawn-dizzy 2.6s ease-in-out infinite;
+}
+:root:not([data-reduced-motion="true"]) .avatar-pawn[data-mood="asleep"] {
+  animation: pawn-breathe 3.6s ease-in-out infinite;
+}
+@keyframes pawn-joy {
+  0%,
+  100% {
+    transform: scale(1.05, 0.93);
+  }
+  22% {
+    transform: translateY(-9%) rotate(-6deg);
+  }
+  50% {
+    transform: scale(1.05, 0.93);
+  }
+  72% {
+    transform: translateY(-9%) rotate(6deg);
+  }
+}
+@keyframes pawn-shock {
+  0% {
+    transform: none;
+  }
+  20% {
+    transform: translateY(-10%) rotate(-20deg);
+  }
+  45% {
+    transform: rotate(-7deg);
+  }
+  70% {
+    transform: rotate(-16deg);
+  }
+  100% {
+    transform: rotate(-13deg);
+  }
+}
+@keyframes pawn-dizzy {
+  0%,
+  100% {
+    transform: rotate(-9deg) scale(0.94);
+  }
+  50% {
+    transform: rotate(15deg) scale(0.94);
+  }
+}
+@keyframes pawn-breathe {
+  0%,
+  100% {
+    transform: translateY(17%) rotate(-82deg) scale(0.92);
+  }
+  50% {
+    transform: translateY(16%) rotate(-82deg) scale(0.96, 0.93);
+  }
+}

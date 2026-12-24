@@ -12,10 +12,12 @@
   align-items: center;
   padding: 0 var(--gutter);
 }
-/* The console: a white piece on the sky with a violet head, the four
-   figurines watching over its edge. */
+/* The console: a white piece on the sky with a violet head, the four pieces
+   standing on its edge. */
 .welcome-copy {
   --crew-height: clamp(56px, 10 * var(--uvh), 104px);
+  /* A tall window leaves air under the logo: the pieces grow into it. */
+  --crew-size: clamp(var(--crew-height), 43 * var(--uvh) - 240px, 150px);
   --pad: clamp(16px, 2.6 * var(--uvh), 28px);
   position: relative;
   z-index: 2;
@@ -223,6 +225,7 @@
     padding-block: 8px 20px;
   }
   .welcome-copy {
+    --crew-size: var(--crew-height);
     width: min(100%, 540px);
     margin-inline: auto;
   }

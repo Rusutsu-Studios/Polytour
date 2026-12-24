@@ -200,6 +200,29 @@ the frame and the two overlap: 99-122 ms against 110-117 ms.
 The line was removed again on the same day, and the draws it added with it. The flat
 shades and the two lights stay.
 
+## Lacquered pieces - 24 December 2026
+
+The twelve sculpted pieces replace the figurines: about 2,600 triangles each, one mesh, and
+a small shader that reads its gloss from one 512 x 128 picture. A board with eight
+players at 1440 x 900, DPR 1, High graphics, shadow pass included, compared with
+`6fcaca3`:
+
+| | Before | After |
+| --- | ---: | ---: |
+| Draw calls | 114 | 114 |
+| Submitted triangles | 93,300 | 111,280 |
+| Median frame, SwiftShader | 93.7 ms | 95.8 ms |
+| Median frame, D3D11 GPU | 1.98 ms | 2.02 ms |
+
+Both versions stayed open in one browser and drew bursts of four frames in turn, each
+followed by a pixel readback. The median of 40 paired ratios in software is 1.007, with
+half of them between 0.958 and 1.038; on the GPU, 200 pairs give 1.026, half of them
+between 0.904 and 1.138. This shows no large cost and ranks neither. One desktop PC was
+measured, no older or integrated GPU.
+
+The board fetches 361 kB of meshes and 63 kB of reflections with the 3D scene, never with
+the page itself. A portrait takes about 20 kB, and a page asks only for those it shows.
+
 ## Opening a match - 24 December 2026
 
 The home page, the lobby and the match each make their own WebGL context, so each one

@@ -202,7 +202,12 @@ for 22 px and larger.
 3 October 2026). Pawns, roofs, flags, rents, corner HUDs, podium steps and the
 inspector use the player's colour, from `PLAYER_COLORS`; no circle, diamond,
 triangle or square symbol appears anywhere. Names accompany colours wherever text
-refers to a player, and each seat's figurine keeps its own hat.
+refers to a player, and no two players at a table have the same piece.
+
+**The Piece Rule.** A player is a piece of a classic board game, never a little man (user
+decision, 24 December 2026: the faces under hats were creepy). Twelve pieces are lacquered
+in the player's colour with gold trims, copper for yellow. A thing has no eyes and no
+mouth; an animal has two small black beads. A mood is a movement, never a grimace.
 
 **On the board**, each country paves its cities its own way, in its own colour: a
 lawn, flagstones, a wave mosaic, concrete slabs, crazy paving, slate, a timber deck.
@@ -286,7 +291,7 @@ the code it guards. Eight cards, the start button and every line of the page fit
 
 **A place to take** is the same character card lying down: the figurine on its lit
 colour, then the name, the cash, the properties and who holds the place. The leader
-gives places away by picking a face.
+gives places away by picking a piece.
 
 The board has a two-tone physical edge and slightly raised lot faces. Each lot is printed in three parts, as on the reference boards (issues #57 and #38); only beaches are a single piece of sand. The city ground takes the end nearest the top of the screen (the inner end on the two front sides, the outer end on the two back sides): small original buildings stand at its top and the city name sits below them. The price strip comes next and shows only the amount: the purchase price in ink, or once the lot is sold the rent in the owner's color. A crisp dark seam and the strip's lit edge separate the two. The end nearest the bottom of the screen is a pale pavement, the same on every lot and never in an owner's color, so any pawn stands out on it. Under a walking pawn each space goes down a little and comes back up behind it, like the keys of a piano, with all that stands on it. No other label repeats ownership or development, because the buildings already show both. Buildings never hide the name or the amount below them. Pawns stand on that pavement, in front of the price, and hop from one to the next; on the corners they stand on the free inner quarter, beside the landmark. No road runs inside the lots: the lawn reaches them, and the board uses the room. Only the player in turn, and anyone who must decide during that turn, is a solid figure; the others wait as see-through figures, evenly from hat to base and without an outline, a little lighter where they hide a name or a price, so the rent behind them stays readable and the pawn that matters is found at once. Gabled houses, one famous building per city on a base in its owner's color and, in older rooms, a restrained landmark distinguish development without tall towers. Every object appears once: a beach has one parasol, a town plot one coloured outline, and no tree stands in front of the town's near streets. Reduce vegetation and corner scenery to recognizable small silhouettes: a palm island, an open-air festival arena and an airport with its tower and airliner. Start is printed flat, with a checkered line, an arrow toward the first lot and the room's salary, so nothing tall stands at the front of the board. The center is a low town around a paved plaza that stays available to the dice, which take the roller's color. The strips of grass around it carry a few low trees and flower beds and are otherwise left open. The dice total appears on a small scoreboard above the gap between the dice, clear of both however the player turns or tilts the board. The logo and the studio's name are printed on the thick outer side of the board, never on the lawn. Town heights follow a visibility rule: an object may be no taller than its distance to the lawn edge behind it, so the back lots and pawns always stay in view; the tallest town building (0.75 units) stands lower than a die's top face. Lot buildings remain the authoritative development display; the town plots echo them.
 
@@ -325,9 +330,9 @@ whole above its price.
   any other reason (`ActionButton`, `waiting`).
 - An opponent's turn leaves the bottom of the screen empty.
 
-**The No Outline Rule.** The toys on the board have flat colors in three shades, never a plastic gradient or a shine, and never a line drawn around them: dark lines made the small buildings heavy and the board noisy. This holds for hotels, houses, pawns, corner landmarks and every picture of them in the interface. Pieces stand apart by color, shade and shadow. Waiting pawns have none either: the board shows through them, and more of it where they stand before something to read.
+**The No Outline Rule.** The toys on the board have flat colors in three shades, never a plastic gradient or a shine, and never a line drawn around them. The players' pieces alone are glossy, so they stand out from the town. Dark lines are out for all: they made the small buildings heavy and the board noisy. This holds for hotels, houses, pawns, corner landmarks and every picture of them in the interface. Pieces stand apart by color, shade and shadow. Waiting pawns have none either: the board shows through them, and more of it where they stand before something to read.
 
-Roofs, palms, flags and pawns retain simple low-poly geometry, drawn in flat shades. Building levels must remain distinguishable; a festival city hangs a garland of vivid pennants between two masts along its plot, which reads well from the board's angle; a championship host adds two searchlights. No multiplier floats over the board: the inspector shows it. Ownership flags carry the player's color.
+Roofs, palms and flags retain simple low-poly geometry, drawn in flat shades. Building levels must remain distinguishable; a festival city hangs a garland of vivid pennants between two masts along its plot, which reads well from the board's angle; a championship host adds two searchlights. No multiplier floats over the board: the inspector shows it. Ownership flags carry the player's color.
 
 **Choosing on the board.** Travel, championship, card targets and forced sales leave
 the board lit and use a low strip of the same tray: what the picked space means, a
@@ -393,7 +398,8 @@ to every player of that screen. A spectator only ever sees notes.
   payment and green for a gain, while the bills fly. At a big table it is smaller and
   covers only the tags of its own player. The capsule counts at the same time and stops
   before the next decision or moment opens.
-- Figurines act: `PawnPortrait` takes a `mood` (calm, joy, sad, shock, asleep, dizzy).
+- Pieces act: `PawnPortrait` takes a `mood` (calm, joy, sad, shock, asleep, dizzy) and
+  hops, leans, jolts, lies down or sways.
 
 The pause icon opens a compact menu with Continue, Settings and Leave. A solo match pauses immediately; closing the menu or continuing resumes it. Multiplayer keeps running until every human agrees to a request in this menu. The vote names each human and their answer, including people sharing a screen, and expires after 30 seconds. One request is allowed per room every five minutes. An accepted pause freezes turns and clocks, and Resume game is available to any human; dismissing the multiplayer menu keeps the match paused with a toolbar status that reopens it. Personal settings share one panel between the lobby gear and the pause subpage. The settings sheet keeps one size: a rail lists the categories with an icon each and holds the language, and the page beside it scrolls. Each setting is one row, its name on the left and its control on the right: a segmented choice, a switch or a slider. Video contains graphics, the middle of the board, persisted board size, the view lock, default view and fullscreen, and fits without scrolling. Accessibility holds streamer mode and offers System, On and Off for reduced motion. One versioned browser preference record migrates the previous language, graphics and motion choices, and synchronizes open tabs. A category appears only once it has something to set. Audio holds the mute switch, one volume for the music and one for the sound effects, and the credits. Debug is always available. Only while it is open does the app measure the HTTP round trip to a same-origin static Cloudflare asset, every five seconds while visible and online. Debug shows the host and Cloudflare entry point (code, location and region). In development or with ?debug, a tiny bottom-right indicator such as `AMS · 42 ms` shares this stream and keeps refreshing outside Debug. Local execution and unavailable entry-point metadata are explicit. The separate sliders icon displays the fixed room rules; the invitation icon displays the room code.
 
@@ -413,7 +419,7 @@ The white sheet on the right gives the detail (cash, properties, total) and the 
 actions. Over it, in the corner where a window is folded away, stand the game log and
 "Show the board".
 
-The podium then folds into a small white strip under the finished board: the face of
+The podium then folds into a small white strip under the finished board: the piece of
 the winner, how they won, and one button back. The spaces that won wear the yellow
 frame of whatever is chosen and glow in the winner's colour, while the others step back a
 little, less than for a choice, since the whole board is there to be looked at. A match
@@ -421,8 +427,8 @@ won because everybody else went bankrupt, or on the clock, lights nothing.
 
 ## Menus and tools
 
-- **Pause** is a violet plate with the players peeking over it. They sleep while the
-  match is paused. Leaving turns the plate red, your own figurine sad, and makes
+- **Pause** is a violet plate with the players' pieces standing on its edge. They lie down
+  while the match is paused. Leaving turns the plate red, your own piece sad, and makes
   staying the yellow action. A vote shows each human in a medallion with their answer,
   which takes the place of the players above the plate.
 - **Settings** is one sheet of one size: a lavender rail lists the categories and
@@ -473,8 +479,8 @@ that line. They come from two places:
   the 3D scene, on its own printed ground; the special spaces (`SpaceArt`) are renders of
   the same models, saved as WebP.
 
-The players' figurines (`PawnPortrait`) are inline SVG with the same soft shade, because
-they change colour, hat and mood.
+The players' pieces (`PawnPortrait`) are photographs of the very sculptures that stand on
+the board, one for each colour. `tools/pawns` makes both.
 
 One picture is large and alone at each moment. The coloured ground of a card or a block
 shows before its picture arrives. Dice, coins and price tags are small enough to be

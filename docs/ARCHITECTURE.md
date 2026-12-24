@@ -501,6 +501,8 @@ game:
   keeps Hotels.
   The optional `pawn` seat column (a cosmetic figurine) is added when a lobby changes
   or starts, never on lookup; without it each place keeps its default figurine.
+  `savedPawn()` reads the six figurines that are gone as the piece that replaces each:
+  one for one, so nobody at a table ends up with somebody else's. Nothing is rewritten.
   Saves without the Chance marker keep the original deck. Version-4/5/6 rooms retain
   their resort festivals and rent; an absent festival marker on those saved matches
   follows the original economy. A version-4/5 save without the World Tour selector

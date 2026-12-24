@@ -14,10 +14,13 @@ import { type PawnPlace, pawnScale, pawnSpot } from "./pawn-places.js";
 // What a pawn hides. A waiting pawn is see-through, and more so where it stands
 // before something to read.
 
-/** The body of a figurine before scaling: heights and half width. */
+/**
+ * The body of a piece before scaling: heights and half width. The low ones are
+ * wider and the tall ones thinner; this is what the twelve cover on average.
+ */
 const BODY = { from: 0.1, to: 0.8, half: 0.13, steps: 8 } as const;
 /**
- * The edge of a hat over one digit does not count: this share of the body does,
+ * The edge of a piece over one digit does not count: this share of the body does,
  * less of it over the name of a corner, a line lower than a pawn is tall.
  */
 const HIDING = { print: 0.2, name: 0.08 } as const;

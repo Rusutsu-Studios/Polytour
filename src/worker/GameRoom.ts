@@ -7,6 +7,7 @@ import {
   type PawnId,
   SEAT_PLACES,
   SEATS,
+  savedPawn,
   TABLE_ORDER,
 } from "../shared/board/index.js";
 import type {
@@ -480,15 +481,18 @@ export class GameRoom extends DurableObject<Env> {
       .exec<
         Omit<StoredSeat, "botDifficulty" | "pawn"> & {
           bot_difficulty?: BotDifficulty | null;
-          pawn?: PawnId | null;
+          pawn?: string | null;
         }
       >("SELECT * FROM seats ORDER BY seat")
       .toArray()
-      .map(({ bot_difficulty, pawn, ...seat }) => ({
-        ...seat,
-        ...(bot_difficulty ? { botDifficulty: bot_difficulty } : {}),
-        ...(pawn ? { pawn } : {}),
-      }));
+      .map(({ bot_difficulty, pawn: saved, ...seat }) => {
+        const pawn = saved ? savedPawn(saved) : undefined;
+        return {
+          ...seat,
+          ...(bot_difficulty ? { botDifficulty: bot_difficulty } : {}),
+          ...(pawn ? { pawn } : {}),
+        };
+      });
   }
   /** Add optional columns only when a lobby changes or starts, never on lookup. */
   private ensureSeatColumns(): void {

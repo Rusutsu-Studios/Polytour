@@ -107,12 +107,14 @@
   width: auto;
   height: auto;
   border: 0;
-  border-radius: 0 0 999px 999px;
+  border-radius: 0;
   background: none;
+  /* The piece stands in front of the ring: no mood ever cuts it. */
+  overflow: visible;
 }
 
-/* Whose turn it is: the figurine says it, from above in the bottom corners
-   and from below in the top ones, so no face is covered. */
+/* Whose turn it is: the piece says it, from above in the bottom corners
+   and from below in the top ones, so no piece is covered. */
 .player-turn {
   /* A little off centre, so the longest words stay inside the window. */
   --tail: 43%;

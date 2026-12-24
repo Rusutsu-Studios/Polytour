@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { PAWNS } from "../../shared/board/index.js";
 import {
   BUILDING_BAND,
   buildingBandZ,
@@ -18,13 +17,9 @@ import {
   barGeometry,
   coinGeometry,
   crownGeometry,
-  HATS,
-  HEAD_TOP,
-  hatParts,
   lotModels,
   NOTE_EDGE,
   notesGeometry,
-  pawnGeometry,
   strapGeometry,
   TOWN_LEVELS,
   townModels,
@@ -92,74 +87,6 @@ describe("board models", () => {
     );
     for (let level = 1; level < heights.length; level++)
       expect(heights[level]).toBeGreaterThan(heights[level - 1]);
-  });
-
-  it("covers the whole top of every pawn's head with its hat", () => {
-    const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-    const ray = new THREE.Raycaster();
-    const down = new THREE.Vector3(0, -1, 0);
-    for (const id of HATS) {
-      const hat = new THREE.Group();
-      for (const { geometry, position, rotation } of hatParts(id, "#fff")) {
-        const mesh = new THREE.Mesh(geometry, material);
-        if (position) mesh.position.set(...position);
-        if (rotation) mesh.rotation.set(...rotation);
-        hat.add(mesh);
-      }
-      hat.updateMatrixWorld(true);
-      for (let step = 0; step < 24; step++)
-        for (const radius of [0, 0.05, 0.09, 0.12]) {
-          const angle = (step / 24) * Math.PI * 2 + 0.01;
-          const x = Math.cos(angle) * radius;
-          const z = Math.sin(angle) * radius;
-          ray.set(new THREE.Vector3(x, 2, z), down);
-          const [hit] = ray.intersectObject(hat);
-          const head = HEAD_TOP - 0.155 + Math.sqrt(0.155 ** 2 - radius ** 2);
-          expect(hit?.point.y ?? 0, `${id} at ${radius}`).toBeGreaterThan(head);
-        }
-    }
-  });
-
-  it("draws each pawn as one light mesh standing on its base", () => {
-    for (const id of PAWNS) {
-      const pawn = pawnGeometry(id, "#be3d24");
-      pawn.computeBoundingBox();
-      const box = pawn.boundingBox;
-      if (!box) throw new Error("Bounds expected");
-      expect(box.min.y, id).toBeCloseTo(-0.03, 5);
-      // Tall enough to spot, and never wider than the room between two pawns.
-      expect(box.max.y, id).toBeGreaterThan(0.55);
-      expect(box.max.y, id).toBeLessThan(0.85);
-      for (const side of [box.max.x, -box.min.x, box.max.z, -box.min.z])
-        expect(side, id).toBeLessThan(0.32);
-      expect(pawn.getAttribute("color")).toBeDefined();
-      expect(triangles(pawn), id).toBeLessThan(2700);
-    }
-  });
-
-  it("paints a large part of every figurine in its player's colour", () => {
-    const owner = new THREE.Color("#8151b5");
-    for (const id of PAWNS) {
-      const pawn = pawnGeometry(id, "#8151b5");
-      const position = pawn.getAttribute("position");
-      const color = pawn.getAttribute("color");
-      const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
-      const seen = new THREE.Color();
-      let own = 0;
-      let total = 0;
-      for (let vertex = 0; vertex < position.count; vertex += 3) {
-        a.fromBufferAttribute(position, vertex);
-        b.fromBufferAttribute(position, vertex + 1);
-        c.fromBufferAttribute(position, vertex + 2);
-        const area = b.sub(a).cross(c.sub(a)).length();
-        seen.fromBufferAttribute(color, vertex);
-        const hue = seen.getHSL({ h: 0, s: 0, l: 0 }).h;
-        total += area;
-        if (Math.abs(hue - owner.getHSL({ h: 0, s: 0, l: 0 }).h) < 0.03)
-          own += area;
-      }
-      expect(own / total, id).toBeGreaterThan(0.35);
-    }
   });
 
   it("prints only the top of a bundle and wraps it in its strap", () => {

@@ -238,6 +238,7 @@ function StartOrder({
                   >
                     <PawnPortrait
                       pawn={pawns[seat]}
+                      seat={seat}
                       mood={
                         settled && seat === state.activeSeat ? "joy" : "calm"
                       }

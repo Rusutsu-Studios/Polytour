@@ -242,6 +242,7 @@ export default function MatchResults({
               <span className="podium-pawn" aria-hidden="true">
                 <PawnPortrait
                   pawn={pawns[seat]}
+                  seat={seat}
                   mood={
                     first ? "joy" : player(seat)?.bankrupt ? "dizzy" : "calm"
                   }

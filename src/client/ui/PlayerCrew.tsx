@@ -7,7 +7,7 @@ import "./PlayerCrew.css";
 
 const FIRST_SEATS: readonly Seat[] = [0, 1, 2, 3];
 
-/** The figurines peeking over the edge of the piece they stand behind. */
+/** The pieces of the players, standing on the edge of a panel. */
 export default function PlayerCrew({
   seats = FIRST_SEATS,
   mood = () => "calm",
@@ -17,14 +17,18 @@ export default function PlayerCrew({
 }) {
   const pawns = useSeatPawns();
   return (
-    <div className="player-crew" aria-hidden="true">
+    <div
+      className="player-crew"
+      aria-hidden="true"
+      style={{ "--count": seats.length } as CSSProperties}
+    >
       {seats.map((seat, place) => (
         <span
           key={seat}
           data-mood={mood(seat)}
           style={{ ...playerStyle(seat), "--place": place } as CSSProperties}
         >
-          <PawnPortrait pawn={pawns[seat]} mood={mood(seat)} />
+          <PawnPortrait pawn={pawns[seat]} seat={seat} mood={mood(seat)} />
         </span>
       ))}
     </div>

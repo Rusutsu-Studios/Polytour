@@ -28,11 +28,9 @@ await page.addStyleTag({
     .welcome-board-preview { position: absolute !important; inset: 0 !important; }
     .player-crew {
       visibility: visible; position: fixed !important; z-index: 2;
-      left: 44px !important; right: auto !important; bottom: 0 !important;
-      width: 430px !important; height: 144px !important;
-    }
-    .player-crew > span {
-      --sink: 4% !important; animation: none !important; flex-basis: 104px !important;
+      --room: 156px !important;
+      left: 38px !important; right: auto !important; bottom: 12px !important;
+      width: 470px !important;
     }
     .link-card { position: fixed; z-index: 2; left: 52px; top: 56px; color: var(--nuit); }
     .link-card .brand { width: 430px; }

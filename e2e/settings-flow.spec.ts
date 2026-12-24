@@ -292,9 +292,10 @@ test("header, board, caption and choices each have their room in a browser windo
         const tiles = box(".board-center-picker .center-tiles");
         const panel = box(".welcome-copy");
         const logo = box(".topbar .brand");
-        const hats = [...document.querySelectorAll(".player-crew svg")].map(
-          (figure) => figure.getBoundingClientRect(),
+        const pieces = [...document.querySelectorAll(".player-crew img")].map(
+          (piece) => piece.getBoundingClientRect(),
         );
+        if (pieces.length !== 4) throw new Error("Four pieces expected");
         return {
           scroll: document.documentElement.scrollHeight - innerHeight,
           header: stadium - box(".topbar-right").bottom,
@@ -309,7 +310,7 @@ test("header, board, caption and choices each have their room in a browser windo
           ),
           footer:
             box(".lobby-footer").top - Math.max(tiles.bottom, panel.bottom),
-          hats: Math.min(...hats.map((hat) => hat.top - logo.bottom)),
+          pieces: Math.min(...pieces.map((piece) => piece.top - logo.bottom)),
           board: canvas.height / innerHeight,
         };
       });
@@ -323,7 +324,7 @@ test("header, board, caption and choices each have their room in a browser windo
       expect(room.levels, `${where} levels`).toBeLessThanOrEqual(0);
       expect(room.choices, `${where} choices`).toBeGreaterThanOrEqual(0);
       expect(room.footer, `${where} footer`).toBeGreaterThanOrEqual(0);
-      expect(room.hats, `${where} hats`).toBeGreaterThan(0);
+      expect(room.pieces, `${where} pieces`).toBeGreaterThan(0);
       expect(room.board, `${where} board`).toBeGreaterThan(0.68);
       await page.screenshot({
         path: `.local/verification/home-window-${testInfo.project.name}-${locale}-${viewport.width}x${viewport.height}.png`,

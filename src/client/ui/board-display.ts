@@ -13,22 +13,10 @@ import {
   type Seat,
 } from "../../shared/engine/index.js";
 import { getLocale, translate } from "../i18n.js";
+import { PLAYER_COLORS } from "./player-colors.js";
 
-/**
- * One colour per place: red, blue, yellow and green for the first four, then
- * mint, black, orange and pink. They differ in lightness as well as in hue, also
- * for people who confuse red with green, so half of them carry dark text.
- */
-export const PLAYER_COLORS = [
-  "#d4141c",
-  "#2a5de8",
-  "#ffd91a",
-  "#137c46",
-  "#70e6cf",
-  "#21252d",
-  "#f7861f",
-  "#f67ac8",
-] as const;
+export { PLAYER_COLORS };
+
 const LIGHT_INK = "#fffaf0";
 const DARK_INK = "#173b45";
 /** Text and marks printed on a player's colour. */
@@ -53,7 +41,7 @@ export const PLAYER_TEXTS = [
   "#ab4700",
   "#b3267c",
 ] as const;
-/** The same colours in the shade, for painted figurines and lips. */
+/** The same colours in the shade, for lips and edges. */
 export const PLAYER_SHADES = [
   "#8f0a1e",
   "#1a35a8",
@@ -75,17 +63,17 @@ export const playerStyle = (seat: Seat) =>
     "--player-shade": PLAYER_SHADES[seat],
   }) as CSSProperties;
 const PAWN_NAMES: Readonly<Record<PawnId, readonly [string, string]>> = {
-  cap: ["Casquette", "Cap"],
-  beanie: ["Bonnet", "Beanie"],
-  wizard: ["Magicien", "Wizard"],
-  "top-hat": ["Haut-de-forme", "Top hat"],
-  dog: ["Chien", "Dog"],
   car: ["Voiture", "Car"],
-  cat: ["Chat", "Cat"],
-  rocket: ["Fusée", "Rocket"],
+  balloon: ["Montgolfière", "Balloon"],
   duck: ["Canard", "Duck"],
-  robot: ["Robot", "Robot"],
-  boat: ["Bateau", "Boat"],
+  "top-hat": ["Haut-de-forme", "Top hat"],
+  ship: ["Voilier", "Sailing ship"],
+  train: ["Locomotive", "Steam engine"],
+  cat: ["Chat", "Cat"],
+  scooter: ["Scooter", "Scooter"],
+  dog: ["Chien", "Dog"],
+  globe: ["Globe", "Globe"],
+  suitcase: ["Valises", "Suitcases"],
   dino: ["Dinosaure", "Dinosaur"],
 };
 export function pawnName(pawn: PawnId) {
