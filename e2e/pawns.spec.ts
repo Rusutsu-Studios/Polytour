@@ -1,6 +1,12 @@
 import { expect, type Page } from "@playwright/test";
-import { LOT_TOP, pawnSpot } from "../src/client/scene/board-layout.js";
+import { LOT_TOP } from "../src/client/scene/board-layout.js";
 import { hidesPrint } from "../src/client/scene/pawn-cover.js";
+import {
+  ALONE,
+  pawnPlaces,
+  pawnScale,
+  pawnSpot,
+} from "../src/client/scene/pawn-places.js";
 import { SEATS } from "../src/shared/board/index.js";
 import type { GameEvent, Seat } from "../src/shared/engine/index.js";
 import {
@@ -24,6 +30,15 @@ function placed<T extends { readonly seat: Seat }>(players: readonly T[]) {
     position: PLACES[player.seat],
   }));
 }
+
+/** Where each of them stands among those who share its space. */
+const standing = (spaces: readonly number[]) => {
+  const places = pawnPlaces(
+    SEATS.map((seat) => ({ seat, position: spaces[seat], bankrupt: false })),
+  );
+  return (seat: Seat) => places.get(seat) ?? ALONE;
+};
+const placeOf = standing(PLACES);
 
 /** A house on Lyon and a Hotel in Marseille. */
 const LEVELS: Readonly<Record<number, 1 | 4>> = { 1: 1, 2: 4 };
@@ -121,7 +136,7 @@ test("only the player in turn is solid, at every size and graphics level", async
   // A waiting pawn fades more where it stands before a name or an amount.
   const waiting = await Promise.all(
     SEATS.filter((seat) => seat !== 2).map(async (seat) => ({
-      hiding: hidesPrint(seat, PLACES[seat], true),
+      hiding: hidesPrint(PLACES[seat], placeOf(seat)),
       opacity: (await drawnObject(page, `pawn-${seat}`))?.opacity ?? 1,
     })),
   );
@@ -170,7 +185,7 @@ test("the ground under a pawn still opens its space", async ({ page }) => {
   // A solid and a see-through pawn on one space, then one on a back side.
   for (const seat of [0, 1, 2] as const) {
     const tile = PLACES[seat];
-    const [x, z] = pawnSpot(seat, tile, true);
+    const [x, z] = pawnSpot(tile, placeOf(seat));
     const foot = await boardScreenPoint(page, { x, y: LOT_TOP, z });
     await page.mouse.click(foot.x, foot.y);
     const card = page.locator(".city-card");
@@ -178,6 +193,68 @@ test("the ground under a pawn still opens its space", async ({ page }) => {
     await page.keyboard.press("Escape");
     await expect(card).not.toBeVisible();
   }
+});
+
+test.describe("with every animation", () => {
+  test.use({ reducedMotion: "no-preference" });
+
+  test("the others make room for a pawn that comes and close up behind it", async ({
+    page,
+  }) => {
+    const spots = () =>
+      page.evaluate(async (seats) => {
+        const modulePath = performance
+          .getEntriesByType("resource")
+          .find((entry) => entry.name.includes("/@react-three_fiber.js"))?.name;
+        if (!modulePath) throw new Error("Expected the loaded R3F module");
+        const { _roots } = (await import(
+          modulePath
+        )) as typeof import("@react-three/fiber");
+        const canvas = document.querySelector<HTMLCanvasElement>(
+          ".canvas-layer canvas",
+        );
+        const scene = canvas && _roots.get(canvas)?.store.getState().scene;
+        return seats.map((seat) => {
+          const pawn = scene?.getObjectByName(`pawn-${seat}`);
+          const size = pawn?.getObjectByName("pawn-figure")?.scale.x ?? 0;
+          return [pawn?.position.x ?? 0, pawn?.position.z ?? 0, size].map(
+            (value) => value.toFixed(3),
+          );
+        });
+      }, SEATS);
+    const expected = (spaces: readonly number[]) => {
+      const place = standing(spaces);
+      return SEATS.map((seat) =>
+        [
+          ...pawnSpot(spaces[seat], place(seat)),
+          pawnScale(place(seat).count),
+        ].map((value) => value.toFixed(3)),
+      );
+    };
+    // Seat 0 leaves two others, goes round a third and joins two more.
+    const before = [26, 26, 26, 28, 31, 31, 12, 12];
+    const after = [31, ...before.slice(1)];
+    const table = await tableOfEight(page, (state) => ({
+      ...state,
+      players: state.players.map((player) => ({
+        ...player,
+        position: before[player.seat],
+      })),
+    }));
+    await expect.poll(spots, { timeout: 20_000 }).toEqual(expected(before));
+    table.events([
+      { type: "DecisionClosed" },
+      {
+        type: "PlayerMoved",
+        seat: 0,
+        from: 26,
+        steps: 5,
+        position: 31,
+        laps: 0,
+      },
+    ]);
+    await expect.poll(spots, { timeout: 30_000 }).toEqual(expected(after));
+  });
 });
 
 test("the sign of a pawn leaves while its player chooses a space", async ({

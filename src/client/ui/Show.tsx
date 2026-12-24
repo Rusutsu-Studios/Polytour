@@ -288,12 +288,12 @@ export function ShowContinue({
 /** The reading time running out along the foot of its button. */
 export function ShowClock({ readingMs }: { readingMs: number }) {
   return (
-    <span className="show-clock chance-reading" aria-hidden="true">
-      <motion.i
-        initial={{ scaleX: 1 }}
-        animate={{ scaleX: 0 }}
-        transition={{ duration: readingMs / 1000, ease: "linear" }}
-      />
-    </span>
+    <motion.span
+      className="show-clock chance-reading"
+      aria-hidden="true"
+      initial={{ clipPath: "inset(0% 0% 0% 0%)" }}
+      animate={{ clipPath: "inset(0% 100% 0% 0%)" }}
+      transition={{ duration: readingMs / 1000, ease: "linear" }}
+    />
   );
 }

@@ -979,7 +979,11 @@ test("country travel and championship pick the same legal targets on the board a
   });
   await expect(page.getByLabel("Ville hôte", { exact: true })).toBeVisible();
   await clickBoardSpace(page, 3);
-  await expect(page.getByLabel("Ville hôte", { exact: true })).toHaveValue("3");
+  await expect(page.locator(".decision-pick .strip-title")).toContainText(
+    "Paris",
+  );
+  // The only city is chosen: a list would have nothing else to offer.
+  await expect(page.getByLabel("Ville hôte", { exact: true })).toHaveCount(0);
   expect(room.intents).toHaveLength(0);
   await page.locator(".decision-confirm").click();
   await expect.poll(() => room.intents.length).toBe(1);

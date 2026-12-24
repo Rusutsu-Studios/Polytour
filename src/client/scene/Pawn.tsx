@@ -5,19 +5,16 @@ import type { PawnId } from "../../shared/board/index.js";
 import type { Seat } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS } from "../ui/board-display.js";
-import { LOT_TOP, pawnScale, pawnSpot, type Vec3 } from "./board-layout.js";
+import { LOT_TOP, type Vec3 } from "./board-layout.js";
 import { pawnSignTexture } from "./board-textures.js";
 import { pawnGeometry } from "./models.js";
+import { type PawnPlace, pawnScale, pawnSpot } from "./pawn-places.js";
 import { SHADES } from "./toon.js";
 
-// The pawn base sits this far below the pawn group's origin, before scaling.
+// The base of a figurine lies this far below its own origin.
 const PAWN_BASE = 0.03;
-/** Height of a pawn's head above its base, before scaling. */
-const PAWN_HEAD = 0.86;
-/** The pawn whose turn it is grows a little at a crowded table. */
-const PLAYING_SCALE = 1.1;
-/** An arrow keeps this height over a small pawn, off the price behind it. */
-const ARROW_HEIGHT = 0.7;
+/** The point of a sign over the head of a pawn, whatever its size. */
+const SIGN_HEIGHT = 0.7;
 const ARROW_SIZE = 0.6;
 /** Width of "You" on the ground, during your turn and while others play. */
 const NAME_SIZE = 0.64;
@@ -44,10 +41,19 @@ const SOLID_ORDER = 2.5;
 const SEE_THROUGH_ORDER = 3;
 const SIGN_ORDER = 5;
 
-/** World position of a seat's pawn standing on a space. */
-export function pawnPosition(seat: Seat, tile: number, crowded: boolean): Vec3 {
-  const [x, z] = pawnSpot(seat, tile, crowded);
-  return [x, LOT_TOP + PAWN_BASE * pawnScale(crowded), z];
+/** World position of a pawn in one of the places of a space. */
+export function pawnPosition(tile: number, place: PawnPlace): Vec3 {
+  const [x, z] = pawnSpot(tile, place);
+  return [x, LOT_TOP, z];
+}
+
+const FIGURE = "pawn-figure";
+/**
+ * The figurine and its disc inside the group of a pawn. The scene sizes them for
+ * the space they stand on; the sign beside them keeps its own size.
+ */
+export function pawnFigure(pawn: THREE.Group): THREE.Object3D {
+  return pawn.getObjectByName(FIGURE) ?? pawn;
 }
 
 /**
@@ -67,14 +73,11 @@ function PawnSign({
   seat,
   playing,
   place,
-  y,
 }: {
   text: string | null;
   seat: Seat;
   playing: boolean;
   place: NamePlace;
-  /** Where the point of a sign over the head stands. */
-  y: number;
 }) {
   const below = text !== null && place === "feet";
   const lift = text !== null && place === "high" ? NAME_LIFT : 0;
@@ -87,7 +90,7 @@ function PawnSign({
   return (
     <sprite
       name={`pawn-sign-${seat}`}
-      position={[0, below ? 0 : y + lift + size * 0.3, 0]}
+      position={[0, below ? 0 : SIGN_HEIGHT + lift + size * 0.3, 0]}
       center={[0.5, below ? 1 + NAME_GAP : 0.5]}
       scale={[size, size * 0.625, 1]}
       renderOrder={below && !playing ? WAITING_NAME_ORDER : SIGN_ORDER}
@@ -161,7 +164,7 @@ export function Pawn({
   namePlace,
   solid,
   hiding,
-  crowded,
+  opening,
   groupRef,
 }: {
   seat: Seat;
@@ -175,7 +178,8 @@ export function Pawn({
   solid: boolean;
   /** It stands before a printed name or price: more of it shows through. */
   hiding: boolean;
-  crowded: boolean;
+  /** Its place on Start, where the match begins; the scene moves it from there. */
+  opening: PawnPlace;
   groupRef: (group: THREE.Group | null) => void;
 }) {
   const { t } = useLocale();
@@ -187,41 +191,40 @@ export function Pawn({
   useEffect(() => {
     invalidate();
   }, [pawn, solid, hiding, invalidate]);
-  const scale = pawnScale(crowded) * (active && crowded ? PLAYING_SCALE : 1);
   return (
     <group
       ref={groupRef}
       name={`pawn-${seat}`}
       userData={{ seeThrough: !solid }}
-      position={[...pawnPosition(seat, 0, crowded)]}
+      position={[...pawnPosition(0, opening)]}
     >
-      {active && (
-        <mesh
-          position={[0, 0.012, 0]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          scale={scale}
-          renderOrder={SOLID_ORDER}
-        >
-          <circleGeometry args={[DISC, 28]} />
-          <meshBasicMaterial color="#ffcf59" transparent toneMapped={false} />
-        </mesh>
-      )}
       {signed && (active || own) && (
         <PawnSign
           text={own ? t("Vous", "You") : null}
           seat={seat}
           playing={active}
           place={namePlace}
-          y={Math.max(PAWN_HEAD * scale, ARROW_HEIGHT)}
         />
       )}
-      {/* The figurine faces the camera. */}
-      <group rotation={[0, Math.PI / 4, 0]} scale={scale}>
-        {solid ? (
-          <SolidFigurine geometry={geometry} />
-        ) : (
-          <WaitingFigurine geometry={geometry} hiding={hiding} />
+      <group name={FIGURE} scale={pawnScale(opening.count)}>
+        {active && (
+          <mesh
+            position={[0, PAWN_BASE + 0.016, 0]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            renderOrder={SOLID_ORDER}
+          >
+            <circleGeometry args={[DISC, 28]} />
+            <meshBasicMaterial color="#ffcf59" transparent toneMapped={false} />
+          </mesh>
         )}
+        {/* The figurine faces the camera. */}
+        <group position={[0, PAWN_BASE, 0]} rotation={[0, Math.PI / 4, 0]}>
+          {solid ? (
+            <SolidFigurine geometry={geometry} />
+          ) : (
+            <WaitingFigurine geometry={geometry} hiding={hiding} />
+          )}
+        </group>
       </group>
     </group>
   );
