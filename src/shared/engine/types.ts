@@ -309,6 +309,11 @@ export type GameState = PublicState & {
   readonly resolutionQueue: readonly ResolutionTask[];
   readonly extraRoll: boolean;
   readonly turnEnded: boolean;
+  /**
+   * When the screens began to play what opened the pending decision, or began
+   * it again after a pause. Matches saved before it was kept have none.
+   */
+  readonly presentedSince?: number;
 };
 export type GameCreatedEvent = {
   readonly type: "GameCreated";

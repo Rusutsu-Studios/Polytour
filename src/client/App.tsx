@@ -19,7 +19,7 @@ import {
   useRoom,
 } from "./net/room.js";
 import { useCloudflarePing } from "./net/use-cloudflare-ping.js";
-import { loadMatchView, preloadMatch } from "./preload.js";
+import { loadMatchView, matchFilesLost, preloadMatch } from "./preload.js";
 import { updateSettings } from "./settings/store.js";
 import { SeatGiven } from "./ui/AbsentPlayers.js";
 import AppFooter from "./ui/AppFooter.js";
@@ -47,9 +47,9 @@ type MatchViewComponent = typeof import("./ui/MatchView.js").default;
 /**
  * The match's own interface stays out of the first page, which is drawn sooner
  * without it. `preloadMatch` fetches it behind that page, so it is usually there
- * when a player takes a seat. When it could not be fetched, a match that starts
- * opens the page again, once: the network is back, since the match just came
- * through it, and the seat is kept. After that, the player decides.
+ * when a player takes a seat. When a file could not be fetched, a match that
+ * starts opens the page again, once: the network is back, since the match just
+ * came through it, and the seat is kept. After that, the player decides.
  */
 function useMatchView(
   seated: boolean,
@@ -62,21 +62,30 @@ function useMatchView(
     let current = true;
     loadMatchView().then(
       (module) => {
-        if (!current) return;
-        reloaded(false);
-        setView(() => module.default);
+        if (current) setView(() => module.default);
       },
       () => {
-        if (!current || !started) return;
-        if (!reloaded() && reloaded(true)) window.location.reload();
-        else setLost(true);
+        if (current && started && !reloadOnce()) setLost(true);
       },
     );
     return () => {
       current = false;
     };
   }, [view, seated, started]);
+  useEffect(() => {
+    if (!view || !started) return;
+    // Without them the match can be played, but silent or without buildings.
+    if (matchFilesLost()) reloadOnce();
+    else reloaded(false);
+  }, [view, started]);
   return { view, lost };
+}
+
+/** Opens the page again, unless this tab already did it for the same reason. */
+function reloadOnce(): boolean {
+  if (reloaded() || !reloaded(true)) return false;
+  window.location.reload();
+  return true;
 }
 
 /** Reads, or writes, whether this tab already opened its page again. */

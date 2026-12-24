@@ -948,6 +948,7 @@ function resolver(
         | "resolutionQueue"
         | "extraRoll"
         | "turnEnded"
+        | "presentedSince"
       >
     >,
   ) => {
@@ -966,6 +967,7 @@ function resolver(
           animationBudget(events),
       } as PendingDecision,
     });
+    secrets({ presentedSince: context.now });
   };
   /** An ownership change clears a prototype host; a reference host stays put. */
   const clearHost = (tiles: readonly number[]) => {
@@ -1944,15 +1946,20 @@ function applyPauseAction(
     const duration = context.now - state.pause.startedAt;
     if (duration < 0) return reject("Invalid resume time");
     const { pending } = state;
-    // What a pause cuts short plays again from its beginning. Its player gets
-    // that time back, so the choice never opens on a clock already running.
+    // The screens play again, from its beginning, the event a pause cut short:
+    // at most all they had shown, or the longest event. That time comes back, so
+    // no choice opens on a clock already running. A bot waits for it like a
+    // player, or the next human's choice would start late.
     const cutShort =
       pending !== null &&
-      state.players.find((player) => player.seat === pending.seat)?.control ===
-        "human" &&
       state.pause.startedAt <
         pending.deadline - decisionWindow(state.config, pending.kind);
-    const replay = cutShort ? DECISION_TIMING.cardAnimation : 0;
+    const replay = cutShort
+      ? Math.min(
+          state.pause.startedAt - (state.presentedSince ?? 0),
+          DECISION_TIMING.cardAnimation,
+        )
+      : 0;
     const event: GameEvent = {
       type: "GameResumed",
       seat,
@@ -1965,7 +1972,11 @@ function applyPauseAction(
     };
     return {
       ok: true,
-      state: { ...state, ...applyEvent(toPublic(state), event) },
+      state: {
+        ...state,
+        ...applyEvent(toPublic(state), event),
+        presentedSince: context.now,
+      },
       events: [event],
     };
   }

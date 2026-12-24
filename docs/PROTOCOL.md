@@ -338,7 +338,9 @@ debug socket has been removed; `/api/health` remains.
   player reconnects.
 - With no open player sockets, a room sleeps instead of simulating bots. The match
   still ends at its original deadline. An accepted pause retains its decision and
-  match budgets: resume shifts both deadlines by the elapsed pause duration.
+  match budgets: resume shifts both deadlines by the elapsed pause duration. When the pause cut an
+  animation short, the decision deadline also moves by what must play again (8 s at
+  most; see [GAME_DESIGN.md](GAME_DESIGN.md)).
   Grace still runs; after every eligible human has disconnected for 60 seconds,
   the server resumes the pause and restores unattended match expiry. Reconnect
   within grace restores the persisted pause. Reconnect restores the pending timers

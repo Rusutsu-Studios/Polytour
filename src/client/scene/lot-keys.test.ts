@@ -31,6 +31,45 @@ describe("the spaces as keys", () => {
     expect(LOT_TOP - KEY_DEPTH).toBeGreaterThan(LOT_FLOOR);
   });
 
+  it("moves the Hotel of a city, and keeps it down when the board is redrawn", () => {
+    const board = new THREE.Group();
+    const hotels = new THREE.BatchedMesh(3, 6);
+    const shape = new THREE.BufferGeometry().setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(9, 3),
+    );
+    const transform = new THREE.Matrix4();
+    const place = () => {
+      [5, 10].forEach((tile, index) => {
+        const [x, z] = tilePoint(tile, 0, 0.6);
+        hotels.setMatrixAt(index, transform.makeTranslation(x, LOT_TOP, z));
+      });
+    };
+    // The spare one of the batch stays in the middle of the board.
+    const model = hotels.addGeometry(shape);
+    for (let index = 0; index < 3; index++) hotels.addInstance(model);
+    place();
+    board.add(hotels);
+    const heights = () =>
+      [0, 1, 2].map(
+        (index) => hotels.getMatrixAt(index, transform).elements[13],
+      );
+    const keys = lotKeys(board);
+    keys.move(5, -0.1);
+    for (const redraw of [() => {}, place]) {
+      redraw();
+      keys.hold();
+      const [pressed, other, spare] = heights();
+      expect(pressed).toBeCloseTo(LOT_TOP - 0.1);
+      expect(other).toBeCloseTo(LOT_TOP);
+      expect(spare).toBe(0);
+    }
+    keys.release();
+    expect(heights()[0]).toBeCloseTo(LOT_TOP);
+    keys.hold();
+    expect(heights()[0]).toBeCloseTo(LOT_TOP);
+  });
+
   it("moves a space with all it carries, and nothing else", () => {
     const board = new THREE.Group();
     const houses = new THREE.InstancedMesh(undefined, undefined, 3);

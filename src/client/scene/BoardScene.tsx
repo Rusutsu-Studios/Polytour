@@ -1344,6 +1344,9 @@ function SceneContent(props: BoardProps) {
   const growth = useMemo(() => ({ tile: 0, progress: 0 }), []);
   /** Everything that stands on the spaces, except the pawns. */
   const lots = useRef<THREE.Group>(null);
+  /** The spaces while a pawn walks over them, and the last one coming back. */
+  const keys = useRef<LotKeys | null>(null);
+  useFrame(() => keys.current?.hold());
   const pulse = useRef<THREE.Mesh>(null);
   const destination = useRef<THREE.Mesh>(null);
   const destinationOutlines = useMemo(
@@ -1434,8 +1437,6 @@ function SceneContent(props: BoardProps) {
     if (preview) return;
     let propertyEffectGeneration = 0;
     let cashEffectGeneration = 0;
-    /** The spaces while a pawn walks over them, and the last one coming back. */
-    let keys: LotKeys | null = null;
     let settling: gsap.core.Tween | null = null;
     function showScore(roll: PublicState["lastRoll"]) {
       const sprite = score.current;
@@ -1578,8 +1579,8 @@ function SceneContent(props: BoardProps) {
     function restKeys() {
       settling?.progress(1).kill();
       settling = null;
-      keys?.release();
-      keys = null;
+      keys.current?.release();
+      keys.current = null;
     }
     /** The last space of a walk brings the pawn back up with it. */
     function settleKey(
@@ -1594,7 +1595,7 @@ function SceneContent(props: BoardProps) {
         duration: 0.3,
         ease: "back.out(1.4)",
         onUpdate: () => {
-          keys?.move(tile, key.offset);
+          keys.current?.move(tile, key.offset);
           pawn.position.y = height + key.offset;
           invalidate();
         },
@@ -2089,7 +2090,7 @@ function SceneContent(props: BoardProps) {
               // Each space goes down under the pawn, then springs back up as it
               // leaves, one after the other like the keys of a piano.
               const offsets = Array.from({ length: BOARD_SIZE }, () => 0);
-              walked = keys = lots.current
+              walked = keys.current = lots.current
                 ? lotKeys(
                     lots.current,
                     pawns.current.filter(
@@ -2127,7 +2128,7 @@ function SceneContent(props: BoardProps) {
                 );
                 squashHop(timeline, pawn, at, duration, 0.9);
                 const press = { duration: duration * 0.12, ease: "power1.out" };
-                const onUpdate = () => keys?.move(tile, offsets[tile]);
+                const onUpdate = () => keys.current?.move(tile, offsets[tile]);
                 timeline.to(
                   pawn.position,
                   { y: y - KEY_DEPTH, ...press },
@@ -2158,7 +2159,7 @@ function SceneContent(props: BoardProps) {
             }
           }, context);
           // A walk that was cut short left its spaces in their place already.
-          if (walked && walked === keys)
+          if (walked && walked === keys.current)
             settleKey(
               event.position,
               pawn,

@@ -15,6 +15,7 @@ export function toPublic(state: GameState): PublicState {
     resolutionQueue: _queue,
     extraRoll: _extra,
     turnEnded: _ended,
+    presentedSince: _presented,
     ...publicState
   } = state;
   return publicState;

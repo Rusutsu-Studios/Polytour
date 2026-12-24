@@ -1,4 +1,4 @@
-import { InstancedMesh, type Object3D } from "three";
+import { BatchedMesh, InstancedMesh, Matrix4, type Object3D } from "three";
 import { BOARD_SIZE } from "../../shared/board/index.js";
 import {
   LOT_FLOOR,
@@ -31,14 +31,21 @@ export function lotAt(x: number, z: number): number | null {
 export type LotKeys = {
   /** Puts a space, with all it carries, this far from its place. */
   move: (tile: number, offset: number) => void;
+  /**
+   * Puts what is down where it was: the board redraws its spaces and buildings
+   * in their place whenever the match changes, even in the middle of a walk.
+   */
+  hold: () => void;
   /** Puts back every space. */
   release: () => void;
 };
 
+const matrix = new Matrix4();
+
 /**
  * The spaces of the board as piano keys. Whatever stands on a space moves with
- * it: the slab and its print, the houses, a garland, a landmark, the pawns that
- * wait there. Each piece is found by where it stands, once, so a walk moves
+ * it: the slab and its print, the houses, the Hotel, a garland, a landmark, the
+ * pawns that wait there. Each piece is found by where it stands, once, so a walk moves
  * them without looking for them again.
  *
  * `board` holds those pieces in its own frame. One that is drawn at the origin
@@ -80,21 +87,37 @@ export function lotKeys(
         });
       }
     }
+    if (piece instanceof BatchedMesh)
+      for (let index = 0; index < piece.instanceCount; index++) {
+        const { elements } = piece.getMatrixAt(index, matrix);
+        const tile = lotAt(elements[12], elements[14]);
+        if (tile === null) continue;
+        const rest = elements[13];
+        movers[tile].push((offset) => {
+          piece.getMatrixAt(index, matrix).elements[13] = rest + offset;
+          piece.setMatrixAt(index, matrix);
+        });
+      }
     for (const child of piece.children) search(child);
   };
   search(board);
   for (const pawn of pawns)
     carry(pawn, lotAt(pawn.position.x, pawn.position.z));
-  const moved = new Set<number>();
+  const offsets = new Float32Array(BOARD_SIZE);
   const move = (tile: number, offset: number) => {
+    offsets[tile] = offset;
     for (const mover of movers[tile]) mover(offset);
-    if (offset === 0) moved.delete(tile);
-    else moved.add(tile);
   };
   return {
     move,
+    hold: () => {
+      for (let tile = 0; tile < BOARD_SIZE; tile++)
+        if (offsets[tile] !== 0)
+          for (const mover of movers[tile]) mover(offsets[tile]);
+    },
     release: () => {
-      for (const tile of [...moved]) move(tile, 0);
+      for (let tile = 0; tile < BOARD_SIZE; tile++)
+        if (offsets[tile] !== 0) move(tile, 0);
     },
   };
 }

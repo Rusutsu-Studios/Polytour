@@ -112,7 +112,7 @@ people it asked stay the same; an accepted pause allows it.
 An accepted pause persists its start time and removes gameplay alarms: match end,
 decision, bot and entropy. The engine rejects gameplay intents while paused. On
 resume it emits the replacement decision and match deadlines shifted by the pause
-duration; any eligible human can resume, on or off turn. Grace alarms keep running.
+duration, the decision's also by the animation that plays again; any eligible human can resume, on or off turn. Grace alarms keep running.
 A reconnect or eviction restores the same pause; if every eligible human completes
 its usual 60-second disconnect grace, the server resumes the match and restores
 match expiry while unattended gameplay remains asleep. This also covers leaving a

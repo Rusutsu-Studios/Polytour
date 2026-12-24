@@ -141,7 +141,8 @@ test("the home page has its final layout before the board arrives", async ({
     await held;
     await route.continue();
   });
-  await page.goto("/");
+  // On a slow start the page's `load` waits for the held board, and never comes.
+  await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".scene-loading")).toBeVisible();
   const place = page.locator(".welcome-board-preview");
   const picker = page.locator(".board-center-picker");

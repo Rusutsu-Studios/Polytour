@@ -25,6 +25,10 @@ export function loadMatchView() {
   return view;
 }
 
+let lost = false;
+/** Whether something else of the match was lost on the way: sounds, buildings. */
+export const matchFilesLost = () => lost;
+
 /** Nothing is asked for without a network: what fails then is lost for the page. */
 const online = () =>
   new Promise<unknown>((resolve) => {
@@ -61,8 +65,10 @@ async function fetchMatch() {
   for (const load of CODE) {
     await calm();
     await online();
-    // The match opens without the others; see `useMatchView` for the first one.
-    await load().catch(() => {});
+    // See `useMatchView` for what a match does about it.
+    await load().catch(() => {
+      lost = true;
+    });
   }
   const { MATCH_PICTURES } = await loadMatchView();
   for (const url of MATCH_PICTURES) {

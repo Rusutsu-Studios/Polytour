@@ -131,7 +131,8 @@ test("the home page fetches the match behind the board, once", async ({
     if (new URL(request.url()).pathname.startsWith("/assets/audio/"))
       sounds.push(request.url());
   });
-  await page.goto("/");
+  // On a slow start the page's `load` waits for the held board, and never comes.
+  await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator(".scene-loading")).toBeVisible();
   await page.waitForTimeout(500);
   expect(files).toEqual([]);
@@ -182,8 +183,9 @@ test("a browser that saves data fetches the match only when it opens", async ({
   expect(files.some((path) => path.endsWith(".webp"))).toBe(false);
 });
 
-/** The code of the match alone, on any build. */
+/** One file of the match's code, on any build. */
 const MATCH_CODE = /\/MatchView[-.][^/]*(js|tsx)(\?|$)/;
+const BUILDINGS_CODE = /\/LotImage[-.][^/]*(js|tsx)(\?|$)/;
 
 async function startMatch(page: Page) {
   await page.getByLabel("Votre nom de joueur").fill("Ada");
@@ -192,23 +194,34 @@ async function startMatch(page: Page) {
   await page.getByRole("button", { name: "Démarrer la partie" }).click();
 }
 
-test("a match whose code was lost on the way opens after one reload", async ({
-  page,
-}) => {
-  let lost = 0;
-  await page.route(MATCH_CODE, (route) => {
-    if (lost > 0) return route.continue();
-    lost += 1;
-    return route.abort();
+for (const [name, code] of [
+  ["interface", MATCH_CODE],
+  ["buildings", BUILDINGS_CODE],
+] as const)
+  test(`a match whose ${name} code was lost on the way opens after one reload`, async ({
+    page,
+  }) => {
+    let lost = 0;
+    await page.route(code, (route) => {
+      if (lost > 0) return route.continue();
+      lost += 1;
+      return route.abort();
+    });
+    let opened = 0;
+    page.on("domcontentloaded", () => {
+      opened += 1;
+    });
+    await page.goto("/");
+    await expect.poll(() => lost, { timeout: 60_000 }).toBe(1);
+    await startMatch(page);
+    await expect.poll(() => opened, { timeout: 45_000 }).toBe(2);
+    await expect(page.locator(`.board-stage ${READY}`)).toBeVisible({
+      timeout: 45_000,
+    });
+    await expect(page.locator(".player-card")).toHaveCount(2);
+    await page.waitForTimeout(1000);
+    expect(opened).toBe(2);
   });
-  await page.goto("/");
-  await expect.poll(() => lost, { timeout: 60_000 }).toBe(1);
-  await startMatch(page);
-  await expect(page.locator(`.board-stage ${READY}`)).toBeVisible({
-    timeout: 45_000,
-  });
-  await expect(page.locator(".player-card")).toHaveCount(2);
-});
 
 test("a match whose code never comes says so, and offers to reload", async ({
   page,

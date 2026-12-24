@@ -91,13 +91,15 @@ describe("authoritative pause", () => {
     });
     const resumed = act(paused, 0, { type: "ResumeGame" }, 8_000_000).state;
     const duration = 8_000_000 - 1_000;
+    // The opening wheel had turned for a second: it turns again from the start.
+    const replay = 1_000;
     expect(resumed.pause).toBeNull();
     expect(resumed.pending?.deadline).toBe(
-      (initial.pending?.deadline ?? 0) + duration,
+      (initial.pending?.deadline ?? 0) + duration + replay,
     );
     expect(resumed.matchDeadline).toBe((initial.matchDeadline ?? 0) + duration);
     expect(botDecisionAt(resumed)).toBe(
-      (botDecisionAt(initial) ?? 0) + duration,
+      (botDecisionAt(initial) ?? 0) + duration + replay,
     );
     expect(applyTimeout(resumed, { now: 8_000_000 }).events).toEqual([]);
     expect(
@@ -105,27 +107,47 @@ describe("authoritative pause", () => {
     ).toBe("paused");
   });
 
-  it("gives back the time of what a pause cut short, to a human only", () => {
+  it("gives back the time of what a pause cut short", () => {
     const start = game(4);
     const { pending } = start;
     if (!pending) throw new Error("Expected a decision");
     const opens = pending.deadline - 60_000;
-    const resumeAfter = (state: GameState, startedAt: number) => {
-      const paused = {
-        ...state,
-        pause: { kind: "paused" as const, requestedBy: 0 as const, startedAt },
+    const pauseAt = (state: GameState, startedAt: number) => {
+      const pause = {
+        kind: "paused" as const,
+        requestedBy: 0 as const,
+        startedAt,
       };
-      return act(paused, 0, { type: "ResumeGame" }, startedAt + 5_000).state;
+      return act(
+        { ...state, pause },
+        0,
+        { type: "ResumeGame" },
+        startedAt + 5_000,
+      ).state;
     };
+    const given = (state: GameState, startedAt: number) =>
+      (pauseAt(state, startedAt).pending?.deadline ?? 0) -
+      (state.pending?.deadline ?? 0) -
+      5_000;
     // The opening wheel still turns: the screen plays it again.
-    expect(resumeAfter(start, opens - 1).pending?.deadline).toBe(
-      pending.deadline + 5_000 + DECISION_TIMING.cardAnimation,
-    );
+    expect(opens).toBe(DECISION_TIMING.startAnimation);
+    expect(given(start, 1_000)).toBe(1_000);
+    expect(given(start, opens - 1)).toBe(opens - 1);
     // The choice is on screen: every remaining second is kept, and no more.
-    expect(resumeAfter(start, opens).pending?.deadline).toBe(
-      pending.deadline + 5_000,
-    );
-    // A bot reads its own moment from the deadline: it does not wait longer.
+    expect(given(start, opens)).toBe(0);
+    // Never more than the longest event, even without a known beginning.
+    const longer = {
+      ...start,
+      pending: { ...pending, deadline: pending.deadline + 20_000 },
+    };
+    expect(given(longer, 15_000)).toBe(DECISION_TIMING.cardAnimation);
+    const { presentedSince: _, ...older } = longer;
+    expect(given(older, 9_000)).toBe(DECISION_TIMING.cardAnimation);
+    // A second pause counts from the resume, not from the first beginning.
+    const resumed = pauseAt(start, 1_000);
+    expect(given(resumed, 6_300)).toBe(300);
+
+    // A bot waits for the replay too: it plays behind the screen otherwise.
     const played = {
       ...start,
       players: start.players.map((player) =>
@@ -134,8 +156,8 @@ describe("authoritative pause", () => {
           : player,
       ),
     };
-    expect(resumeAfter(played, opens - 1).pending?.deadline).toBe(
-      pending.deadline + 5_000,
+    expect(botDecisionAt(pauseAt(played, 1_000))).toBe(
+      (botDecisionAt(played) ?? 0) + 6_000,
     );
   });
 
