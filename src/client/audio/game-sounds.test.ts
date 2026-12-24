@@ -226,6 +226,7 @@ describe("one main sound at a time", () => {
       },
       stop: (sound) => void log.push(`${Date.now() - start} stop ${sound}`),
       now: () => Date.now(),
+      heard: () => Date.now(),
       after: (delay, callback) => {
         const timer = setTimeout(callback, delay);
         return () => clearTimeout(timer);
@@ -296,6 +297,7 @@ describe("one main sound at a time", () => {
         play: () => played.push(Date.now()),
         stop: () => {},
         now: () => Date.now(),
+        heard: () => Date.now(),
         after: (_, callback) => {
           held?.push(callback);
           return () => {};
@@ -314,6 +316,41 @@ describe("one main sound at a time", () => {
     vi.advanceTimersByTime(300);
     third?.();
     expect(played).toHaveLength(2);
+  });
+
+  it("leaves out the knocks of a walk while the sound of the computer hangs", () => {
+    // It plays all it was given at once when it comes back.
+    let hanging = false;
+    let heard = 0;
+    const played: number[] = [];
+    const sounds = new GameSounds(
+      {
+        play: () => played.push(Date.now()),
+        stop: () => {},
+        now: () => Date.now(),
+        heard: () => heard,
+        after: (delay, callback) => {
+          const timer = setTimeout(callback, delay);
+          return () => clearTimeout(timer);
+        },
+        random: () => 0.5,
+      },
+      () => [ME],
+    );
+    const clock = setInterval(() => {
+      if (!hanging) heard += 10;
+    }, 10);
+    void sounds.animate(walk({ steps: 9 }), context());
+    vi.advanceTimersByTime(700);
+    const before = played.length;
+    expect(before).toBeGreaterThan(0);
+    hanging = true;
+    vi.advanceTimersByTime(1_000);
+    expect(played.length).toBeLessThanOrEqual(before + 1);
+    hanging = false;
+    vi.advanceTimersByTime(3_000);
+    expect(played.length).toBeGreaterThan(before + 1);
+    clearInterval(clock);
   });
 
   it("gives way to the salary on the very step that reaches Start", () => {
@@ -450,6 +487,7 @@ describe("with the Director", () => {
         },
         stop: () => {},
         now: () => performance.now(),
+        heard: () => performance.now(),
         after: (delay, callback) => {
           const timer = setTimeout(callback, delay);
           return () => clearTimeout(timer);

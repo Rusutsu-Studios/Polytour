@@ -54,6 +54,8 @@ export function startAudio(localSeats: () => readonly Seat[]) {
         howl.once("fade", () => howl.stop(id), id);
       },
       now: () => performance.now(),
+      heard: () =>
+        Howler.ctx ? Howler.ctx.currentTime * 1000 : performance.now(),
       after,
       random: Math.random,
     },
