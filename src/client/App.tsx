@@ -19,13 +19,13 @@ import {
   useRoom,
 } from "./net/room.js";
 import { useCloudflarePing } from "./net/use-cloudflare-ping.js";
-import { preloadMatch } from "./preload.js";
+import { loadMatchView, preloadMatch } from "./preload.js";
 import { updateSettings } from "./settings/store.js";
 import { SeatGiven } from "./ui/AbsentPlayers.js";
 import AppFooter from "./ui/AppFooter.js";
 import AppHeader from "./ui/AppHeader.js";
 import BoardCenterPicker from "./ui/BoardCenterPicker.js";
-import BoardPreview, { SceneLoading } from "./ui/BoardPreview.js";
+import BoardPreview, { SceneLoading, SceneLost } from "./ui/BoardPreview.js";
 import Help from "./ui/Help.js";
 import Home from "./ui/Home.js";
 import InvitationEntry from "./ui/InvitationEntry.js";
@@ -47,28 +47,48 @@ type MatchViewComponent = typeof import("./ui/MatchView.js").default;
 /**
  * The match's own interface stays out of the first page, which is drawn sooner
  * without it. `preloadMatch` fetches it behind that page, so it is usually there
- * when a player takes a seat. A start asks again for a download that failed.
+ * when a player takes a seat. When it could not be fetched, a match that starts
+ * opens the page again, once: the network is back, since the match just came
+ * through it, and the seat is kept. After that, the player decides.
  */
 function useMatchView(
   seated: boolean,
   started: boolean,
-): MatchViewComponent | null {
+): { view: MatchViewComponent | null; lost: boolean } {
   const [view, setView] = useState<MatchViewComponent | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a start asks again.
+  const [lost, setLost] = useState(false);
   useEffect(() => {
     if (view || !seated) return;
     let current = true;
-    import("./ui/MatchView.js").then(
+    loadMatchView().then(
       (module) => {
-        if (current) setView(() => module.default);
+        if (!current) return;
+        reloaded(false);
+        setView(() => module.default);
       },
-      () => {},
+      () => {
+        if (!current || !started) return;
+        if (!reloaded() && reloaded(true)) window.location.reload();
+        else setLost(true);
+      },
     );
     return () => {
       current = false;
     };
   }, [view, seated, started]);
-  return view;
+  return { view, lost };
+}
+
+/** Reads, or writes, whether this tab already opened its page again. */
+function reloaded(value?: boolean): boolean {
+  const key = "polytour.match-reloaded";
+  try {
+    if (value === true) sessionStorage.setItem(key, "true");
+    if (value === false) sessionStorage.removeItem(key);
+    return sessionStorage.getItem(key) === "true";
+  } catch {
+    return false;
+  }
 }
 
 function App() {
@@ -280,7 +300,10 @@ function App() {
   }
   const game = viewState ?? serverState;
   const isGame = credentials && game;
-  const MatchView = useMatchView(credentials !== null, Boolean(isGame));
+  const { view: MatchView, lost: matchLost } = useMatchView(
+    credentials !== null,
+    Boolean(isGame),
+  );
   useEffect(preloadMatch, []);
   useEffect(() => {
     if (isGame) setHomeSettingsTab(null);
@@ -397,7 +420,11 @@ function App() {
             {preview}
           </Lobby>
         ) : !MatchView ? (
-          <SceneLoading />
+          matchLost ? (
+            <SceneLost />
+          ) : (
+            <SceneLoading />
+          )
         ) : (
           <MatchView
             game={game}

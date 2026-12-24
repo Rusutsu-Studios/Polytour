@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { SEATS } from "../src/shared/board/index.js";
 import type { GameEvent } from "../src/shared/engine/index.js";
 import { drawnObject } from "./board-interactions.js";
+import { countFrames } from "./frames.js";
 import { tableOfEight } from "./table-of-eight.js";
 import { test } from "./test.js";
 
@@ -12,6 +13,7 @@ test("a pause during a roll on the Island plays the roll again afterwards", asyn
 }) => {
   test.setTimeout(90_000);
   const deadline = () => Date.now() + 60_000;
+  const board = await countFrames(page);
   // Camille plays alone against bots, and is stuck on the Island.
   const table = await tableOfEight(page, (state) => ({
     ...state,
@@ -68,9 +70,12 @@ test("a pause during a roll on the Island plays the roll again afterwards", asyn
   await page.getByRole("button", { name: "Menu pause", exact: true }).click();
   await expect(page.locator(".pause-note")).toContainText("en pause");
 
-  // Longer than the whole roll: nothing goes on behind the menu.
+  // Longer than the whole roll: nothing goes on behind the menu, decor included.
   await expect.poll(moved).toBe(false);
+  await board.rests();
+  const drawn = await board.frames();
   await page.waitForTimeout(2_500);
+  expect(await board.frames()).toBe(drawn);
   await expect(playing).toContainText("Camille");
   expect(await moved()).toBe(false);
 
@@ -109,4 +114,56 @@ test("a pause during a roll on the Island plays the roll again afterwards", asyn
   await expect.poll(moved, { intervals: [30] }).toBe(true);
   await expect(playing).toContainText("Camille");
   await expect(playing).toContainText("Atlas", { timeout: 15_000 });
+});
+
+test("pauses during a walk past Start pay the salary once", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const deadline = () => Date.now() + 60_000;
+  const table = await tableOfEight(page, (state) => ({
+    ...state,
+    players: state.players.map((player) =>
+      player.seat === 0
+        ? { ...player, position: 27, cash: 1_000_000 }
+        : { ...player, control: "bot" as const },
+    ),
+  }));
+  await expect(page.locator(".canvas-layer")).toHaveAttribute(
+    "data-scene-ready",
+    "true",
+    { timeout: 30_000 },
+  );
+  const cash = page.locator(".player-card").filter({ hasText: "Camille" });
+  await expect(cash).toContainText(/1\s000\s000/);
+  table.events([
+    { type: "DecisionClosed" },
+    { type: "PlayerMoved", seat: 0, from: 27, position: 3, steps: 8, laps: 1 },
+    { type: "SalaryPaid", seat: 0, amount: 400_000, cash: 1_400_000 },
+  ]);
+  for (let pause = 0; pause < 2; pause++) {
+    // Start is five hops away: the pause comes before it.
+    await page.waitForTimeout(500);
+    table.events([
+      {
+        type: "PauseChanged",
+        pause: { kind: "paused", requestedBy: 0, startedAt: Date.now() },
+        pauseCooldownUntil: 0,
+      },
+    ]);
+    await page.waitForTimeout(600);
+    await expect(cash).toContainText(/1\s000\s000/);
+    table.events([
+      {
+        type: "GameResumed",
+        seat: 0,
+        pending: { kind: "roll", seat: 1, deadline: deadline() },
+        matchDeadline: null,
+      },
+    ]);
+  }
+  await expect(cash).toContainText(/1\s400\s000/);
+  // Longer than what is left of the walk.
+  await page.waitForTimeout(3_000);
+  await expect(cash).toContainText(/1\s400\s000/);
 });

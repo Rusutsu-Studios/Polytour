@@ -2040,7 +2040,7 @@ function SceneContent(props: BoardProps) {
             const salary = context.salary;
             if (!salary || paid) return;
             paid = true;
-            salary.settle();
+            if (!salary.settle()) return;
             pending.push(
               animateCash(cashTransfer(salary.event), context),
               showGain(0, salary.event.amount, context),

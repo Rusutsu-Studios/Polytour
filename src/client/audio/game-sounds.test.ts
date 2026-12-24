@@ -91,7 +91,7 @@ const flight = (seat: Seat, steps = 28) => {
     move,
     salary,
     leaving: { upcoming: [move, salary] },
-    crossing: { salary: { event: salary, settle: () => {} } },
+    crossing: { salary: { event: salary, settle: () => true } },
   };
 };
 
@@ -139,7 +139,7 @@ describe("the sound of an event", () => {
     expect(soundOf(rent(1))).toBe(undefined);
     const salary = (seat: Seat) => ({
       event: { type: "SalaryPaid", seat, amount: 1, cash: 1 } as const,
-      settle: () => {},
+      settle: () => true,
     });
     const crossing = { from: 30, steps: 5, position: 3, laps: 1 };
     const own = cuesFor(walk(crossing), context({ salary: salary(ME) }), [ME]);
@@ -295,7 +295,7 @@ describe("one main sound at a time", () => {
       context({
         salary: {
           event: { type: "SalaryPaid", seat: ME, amount: 1, cash: 1 },
-          settle: () => {},
+          settle: () => true,
         },
       }),
     );

@@ -34,7 +34,8 @@ export function useGameAudio(localSeats: readonly Seat[]) {
           stop = startAudio(() => seats.current);
         },
         () => {
-          // The game plays on without sound; the next gesture tries again.
+          // The game plays on without sound. The next gesture tries again, in
+          // the browsers that ask twice for a file they could not fetch.
           if (state === "loading") state = "idle";
         },
       );

@@ -246,6 +246,11 @@
   }
 }
 
+/* With the accounts under the names, a second line would push the board up while
+   the player clicks its tags. */
+.decision-sale[data-settled="true"] .strip-name .sale-names {
+  -webkit-line-clamp: 1;
+}
 /* A second line of names would push the board, and its tags, under the bar. */
 @media (max-height: 800px) {
   .strip-name .sale-names {

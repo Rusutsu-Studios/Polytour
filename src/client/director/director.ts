@@ -17,7 +17,7 @@ export type AnimationContext = {
    * The salary a move earns by crossing Start. The scene credits it with
    * `settle` when the pawn passes Start instead of after the walk.
    */
-  salary?: { event: SalaryPaid; settle: () => void };
+  salary?: { event: SalaryPaid; settle: () => boolean };
   playbackRate: number;
   reducedMotion: boolean;
 };
@@ -197,9 +197,12 @@ class Director {
       let settled = false;
       const settle = () => {
         const view = this.value.viewState;
-        if (!salary || settled || !view) return;
+        // A walk stopped by a pause plays again later: it pays then.
+        if (!salary || settled || !view || generation !== this.generation)
+          return false;
         settled = true;
         this.update({ viewState: applyEvent(view, salary) });
+        return true;
       };
       if (this.animator || this.presenters.size) {
         const context = {

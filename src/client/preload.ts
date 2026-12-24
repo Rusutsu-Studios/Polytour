@@ -14,10 +14,28 @@ const calm = () =>
     else setTimeout(resolve, 200);
   });
 
-const matchView = () => import("./ui/MatchView.js");
+let view: Promise<typeof import("./ui/MatchView.js")> | undefined;
+/**
+ * The match's own interface, asked for once. A browser never asks again for a
+ * module it could not fetch, and a second try can find one without its styles:
+ * only a new page repairs that.
+ */
+export function loadMatchView() {
+  view ??= import("./ui/MatchView.js");
+  return view;
+}
+
+/** Nothing is asked for without a network: what fails then is lost for the page. */
+const online = () =>
+  new Promise<unknown>((resolve) => {
+    if (navigator.onLine === false)
+      window.addEventListener("online", resolve, { once: true });
+    else resolve(null);
+  });
+
 /** The code of a match, the most awaited first. */
 const CODE: readonly (() => Promise<unknown>)[] = [
-  matchView,
+  loadMatchView,
   () => import("./ui/board-spots.js"),
   preloadBuildings,
   // The code alone: no sound is fetched or started before a first click.
@@ -42,10 +60,11 @@ function fetchPicture(url: string) {
 async function fetchMatch() {
   for (const load of CODE) {
     await calm();
-    // Without it, what needs the file asks for it again.
+    await online();
+    // The match opens without the others; see `useMatchView` for the first one.
     await load().catch(() => {});
   }
-  const { MATCH_PICTURES } = await matchView();
+  const { MATCH_PICTURES } = await loadMatchView();
   for (const url of MATCH_PICTURES) {
     await calm();
     await fetchPicture(url);
@@ -67,7 +86,7 @@ export function preloadMatch() {
   if (started || connection?.saveData) return;
   started = true;
   whenBoardReady({ calmMs: CALM_MS }, () => {
-    // A new version may have replaced the files: everything still loads on use.
+    // A new version may have replaced the files: `useMatchView` answers for it.
     fetchMatch().catch(() => {});
   });
 }

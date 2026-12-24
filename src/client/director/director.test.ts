@@ -290,6 +290,50 @@ describe("a pause while something plays", () => {
     );
   });
 
+  it("leaves the salary of a walk stopped before Start to its replay", async () => {
+    const director = await setup();
+    let arrive = () => {};
+    const paid: boolean[] = [];
+    director.register(
+      presenter({
+        // Like the board: the pawn stops, then the end of the walk still pays.
+        animate: async (event, context) => {
+          if (event.type !== "PlayerMoved") return;
+          await new Promise<void>((resolve) => {
+            arrive = resolve;
+          });
+          paid.push(context.salary?.settle() ?? false);
+        },
+        cancel: () => arrive(),
+      }),
+    );
+    const cash = () =>
+      director.getSnapshot().viewState?.players.find((one) => one.seat === seat)
+        ?.cash ?? 0;
+    const before = cash();
+    director.receive([
+      { type: "PlayerMoved", seat, from: 30, position: 2, laps: 1 },
+      { type: "SalaryPaid", seat, amount: 400_000, cash: before + 400_000 },
+    ]);
+    await settled();
+    for (let pause = 0; pause < 3; pause++) {
+      director.receive([paused]);
+      await settled();
+      expect(cash()).toBe(before);
+      director.receive([resumed]);
+      await settled();
+      expect(cash()).toBe(before);
+    }
+    expect(paid).toEqual([false, false, false]);
+    arrive();
+    await settled();
+    expect(paid.at(-1)).toBe(true);
+    expect(cash()).toBe(before + 400_000);
+    expect(director.getSnapshot().viewState).toEqual(
+      director.getSnapshot().serverState,
+    );
+  });
+
   it("still shows a pause at once when nothing plays", async () => {
     const director = await setup();
     director.receive([paused]);

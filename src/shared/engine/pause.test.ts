@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PAUSE_TIMING } from "../board/index.js";
+import { DECISION_TIMING, PAUSE_TIMING } from "../board/index.js";
 import type {
   Action,
   EngineContext,
@@ -103,6 +103,40 @@ describe("authoritative pause", () => {
     expect(
       act(resumed, 0, { type: "RequestPause" }, 8_000_001).state.pause?.kind,
     ).toBe("paused");
+  });
+
+  it("gives back the time of what a pause cut short, to a human only", () => {
+    const start = game(4);
+    const { pending } = start;
+    if (!pending) throw new Error("Expected a decision");
+    const opens = pending.deadline - 60_000;
+    const resumeAfter = (state: GameState, startedAt: number) => {
+      const paused = {
+        ...state,
+        pause: { kind: "paused" as const, requestedBy: 0 as const, startedAt },
+      };
+      return act(paused, 0, { type: "ResumeGame" }, startedAt + 5_000).state;
+    };
+    // The opening wheel still turns: the screen plays it again.
+    expect(resumeAfter(start, opens - 1).pending?.deadline).toBe(
+      pending.deadline + 5_000 + DECISION_TIMING.cardAnimation,
+    );
+    // The choice is on screen: every remaining second is kept, and no more.
+    expect(resumeAfter(start, opens).pending?.deadline).toBe(
+      pending.deadline + 5_000,
+    );
+    // A bot reads its own moment from the deadline: it does not wait longer.
+    const played = {
+      ...start,
+      players: start.players.map((player) =>
+        player.seat === pending.seat
+          ? { ...player, control: "bot" as const }
+          : player,
+      ),
+    };
+    expect(resumeAfter(played, opens - 1).pending?.deadline).toBe(
+      pending.deadline + 5_000,
+    );
   });
 
   it("allows off-turn requests and votes, and needs every human's approval", () => {

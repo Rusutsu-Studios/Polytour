@@ -535,7 +535,9 @@ declined or expired. Bots and spectators never vote.
 
 A confirmed pause freezes decisions, bot moves and the match clock. Any eligible
 human can resume; the engine adds the paused duration to both deadlines so every
-remaining second is preserved. Closing the solo menu resumes; closing a multiplayer
+remaining second is preserved. A pause that cuts a roll, a walk or a card short
+also gives its human player the longest of these (8 seconds), because the screen
+plays it again from its beginning. Closing the solo menu resumes; closing a multiplayer
 menu merely returns to the paused board. If all humans exhaust their disconnect
 grace while paused, the room resumes its match clock so abandoned rooms can expire.
 

@@ -93,7 +93,8 @@ export function useAmbientLife({
   preview?: boolean;
   lowGraphics?: boolean;
 }): AmbientLife {
-  const { reducedMotion } = useDirector();
+  // The room's own pause: a view held in the middle of a roll knows none yet.
+  const { reducedMotion, serverState } = useDirector();
   const { gl, invalidate } = useThree();
   const visible = useVisible();
   const covered = useDialogOpen(preview);
@@ -102,7 +103,7 @@ export function useAmbientLife({
     visible &&
     (preview
       ? !covered
-      : state?.status === "active" && state.pause?.kind !== "paused");
+      : state?.status === "active" && serverState?.pause?.kind !== "paused");
   const pace = !alive ? "still" : free ? "playing" : "held";
   const clock = useMemo(() => ({ seconds: 0 }), []);
   // Before the decor reads it: a negative priority goes first.

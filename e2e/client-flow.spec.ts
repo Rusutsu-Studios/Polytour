@@ -14,6 +14,7 @@ import {
   QUARTER_DRAG,
 } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { countFrames } from "./frames.js";
 import { chooseLanguage } from "./language.js";
 import { addBots } from "./lobby.js";
 import { test } from "./test.js";
@@ -162,6 +163,7 @@ test.describe("low graphics", () => {
     page,
   }) => {
     const roomCommand = observeRoomCommands(page);
+    const board = await countFrames(page);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     async function openVideoSettings() {
@@ -375,9 +377,8 @@ test.describe("low graphics", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".pause-dialog")).toHaveCount(0);
     await expect(roll).toBeEnabled();
-    await expect
-      .poll(async () => (await rendering(true)).idleFrames)
-      .toBeGreaterThan(0);
+    // The decor moves again, at the pace this computer can follow.
+    await board.moves();
     await openVideoSettings();
     await highGraphics.press("ArrowLeft");
     await expect(lowGraphics).toBeChecked();

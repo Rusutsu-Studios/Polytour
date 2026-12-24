@@ -71,6 +71,10 @@
 .game-shell:has(.end-sheet) .tool-drawer--journal {
   bottom: 14px;
 }
+/* It takes the place of the cup, which would stick out all around it. */
+.game-shell:has(.tool-drawer--journal) .end-champion {
+  visibility: hidden;
+}
 .tool-drawer--journal .tool-drawer-head {
   flex-shrink: 0;
   margin: 0;

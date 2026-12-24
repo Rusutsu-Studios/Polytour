@@ -77,7 +77,7 @@ describe("money counted while its event is played", () => {
       cash: start + 400_000,
     };
     expect(counted(event)).toEqual([[0, start + 400_000]]);
-    expect(counted(event, { event, settle: () => {} })).toEqual([]);
+    expect(counted(event, { event, settle: () => true })).toEqual([]);
   });
 
   it("counts nothing without a view to start from", () => {

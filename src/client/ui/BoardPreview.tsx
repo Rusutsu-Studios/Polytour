@@ -35,6 +35,23 @@ export function SceneLoading() {
   );
 }
 
+/** The match could not be fetched: the page has to be opened again. */
+export function SceneLost() {
+  return (
+    <div className="scene-loading scene-lost" role="alert">
+      <SpaceArt kind="roll" />
+      <p>{t("Le plateau n’a pas pu se charger.", "The board did not load.")}</p>
+      <button
+        type="button"
+        className="button primary"
+        onClick={() => window.location.reload()}
+      >
+        {t("Recharger la page", "Reload the page")}
+      </button>
+    </div>
+  );
+}
+
 /** The empty board of the home page and the lobby. */
 export default function BoardPreview({
   config,

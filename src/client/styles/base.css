@@ -200,7 +200,15 @@ a {
 .scene-loading .space-art {
   width: 190px;
 }
-:root:not([data-reduced-motion="true"]) .scene-loading .space-art {
+.scene-lost {
+  gap: 14px;
+}
+.scene-lost p {
+  margin: 0;
+}
+:root:not([data-reduced-motion="true"])
+  .scene-loading:not(.scene-lost)
+  .space-art {
   animation: dice-hop 900ms var(--ease-out) infinite;
 }
 @keyframes dice-hop {

@@ -154,7 +154,9 @@ section of both changelogs, and every dated section of the base to be unchanged.
 Make the release the last commit. To replace many small notes with a shorter list,
 delete the pending fragments, write one fragment that covers them all and run
 `pnpm release:prepare` on it, in the same commit. If `main` receives another pull
-request meanwhile, its fragment simply waits for the next release.
+request meanwhile, its fragment simply waits for the next release. For 0.9.0 only, a
+fragment written before French notes were required first gets its French half in the
+release branch, or the `lint` job fails.
 
 The 0.8.0 release includes a one-time editorial rewrite of the full in-game history,
 based on merged commits and PRs. Historical versions and dates are unchanged.

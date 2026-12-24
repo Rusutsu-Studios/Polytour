@@ -471,7 +471,9 @@ game:
   `incompatible-saved-match` rather than played under a shape the engine does not
   understand; that includes a save written by a newer build, which is what a
   rollback meets.
-- **Rule and balance changes never rewrite a match in progress.** Metadata records
+- **Rule and balance changes never rewrite a match in progress.** (One exception,
+  decided for 0.9.0 while no match was running: a saved "Bots can build" choice is
+  read and ignored, since bots always build now.) Metadata records
   `rulesVersion`; public config freezes the board and economy selectors. New rooms
   use version 15 with eight places, country-grouped tiles, reference economy, staged hotels, full
   nominal sale refunds, `worldTourRule: "free-and-own"`, `resortFestivals: false`,

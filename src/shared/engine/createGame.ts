@@ -1943,12 +1943,23 @@ function applyPauseAction(
     if (state.pause?.kind !== "paused") return reject("The game is not paused");
     const duration = context.now - state.pause.startedAt;
     if (duration < 0) return reject("Invalid resume time");
+    const { pending } = state;
+    // What a pause cuts short plays again from its beginning. Its player gets
+    // that time back, so the choice never opens on a clock already running.
+    const cutShort =
+      pending !== null &&
+      state.players.find((player) => player.seat === pending.seat)?.control ===
+        "human" &&
+      state.pause.startedAt <
+        pending.deadline - decisionWindow(state.config, pending.kind);
+    const replay = cutShort ? DECISION_TIMING.cardAnimation : 0;
     const event: GameEvent = {
       type: "GameResumed",
       seat,
-      pending: state.pending
-        ? { ...state.pending, deadline: state.pending.deadline + duration }
-        : null,
+      pending: pending && {
+        ...pending,
+        deadline: pending.deadline + duration + replay,
+      },
       matchDeadline:
         state.matchDeadline === null ? null : state.matchDeadline + duration,
     };

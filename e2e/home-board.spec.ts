@@ -1,43 +1,11 @@
 import { expect, type Page } from "@playwright/test";
+import { countFrames } from "./frames.js";
 import { addBots } from "./lobby.js";
 import { test } from "./test.js";
 
 test.use({ reducedMotion: "no-preference" });
 
-type Drawing = Window & { polytourFrames: number };
-
 const READY = '.canvas-layer[data-scene-ready="true"]';
-
-/** Counts what the 3D board draws, on any build. */
-async function countFrames(page: Page) {
-  await page.addInitScript(() => {
-    const surface = window as unknown as Drawing;
-    surface.polytourFrames = 0;
-    const { clear } = WebGL2RenderingContext.prototype;
-    WebGL2RenderingContext.prototype.clear = function (mask) {
-      surface.polytourFrames += 1;
-      clear.call(this, mask);
-    };
-  });
-  const frames = () =>
-    page.evaluate(() => (window as unknown as Drawing).polytourFrames);
-  return {
-    async moves() {
-      const before = await frames();
-      await expect.poll(frames).toBeGreaterThan(before + 5);
-    },
-    async rests() {
-      // The page may finish the frames that are under way.
-      await expect
-        .poll(async () => {
-          const before = await frames();
-          await page.waitForTimeout(400);
-          return (await frames()) - before;
-        })
-        .toBe(0);
-    },
-  };
-}
 
 test("the home board lives like the one of a match, and rests when nobody looks", async ({
   page,
@@ -212,4 +180,55 @@ test("a browser that saves data fetches the match only when it opens", async ({
   await expect(page.locator(`.board-stage ${READY}`)).toBeVisible();
   expect(files.some((path) => path.includes("MatchView"))).toBe(true);
   expect(files.some((path) => path.endsWith(".webp"))).toBe(false);
+});
+
+/** The code of the match alone, on any build. */
+const MATCH_CODE = /\/MatchView[-.][^/]*(js|tsx)(\?|$)/;
+
+async function startMatch(page: Page) {
+  await page.getByLabel("Votre nom de joueur").fill("Ada");
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await addBots(page, 1);
+  await page.getByRole("button", { name: "Démarrer la partie" }).click();
+}
+
+test("a match whose code was lost on the way opens after one reload", async ({
+  page,
+}) => {
+  let lost = 0;
+  await page.route(MATCH_CODE, (route) => {
+    if (lost > 0) return route.continue();
+    lost += 1;
+    return route.abort();
+  });
+  await page.goto("/");
+  await expect.poll(() => lost, { timeout: 60_000 }).toBe(1);
+  await startMatch(page);
+  await expect(page.locator(`.board-stage ${READY}`)).toBeVisible({
+    timeout: 45_000,
+  });
+  await expect(page.locator(".player-card")).toHaveCount(2);
+});
+
+test("a match whose code never comes says so, and offers to reload", async ({
+  page,
+}) => {
+  await page.route(MATCH_CODE, (route) => route.abort());
+  let opened = 0;
+  page.on("domcontentloaded", () => {
+    opened += 1;
+  });
+  await page.goto("/");
+  await startMatch(page);
+  const lost = page.getByRole("alert").filter({ hasText: "Le plateau" });
+  await expect(lost).toBeVisible({ timeout: 45_000 });
+  // The page opened itself again once, no more.
+  await page.waitForTimeout(1000);
+  expect(opened).toBe(2);
+
+  await page.unroute(MATCH_CODE);
+  await lost.getByRole("button", { name: "Recharger la page" }).click();
+  await expect(page.locator(".player-card")).toHaveCount(2, {
+    timeout: 45_000,
+  });
 });
