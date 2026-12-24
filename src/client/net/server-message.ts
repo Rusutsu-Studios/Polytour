@@ -61,6 +61,7 @@ const publicState = z.object({
       escapeCard: z.boolean().optional(),
       startLandingBonus: z.boolean().optional(),
       startExtraRoll: z.boolean().optional(),
+      debtLimitedToAssets: z.boolean().optional(),
       powerCutLaps: powerCutLaps.optional(),
       hotelsAllowed: z.boolean().optional(),
       botDifficulty: botDifficulty.optional(),
@@ -156,6 +157,8 @@ const eventTypes = new Set([
   "ChampionshipChanged",
   "CardDrawn",
   "CardUsed",
+  "CardAimed",
+  "SaleConfirmed",
   "PropertyDowngraded",
   "PropertiesSwapped",
   "PowerCut",
@@ -189,12 +192,33 @@ const event = z.custom<GameEvent>((value) => {
   if ("seat" in value && !seat.safeParse(value.seat).success) return false;
   if ("tile" in value && !tile.safeParse(value.tile).success) return false;
   if (value.type === "DiceRolled")
-    return (
-      "dice" in value &&
-      z
-        .tuple([integer.min(1).max(6), integer.min(1).max(6)])
-        .safeParse(value.dice).success
-    );
+    return z
+      .object({
+        dice: z.tuple([integer.min(1).max(6), integer.min(1).max(6)]),
+        power: integer.min(1).max(100).optional(),
+      })
+      .safeParse(value).success;
+  if (value.type === "SaleConfirmed")
+    return z
+      .object({
+        creditor: seat.nullable(),
+        tiles: z.array(tile).min(1),
+        amount: integer.nonnegative(),
+      })
+      .safeParse(value).success;
+  if (value.type === "PlayerBankrupt")
+    return z
+      .object({
+        creditor: seat.nullable(),
+        writtenOff: integer.nonnegative(),
+        debt: z
+          .object({
+            owed: integer.nonnegative(),
+            paid: integer.nonnegative(),
+          })
+          .optional(),
+      })
+      .safeParse(value).success;
   return true;
 });
 const lobby = z.object({
@@ -218,6 +242,7 @@ const lobby = z.object({
   economyRule: z.enum(["reference", "prototype"]).default("reference"),
   sellBackPercent: z.union([z.literal(50), z.literal(100)]).default(100),
   sellBeyondDebt: z.boolean().optional(),
+  debtLimitedToAssets: z.boolean().optional(),
   hotelPurchaseRule: z
     .enum(["staged-hotels", "legacy-lap"])
     .default("staged-hotels"),

@@ -335,6 +335,9 @@ function App() {
       ? room.lobby.startLandingBonus === true
       : true,
     startExtraRoll: room.lobby ? room.lobby.startExtraRoll === true : true,
+    debtLimitedToAssets: room.lobby
+      ? room.lobby.debtLimitedToAssets === true
+      : true,
     powerCutLaps: room.lobby
       ? powerCutLaps(room.lobby)
       : CHANCE_AMOUNTS.powerCutLaps,

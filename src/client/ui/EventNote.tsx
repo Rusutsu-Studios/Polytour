@@ -18,7 +18,7 @@ import "./EventNote.css";
 const NARROW_SKY = "(max-aspect-ratio: 2/1), (max-width: 1529px)";
 
 /**
- * Somebody else's news, told beside their medallion: the big band in small. The
+ * News that changes little, told beside a medallion: the big band in small. The
  * board stays in sight and nothing takes the focus. It lasts as long as the
  * band would, and Escape or its button passes on. Where the sky beside the
  * board is short, it is a narrow ticket, which covers no space and no money. It
@@ -38,7 +38,7 @@ export default function EventNote({
 }: {
   seat: Seat;
   tone: ShowTone;
-  moment: "card" | "tax" | "notice";
+  moment: "tax" | "notice";
   /** Its identifier names the event, as on the big band. */
   title: ReactNode;
   art: ReactNode;

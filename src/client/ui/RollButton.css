@@ -99,11 +99,12 @@
   transform-origin: 50% 50%;
   transform: rotate(-14deg);
   transition: transform var(--slow) var(--ease-spring);
-  animation: var(--rattle, roll-rattle) 2.6s ease-in-out 900ms infinite;
+  animation: var(--rattle, roll-rattle) var(--rattle-time, 2.6s) ease-in-out
+    var(--rattle-wait, 900ms) infinite;
 }
 .roll-die + .roll-die {
   transform: rotate(17deg);
-  animation-delay: 1s;
+  animation-delay: calc(var(--rattle-wait, 900ms) + 100ms);
 }
 /* No line around a die: its own thickness sets it off the yellow. */
 .roll-die rect {
@@ -130,6 +131,42 @@
 }
 .roll-button:is(:hover, :focus-visible) .roll-die + .roll-die {
   transform: rotate(52deg) translateY(-7px);
+}
+/* Held down, it fills up from the left, lip included, and its dice shake: the
+   times are those of dice-charge.ts. */
+.decision-actions .roll-button {
+  isolation: isolate;
+}
+.roll-button[data-charging="true"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: calc(28px - var(--line-w-l));
+  background: #ff9d3f;
+  box-shadow: inset 0 calc(-1 * var(--depth)) 0 #e0701a;
+  animation: roll-charge 900ms linear 180ms both;
+}
+@keyframes roll-charge {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.decision-actions .roll-button[data-charging="true"] {
+  --rattle: roll-shake;
+  --rattle-time: 170ms;
+  --rattle-wait: 180ms;
+}
+@keyframes roll-shake {
+  25% {
+    rotate: -9deg;
+  }
+  75% {
+    rotate: 9deg;
+  }
 }
 .roll-button[aria-disabled="true"] .roll-die rect {
   fill: var(--surface-soft);

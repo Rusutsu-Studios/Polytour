@@ -216,6 +216,8 @@ describe("Hostile input", () => {
       atSeq: 1,
       action: { type: "Roll", dice: [6, 6] },
     },
+    { type: "intent", id: "a", atSeq: 1, action: { type: "Roll", power: 0 } },
+    { type: "intent", id: "a", atSeq: 1, action: { type: "Roll", power: 9.5 } },
     {
       type: "intent",
       id: "a",

@@ -120,6 +120,79 @@ test("a pause during a roll on the Island plays the roll again afterwards", asyn
   await expect(playing).toContainText("Atlas", { timeout: 15_000 });
 });
 
+for (const motion of ["no-preference", "reduce"] as const) {
+  test(`holding the roll button throws harder, motion: ${motion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    const table = await tableOfEight(page, (state) => state);
+    await expect(page.locator(".canvas-layer")).toHaveAttribute(
+      "data-scene-ready",
+      "true",
+      { timeout: 30_000 },
+    );
+    const die = async () => (await drawnObject(page, "dice"))?.top ?? 0;
+    const rest = await die();
+    const away = async () => Math.abs((await die()) - rest) > 4;
+    const roll = page.locator(".roll-button");
+    const rolls = () =>
+      table.sent.flatMap((message) =>
+        "action" in message ? [message.action] : [],
+      );
+
+    // Held then left, the button throws nothing and the dice lie down again.
+    await roll.hover();
+    await page.mouse.down();
+    if (motion === "reduce") {
+      await page.waitForTimeout(700);
+      await expect(roll).not.toHaveAttribute("data-charging", "true");
+      expect(await away()).toBe(false);
+      await page.mouse.up();
+      await expect.poll(rolls).toEqual([{ type: "Roll" }]);
+      return;
+    }
+    await expect(roll).toHaveAttribute("data-charging", "true");
+    await expect.poll(away).toBe(true);
+    await page.mouse.move(720, 300);
+    await expect(roll).not.toHaveAttribute("data-charging", "true");
+    await expect.poll(away).toBe(false);
+    await page.mouse.up();
+    expect(rolls()).toEqual([]);
+
+    // The keyboard charges with the space bar, and Escape changes its mind.
+    await roll.focus();
+    await page.keyboard.down("Space");
+    await expect(roll).toHaveAttribute("data-charging", "true");
+    await page.keyboard.press("Escape");
+    await expect(roll).not.toHaveAttribute("data-charging", "true");
+    await roll.blur();
+    await page.keyboard.up("Space");
+    expect(rolls()).toEqual([]);
+
+    // Held to the end, it throws with all its power, once.
+    await roll.hover();
+    await page.mouse.down();
+    await page.waitForTimeout(1_300);
+    await page.mouse.up();
+    await expect.poll(rolls).toEqual([{ type: "Roll", power: 100 }]);
+    await expect(roll).not.toHaveAttribute("data-charging", "true");
+    table.events([
+      { type: "DecisionClosed" },
+      {
+        type: "DiceRolled",
+        seat: 0,
+        dice: [2, 5],
+        isDouble: false,
+        purpose: "move",
+        power: 100,
+      },
+    ]);
+    // They land where any dice do.
+    await page.waitForTimeout(400);
+    await expect.poll(away, { timeout: 20_000 }).toBe(false);
+  });
+}
+
 test("pauses during a walk past Start pay the salary once", async ({
   page,
 }) => {

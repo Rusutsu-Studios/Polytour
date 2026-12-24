@@ -163,6 +163,9 @@ export default function PlayerHud({
   swap,
   swapOpen,
   onSwap,
+  spotlit,
+  onSpotlight,
+  onPinSpotlight,
   pausedAt,
   moves,
 }: {
@@ -185,6 +188,11 @@ export default function PlayerHud({
   swap: "absent" | "bot" | null;
   swapOpen: boolean;
   onSwap: (button: HTMLButtonElement) => void;
+  /** Their spaces stay lit on the board until this is pressed again. */
+  spotlit: boolean;
+  /** The pointer or the keyboard comes to the house, or leaves it. */
+  onSpotlight: (seat: Seat, inside: boolean) => void;
+  onPinSpotlight: (seat: Seat) => void;
   pausedAt: number | null;
   /** The money the current event moves. */
   moves: MoneyMoves;
@@ -211,9 +219,16 @@ export default function PlayerHud({
             : online
               ? null
               : t("Hors ligne", "Offline");
+  const owned = player.properties.length;
   const lots = t(
-    `${player.properties.length} propriété${player.properties.length > 1 ? "s" : ""}`,
-    `${player.properties.length} ${player.properties.length === 1 ? "property" : "properties"}`,
+    `${owned} propriété${owned > 1 ? "s" : ""}`,
+    `${owned} ${owned === 1 ? "property" : "properties"}`,
+  );
+  const lotsContent = (
+    <>
+      <Icon name="build" size={17} />
+      {owned}
+    </>
   );
   // Two medallions share a corner at a big table: the label follows the name of
   // its player, so it can only belong to them and nothing under it moves.
@@ -283,17 +298,49 @@ export default function PlayerHud({
           <MoneyCounter value={cash} playbackRate={moves.playbackRate} />
         </div>
         <div className="player-tags">
-          {!player.bankrupt && (
-            <span
-              className="player-lots"
-              role="img"
-              aria-label={lots}
-              title={lots}
-            >
-              <Icon name="build" size={17} />
-              {player.properties.length}
-            </span>
-          )}
+          {!player.bankrupt &&
+            (owned === 0 ? (
+              <span
+                className="player-lots"
+                role="img"
+                aria-label={lots}
+                title={lots}
+              >
+                {lotsContent}
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="player-lots"
+                aria-pressed={spotlit}
+                aria-label={
+                  you
+                    ? t(
+                        `${lots} : les voir sur le plateau`,
+                        `${lots}: show them on the board`,
+                      )
+                    : t(
+                        `${lots} de ${player.name} : les voir sur le plateau`,
+                        `${lots} of ${player.name}: show them on the board`,
+                      )
+                }
+                title={lots}
+                // A finger has no way to leave: it presses instead.
+                onPointerEnter={(event) => {
+                  if (event.pointerType === "mouse")
+                    onSpotlight(player.seat, true);
+                }}
+                onPointerLeave={() => onSpotlight(player.seat, false)}
+                onFocus={(event) => {
+                  if (event.currentTarget.matches(":focus-visible"))
+                    onSpotlight(player.seat, true);
+                }}
+                onBlur={() => onSpotlight(player.seat, false)}
+                onClick={() => onPinSpotlight(player.seat)}
+              >
+                {lotsContent}
+              </button>
+            ))}
           {swap === "bot" ? (
             <button
               type="button"

@@ -274,8 +274,12 @@ describe("room debug server envelopes", () => {
       ),
     ).toThrow();
   });
-  it("carries the Start roll, Power Cut and Hotel rules of a room", () => {
-    const rules = { startExtraRoll: true, powerCutLaps: 1 };
+  it("carries the Start roll, Power Cut, debt and Hotel rules of a room", () => {
+    const rules = {
+      startExtraRoll: true,
+      powerCutLaps: 1,
+      debtLimitedToAssets: true,
+    };
     const created = createGame(
       { ...DEFAULT_GAME_CONFIG, hotelsAllowed: false },
       [
@@ -300,7 +304,11 @@ describe("room debug server envelopes", () => {
       lobby: rules,
       snapshot: { config: { ...rules, hotelsAllowed: false }, pending },
     });
-    for (const wrong of [{ startExtraRoll: "yes" }, { powerCutLaps: 2 }])
+    for (const wrong of [
+      { startExtraRoll: "yes" },
+      { powerCutLaps: 2 },
+      { debtLimitedToAssets: 1 },
+    ])
       expect(() =>
         parseServerMessage(
           JSON.stringify({
@@ -362,6 +370,44 @@ describe("room debug server envelopes", () => {
         }),
       ),
     ).toThrow();
+  });
+  it("accepts the news of a choice and the power of a throw", () => {
+    const read = (event: object) =>
+      parseServerMessage(
+        JSON.stringify({
+          type: "events",
+          fromSeq: 1,
+          toSeq: 1,
+          events: [event],
+        }),
+      );
+    const aimed = { type: "CardAimed", seat: 1, card: "Gift", tile: 3 };
+    const sale = {
+      type: "SaleConfirmed",
+      seat: 1,
+      creditor: null,
+      tiles: [3, 6],
+      amount: 300_000,
+    };
+    const roll = {
+      type: "DiceRolled",
+      seat: 1,
+      dice: [2, 5],
+      isDouble: false,
+      purpose: "move",
+    };
+    for (const event of [aimed, sale, roll, { ...roll, power: 100 }])
+      expect(read(event)).toMatchObject({ events: [event] });
+    for (const event of [
+      { ...aimed, tile: 32 },
+      { ...sale, tiles: [] },
+      { ...sale, tiles: [40] },
+      { ...sale, creditor: 9 },
+      { ...sale, amount: -1 },
+      { ...roll, power: 0 },
+      { ...roll, power: 101 },
+    ])
+      expect(() => read(event)).toThrow();
   });
   it.each([false, true])(
     "retains the frozen resort festival marker %s",

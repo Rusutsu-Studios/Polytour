@@ -2,7 +2,6 @@ import { DECISION_TIMING } from "../../shared/board/index.js";
 import type { GameEvent, Seat } from "../../shared/engine/index.js";
 import type { AnimationContext } from "../director/director.js";
 import type { SoundId } from "./catalogue.js";
-import { AUDIO_TIMING } from "./mix.js";
 
 /** The one sound of an event, `at` milliseconds after its animation starts. */
 export type Cue = {
@@ -15,7 +14,7 @@ export type Cue = {
 };
 export type EventCues = {
   readonly main?: Cue;
-  /** When each audible knock of a walking pawn falls. */
+  /** When the pawn lands on each space of its walk: one knock every time. */
   readonly steps: readonly number[];
 };
 
@@ -35,17 +34,6 @@ function landings(steps: number): number[] {
     DECISION_TIMING.walkAnimation / count,
   );
   return Array.from({ length: count }, (_, index) => (index + 1) * hop);
-}
-
-/** Long walks hop faster than an ear wants to count, so some hops are silent. */
-function spaced(times: readonly number[]): number[] {
-  const kept: number[] = [];
-  for (const time of times) {
-    const last = kept.at(-1);
-    if (last === undefined || time - last >= AUDIO_TIMING.stepGap)
-      kept.push(time);
-  }
-  return kept;
 }
 
 /**
@@ -115,7 +103,7 @@ export function cuesFor(
         ...(paid
           ? main("salary", times[atStart] ?? times.at(-1) ?? 0)
           : SILENT),
-        steps: still ? [] : spaced(times),
+        steps: still ? [] : times,
       };
     }
     case "SalaryPaid":

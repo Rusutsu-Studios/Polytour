@@ -20,11 +20,12 @@ import type { DiceCommitment, DiceProof } from "../randomness/types.js";
 import type { RoomDiagnostics } from "./room-diagnostics.js";
 import { z } from "./zod.js";
 
-// Version 12 replaces six of the twelve pieces a player can choose. Version 11
-// opened eight places and let a person ask, during a match, for the
+// Version 13 adds the public CardAimed and SaleConfirmed notices and the power
+// of a throw. Version 12 replaced six of the twelve pieces a player can choose.
+// Version 11 opened eight places and let a person ask, during a match, for the
 // place of a bot or of a player who is gone; version 10 added the public
 // PurchaseUnaffordable notice. Stale clients reload.
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 /**
  * Closes the socket of someone the leader did not let into the room, or took
  * out of the lobby. The close reason tells which.
@@ -120,7 +121,12 @@ export const ActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("RequestPause") }).strict(),
   z.object({ type: z.literal("VotePause"), accept: z.boolean() }).strict(),
   z.object({ type: z.literal("ResumeGame") }).strict(),
-  z.object({ type: z.literal("Roll") }).strict(),
+  z
+    .object({
+      type: z.literal("Roll"),
+      power: z.number().int().min(1).max(100).optional(),
+    })
+    .strict(),
   z.object({ type: z.literal("PayIsland") }).strict(),
   z.object({ type: z.literal("UseEscapeCard") }).strict(),
   z.object({ type: z.literal("Decline") }).strict(),
@@ -346,6 +352,8 @@ export type LobbyState = {
   readonly sellBackPercent: 50 | 100;
   /** Omitted by older servers; those rooms end a forced sale at zero cash. */
   readonly sellBeyondDebt?: boolean;
+  /** Omitted by older servers; there the bank makes up an unpayable debt. */
+  readonly debtLimitedToAssets?: boolean;
   readonly worldTourRule: WorldTourRule;
   readonly fourResortRent: boolean;
   readonly buildAfterBuyout: boolean;
