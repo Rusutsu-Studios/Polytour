@@ -6,6 +6,35 @@ application updates, independently of GitHub tags or release publication.
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-24
+
+### Added
+
+- Point at the house under a player, or press it, to light up all their
+  spaces on the board.
+- Hold the "Roll" button to charge your throw: the dice pull back, fly
+  higher and leave a longer trail in your color. The whole table sees it, and
+  the result stays just as random.
+- When a player chooses the target of a card, or sells properties to pay a
+  debt, a large announcement tells the whole table what is about to happen.
+
+### Changed
+
+- Every Chance card and three doubles in a row are now shown large to
+  everyone. Not having enough money for a purchase is a small note beside the
+  player, and tells you how much you are missing.
+- Bots now sell everything they need for a debt at once, like you can.
+- When a player goes bankrupt, the player they owe now gets only what is left,
+  properties sold included: the bank no longer adds the rest. Rooms already open
+  keep paying them in full.
+- Selling properties to pay a debt has its own picture.
+
+### Fixed
+
+- With five players or more, the game log no longer covers anyone.
+- Footsteps now follow the pawn on long moves, such as the World Tour.
+- Pieces no longer stick out of their circle in the large announcements.
+
 ## [0.9.1] - 2026-12-24
 
 ### Added
