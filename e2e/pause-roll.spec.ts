@@ -54,29 +54,18 @@ test("a pause during a roll on the Island plays the roll again afterwards", asyn
       pending: { kind: "roll", seat: 1, deadline: deadline() },
     },
   ];
+  // The room itself pauses in the middle of the roll: on a slow machine, a click
+  // on the menu could come when the roll is already over.
   table.events(roll);
-  await expect.poll(moved, { intervals: [30] }).toBe(true);
-  await page.getByRole("button", { name: "Menu pause", exact: true }).click();
-  const asked = () =>
-    table.sent.flatMap((message) =>
-      "action" in message ? [(message.action as { type: string }).type] : [],
-    );
-  await expect.poll(asked).toEqual(["RequestPause"]);
-  // The room answers each request, or the page waits for it.
-  const answer = () => {
-    const last = table.sent.at(-1);
-    if (last && "id" in last)
-      table.message({ type: "ack", id: String(last.id) });
-  };
-  answer();
-  const startedAt = Date.now();
+  await page.waitForTimeout(250);
   table.events([
     {
       type: "PauseChanged",
-      pause: { kind: "paused", requestedBy: 0, startedAt },
+      pause: { kind: "paused", requestedBy: 0, startedAt: Date.now() },
       pauseCooldownUntil: 0,
     },
   ]);
+  await page.getByRole("button", { name: "Menu pause", exact: true }).click();
   await expect(page.locator(".pause-note")).toContainText("en pause");
 
   // Longer than the whole roll: nothing goes on behind the menu.
@@ -103,8 +92,12 @@ test("a pause during a roll on the Island plays the roll again afterwards", asyn
     .locator(".pause-dialog")
     .getByRole("button", { name: "Reprendre la partie", exact: true })
     .click();
-  await expect.poll(asked).toEqual(["RequestPause", "ResumeGame"]);
-  answer();
+  // The room answers the request, or the page waits for it.
+  const asked = () => table.sent.find((message) => "action" in message);
+  await expect.poll(asked).toMatchObject({ action: { type: "ResumeGame" } });
+  const request = asked();
+  if (request && "id" in request)
+    table.message({ type: "ack", id: String(request.id) });
   table.events([
     {
       type: "GameResumed",

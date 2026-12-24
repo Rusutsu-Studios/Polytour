@@ -1050,8 +1050,9 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
         deadline: Date.now() + 30_000,
       },
       players: snapshot.players.map(
-        (player: { seat: number; properties: number[] }) => ({
+        (player: { seat: number; cash: number; properties: number[] }) => ({
           ...player,
+          cash: player.seat === 0 ? -50_000 : player.cash,
           properties:
             player.seat === 0
               ? [...player.properties.filter((tile) => tile !== 1), 1]
