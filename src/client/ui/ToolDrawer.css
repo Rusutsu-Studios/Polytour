@@ -67,6 +67,10 @@
 .game-shell:has(.match-network) .tool-drawer--journal {
   bottom: 192px;
 }
+/* On the podium no player card stands below it, and the winner's name above. */
+.game-shell:has(.end-sheet) .tool-drawer--journal {
+  bottom: 14px;
+}
 .tool-drawer--journal .tool-drawer-head {
   flex-shrink: 0;
   margin: 0;
