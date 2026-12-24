@@ -2,8 +2,10 @@ import { audioWanted } from "./audio/useGameAudio.js";
 import { whenBoardReady } from "./ui/board-ready.js";
 import { preloadBuildings } from "./ui/CityIllustration.js";
 
+/** A slow computer may never run smoothly under a living board: long enough. */
+const CALM_MS = 3000;
 /** The longest a busy page puts off the next download. */
-const PATIENCE_MS = 2000;
+const PATIENCE_MS = 500;
 
 const calm = () =>
   new Promise<unknown>((resolve) => {
@@ -64,7 +66,7 @@ export function preloadMatch() {
   };
   if (started || connection?.saveData) return;
   started = true;
-  whenBoardReady({}, () => {
+  whenBoardReady({ calmMs: CALM_MS }, () => {
     // A new version may have replaced the files: everything still loads on use.
     fetchMatch().catch(() => {});
   });

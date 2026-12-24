@@ -8,10 +8,15 @@ const CALM_FRAMES = 3;
 
 /**
  * Calls `ready` once a board is on screen and the page runs smoothly again, or
- * after `limitMs` when there is a limit. Returns how to stop waiting.
+ * after `limitMs` when there is a limit. A computer too slow to run smoothly is
+ * given `calmMs` from the board on. Returns how to stop waiting.
  */
 export function whenBoardReady(
-  { board = DRAWN, limitMs }: { board?: string; limitMs?: number },
+  {
+    board = DRAWN,
+    limitMs,
+    calmMs = Number.POSITIVE_INFINITY,
+  }: { board?: string; limitMs?: number; calmMs?: number },
   ready: () => void,
 ) {
   let frame = 0;
@@ -25,19 +30,21 @@ export function whenBoardReady(
     ready();
   };
   const limit = limitMs === undefined ? undefined : setTimeout(open, limitMs);
+  let since = 0;
   let last = 0;
   let calm = 0;
   const breathe = () => {
     const now = performance.now();
     calm = now - last < CALM_FRAME_MS ? calm + 1 : 0;
     last = now;
-    if (calm >= CALM_FRAMES) open();
+    if (calm >= CALM_FRAMES || now - since > calmMs) open();
     else frame = requestAnimationFrame(breathe);
   };
   const arrivals = new MutationObserver(() => look());
   const look = () => {
     if (!document.querySelector(board)) return;
     arrivals.disconnect();
+    since = performance.now();
     breathe();
   };
   arrivals.observe(document.body, {
