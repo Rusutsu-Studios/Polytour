@@ -8,6 +8,113 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-24
+
+### Added
+
+- Une salle accueille maintenant jusqu’à huit joueurs, sur le même plateau et aux mêmes
+  prix.
+- Un ami peut rejoindre une partie déjà commencée. Il prend la place d’un bot ou d’un
+  joueur absent, avec son argent, ses villes, ses cartes et son tour, si le chef de salle
+  accepte.
+- Le jeu a maintenant de la musique et des bruitages : un air avant la partie, cinq
+  morceaux pendant, et de vrais sons courts pour les dés, les pions, les ventes et les
+  loyers. Un bouton coupe tout, et la musique et les bruitages ont chacun leur volume.
+- Choisissez ce qui remplit le centre du plateau, à l’accueil ou dans les réglages Vidéo,
+  même en pleine partie. Le jardin est proposé d’office ; Ville 3D, Classique, Carte, Tapis
+  et Ciel sont les autres choix, et chaque joueur garde le sien.
+- Choisissez votre pion au salon : douze figurines, dont un chien, un chat, une fusée et un
+  dinosaure. Deux joueurs n’ont jamais le même.
+- Dans les nouvelles salles, s’arrêter exactement sur le Départ vous fait aussi rejouer. Une
+  étiquette à côté du bouton des dés dit toujours pourquoi vous rejouez.
+- Une nouvelle règle permet de jouer sans hôtels : les villes s’arrêtent à trois maisons.
+- Les ordinateurs lents ont leurs graphismes : Potato PC. Le plateau reste en 3D et
+  entièrement jouable, avec moins de décor et moins d’animations.
+- Un joueur est considéré comme absent après une minute hors ligne ou sans réponse. Le jeu
+  lui demande d’abord s’il est toujours là, et un clic suffit pour garder sa place.
+- Quand quelqu’un vend pour payer une dette, ou choisit une destination, une ville hôte ou
+  une cible, tout le monde voit quelle case il regarde.
+- Une grande image peinte prévient tout le monde quand un joueur fait faillite. Une autre
+  vous explique pourquoi trois doubles de suite vous envoient sur l’Île paisible.
+- Le chef de salle peut retirer un joueur du salon. La salle se verrouille alors, et il
+  décide qui entre ensuite.
+- Ces notes se lisent maintenant en français comme en anglais, depuis la toute première
+  version. Elles suivent la langue du jeu.
+
+### Changed
+
+- Tout le jeu a un nouveau style : de gros boutons qui s’enfoncent quand vous cliquez, un
+  nouveau lettrage, des icônes redessinées, un nouveau logo et un ciel rayonnant.
+- Le plateau a l’air dessiné, avec des couleurs franches et joyeuses, et il est plus grand.
+  Les pions, les maisons, le stade, l’aéroport et l’île sont tous nouveaux.
+- L’hôtel de chaque ville est maintenant un bâtiment célèbre de cette ville, et une plage
+  achetée reçoit un bungalow sur pilotis, tous deux à la couleur de leur propriétaire. Les
+  salles enregistrées sur le tout premier plateau gardent leur ancien hôtel.
+- Les pions se tiennent maintenant sur les cases. Seul le joueur dont c’est le tour est
+  bien visible ; les autres sont transparents, pour lire tous les noms et tous les prix.
+- Les cases s’enfoncent un peu sous le pion qui avance et remontent derrière lui, l’une
+  après l’autre comme les touches d’un piano.
+- Le plateau de l’accueil est vivant comme en pleine partie : la coupe tourne, les drapeaux
+  et l’avion bougent, et dans la Ville 3D aussi les voitures, le bateau et la grande roue.
+- Une partie s’ouvre plus vite, car le jeu la prépare pendant que vous êtes à l’accueil.
+- En partie, les joueurs sont des portraits ronds dans les coins du plateau. L’anneau autour
+  d’un portrait est le chronomètre de son tour, et ce que le joueur paie ou reçoit s’affiche
+  dessus.
+- Les décisions montent du bas du plateau comme une main de cartes, avec le prix et le loyer
+  de chaque niveau de construction. Pendant une vente forcée, le prix de chacune de vos
+  propriétés est accroché dessus.
+- Vos cartes, vos impôts et vos achats trop chers prennent tout l’écran un court instant.
+  Ceux des autres sont annoncés dans une petite note à côté de leur portrait.
+- Le salon montre huit places bien claires, avec une carte par joueur et un code de salle
+  que vous copiez en un clic. Une nouvelle salle ne contient que vous, et vous y ajoutez des
+  bots où vous voulez.
+- Pendant une vente forcée, vous pouvez choisir plusieurs propriétés et les vendre d’un seul
+  coup.
+- Une fois la dette d’une vente forcée réglée, le gros bouton devient « Continuer la
+  partie », et un petit bouton permet de vendre encore si vous choisissez une autre ville.
+- La fin de partie montre le champion sur un podium, avec le classement final. Un bouton
+  range le podium : vous revoyez le plateau terminé, avec les cases gagnantes éclairées.
+- Toutes les cartes Surprise et les cases spéciales ont de nouvelles images peintes. Cliquez
+  sur une case spéciale, comme le Départ, l’Île paisible ou le Tour du monde, pour voir les
+  quelques chiffres qui comptent.
+- La ville du championnat porte une coupe dorée avec son multiplicateur de loyer, et le haut
+  de l’écran donne toujours son nom.
+- Les bots construisent toujours, comme les joueurs : la règle « Les bots peuvent
+  construire » a disparu.
+- Dans les nouvelles salles, une Coupure de courant s’arrête dès que le propriétaire de la
+  ville repasse par le Départ, au lieu de durer trois tours.
+- Quand un joueur a toutes les villes d’un pays, le jeu parle maintenant partout de
+  monopole, et la carte de chaque ville rappelle qu’il double le loyer.
+- Les couleurs des joueurs se distinguent beaucoup mieux, et chaque loyer est écrit sur la
+  couleur de son propriétaire.
+- L’argent à côté du plateau est fait de pièces, de billets, de lingots d’argent et de
+  lingots d’or. Les piles grandissent et fondent à chaque paiement.
+- La roue qui désigne le premier joueur montre le portrait de chacun, donne à tous la même
+  chance et se ferme toute seule.
+- Quand vous tournez le plateau, il s’arrête sur la vue en diagonale la plus proche, et les
+  dés restent devant vous.
+- Les réglages sont plus simples : des catégories avec une icône à gauche, et une ligne par
+  réglage. Le mode streamer est maintenant dans Accessibilité, avec un raccourci à l’accueil.
+- La durée d’une nouvelle partie est maintenant limitée à un jour, et une partie peut
+  toujours être illimitée. Une partie illimitée que tout le monde a quittée est gardée une
+  semaine.
+- Le logo de Polytour et le nom du studio, Rusutsu Studios®, sont imprimés sur les côtés du
+  plateau.
+- Les salles ouvertes avant cette mise à jour reçoivent le nouveau style, et gardent leurs
+  quatre places et leurs règles. Un ami peut aussi y remplacer un bot ou un joueur absent.
+
+### Fixed
+
+- Vous pouvez toujours revenir dans une salle, même après plusieurs coupures ou
+  rechargements de suite.
+- Une pause pendant un lancer garde le lancer : les dés et le pion repartent quand vous
+  reprenez la partie, et vous gardez tout votre temps pour choisir.
+- Les dés ne s’enfoncent plus dans le plateau en roulant.
+- Les règles changées pendant une coupure de connexion sont envoyées au retour de la salle,
+  au lieu de laisser le bouton Démarrer la partie grisé.
+- Quand une salle a expiré, ou quand son chef vous refuse l’entrée, le message ramène à
+  l’accueil au lieu de proposer une reconnexion impossible.
+
 ## [0.8.0] - 2026-10-08
 
 ### Added
