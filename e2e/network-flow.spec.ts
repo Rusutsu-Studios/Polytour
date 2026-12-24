@@ -5,6 +5,9 @@ import {
   RoomConfigSchema,
 } from "../src/shared/protocol/index.js";
 
+// These clocks run for minutes: a living board would draw each second of them.
+test.use({ reducedMotion: "reduce" });
+
 const credentials = {
   roomCode: "ABCD23",
   seat: 0,

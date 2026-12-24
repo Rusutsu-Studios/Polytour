@@ -10,6 +10,7 @@ import {
   getProperty,
 } from "../../shared/engine/index.js";
 import { PLAYER_COLORS, tileColor } from "../ui/board-display.js";
+import { type AmbientLife, lifeTime } from "./ambient.js";
 import { LAWN_TOP, visibleFaces } from "./board-layout.js";
 import { mix } from "./board-textures.js";
 import { ModelBatch, type ModelBatchHandle } from "./ModelBatch.js";
@@ -55,8 +56,7 @@ import { useDisposable } from "./use-disposable.js";
 // built to the same level as the lot, under the owner's color. Construction
 // is played by the Director like the lot's own buildings. Cars, the big
 // wheel, the carousel, a sailing boat, a helicopter and the fountains only
-// add ambient life during a match; lobby previews and reduced motion keep
-// them still.
+// add ambient life (see ambient.ts).
 
 export type TownGrowth = { tile: number; progress: number };
 export type DowntownHandle = {
@@ -296,7 +296,7 @@ function circuitBuffer() {
   return buffer;
 }
 
-function AmbientLife({ animated }: { animated: boolean }) {
+function TownLife({ life }: { life: AmbientLife }) {
   const circuit = useMemo(circuitBuffer, []);
   const bodies = useRef<THREE.InstancedMesh>(null);
   const cabins = useRef<THREE.InstancedMesh>(null);
@@ -342,9 +342,8 @@ function AmbientLife({ animated }: { animated: boolean }) {
       if (mesh?.instanceColor) mesh.instanceColor.needsUpdate = true;
   }, []);
 
-  useFrame(({ clock }) => {
-    // Reduced motion freezes the town at a tidy moment.
-    const time = animated ? clock.elapsedTime : 0;
+  useFrame(() => {
+    const time = lifeTime(life);
     const body = bodies.current;
     const cabin = cabins.current;
     if (body && cabin) {
@@ -575,14 +574,13 @@ export function Downtown({
   state,
   config,
   preview = false,
-  animated,
+  life,
   handle,
 }: {
   state: PublicState | null;
   config?: GameConfig;
   preview?: boolean;
-  /** Ambient life plays; see `useAmbientMotion`, which keeps frames coming. */
-  animated: boolean;
+  life: AmbientLife;
   handle: { current: DowntownHandle | null };
 }) {
   return (
@@ -594,7 +592,7 @@ export function Downtown({
         preview={preview}
         handle={handle}
       />
-      <AmbientLife animated={animated} />
+      <TownLife life={life} />
     </group>
   );
 }

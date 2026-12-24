@@ -3,6 +3,7 @@ import { type Ref, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { BOARD_SIZE } from "../../shared/board/index.js";
 import { getProperty, type PublicState } from "../../shared/engine/index.js";
+import { type AmbientLife, lifeTime } from "./ambient.js";
 import { bake } from "./bake.js";
 import {
   clearSide,
@@ -81,11 +82,11 @@ export function cupGeometry() {
 /** The gold cup in its soft light, and the tag with what it does to the rent. */
 export function ChampionshipCup({
   multiplier,
-  animated,
+  life,
 }: {
   /** Null while the cup travels: its tag waits for the new host. */
   multiplier: number | null;
-  animated: boolean;
+  life: AmbientLife;
 }) {
   const geometry = useDisposable(cupGeometry);
   const gold = useDisposable(goldMatcap);
@@ -97,8 +98,8 @@ export function ChampionshipCup({
   useEffect(() => () => tag?.dispose(), [tag]);
   const cup = useRef<THREE.Mesh>(null);
   const light = useRef<THREE.SpriteMaterial>(null);
-  useFrame(({ clock }) => {
-    const time = animated ? clock.elapsedTime : 0;
+  useFrame(() => {
+    const time = lifeTime(life);
     if (cup.current) cup.current.rotation.y = 0.55 + time * 0.7;
     if (light.current)
       light.current.opacity = 0.8 + Math.sin(time * 1.7) * 0.12;
@@ -142,11 +143,11 @@ export function ChampionshipCup({
  */
 export default function ChampionshipMarker({
   state,
-  animated,
+  life,
   markerRef,
 }: {
   state: PublicState | null;
-  animated: boolean;
+  life: AmbientLife;
   /** The Director hides it while the championship travels to another city. */
   markerRef: Ref<THREE.Group>;
 }) {
@@ -161,7 +162,7 @@ export default function ChampionshipMarker({
         <meshToonMaterial gradientMap={SHADES} color="#d99a1e" />
       </mesh>
       <group name="championship-cup" position={[x, LOT_TOP + pole, z]}>
-        <ChampionshipCup multiplier={host.multiplier} animated={animated} />
+        <ChampionshipCup multiplier={host.multiplier} life={life} />
       </group>
     </group>
   );

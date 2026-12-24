@@ -348,8 +348,13 @@ streets have no trees in front of them, so what is built there stays visible.
 - **Ambient life:** seven cars circle the roundabout and visit every avenue's
   turning circle, the big wheel turns once every 40 s, the carousel spins with
   bobbing horses, a boat sails the pond, the helicopter hops off its pad every
-  18 s and the four fountains pulse. Motion reads only the frame clock and
-  never game state. Low graphics, reduced motion and the lobby previews keep it still.
+  18 s and the four fountains pulse. The corners live at the same time, whatever the
+  center: the stadium's cup and flags, the airport's plane, radar, windsock and beacon.
+  `useAmbientLife` drives them all with one clock of its own and never reads game
+  state but whether the match is running. The empty boards of the home page, the lobby
+  and an invitation live like the one of a match. A paused match, a hidden tab, and a
+  dialog over one of those empty boards hold everything where it stands; Low graphics
+  and reduced motion show the tidy still pose. Nothing moves on the garden itself.
 - **Dice and total:** the dice and the roll button keep their place on screen while
   the board turns under them (`facingPlayer`). `client/scene/dice-total.ts` places
   the total above the gap between the dice for each tilt of the board.
@@ -368,8 +373,8 @@ streets have no trees in front of them, so what is built there stays visible.
 - **Cost:** a developed four-player board takes 180 draw calls on High including the
   shadow pass, against 294 before its models were baked (see
   [PERFORMANCE.md](PERFORMANCE.md#drawn-look---23-december-2026)). Ambient
-  life keeps the match canvas rendering at 30 fps between game animations
-  instead of idling; Low graphics, reduced motion and lobby previews stay fully on demand.
+  life keeps the canvas rendering at 30 fps between game animations instead of
+  idling; Low graphics and reduced motion stay fully on demand.
 
 ## Current dice feedback
 
@@ -575,8 +580,9 @@ on the production build.
 
 Levels: every file is built at the same loudness, so `mix.ts` is the only place
 that decides what stands out. Volumes (music, effects) and the mute are saved with
-the other preferences. The audio code and files load after the first click or key,
-which browsers require before any sound anyway; muted, nothing is downloaded.
+the other preferences. The audio files load after the first click or key, which
+browsers require before any sound anyway. The code alone may come before, with what
+`client/preload.ts` prepares for a match; muted, nothing is downloaded.
 
 To add or replace a sound: declare it with its source and licence in
 `catalogue.ts`, map it in `cues.ts`, give its cut in `tools/audio/build.ts`, then
@@ -588,8 +594,10 @@ that allow commercial use and redistribution.
 - Tiles, houses, coins, and particles are **instanced**. Target < 150 draw calls.
 - Never allocate in `useFrame`; keep temp `Vector3`/`Quaternion` objects module-level.
 - `frameloop="demand"`; call `invalidate()` from GSAP's `onUpdate`. The town's
-  ambient life adds a capped 30 fps `invalidate()` loop to the match board;
-  Low graphics, reduced motion and lobby previews skip it and render only on demand.
+  ambient life adds a capped 30 fps `invalidate()` loop to every board;
+  Low graphics and reduced motion skip it and render only on demand. A browser test
+  that advances a fake clock by minutes asks for reduced motion, or each minute
+  becomes thousands of software renders.
 - The prototype's optional **Low graphics** setting uses DPR 1 and disables live
   shadows and pauses decorative town and selection motion. Game-event animations
   remain enabled. High keeps DPR ≤ 1.5 and a 2048² shadow map. Before joining,

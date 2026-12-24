@@ -56,7 +56,6 @@ import {
 } from "../ui/board-display.js";
 import Icon from "../ui/Icon.js";
 import "./BoardScene.css";
-import { useAmbientMotion } from "./ambient.js";
 import { BoardCenter } from "./BoardCenter.js";
 import {
   NAME_OPACITY,
@@ -144,6 +143,7 @@ import {
 } from "./surprise-pictures.js";
 import { AMBIENT, SHADES, SUN } from "./toon.js";
 import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./town-layout.js";
+import { useAmbientLife } from "./use-ambient-life.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -1304,11 +1304,7 @@ function SceneContent(props: BoardProps) {
         ? []
         : [props.picked];
   const { camera, scene, invalidate, size, gl, viewport } = useThree();
-  const ambient = useAmbientMotion({
-    state,
-    preview,
-    lowGraphics,
-  });
+  const life = useAmbientLife({ state, preview, lowGraphics });
   const pawns = useRef<(THREE.Group | null)[]>([]);
   const dice = useRef<(THREE.Group | null)[]>([]);
   const diceMaterials = useRef<(THREE.MeshToonMaterial | null)[]>([]);
@@ -2460,7 +2456,7 @@ function SceneContent(props: BoardProps) {
             state={state}
             config={boardConfig}
             preview={preview}
-            animated={ambient}
+            life={life}
             handle={downtown}
           />
         )}
@@ -2471,13 +2467,13 @@ function SceneContent(props: BoardProps) {
         <ChampionshipMarker
           key={`${state?.championshipHost?.tile}:${state?.championshipHost?.multiplier}`}
           state={state}
-          animated={ambient}
+          life={life}
           markerRef={champion}
         />
         <Landmarks
           boardRule={rule}
           state={state}
-          animated={ambient}
+          life={life}
           lowGraphics={lowGraphics}
           potato={potato}
         />
@@ -2537,7 +2533,7 @@ function SceneContent(props: BoardProps) {
           <meshBasicMaterial color="#e8a321" toneMapped={false} />
         </mesh>
         <group ref={championFlight} visible={false}>
-          <ChampionshipCup multiplier={null} animated={ambient} />
+          <ChampionshipCup multiplier={null} life={life} />
         </group>
         <sprite ref={gain} visible={false} renderOrder={6}>
           <spriteMaterial depthTest={false} transparent toneMapped={false} />
