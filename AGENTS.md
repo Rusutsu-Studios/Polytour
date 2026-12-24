@@ -210,6 +210,10 @@ verification commands exist; local browser/proof evidence stays gitignored.
   push to `main` and a Worker Preview for every other branch. Previews get their own
   DO storage but no D1/R2 yet (`previews` block in `wrangler.jsonc`); never bind a
   Preview to production data.
+- Every HTML answer carries a Content-Security-Policy from `src/worker/security.ts`, and
+  public addresses are HTTPS only. Loading anything from another address needs a
+  directive there. Keep `invocation_logs` off: they would store seat tokens. See
+  ARCHITECTURE.md, Security & abuse checklist.
 - Secrets: see **Public repo: secrets** below.
 - Check current Cloudflare docs before relying on limits, pricing, or compat flags.
   Set `compatibility_date` to the scaffold date; bump deliberately.

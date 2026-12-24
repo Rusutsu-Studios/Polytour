@@ -1,5 +1,5 @@
-import { z } from "zod";
 import { SEATS } from "../board/index.js";
+import { z } from "./zod.js";
 
 export const ROOM_DEBUG_VERSION = 1;
 export const DEBUG_PING_REQUEST = "polytour-debug-ping-v1";

@@ -1,4 +1,3 @@
-import { z } from "zod";
 import {
   BOARD_SIZE,
   type BoardRule,
@@ -19,6 +18,7 @@ import type {
 } from "../engine/index.js";
 import type { DiceCommitment, DiceProof } from "../randomness/types.js";
 import type { RoomDiagnostics } from "./room-diagnostics.js";
+import { z } from "./zod.js";
 
 // Version 11 opens eight places and lets a person ask, during a match, for the
 // place of a bot or of a player who is gone; version 10 added the public

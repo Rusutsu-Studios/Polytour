@@ -1,6 +1,6 @@
-import { z } from "zod";
 import type { RoomCredentials } from "../../shared/protocol/index.js";
 import { RoomCodeSchema, SeatSchema } from "../../shared/protocol/index.js";
+import { z } from "../../shared/protocol/zod.js";
 import { translate } from "../i18n.js";
 
 export const RoomCredentialsSchema = z.object({

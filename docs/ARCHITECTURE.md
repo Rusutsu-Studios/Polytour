@@ -316,13 +316,14 @@ Add them only when a concrete requirement appears.
   "d1_databases": [{ "binding": "DB", "database_name": "polytour", "database_id": "<id>" }],
   "r2_buckets": [{ "binding": "REPLAYS", "bucket_name": "polytour-replays" }],
   "analytics_engine_datasets": [{ "binding": "TELEMETRY", "dataset": "polytour_events" }],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
 }
 ```
 
 | Route | Handler |
 | --- | --- |
-| `GET /`, `/rooms/:roomCode` | Worker serves app HTML with canonical and crawl headers |
+| `http://` on a public address | Permanent redirect to the same address over HTTPS, before any other route |
+| `GET /`, `/rooms/:roomCode` | Worker serves app HTML with canonical, crawl and security headers |
 | `GET /robots.txt`, `/sitemap.xml` | Worker applies the production-origin crawl policy |
 | `GET /index.html` | Permanent redirect to `/`, preserving the query |
 | `GET /*` (existing static file) | Static assets (Worker not invoked); unknown paths return 404 |
@@ -567,6 +568,35 @@ cached for 60 s with Workers Cache.
 - Chat: length limit, rate limit, profanity filter, per-player mute. Emotes preferred over free text for quick-match.
 - Room codes: 6 chars from an unambiguous alphabet (no 0/O/1/I), ~1B combinations; joining and looking up are rate-limited per code and per location.
 - Never expose the PRNG seed, other players' session tokens, or internal user ids beyond what the UI needs.
+  `toPublic` removes the private fields; `hostile-client.test.ts` lists the public ones, so a new
+  field of the state fails that test until someone decides who may see it.
+- Bind every value in SQL (`?`); never build a statement from a message. Names are the only free
+  text: `NameSchema` keeps them short and on one line, and React renders them as text. Never use
+  `innerHTML` or `dangerouslySetInnerHTML`.
+- Every page carries the policy of [security.ts](../src/worker/security.ts): only the game's own
+  scripts run, it calls no other site and no site can frame it. A font, sound or service from another
+  address needs its directive there. Development allows Vite's inline scripts, so check such a change
+  with `e2e/security.spec.ts`, which plays a match on the production build. The policy has a nonce
+  because Cloudflare adds an inline bot check to the public site and copies the nonce onto it.
+  Schemas used by the page import `z` from `shared/protocol/zod.ts`, which keeps Zod from compiling
+  code the policy refuses. Static files get their headers from `public/_headers`.
+- Public addresses answer over HTTPS only: the Worker redirects `http://`, and browsers remember it
+  for 180 days on `polytour.fun` (HSTS). Over plain HTTP, a seat token could be read on a shared network.
+- Keep `invocation_logs` off in `wrangler.jsonc`. Those logs hold the request headers, and Cloudflare
+  does not mask `Sec-WebSocket-Protocol`, which carries the seat token. `console.error` and
+  uncaught errors are not affected by that setting.
+
+### What a private room does not prevent
+
+Everybody in a room was given its code, so these are choices, not checks to add in the engine:
+
+- The leader can end a match at any time, and give the place of a bot or of a player who is gone to
+  someone else, or to themselves on a shared screen.
+- One person can hold several places from several windows, and friends can help each other.
+- Whoever waits for a place sees the match and the names, even in a locked room. All of it is public
+  to the players too, so watching gives no hidden information.
+
+Ranked games and matchmaking (Phase 4) must answer the first two before results count.
 
 ## Environments and deploys
 

@@ -1,0 +1,4 @@
+# Files served without the Worker. Its own answers get theirs in src/worker/security.ts.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin

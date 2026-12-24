@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { SEATS } from "../../shared/board/index.js";
 import type { GameEvent, PublicState } from "../../shared/engine/index.js";
 import type { ServerMessage } from "../../shared/protocol/index.js";
@@ -8,6 +7,7 @@ import {
   SeatSchema,
 } from "../../shared/protocol/index.js";
 import { RoomDiagnosticsSchema } from "../../shared/protocol/room-diagnostics.js";
+import { z } from "../../shared/protocol/zod.js";
 
 const seat = SeatSchema;
 const botDifficulty = z.enum(["easy", "medium", "hard"]);
