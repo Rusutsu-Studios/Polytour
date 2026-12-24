@@ -1303,7 +1303,7 @@ function SceneContent(props: BoardProps) {
       : props.picked == null
         ? []
         : [props.picked];
-  const { camera, invalidate, size, gl, viewport } = useThree();
+  const { camera, scene, invalidate, size, gl, viewport } = useThree();
   const ambient = useAmbientMotion({
     state,
     preview,
@@ -2370,6 +2370,12 @@ function SceneContent(props: BoardProps) {
     if (championFlight.current) championFlight.current.visible = false;
     if (state || preview) invalidate();
   }, [state, preview, invalidate]);
+  useLayoutEffect(() => {
+    // Every board is a new WebGL context, with some forty shaders to build. The
+    // first frame would wait for them one after the other; asked for together
+    // before it, the driver builds them side by side.
+    gl.compile(scene, camera);
+  }, [gl, scene, camera]);
   useEffect(() => {
     gl.setClearColor("#000000", 0);
   }, [gl]);
