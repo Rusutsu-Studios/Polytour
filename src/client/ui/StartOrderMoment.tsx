@@ -11,7 +11,7 @@ import type { PublicState, Seat } from "../../shared/engine/index.js";
 import { director, useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS, playerStyle } from "./board-display.js";
-import { whenBoardReady } from "./board-ready.js";
+import { MATCH_BOARD, whenBoardReady } from "./board-ready.js";
 import PawnPortrait from "./PawnPortrait.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import Show, { Confetti, ShowDialog, ShowTitle } from "./Show.js";
@@ -105,7 +105,12 @@ export default function StartOrderMoment() {
         const startedAt = performance.now();
         return new Promise<void>((done) => {
           resolve = done;
-          stopWaiting = whenBoardReady(BOARD_WAIT_MS / playbackRate, () => {
+          // Played over a loading scene, it would never be seen.
+          const wait = {
+            board: MATCH_BOARD,
+            limitMs: BOARD_WAIT_MS / playbackRate,
+          };
+          stopWaiting = whenBoardReady(wait, () => {
             stopWaiting?.();
             // It never opens over what the player opened meanwhile: the bubble
             // on a medallion already tells who starts.

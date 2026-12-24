@@ -200,6 +200,54 @@ the frame and the two overlap: 99-122 ms against 110-117 ms.
 The line was removed again on the same day, and the draws it added with it. The flat
 shades and the two lights stay.
 
+## Opening a match - 24 December 2026
+
+The home page, the lobby and the match each make their own WebGL context, so each one
+builds its shaders again. The first frame used to wait for some forty of them in turn.
+`gl.compile` now asks for all of them before that frame, and the driver builds them
+side by side.
+
+Once the first board is drawn, `client/preload.ts` fetches the rest of a match one item
+at a time, when the browser is idle: its code, the building pictures, the sound code
+unless muted, then every card, item and notice picture. It opens no audio context and
+fetches no sound file. A browser with `saveData` gets nothing ahead. The match code used
+to load with the page itself, beside the board; it now waits for the board, or for the
+player to join a room.
+
+Two production builds measured in turn on one PC (RTX 3080 Ti, headless Chromium, 1440 x
+900, cold cache, 3D town in both, 4 seconds on the home page), before and after, three
+runs each, in milliseconds:
+
+| | Before | After |
+| --- | ---: | ---: |
+| Home board drawn, local server | 2054, 2104, 1856 | 1629, 1559, 1470 |
+| Home board drawn, 10 Mbit/s and 40 ms | 3582, 3655, 3573 | 3021, 2964, 2926 |
+| Start button to the match board, local server | 591, 606, 546 | 525, 505, 484 |
+| Start button to the match board, 10 Mbit/s and 40 ms | 585, 580, 603 | 478, 490, 499 |
+| Start button to the first moment, local server | 646, 659, 590 | 559, 541, 524 |
+| Start button to the first moment, 10 Mbit/s and 40 ms | 636, 629, 658 | 521, 524, 540 |
+
+The first paint of the page does not change beyond the spread of the runs. The home page
+downloads 2.3 MB before its board instead of 2.5 MB, then 2.4 MB of match files behind
+it. At 10 Mbit/s that queue is not finished after 4 seconds; what is missing then loads
+when it is shown, as before. A slower or integrated GPU was not measured.
+
+Keeping one scene alive from the home page to the match would remove the rest of that
+wait. It needs one board above the three pages, with its view reset between them, and
+has not been tried.
+
+## Living home and lobby boards - 24 December 2026
+
+The boards of the home page, the lobby and an invitation now draw 30 frames a second
+like a match, where they used to draw none at rest. Processor use over 12 seconds of
+the home page at 1440 x 900, as a share of one core, on a PC with an RTX 3080 Ti and 16
+threads: 4 to 6% for the graphics process and as much for the page, against 2% and 1%
+for the still board. In software rendering the graphics process went from 2% to over
+six cores, more when the PC was otherwise idle. `useAmbientLife` therefore rests as
+long as a frame took once frames take over 40 ms, which about halved that cost: 607%
+against 1076% at 1440 x 900, and 525% against 1044% at 2560 x 1440. A physical
+integrated GPU was not measured; Low graphics and Potato PC keep every board still.
+
 ## Further work worth considering
 
 Test High and Low on a physical older integrated-GPU PC with an ordinary roll

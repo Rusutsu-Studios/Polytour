@@ -25,8 +25,8 @@ export default function BoardCenterPicker({
   const { boardCenter } = useSettings();
   const name = useId();
   const labels: Record<BoardCenter, string> = {
-    town: t("Ville 3D", "3D town"),
     garden: t("Jardin", "Garden"),
+    town: t("Ville 3D", "3D town"),
     classic: t("Classique", "Classic"),
     map: t("Carte", "Map"),
     mat: t("Tapis", "Mat"),

@@ -68,7 +68,7 @@ test("the shared personal panel fits desktop sizes and supports tab keys", async
   await expect(gear).toBeFocused();
 });
 
-test("the home page keeps the town by default and remembers another board center", async ({
+test("the home page opens on the garden and remembers another board center", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
@@ -77,14 +77,15 @@ test("the home page keeps the town by default and remembers another board center
     name: "Centre du plateau",
     exact: true,
   });
-  const town = picker.getByRole("radio", { name: "Ville 3D", exact: true });
+  const garden = picker.getByRole("radio", { name: "Jardin", exact: true });
   const map = picker.getByRole("radio", { name: "Carte", exact: true });
-  await expect(picker.getByRole("radio")).toHaveCount(6);
-  await expect(town).toBeChecked();
-  await expect(board).toHaveAttribute("data-board-center", "town");
-  await town.focus();
-  await page.keyboard.press("ArrowRight");
+  const centers = ["Jardin", "Ville 3D", "Classique", "Carte", "Tapis", "Ciel"];
+  await expect(picker.locator(".center-tile")).toHaveText(centers);
+  await expect(garden).toBeChecked();
   await expect(board).toHaveAttribute("data-board-center", "garden");
+  await garden.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(board).toHaveAttribute("data-board-center", "town");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await expect(map).toBeFocused();
@@ -111,6 +112,7 @@ test("the home page keeps the town by default and remembers another board center
   const setting = page
     .locator(".pause-dialog")
     .getByRole("group", { name: "Centre du plateau", exact: true });
+  await expect(setting.locator(".center-tile")).toHaveText(centers);
   await expect(
     setting.getByRole("radio", { name: "Carte", exact: true }),
   ).toBeChecked();
@@ -194,6 +196,7 @@ test("header, board, caption and choices each have their room in a browser windo
       { width: 1280, height: 720 },
       { width: 1280, height: 900 },
       { width: 1280, height: 1024 },
+      { width: 1280, height: 1300 },
     ]) {
       await page.setViewportSize(viewport);
       // The canvas follows the window a moment later.
@@ -300,7 +303,8 @@ test("legacy preferences migrate intact and shared settings update another open 
       version: 1,
       locale: "en",
       graphics: "low",
-      boardCenter: "town",
+      boardCenter: "garden",
+      boardCenterChosen: false,
       boardZoom: 1,
       boardViewLocked: false,
       reducedMotion: "off",

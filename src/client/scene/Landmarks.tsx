@@ -9,6 +9,7 @@ import {
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS, tileName } from "../ui/board-display.js";
+import { type AmbientLife, lifeTime } from "./ambient.js";
 import { bake, type Part } from "./bake.js";
 import {
   CORNER_NAME,
@@ -642,13 +643,13 @@ function flagGeometry() {
 function Stadium({
   hosted,
   hostSeat,
-  animated,
+  life,
   lowGraphics,
   glaze,
 }: {
   hosted: boolean;
   hostSeat: Seat | null;
-  animated: boolean;
+  life: AmbientLife;
   lowGraphics: boolean;
   glaze: THREE.Texture;
 }) {
@@ -691,17 +692,17 @@ function Stadium({
     invalidate();
   }, [tops, dummy, hostColor, invalidate]);
 
-  useFrame(({ clock }) => {
-    const time = animated ? clock.elapsedTime : 0;
+  useFrame(() => {
+    const time = lifeTime(life);
     if (trophy.current) {
       trophy.current.rotation.y = 0.55 + time * 0.7;
       trophy.current.position.y =
-        STADIUM.trophy.y + (animated ? Math.sin(time * 1.9) * 0.008 : 0);
+        STADIUM.trophy.y + (life.alive ? Math.sin(time * 1.9) * 0.008 : 0);
     }
     const mesh = flags.current;
     if (!mesh) return;
     tops.forEach((top, index) => {
-      const wave = animated ? Math.sin(time * 2.6 + index * 1.3) * 0.35 : 0;
+      const wave = life.alive ? Math.sin(time * 2.6 + index * 1.3) * 0.35 : 0;
       dummy.position.copy(top);
       dummy.rotation.set(0, wave, 0);
       dummy.updateMatrix();
@@ -1138,13 +1139,7 @@ function windsockGeometry() {
 /** Exhaust puffs trailing behind each engine. */
 const PUFFS_PER_ENGINE = 4;
 
-function Airport({
-  animated,
-  glaze,
-}: {
-  animated: boolean;
-  glaze: THREE.Texture;
-}) {
+function Airport({ life, glaze }: { life: AmbientLife; glaze: THREE.Texture }) {
   const body = useDisposable(airportBody);
   const glass = useDisposable(airportGlass);
   const jet = useDisposable(planeGeometry);
@@ -1157,15 +1152,15 @@ function Airport({
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const { tower, plane: pose, windsock } = AIRPORT;
 
-  useFrame(({ clock }) => {
-    const time = animated ? clock.elapsedTime : 0;
+  useFrame(() => {
+    const time = lifeTime(life);
     if (plane.current) {
       plane.current.position.y =
-        pose.y + (animated ? (1 + Math.sin(time * 1.6)) * 0.006 : 0);
+        pose.y + (life.alive ? (1 + Math.sin(time * 1.6)) * 0.006 : 0);
       plane.current.rotation.set(
-        animated ? Math.sin(time * 1.1) * 0.03 : 0,
+        life.alive ? Math.sin(time * 1.1) * 0.03 : 0,
         0,
-        pose.pitch + (animated ? Math.sin(time * 1.6 + 0.6) * 0.015 : 0),
+        pose.pitch + (life.alive ? Math.sin(time * 1.6 + 0.6) * 0.015 : 0),
       );
     }
     if (radar.current) radar.current.rotation.y = 0.6 + time * 2.2;
@@ -1173,14 +1168,14 @@ function Airport({
       sock.current.rotation.set(0, -0.5 + Math.sin(time * 0.9) * 0.35, -0.12);
     if (beacon.current)
       beacon.current.emissiveIntensity =
-        animated && Math.sin(time * 4) < 0 ? 0.15 : 1.4;
+        life.alive && Math.sin(time * 4) < 0 ? 0.15 : 1.4;
     // Exhaust puffs swell as they roll back from the engines, then vanish.
     const mesh = puffs.current;
     if (!mesh) return;
     for (let puff = 0; puff < PUFFS_PER_ENGINE * 2; puff++) {
       const side = puff % 2 ? 1 : -1;
       const step = Math.floor(puff / 2) / PUFFS_PER_ENGINE;
-      const phase = ((animated ? time * 0.7 : 0) + step + 0.12) % 1;
+      const phase = ((life.alive ? time * 0.7 : 0) + step + 0.12) % 1;
       const size = (0.016 + 0.038 * phase) * (1 - phase ** 3);
       dummy.position.set(
         -0.03 - phase * 0.3,
@@ -1325,14 +1320,13 @@ function CornerLabel({
 export function Landmarks({
   boardRule = "country",
   state = null,
-  animated = false,
+  life,
   lowGraphics = false,
   potato = false,
 }: {
   boardRule?: BoardRule;
   state?: PublicState | null;
-  /** Ambient life plays; see `useAmbientMotion`, which keeps frames coming. */
-  animated?: boolean;
+  life: AmbientLife;
   lowGraphics?: boolean;
   potato?: boolean;
 }) {
@@ -1348,11 +1342,11 @@ export function Landmarks({
           <Stadium
             hosted={host !== null}
             hostSeat={hostSeat}
-            animated={animated}
+            life={life}
             lowGraphics={lowGraphics}
             glaze={glaze}
           />
-          <Airport animated={animated} glaze={glaze} />
+          <Airport life={life} glaze={glaze} />
         </>
       )}
       {getBoard(boardRule)

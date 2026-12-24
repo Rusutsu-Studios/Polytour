@@ -62,6 +62,9 @@ import { useMoneyMoves } from "./useMoneyMoves.js";
 import "./MatchView.css";
 import "./ToolDrawer.css";
 
+// Listed here, so that the first page never carries their addresses.
+export { MATCH_PICTURES } from "./match-pictures.js";
+
 type GameTool = "journal" | "proof" | "room" | null;
 
 /**

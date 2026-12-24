@@ -24,7 +24,7 @@ await page
 await page.addStyleTag({
   content: `
     .topbar, .lobby-footer, .welcome-copy, .board-center-picker { visibility: hidden !important; }
-    .welcome-world { position: fixed !important; inset: -10px -14px -170px 446px !important; }
+    .welcome-world { position: fixed !important; inset: -10px -14px -90px 446px !important; }
     .welcome-board-preview { position: absolute !important; inset: 0 !important; }
     .player-crew {
       visibility: visible; position: fixed !important; z-index: 2;

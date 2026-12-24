@@ -37,7 +37,10 @@ import {
   propertyRefund,
   propertyRent,
 } from "../../shared/engine/index.js";
-import type { BoardCenter as BoardCenterId } from "../board-center.js";
+import {
+  type BoardCenter as BoardCenterId,
+  DEFAULT_BOARD_CENTER,
+} from "../board-center.js";
 import { clampBoardZoom, interfaceZoom } from "../board-view.js";
 import type { AnimationContext } from "../director/director.js";
 import { director, useDirector } from "../director/director.js";
@@ -53,7 +56,6 @@ import {
 } from "../ui/board-display.js";
 import Icon from "../ui/Icon.js";
 import "./BoardScene.css";
-import { useAmbientMotion } from "./ambient.js";
 import { BoardCenter } from "./BoardCenter.js";
 import {
   NAME_OPACITY,
@@ -141,6 +143,7 @@ import {
 } from "./surprise-pictures.js";
 import { AMBIENT, SHADES, SUN } from "./toon.js";
 import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./town-layout.js";
+import { useAmbientLife } from "./use-ambient-life.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -180,7 +183,7 @@ type BoardProps = {
   onWebGlAvailableChange?: (available: boolean) => void;
   pan?: BoardPan;
   graphics?: ClientSettings["graphics"];
-  /** What fills the middle of the board; the 3D town by default. */
+  /** What fills the middle of the board. */
   center?: BoardCenterId;
   saleSeat?: Seat;
   /** The properties chosen so far in this seat's forced sale. */
@@ -1284,7 +1287,7 @@ function SceneContent(props: BoardProps) {
       ? props.pickSeat
       : undefined;
   const potato = props.graphics === "potato";
-  const center = props.center ?? "town";
+  const center = props.center ?? DEFAULT_BOARD_CENTER;
   const lowGraphics = (props.graphics ?? "high") !== "high";
   const rotation = props.rotation ?? DEFAULT_BOARD_ROTATION;
   const yaw = props.yaw ?? 0;
@@ -1300,12 +1303,8 @@ function SceneContent(props: BoardProps) {
       : props.picked == null
         ? []
         : [props.picked];
-  const { camera, invalidate, size, gl, viewport } = useThree();
-  const ambient = useAmbientMotion({
-    state,
-    preview,
-    lowGraphics,
-  });
+  const { camera, scene, invalidate, size, gl, viewport } = useThree();
+  const life = useAmbientLife({ state, preview, lowGraphics });
   const pawns = useRef<(THREE.Group | null)[]>([]);
   const dice = useRef<(THREE.Group | null)[]>([]);
   const diceMaterials = useRef<(THREE.MeshToonMaterial | null)[]>([]);
@@ -2367,6 +2366,12 @@ function SceneContent(props: BoardProps) {
     if (championFlight.current) championFlight.current.visible = false;
     if (state || preview) invalidate();
   }, [state, preview, invalidate]);
+  useLayoutEffect(() => {
+    // Every board is a new WebGL context, with some forty shaders to build. The
+    // first frame would wait for them one after the other; asked for together
+    // before it, the driver builds them side by side.
+    gl.compile(scene, camera);
+  }, [gl, scene, camera]);
   useEffect(() => {
     gl.setClearColor("#000000", 0);
   }, [gl]);
@@ -2451,7 +2456,7 @@ function SceneContent(props: BoardProps) {
             state={state}
             config={boardConfig}
             preview={preview}
-            animated={ambient}
+            life={life}
             handle={downtown}
           />
         )}
@@ -2462,13 +2467,13 @@ function SceneContent(props: BoardProps) {
         <ChampionshipMarker
           key={`${state?.championshipHost?.tile}:${state?.championshipHost?.multiplier}`}
           state={state}
-          animated={ambient}
+          life={life}
           markerRef={champion}
         />
         <Landmarks
           boardRule={rule}
           state={state}
-          animated={ambient}
+          life={life}
           lowGraphics={lowGraphics}
           potato={potato}
         />
@@ -2528,7 +2533,7 @@ function SceneContent(props: BoardProps) {
           <meshBasicMaterial color="#e8a321" toneMapped={false} />
         </mesh>
         <group ref={championFlight} visible={false}>
-          <ChampionshipCup multiplier={null} animated={ambient} />
+          <ChampionshipCup multiplier={null} life={life} />
         </group>
         <sprite ref={gain} visible={false} renderOrder={6}>
           <spriteMaterial depthTest={false} transparent toneMapped={false} />
@@ -2753,7 +2758,7 @@ export default function BoardScene(props: BoardProps) {
       data-scene-ready="false"
       data-low-graphics={lowGraphics}
       data-graphics-quality={graphics}
-      data-board-center={props.center ?? "town"}
+      data-board-center={props.center ?? DEFAULT_BOARD_CENTER}
       data-sale-active={
         !props.preview && saleTargets(props.state, props.saleSeat).length > 0
       }

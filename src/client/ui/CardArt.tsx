@@ -135,15 +135,6 @@ export function cardSubject(card: Card): string {
   return SUBJECTS[`./cards/${card.toLowerCase().replaceAll(" ", "-")}.webp`];
 }
 
-/** Fetches every subject, so that the first card drawn shows at once. */
-export function preloadCardArt() {
-  for (const url of Object.values(SUBJECTS)) {
-    const image = new Image();
-    image.fetchPriority = "low";
-    image.src = url;
-  }
-}
-
 /** A card's picture: its subject over the colour of what the card does. */
 export default function CardArt({
   card,
