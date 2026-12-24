@@ -199,13 +199,13 @@ describe("the sound of an event", () => {
       });
   });
 
-  it("still plays the flight this screen paid for, and only that one", () => {
+  it("still plays the plane of a World Tour, whoever flies", () => {
     const late = (seat: Seat) => {
       const { leave, leaving } = flight(seat);
       return cuesFor(leave, context({ ...leaving, playbackRate: 2.5 }), [ME]);
     };
     expect(late(ME).main).toMatchObject({ sound: "travel", own: true });
-    expect(late(1)).toEqual({ steps: [] });
+    expect(late(1).main).toMatchObject({ sound: "travel", own: false });
   });
 });
 
@@ -288,6 +288,34 @@ describe("one main sound at a time", () => {
     expect(log).toEqual(["1000 rent"]);
   });
 
+  it("leaves out a knock that a busy page lets fall on the next one", () => {
+    let held: (() => void)[] | null = [];
+    const played: number[] = [];
+    const sounds = new GameSounds(
+      {
+        play: () => played.push(Date.now()),
+        stop: () => {},
+        now: () => Date.now(),
+        after: (_, callback) => {
+          held?.push(callback);
+          return () => {};
+        },
+        random: () => 0.5,
+      },
+      () => [ME],
+    );
+    void sounds.animate(walk({ steps: 3 }), context());
+    // Two of them are late and come at once; the third is on time.
+    const [first, second, third] = held;
+    held = null;
+    first?.();
+    second?.();
+    expect(played).toHaveLength(1);
+    vi.advanceTimersByTime(300);
+    third?.();
+    expect(played).toHaveLength(2);
+  });
+
   it("gives way to the salary on the very step that reaches Start", () => {
     const { sounds, log } = setup();
     void sounds.animate(
@@ -350,13 +378,17 @@ describe("one main sound at a time", () => {
       expect(main(log)).toEqual(["0 turn", "600 stop turn", "600 travel"]);
     });
 
-    it("gives way as usual when somebody else flies", () => {
-      const { sounds, log } = setup(plane);
+    it("is heard to its end when somebody else flies, only more quietly", () => {
+      const { sounds, log, gains } = setup(plane);
       fly(sounds, 1);
       vi.advanceTimersByTime(1_000);
+      void sounds.animate(buy(1), context());
+      vi.advanceTimersByTime(1_000);
+      // Close enough to the end of the plane to wait for it.
       void sounds.animate(turn(ME), context());
       vi.advanceTimersByTime(8_000);
-      expect(main(log)).toEqual(["0 travel", "1000 stop travel", "1000 turn"]);
+      expect(main(log)).toEqual(["0 travel", `${PLANE} turn`]);
+      expect(gains[0]).toBe(MIX.others);
     });
 
     it("starts a little late when its file has only just been requested", () => {
