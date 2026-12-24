@@ -7,7 +7,7 @@ try {
   }
   const version = bumpVersion(process.cwd(), args[0] as Bump);
   console.log(
-    `Prepared release ${version}. Review package.json and CHANGELOG.md, then commit and tag explicitly.`,
+    `Prepared release ${version}. Review package.json, CHANGELOG.md and CHANGELOG.fr.md, then commit and tag explicitly.`,
   );
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
