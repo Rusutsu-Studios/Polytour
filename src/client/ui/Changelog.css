@@ -41,10 +41,6 @@
   padding: 22px 30px 34px;
   min-height: 0;
 }
-.changelog-language {
-  margin-bottom: 22px;
-  font-size: 15px;
-}
 /* The version hangs in the margin and follows its own notes. */
 .changelog-release {
   display: grid;
