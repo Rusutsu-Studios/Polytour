@@ -29,6 +29,7 @@ export class GameSounds implements SceneAnimator {
   private current: { cue: Cue; start: number; end: number } | null = null;
   private waiting: { cue: Cue; cancel: () => void } | null = null;
   private lastStart = new Map<SoundId, number>();
+  private lastStep = Number.NEGATIVE_INFINITY;
   private timers = new Set<() => void>();
   private output: SoundOutput;
   private localSeats: () => readonly Seat[];
@@ -81,6 +82,9 @@ export class GameSounds implements SceneAnimator {
 
   private step(index: number) {
     if (this.playing() || this.waiting) return;
+    const now = this.output.now();
+    if (now - this.lastStep < AUDIO_TIMING.lateStepGap) return;
+    this.lastStep = now;
     const sound = STEPS[index % STEPS.length] ?? STEPS[0];
     // The knocks climb a little, like the original wooden tick of the walk.
     this.output.play(sound, MIX.step, 1 + Math.min(index, 11) * 0.03);

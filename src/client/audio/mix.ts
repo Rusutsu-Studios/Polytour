@@ -35,6 +35,8 @@ export const AUDIO_TIMING = {
   repeatGap: 1_500,
   /** Two knocks of a walking pawn are never closer than this. */
   stepGap: 280,
+  /** Knocks held up by a busy page would fall together, twice as loud. */
+  lateStepGap: 140,
 } as const;
 
 /** Hearing is logarithmic: the square gives the slider an even feel. */
