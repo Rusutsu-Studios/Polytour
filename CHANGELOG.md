@@ -6,6 +6,49 @@ application updates, independently of GitHub tags or release publication.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-24
+
+### Added
+
+- Buying out a city now rings the till, like any purchase, and building houses or a Hotel
+  sounds like four quick blows of a hammer.
+- Six new pieces to choose from: a hot-air balloon, a sailing ship, a steam train, a
+  scooter, a globe and a pile of suitcases.
+
+### Changed
+
+- The plane of another player's World Tour now plays to its end, like your own.
+- When the turn passes, the dice make a small jump and turn around themselves while they
+  take the next player's colour, instead of changing it all at once.
+- Every piece is now a real game piece, lacquered in your colour with gold trims. The
+  car, the duck, the top hat, the cat, the dog and the dinosaur are sculpted again.
+- The little faces are gone. A piece now shows its mood by moving: it hops when you win,
+  leans when things go wrong and lies down during a pause.
+- The home page shows the pieces larger, standing on the edge of the new game panel.
+- The cap, the beanie, the wizard, the rocket, the robot and the boat are no
+  longer available. In a game already under way, each is replaced by one of the new
+  pieces, and nobody ends up with the same one as somebody else.
+- A pawn alone on a space now stands in the middle of it instead of at its edge. When
+  others join it, they make room for each other, up to eight, and close up again when one
+  leaves. A pawn on its way goes round those who are waiting.
+- The price of a World Tour now flies to the World Tour space, not to the bank on Start.
+
+### Fixed
+
+- The steps of a pawn all sound equally loud. Now and then, one of them was much louder
+  than the others.
+- The shadow of the dice touches them again: a bright line no longer runs between a die
+  and its shadow.
+- The list of cities opens again when you click it for the championship, a World Tour or a
+  card. It leaves once the only possible city is chosen.
+- The bar that shows how long a message stays no longer sticks out of the rounded corners
+  of its button. The rays of the message go on into its point.
+- The game now always opens over a secure connection, so nobody on the same Wi-Fi
+  can read your session and play in your place. If your game was open at an address
+  starting with `http://`, go back in with the room code.
+- The pages of the game now run only the game's own code, and another site can no
+  longer show the game inside its own page.
+
 ## [0.9.0] - 2026-12-24
 
 ### Added

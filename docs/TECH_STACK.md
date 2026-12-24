@@ -33,6 +33,7 @@ versions at scaffold time and record them in `package.json`; this doc records th
 | Live dice entropy | **Worker Web Crypto** | Fresh cryptographically secure bytes for every roll, uniform rejection sampling, no network wait. | `Math.random`, client-chosen dice, a public deterministic seed. |
 | Legacy beacon compatibility | **drand-client** | Retained signature verification for saved drand rooms and compatibility tools; absent from normal new-room settings. | Breaking saved commitments or mislabelling server draws as publicly verified. |
 | Simulator runner | **tsx** (development only) | Runs the same TypeScript engine with Node, without a separate emit/build step. | A second implementation of the rules in a simulator. |
+| Mesh reduction | **meshoptimizer** (development only) | Brings each sculpted piece of `tools/pawns` down to a mesh the board can afford, keeping its silhouette and its colours. MIT, WebAssembly, no native build. | three.js `SimplifyModifier` (slower, ignores colours), Blender (a manual step outside the repository). |
 | PWA | **vite-plugin-pwa** | Installable, offline shell, precached assets. | Hand-written service worker. |
 
 The playable prototype installs only the layers it uses. It keeps ordinary CSS

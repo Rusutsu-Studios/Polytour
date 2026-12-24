@@ -20,7 +20,7 @@ export type PawnPlace = { readonly place: number; readonly count: number };
 export const ALONE: PawnPlace = { place: 0, count: 1 };
 
 type Formation = {
-  /** Size of the figurines, whose base has a radius of 0.203. */
+  /** Size of the pieces, whose base has a radius of 0.203. */
   readonly scale: number;
   /**
    * Places on a lot: across its print from the middle, then up from the edge

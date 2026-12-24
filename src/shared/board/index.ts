@@ -36,6 +36,7 @@ export {
   PAWNS,
   type PawnHolder,
   type PawnId,
+  savedPawn,
 } from "./pawns.js";
 export {
   SEAT_PLACES,

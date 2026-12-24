@@ -225,13 +225,13 @@
   background: var(--sky);
 }
 
-/* The crew looks over the bottom edge of a short page. */
+/* The pieces stand on the bottom edge of a short page. */
 .settings-floor {
   --crew-height: 104px;
   position: relative;
   margin: auto 0 -24px;
   padding-top: calc(var(--crew-height) + 20px);
-  /* The foot of the sheet cuts the figurines: they never make it scroll. */
+  /* The foot of the sheet cuts their shadows: they never make it scroll. */
   overflow: clip;
 }
 .settings-floor > .player-crew {

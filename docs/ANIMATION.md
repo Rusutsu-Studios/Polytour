@@ -64,8 +64,8 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   event queue, change a shared rule or send a server intent.
 - **Lighting:** one ambient light and one warm sun with soft shadows, both set in
   `client/scene/toon.ts`. There is no hemisphere or fill light and no environment
-  map, so shades stay flat. Only the golden cup and the glass of the landmarks
-  shine, with painted glossy matcaps.
+  map, so shades stay flat. Only the players' pieces, the golden cup and the glass of
+  the landmarks shine, with painted glossy matcaps.
 - **Post:** ACES/AgX tone mapping, *selective* bloom (coins, landmarks, UI glows only),
   light vignette, SMAA. Bloom and shadows are the first things to drop on low tiers.
 - **Player identity:** one color per seat, used on pawns, roofs, ownership flags,
@@ -205,7 +205,8 @@ only while that kind stands on the board.
 - **Drawn look:** toys are shaded like an illustration, in flat steps, not like
   plastic. `client/scene/toon.ts` holds the board's two lights and the three shades
   a face can take by its turn to the sun: roofs, walls toward the sun, walls away
-  from it. Give every new toy `meshToonMaterial` with `gradientMap={SHADES}`; tiles,
+  from it. Give every new toy `meshToonMaterial` with `gradientMap={SHADES}`; the
+  players' pieces have their own lacquer (see Pawns below), and tiles,
   lawn and the board's edge stay `meshStandardMaterial`, because they are flat prints.
   The ambient light reaches every side alike: a hemisphere light would put a gradient
   back into each step. It is set so that printed tiles look as bright as they did before.
@@ -248,13 +249,29 @@ only while that kind stands on the board.
   `hotels/index.ts`, statically from `ui/`.
 - **All sides:** every building has windows on four sides because the player can turn
   the board. The front door faces the default camera.
-- **Pawns:** one figurine per seat with its own hat. The hat always covers the
-  top of the head and leaves the face open to the camera. `ui/PawnPortrait.tsx` draws
-  the same four hats as inline SVG for the HUD, the lobby, the moments and the
-  podium, with a mood (calm, joy, sad, shock, asleep, dizzy): change a hat in both
-  places.
+- **Pawns:** twelve pieces of a classic board game (car, balloon, duck, top hat, sailing
+  ship, train, cat, scooter, dog, globe, suitcases, dinosaur), lacquered in the player's
+  colour with gold trims; the yellow player's are copper, or they would vanish.
+  Pieces are objects: no smile and no eyes on a thing, only small black beads on animals.
+  Each is sculpted in code, in `tools/pawns/figures/`, as a distance field: parts melt
+  into each other like clay. `pnpm exec tsx tools/pawns/build.ts` turns
+  the ones in `PAWNS` into `scene/pawns/pieces.bin` (one light mesh each) and into
+  `public/assets/pawns/` (a portrait in each of the eight colours, from the same
+  sculpture and lights), so the board and the interface always show the same piece. That
+  folder also holds a plane, a rocket, an elephant and a crown, kept in reserve;
+  `--look plane` draws one into `.local/pawns/` without changing the game.
+- **Gloss of the pawns:** `scene/pawns/reflections.png` holds what the lacquer, gold and
+  copper look like at every angle, baked in the board's own light.
+  `scene/pawns/lacquer.ts` reads it by the direction a surface faces on screen: one mesh
+  and one draw call per piece, and no environment map. It holds because the camera
+  never turns, only the board under it does. After a change to the lights of `toon.ts`,
+  build the pieces again.
+- **Moods:** `ui/PawnPortrait.tsx` shows a portrait in the HUD, the lobby, the moments
+  and the podium. A piece has no face: it hops with joy, leans when sad, jolts back when
+  shocked, sways when dizzy and lies on its side when asleep. `PawnPortrait.css` gives
+  every mood a pose first, then a movement; reduced motion keeps the pose alone.
 - **Waiting pawns:** `Pawn.tsx` draws the player in turn solid. The others are the
-  same figure, evenly see-through from the hat to the base and with no line around it:
+  same piece, evenly see-through from its top to its base and with no line around it:
   a solid base under a faint body looked like two objects. A waiting pawn is mostly
   there (65%) where it hides nothing, and fainter (32%) before a printed name or amount or
   the name of a corner, which `pawn-cover.ts` tells for its place and for the way the
@@ -272,9 +289,11 @@ only while that kind stands on the board.
   Places run from left to right and are taken in the order of the seats, so nobody
   crosses when somebody comes or goes. On a corner they fill the free inner quarter.
   Bankrupt players keep no place. Up to four pawns all stay in view; eight leave some
-  with little more than a hat. `pawn-places.test.ts` and `pawn-cover.test.ts` hold these
+  with little more than their top. `pawn-places.test.ts` and `pawn-cover.test.ts` hold these
   rules.
-- **Limits:** `models.test.ts` keeps each model on its plot and under the height that
+- **Limits:** `pawns/pieces.test.ts` keeps each piece on its base, under 0.86 high and
+  under 2,700 triangles, with more than a third of it in the player's own colour.
+  `models.test.ts` keeps each model on its plot and under the height that
   the framing and the town's visibility tests assume, and bounds triangle counts.
   Small details use few segments: software rendering pays for every triangle.
   `hotels/hotels.test.ts` holds the city Hotels to the rules of `hotels/measure.ts`:

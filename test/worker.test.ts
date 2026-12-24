@@ -4932,9 +4932,9 @@ describe("Room leader, waiting room and shared screens", () => {
     const hostSocket = await connect(host);
     const welcome = await hostSocket.next("welcome");
     expect(welcome.lobby.seats.map((seat) => seat.pawn)).toEqual([
-      "cap",
-      "beanie",
-      "wizard",
+      "car",
+      "balloon",
+      "duck",
       "top-hat",
     ]);
     for (const [name, seat] of [
@@ -4964,7 +4964,7 @@ describe("Room leader, waiting room and shared screens", () => {
       await roomOp(hostSocket, "old-room-pawn", {
         type: "choose-pawn",
         seat: 0,
-        pawn: "car",
+        pawn: "cat",
       }),
     ).toBe("ack");
     expect(
@@ -4975,11 +4975,57 @@ describe("Room leader, waiting room and shared screens", () => {
     ).toBe("ack");
     const lobby = await lobbyOf(host.roomCode);
     expect(lobby.seats.map((seat) => seat.pawn)).toEqual([
-      "car",
+      "cat",
+      "balloon",
+      "duck",
+      "top-hat",
+    ]);
+  });
+
+  it("gives everyone at a table saved with former figurines a piece of their own", async () => {
+    const host = await create(undefined, 7);
+    const stub = env.GAME_ROOM.getByName(host.roomCode);
+    const former = [
+      "cap",
       "beanie",
       "wizard",
       "top-hat",
-    ]);
+      "robot",
+      "car",
+      "boat",
+      "rocket",
+    ];
+    await runInDurableObject(stub, (_instance, durableState) => {
+      for (const [seat, pawn] of former.entries())
+        durableState.storage.sql.exec(
+          "UPDATE seats SET pawn=? WHERE seat=?",
+          pawn,
+          seat,
+        );
+    });
+    await evictDurableObject(stub);
+    const pieces = [
+      "scooter",
+      "suitcase",
+      "balloon",
+      "top-hat",
+      "globe",
+      "car",
+      "ship",
+      "train",
+    ];
+    const hostSocket = await connect(host);
+    const { lobby } = await hostSocket.next("welcome");
+    expect(lobby.seats.map((seat) => seat.pawn)).toEqual(pieces);
+    expect(
+      await roomOp(hostSocket, "former-start", {
+        type: "start",
+        fillBots: false,
+      }),
+    ).toBe("ack");
+    expect(
+      (await lobbyOf(host.roomCode)).seats.map((seat) => seat.pawn),
+    ).toEqual(pieces);
   });
 
   it("plays a full table of eight and completes a small one to four", async () => {
@@ -5034,9 +5080,9 @@ describe("Room leader, waiting room and shared screens", () => {
     const pawns = async () =>
       (await lobbyOf(host.roomCode)).seats.map((seat) => seat.pawn);
     expect(await pawns()).toEqual([
-      "cap",
-      "beanie",
-      "wizard",
+      "car",
+      "balloon",
+      "duck",
       "top-hat",
       null,
       null,
@@ -5058,9 +5104,9 @@ describe("Room leader, waiting room and shared screens", () => {
       }).success,
     ).toBe(false);
     // A bot gives its figurine up and takes another one.
-    expect(await choose(boSocket, "from-bot", 1, "wizard")).toBe("ack");
+    expect(await choose(boSocket, "from-bot", 1, "duck")).toBe("ack");
     const chosen = await pawns();
-    expect(chosen.slice(0, 2)).toEqual(["dog", "wizard"]);
+    expect(chosen.slice(0, 2)).toEqual(["dog", "duck"]);
     expect(new Set(chosen.slice(0, 4)).size).toBe(4);
     expect(
       await roomOp(hostSocket, "sam", {
@@ -5080,10 +5126,10 @@ describe("Room leader, waiting room and shared screens", () => {
       await roomOp(hostSocket, "start", { type: "start", fillBots: false }),
     ).toBe("ack");
     const started = await pawns();
-    expect(started.slice(0, 2)).toEqual(["dog", "wizard"]);
+    expect(started.slice(0, 2)).toEqual(["dog", "duck"]);
     expect(started[2]).toBe("car");
     expect(started[4]).toBeNull();
-    expect(await choose(hostSocket, "late", 0, "boat")).toBe(
+    expect(await choose(hostSocket, "late", 0, "ship")).toBe(
       "game-already-started",
     );
     // The friend who takes the bot's place keeps the bot's figurine.
@@ -5725,7 +5771,7 @@ describe("Room leader, waiting room and shared screens", () => {
     expect((await lobbyOf(host.roomCode)).seats[1]).toEqual({
       seat: 1,
       name: "Sam",
-      pawn: "beanie",
+      pawn: "balloon",
       control: "human",
       online: true,
       controller: 0,

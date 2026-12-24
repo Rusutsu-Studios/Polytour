@@ -72,9 +72,9 @@ test("friends take over bots in a running match of eight, and keep their seat", 
   // A pawn that a bot holds is free to take; the bot gets another one.
   await leader.getByRole("button", { name: "Changer de pion" }).click();
   const picker = leader.getByRole("dialog");
-  await picker.getByRole("button", { name: /^Voiture/ }).click();
+  await picker.getByRole("button", { name: /^Montgolfière/ }).click();
   await expect(
-    leader.locator('.lobby-seat[data-seat="0"] [data-pawn="car"]'),
+    leader.locator('.lobby-seat[data-seat="0"] [data-pawn="balloon"]'),
   ).toBeVisible();
   const held = await leader
     .locator(".lobby-seat.filled [data-pawn]")

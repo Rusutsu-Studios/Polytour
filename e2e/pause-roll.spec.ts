@@ -81,19 +81,21 @@ test("a pause during a roll on the Island plays the roll again afterwards", asyn
   await expect(playing).toContainText("Camille");
   expect(await moved()).toBe(false);
 
-  // The figurines stand behind the edge of the menu, its outline whole.
+  // The pieces stand on the edge of the menu, their feet clear of its title.
   const crew = await page.evaluate(() => {
-    const crew = document.querySelector(".player-crew");
-    const menu = document.querySelector(".pause-dialog");
-    if (!crew || !menu) throw new Error("Expected the pause menu's figurines");
+    const box = (selector: string) => {
+      const element = document.querySelector(selector);
+      if (!element) throw new Error(`${selector} missing`);
+      return element.getBoundingClientRect();
+    };
+    const feet = box(".player-crew").bottom;
     return {
-      gap:
-        menu.getBoundingClientRect().top - crew.getBoundingClientRect().bottom,
-      cut: getComputedStyle(crew).overflowY,
+      over: feet - box(".pause-dialog").top,
+      title: box(".pause-dialog h2").top - feet,
     };
   });
-  expect(Math.abs(crew.gap)).toBeLessThan(0.05);
-  expect(crew.cut).toBe("clip");
+  expect(crew.over).toBeGreaterThan(0);
+  expect(crew.title).toBeGreaterThan(0);
 
   await page
     .locator(".pause-dialog")

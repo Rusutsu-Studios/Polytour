@@ -210,6 +210,9 @@ debug socket has been removed; `/api/health` remains.
   seat. Intents carry an optional `seat` for a local player; a device may only name
   its own seat or its local players (`not-your-seat`). Local players connect,
   disconnect and get their 60-second grace together with their device.
+- Protocol version 12 changes the values of `pawn`: six figurines made way for six
+  pieces (`scooter`, `suitcase`, `balloon`, `train`, `globe`, `ship`). Older clients
+  reload; a room saved with a former value sends the piece that replaces it.
 - Protocol version 11 opens seats 4 to 7 and adds `claim-seat`, `decline-claim`,
   `replace-bot-local`, `choose-pawn`, `consider` / `considering`,
   `lobby.waiting[n].wants`, `lobby.seats[n].pawn`, `absent` and `missed`, the

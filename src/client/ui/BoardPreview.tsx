@@ -7,7 +7,14 @@ import { useSettings } from "../settings/store.js";
 import BoardFallback from "./BoardFallback.js";
 import SpaceArt from "./SpaceArt.js";
 
-export const BoardScene = lazy(() => import("../scene/BoardScene.js"));
+/** The board, with every piece it may have to stand on it. */
+export const BoardScene = lazy(async () => {
+  const [scene] = await Promise.all([
+    import("../scene/BoardScene.js"),
+    import("../scene/pawns/files.js").then(({ loadPawns }) => loadPawns()),
+  ]);
+  return scene;
+});
 
 export class SceneBoundary extends Component<
   { children: ReactNode; fallback: ReactNode; onError?: () => void },
@@ -61,7 +68,7 @@ export default function BoardPreview({
   onAvailable,
 }: {
   config: GameConfig;
-  /** The figurines standing on Start: everyone at the lobby's table. */
+  /** The pieces standing on Start: everyone at the lobby's table. */
   pawns?: Readonly<Partial<Record<Seat, PawnId>>>;
   viewResetKey: number;
   onSelect: (tile: number) => void;

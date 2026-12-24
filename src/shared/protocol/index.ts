@@ -20,10 +20,11 @@ import type { DiceCommitment, DiceProof } from "../randomness/types.js";
 import type { RoomDiagnostics } from "./room-diagnostics.js";
 import { z } from "./zod.js";
 
-// Version 11 opens eight places and lets a person ask, during a match, for the
+// Version 12 replaces six of the twelve pieces a player can choose. Version 11
+// opened eight places and let a person ask, during a match, for the
 // place of a bot or of a player who is gone; version 10 added the public
 // PurchaseUnaffordable notice. Stale clients reload.
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 12;
 /**
  * Closes the socket of someone the leader did not let into the room, or took
  * out of the lobby. The close reason tells which.

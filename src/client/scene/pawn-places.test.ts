@@ -23,7 +23,6 @@ import {
   tilePoint,
   tileSide,
 } from "./board-layout.js";
-import { pawnGeometry } from "./models.js";
 import {
   ALONE,
   namedAbove,
@@ -33,6 +32,8 @@ import {
   pawnScale,
   pawnSpot,
 } from "./pawn-places.js";
+import { testPieces } from "./pawns/fixture.js";
+import { pieceGeometry } from "./pawns/pieces.js";
 
 /** Radius of a pawn's base, before scaling. */
 const BASE = 0.203;
@@ -72,10 +73,12 @@ function lotPoints(tile: number) {
   };
 }
 
+const pieces = testPieces();
+
 /** The faces of a pawn turned to the camera, as weighted screen points. */
 function drawnFigure(pawn: PawnId, size: number) {
-  const geometry = pawnGeometry(pawn, "#be3d24");
-  // The figurine faces the camera, as in Pawn.tsx.
+  const geometry = pieceGeometry(pieces[pawn], "#be3d24").toNonIndexed();
+  // The piece faces the camera, as in Pawn.tsx.
   geometry.rotateY(Math.PI / 4).scale(size, size, size);
   const position = geometry.getAttribute("position");
   const corner = (vertex: number) =>

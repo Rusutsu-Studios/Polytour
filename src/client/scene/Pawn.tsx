@@ -7,11 +7,13 @@ import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS } from "../ui/board-display.js";
 import { LOT_TOP, type Vec3 } from "./board-layout.js";
 import { pawnSignTexture } from "./board-textures.js";
-import { pawnGeometry } from "./models.js";
 import { type PawnPlace, pawnScale, pawnSpot } from "./pawn-places.js";
-import { SHADES } from "./toon.js";
+import { pieceOf } from "./pawns/files.js";
+import { gloss } from "./pawns/gloss.js";
+import { type Metal, metalFor } from "./pawns/paint.js";
+import { pieceGeometry } from "./pawns/pieces.js";
 
-// The base of a figurine lies this far below its own origin.
+// The base of a piece lies this far below its own origin.
 const PAWN_BASE = 0.03;
 /** The point of a sign over the head of a pawn, whatever its size. */
 const SIGN_HEIGHT = 0.7;
@@ -49,7 +51,7 @@ export function pawnPosition(tile: number, place: PawnPlace): Vec3 {
 
 const FIGURE = "pawn-figure";
 /**
- * The figurine and its disc inside the group of a pawn. The scene sizes them for
+ * The piece and its disc inside the group of a pawn. The scene sizes them for
  * the space they stand on; the sign beside them keeps its own size.
  */
 export function pawnFigure(pawn: THREE.Group): THREE.Object3D {
@@ -105,32 +107,35 @@ function PawnSign({
   );
 }
 
-/** The figurine of a player in turn: one mesh in its own colours. */
-function SolidFigurine({ geometry }: { geometry: THREE.BufferGeometry }) {
+type Drawn = { geometry: THREE.BufferGeometry; metal: Metal };
+
+/** The piece of a player in turn: one mesh in its own colours. */
+function SolidPiece({ geometry, metal }: Drawn) {
   return (
-    <mesh geometry={geometry} castShadow renderOrder={SOLID_ORDER}>
-      <meshToonMaterial gradientMap={SHADES} vertexColors transparent />
-    </mesh>
+    <mesh
+      geometry={geometry}
+      material={gloss(metal)}
+      castShadow
+      renderOrder={SOLID_ORDER}
+    />
   );
 }
 
 /**
- * The figurine of a waiting player: the same one, evenly see-through from its hat
- * to its base, without any line around it.
+ * The piece of a waiting player: the same one, evenly see-through from its top to
+ * its base, without any line around it.
  *
  * It is made of overlapping parts, so its nearest surface is found first, in a
- * pass that draws no colour: without it, the head would show inside the hat. That
+ * pass that draws no colour: without it, the seats would show inside the car. That
  * pass is transparent too: drawn with the opaque meshes, it would hide the space
  * behind the pawn. It comes before every colour of the pawns, so of two
  * overlapping ones only the nearer one shows.
  */
-function WaitingFigurine({
+function WaitingPiece({
   geometry,
+  metal,
   hiding,
-}: {
-  geometry: THREE.BufferGeometry;
-  hiding: boolean;
-}) {
+}: Drawn & { hiding: boolean }) {
   return (
     <>
       <mesh geometry={geometry} castShadow renderOrder={SHAPE_ORDER}>
@@ -142,15 +147,11 @@ function WaitingFigurine({
           polygonOffsetUnits={1}
         />
       </mesh>
-      <mesh geometry={geometry} renderOrder={SEE_THROUGH_ORDER}>
-        <meshToonMaterial
-          gradientMap={SHADES}
-          vertexColors
-          transparent
-          opacity={hiding ? READ_THROUGH : SEE_THROUGH}
-          depthWrite={false}
-        />
-      </mesh>
+      <mesh
+        geometry={geometry}
+        material={gloss(metal, hiding ? READ_THROUGH : SEE_THROUGH)}
+        renderOrder={SEE_THROUGH_ORDER}
+      />
     </>
   );
 }
@@ -185,7 +186,11 @@ export function Pawn({
   const { t } = useLocale();
   const { invalidate } = useThree();
   const color = PLAYER_COLORS[seat];
-  const geometry = useMemo(() => pawnGeometry(pawn, color), [pawn, color]);
+  const metal = metalFor(color);
+  const geometry = useMemo(
+    () => pieceGeometry(pieceOf(pawn), color),
+    [pawn, color],
+  );
   useEffect(() => () => geometry.dispose(), [geometry]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another look needs a new frame.
   useEffect(() => {
@@ -217,12 +222,12 @@ export function Pawn({
             <meshBasicMaterial color="#ffcf59" transparent toneMapped={false} />
           </mesh>
         )}
-        {/* The figurine faces the camera. */}
+        {/* The piece faces the camera. */}
         <group position={[0, PAWN_BASE, 0]} rotation={[0, Math.PI / 4, 0]}>
           {solid ? (
-            <SolidFigurine geometry={geometry} />
+            <SolidPiece geometry={geometry} metal={metal} />
           ) : (
-            <WaitingFigurine geometry={geometry} hiding={hiding} />
+            <WaitingPiece geometry={geometry} metal={metal} hiding={hiding} />
           )}
         </group>
       </group>
