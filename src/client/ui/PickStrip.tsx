@@ -173,7 +173,8 @@ export default function PickStrip({
         )}
       </div>
       <div className="strip-side">
-        {choices.length > 0 && (
+        {/* Once the only space is chosen, a list has nothing left to offer. */}
+        {choices.length > (picked ? 1 : 0) && (
           // The card already shows the choice, so the closed list only says
           // that it is one. The real control lies over it.
           <span className="button quiet strip-list">
