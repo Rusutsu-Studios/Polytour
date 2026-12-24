@@ -3,7 +3,7 @@ import * as THREE from "three";
 // The light of an illustration: a face takes one of three flat shades, by how far
 // it turns toward the sun, instead of a smooth gradient. BoardScene lights the
 // board with these values, every toy takes its shades from SHADES, and
-// hotels/picture.ts draws the city cards with the same ones.
+// buildings/picture.ts draws the plants of the city cards with the same ones.
 
 /** Reaches every face alike, so whatever faces away from the sun is one flat tone. */
 export const AMBIENT = { color: "#fffdfa", intensity: 1.56 } as const;

@@ -16,7 +16,12 @@ import "./CityIllustration.css";
 // the first page.
 let loaded: ComponentType<LotImageProps> | null = null;
 const load = async () => {
-  const file = await import("../scene/LotImage.js");
+  const [file] = await Promise.all([
+    import("../scene/LotImage.js"),
+    import("../scene/buildings/files.js").then(({ loadBuildings }) =>
+      loadBuildings(),
+    ),
+  ]);
   loaded = file.default;
   return file;
 };

@@ -1,21 +1,31 @@
 import { useId } from "react";
 import * as THREE from "three";
-import type { BoardRule } from "../../shared/board/index.js";
+import { type BoardRule, getBoard } from "../../shared/board/index.js";
 import type { BuildLevel } from "../../shared/board/types.js";
 import { tileColor } from "../ui/board-display.js";
-import { bake, type Part } from "./bake.js";
+import { bake } from "./bake.js";
 import { CAMERA_OFFSET } from "./board-layout.js";
 import { lotGround, mix } from "./board-textures.js";
-import { type HotelCity, hotelCity } from "./hotels/cities.js";
-import HotelImage, { CARD_DIRECTION } from "./hotels/HotelImage.js";
-import { HOTELS } from "./hotels/index.js";
-import { drawModel, FRAME, hotelView } from "./hotels/picture.js";
-import type { Model } from "./model.js";
+import {
+  buildingPicture,
+  CARD_DIRECTION,
+  DENSITY,
+  paper,
+  pictureFrame,
+  printed,
+} from "./buildings/card.js";
+import {
+  type BuildingName,
+  COUNTRY_HOUSES,
+  type CountryHouse,
+  hotelOf,
+} from "./buildings/cities.js";
+import { buildingOf } from "./buildings/files.js";
+import { buildingView, drawScenery } from "./buildings/picture.js";
 import {
   box,
   crownGeometry,
   INK,
-  lotModels,
   PLANK,
   palmParts,
   parasolGeometry,
@@ -33,8 +43,6 @@ import { SUN } from "./toon.js";
 const MIDDLE = { x: 120, y: 140, reach: 110 } as const;
 /** How thick the block under the print is. */
 const THICK = 17;
-/** Pixels per unit of the drawing, like the buildings of HotelImage. */
-const DENSITY = 2;
 
 const UP = new THREE.Vector3(0, 1, 0);
 const TOWARD = new THREE.Vector3(...CARD_DIRECTION).normalize();
@@ -47,16 +55,8 @@ const LIGHT = new THREE.Vector3(...SUN.position).applyAxisAngle(
     Math.atan2(CAMERA_OFFSET[0], CAMERA_OFFSET[2]),
 );
 
-const NOTHING = new THREE.BufferGeometry();
-for (const name of ["position", "normal", "color"])
-  NOTHING.setAttribute(name, new THREE.Float32BufferAttribute([], 3));
-const still = (parts: readonly Part[]): Model => ({
-  body: bake(parts),
-  trim: NOTHING,
-});
-
 /** A tree of the town, one large crown on a short trunk. */
-function tree(): Model {
+function tree() {
   const crown = crownGeometry().scale(0.15, 0.17, 0.15);
   const green = new THREE.Color("#6cb84a");
   const paint = crown.getAttribute("color");
@@ -67,7 +67,7 @@ function tree(): Model {
       paint.getY(vertex) * green.g,
       paint.getZ(vertex) * green.b,
     );
-  return still([
+  return bake([
     {
       geometry: tube(0.022, 0.03, 0.16, 8),
       color: WOOD,
@@ -78,13 +78,13 @@ function tree(): Model {
 }
 
 /** Land nobody owns yet: a yellow board with a house on it. */
-function sign(): Model {
+function sign() {
   // It faces the viewer, unlike the buildings.
   const facing = new THREE.Matrix4().makeRotationY(Math.PI / 4);
   const at = (x: number, y: number, z: number) =>
     facing.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z));
   const roof = prism().scale(0.17, 0.075, 0.012);
-  return still([
+  return bake([
     ...[-0.13, 0.13].map((x) => ({
       geometry: tube(0.016, 0.018, 0.2, 8),
       color: WOOD,
@@ -108,37 +108,30 @@ function sign(): Model {
 const SCENERY = {
   tree,
   sign,
-  palm: () => still(palmParts([0, 0, 0], 0.78, 2.6)),
-  parasol: () => still([{ geometry: parasolGeometry() }]),
-} satisfies Record<string, () => Model>;
+  palm: () => bake(palmParts([0, 0, 0], 0.78, 2.6)),
+  parasol: () => bake([{ geometry: parasolGeometry() }]),
+} satisfies Record<string, () => THREE.BufferGeometry>;
 type Scenery = keyof typeof SCENERY;
-type Building = Parameters<typeof HotelImage>[0]["of"];
 
-const isScenery = (of: Building | Scenery): of is Scenery => of in SCENERY;
-const isHotel = (of: Building | Scenery): of is HotelCity => of in HOTELS;
+const isScenery = (of: BuildingName | Scenery): of is Scenery => of in SCENERY;
 
-const LOTS = lotModels();
-const models = new Map<Building | Scenery, Model>();
-function modelOf(of: Building | Scenery): Model {
-  const known = models.get(of);
+const plants = new Map<Scenery, THREE.BufferGeometry>();
+function sceneryOf(of: Scenery) {
+  const known = plants.get(of);
   if (known) return known;
-  const made = isScenery(of)
-    ? SCENERY[of]()
-    : isHotel(of)
-      ? HOTELS[of]()
-      : LOTS[of];
-  models.set(of, made);
+  const made = SCENERY[of]();
+  plants.set(of, made);
   return made;
 }
 
-function paper(width: number, height: number) {
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(width);
-  canvas.height = Math.ceil(height);
-  const context = canvas.getContext("2d");
-  // Whoever holds the picture shows a plain block instead.
-  if (!context) throw new Error("This browser draws no pictures.");
-  return { canvas, context };
+/** The points of a model, and its triangles as places in that list. */
+function meshOf(of: BuildingName | Scenery) {
+  if (!isScenery(of)) return buildingOf(of);
+  const geometry = sceneryOf(of);
+  return {
+    position: geometry.getAttribute("position").array,
+    index: geometry.index?.array,
+  };
 }
 
 const pictures = new Map<string, string>();
@@ -211,67 +204,50 @@ function ground(tile: number, boardRule: BoardRule) {
 const SHADOW = { scale: 230, room: 230 * 1.7 } as const;
 
 /** What a model lays on the ground around it, turned like its picture. */
-function shadow(of: Building | Scenery) {
+function shadow(of: BuildingName | Scenery) {
   const { canvas, context } = paper(SHADOW.room, SHADOW.room);
   const middle = SHADOW.room / 2;
   context.fillStyle = "#1d2a4a";
   context.beginPath();
   const point = new THREE.Vector3();
   const corners = [0, 0, 0, 0, 0, 0];
-  const { body, trim } = modelOf(of);
-  for (const geometry of [body, trim]) {
-    const position = geometry.getAttribute("position");
-    for (let first = 0; first + 2 < position.count; first += 3) {
-      for (let corner = 0; corner < 3; corner++) {
-        point.fromBufferAttribute(position, first + corner);
-        point.addScaledVector(LIGHT, -point.y / LIGHT.y);
-        corners[corner * 2] = middle + point.dot(RIGHT) * SHADOW.scale;
-        corners[corner * 2 + 1] = middle - point.dot(RISE) * SHADOW.scale;
-      }
-      const [ax, ay, bx, by, cx, cy] = corners;
-      // Faces that turn the same way add up: together they fill one outline.
-      const turn = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-      context.moveTo(ax, ay);
-      if (turn > 0) context.lineTo(bx, by);
-      context.lineTo(cx, cy);
-      if (turn <= 0) context.lineTo(bx, by);
-      context.closePath();
+  const { position, index } = meshOf(of);
+  const uses = index?.length ?? position.length / 3;
+  for (let first = 0; first + 2 < uses; first += 3) {
+    for (let corner = 0; corner < 3; corner++) {
+      const at = first + corner;
+      point.fromArray(position, (index ? index[at] : at) * 3);
+      point.addScaledVector(LIGHT, -point.y / LIGHT.y);
+      corners[corner * 2] = middle + point.dot(RIGHT) * SHADOW.scale;
+      corners[corner * 2 + 1] = middle - point.dot(RISE) * SHADOW.scale;
     }
+    const [ax, ay, bx, by, cx, cy] = corners;
+    // Faces that turn the same way add up: together they fill one outline.
+    const turn = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    context.moveTo(ax, ay);
+    if (turn > 0) context.lineTo(bx, by);
+    context.lineTo(cx, cy);
+    if (turn <= 0) context.lineTo(bx, by);
+    context.closePath();
   }
   context.fill();
   return canvas;
 }
 
-const view = (scale: number) => hotelView(CARD_DIRECTION, scale * DENSITY);
-
-/** A plant or a sign, drawn like the buildings of HotelImage. */
-function scenery(of: Scenery, scale: number) {
-  const picture = drawModel(modelOf(of), "#ffffff", view(scale));
-  const { canvas, context } = paper(picture.width, picture.height);
-  context.putImageData(
-    new ImageData(picture.pixels, picture.width, picture.height),
-    0,
-    0,
-  );
-  return canvas;
-}
-
-function SceneryImage({ of, scale }: { of: Scenery; scale: number }) {
-  const width = view(scale).width / DENSITY;
-  const height = view(scale).height / DENSITY;
-  return (
-    <image
-      href={once(`${of} ${scale}`, () => scenery(of, scale))}
-      x={-width / 2}
-      y={FRAME.ground * scale - height}
-      width={width}
-      height={height}
-    />
+/** A plant or a sign, or a building in its owner's colour. */
+function pictureOf(of: BuildingName | Scenery, color: string, scale: number) {
+  if (!isScenery(of))
+    return once(`${of} ${color} ${scale}`, () =>
+      buildingPicture(of, color, scale),
+    );
+  const view = buildingView(CARD_DIRECTION, scale * DENSITY);
+  return once(`${of} ${scale}`, () =>
+    printed(drawScenery(sceneryOf(of), view)),
   );
 }
 
 type Piece = {
-  readonly of: Building | Scenery;
+  readonly of: BuildingName | Scenery;
   /** Where it stands in the drawing. */
   readonly x: number;
   readonly y: number;
@@ -287,7 +263,8 @@ function pieces(
   level: BuildLevel,
   beach: boolean,
   free: boolean,
-  city: HotelCity | null,
+  house: CountryHouse,
+  hotel: BuildingName,
 ): readonly Piece[] {
   if (beach)
     return free
@@ -313,21 +290,21 @@ function pieces(
     case 1:
       return [
         { of: "tree", x: 68, y: 128, scale: 150 },
-        { of: "house", x: 128, y: 146, scale: HOUSE },
+        { of: house, x: 128, y: 146, scale: HOUSE },
       ];
     case 2:
       return [
-        { of: "house", x: 84, y: 128, scale: 190 },
-        { of: "house", x: 150, y: 156, scale: 190 },
+        { of: house, x: 84, y: 128, scale: 190 },
+        { of: house, x: 150, y: 156, scale: 190 },
       ];
     case 3:
       return [
-        { of: "house", x: 142, y: 108, scale: 166 },
-        { of: "house", x: 72, y: 136, scale: 166 },
-        { of: "house", x: 146, y: 164, scale: 166 },
+        { of: house, x: 142, y: 108, scale: 166 },
+        { of: house, x: 72, y: 136, scale: 166 },
+        { of: house, x: 146, y: 164, scale: 166 },
       ];
     case 4:
-      return [{ of: city ?? "hotel", x: 120, y: 143, scale: 162 }];
+      return [{ of: hotel, x: 120, y: 143, scale: 162 }];
     case 5:
       return [{ of: "landmark", x: 120, y: 142, scale: 154 }];
   }
@@ -356,7 +333,9 @@ export default function LotImage({
 }: LotImageProps) {
   const top = useId();
   const { x: middle, y: height, reach } = MIDDLE;
-  const standing = pieces(level, beach, free, hotelCity(tile, boardRule));
+  const place = getBoard(boardRule)[tile];
+  const house = COUNTRY_HOUSES[place.kind === "city" ? place.country : "A"];
+  const standing = pieces(level, beach, free, house, hotelOf(tile, boardRule));
   return (
     <>
       <clipPath id={top}>
@@ -390,18 +369,14 @@ export default function LotImage({
         })}
       </g>
       {standing.map(({ of, x, y, scale }) => {
-        const drawn = of === "house" ? HOUSE : scale;
+        const drawn = of === house ? HOUSE : scale;
         return (
-          <g
+          <image
             key={`${x} ${y}`}
+            href={pictureOf(of, color, drawn)}
             transform={`translate(${x} ${y}) scale(${scale / drawn})`}
-          >
-            {isScenery(of) ? (
-              <SceneryImage of={of} scale={drawn} />
-            ) : (
-              <HotelImage of={of} color={color} x={0} y={0} scale={drawn} />
-            )}
-          </g>
+            {...pictureFrame(drawn)}
+          />
         );
       })}
     </>

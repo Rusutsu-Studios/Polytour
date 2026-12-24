@@ -19,12 +19,19 @@ async function fetchReflections() {
   reflections = image;
 }
 
+let coming: Promise<void> | undefined;
+/** The gloss of the pieces and of the buildings, once per page, whoever asks first. */
+export function loadReflections() {
+  coming ??= fetchReflections().catch((error) => {
+    coming = undefined;
+    throw error;
+  });
+  return coming;
+}
+
 /** The pieces and their gloss, once per page: the board waits for both. */
 export async function loadPawns() {
-  await Promise.all([
-    pieces ? null : fetchPieces(),
-    reflections ? null : fetchReflections(),
-  ]);
+  await Promise.all([pieces ? null : fetchPieces(), loadReflections()]);
 }
 
 const missing = () => new Error("The board opened before its pieces.");

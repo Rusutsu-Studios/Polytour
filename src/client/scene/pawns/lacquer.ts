@@ -28,18 +28,21 @@ void main() {
   vFacing = normalize(normalMatrix * normal);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
-const fragmentShader = /* glsl */ `
+/** `seen(at)`: what one of the four pictures shows where a surface faces. */
+export const SEEN = /* glsl */ `
 uniform sampler2D reflections;
-uniform float metalAt;
-uniform float opacity;
-varying vec3 vPaint;
-varying float vMetal;
 varying vec3 vFacing;
 vec3 seen(float at) {
   vec2 facing = 0.5 + normalize(vFacing).xy * ${(ROUND / 2).toFixed(3)};
   vec2 place = vec2((at + facing.x) / ${REFLECTIONS.length.toFixed(1)}, facing.y);
   return ${BRIGHTEST.toFixed(1)} * pow(texture2D(reflections, place).rgb, vec3(${CURVE.toFixed(1)}));
-}
+}`;
+const fragmentShader = /* glsl */ `
+${SEEN}
+uniform float metalAt;
+uniform float opacity;
+varying vec3 vPaint;
+varying float vMetal;
 void main() {
   vec3 lacquer = vPaint * seen(0.0) + seen(1.0);
   gl_FragColor = vec4(mix(lacquer, vPaint * seen(metalAt), step(0.5, vMetal)), opacity);

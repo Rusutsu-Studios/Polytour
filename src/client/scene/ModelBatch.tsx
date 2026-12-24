@@ -23,14 +23,11 @@ export function ModelBatch<Kind extends string>({
   make,
   capacity,
   handle,
-  name,
 }: {
   /** Builds the geometries; must be a stable module-level function. */
   make: () => Record<Kind, Model>;
   capacity: Record<Kind, number>;
   handle: { current: ModelBatchHandle<Kind> | null };
-  /** Names each kind in the scene: "lot" gives "lot-house". */
-  name?: string;
 }) {
   const models = useMemo(make, [make]);
   const kinds = useMemo(() => Object.keys(models) as Kind[], [models]);
@@ -85,7 +82,7 @@ export function ModelBatch<Kind extends string>({
   return (
     <>
       {kinds.map((kind) => (
-        <group key={kind} name={name && `${name}-${kind}`}>
+        <group key={kind}>
           <instancedMesh
             ref={register(bodies.current, kind)}
             args={[models[kind].body, undefined, capacity[kind]]}
