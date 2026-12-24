@@ -126,10 +126,10 @@ Feature branches have isolated Worker Preview storage. Production deploys from
 The application release version comes from `package.json`. It appears in the
 welcome footer and the uncached `GET /api/version` response. Every pull request,
 including documentation and maintenance, adds a small notes file in
-[changelog.d/](changelog.d/README.md) instead of editing the changelog or the
-version, so open pull requests never conflict on them. A release
-(`pnpm release:prepare`) folds the pending notes into [CHANGELOG.md](CHANGELOG.md)
-and bumps the version; see [docs/RELEASING.md](docs/RELEASING.md). Codex and
+[changelog.d/](changelog.d/README.md), in English and in French, instead of editing the
+changelogs or the version, so open pull requests never conflict on them. A release
+(`pnpm release:prepare`) folds the pending notes into [CHANGELOG.md](CHANGELOG.md) and
+[CHANGELOG.fr.md](CHANGELOG.fr.md) and bumps the version; see [docs/RELEASING.md](docs/RELEASING.md). Codex and
 Claude Code follow the same workflow in [AGENTS.md](AGENTS.md). CI blocks a pull
 request or merge-queue entry without a valid fragment.
 

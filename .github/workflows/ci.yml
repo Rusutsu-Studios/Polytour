@@ -56,9 +56,10 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
-          # Feature branches add a changelog.d/ fragment and never touch the
-          # version or CHANGELOG.md, so merged PRs cannot collide. Only a
-          # release (pnpm release:prepare) bumps the version.
+          # Feature branches add a changelog.d/ fragment, in English and in
+          # French, and never touch the version or the changelogs, so merged
+          # PRs cannot collide. Only a release (pnpm release:prepare) bumps the
+          # version.
           pnpm check:fragments
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ] && [ "$GITHUB_REF_NAME" != "main" ]; then
             git fetch --no-tags --depth=1 origin main
