@@ -128,8 +128,12 @@ export function cuesFor(
             main: { sound: "travel", at: 0, own: flight, whole: flight },
             steps: [],
           };
+    // A buyout is a purchase too, with the same till.
     case "PropertyBought":
+    case "BoughtOut":
       return main("buy", 0, local(event.seat));
+    case "PropertyUpgraded":
+      return main("build", 0, local(event.seat));
     case "PropertySold":
       return main("sell", 0, local(event.seat));
     case "RentPaid":

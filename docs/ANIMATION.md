@@ -546,7 +546,9 @@ animation it belongs to; `game-sounds.ts` decides whether it plays.
 | --- | --- | --- |
 | `DiceRolled` | dice on the board, at first impact | everyone |
 | `PlayerMoved` | one soft wooden knock per tile, at least 280 ms apart, pitch climbing | everyone |
-| `PropertyBought`, `PropertySold` | till, banknote counter | everyone |
+| `PropertyBought`, `BoughtOut` | till | everyone |
+| `PropertyUpgraded` | four quick hammer blows | everyone |
+| `PropertySold` | banknote counter | everyone |
 | `RentPaid`, `SalaryPaid` | coins, slot machine (as the pawn reaches Start) | the player who earns it |
 | `SentToIsland` | splash | everyone |
 | World Tour departure | cabin chime, then a plane passing overhead | everyone |
@@ -554,8 +556,8 @@ animation it belongs to; `game-sounds.ts` decides whether it plays.
 | `TurnAdvanced` | desk bell | the screen whose turn begins |
 | `GameOver` | crowd | everyone |
 
-Construction is silent on purpose. Rent paid, taxes, Chance cards, buyouts and
-bankruptcy have no sound yet.
+A city bought with its houses is one purchase: the till alone. Rent paid, taxes,
+Chance cards and bankruptcy have no sound yet.
 
 Rules that keep it quiet:
 

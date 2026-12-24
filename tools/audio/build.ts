@@ -58,6 +58,8 @@ const CUTS: Record<MusicId | SoundId, Cut> = {
   "step-2": {},
   "step-3": {},
   buy: { duration: 1.6, fadeOut: 0.5 },
+  // The first four blows of a hammer on a nail.
+  build: { start: 0.74, duration: 1.08, fadeOut: 0.12 },
   sell: { duration: 1.4, fadeOut: 0.25 },
   rent: {},
   salary: { duration: 1.8, fadeOut: 0.5 },

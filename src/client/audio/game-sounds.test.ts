@@ -58,6 +58,21 @@ const buy = (seat: Seat): GameEvent =>
     level: 0,
     amount: 60_000,
   }) as GameEvent;
+const buyout = (seat: Seat): GameEvent => ({
+  type: "BoughtOut",
+  seat,
+  previousOwner: 2,
+  tile: 3,
+  amount: 120_000,
+});
+const upgrade = (seat: Seat): GameEvent => ({
+  type: "PropertyUpgraded",
+  seat,
+  tile: 3,
+  level: 2,
+  amount: 60_000,
+  free: false,
+});
 const sell: GameEvent = {
   type: "PropertySold",
   seat: 1,
@@ -102,6 +117,8 @@ describe("the sound of an event", () => {
   it("gives each chosen action its sound", () => {
     expect(soundOf(roll)).toBe("dice");
     expect(soundOf(buy(1))).toBe("buy");
+    expect(soundOf(buyout(1))).toBe("buy");
+    expect(soundOf(upgrade(1))).toBe("build");
     expect(soundOf(sell)).toBe("sell");
     expect(soundOf({ type: "SentToIsland", seat: 1, reason: "tile" })).toBe(
       "island",
@@ -120,8 +137,7 @@ describe("the sound of an event", () => {
       undefined,
     );
     for (const event of [
-      { type: "PropertyUpgraded", seat: ME, tile: 3, level: 1, amount: 1 },
-      { type: "BoughtOut", seat: 1, previousOwner: ME, tile: 3, amount: 1 },
+      { type: "PropertyDowngraded", tile: 3, level: 1 },
       {
         type: "MoneyTransferred",
         from: ME,
@@ -243,6 +259,17 @@ describe("one main sound at a time", () => {
     void sounds.animate(sell, context());
     vi.advanceTimersByTime(3_000);
     expect(log).toEqual(["0 buy", "600 stop buy", "600 sell"]);
+  });
+
+  it("plays the till, then the hammer, for a buyout followed by a build", () => {
+    const { sounds, log, gains } = setup();
+    void sounds.animate(buyout(ME), context());
+    vi.advanceTimersByTime(2_500);
+    void sounds.animate(upgrade(ME), context());
+    vi.advanceTimersByTime(3_000);
+    void sounds.animate(upgrade(1), context());
+    expect(log).toEqual(["0 buy", "2500 build", "5500 build"]);
+    expect(gains).toEqual([MIX.effect, MIX.effect, MIX.effect * MIX.others]);
   });
 
   it("keeps only the latest of several sounds that would wait", () => {
