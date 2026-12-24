@@ -2094,7 +2094,8 @@ function SceneContent(props: BoardProps) {
         // The price rises from the city while its money flies to the seller.
         if (event.type === "PropertySold")
           void showGain(event.tile, event.amount, context);
-        if (!(await animateCash(cashTransfer(event), context))) return;
+        const rule = boardRule(context.next.config);
+        if (!(await animateCash(cashTransfer(event, rule), context))) return;
         // The outline of the space ahead stays through the walk and the
         // decision that opens there; any later event clears it.
         if (
@@ -2272,7 +2273,7 @@ function SceneContent(props: BoardProps) {
             paid = true;
             if (!salary.settle()) return;
             pending.push(
-              animateCash(cashTransfer(salary.event), context),
+              animateCash(cashTransfer(salary.event, rule), context),
               showGain(0, salary.event.amount, context),
             );
           };

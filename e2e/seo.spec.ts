@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 import { chooseLanguage } from "./language.js";
 
 const CANONICAL_URL = "https://polytour.fun/";
-const SOCIAL_IMAGE_URL = `${CANONICAL_URL}social-card.png`;
+/** Its `?v=` follows the picture: see seo.test.ts. */
+const SOCIAL_IMAGE_URL =
+  /^https:\/\/polytour\.fun\/social-card\.png\?v=[0-9a-f]{8}$/;
 const FR_TITLE = "Polytour - Jeu de plateau multijoueur en ligne";
 const EN_TITLE = "Polytour - Online Multiplayer Board Game";
 const FR_DESCRIPTION =
@@ -105,7 +107,7 @@ test.describe("crawlable production HTML", () => {
       ["og:image:height", "630"],
       ["og:locale", "fr_FR"],
       ["og:locale:alternate", "en_GB"],
-    ]) {
+    ] as const) {
       await expect(
         page.locator(`meta[property="${property}"]`),
       ).toHaveAttribute("content", content);
@@ -115,7 +117,7 @@ test.describe("crawlable production HTML", () => {
       ["twitter:title", FR_TITLE],
       ["twitter:description", FR_DESCRIPTION],
       ["twitter:image", SOCIAL_IMAGE_URL],
-    ]) {
+    ] as const) {
       await expect(page.locator(`meta[name="${name}"]`)).toHaveAttribute(
         "content",
         content,
@@ -139,7 +141,7 @@ test.describe("crawlable production HTML", () => {
       "@context": "https://schema.org",
       name: "Polytour",
       url: CANONICAL_URL,
-      image: SOCIAL_IMAGE_URL,
+      image: expect.stringMatching(SOCIAL_IMAGE_URL),
       numberOfPlayers: { minValue: 2, maxValue: 8 },
     });
     expect(structuredData.description).toContain("2 à 8 joueurs");
