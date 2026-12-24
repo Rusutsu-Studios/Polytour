@@ -6,6 +6,22 @@ application updates, independently of GitHub tags or release publication.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-24
+
+### Added
+
+- Each country has a house of its own: a mansard roof in France, half-timbering in
+  Germany, a wooden chalet in Switzerland, curved tiles in Korea and Japan, and more.
+
+### Changed
+
+- All twenty city Hotels are new, finely detailed models: the cathedral in Milan, the
+  castle in Naples, the bridge in Porto, the warehouses in Hamburg and all the others.
+- Buildings now look like painted wooden pieces, with soft shadows and gold trims, in the
+  same light as the pawns. The city cards and the purchase window show the same ones.
+- The grand hotel and the landmark of older saved matches have the new look too. Nothing
+  changes in their rules.
+
 ## [0.9.2] - 2026-12-24
 
 ### Added
