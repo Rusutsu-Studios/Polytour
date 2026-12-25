@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { describe, expect, it, vi } from "vitest";
-import { GROUND, lotGeometry, PAINT, PRINT, renewDepthTest } from "./layers.js";
+import { describe, expect, it } from "vitest";
+import { GROUND, lotGeometry, PAINT, PRINT } from "./layers.js";
 
 /** Where a card looks inside a pixel, in sixteenths of it. */
 const FOUR = [
@@ -50,8 +50,8 @@ describe("the layers of the board", () => {
   });
 
   it("paints the board before what stands on it, from the ground up", () => {
-    const { base, lots, rim, middle, prints, dots } = PAINT;
-    const order = [base, lots, rim, middle, prints, 0, dots];
+    const { test, base, lots, rim, middle, prints, dots } = PAINT;
+    const order = [test, base, lots, rim, middle, prints, 0, dots];
     expect(order).toEqual([...new Set(order)].sort((a, b) => a - b));
   });
 
@@ -69,13 +69,5 @@ describe("the layers of the board", () => {
     expect(lot.groups).toEqual([]);
     lot.computeBoundingBox();
     expect(lot.boundingBox?.max.y).toBe(0.5);
-  });
-
-  it("turns the depth test off, so that the next material turns it on", () => {
-    const setTest = vi.fn();
-    renewDepthTest({
-      state: { buffers: { depth: { setTest } } },
-    } as unknown as THREE.WebGLRenderer);
-    expect(setTest.mock.calls).toEqual([[false]]);
   });
 });

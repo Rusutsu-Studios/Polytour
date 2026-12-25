@@ -11,7 +11,9 @@ const VISIBLE = 32;
 /**
  * The graphics card of a television, which can be interrupted in the middle of a
  * picture. "one-depth": it keeps a single depth for the four samples of a pixel,
- * here before everything it paints. "no-test": it comes back without its depth test.
+ * here before everything it paints. "no-test": it comes back from the shadows without
+ * its depth test. The browser does not know, and only tells the card what is different
+ * from the last time, when it paints: to turn the test off and on again tells it nothing.
  */
 type Card = "good" | "one-depth" | "no-test";
 type Television = Window & { polytourCard: Card };
@@ -21,7 +23,7 @@ function interruptedCard(page: Page) {
     const surface = window as unknown as Television;
     surface.polytourCard = "good";
     const GL = WebGL2RenderingContext.prototype;
-    const { drawArrays: paint, useProgram: choose } = GL;
+    const { drawArrays: paint, useProgram: choose, enable, disable } = GL;
     type Copy = {
       program: WebGLProgram;
       texture: WebGLTexture;
@@ -115,8 +117,8 @@ function interruptedCard(page: Page) {
         gl.NEAREST,
       );
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-      for (const [state] of on) gl.disable(state);
-      gl.enable(gl.DEPTH_TEST);
+      for (const [state] of on) disable.call(gl, state);
+      enable.call(gl, gl.DEPTH_TEST);
       gl.depthFunc(gl.ALWAYS);
       gl.depthMask(true);
       gl.colorMask(false, false, false, false);
@@ -132,7 +134,31 @@ function interruptedCard(page: Page) {
       gl.colorMask(...(colors as [boolean, boolean, boolean, boolean]));
       gl.depthMask(writes);
       gl.depthFunc(compare);
-      for (const [state, was] of on) was ? gl.enable(state) : gl.disable(state);
+      for (const [state, was] of on) (was ? enable : disable).call(gl, state);
+    };
+    /** The depth test as the page wants it, and as the browser last told the card. */
+    const tests = new WeakMap<
+      WebGL2RenderingContext,
+      { wanted: boolean; told: boolean }
+    >();
+    const testOf = (gl: WebGL2RenderingContext) => {
+      const test = tests.get(gl) ?? { wanted: false, told: false };
+      tests.set(gl, test);
+      return test;
+    };
+    GL.enable = function (state) {
+      if (state === this.DEPTH_TEST) testOf(this).wanted = true;
+      else enable.call(this, state);
+    };
+    GL.disable = function (state) {
+      if (state === this.DEPTH_TEST) testOf(this).wanted = false;
+      else disable.call(this, state);
+    };
+    const tellTheCard = (gl: WebGL2RenderingContext) => {
+      const test = testOf(gl);
+      if (test.wanted === test.told) return;
+      test.told = test.wanted;
+      (test.wanted ? enable : disable).call(gl, gl.DEPTH_TEST);
     };
     const onScreen = (gl: WebGL2RenderingContext) =>
       gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING) === null;
@@ -145,6 +171,7 @@ function interruptedCard(page: Page) {
       const call = calls[name];
       calls[name] = function (this: WebGL2RenderingContext, ...args: Args) {
         const gl = context ?? this;
+        tellTheCard(gl);
         if (surface.polytourCard === "one-depth" && onScreen(gl))
           keepOneDepth(gl);
         call.apply(this, args);
@@ -160,9 +187,10 @@ function interruptedCard(page: Page) {
     const { clear } = GL;
     const getExtension = GL.getExtension as (name: string) => object | null;
     GL.clear = function (mask) {
+      tellTheCard(this);
       clear.call(this, mask);
       if (surface.polytourCard === "no-test" && onScreen(this))
-        this.disable(this.DEPTH_TEST);
+        disable.call(this, this.DEPTH_TEST);
     };
     // The buildings are painted several at a time.
     const known = new WeakSet<object>();
@@ -231,7 +259,10 @@ test("an interrupted graphics card keeps the prints, the dots and the houses", a
     return place.screenshot();
   };
   const good = await picture("good");
-  expect(await changed(page, good, await picture("one-depth"))).toBeLessThan(1);
-  expect(await changed(page, good, await picture("no-test"))).toBeLessThan(1);
+  // Without its layers the board changes by 4 to 5 percent, and with them by a quarter of one.
+  expect(await changed(page, good, await picture("one-depth"))).toBeLessThan(
+    0.5,
+  );
+  expect(await changed(page, good, await picture("no-test"))).toBeLessThan(0.5);
   expect(await changed(page, good, await picture("good"))).toBe(0);
 });

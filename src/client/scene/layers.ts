@@ -37,6 +37,14 @@ export const PRINT = depthSteps(-1);
  * that was interrupted, each thing still comes over what carries it.
  */
 export const PAINT = {
+  /**
+   * Painted first, without the depth test, so that the base turns the test on. A card
+   * that was interrupted while it painted the shadows can come back with the test off,
+   * and nobody knows: in that picture the dice lose their dots and the houses sink.
+   * To say off and on again is not enough. Some browsers keep what they last told the
+   * card, and only tell it what is different when they paint.
+   */
+  test: -7,
   base: -6,
   lots: -5,
   rim: -4,
@@ -48,7 +56,7 @@ export const PAINT = {
 
 /**
  * The body of a space, one unit wide. Its print is its top: another one under it
- * would come through.
+ * would come through. Its sides must reach the print, or what is behind it would.
  */
 export function lotGeometry() {
   const geometry = new THREE.BoxGeometry();
@@ -60,15 +68,4 @@ export function lotGeometry() {
   );
   geometry.clearGroups();
   return geometry;
-}
-
-/**
- * Tells the card again that near things hide far ones. One that was interrupted
- * while it painted the shadows can come back with that test off. three.js believes
- * it is still on and says nothing before the next picture: in this one the dice lose
- * their dots and the houses sink. The first thing painted turns the test off here,
- * and its material turns it on.
- */
-export function renewDepthTest(renderer: THREE.WebGLRenderer) {
-  renderer.state.buffers.depth.setTest(false);
 }

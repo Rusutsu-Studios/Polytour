@@ -726,8 +726,9 @@ allow commercial use and redistribution.
   thing painted afterwards turns pale for one picture. So it takes `PRINT`, or lies on a
   `GROUND`, from `scene/layers.ts`: both keep them a whole pixel of depth apart at any
   zoom, and move nothing on screen. Leave nothing close under a `GROUND`. The board is
-  painted from the ground up (`PAINT`), and its first mesh tells the card again to
-  compare depths. `e2e/interrupted-card.spec.ts` plays such a card.
+  painted from the ground up (`PAINT`), after a mesh without size or depth test: the next
+  one then tells the card again to compare depths. `e2e/interrupted-card.spec.ts` plays
+  such a card.
 - Particles: one pooled `InstancedMesh` per particle type, recycled.
 - Text in 3D (multiplier badges, floating numbers): drei `<Text>` with a pre-generated
   SDF font, or HTML overlays via drei `<Html>` sparingly (they're DOM nodes).

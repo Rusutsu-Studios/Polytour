@@ -150,7 +150,7 @@ import { diceTotalSpot } from "./dice-total.js";
 import { DiceTrail } from "./dice-trail.js";
 import { GardenTrees } from "./GardenTrees.js";
 import { Landmarks } from "./Landmarks.js";
-import { GROUND, lotGeometry, PAINT, PRINT, renewDepthTest } from "./layers.js";
+import { GROUND, lotGeometry, PAINT, PRINT } from "./layers.js";
 import {
   KEY_DEPTH,
   KEY_RISE_STEPS,
@@ -350,6 +350,11 @@ function BoardBase({
   const rim = useDisposable(rimGeometry);
   return (
     <group>
+      {/* It has no size: painted without the depth test, it only turns it on again. */}
+      <mesh name="depth-test" renderOrder={PAINT.test} frustumCulled={false}>
+        <planeGeometry args={[0, 0]} />
+        <meshBasicMaterial depthTest={false} toneMapped={false} />
+      </mesh>
       <mesh position={[0, BOARD_BOTTOM - 0.002, 0]} receiveShadow>
         <boxGeometry args={[200, 0.002, 200]} />
         <shadowMaterial opacity={0.13} />
@@ -359,7 +364,6 @@ function BoardBase({
         receiveShadow
         castShadow
         renderOrder={PAINT.base}
-        onBeforeRender={renewDepthTest}
       >
         <boxGeometry args={[lower, BOARD_SEAM - BOARD_BOTTOM, lower]} />
         <meshStandardMaterial color="#a597ad" roughness={1} />
@@ -387,6 +391,9 @@ function BoardBase({
     </group>
   );
 }
+
+/** The sides of a space end at its print: a gap would let the lawn through. */
+const PRINT_TOP = LOT_TOP + 0.0015;
 
 /** The print of a space that steps back: the finished board stays pleasant to read. */
 const DIMMED = { choice: "#9d98a4", win: "#c6c1cf" } as const;
@@ -442,7 +449,7 @@ function TileFace({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: R3F meshes are inspected with the accessible board controls.
     <mesh
-      position={[x, LOT_TOP + 0.0015, z]}
+      position={[x, PRINT_TOP, z]}
       rotation={[-Math.PI / 2, 0, faceRotation(index)]}
       receiveShadow
       renderOrder={PAINT.prints}
@@ -511,11 +518,11 @@ function BoardTiles({
     for (const tile of board) {
       const [x, z] = tileCenter(tile.index);
       const [along, depth] = tileSize(tile.index);
-      transforms.position.set(x, (LOT_FLOOR + LOT_TOP) / 2, z);
+      transforms.position.set(x, (LOT_FLOOR + PRINT_TOP) / 2, z);
       transforms.rotation.set(0, tileRotation(tile.index), 0);
       transforms.scale.set(
         along - LOT_GAP,
-        LOT_TOP - LOT_FLOOR,
+        PRINT_TOP - LOT_FLOOR,
         depth - LOT_GAP,
       );
       transforms.updateMatrix();
