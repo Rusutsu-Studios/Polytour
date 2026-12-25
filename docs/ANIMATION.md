@@ -135,6 +135,11 @@ flowchart LR
 - A presenter plays beside the scene. When everyone must read something *before* the
   scene moves, its optional `announce` runs first and the event waits for it: the
   notice of three doubles closes, then the pawn drops onto the Island.
+- **Silent events:** a decision that opens or closes, a phase and a turn that passes play
+  nothing (`SILENT_EVENTS` in `director.ts`). Every handler still hears of them in order,
+  but the queue does not wait: the page draws the match once for all of them instead of
+  once each. One that gains an animation leaves that list and gets a time in
+  `animationBudget()`.
 - **Bot pacing:** a bot acts only after the events that opened its decision have
   played at 1×, plus a short pause (`BOT_TIMING`: 0.7 s before a roll, 1.4 s
   before a choice). The engine's `botDecisionAt` derives that moment from the

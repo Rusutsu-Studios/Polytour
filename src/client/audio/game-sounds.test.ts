@@ -601,7 +601,15 @@ describe("with the Director", () => {
       snap: () => {},
       cancel: () => {},
     });
-    director.receive([{ type: "DecisionClosed" }]);
+    director.receive([
+      {
+        type: "MoneyTransferred",
+        from: ME,
+        to: null,
+        amount: 1,
+        reason: "Tax",
+      },
+    ]);
     director.receive([turn(ME)]);
     director.receive([turn(1)]);
     director.receive([{ type: "DecisionClosed" }]);

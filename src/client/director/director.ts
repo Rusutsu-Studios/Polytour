@@ -46,6 +46,18 @@ const CATCH_UP_BATCHES = 2;
 const CATCH_UP_PLAYBACK_RATE = 2.5;
 /** Beyond this backlog, snap to the server state instead of replaying it. */
 const RECOVERY_BACKLOG = 40;
+/**
+ * Nothing plays for these. Waiting for them gave the page a chance to draw the
+ * whole match for a view that the next event replaced before anybody saw it, so
+ * what they change shows with what follows. An event that gains an animation
+ * leaves this list, or nobody waits for it.
+ */
+export const SILENT_EVENTS: ReadonlySet<GameEvent["type"]> = new Set([
+  "DecisionClosed",
+  "DecisionOpened",
+  "TurnPhaseChanged",
+  "TurnAdvanced",
+]);
 type Queued = { event: GameEvent; batch: number };
 class Director {
   private value: DirectorState = {
@@ -218,12 +230,15 @@ class Director {
           if (announcement) await announcement;
         }
         if (generation !== this.generation) return;
-        await Promise.all([
+        const played = Promise.all([
           this.animator?.animate(event, context),
           ...Array.from(this.presenters, (presenter) =>
             presenter.animate(event, context),
           ),
         ]);
+        if (SILENT_EVENTS.has(event.type))
+          played.catch((fault: unknown) => reportError(fault));
+        else await played;
       }
       if (generation !== this.generation) return;
       const view = this.value.viewState;
