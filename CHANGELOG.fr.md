@@ -8,6 +8,33 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-25
+
+### Changed
+
+- La musique fonctionne maintenant comme une radio : tout le monde entend le même morceau
+  au même moment, dans votre salle comme dans toutes les autres. Si vous arrivez en
+  retard, rechargez la page ou remettez le son, vous retombez là où en sont les autres.
+- Les dés, les pions et l’argent bougent de façon plus fluide sur un ordinateur : pendant
+  qu’ils bougent, le plateau est maintenant dessiné à chaque image de l’écran, au lieu
+  d’une sur deux.
+- Le plateau 3D demande moins de travail à la carte graphique pour la même image : un peu
+  moins en Élevé, et bien moins en Faible et en Potato PC.
+- Le jeu s’arrête moins longtemps quand le tour passe et quand une carte d’achat s’ouvre.
+- Le jeu se charge plus vite quand vous y revenez : votre navigateur garde ce qui n’a pas
+  changé.
+- Quand rien ne s’est passé à la table depuis 20 minutes, le jeu ne garde plus l’écran
+  allumé. Le prochain coup le garde de nouveau allumé.
+
+### Fixed
+
+- Sur une télé, les prix et les noms des cases ne pâlissent plus un instant, les dés
+  gardent leurs points quand ils changent de couleur, et les maisons ne s’enfoncent plus
+  dans le plateau.
+- Pendant une partie, l’économiseur d’écran d’une télé ne devrait plus se lancer tout seul.
+- Sur une télé au navigateur plus ancien, la coche d’une vente retrouve sa bonne taille.
+- Le jeu ne marque plus de pause au moment où le premier championnat commence.
+
 ## [0.11.0] - 2026-12-25
 
 ### Added

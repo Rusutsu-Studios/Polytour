@@ -6,6 +6,31 @@ application updates, independently of GitHub tags or release publication.
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-25
+
+### Changed
+
+- The music now plays like a radio: everyone hears the same piece at the same moment, in
+  your room and in every other one. If you join late, reload the page or turn the sound
+  back on, you land where the others are.
+- The dice, the pawns and the money move more smoothly on a computer: the board is now
+  drawn at every refresh of the screen while they move, instead of every other one.
+- The 3D board asks less of the graphics card for the same picture, a little on High and
+  much less on Low and Potato PC.
+- The game stops for a shorter time when a turn passes and when a purchase card opens.
+- Coming back to the game loads faster: your browser keeps what has not changed.
+- When nothing has happened at the table for 20 minutes, the game no longer keeps the
+  screen on. The next move keeps it on again.
+
+### Fixed
+
+- On a television, the prices and the names of the spaces no longer turn pale for an
+  instant, the dice keep their dots when they change colour, and the houses no longer sink
+  into the board.
+- During a game, the screen saver of a television should no longer start on its own.
+- On a television with an older browser, the check mark of a sale has its right size again.
+- The game no longer pauses for an instant when the first championship starts.
+
 ## [0.11.0] - 2026-12-25
 
 ### Added
