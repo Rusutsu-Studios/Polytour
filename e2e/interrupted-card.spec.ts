@@ -242,9 +242,11 @@ const TELEVISION =
   "Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.6099.270 Safari/537.36 WebAppManager";
 
 // A television paints the base of the board first, and a computer paints it last.
-for (const [device, userAgent] of [
-  ["a computer", undefined],
-  ["a television", TELEVISION],
+// Without its layers the board changes by 4 to 5 percent. With them, only the thin lines
+// between the spaces do: a quarter of one percent with the base first, half with it last.
+for (const [device, userAgent, limit] of [
+  ["a computer", undefined, 1],
+  ["a television", TELEVISION, 0.5],
 ] as const)
   test.describe(`on ${device}`, () => {
     if (userAgent) test.use({ userAgent });
@@ -271,12 +273,11 @@ for (const [device, userAgent] of [
         return place.screenshot();
       };
       const good = await picture("good");
-      // Without its layers the board changes by 4 to 5 percent, and with them by a quarter of one.
       expect(
         await changed(page, good, await picture("one-depth")),
-      ).toBeLessThan(0.5);
+      ).toBeLessThan(limit);
       expect(await changed(page, good, await picture("no-test"))).toBeLessThan(
-        0.5,
+        limit,
       );
       expect(await changed(page, good, await picture("good"))).toBe(0);
     });
