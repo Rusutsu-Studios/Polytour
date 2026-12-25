@@ -1903,20 +1903,27 @@ describe("Authoritative private rooms", () => {
         ) as GameState;
         if (!saved.pending || saved.matchDeadline === null)
           throw new Error("Timed human decision expected");
-        // Execute the exact previous timer write sequence against the same room.
+        // Execute the exact previous timer write sequence against the same timers,
+        // in a table with the rowid that rooms had then.
+        sql.exec(
+          "CREATE TABLE previous_timers (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL)",
+        );
+        sql.exec("INSERT INTO previous_timers SELECT kind,fire_at FROM timers");
         // Cursor counters include primary-key index writes, not just total_changes().
         const previous = [
-          sql.exec("DELETE FROM timers WHERE kind IN ('bot','decision')")
-            .rowsWritten,
           sql.exec(
-            "INSERT OR REPLACE INTO timers(kind,fire_at) VALUES('match-end',?)",
+            "DELETE FROM previous_timers WHERE kind IN ('bot','decision')",
+          ).rowsWritten,
+          sql.exec(
+            "INSERT OR REPLACE INTO previous_timers(kind,fire_at) VALUES('match-end',?)",
             saved.matchDeadline,
           ).rowsWritten,
           sql.exec(
-            "INSERT OR REPLACE INTO timers(kind,fire_at) VALUES('decision',?)",
+            "INSERT OR REPLACE INTO previous_timers(kind,fire_at) VALUES('decision',?)",
             saved.pending.deadline,
           ).rowsWritten,
         ].reduce((total, count) => total + count, 0);
+        sql.exec("DROP TABLE previous_timers");
         const originalExec = sql.exec.bind(sql);
         let current = 0;
         const spy = vi

@@ -319,25 +319,30 @@ export class GameRoom extends DurableObject<Env> {
     // People waiting for a place: an approval, the next game, or the seat of a
     // bot or of a player who is gone.
     this.ctx.storage.sql.exec(
-      "CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL, approved INTEGER NOT NULL, joined_at INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL, approved INTEGER NOT NULL, joined_at INTEGER NOT NULL) WITHOUT ROWID",
     );
     // A local player shares the controller seat's device and token.
     this.ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS local_seats (seat INTEGER PRIMARY KEY, controller INTEGER NOT NULL)",
     );
     this.ctx.storage.sql.exec(
-      "CREATE TABLE IF NOT EXISTS screens (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, joined_at INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS screens (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, joined_at INTEGER NOT NULL) WITHOUT ROWID",
     );
     // The device a player came with keeps its token in `seats`; these are the
     // ones they added, and the last code each place asked for to add one.
     this.ctx.storage.sql.exec(
-      "CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, seat INTEGER NOT NULL, token_hash TEXT NOT NULL, joined_at INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, seat INTEGER NOT NULL, token_hash TEXT NOT NULL, joined_at INTEGER NOT NULL) WITHOUT ROWID",
     );
     this.ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS links (seat INTEGER PRIMARY KEY, key_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, device TEXT)",
     );
   }
 
+  /**
+   * A table with a text key keeps an index beside its rows, and every insertion is
+   * billed for both. WITHOUT ROWID makes them one; a room saved before keeps the
+   * tables it has. `meta` needs its rowid: it is the order of the last departures.
+   */
   private initializeSchema(): void {
     if (this.schemaReady) return;
     this.ctx.storage.sql.exec(
@@ -353,10 +358,10 @@ export class GameRoom extends DurableObject<Env> {
       "CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY, json TEXT NOT NULL, proof TEXT)",
     );
     this.ctx.storage.sql.exec(
-      "CREATE TABLE IF NOT EXISTS timers (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS timers (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL) WITHOUT ROWID",
     );
     this.ctx.storage.sql.exec(
-      "CREATE TABLE IF NOT EXISTS commands (seat INTEGER NOT NULL, id TEXT NOT NULL, PRIMARY KEY(seat,id))",
+      "CREATE TABLE IF NOT EXISTS commands (seat INTEGER NOT NULL, id TEXT NOT NULL, PRIMARY KEY(seat,id)) WITHOUT ROWID",
     );
     this.createPeopleTables();
     this.schemaReady = true;
