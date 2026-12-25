@@ -76,7 +76,10 @@ bot's move writes five: it deletes the timer that rang and sets the alarm.
 People answer long before their deadline, so their alarm would move at each answer. It
 stays instead, and rings early now and then: in the match of 4 people it is set 172 times
 instead of 606, and rings 146 times instead of 16. An alarm that rings is one request,
-which costs less than a written row, and on the Free plan the rows run out first.
+which costs less than a written row, and on the Free plan the rows run out first. When
+everybody takes nearly all their time, there is one such ring per choice and no row less.
+There are never two in a row without a change between them, since each sets the alarm to
+the first timer.
 
 `test/worker-alarm.test.ts` holds the rows of each step to these numbers. To stay there:
 
