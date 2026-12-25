@@ -589,7 +589,10 @@ describe("Authoritative private rooms", () => {
             game.seq,
           )
           .toArray()
-          .map((event) => JSON.parse(event.json) as { type: string }),
+          .flatMap(
+            (row) =>
+              (JSON.parse(row.json) as { events: { type: string }[] }).events,
+          ),
         timers: sql
           .exec<{ kind: string }>("SELECT kind FROM timers ORDER BY kind")
           .toArray()
@@ -2873,6 +2876,85 @@ describe("Authoritative private rooms", () => {
     expect(snapshot.snapshot?.lastRoll).not.toBeNull();
     expect(JSON.stringify(snapshot)).not.toMatch(/rngState|"deck"|token_hash/);
   });
+
+  it("replays from any sequence, whether rows hold a batch, one event or both", async () => {
+    const { inboxes, credentials } = await startFour();
+    const [inbox] = inboxes;
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const received = () =>
+      inbox.received.filter((message) => message.type === "events");
+    // The clock plays: every decision runs out until the dice rolled three times.
+    while (received().flatMap(({ proofs }) => proofs ?? []).length < 3) {
+      const count = received().length;
+      now = Math.max(now + 1, (await readRoll(stub)).alarm ?? 0);
+      expect(await runDurableObjectAlarm(stub)).toBe(true);
+      while (received().length === count) await inbox.next("events");
+    }
+    const batches = received();
+    const events = batches.flatMap((batch) => batch.events);
+    const proofs = batches.flatMap((batch) => batch.proofs ?? []);
+    expect(events.length).toBeGreaterThan(batches.length * 2);
+    const rows = () =>
+      runInDurableObject(
+        stub,
+        (_instance, durableState) =>
+          durableState.storage.sql.exec("SELECT seq FROM events").toArray()
+            .length,
+      );
+    expect(await rows()).toBe(batches.length);
+
+    for (const batched of [batches.length, 2, 0]) {
+      // The previous build stored each event of its actions in a row of its own.
+      const old = batches.slice(0, batches.length - batched);
+      await runInDurableObject(stub, (_instance, durableState) => {
+        const sql = durableState.storage.sql;
+        for (const batch of old) {
+          sql.exec(
+            "DELETE FROM events WHERE seq BETWEEN ? AND ?",
+            batch.fromSeq,
+            batch.toSeq,
+          );
+          batch.events.forEach((event, index) => {
+            const seq = batch.fromSeq + index;
+            const receipt = proofs.find((entry) => entry.seq === seq);
+            sql.exec(
+              "INSERT INTO events(seq,json,proof) VALUES(?,?,?)",
+              seq,
+              JSON.stringify(event),
+              receipt ? JSON.stringify(receipt.proof) : null,
+            );
+          });
+        }
+      });
+      expect(await rows()).toBe(
+        batched + old.reduce((sum, batch) => sum + batch.events.length, 0),
+      );
+      await evictDurableObject(stub);
+      for (let lastSeq = 0; lastSeq < events.length; lastSeq += 1) {
+        // One replay every five seconds for each person.
+        now += 5_000;
+        inbox.messages.length = 0;
+        inbox.send({ type: "sync", lastSeq });
+        const welcome = await inbox.next("welcome");
+        expect(welcome.snapshot).toBeNull();
+        expect(welcome.randomness).toEqual({
+          status: "resolved",
+          proof: proofs[proofs.length - 1].proof,
+        });
+        expect(await inbox.next("events")).toEqual({
+          type: "events",
+          fromSeq: lastSeq + 1,
+          toSeq: events.length,
+          events: events.slice(lastSeq),
+          proofs: proofs.filter((entry) => entry.seq > lastSeq),
+        });
+      }
+    }
+    for (const { seq } of proofs)
+      expect(events[seq - 1].type).toBe("DiceRolled");
+  }, 20_000);
 
   it("resumes every seat and its deadline after a deploy restarts a live match", async () => {
     const { credentials, inboxes, state, seq } = await startFour();

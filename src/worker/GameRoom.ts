@@ -139,6 +139,10 @@ type PendingDice = {
   intentId: string | null;
   atSeq: number;
 };
+/**
+ * One row holds every event of one action, as `{events}` under the sequence of the
+ * last one. A match begun before that also holds rows of one bare event each.
+ */
 type EventRow = { seq: number; json: string; proof: string | null };
 /** Closes the devices of someone who left the room. */
 const LEFT_REASON = "Left room";
@@ -262,6 +266,26 @@ async function hashToken(token: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
+}
+
+/** The events of one row, each under its own sequence, and the dice receipt. */
+function readEvents({ seq, json, proof }: EventRow) {
+  const saved = JSON.parse(renameChanceCardsInEvent(json)) as
+    | GameEvent
+    | { events: GameEvent[] };
+  const events = "events" in saved ? saved.events : [saved];
+  const first = seq - events.length + 1;
+  return {
+    events: events.map((event, index) => ({ seq: first + index, event })),
+    proofs: proof
+      ? [
+          {
+            seq: first + events.findIndex(({ type }) => type === "DiceRolled"),
+            proof: JSON.parse(proof) as DiceProof,
+          },
+        ]
+      : [],
+  };
 }
 
 export class GameRoom extends DurableObject<Env> {
@@ -2107,20 +2131,18 @@ export class GameRoom extends DurableObject<Env> {
           "SELECT seq,json,proof FROM events WHERE seq>? ORDER BY seq",
           lastSeq,
         )
-        .toArray();
+        .toArray()
+        .map(readEvents);
+      // The first row may begin with events this device already has.
+      const missed = (entry: { seq: number }) => entry.seq > lastSeq;
       this.send(socket, {
         type: "events",
         fromSeq: lastSeq + 1,
         toSeq: seq,
-        events: rows.map(
-          (row) => JSON.parse(renameChanceCardsInEvent(row.json)) as GameEvent,
+        events: rows.flatMap(({ events }) =>
+          events.filter(missed).map(({ event }) => event),
         ),
-        proofs: rows
-          .filter((row) => row.proof)
-          .map((row) => ({
-            seq: row.seq,
-            proof: JSON.parse(row.proof as string) as DiceProof,
-          })),
+        proofs: rows.flatMap(({ proofs }) => proofs.filter(missed)),
       });
     }
   }
@@ -2879,14 +2901,13 @@ export class GameRoom extends DurableObject<Env> {
         toSeq,
         JSON.stringify(state),
       );
-      events.forEach((event, index) => {
+      if (events.length)
         this.ctx.storage.sql.exec(
           "INSERT INTO events(seq,json,proof) VALUES(?,?,?)",
-          fromSeq + index,
-          JSON.stringify(event),
-          proof && index === proofIndex ? JSON.stringify(proof) : null,
+          toSeq,
+          JSON.stringify({ events }),
+          proof && proofIndex >= 0 ? JSON.stringify(proof) : null,
         );
-      });
       if (command) this.rememberCommand(command.seat, command.id);
       if (clearDice) {
         this.ctx.storage.sql.exec("DELETE FROM meta WHERE k='pendingDice'");

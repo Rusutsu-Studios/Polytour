@@ -506,7 +506,7 @@ with a fresh code.
 CREATE TABLE IF NOT EXISTS meta    (k TEXT PRIMARY KEY, v TEXT NOT NULL);         -- phase, roomCode, createdAt, config
 CREATE TABLE IF NOT EXISTS seats   (seat INTEGER PRIMARY KEY, user_id TEXT, is_bot INTEGER);
 CREATE TABLE IF NOT EXISTS state   (id INTEGER PRIMARY KEY CHECK (id = 1), seq INTEGER NOT NULL, json TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS events  (seq INTEGER PRIMARY KEY, json TEXT NOT NULL); -- append-only log
+CREATE TABLE IF NOT EXISTS events  (seq INTEGER PRIMARY KEY, json TEXT NOT NULL, proof TEXT); -- append-only log
 CREATE TABLE IF NOT EXISTS timers  (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL, payload TEXT);
 CREATE TABLE IF NOT EXISTS screens (id TEXT PRIMARY KEY, token_hash TEXT, joined_at INTEGER);               -- televisions
 CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, seat INTEGER, token_hash TEXT, joined_at INTEGER); -- added by a player
@@ -514,7 +514,12 @@ CREATE TABLE IF NOT EXISTS links   (seat INTEGER PRIMARY KEY, key_hash TEXT, exp
 ```
 
 - `state` holds the full engine state (including PRNG state) as of `seq`.
-- `events` is the append-only log. It powers reconnect catch-up and replays.
+- `events` is the append-only log. It powers reconnect catch-up and replays. Each row
+  written is billed, so one row holds the whole batch of an action: `{"events":[...]}`
+  under the sequence of its last event, with the dice receipt of the batch in `proof`.
+  A match begun before that also holds rows of one bare event each. Read rows through
+  `readEvents()` in `GameRoom.ts`, which gives every event its own sequence; a future
+  replay export has to do the same.
 - Presence is **not** stored: a seat is online iff `ctx.getWebSockets("seat:<n>")`
   returns an open socket. A persisted `connected` flag would go stale whenever the
   runtime drops sockets without a close handler running (e.g. a deploy restart).
