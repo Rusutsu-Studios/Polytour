@@ -32,6 +32,7 @@ const context = (patch: Partial<AnimationContext> = {}): AnimationContext => ({
   upcoming: [],
   playbackRate: 1,
   reducedMotion: false,
+  still: false,
   ...patch,
 });
 
@@ -203,9 +204,10 @@ describe("the sound of an event", () => {
     expect(long).toHaveLength(31);
     expect(long.at(-1)).toBeCloseTo(DECISION_TIMING.walkAnimation);
     expect(long[1] - long[0]).toBeCloseTo(DECISION_TIMING.walkAnimation / 31);
-    expect(
-      cuesFor(walk(), context({ reducedMotion: true }), [ME]).steps,
-    ).toEqual([]);
+    // The pawn that stands on each space in turn is heard at the same moments.
+    expect(cuesFor(walk(), context({ still: true }), [ME])).toEqual(
+      cuesFor(walk(), context(), [ME]),
+    );
   });
 
   it("stays silent while the view catches up", () => {
@@ -405,14 +407,10 @@ describe("one main sound at a time", () => {
   describe("a World Tour departure", () => {
     const PLANE = 3_100;
     const plane = (sound: SoundId) => (sound === "travel" ? PLANE : 1_000);
-    const fly = (
-      sounds: GameSounds,
-      seat: Seat,
-      patch: Partial<AnimationContext> = {},
-    ) => {
+    const fly = (sounds: GameSounds, seat: Seat) => {
       const { leave, move, leaving, crossing } = flight(seat);
-      void sounds.animate(leave, context({ ...leaving, ...patch }));
-      void sounds.animate(move, context({ ...crossing, ...patch }));
+      void sounds.animate(leave, context(leaving));
+      void sounds.animate(move, context(crossing));
     };
     const main = (log: string[]) => log.filter((line) => !/step/.test(line));
 
@@ -435,7 +433,11 @@ describe("one main sound at a time", () => {
 
     it("leaves out a salary that would come long after its moment", () => {
       const { sounds, log } = setup(plane);
-      fly(sounds, ME, { reducedMotion: true });
+      const { leave, salary, crossing } = flight(ME);
+      // One hop away from Start: it is paid long before the plane has passed.
+      const move = walk({ seat: ME, from: 31, steps: 4, position: 3 });
+      void sounds.animate(leave, context({ upcoming: [move, salary] }));
+      void sounds.animate(move, context(crossing));
       vi.advanceTimersByTime(8_000);
       expect(main(log)).toEqual(["0 travel"]);
     });
@@ -444,7 +446,7 @@ describe("one main sound at a time", () => {
       const { sounds, log } = setup(plane);
       void sounds.animate(turn(ME), context());
       vi.advanceTimersByTime(100);
-      fly(sounds, ME, { reducedMotion: true });
+      fly(sounds, ME);
       vi.advanceTimersByTime(8_000);
       expect(main(log)).toEqual(["0 turn", "600 stop turn", "600 travel"]);
     });
