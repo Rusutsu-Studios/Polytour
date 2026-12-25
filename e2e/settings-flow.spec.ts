@@ -289,9 +289,10 @@ test("header, board, caption and choices each have their room in a browser windo
         const tiles = box(".board-center-picker .center-tiles");
         const panel = box(".welcome-copy");
         const logo = box(".topbar .brand");
-        const pieces = [...document.querySelectorAll(".player-crew img")].map(
-          (piece) => piece.getBoundingClientRect(),
-        );
+        // Where they stand: one of them may be in the middle of a hop.
+        const pieces = [
+          ...document.querySelectorAll(".player-crew > span"),
+        ].map((place) => place.getBoundingClientRect());
         if (pieces.length !== 4) throw new Error("Four pieces expected");
         return {
           scroll: document.documentElement.scrollHeight - innerHeight,
