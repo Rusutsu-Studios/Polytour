@@ -643,7 +643,8 @@ for (const count of [4, 8]) {
             price: 9_000_000,
           },
         ]);
-        await expect(note).toBeVisible();
+        // It springs in, and is wider than its place for an instant.
+        await expectAtRest(note);
         await expect(async () => {
           const [box] = await boxes(".event-note");
           const [own] = await boxes(

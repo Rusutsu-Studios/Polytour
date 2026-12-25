@@ -106,7 +106,8 @@ test("waits for a first click, changes music with the match and remembers the mu
   await page.locator("#player-name").fill("Ada");
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
   await addBots(page, 1);
-  expect(await audible()).toEqual([elevator]);
+  // The same piece goes on. It is silent for an instant when it finds its place again.
+  await expect.poll(audible).toEqual([elevator]);
 
   await page.getByRole("button", { name: "Démarrer la partie" }).click();
   const matchMusic = (Object.keys(MUSIC) as MusicId[])
