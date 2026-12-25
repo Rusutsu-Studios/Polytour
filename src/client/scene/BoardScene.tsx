@@ -174,6 +174,11 @@ import { useAmbientLife } from "./use-ambient-life.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
 
+// GSAP counts a frame of over half a second as a thirtieth: on a computer that
+// draws that slowly, a roll of the dice would take half a minute.
+const LONGEST_FRAME = 500;
+gsap.ticker.lagSmoothing(LONGEST_FRAME, LONGEST_FRAME);
+
 const DEFAULT_BOARD_ROTATION = new THREE.Quaternion();
 type BoardHitTest = (x: number, y: number) => boolean;
 type BoardProps = {

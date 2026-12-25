@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { DECISION_TIMING, SEATS } from "../src/shared/board/index.js";
+import type { GameEvent } from "../src/shared/engine/index.js";
 import { tableOfEight } from "./table-of-eight.js";
 import { test } from "./test.js";
 
@@ -19,6 +20,36 @@ const withoutWebGl = (page: Page) =>
       },
     });
   });
+
+/** Camille rolls a 7 and walks, then Atlas is next. */
+const rollOfSeven = (): GameEvent[] => [
+  { type: "DecisionClosed" },
+  {
+    type: "DiceRolled",
+    seat: 0,
+    dice: [3, 4],
+    isDouble: false,
+    purpose: "move",
+  },
+  {
+    type: "PlayerMoved",
+    seat: 0,
+    from: 0,
+    steps: 7,
+    position: 7,
+    laps: 0,
+  },
+  {
+    type: "TurnAdvanced",
+    activeSeat: 1,
+    round: 1,
+    roundSeatsRemaining: SEATS.slice(1),
+  },
+  {
+    type: "DecisionOpened",
+    pending: { kind: "roll", seat: 1, deadline: Date.now() + 60_000 },
+  },
+];
 
 // A result shown at once would tell nobody what the dice or the pawn did.
 for (const [name, motion, prepare] of [
@@ -51,34 +82,7 @@ for (const [name, motion, prepare] of [
         }).observe(board, { childList: true, subtree: true });
       });
     const sentAt = Date.now();
-    table.events([
-      { type: "DecisionClosed" },
-      {
-        type: "DiceRolled",
-        seat: 0,
-        dice: [3, 4],
-        isDouble: false,
-        purpose: "move",
-      },
-      {
-        type: "PlayerMoved",
-        seat: 0,
-        from: 0,
-        steps: 7,
-        position: 7,
-        laps: 0,
-      },
-      {
-        type: "TurnAdvanced",
-        activeSeat: 1,
-        round: 1,
-        roundSeatsRemaining: SEATS.slice(1),
-      },
-      {
-        type: "DecisionOpened",
-        pending: { kind: "roll", seat: 1, deadline: Date.now() + 60_000 },
-      },
-    ]);
+    table.events(rollOfSeven());
     if (simple) await expect(flat.locator(".dice-faces")).toBeVisible();
     await expect(playing).toContainText("Atlas", { timeout: 30_000 });
     // The time everybody else at the table needs to see the same.
@@ -93,3 +97,26 @@ for (const [name, motion, prepare] of [
       ),
     ).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
+
+// A computer without a graphics card may need most of a second for each image.
+test("a board drawn less than twice a second still follows the table", async ({
+  page,
+}) => {
+  await saved({})(page);
+  const table = await tableOfEight(page, (state) => state);
+  await expect(
+    page.locator('.canvas-layer[data-scene-ready="true"]'),
+  ).toBeVisible({ timeout: 30_000 });
+  const playing = page.locator(".player-card.active");
+  await expect(playing).toContainText("Camille");
+  await page.evaluate(() => {
+    const draw = () => {
+      const start = performance.now();
+      while (performance.now() - start < 600);
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+  });
+  table.events(rollOfSeven());
+  await expect(playing).toContainText("Atlas", { timeout: 20_000 });
+});

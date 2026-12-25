@@ -132,6 +132,10 @@ flowchart LR
   normal rate, however many events it holds. Only a view two or more batches
   behind the server plays at 2.5×; beyond 40 queued events, or when the tab was
   hidden, it snaps straight to `serverState`.
+- **Slow drawing:** a timeline follows the clock, not the number of frames. GSAP's
+  lag smoothing is set so that one frame moves it by up to half a second; by default
+  a longer frame would count as 33 ms, and a board drawn less than twice a second
+  would play a roll for half a minute.
 - **Tab hidden:** `document.visibilitychange` → snap on return, don't queue minutes of animation.
 - **Confirmed pause:** the Director stops what is playing, stands on the state it
   started from and keeps it at the head of the queue with all that follows. On
