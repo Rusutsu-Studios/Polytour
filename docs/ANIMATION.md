@@ -372,7 +372,7 @@ one, they follow the game's default, whatever their other settings wrote down.
 
 - `client/scene/BoardCenter.tsx` draws the ground inside the lots. A flat print is
   one 2048 px texture from `client/scene/center-prints.ts`, unlit like the lots,
-  under a clear layer that carries the shadows of the pawns and the dice.
+  under a clear layer that carries the shadows of the pawns and the dice, on High only.
   `Downtown` is only mounted for the town, and `GardenTrees` for the garden.
 - The garden is one print (`garden-print.ts`): grass mown in frames that follow the
   lots, a chalk ring round the dice, stepping stones to the four corners and
@@ -714,7 +714,9 @@ allow commercial use and redistribution.
   that advances a fake clock by minutes saves Low graphics, or each minute
   becomes thousands of software renders.
 - The prototype's optional **Low graphics** setting uses DPR 1 and disables live
-  shadows and pauses decorative town and selection motion. Game-event animations
+  shadows and pauses decorative town and selection motion. Without shadows, the clear
+  layers that carry them on the table and on a flat center are not mounted: they would
+  shade more than half of the screen for nothing. Game-event animations
   remain enabled. High keeps DPR ≤ 1.5 and a 2048² shadow map. Before joining,
   Settings > Video presents Toaster, **Potato PC**, Low and High side by side. During a
   match the same panel is under Pause > Settings > Video. Potato PC

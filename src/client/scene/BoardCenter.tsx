@@ -28,7 +28,11 @@ function Grass({ print }: { print: () => THREE.Texture }) {
 }
 
 /** One flat print, unlit like the lots so its inks keep their exact tone. */
-function FlatPrint({ center, boardRule }: Props & { center: FlatCenter }) {
+function FlatPrint({
+  center,
+  boardRule,
+  shadows,
+}: Props & { center: FlatCenter; shadows: boolean }) {
   const print = useMemo(
     () => centerPrint(center, boardRule),
     [center, boardRule],
@@ -46,22 +50,32 @@ function FlatPrint({ center, boardRule }: Props & { center: FlatCenter }) {
       </mesh>
       {/* An unlit print shows no shadow; this clear layer above it carries the
           ones of the pawns and the dice. */}
-      <mesh
-        position={[0, LAWN_TOP + 0.002, 0]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        receiveShadow
-      >
-        <planeGeometry args={[LAWN_HALF * 2, LAWN_HALF * 2]} />
-        <shadowMaterial color="#1d2f36" opacity={0.16} {...PRINT} />
-      </mesh>
+      {shadows && (
+        <mesh
+          position={[0, LAWN_TOP + 0.002, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          receiveShadow
+        >
+          <planeGeometry args={[LAWN_HALF * 2, LAWN_HALF * 2]} />
+          <shadowMaterial color="#1d2f36" opacity={0.16} {...PRINT} />
+        </mesh>
+      )}
     </>
   );
 }
 
 /** What is printed inside the lots, where the dice land. */
-export function BoardCenter({ center, boardRule }: Props & { center: Center }) {
+export function BoardCenter({
+  center,
+  boardRule,
+  shadows,
+}: Props & {
+  center: Center;
+  /** Whether the light casts any shadow on it. */
+  shadows: boolean;
+}) {
   const park = useCallback(() => lawnTexture(boardRule), [boardRule]);
   if (center === "town") return <Grass print={park} />;
   if (center === "garden") return <Grass print={gardenTexture} />;
-  return <FlatPrint center={center} boardRule={boardRule} />;
+  return <FlatPrint center={center} boardRule={boardRule} shadows={shadows} />;
 }

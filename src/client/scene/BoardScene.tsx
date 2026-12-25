@@ -338,10 +338,13 @@ function BoardBase({
   onRendered,
   boardRule,
   center,
+  shadows,
 }: {
   onRendered: () => void;
   boardRule: BoardRule;
   center: BoardCenterId;
+  /** Whether the light casts any: without them, the clear layers have nothing to show. */
+  shadows: boolean;
 }) {
   const names = useDisposable(sideNamesTexture);
   const nameFaces = useDisposable(sideNamesGeometry);
@@ -355,10 +358,13 @@ function BoardBase({
         <planeGeometry args={[0, 0]} />
         <meshBasicMaterial depthTest={false} toneMapped={false} />
       </mesh>
-      <mesh position={[0, BOARD_BOTTOM - 0.002, 0]} receiveShadow>
-        <boxGeometry args={[200, 0.002, 200]} />
-        <shadowMaterial opacity={0.13} />
-      </mesh>
+      {/* The table: only the shadows on it show, over the page behind the board. */}
+      {shadows && (
+        <mesh position={[0, BOARD_BOTTOM - 0.002, 0]} receiveShadow>
+          <boxGeometry args={[200, 0.002, 200]} />
+          <shadowMaterial opacity={0.13} />
+        </mesh>
+      )}
       <mesh
         position={[0, (BOARD_BOTTOM + BOARD_SEAM) / 2, 0]}
         receiveShadow
@@ -387,7 +393,7 @@ function BoardBase({
       >
         <meshStandardMaterial color="#e9e3ed" roughness={1} />
       </mesh>
-      <BoardCenter center={center} boardRule={boardRule} />
+      <BoardCenter center={center} boardRule={boardRule} shadows={shadows} />
     </group>
   );
 }
@@ -2957,6 +2963,7 @@ function SceneContent(props: BoardProps) {
         <BoardBase
           boardRule={rule}
           center={center}
+          shadows={!lowGraphics}
           onRendered={() => {
             if (rendered.current) return;
             rendered.current = true;
