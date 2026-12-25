@@ -360,6 +360,10 @@ debug socket has been removed; `/api/health` remains.
   cannot tell from a network failure. The client then reads `GET /api/rooms/:roomCode`
   after the first and the last refused attempt: a 404 `room-not-found` ends the
   retries with the expired-room message. Any other answer keeps them going.
+- A capability outlives the tab that received it: the browser keeps it for seven days and
+  the home screen offers that seat again after reading the same route. A seat given away
+  or removed meanwhile answers the connection with 4004 or 4003, as for any return. See
+  [ARCHITECTURE.md](ARCHITECTURE.md#coming-back-to-a-seat).
 - Create/join failures use JSON errors. `room-storage-limit` (503) identifies the
   verified Cloudflare SQLite free-tier write-limit error; other internal failures
   use `room-service-unavailable` (503). A platform response can still be text or

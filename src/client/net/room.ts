@@ -33,6 +33,12 @@ import {
   RoomCredentialsSchema,
   roomIsGone,
 } from "./room-response.js";
+import {
+  forgetSeat,
+  holdSeat,
+  rememberSeat,
+  renewSeat,
+} from "./saved-seats.js";
 import { parseServerMessage } from "./server-message.js";
 
 const STORAGE_KEY = "polytour-room-v1";
@@ -47,6 +53,7 @@ const roomExpired = () =>
   );
 export type Connection = "connecting" | "online" | "reconnecting" | "offline";
 
+/** The seat this tab plays. Another tab has its own, even in the same room. */
 export function readCredentials(): RoomCredentials | null {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
@@ -56,6 +63,9 @@ export function readCredentials(): RoomCredentials | null {
   } catch {
     return null;
   }
+}
+export function keepCredentials(credentials: RoomCredentials) {
+  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(credentials));
 }
 export function forgetCredentials() {
   sessionStorage.removeItem(STORAGE_KEY);
@@ -81,7 +91,7 @@ export async function enterRoom(
     );
   }
   const body = await parseRoomResponse(response);
-  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(body));
+  keepCredentials(body);
   return body;
 }
 
@@ -151,6 +161,18 @@ export function useRoom(credentials: RoomCredentials | null) {
   }, [debugActive, debugController]);
 
   useEffect(() => {
+    if (!credentials) return;
+    const { token } = credentials;
+    const release = holdSeat(token);
+    const closing = () => renewSeat(token);
+    window.addEventListener("pagehide", closing);
+    return () => {
+      window.removeEventListener("pagehide", closing);
+      release();
+    };
+  }, [credentials]);
+
+  useEffect(() => {
     function updateConnection(value: Connection) {
       setConnection(value);
       debugController.setConnection(value);
@@ -168,6 +190,7 @@ export function useRoom(credentials: RoomCredentials | null) {
       pendingId.current = null;
       return;
     }
+    const { token } = credentials;
     let disposed = false;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
@@ -185,7 +208,8 @@ export function useRoom(credentials: RoomCredentials | null) {
       socket.current = null;
       ws?.close();
       updateConnection("offline");
-      // The place is only forgotten when the player goes back home.
+      forgetSeat(token);
+      // This tab only forgets the place when the player goes back home.
       setDismissed(true);
       setError(roomExpired());
     }
@@ -275,6 +299,14 @@ export function useRoom(credentials: RoomCredentials | null) {
             // A waiting member can be welcomed again into a seat, and the
             // leader's return to the lobby welcomes everyone without a game.
             setYou(message.you);
+            if (message.you.seat === null) forgetSeat(token);
+            else
+              rememberSeat(
+                { ...credentials, seat: message.you.seat },
+                message.lobby.seats.find(
+                  ({ seat }) => seat === message.you.seat,
+                )?.name ?? "",
+              );
             setRandomness(
               message.snapshot?.status === "finished"
                 ? null
@@ -518,6 +550,7 @@ export function useRoom(credentials: RoomCredentials | null) {
         // This place is gone for good: trying again would change nothing.
         if (event.code === SEAT_GIVEN_CODE) {
           updateConnection("offline");
+          forgetSeat(token);
           setError(null);
           setReplacedBy(event.reason);
           return;
@@ -539,10 +572,12 @@ export function useRoom(credentials: RoomCredentials | null) {
           event.reason === "Room expired"
         ) {
           updateConnection("offline");
+          // Other 1008 refusals are about one connection: the place is kept.
+          const lost = event.code !== 1008 || event.reason === "Left room";
+          if (lost) forgetSeat(token);
           // The leave response may arrive after the server closes our socket.
           if (event.reason === "Left room" && leavingRequest.current) return;
-          // Other 1008 refusals are about one connection: the place is kept.
-          if (event.code !== 1008 || event.reason === "Left room") {
+          if (lost) {
             // A reload must not try this dead capability again.
             forgetCredentials();
             setDismissed(true);

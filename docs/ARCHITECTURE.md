@@ -7,8 +7,9 @@ room of two to eight seats. A room outlives its matches: its leader can return
 everyone to the lobby and start again. It stores state, events, proof receipts, commands and timers in
 that room. Create/join issues a cryptographically random seat capability; only its
 hash is stored. The WebSocket sends the token in `Sec-WebSocket-Protocol`, never
-the URL. The client keeps it in sessionStorage, so refresh restores its seat in
-that browser session. Accounts, Turnstile, signed cookies, D1 results and R2 replay
+the URL. Each tab keeps its own in sessionStorage, so refresh restores its seat,
+and the browser remembers it for a player who closed that tab (see
+[Coming back to a seat](#coming-back-to-a-seat)). Accounts, Turnstile, signed cookies, D1 results and R2 replay
 archives below remain the planned launch architecture rather than implemented auth.
 
 `POST /api/rooms` first uses the `ROOM_CREATION_RATE_LIMIT` binding with the fixed
@@ -162,6 +163,30 @@ Polytour is one Cloudflare Worker that serves the web client, an HTTP API, and
 WebSocket upgrades. Each live match is a `GameRoom` Durable Object: a single-threaded,
 strongly consistent actor that owns the game state, the players' sockets, and the
 turn timers. Everything that outlives a match (accounts, results, ratings) goes to D1.
+
+## Coming back to a seat
+
+A tab plays the seat in its own sessionStorage (`polytour-room-v1`), so several tabs of
+one browser are several players. `client/net/saved-seats.ts` adds a list that outlives
+the tab, in localStorage (`polytour-seats-v1`): for each seat the room code, the seat,
+its token, the player's name and an end date, for eight seats at most. It only serves
+the home screen, and the invitation page of the same room. They offer the last seat
+played, and the player decides; nothing connects before that.
+
+- **Kept** when the room welcomes a player into a seat, for seven days, as long as an
+  unattended paused room. Each welcome, and closing the tab, starts the seven days
+  again. Someone in the waiting list has no seat to keep.
+- **Forgotten** when the player quits, the leader removes them or gives their place
+  away, the room expires, or the end date passes. A tab that closes later only renews
+  a seat still in the list, so it cannot bring a lost one back.
+- **Offered** only when `GET /api/rooms/:roomCode` says that the room exists. A 404
+  `room-not-found` forgets the seat; any other failure keeps it without offering it.
+- **Never taken from another tab.** A tab in a room holds a [Web
+  Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) for its seat, which the
+  browser frees when the tab closes or crashes. The home screen passes over the seats
+  whose lock is held, offers one as soon as its tab closes, and looks at the lock again
+  when the player accepts. The lock is named after a hash of the token. Locks need a secure
+  address (HTTPS or this computer): without them, no seat is written or offered.
 
 ## Public HTML and crawl routing
 
@@ -591,6 +616,10 @@ cached for 60 s with Workers Cache.
   code the policy refuses. Static files get their headers from `public/_headers`.
 - Public addresses answer over HTTPS only: the Worker redirects `http://`, and browsers remember it
   for 180 days on `polytour.fun` (HSTS). Over plain HTTP, a seat token could be read on a shared network.
+- A seat token is on the player's disk for seven days at most, so that they can come back to their
+  seat. It opens that one seat in that one room, and only the game's own scripts can read it. Whoever
+  uses the same browser can take the seat back too: quitting the game removes it. Never log the
+  list, send it anywhere or show it; the token only goes to its own room.
 - Keep `invocation_logs` off in `wrangler.jsonc`. Those logs hold the request headers, and Cloudflare
   does not mask `Sec-WebSocket-Protocol`, which carries the seat token. `console.error` and
   uncaught errors are not affected by that setting.

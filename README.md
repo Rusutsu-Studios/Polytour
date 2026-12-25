@@ -66,8 +66,9 @@ pnpm dev
 
 Open the displayed local URL in a desktop browser, choose a name and press Play, then
 add bots or send the room code to friends. Friends must use the same reachable
-server; separate browser tabs share saved credentials, so use separate browser profiles/private
-windows for different seats. Refreshing resumes your seat. A disconnected human
+server. Each browser tab keeps its own seat, so several tabs can play several people.
+Refreshing resumes your seat, and after closing the tab the home screen offers to
+resume it while the room still exists, for seven days at most. A disconnected human
 is temporarily controlled by a bot after 60 seconds and regains control on return.
 
 Invitation links open a nickname-only join screen. Enter joins that room; it does

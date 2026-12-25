@@ -15,10 +15,13 @@ import { translate as t, useLocale } from "./i18n.js";
 import {
   enterRoom,
   forgetCredentials,
+  keepCredentials,
   readCredentials,
   useRoom,
 } from "./net/room.js";
+import { forgetSeat } from "./net/saved-seats.js";
 import { useCloudflarePing } from "./net/use-cloudflare-ping.js";
+import { useSeatOffer } from "./net/use-seat-offer.js";
 import { loadMatchView, matchFilesLost, preloadMatch } from "./preload.js";
 import { updateSettings } from "./settings/store.js";
 import { SeatGiven } from "./ui/AbsentPlayers.js";
@@ -32,6 +35,7 @@ import InvitationEntry from "./ui/InvitationEntry.js";
 import Lobby from "./ui/Lobby.js";
 import NetworkError from "./ui/NetworkError.js";
 import PauseMenu, { type SettingsTab } from "./ui/PauseMenu.js";
+import ResumeOffer from "./ui/ResumeOffer.js";
 import { deviceSeats } from "./ui/RoomPeople.js";
 import StartOrderMoment from "./ui/StartOrderMoment.js";
 import { SeatPawns } from "./ui/seat-pawns.js";
@@ -208,6 +212,35 @@ function App() {
     serverConfigKey !== null && JSON.stringify(config) !== serverConfigKey;
   // Rules closed while offline cannot be sent yet; they follow the reconnection.
   const rulesWaiting = useRef(false);
+  const { offer, accept: acceptOffer } = useSeatOffer(
+    credentials === null,
+    invitationCode,
+  );
+  /** This tab now plays that seat. */
+  function sitDown(seat: RoomCredentials) {
+    director.reset(null);
+    setCredentials(seat);
+    window.history.replaceState(
+      null,
+      "",
+      streamerRef.current
+        ? window.location.pathname
+        : `${window.location.pathname}?room=${seat.roomCode}`,
+    );
+  }
+  async function resume() {
+    if (entering.current) return;
+    entering.current = true;
+    try {
+      const seat = await acceptOffer();
+      if (!seat) return;
+      keepCredentials(seat);
+      setFormError(null);
+      sitDown(seat);
+    } finally {
+      entering.current = false;
+    }
+  }
   // Play opens an empty lobby; a code joins a friend's room instead.
   async function enter(join = false, target = invitationCode ?? joinCode) {
     if (entering.current) return;
@@ -249,15 +282,7 @@ function App() {
       } catch {
         // Entering a room still works when browser storage is unavailable.
       }
-      director.reset(null);
-      setCredentials(entered);
-      window.history.replaceState(
-        null,
-        "",
-        streamerRef.current
-          ? window.location.pathname
-          : `${window.location.pathname}?room=${entered.roomCode}`,
-      );
+      sitDown(entered);
     } catch (error) {
       setFormError({
         from: join ? "join" : "play",
@@ -277,6 +302,8 @@ function App() {
   async function leave(): Promise<boolean> {
     if (!(await room.leave())) return false;
     forgetCredentials();
+    // Declining an invitation leaves no seat behind.
+    if (credentials) forgetSeat(credentials.token);
     setCredentials(null);
     setInvitationCode(null);
     setJoinCode("");
@@ -360,6 +387,17 @@ function App() {
       onAvailable={setPreviewZoomAvailable}
     />
   );
+  const resumeOffer = offer && (
+    <ResumeOffer
+      name={offer.name}
+      status={offer.status}
+      code={
+        streamer || invitationCode !== null ? null : offer.credentials.roomCode
+      }
+      disabled={loading}
+      onResume={() => void resume()}
+    />
+  );
   return (
     <SeatPawns value={pawns}>
       <main
@@ -393,6 +431,7 @@ function App() {
                 loading={loading}
                 error={formError?.message ?? null}
                 invalid={invalidInvitation}
+                resume={resumeOffer}
               />
               <div className="welcome-world">
                 <div className="welcome-board-preview">{preview}</div>
@@ -412,6 +451,7 @@ function App() {
               playError={formError?.from === "play" ? formError.message : null}
               joinError={formError?.from === "join" ? formError.message : null}
               streamer={streamer}
+              resume={resumeOffer}
               picker={previewZoomAvailable && <BoardCenterPicker />}
             >
               {preview}
