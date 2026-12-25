@@ -1,4 +1,4 @@
-import type { BuildLevel } from "../../shared/board/index.js";
+import { type BuildLevel, CHANCE_AMOUNTS } from "../../shared/board/index.js";
 import {
   type GameEvent,
   getProperty,
@@ -6,6 +6,7 @@ import {
   powerCutLaps,
   propertyRefund,
   type Seat,
+  shieldRule,
 } from "../../shared/engine/index.js";
 import { ofName, translate as t } from "../i18n.js";
 import { money, tileName } from "./board-display.js";
@@ -160,10 +161,16 @@ export function describeAim(
     case "Shield":
       return {
         title: t(`Un bouclier pour ${city}`, `A shield for ${city}`),
-        fact: t(
-          "Il arrêtera la prochaine attaque.",
-          "It will stop the next attack.",
-        ),
+        fact:
+          shieldRule(state.config) === "laps"
+            ? t(
+                `Ni attaque ni rachat pendant ${CHANCE_AMOUNTS.shieldLaps} tours de plateau.`,
+                `No attack or buyout for ${CHANCE_AMOUNTS.shieldLaps} laps.`,
+              )
+            : t(
+                "Il arrêtera la prochaine attaque.",
+                "It will stop the next attack.",
+              ),
         tone: gift,
       };
     case "Gift": {

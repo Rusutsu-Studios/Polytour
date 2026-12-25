@@ -16,6 +16,7 @@ import {
   buyoutPriceAt,
   cityTopLevel,
   getProperty,
+  lapShieldActive,
   maxBuildLevel,
   type PublicState,
   previewPropertyRent,
@@ -287,7 +288,10 @@ export default function DecisionTray({
         money(previewPropertyRent(state, tile, seat, level)),
       ]);
     if (construction && tile !== null) {
-      const price = buyoutPriceAt(state, tile, level);
+      const price =
+        property && lapShieldActive(state, property)
+          ? null
+          : buyoutPriceAt(state, tile, level);
       ledger.push([
         t("Rachat par un adversaire", "Opponent buyout"),
         price === null ? t("Protégé", "Protected") : money(price),

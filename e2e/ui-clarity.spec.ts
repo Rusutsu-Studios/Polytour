@@ -489,6 +489,109 @@ test("special spaces show a picture and their figures", async ({ page }) => {
   }
 });
 
+for (const size of [
+  { width: 1280, height: 720 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+]) {
+  test(`a shield says how long it lasts, and a card without a target pays, at ${size.width}x${size.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    // Every bonus at once makes the tallest card a city can have.
+    const room = await decisionRoom(page, 2_000_000, (state) => ({
+      ...state,
+      festivalTiles: [3],
+      championshipHost: { tile: 3, multiplier: 2 },
+      players: state.players.map((player) =>
+        player.seat === 1
+          ? { ...player, laps: 1, position: 28, properties: [1, 2, 3, 4] }
+          : { ...player, position: 5 },
+      ),
+      properties: state.properties.map((property) =>
+        property.tile <= 4
+          ? { ...property, owner: 1, level: property.tile === 4 ? 0 : 2 }
+          : property,
+      ),
+      pending: {
+        kind: "buy",
+        seat: 0,
+        tile: 5,
+        maxLevel: 2,
+        deadline: Date.now() + 60_000,
+      },
+    }));
+    await page.keyboard.press("Escape");
+    const card = page.locator(".city-card");
+    const shield = card.getByText("Bouclier : ni attaque ni rachat");
+    const inspect = async (tile: number) => {
+      await clickBoardSpace(page, tile);
+      await expect(card).toHaveAttribute("data-space", `${tile}`);
+    };
+    const close = async () => {
+      await page.keyboard.press("Escape");
+      await expect(card).toHaveCount(0);
+    };
+    await inspect(3);
+    await expect(shield).toHaveCount(0);
+    await expect(card).not.toContainText("Impossible");
+    await close();
+    room.send([
+      { type: "ShieldRaised", seat: 1, tile: 3, untilLap: 4 },
+      { type: "ShieldRaised", seat: 1, tile: 4, untilLap: 2 },
+    ]);
+    for (const [tile, left] of [
+      [3, "encore 3 tours"],
+      [4, "encore 1 tour"],
+    ] as const) {
+      await expect(async () => {
+        await inspect(tile);
+        await expect(shield).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      await expect(card).toContainText(left);
+      // Nothing is cut off or needs scrolling.
+      expect(
+        await card
+          .locator(".city-sheet")
+          .evaluate((node) => node.scrollHeight - node.clientHeight),
+      ).toBeLessThanOrEqual(0);
+      if (tile === 3)
+        await expect(card.locator(".city-card-foot")).toContainText(
+          "Impossible",
+        );
+      await page.screenshot({
+        path: `.local/verification/shield-${tile}-${size.width}.png`,
+      });
+      await close();
+    }
+    await page.screenshot({
+      path: `.local/verification/shield-board-${size.width}.png`,
+    });
+
+    room.send([
+      { type: "CardDrawn", seat: 0, card: "Contractor", kept: false },
+      {
+        type: "MoneyTransferred",
+        from: null,
+        to: 0,
+        amount: 100_000,
+        reason: "Unusable card",
+      },
+    ]);
+    await expect(page.locator("#chance-title")).toHaveText("Coup de pouce");
+    await expect(page.locator("#chance-description")).toHaveText(
+      "Aucune cible : la banque vous verse 100 k.",
+    );
+    await page.screenshot({
+      path: `.local/verification/card-unusable-${size.width}.png`,
+    });
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".player-card[data-seat='0']")).toContainText(
+      "2,1 M",
+    );
+  });
+}
+
 test("a drawn escape card explains its use and becomes available on the Island", async ({
   page,
 }) => {

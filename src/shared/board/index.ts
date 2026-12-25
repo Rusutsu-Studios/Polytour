@@ -64,6 +64,7 @@ export type {
   EconomyRule,
   ResortId,
   ResortTile,
+  ShieldRule,
   Tile,
   WorldTourRule,
 } from "./types.js";

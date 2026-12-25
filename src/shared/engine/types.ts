@@ -4,6 +4,7 @@ import type {
   BuildLevel,
   ChanceRule,
   EconomyRule,
+  ShieldRule,
   WorldTourRule,
 } from "../board/types.js";
 
@@ -63,6 +64,10 @@ export type GameConfig = {
   readonly chanceRule?: ChanceRule;
   /** Missing on saves before rules version 15: a Power Cut lasts three laps. */
   readonly powerCutLaps?: 1 | 3;
+  /** Missing on saves before rules version 17: a Shield stops a single attack. */
+  readonly shieldRule?: ShieldRule;
+  /** Missing on saves before rules version 17: a card without a target does nothing. */
+  readonly unusableCardPay?: boolean;
   /** Missing on saves before rules version 11: their recorded order stays shuffled. */
   readonly turnOrderRule?: "clockwise" | "shuffled";
   /** An explicit room rule wins; old prototype saves default to 50%. */
@@ -127,13 +132,15 @@ export const BAD_CHANCE_CARDS: readonly ChanceCard[] = [
   "Fan Trip",
   "Gift",
 ];
-/** Attacks a Shield absorbs: the first one aimed at a shielded property. */
+/** The attacks a Shield stops; see ShieldRule for how long. */
 export const SHIELDED_CARDS: readonly ChanceCard[] = [
   "Earthquake",
   "Power Cut",
   "Forced Sale",
   "Land Swap",
 ];
+/** The `MoneyTransferred` reason when a helpful card had nothing to act on. */
+export const UNUSABLE_CARD = "Unusable card";
 export type RentCard = "Guardian Angel" | "Coupon";
 export type KeepCard = RentCard | "Escape";
 export type TargetCard =
@@ -168,8 +175,10 @@ export type PropertyState = {
   readonly level: BuildLevel;
   /** Power Cut: no rent until the owner's lap count reaches this value. */
   readonly powerCutUntilLap?: number;
-  /** Shield: absorbs the next attack card aimed at this property. */
+  /** One-attack Shield: absorbs the next attack card aimed at this property. */
   readonly shielded?: true;
+  /** Lap Shield: no attack or buyout until the owner's lap count reaches this. */
+  readonly shieldUntilLap?: number;
 };
 /**
  * Why a player rolls again in the same turn: a double, a stop on Start or the
@@ -499,8 +508,10 @@ export type GameEvent =
       readonly type: "ShieldRaised";
       readonly seat: Seat;
       readonly tile: number;
+      /** The owner's lap count that ends a lap Shield; absent on a one-attack one. */
+      readonly untilLap?: number;
     }
-  /** An attack card hit a shield: the shield breaks and the attack is lost. */
+  /** An attack card hit a one-attack shield: it breaks and the attack is lost. */
   | {
       readonly type: "ShieldBroken";
       readonly seat: Seat;

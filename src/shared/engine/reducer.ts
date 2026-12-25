@@ -64,7 +64,12 @@ function changeOwner(
     properties: state.properties.map((property) => {
       if (property.tile !== tile) return property;
       // A new owner, or the bank, restores power and drops the shield.
-      const { powerCutUntilLap: _cut, shielded: _shield, ...rest } = property;
+      const {
+        powerCutUntilLap: _cut,
+        shielded: _shield,
+        shieldUntilLap: _until,
+        ...rest
+      } = property;
       return { ...rest, owner, level: owner === null ? 0 : property.level };
     }),
     players: state.players.map((player) => ({
@@ -259,10 +264,15 @@ export function applyEvent(state: PublicState, event: GameEvent): PublicState {
         ...state,
         properties: state.properties.map((property) => {
           if (property.tile !== event.tile) return property;
-          const { shielded: _shield, ...rest } = property;
-          return event.type === "ShieldRaised"
+          const {
+            shielded: _shield,
+            shieldUntilLap: _until,
+            ...rest
+          } = property;
+          if (event.type === "ShieldBroken") return rest;
+          return event.untilLap === undefined
             ? { ...rest, shielded: true }
-            : rest;
+            : { ...rest, shieldUntilLap: event.untilLap };
         }),
       };
     case "PropertyGiven":

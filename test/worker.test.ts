@@ -237,9 +237,14 @@ async function startFour(): Promise<{
   await Promise.all(inboxes.slice(1).map((inbox) => inbox.next("events")));
   return { credentials, inboxes, state, seq: events.toSeq };
 }
+/** Rooms saved through rules version 16 carry neither of these markers. */
+function beforeVersion17(config: GameConfig): GameConfig {
+  const { shieldRule: _shield, unusableCardPay: _pay, ...older } = config;
+  return older;
+}
 /** Rooms saved through rules version 15 carry no marker for a limited debt. */
 function beforeVersion16(config: GameConfig): GameConfig {
-  const { debtLimitedToAssets: _debt, ...older } = config;
+  const { debtLimitedToAssets: _debt, ...older } = beforeVersion17(config);
   return older;
 }
 /** Rooms saved through rules version 14 carry neither of these markers. */
@@ -3261,7 +3266,7 @@ describe("Authoritative private rooms", () => {
     expect(settled.pending?.kind).not.toBe("sell");
   });
 
-  it("freezes new rooms on rules version 15 with eight places, open-ended sales, both Start rewards, the one-lap Power Cut and the current economy", async () => {
+  it("freezes new rooms on rules version 17 with eight places, open-ended sales, both Start rewards, the one-lap Power Cut, the three-lap Shield and the current economy", async () => {
     const game = await startFour();
     const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
     expect(game.state.config.hotelPurchaseRule).toBe("staged-hotels");
@@ -3281,6 +3286,8 @@ describe("Authoritative private rooms", () => {
     expect(game.state.config.startLandingBonus).toBe(true);
     expect(game.state.config.startExtraRoll).toBe(true);
     expect(game.state.config.powerCutLaps).toBe(1);
+    expect(game.state.config.shieldRule).toBe("laps");
+    expect(game.state.config.unusableCardPay).toBe(true);
     expect(game.state.config.hotelsAllowed).toBe(true);
     const cities = getBoard(game.state.config)
       .filter(isCityTile)
@@ -3300,7 +3307,7 @@ describe("Authoritative private rooms", () => {
           .exec<{ v: string }>("SELECT v FROM meta WHERE k='rulesVersion'")
           .toArray()[0]?.v,
     );
-    expect(rules).toBe("16");
+    expect(rules).toBe("17");
     await evictDurableObject(stub);
     const resumed = await connect(game.credentials[0]);
     const welcome = await resumed.next("welcome");
@@ -3318,6 +3325,10 @@ describe("Authoritative private rooms", () => {
     expect(welcome.snapshot?.config.startLandingBonus).toBe(true);
     expect(welcome.lobby.startExtraRoll).toBe(true);
     expect(welcome.lobby.powerCutLaps).toBe(1);
+    expect(welcome.lobby.shieldRule).toBe("laps");
+    expect(welcome.lobby.unusableCardPay).toBe(true);
+    expect(welcome.snapshot?.config.shieldRule).toBe("laps");
+    expect(welcome.snapshot?.config.unusableCardPay).toBe(true);
     expect(welcome.snapshot?.config.startExtraRoll).toBe(true);
     expect(welcome.snapshot?.config.powerCutLaps).toBe(1);
     expect(welcome.snapshot?.festivalTiles).toEqual(game.state.festivalTiles);
@@ -3599,6 +3610,8 @@ describe("Authoritative private rooms", () => {
     expect((await inbox.next("welcome")).lobby).toMatchObject({
       startExtraRoll: false,
       powerCutLaps: 3,
+      shieldRule: "one-attack",
+      unusableCardPay: false,
     });
     expect(
       await roomOp(inbox, "version-14-start", {
@@ -3614,6 +3627,8 @@ describe("Authoritative private rooms", () => {
     expect(created.state.config).toMatchObject({
       startExtraRoll: false,
       powerCutLaps: 3,
+      shieldRule: "one-attack",
+      unusableCardPay: false,
     });
     // Hotels stay possible there.
     expect(created.state.config).not.toHaveProperty("hotelsAllowed");
@@ -3867,6 +3882,8 @@ describe("Authoritative private rooms", () => {
       { chanceRule: "original" },
       { festivalDistribution: "spread" },
       { festivalDistribution: "random" },
+      { shieldRule: "laps" },
+      { unusableCardPay: true },
     ]) {
       const response = await exports.default.fetch(
         new Request(`${origin}/api/rooms`, {
@@ -4317,7 +4334,7 @@ describe("Authoritative private rooms", () => {
     const game = await startFour();
     const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
     for (const rulesVersion of [
-      2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 999,
+      2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 999,
     ]) {
       // Versions 2 and 3 cannot use this new match's reference markers, version 5
       // cannot carry its World Tour marker, version 6 cannot exclude resort
@@ -4325,7 +4342,8 @@ describe("Authoritative private rooms", () => {
       // version 9 the reworked Chance deck, versions 10-12 the Start landing
       // bonus, version 11 the spread marker, version 13 the open-ended
       // sale marker, version 14 the extra roll on Start and the one-lap Power
-      // Cut, version 15 the limited debt, and 999 is unknown.
+      // Cut, version 15 the limited debt, version 16 the lap Shield, and 999 is
+      // unknown.
       await runInDurableObject(stub, (_instance, durableState) =>
         durableState.storage.sql.exec(
           "UPDATE meta SET v=? WHERE k='rulesVersion'",
@@ -4343,10 +4361,85 @@ describe("Authoritative private rooms", () => {
     // Restore to let normal socket close callbacks finish under the supported rules.
     await runInDurableObject(stub, (_instance, durableState) =>
       durableState.storage.sql.exec(
-        "UPDATE meta SET v='16' WHERE k='rulesVersion'",
+        "UPDATE meta SET v='17' WHERE k='rulesVersion'",
       ),
     );
   });
+
+  it.each([16, 17])(
+    "raises the Shield a version-%s match started with, and keeps it after eviction",
+    async (version) => {
+      const game = await startFour();
+      const active = game.state.activeSeat;
+      const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
+      const read = (sql: SqlStorage) =>
+        JSON.parse(
+          sql
+            .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+            .toArray()[0].json,
+        ) as GameState;
+      await runInDurableObject(stub, (_instance, durableState) => {
+        const sql = durableState.storage.sql;
+        const saved = read(sql);
+        sql.exec("UPDATE meta SET v=? WHERE k='rulesVersion'", String(version));
+        sql.exec(
+          "UPDATE state SET json=? WHERE id=1",
+          JSON.stringify({
+            ...saved,
+            config:
+              version === 16 ? beforeVersion17(saved.config) : saved.config,
+            players: saved.players.map((player) =>
+              player.seat === active
+                ? { ...player, laps: 1, position: 12, properties: [1] }
+                : player,
+            ),
+            properties: saved.properties.map((property) =>
+              property.tile === 1 ? { ...property, owner: active } : property,
+            ),
+            pending: {
+              kind: "card-target",
+              card: "Shield",
+              seat: active,
+              targets: [1],
+              deadline: Date.now() + 30_000,
+            },
+            resolutionQueue: [{ kind: "finish" }],
+          }),
+        );
+      });
+      await evictDurableObject(stub);
+      const inbox = await connect(game.credentials[active]);
+      const welcome = await inbox.next("welcome");
+      expect(welcome.lobby.shieldRule).toBe(
+        version === 17 ? "laps" : "one-attack",
+      );
+      expect(welcome.lobby.unusableCardPay).toBe(version === 17);
+      inbox.send({
+        type: "intent",
+        id: "shield",
+        atSeq: welcome.seq,
+        action: { type: "ChooseTarget", tile: 1 },
+      });
+      const { events } = await eventsWith(inbox, "ShieldRaised");
+      expect(events).toContainEqual({
+        type: "ShieldRaised",
+        seat: active,
+        tile: 1,
+        ...(version === 17 ? { untilLap: 4 } : {}),
+      });
+      await evictDurableObject(stub);
+      const persisted = await runInDurableObject(
+        stub,
+        (_instance, durableState) => read(durableState.storage.sql),
+      );
+      expect(persisted.properties.find(({ tile }) => tile === 1)).toEqual({
+        tile: 1,
+        owner: active,
+        level: 0,
+        ...(version === 17 ? { shieldUntilLap: 4 } : { shielded: true }),
+      });
+    },
+  );
 
   it.each([15, 16])(
     "settles a bankruptcy by the rules a version-%s match started with",
@@ -4369,7 +4462,9 @@ describe("Authoritative private rooms", () => {
           JSON.stringify({
             ...saved,
             config:
-              version === 15 ? beforeVersion16(saved.config) : saved.config,
+              version === 15
+                ? beforeVersion16(saved.config)
+                : beforeVersion17(saved.config),
             players: saved.players.map((player) =>
               player.seat === active
                 ? { ...player, cash: 30_000, position: 3 }

@@ -28,7 +28,12 @@ describe("Hotel settings", () => {
     );
   });
   it("refuses frozen rule markers as room settings", () => {
-    for (const marker of [{ startExtraRoll: true }, { powerCutLaps: 1 }])
+    for (const marker of [
+      { startExtraRoll: true },
+      { powerCutLaps: 1 },
+      { shieldRule: "laps" },
+      { unusableCardPay: true },
+    ])
       expect(RoomConfigSchema.safeParse(marker).success).toBe(false);
   });
 });

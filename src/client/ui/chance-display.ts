@@ -14,6 +14,8 @@ import {
   type GameEvent,
   type PublicState,
   powerCutLaps,
+  shieldRule,
+  UNUSABLE_CARD,
   worldTourRule,
 } from "../../shared/engine/index.js";
 import { translate as t } from "../i18n.js";
@@ -85,14 +87,28 @@ export function describeChanceCardDetails(
   const rules = ruleEconomy(economyRule(config));
   const hotels = config.hotelsAllowed !== false;
   const sale = config.sellBackPercent ?? rules.sellBackPercent;
-  const shielded = t(
-    "Un bouclier sur la propriété choisie bloque l’attaque et se brise.",
-    "A shield on the chosen property blocks the attack and breaks.",
-  );
-  const noTarget = t(
+  const lapShield = shieldRule(config) === "laps";
+  const shielded = lapShield
+    ? t(
+        "Une propriété protégée par un bouclier ne peut pas être choisie.",
+        "A property under a shield cannot be chosen.",
+      )
+    : t(
+        "Un bouclier sur la propriété choisie bloque l’attaque et se brise.",
+        "A shield on the chosen property blocks the attack and breaks.",
+      );
+  const noEffect = t(
     "Sans cible éligible, la carte est défaussée sans effet.",
     "If there is no eligible target, the card is discarded without effect.",
   );
+  /** Every helpful card with a target; a bad one never pays its drawer. */
+  const noTarget =
+    config.unusableCardPay === true
+      ? t(
+          `Sans cible éligible, la banque vous verse ${money(CHANCE_AMOUNTS.unusableCard)} à la place.`,
+          `If there is no eligible target, the bank pays you ${money(CHANCE_AMOUNTS.unusableCard)} instead.`,
+        )
+      : noEffect;
   const gifts =
     config.giftCanBankrupt === false
       ? t(
@@ -229,6 +245,18 @@ export function describeChanceCardDetails(
         noTarget,
       ];
     case "Shield":
+      if (lapShield)
+        return [
+          t(
+            `Choisissez une de vos propriétés. Jusqu’à ce que vous ayez franchi le départ ${CHANCE_AMOUNTS.shieldLaps} fois, aucun adversaire ne peut la racheter ni la viser avec un tremblement de terre, une coupure de courant, une vente forcée ou un échange de terrain.`,
+            `Choose one of your properties. Until you have passed Start ${CHANCE_AMOUNTS.shieldLaps} times, no opponent can buy it out or aim an earthquake, a power cut, a forced sale or a land swap at it.`,
+          ),
+          t(
+            "Le loyer ne change pas. Si vous vendez, offrez ou échangez cette propriété, le bouclier disparaît.",
+            "The rent does not change. If you sell, give away or swap this property, the shield is gone.",
+          ),
+          noTarget,
+        ];
       return [
         t(
           "Choisissez une de vos propriétés. La prochaine attaque visée sur elle (tremblement de terre, coupure de courant, vente forcée, échange de terrain) est bloquée et brise le bouclier. Les rachats ne sont pas bloqués, et un nouveau propriétaire perd le bouclier.",
@@ -258,7 +286,7 @@ export function describeChanceCardDetails(
           `Choisissez une de vos villes, hors ${hotels ? "hôtels et " : ""}plages. Elle revient avec ses bâtiments à l’adversaire qui a le moins de cash ; en cas d’égalité, le premier dans l’ordre des tours.`,
           `Choose one of your cities, except ${hotels ? "Hotels and " : ""}beaches. It goes with its buildings to the opponent with the least cash; if tied, the first in turn order.`,
         ),
-        noTarget,
+        noEffect,
       ];
     case "Roll Again":
       return [
@@ -379,12 +407,40 @@ export type CardPresentation = {
   tone: "gain" | "cost" | "travel" | "keep";
 };
 
+/** What the bank pays for a drawn card that had nothing to act on, if it does. */
+export function unusableCardPay(
+  event: CardDraw,
+  upcoming: readonly GameEvent[],
+): number | null {
+  const next = upcoming[0];
+  return next?.type === "MoneyTransferred" &&
+    next.reason === UNUSABLE_CARD &&
+    next.to === event.seat
+    ? next.amount
+    : null;
+}
+
 /** Card copy reads the same amounts as the engine; it never applies an effect. */
 export function describeCard(
   event: CardDraw,
   state: PublicState,
+  upcoming: readonly GameEvent[] = [],
 ): CardPresentation {
   const card = describeChanceCard(event.card, state.config, event.roll);
+  const paid = unusableCardPay(event, upcoming);
+  if (paid !== null)
+    return {
+      ...card,
+      badge: `+ ${money(paid)}`,
+      short: t(
+        `Aucune cible : la banque vous verse ${money(paid)}.`,
+        `No target: the bank pays you ${money(paid)}.`,
+      ),
+      text: t(
+        "Cette carte n’a aucune cible pour l’instant : la banque vous verse cette somme à la place.",
+        "This card has no target right now: the bank pays you this amount instead.",
+      ),
+    };
   if (
     (event.card === "Guardian Angel" ||
       event.card === "Coupon" ||
@@ -429,11 +485,24 @@ export function describeChanceCard(
   const reference = rules.topLevel === 4;
   const hotels = config.hotelsAllowed !== false;
   switch (card) {
-    case "Grand Tour":
+    case "Grand Tour": {
+      const salary = money(config.startSalary);
+      const landing = money(arrivalSalary(config));
+      // Both amounts follow the room's salary, so the card shows one and the other.
+      const times =
+        config.startLandingBonus === true
+          ? t(
+              `${ECONOMY.startLandingPercent / 100}`.replace(".", ","),
+              `${ECONOMY.startLandingPercent / 100}`,
+            )
+          : null;
       return {
         ...base,
         tone: "travel",
-        badge: t("Retour au départ", "Back to Start"),
+        badge:
+          times === null
+            ? t("Retour au départ", "Back to Start")
+            : t(`${times} fois votre salaire`, `${times} times your salary`),
         short:
           config.startExtraRoll === true
             ? t(
@@ -444,11 +513,18 @@ export function describeChanceCard(
                 "Allez au Départ et touchez votre salaire.",
                 "Go to Start and collect your salary.",
               ),
-        text: t(
-          `Rejoignez le Départ. Vous vous y arrêtez, donc le salaire versé est de ${money(arrivalSalary(config))}${config.startExtraRoll === true ? " et vous rejouez" : ""}.`,
-          `Move to Start. You land on it, so the salary paid is ${money(arrivalSalary(config))}${config.startExtraRoll === true ? " and you roll again" : ""}.`,
-        ),
+        text:
+          times === null
+            ? t(
+                `Rejoignez le Départ : vous touchez votre salaire de ${salary}${config.startExtraRoll === true ? " et vous rejouez" : ""}.`,
+                `Go to Start: you collect your ${salary} salary${config.startExtraRoll === true ? " and roll again" : ""}.`,
+              )
+            : t(
+                `Rejoignez le Départ : vous touchez ${times} fois votre salaire de ${salary}, soit ${landing}${config.startExtraRoll === true ? ", et vous rejouez" : ""}.`,
+                `Go to Start: you collect ${times} times your ${salary} salary, which is ${landing}${config.startExtraRoll === true ? ", and roll again" : ""}.`,
+              ),
       };
+    }
     case "Stranded":
       return {
         ...base,
@@ -663,6 +739,22 @@ export function describeChanceCard(
         ),
       };
     case "Shield":
+      if (shieldRule(config) === "laps") {
+        const laps = CHANCE_AMOUNTS.shieldLaps;
+        return {
+          ...base,
+          tone: "keep",
+          badge: t(`Protection pendant ${laps} tours`, `Safe for ${laps} laps`),
+          short: t(
+            `Protégez une de vos propriétés pendant ${laps} tours.`,
+            `Protect one of your properties for ${laps} laps.`,
+          ),
+          text: t(
+            `Un bouclier flotte sur la propriété choisie : ni attaque ni rachat pendant vos ${laps} prochains tours de plateau.`,
+            `A shield floats over the chosen property: no attack or buyout for your next ${laps} laps.`,
+          ),
+        };
+      }
       return {
         ...base,
         tone: "keep",

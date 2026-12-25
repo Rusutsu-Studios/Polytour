@@ -128,14 +128,16 @@ Pending legacy dice block all pause intents. While a commitment is unresolved,
 vote expiry waits as well, keeping the committed event sequence unchanged. Dice
 resolution clears an expired vote in the same persisted event batch as its result;
 no late acceptance can count and the commitment/proof remains unchanged.
-New rooms freeze rules version 16: eight places, country-grouped board, reference economy,
+New rooms freeze rules version 17: eight places, country-grouped board, reference economy,
 staged hotels, World Tour flights to free or own properties, a 200 k rent for
 four resorts, a build offer after a buyout, a keepable Island Escape card,
 the reworked Chance deck, clockwise seat order from a random starter,
 country-spread festivals, 150% salary and an extra roll for landing exactly on
-Start, a one-lap Power Cut, optional extra sales after clearing a debt and a creditor paid
-only what a bankrupt player was worth. Rooms through version 15 pay that creditor in
-full. Rooms through version 14 keep the four places
+Start, a one-lap Power Cut, optional extra sales after clearing a debt, a creditor paid
+only what a bankrupt player was worth, a three-lap Shield that also stops buyouts and
+100 k for a helpful card without a target. Rooms through version 16 keep the Shield that
+breaks on one attack and pay nothing for such a card. Rooms through version 15 pay that
+creditor in full. Rooms through version 14 keep the four places
 they were created with (`placesOf()`), in the lobby and in their next matches.
 Rooms through version 13 stop selling once solvent.
 Rooms through version 12 retain their flat Start salary. Rooms through version 11
@@ -481,11 +483,12 @@ game:
   decided for 0.9.0 while no match was running: a saved "Bots can build" choice is
   read and ignored, since bots always build now.) Metadata records
   `rulesVersion`; public config freezes the board and economy selectors. New rooms
-  use version 16 with eight places, country-grouped tiles, reference economy, staged hotels, full
+  use version 17 with eight places, country-grouped tiles, reference economy, staged hotels, full
   nominal sale refunds, `worldTourRule: "free-and-own"`, `resortFestivals: false`,
   `fourResortRent: true`, `buildAfterBuyout: true`, `chanceRule: "reworked"`,
   `sellBeyondDebt: true`, `debtLimitedToAssets: true`, `startLandingBonus: true`, `startExtraRoll: true`,
-  `powerCutLaps: 1`, `turnOrderRule: "clockwise"` and `festivalDistribution: "spread"`. The server chooses a random starter, then cycles
+  `powerCutLaps: 1`, `shieldRule: "laps"`, `unusableCardPay: true`,
+  `turnOrderRule: "clockwise"` and `festivalDistribution: "spread"`. The server chooses a random starter, then cycles
   seats clockwise around the screen (`TABLE_ORDER`), skipping empty and
   bankrupt places. Places 0 to 3 keep their colours, corners and relative order, so
   version-14 and older rooms look and play as before: they never offer places 4 to 7. Saved version-10 and older lobbies use `turnOrderRule: "shuffled"`;
@@ -504,6 +507,10 @@ game:
   its recorded `powerCutUntilLap`. A version-15 save must carry both markers.
   Rooms through version 15 omit or freeze `debtLimitedToAssets: false`: the bank adds
   what a bankrupt player could not pay another one. A version-16 save must carry it.
+  Rooms through version 16 omit or freeze `shieldRule: "one-attack"` and
+  `unusableCardPay: false`: a Shield (`shielded: true`) absorbs one attack card and never
+  a buyout. A version-17 save must carry both markers, and its Shield is the owner's lap
+  count that ends it (`shieldUntilLap`).
   `hotelsAllowed` is a room setting, not a marker: a saved room or match without it
   keeps Hotels.
   The optional `pawn` seat column (a cosmetic figurine) is added when a lobby changes

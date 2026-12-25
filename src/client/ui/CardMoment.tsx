@@ -262,7 +262,7 @@ function MomentPiece({
   const name =
     state.players.find((player) => player.seat === seat)?.name ??
     t("Joueur", "Player");
-  const card = drawn && describeCard(drawn, state);
+  const card = drawn && describeCard(drawn, state, context.upcoming);
   const title = card?.title ?? t("Paiement des impôts", "Tax payment");
   const bad = drawn ? BAD_CHANCE_CARDS.includes(drawn.card) : true;
   const art = <DrawnCard card={drawn?.card ?? "Taxes"} roll={drawn?.roll} />;
@@ -338,6 +338,7 @@ function MomentPiece({
                 drawn,
                 state,
                 reach !== null && seats.length === 1,
+                context.upcoming,
               )
             : (card?.short ?? taxReason(event, state))}
         </ShowFact>

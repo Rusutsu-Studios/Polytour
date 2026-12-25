@@ -210,6 +210,11 @@ debug socket has been removed; `/api/health` remains.
   seat. Intents carry an optional `seat` for a local player; a device may only name
   its own seat or its local players (`not-your-seat`). Local players connect,
   disconnect and get their 60-second grace together with their device.
+- Protocol version 14 adds an optional `untilLap` on `ShieldRaised` and
+  `shieldUntilLap` on a property: the owner's lap count that ends a Shield from rules
+  version 17. That Shield sends no `ShieldBroken`, because its property is never a legal
+  target. A helpful card without a target is followed by a `MoneyTransferred` from the
+  bank with the reason `Unusable card`. Older clients reload.
 - Protocol version 13 adds two public events that change no state and come right before
   what they announce: `CardAimed {seat, card, tile}` when a card has its target, and
   `SaleConfirmed {seat, creditor, tiles, amount}` when a seller confirms. `Roll` takes an
@@ -262,13 +267,14 @@ debug socket has been removed; `/api/health` remains.
   (nullable
   `you.seat`, `lobby.locked`, `lobby.waiting`, `seats[n].controller`); older
   clients reload. Version 3 reloaded clients before the regrouped board.
-  New rooms freeze rules version 16 (eight places) with `boardRule: "country"`,
+  New rooms freeze rules version 17 (eight places) with `boardRule: "country"`,
   `economyRule: "reference"`, `hotelPurchaseRule: "staged-hotels"`,
   `sellBackPercent: 100`, `sellBeyondDebt: true`, `debtLimitedToAssets: true`, `worldTourRule: "free-and-own"`,
   `resortFestivals: false`,
   `fourResortRent: true`, `buildAfterBuyout: true`, `escapeCard: true`,
   `chanceRule: "reworked"`, `startLandingBonus: true`, `startExtraRoll: true`,
-  `powerCutLaps: 1`, `turnOrderRule: "clockwise"` and
+  `powerCutLaps: 1`, `shieldRule: "laps"`, `unusableCardPay: true`,
+  `turnOrderRule: "clockwise"` and
   `festivalDistribution: "spread"`. The optional open-ended sale marker is
   server-owned: version-13 and older lobbies report `false` and end a forced sale at
   zero cash. No new protocol version is required, because the extra decision
@@ -297,6 +303,8 @@ debug socket has been removed; `/api/health` remains.
   absent on a turn's first roll and on decisions saved before the field existed.
   The optional `debtLimitedToAssets` marker is server-owned: rooms through version 15
   omit it or report `false`, and their `PlayerBankrupt` never carries `debt`.
+  The optional `shieldRule` and `unusableCardPay` markers are server-owned too: rooms
+  through version 16 omit them or report `"one-attack"` and `false`.
   The `hotelsAllowed` room setting defaults to `true`; a saved room or snapshot
   without it keeps Hotels.
   Lobby snapshots expose their frozen rule markers separately from room settings.

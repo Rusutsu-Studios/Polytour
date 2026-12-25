@@ -35,6 +35,7 @@ import {
   powerCutActive,
   propertyRefund,
   propertyRent,
+  shieldActive,
 } from "../../shared/engine/index.js";
 import {
   type BoardCenter as BoardCenterId,
@@ -920,14 +921,14 @@ function buntingZ(index: number) {
  * a festival flies gold ones under the cup of `ChampionshipMarker`.
  * The rent multiplier lives in the inspector.
  */
-/** A small shield floats over each shielded property until an attack breaks it. */
+/** A small shield floats over each property for as long as it is protected. */
 function ShieldMarkers({ state }: { state: PublicState | null }) {
   const texture = useMemo(shieldTexture, []);
   useEffect(() => () => texture.dispose(), [texture]);
   return (
     <>
       {state?.properties
-        .filter((property) => property.shielded)
+        .filter((property) => shieldActive(state, property))
         .map((property) => {
           const [x, z] = tileCenter(property.tile);
           return (
