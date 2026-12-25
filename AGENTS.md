@@ -189,17 +189,21 @@ verification commands exist; local browser/proof evidence stays gitignored.
   Presence comes from `ctx.getWebSockets(tag)`, never from a stored flag.
 - Connecting never creates a room: only `init()` (from `POST /api/rooms` or the
   Matchmaker) does. The Worker checks `Origin` before forwarding any WS upgrade.
-- `POST /api/rooms` uses the fixed `room-creation` edge key (120/minute per
-  Cloudflare location), then the existing Matchmaker named `room-admission`:
-  burst 60, refill 1/second, at most 1,000 admissions per UTC day in one persisted
-  record. Never derive allocation keys from IPs, cookies or request headers.
+- `POST /api/rooms` has no limit shared by all players: each internet connection has
+  its own (`connectionOf()` in `src/worker/room-admission.ts`: an IPv4 address or an
+  IPv6 /64), wide enough for a LAN party. `ROOM_CREATION_SOURCE_RATE_LIMIT`
+  (120/minute) comes first, then `ROOM_CREATION_RATE_LIMIT` (fixed `room-creation`
+  key, 1,200/minute per Cloudflare location, a flood guard to keep far above real
+  traffic), then the Matchmaker named after the hashed connection: burst 100, one
+  more a minute, stored until it is whole again. Read the address only from
+  `CF-Connecting-IP`, never from cookies or other headers, and never store or log it.
   These gates cover creation attempts only. Joining and looking up a room use
   `ROOM_ENTRY_RATE_LIMIT` (per valid room code) and `ROOM_SEARCH_RATE_LIMIT` (one
   fixed key per location); reconnects, departures and moves have no edge limit.
   Rejections return 429 with `Retry-After` and `no-store`; creation gate
   failures return 503. Health routes answer in the Worker without a DO lookup.
-  Shared budgets constrain allocation but can be exhausted by abusive callers;
-  they do not guarantee DDoS resistance or fair admission among players.
+  They stop one abusive connection, not many at once: spending alerts and limits
+  belong to the Cloudflare account.
 - **No `setTimeout`/`setInterval` in DOs** (they block hibernation). All timers
   (decision deadline, disconnect grace, bot think time) go in a `timers` SQLite table;
   the single DO alarm is always set to the earliest `fire_at`. Decision deadlines are
