@@ -356,6 +356,44 @@ font asked for in the head. The times of the form differ by less than the runs d
 anything Toaster can fetch leads to the renderer, react-three-fiber or gsap, or where the
 fonts asked for ahead are not the Latin ones of the styles, or hold the first paint.
 
+## Less work for the interface - 25 December 2026
+
+What the page does beside the 3D board: draw the panels, write the texts, prepare the
+pictures of the cards. The measures below come from a virtual machine without a graphics
+card, shared with other work: the drawings of the match vary by a few from run to run, and
+the times only compare two versions opened in turn on the same machine. The effect on the
+frame rate of a physical computer was not measured.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Drawings of the match over 20 decisions of the bots (104 events) | 124 | 64 |
+| - replaced by the next one before anybody could see them | 60 | 3 |
+| Number formatters made over 12 decisions, 250 events in the log | 9,419 | 4 |
+| Time in `MatchView` alone over those 12 decisions | 345 ms | 6 ms |
+| Page held when a turn passes, median, Low graphics | 76 ms | 21 ms |
+| Preferences saved for 24 turns of the wheel | 24 | 1 |
+| Processor time to draw a building of a card, median of 256 | 169 ms | 70 ms |
+
+- **Silent events.** The Director waited for events that play nothing, and each wait let
+  React draw the whole match. It no longer does (ANIMATION.md, Director).
+- **Game log.** Every drawing of the match wrote the whole log again, closed or not. It is
+  written while it is open, and only its last forty lines.
+- **Amounts.** Each amount on screen made a number formatter to use it once. The few that
+  the game needs are kept.
+- **Pictures of the buildings.** They are drawn by the processor when a card first shows
+  them. The pixels are the same, byte for byte, for every building in every colour.
+- **Zoom.** The board follows the wheel in the same number of frames as before; the
+  preference is saved when the wheel stops.
+
+A frame of the board costs what it did: draw calls, triangles and uploads are equal at
+rest, during a roll, a walk and the end of a turn, and so are its pixels. What goes away
+is work between the frames.
+
+Drawing ahead the pictures that all cards share (plants, sign, shadows) was tried on the
+home page and left out. Each of the 18 held the page for 15 to 45 ms at best on that
+machine, about the time between two frames of a living board (33 ms): the frames of the
+home page came every 250 to 400 ms while they were drawn, against 133 ms.
+
 ## Further work worth considering
 
 Test High and Low on a physical older integrated-GPU PC with an ordinary roll
