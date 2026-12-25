@@ -171,6 +171,7 @@ import {
   pawnScale,
   pawnSpot,
 } from "./pawn-places.js";
+import { ShadowDepth } from "./shadow-depth.js";
 import {
   onSurprisePictures,
   type SurprisePictures,
@@ -1388,6 +1389,7 @@ function SceneContent(props: BoardProps) {
     useDisposable(() => new DiceTrail()),
   ];
   const trailsRef = useRef(trails);
+  const shadowDepth = useDisposable(() => new ShadowDepth());
   const pipMaterial = useDisposable(
     () => new THREE.MeshBasicMaterial({ toneMapped: false, ...PRINT }),
   );
@@ -2936,6 +2938,10 @@ function SceneContent(props: BoardProps) {
     if (championFlight.current) championFlight.current.visible = false;
     if (state || preview) invalidate();
   }, [state, preview, invalidate]);
+  // At every render, after the pieces it adds have their colours.
+  useLayoutEffect(() => {
+    if (!lowGraphics) shadowDepth.give(scene);
+  });
   useLayoutEffect(() => {
     // Every board is a new WebGL context, with some forty shaders to build. The
     // first frame would wait for them one after the other; asked for together

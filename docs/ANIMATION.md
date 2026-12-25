@@ -738,6 +738,12 @@ allow commercial use and redistribution.
   painted from the ground up (`PAINT`), after a mesh without size or depth test: the next
   one then tells the card again to compare depths. `e2e/interrupted-card.spec.ts` plays
   such a card.
+- Shadows are painted with the materials of `scene/shadow-depth.ts`, one for each kind of
+  mesh, which `SceneContent` gives to everything that casts one. With its single
+  material, three.js looks the same programs up again ten times and more per picture. A
+  shadow with holes in it (`alphaTest`), a displacement map or clipping planes needs a
+  material of its own. When three.js is upgraded, check that it still reads
+  `customDepthMaterial` the same way.
 - Particles: one pooled `InstancedMesh` per particle type, recycled.
 - Text in 3D (multiplier badges, floating numbers): drei `<Text>` with a pre-generated
   SDF font, or HTML overlays via drei `<Html>` sparingly (they're DOM nodes).
