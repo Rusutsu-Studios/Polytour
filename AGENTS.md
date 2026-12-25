@@ -280,7 +280,9 @@ every branch, PR head, commit message, PR body, and review or issue comment.
   player has seen so far). The Director advances `viewState` as each event finishes.
 - Play game-event animations at their normal rate, with automatic catch-up and
   snapshot recovery for delayed views. Respect `prefers-reduced-motion`: no camera
-  shake, no slow-mo, camera cuts instead of sweeps.
+  shake, no slow-mo, camera cuts instead of sweeps. The dice, pawns and money still
+  move; where they cannot (the answer On, Potato PC, the flat board), an event is shown
+  in still pictures for the time of its animation, never at once.
 - Sounds follow the same rule: `client/audio` listens to the Director and plays at
   most one main sound at a time, never during catch-up or recovery. Components
   don't play sounds. Every audio file is listed with its source and licence in

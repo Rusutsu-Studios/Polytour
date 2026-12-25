@@ -201,18 +201,20 @@ for (const [name, code] of [
   test(`a match whose ${name} code was lost on the way opens after one reload`, async ({
     page,
   }) => {
+    let opened = 0;
+    page.on("request", (request) => {
+      if (request.isNavigationRequest()) opened += 1;
+    });
+    // Out of reach until the page opens again: a recent browser asks for it a
+    // second time at once.
     let lost = 0;
     await page.route(code, (route) => {
-      if (lost > 0) return route.continue();
+      if (opened > 1) return route.continue();
       lost += 1;
       return route.abort();
     });
-    let opened = 0;
-    page.on("domcontentloaded", () => {
-      opened += 1;
-    });
     await page.goto("/");
-    await expect.poll(() => lost, { timeout: 60_000 }).toBe(1);
+    await expect.poll(() => lost, { timeout: 60_000 }).toBeGreaterThan(0);
     await startMatch(page);
     await expect.poll(() => opened, { timeout: 45_000 }).toBe(2);
     await expect(page.locator(`.board-stage ${READY}`)).toBeVisible({

@@ -16,6 +16,7 @@ import {
   tileName,
   tilePrice,
 } from "./board-display.js";
+import DiceFaces from "./DiceFaces.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import SpaceArt from "./SpaceArt.js";
 import type { Spotlight } from "./useSpotlight.js";
@@ -65,6 +66,9 @@ export default function BoardFallback({
   const choices = targets ?? saleTargets;
   const chosen = targets != null ? [picked] : saleSelected;
   const boardConfig = state?.config ?? config;
+  // As on the 3D board, a roll is on the table until the turn passes.
+  const roll =
+    state?.lastRoll?.seat === state?.activeSeat ? state?.lastRoll : null;
   return (
     <section
       className="flat-board"
@@ -77,7 +81,11 @@ export default function BoardFallback({
         <span aria-hidden="true">
           <Brand />
         </span>
-        <p>{t("Vue légère du plateau", "Simple board view")}</p>
+        {roll ? (
+          <DiceFaces dice={roll.dice} seat={roll.seat} />
+        ) : (
+          <p>{t("Vue légère du plateau", "Simple board view")}</p>
+        )}
       </div>
       {getBoard(boardConfig).map((tile) => {
         const owner = state ? getProperty(state, tile.index)?.owner : null;

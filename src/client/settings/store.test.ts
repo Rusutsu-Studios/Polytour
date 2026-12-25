@@ -362,7 +362,24 @@ describe("local settings", () => {
     store.systemMotion(false);
     expect(store.getReducedMotion()).toBe(false);
     expect(store.document.documentElement.dataset.reducedMotion).toBe("false");
-    expect(listener).toHaveBeenCalledTimes(4);
+    // The answer On also stops the pieces, which the device alone never does.
+    expect(listener).toHaveBeenCalledTimes(5);
+  });
+
+  it("keeps the pieces moving for a device that asks for less motion", async () => {
+    const store = await setup({ reducedMotion: true });
+    expect(store.getReducedMotion()).toBe(true);
+    expect(store.getStillPieces()).toBe(false);
+    store.updateSettings({ reducedMotion: "on" });
+    expect(store.getStillPieces()).toBe(true);
+    store.updateSettings({ reducedMotion: "off" });
+    expect(store.getStillPieces()).toBe(false);
+    store.updateSettings({ graphics: "potato" });
+    expect(store.getStillPieces()).toBe(false);
+    store.updateSettings({ reducedMotion: "system" });
+    expect(store.getStillPieces()).toBe(true);
+    store.systemMotion(false);
+    expect(store.getStillPieces()).toBe(true);
   });
 
   it("lets Potato PC reduce motion only while the answer is System", async () => {

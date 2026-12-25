@@ -33,6 +33,7 @@ export default defineConfig({
         "board-room.spec.ts",
         "match-end.spec.ts",
         "pause-roll.spec.ts",
+        "still-pieces.spec.ts",
         "pawns.spec.ts",
         "lobby-seats.spec.ts",
         "ui-clarity.spec.ts",

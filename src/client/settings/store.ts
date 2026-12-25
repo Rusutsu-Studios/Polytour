@@ -155,21 +155,40 @@ export function getSettings(): ClientSettings {
 
 /**
  * An explicit answer always wins. Without one, the device decides, and Potato PC
- * also asks for less motion so slow computers skip the choreography.
+ * also asks for less motion. Decor, camera, confetti and panels follow it.
  */
 export function getReducedMotion(): boolean {
+  return getStillPieces() || followsDevice();
+}
+
+/** What the device asks, for a player who did not answer. */
+function followsDevice(): boolean {
+  return settings.reducedMotion === "system" && systemReducedMotion;
+}
+
+/**
+ * The dice, pawns and money tell the game: a device that asks for less motion
+ * does not stop them. Desktops often ask it on their own, without a graphics
+ * card or over a remote connection. Only the player's answer does, or Potato PC.
+ */
+export function getStillPieces(): boolean {
   return (
     settings.reducedMotion === "on" ||
-    (settings.reducedMotion === "system" &&
-      (systemReducedMotion || settings.graphics === "potato"))
+    (settings.reducedMotion === "system" && settings.graphics === "potato")
   );
 }
 
-function notifyMotion(previous: boolean) {
-  const reducedMotion = getReducedMotion();
+type Motion = { reduced: boolean; still: boolean };
+const currentMotion = (): Motion => ({
+  reduced: getReducedMotion(),
+  still: getStillPieces(),
+});
+
+function notifyMotion(previous: Motion) {
+  const { reduced, still } = currentMotion();
   if (typeof document !== "undefined")
-    document.documentElement.dataset.reducedMotion = String(reducedMotion);
-  if (previous === reducedMotion) return;
+    document.documentElement.dataset.reducedMotion = String(reduced);
+  if (previous.reduced === reduced && previous.still === still) return;
   for (const listener of motionListeners) listener();
 }
 
@@ -187,7 +206,7 @@ function apply(next: ClientSettings) {
     next.soundVolume === settings.soundVolume
   )
     return;
-  const previousMotion = getReducedMotion();
+  const previousMotion = currentMotion();
   settings = next;
   notifyMotion(previousMotion);
   for (const listener of listeners) listener();
@@ -228,9 +247,9 @@ export function useResolvedReducedMotion() {
   );
 }
 
-notifyMotion(getReducedMotion());
+notifyMotion(currentMotion());
 systemMotion?.addEventListener("change", (event) => {
-  const previous = getReducedMotion();
+  const previous = currentMotion();
   systemReducedMotion = event.matches;
   notifyMotion(previous);
 });

@@ -45,6 +45,7 @@ import { clampBoardZoom, interfaceZoom } from "../board-view.js";
 import { chargeLevel, diceCharge } from "../dice-charge.js";
 import type { AnimationContext } from "../director/director.js";
 import { director, useDirector } from "../director/director.js";
+import { stillPlayer } from "../director/stills.js";
 import { useLocale } from "../i18n.js";
 import type { ClientSettings } from "../settings/store.js";
 import {
@@ -173,6 +174,11 @@ import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./town-layout.js";
 import { useAmbientLife } from "./use-ambient-life.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
+
+// GSAP counts a frame of over half a second as a thirtieth: on a computer that
+// draws that slowly, a roll of the dice would take half a minute.
+const LONGEST_FRAME = 500;
+gsap.ticker.lagSmoothing(LONGEST_FRAME, LONGEST_FRAME);
 
 const DEFAULT_BOARD_ROTATION = new THREE.Quaternion();
 type BoardHitTest = (x: number, y: number) => boolean;
@@ -1670,7 +1676,9 @@ function SceneContent(props: BoardProps) {
       downtown.current?.draw(next, null);
       invalidate();
     }
+    const pictures = stillPlayer(snap);
     function cancel() {
+      pictures.stop();
       propertyEffectGeneration += 1;
       cashEffectGeneration += 1;
       for (const [timeline, done] of timelines.current) {
@@ -2088,10 +2096,7 @@ function SceneContent(props: BoardProps) {
       snap,
       cancel,
       animate: async (event, context) => {
-        if (context.reducedMotion) {
-          snap(context.next);
-          return;
-        }
+        if (context.still) return pictures.play(event, context);
         // The price rises from the city while its money flies to the seller.
         if (event.type === "PropertySold")
           void showGain(event.tile, event.amount, context);
@@ -2657,7 +2662,10 @@ function SceneContent(props: BoardProps) {
             ),
           ]);
         } else if (event.type === "TurnAdvanced") {
-          passDice(context.next, context.playbackRate);
+          passDice(
+            context.next,
+            context.reducedMotion ? undefined : context.playbackRate,
+          );
           invalidate();
         } else if (event.type === "ChampionshipChanged") {
           if (event.host) await moveChampionship(event.host, context);
