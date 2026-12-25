@@ -109,13 +109,14 @@ test("a computer that shows the table plays no video", async ({ page }) => {
   await lightBoard(page);
   const clips: string[] = [];
   page.on("request", (request) => {
-    // The development server also sends the address of the clip, as a module.
-    if (/black-picture(?!.*\?import)/.test(request.url()))
+    if (/black-picture|screen-video/.test(request.url()))
       clips.push(request.url());
   });
+  const music = page.waitForRequest(/assets\/audio\/music-/);
   await page.goto("/tv");
-  await page.keyboard.press("ArrowDown");
   await expect(page.locator(".tv-choices")).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await music;
   await page.waitForTimeout(1_500);
   await expect(page.locator("video")).toHaveCount(0);
   expect(clips).toEqual([]);

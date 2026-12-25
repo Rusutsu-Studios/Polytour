@@ -1,5 +1,4 @@
-import { onTelevision } from "../display.js";
-import { type MusicMedia, openMusicVideo } from "../screen-video.js";
+import type { MusicMedia } from "../screen-video.js";
 import { audioUrl, type MusicId } from "./catalogue.js";
 import { GESTURES } from "./gestures.js";
 import type { MusicTrack } from "./music.js";
@@ -26,6 +25,7 @@ const STARTED = 0.01;
 const DIP = 150;
 const RECOVERY = 300;
 
+/** What plays a piece everywhere but on a television: see screen-video.ts. */
 function openMusicPlayer(): MusicMedia {
   const media = new Audio();
   let source: string | null = null;
@@ -61,8 +61,9 @@ export function openTrack(
   id: MusicId,
   position: () => number,
   on: { ready: () => void; failure: () => void },
+  openPlayer: () => MusicMedia = openMusicPlayer,
 ): MusicTrack {
-  const player = onTelevision() ? openMusicVideo() : openMusicPlayer();
+  const player = openPlayer();
   const { media } = player;
   media.volume = 0;
   const download = new AbortController();

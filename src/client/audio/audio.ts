@@ -2,6 +2,7 @@ import { Howl, Howler } from "howler";
 import type { Seat } from "../../shared/engine/index.js";
 import { director } from "../director/director.js";
 import { serverClock } from "../net/server-clock.js";
+import type { MusicMedia } from "../screen-video.js";
 import { getSettings, subscribeSettings } from "../settings/store.js";
 import { audioUrl, SOUND_IDS, type SoundId } from "./catalogue.js";
 import { GameSounds } from "./game-sounds.js";
@@ -18,7 +19,11 @@ function after(delay: number, callback: () => void) {
  * Starts the music and the game sounds. Loaded after the first interaction, so
  * neither this code nor any audio file weighs on the first screen.
  */
-export function startAudio(localSeats: () => readonly Seat[]) {
+export function startAudio(
+  localSeats: () => readonly Seat[],
+  /** What plays the music on a television, which needs a picture with it. */
+  openPlayer?: () => MusicMedia,
+) {
   const effects = new Map<SoundId, Howl>();
   const loadEffects = () => {
     if (effects.size) return;
@@ -26,7 +31,7 @@ export function startAudio(localSeats: () => readonly Seat[]) {
       effects.set(sound, new Howl({ src: [audioUrl(sound)] }));
   };
   const music = new MusicPlayer({
-    open: openTrack,
+    open: (id, position, on) => openTrack(id, position, on, openPlayer),
     after,
     now: () => serverClock.now(),
   });

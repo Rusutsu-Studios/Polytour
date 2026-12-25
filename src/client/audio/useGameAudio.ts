@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Seat } from "../../shared/engine/index.js";
+import { onTelevision } from "../display.js";
 import { getSettings, subscribeSettings } from "../settings/store.js";
 import { GESTURES } from "./gestures.js";
 
@@ -28,12 +29,15 @@ export function useGameAudio(localSeats: readonly Seat[], silent = false) {
       if (navigator.userActivation && !navigator.userActivation.hasBeenActive)
         return;
       state = "loading";
-      import("./audio.js").then(
-        ({ startAudio }) => {
+      Promise.all([
+        import("./audio.js"),
+        onTelevision() ? import("../screen-video.js") : null,
+      ]).then(
+        ([{ startAudio }, screen]) => {
           if (state !== "loading") return;
           state = "started";
           forget();
-          stop = startAudio(() => seats.current);
+          stop = startAudio(() => seats.current, screen?.openMusicVideo);
         },
         () => {
           // The game plays on without sound. The next gesture tries again, in
