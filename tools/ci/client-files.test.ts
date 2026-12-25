@@ -89,6 +89,11 @@ test("says when it can no longer recognise a library", () => {
   );
 });
 
+test("does not pass without a first script to follow", () => {
+  for (const entry of ["", "main-1.js"])
+    assert.equal(toasterProblems(SCRIPTS, entry).length, 1);
+});
+
 const CSS =
   "src:url(/assets/n-latin-ext-wght-1.woff2)src:url(/assets/n-latin-wght-2.woff2)src:url(/assets/l-latin-400-3.woff2)";
 const link = (name: string, more = " crossorigin") =>

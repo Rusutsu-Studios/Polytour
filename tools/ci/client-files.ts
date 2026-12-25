@@ -60,6 +60,8 @@ export function toasterProblems(
   scripts: ReadonlyMap<string, string>,
   entry: string,
 ): string[] {
+  if (!scripts.has(entry))
+    return [`index.html starts no script of the build ("${entry}").`];
   const reached = new Map([[entry, entry]]);
   for (const [file, path] of reached)
     for (const [, next] of (scripts.get(file) ?? "").matchAll(
