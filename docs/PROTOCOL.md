@@ -116,7 +116,8 @@ debug socket has been removed; `/api/health` remains.
   starts with two to eight players. `lobby.seats` has one entry per place. `add-bot` seats a
   server bot on any empty place (`seat-taken` if someone has it, `unknown-seat` if a
   four-place room does not have it) and `remove-bot` frees a bot's place (`not-a-bot`
-  otherwise). Nobody else changes place in the lobby. `start {fillBots: true}` completes a
+  otherwise). Each bot that sits down, `start {fillBots: true}` included, draws a random
+  name nobody at the table has. Nobody else changes place in the lobby. `start {fillBots: true}` completes a
   smaller table to four players with bots; `start {fillBots: false}` starts with the occupied places and is
   rejected with `players-required` below two. A match needs its four corners (seats 0
   to 3) first: at the start, players from seats 4 to 7 take the empty ones in seat order,
@@ -189,8 +190,9 @@ debug socket has been removed; `/api/health` remains.
   close sent along with the upgrade can be lost.) That person can join again with
   the code like anybody else.
 - `choose-pawn {seat, pawn}` (lobby only) picks a cosmetic figurine for the sender's
-  own seat or local players (`not-your-seat`). Bots give theirs up; another person's
-  is refused with `pawn-taken`. `lobby.seats[n].pawn` is the resolved figurine,
+  own seat or local players, or for a bot when the leader sends it (`not-your-seat`
+  otherwise). Bots give theirs up; another person's is refused with `pawn-taken`. A bot
+  takes the figurine of another bot by swapping, and no other bot changes. `lobby.seats[n].pawn` is the resolved figurine,
   unique at the table, and freezes when the match starts.
 - `consider {tile | null, seat?}` tells the others which space the deciding player
   looks at before confirming. The room relays it as `considering {seat, tile}` to the

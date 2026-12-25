@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ECONOMY, type PawnId } from "../../shared/board/index.js";
 import type { BotDifficulty, Seat } from "../../shared/engine/index.js";
 import { type LobbyState, nameToSend } from "../../shared/protocol/index.js";
-import { useLocale } from "../i18n.js";
+import { ofName, useLocale } from "../i18n.js";
 import { Question } from "./AbsentPlayers.js";
 import ActionButton from "./ActionButton.js";
 import { PLAYER_COLORS, pawnName, playerStyle } from "./board-display.js";
@@ -19,7 +19,8 @@ import "./LobbySeats.css";
  * One character card per place, taken or open, and nobody ever moves to
  * another card. The leader seats a bot in any open place or sends it away; any
  * player can seat a friend who shares their screen, and chooses the figurine
- * of everyone who plays on it. The leader can also take somebody out.
+ * of everyone who plays on it. The leader also chooses the bots' figurines, and
+ * can take somebody out.
  */
 export default function LobbySeats({
   lobby,
@@ -87,10 +88,11 @@ export default function LobbySeats({
     setLocalName("");
   }
   // Someone else's change may take the chosen place away while it is open.
-  const picking =
-    choosing !== null && mine.includes(choosing)
-      ? players.find((entry) => entry.seat === choosing)
-      : undefined;
+  const picking = players.find(
+    (entry) =>
+      entry.seat === choosing &&
+      (mine.includes(entry.seat) || (leader && entry.control === "bot")),
+  );
   // The question is about this person: it goes when they do.
   if (
     removing &&
@@ -250,6 +252,10 @@ export default function LobbySeats({
           const nextDifficulty = nextBotDifficulty(difficulty);
           const currentLevel = botDifficultyName(difficulty);
           const nextLevel = botDifficultyName(nextDifficulty);
+          const pawnLabel = t(
+            `Changer le pion ${ofName(player.name)} : ${pawnName(pawns[seat])}`,
+            `Change ${player.name}’s pawn: ${pawnName(pawns[seat])}`,
+          );
           return (
             <li
               key={seat}
@@ -326,10 +332,7 @@ export default function LobbySeats({
                             `Changer de pion : ${pawnName(pawns[seat])}`,
                             `Change pawn: ${pawnName(pawns[seat])}`,
                           )
-                        : t(
-                            `Changer le pion de ${player.name} : ${pawnName(pawns[seat])}`,
-                            `Change ${player.name}’s pawn: ${pawnName(pawns[seat])}`,
-                          )
+                        : pawnLabel
                     }
                     onClick={() => setChoosing(seat)}
                   >
@@ -367,6 +370,20 @@ export default function LobbySeats({
                   }}
                 >
                   <Icon name="close" size={18} />
+                </ActionButton>
+              )}
+              {leader && player.control === "bot" && (
+                <ActionButton
+                  type="button"
+                  className="seat-bot-pawn icon-button"
+                  title={t("Changer de pion", "Change pawn")}
+                  aria-haspopup="dialog"
+                  disabled={disabled}
+                  waiting={pending}
+                  aria-label={pawnLabel}
+                  onClick={() => setChoosing(seat)}
+                >
+                  <Icon name="reset" size={18} />
                 </ActionButton>
               )}
               {guest && (
