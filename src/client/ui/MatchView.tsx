@@ -661,12 +661,14 @@ export default function MatchView({
         : previous,
     );
   }, [pickKey, decisionState.pending, room.connection, busy]);
+  // Two players of one screen can choose one right after the other.
+  const picker = picking ? controlSeat : null;
   useEffect(() => {
-    if (salePending || picking) {
+    if (salePending || picker !== null) {
       setInspectorOpen(false);
       setTool(null);
     }
-  }, [salePending, picking]);
+  }, [salePending, picker]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a player may ask for the 3D board later.
   useEffect(() => {
     void loadBoardSpots();

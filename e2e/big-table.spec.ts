@@ -840,6 +840,64 @@ test("a seller shares the city they look at before confirming", async ({
   await expect.poll(looked).toEqual([1, 6, 1, null]);
 });
 
+test("players of one screen choose one after the other, each from a clear board", async ({
+  page,
+}) => {
+  const deadline = Date.now() + 60_000;
+  const table = await tableOfEight(page, (state) => ({
+    ...owning(state, 0),
+    pending: { kind: "host", seat: 0, targets: [1, 6], deadline },
+  }));
+  const lobby = lobbyOf(
+    EIGHT.map((name, seat) => ({ name, control: seat % 2 ? "bot" : "human" })),
+    "playing",
+  );
+  table.message({
+    type: "lobby",
+    lobby: {
+      ...lobby,
+      seats: lobby.seats.map((entry) =>
+        entry.seat === 2 ? { ...entry, controller: 0 } : entry,
+      ),
+    },
+  });
+  const strip = page.locator(".decision-pick:not([data-leaving])");
+  const looks = () =>
+    table.sent.flatMap(({ type, tile }) => (type === "consider" ? [tile] : []));
+  await strip.getByRole("combobox").selectOption("6");
+  await expect.poll(looks).toEqual([6]);
+  await page.locator('.game-tool-button[data-tool="journal"]').click();
+  const journal = page.locator("#game-tool-panel");
+  await expect(journal).toBeVisible();
+  // Camille keeps the championship where it is, and Noa may leave at once.
+  table.events([
+    { type: "DecisionClosed" },
+    {
+      type: "TurnAdvanced",
+      activeSeat: 2,
+      round: 1,
+      roundSeatsRemaining: SEATS.slice(2),
+    },
+    {
+      type: "DecisionOpened",
+      pending: {
+        kind: "travel",
+        seat: 2,
+        fee: 50_000,
+        targets: [3, 5],
+        deadline,
+      },
+    },
+  ]);
+  await expect(strip).toHaveAttribute("data-kind", "travel");
+  await expect(journal).toHaveCount(0);
+  // Longer than a look takes to settle: Noa has looked at nothing yet.
+  await page.waitForTimeout(300);
+  expect(looks()).toEqual([6]);
+  await strip.getByRole("combobox").selectOption("5");
+  await expect.poll(looks).toEqual([6, 5]);
+});
+
 test("pawns leave the picture and the name of a space in sight on the simple board", async ({
   page,
 }) => {
