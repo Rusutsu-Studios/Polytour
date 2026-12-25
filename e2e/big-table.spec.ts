@@ -1,4 +1,5 @@
 import { expect, type Page, type WebSocketRoute } from "@playwright/test";
+import { ofName } from "../src/client/i18n.js";
 import { SEATS } from "../src/shared/board/index.js";
 import type { PublicState } from "../src/shared/engine/index.js";
 import {
@@ -8,7 +9,7 @@ import {
 import { expectClearOfBoard } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { onToaster } from "./graphics.js";
-import { addBots } from "./lobby.js";
+import { addBots, seatName } from "./lobby.js";
 import { expectAtRest } from "./rest.js";
 import { EIGHT, lobbyOf, tableOfEight } from "./table-of-eight.js";
 import { test } from "./test.js";
@@ -86,6 +87,9 @@ test("friends take over bots in a running match of eight, and keep their seat", 
       pawns.map((pawn) => pawn.getAttribute("data-pawn")),
     );
   expect(new Set(held).size).toBe(8);
+  const [first, second, third] = await Promise.all(
+    [1, 2, 3].map((seat) => seatName(leader, seat)),
+  );
   const code = await leader.locator(".room-code-block strong").innerText();
   await leader.getByRole("button", { name: "Démarrer la partie" }).click();
   // The wheel names all eight, fits the window and closes by itself.
@@ -128,18 +132,18 @@ test("friends take over bots in a running match of eight, and keep their seat", 
     const ask = (friend: Page, bot: string) =>
       friend
         .getByRole("button", {
-          name: new RegExp(`^Demander la place de ${bot} `),
+          name: new RegExp(`^Demander la place ${ofName(bot)} `),
         })
         .click();
-    await ask(lea, "Milo");
+    await ask(lea, first);
     await expect(tom.locator(".take-seat")).toContainText("Demandé par Léa");
-    await ask(tom, "Milo");
+    await ask(tom, first);
     await expect(lea.locator(".take-seat-bar")).toContainText(
-      "Vous demandez la place de Milo.",
+      `Vous demandez la place ${ofName(first)}.`,
     );
     await expect(leader.locator(".seat-requests li")).toHaveCount(2);
     await leader
-      .getByRole("button", { name: "Accepter que Léa remplace Milo" })
+      .getByRole("button", { name: `Accepter que Léa remplace ${first}` })
       .click();
     const seat = lea.locator('.player-card[data-seat="1"]');
     await expect(seat).toContainText("Léa");
@@ -149,15 +153,15 @@ test("friends take over bots in a running match of eight, and keep their seat", 
     );
     await expect(leader.locator(".seat-requests li")).toHaveCount(0);
     await expect(tom.locator(".take-seat-news")).toHaveText(
-      "La place de Milo vient d’être prise.",
+      `La place ${ofName(first)} vient d’être prise.`,
     );
 
-    await ask(tom, "Nova");
+    await ask(tom, second);
     await leader
-      .getByRole("button", { name: "Refuser que Tom remplace Nova" })
+      .getByRole("button", { name: `Refuser que Tom remplace ${second}` })
       .click();
     await expect(tom.locator(".take-seat-news")).toHaveText(
-      "Alice préfère garder Nova pour le moment.",
+      `Alice préfère garder ${second} pour le moment.`,
     );
     await tom.keyboard.press("Tab");
     await tom.getByRole("button", { name: "Regarder seulement" }).click();
@@ -168,12 +172,16 @@ test("friends take over bots in a running match of eight, and keep their seat", 
 
     // The leader can also hand a bot's place to somebody beside them.
     await leader
-      .getByRole("button", { name: /Remplacer Atlas par un ami$/ })
+      .getByRole("button", {
+        name: new RegExp(`Remplacer ${third} par un ami$`),
+      })
       .click();
     await leader
-      .getByRole("button", { name: "Remplacer Atlas par un joueur sur ce PC" })
+      .getByRole("button", {
+        name: `Remplacer ${third} par un joueur sur ce PC`,
+      })
       .click();
-    await leader.getByLabel("Qui remplace Atlas ?").fill("Zoé");
+    await leader.getByLabel(`Qui remplace ${third} ?`).fill("Zoé");
     await leader
       .locator(".replace-bots")
       .getByRole("button", { name: "Remplacer", exact: true })

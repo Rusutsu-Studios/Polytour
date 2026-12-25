@@ -20,7 +20,7 @@ export default function PawnPicker({
   onClose,
 }: {
   seat: Seat;
-  /** Set for a player sharing this screen, so nobody dresses the wrong one. */
+  /** Set for a player sharing this screen or a bot, so nobody dresses the wrong one. */
   name?: string;
   pawn: PawnId;
   /** Figurines other people hold, and who. Bots give theirs up. */
@@ -34,11 +34,15 @@ export default function PawnPicker({
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
+    const before = document.activeElement;
     element?.showModal();
     element
       ?.querySelector<HTMLElement>('.pawn-choice[aria-pressed="true"]')
       ?.focus();
-    return () => element?.close();
+    return () => {
+      element?.close();
+      if (before instanceof HTMLElement && before.isConnected) before.focus();
+    };
   }, []);
   return (
     <dialog

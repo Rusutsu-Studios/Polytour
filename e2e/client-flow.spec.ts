@@ -17,7 +17,7 @@ import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { countFrames } from "./frames.js";
 import { onLowGraphics } from "./graphics.js";
 import { chooseLanguage } from "./language.js";
-import { addBots } from "./lobby.js";
+import { addBots, seatName } from "./lobby.js";
 import { expectAtRest } from "./rest.js";
 import { test } from "./test.js";
 
@@ -1074,12 +1074,15 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   // Every secondary panel starts closed; a match needs no page scrolling.
   await expect(page.locator(".journal")).not.toBeVisible();
   await expect(page.locator(".inspector")).not.toBeVisible();
+  // The sale slides away below the window.
+  await expect(page.locator(".decision-sale")).toHaveCount(0);
   for (const size of DESKTOP_SIZES) {
     await page.setViewportSize(size);
     await expect(page.locator(".board-stage")).toHaveCSS(
       "height",
       `${size.height}px`,
     );
+    await expectAtRest(page.locator(".player-card, .decision-panel"));
     const layout = await page.evaluate(() => {
       const bounds = [
         ...document.querySelectorAll(".player-card, .decision-panel"),
@@ -1730,18 +1733,21 @@ test("desktop room controls fit, create and join preserve the host settings", as
     await hostCommand("add-bot", () =>
       page.getByRole("button", { name: "Ajouter un bot à la place 4" }).click(),
     );
-    await expect(page.locator(".lobby-seats")).toContainText("Atlas");
-    await expect(second.locator(".lobby-seats")).toContainText("Atlas");
+    await expect(page.locator('.lobby-seat[data-seat="3"]')).toHaveClass(
+      /\bbot\b/,
+    );
+    const bot = await seatName(page, 3);
+    await expect(second.locator(".lobby-seats")).toContainText(bot);
     await expect(
-      second.getByRole("button", { name: "Retirer le bot Atlas" }),
+      second.getByRole("button", { name: `Retirer le bot ${bot}` }),
     ).toHaveCount(0);
     await hostCommand("remove-bot", () =>
-      page.getByRole("button", { name: "Retirer le bot Atlas" }).click(),
+      page.getByRole("button", { name: `Retirer le bot ${bot}` }).click(),
     );
     await expect(
       page.getByRole("button", { name: "Ajouter un bot à la place 4" }),
     ).toBeVisible();
-    await expect(second.locator(".lobby-seats")).not.toContainText("Atlas");
+    await expect(second.locator(".lobby-seats")).not.toContainText(bot);
     await expect(page.locator(".lobby-count")).toContainText(
       "Partie à 3 joueurs",
     );
@@ -2241,7 +2247,7 @@ test("the room leader seats a local player, admits a friend, hands over during p
   await page.getByLabel("Votre nom de joueur").fill("Alice");
   await openLobby(page, 1);
   const seats = page.locator(".lobby-seats");
-  await expect(seats).toContainText("Milo");
+  const bot = await seatName(page, 1);
   await expect(seats.locator(".host-label")).toHaveCount(1);
   // The local player takes any open place on this screen, not only the next.
   await page
@@ -2286,7 +2292,7 @@ test("the room leader seats a local player, admits a friend, hands over during p
     );
     // Cora takes the place left open between them; the bot keeps its own.
     await expect(seats.locator('[data-seat="2"]')).toContainText("Cora");
-    await expect(seats).toContainText("Milo");
+    await expect(seats.locator('[data-seat="1"]')).toContainText(bot);
     // The role goes to Cora, then back to Alice.
     await hostCommand("transfer-host", () =>
       page.getByRole("button", { name: "Nommer Cora chef de salle" }).click(),
@@ -2326,7 +2332,7 @@ test("the room leader seats a local player, admits a friend, hands over during p
     await expect(picker).toContainText("Alice");
     await expect(picker).toContainText("Bea");
     await expect(picker).toContainText("Cora");
-    await expect(picker).toContainText("Milo");
+    await expect(picker).toContainText(bot);
     const aliceChoice = picker.locator('.room-leader-choice[data-seat="0"]');
     const coraChoice = picker.locator('.room-leader-choice[data-seat="2"]');
     await expect(aliceChoice).toHaveAttribute("aria-pressed", "true");

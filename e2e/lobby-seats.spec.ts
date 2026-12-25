@@ -1,8 +1,9 @@
 import { expect, type Page } from "@playwright/test";
+import { ofName } from "../src/client/i18n.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { onLowGraphics } from "./graphics.js";
 import { chooseLanguage } from "./language.js";
-import { addBots } from "./lobby.js";
+import { addBots, seatName } from "./lobby.js";
 import { expectAtRest } from "./rest.js";
 import { test } from "./test.js";
 
@@ -102,6 +103,7 @@ test("Play opens eight places with only their creator, and any of them takes a b
   ).toBeFocused();
   await addLast.click();
   await expect(cards.last()).toHaveClass(/\bbot\b/);
+  const bot = await seatName(page, 7);
   const pawn = (scope: string) =>
     page.locator(`${scope} [data-pawn]`).first().getAttribute("data-pawn");
   const beaPawn = await pawn('.lobby-seat[data-seat="5"]');
@@ -112,10 +114,80 @@ test("Play opens eight places with only their creator, and any of them takes a b
   await expect(page.locator('.player-card[data-seat="1"]')).toContainText(
     "Bea",
   );
-  await expect(page.locator('.player-card[data-seat="2"]')).toContainText(
-    "Hugo",
-  );
+  await expect(page.locator('.player-card[data-seat="2"]')).toContainText(bot);
   expect(await pawn('.player-card[data-seat="1"]')).toBe(beaPawn);
+  expect(errors).toEqual([]);
+});
+
+test("the leader changes the pawn of a bot, and nobody else does", async ({
+  page: alice,
+  browser,
+}) => {
+  const errors: string[] = [];
+  const context = await browser.newContext();
+  await onLowGraphics(context);
+  const bo = await context.newPage();
+  for (const page of [alice, bo])
+    page.on("pageerror", (error) => errors.push(error.message));
+  const pawns = (page: Page) =>
+    page
+      .locator(".lobby-seat.filled [data-pawn]")
+      .evaluateAll((pieces) =>
+        pieces.map((piece) => piece.getAttribute("data-pawn")),
+      );
+  try {
+    await alice.setViewportSize({ width: 1280, height: 720 });
+    await alice.goto("/");
+    await alice.getByLabel("Votre nom de joueur").fill("Alice");
+    await alice.getByRole("button", { name: "Jouer", exact: true }).click();
+    await addBots(alice, 2);
+    const names = [await seatName(alice, 1), await seatName(alice, 2)];
+    expect(new Set(["Alice", ...names]).size).toBe(3);
+    const code = (
+      await alice.locator(".room-code-block strong").textContent()
+    )?.trim();
+    await bo.goto(`/?room=${code}`);
+    await bo.getByLabel("Votre nom de joueur").fill("Bo");
+    await bo.getByRole("button", { name: "Rejoindre" }).click();
+    await expect(alice.locator(".lobby-seat.filled")).toHaveCount(4);
+    expect(await pawns(alice)).toEqual(["car", "balloon", "duck", "top-hat"]);
+    await expect(bo.locator(".seat-bot-pawn")).toHaveCount(0);
+
+    // The question names the bot, and people keep their pawns.
+    const change = alice.locator('.lobby-seat[data-seat="1"] .seat-bot-pawn');
+    await expect(change).toHaveAccessibleName(
+      `Changer le pion ${ofName(names[0])} : Montgolfière`,
+    );
+    await change.press("Enter");
+    const picker = alice.getByRole("dialog");
+    await expect(picker.getByRole("heading")).toHaveText(
+      `Le pion ${ofName(names[0])}`,
+    );
+    for (const holder of ["Alice", "Bo"])
+      await expect(
+        picker.getByRole("button", { name: new RegExp(`${holder}$`) }),
+      ).toBeDisabled();
+    await picker.getByRole("button", { name: /^Dinosaure/ }).click();
+    await expect(picker).toHaveCount(0);
+    await expect(change).toBeFocused();
+    for (const page of [alice, bo])
+      await expect
+        .poll(() => pawns(page))
+        .toEqual(["car", "dino", "duck", "top-hat"]);
+
+    // Two bots swap their pawns.
+    await alice
+      .locator('.lobby-seat[data-seat="2"]')
+      .getByRole("button", { name: /^Changer le pion/ })
+      .click();
+    await picker.getByRole("button", { name: /^Dinosaure/ }).click();
+    for (const page of [alice, bo])
+      await expect
+        .poll(() => pawns(page))
+        .toEqual(["car", "duck", "dino", "top-hat"]);
+  } finally {
+    await context.close();
+  }
   expect(errors).toEqual([]);
 });
 

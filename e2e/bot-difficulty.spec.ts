@@ -187,7 +187,7 @@ for (const locale of ["fr", "en"] as const) {
       await expect(button).toHaveText(`Bot · ${level}`);
     };
     await cycle(1, words.medium, true);
-    // Changing Milo leaves the other cards untouched.
+    // Changing the first bot leaves the other cards untouched.
     await expect(page.locator(".lobby-seat.bot .seat-status")).toHaveText([
       `Bot · ${words.medium}`,
       `Bot · ${words.easy}`,
