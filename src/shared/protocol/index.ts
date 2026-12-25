@@ -241,8 +241,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
  * Room operations. The room leader (`hostSeat`) owns all of them except the
  * local-player pair, where any seated device may add a player sharing its
  * screen and remove that player again, `choose-pawn`, where each device
- * chooses for its own players, and `claim-seat`, which belongs to people
- * without a place. `start` with `fillBots` completes the table to four
+ * chooses for its own players and the leader for the bots too, and
+ * `claim-seat`, which belongs to people without a place. `start` with `fillBots` completes the table to four
  * players with bots; without it, the room starts with its occupied seats (two
  * or more). `start`, `settings`, `choose-pawn`, `remove-player`, the bot pair and
  * the local pair are lobby-only; the `replace-bot` pair, `claim-seat` and `decline-claim` need a

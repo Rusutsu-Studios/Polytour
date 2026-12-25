@@ -58,6 +58,7 @@ import {
 } from "../shared/protocol/room-diagnostics.js";
 import type { WorkerDiagnostics } from "../shared/protocol/worker-diagnostics.js";
 import type { DiceCommitment, DiceProof } from "../shared/randomness/types.js";
+import { randomBotName } from "./bot-names.js";
 import { createEngineContext } from "./chance-randomness.js";
 import {
   type Allowances,
@@ -123,16 +124,6 @@ type PendingDice = {
   atSeq: number;
 };
 type EventRow = { seq: number; json: string; proof: string | null };
-const BOT_NAMES = [
-  "Iris",
-  "Milo",
-  "Nova",
-  "Atlas",
-  "Luna",
-  "Orion",
-  "Cleo",
-  "Hugo",
-] as const;
 /** People who can wait at once for a place, an approval or the next game. */
 const MAX_WAITING = 8;
 /** The last people the leader sent away, who may only hear it on returning. */
@@ -778,13 +769,6 @@ export class GameRoom extends DurableObject<Env> {
       ) ?? seats.find((entry) => entry.control === "bot")?.seat
     );
   }
-  /** A place's own bot name, unless a bot that moved places already has it. */
-  private botName(seat: Seat, taken: readonly string[]): string {
-    return (
-      [BOT_NAMES[seat], ...BOT_NAMES].find((name) => !taken.includes(name)) ??
-      BOT_NAMES[seat]
-    );
-  }
 
   async init(
     roomCode: string,
@@ -812,12 +796,16 @@ export class GameRoom extends DurableObject<Env> {
           name,
           tokenHash,
         );
-        for (const seat of SEATS.slice(1, 1 + Math.max(0, bots)))
+        const names = [name];
+        for (const seat of SEATS.slice(1, 1 + Math.max(0, bots))) {
+          const botName = randomBotName(names);
+          names.push(botName);
           this.ctx.storage.sql.exec(
             "INSERT INTO seats(seat,name,control,token_hash) VALUES(?,?,'bot',NULL)",
             seat,
-            BOT_NAMES[seat],
+            botName,
           );
+        }
         this.ctx.storage.sql.exec(
           "INSERT INTO timers(kind,fire_at) VALUES('cleanup',?)",
           Date.now() + LOBBY_LIFETIME,
@@ -1761,9 +1749,14 @@ export class GameRoom extends DurableObject<Env> {
     }
     if (op.type === "choose-pawn") {
       if (saved) return this.reject(socket, message.id, "game-already-started");
-      if (!this.controlledSeats(seat).includes(op.seat))
-        return this.reject(socket, message.id, "not-your-seat");
       const seats = this.seats();
+      const target = seats.find((entry) => entry.seat === op.seat);
+      // Each device dresses its own players, and the leader the bots as well.
+      if (
+        !this.controlledSeats(seat).includes(op.seat) &&
+        !(leader && target?.control === "bot")
+      )
+        return this.reject(socket, message.id, "not-your-seat");
       const pawns = assignPawns(seats);
       // Bots give their figurine up; a person's stays theirs, chosen or not.
       if (
@@ -1775,15 +1768,24 @@ export class GameRoom extends DurableObject<Env> {
         )
       )
         return this.reject(socket, message.id, "pawn-taken");
-      if (seats.find((entry) => entry.seat === op.seat)?.pawn === op.pawn)
-        return unchanged();
+      if (target?.pawn === op.pawn) return unchanged();
+      const dressed = new Map([[op.seat, op.pawn]]);
+      // A bot swaps with the bot that had this one, and the others keep theirs.
+      const given = pawns.get(op.seat);
+      if (target?.control === "bot" && given)
+        for (const { seat: other, control } of seats) {
+          const shown = pawns.get(other);
+          if (control === "bot" && other !== op.seat && shown)
+            dressed.set(other, shown === op.pawn ? given : shown);
+        }
       done(() => {
         this.ensureSeatColumns();
-        this.ctx.storage.sql.exec(
-          "UPDATE seats SET pawn=? WHERE seat=?",
-          op.pawn,
-          op.seat,
-        );
+        for (const [index, pawn] of dressed)
+          this.ctx.storage.sql.exec(
+            "UPDATE seats SET pawn=? WHERE seat=?",
+            pawn,
+            index,
+          );
       });
       return finish();
     }
@@ -1944,7 +1946,7 @@ export class GameRoom extends DurableObject<Env> {
           this.ctx.storage.sql.exec(
             "INSERT INTO seats(seat,name,control,token_hash) VALUES(?,?,'bot',NULL)",
             target,
-            this.botName(target, names),
+            randomBotName(names),
           );
         else {
           this.ctx.storage.sql.exec(
@@ -1969,6 +1971,7 @@ export class GameRoom extends DurableObject<Env> {
         `A game needs ${ECONOMY.minimumPlayers} to ${ECONOMY.maximumPlayers} players`,
       );
     this.fillCorners();
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
     // Seats keep this number (colour and corner) in the match. Bots complete a
     // small table to the standard four, never to all eight places.
     const seats = this.seats();
@@ -1981,7 +1984,7 @@ export class GameRoom extends DurableObject<Env> {
       if (!entry && missing === 0) return [];
       if (!entry) {
         missing -= 1;
-        names.push(this.botName(index, names));
+        names.push(randomBotName(names));
       }
       return [
         {
@@ -1998,7 +2001,6 @@ export class GameRoom extends DurableObject<Env> {
         },
       ];
     });
-    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
     const startedAt = Date.now();
     const rulesVersion = this.readMeta<number>("rulesVersion");
     const result = createGame(
