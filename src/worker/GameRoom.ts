@@ -142,7 +142,7 @@ const LOBBY_LIFETIME = 7_200_000;
 const RECONNECT_GRACE = 60_000;
 /** Someone who waits for a place has this long to open their connection. */
 const ARRIVAL_GRACE = 10_000;
-/** A match without an end in sight is kept this long once everyone has left. */
+/** A paused match, or one without an end in sight, waits this long for players. */
 const ABANDONED_LIFETIME = 7 * 86_400_000;
 /** How often one connection, or one person, may have past events sent again. */
 const REPLAY_INTERVAL = 5_000;
@@ -621,7 +621,7 @@ export class GameRoom extends DurableObject<Env> {
     const seats = this.controlledSeats(own);
     const stored = this.ctx.storage.sql
       .exec<{ k: string }>(
-        "SELECT k FROM meta WHERE k=? OR k LIKE 'takeover:%'",
+        "SELECT k FROM meta WHERE k=? OR k LIKE 'takeover:%' OR k LIKE 'left:%'",
         `missed:${own}`,
       )
       .toArray()
@@ -629,7 +629,9 @@ export class GameRoom extends DurableObject<Env> {
       .filter(
         (k) =>
           k === `missed:${own}` ||
-          seats.some((seat) => k === `takeover:${seat}`),
+          seats.some(
+            (seat) => k === `takeover:${seat}` || k === `left:${seat}`,
+          ),
       );
     if (!stored.length) return false;
     for (const key of stored)
@@ -976,7 +978,10 @@ export class GameRoom extends DurableObject<Env> {
           );
         }
       });
-    } else this.startGrace(saved.state, seats);
+    } else {
+      for (const seat of seats) this.writeMeta(`left:${seat}`, true);
+      this.startGrace(saved.state, seats);
+    }
     this.dismiss(connections, 1008, "Left room");
     if (!saved) this.seatWaitingMembers();
     this.broadcast({ type: "lobby", lobby: this.lobby() });
@@ -2191,9 +2196,10 @@ export class GameRoom extends DurableObject<Env> {
           `grace:${changed}`,
         );
         this.ctx.storage.sql.exec(
-          "DELETE FROM meta WHERE k IN (?,?)",
+          "DELETE FROM meta WHERE k IN (?,?,?)",
           `takeover:${changed}`,
           `missed:${changed}`,
+          `left:${changed}`,
         );
       }
       // Nobody else can take this place any more.
@@ -2245,7 +2251,7 @@ export class GameRoom extends DurableObject<Env> {
       this.ctx.storage.sql.exec("DELETE FROM commands");
       this.ctx.storage.sql.exec("DELETE FROM timers");
       this.ctx.storage.sql.exec(
-        "DELETE FROM meta WHERE k='pendingDice' OR k LIKE 'takeover:%' OR k LIKE 'missed:%' OR k LIKE 'claim:%'",
+        "DELETE FROM meta WHERE k='pendingDice' OR k LIKE 'takeover:%' OR k LIKE 'missed:%' OR k LIKE 'left:%' OR k LIKE 'claim:%'",
       );
       this.ctx.storage.sql.exec(
         "INSERT INTO timers(kind,fire_at) VALUES('cleanup',?)",
@@ -2457,13 +2463,14 @@ export class GameRoom extends DurableObject<Env> {
         "INSERT OR IGNORE INTO timers(kind,fire_at) VALUES('cleanup',?)",
         Date.now() + 600_000,
       );
-    // Its own end cleans up a timed match. Any other one waits a week for its
-    // players, then goes.
+    // Its own end cleans up a timed match. A paused one, whose clock stands
+    // still, and one without a near end wait a week for their players, then go.
     const now = Date.now();
     if (
       state?.status === "active" &&
       this.seatedSockets().length === 0 &&
-      (state.matchDeadline === null ||
+      (paused ||
+        state.matchDeadline === null ||
         state.matchDeadline > now + ABANDONED_LIFETIME)
     )
       this.ctx.storage.sql.exec(
@@ -2616,9 +2623,9 @@ export class GameRoom extends DurableObject<Env> {
           this.passLeadership();
           this.broadcast({ type: "lobby", lobby: this.lobby() });
         }
-        const abandoned = this.readState();
-        if (abandoned?.state.pause?.kind === "paused") {
-          const humans = abandoned.state.players.filter(
+        const waiting = this.readState();
+        if (waiting?.state.pause?.kind === "paused") {
+          const humans = waiting.state.players.filter(
             (player) => player.control === "human" && !player.bankrupt,
           );
           if (
@@ -2626,13 +2633,14 @@ export class GameRoom extends DurableObject<Env> {
             humans.every(
               (player) =>
                 !this.seatSockets(player.seat).length &&
-                this.readMeta<boolean>(`takeover:${player.seat}`) === true,
+                this.readMeta<boolean>(`takeover:${player.seat}`) === true &&
+                this.readMeta<boolean>(`left:${player.seat}`) === true,
             )
           ) {
-            // Brief disconnections preserve a pause. Once every human's grace
-            // has elapsed, restore room expiry rather than retain it forever.
+            // A pause waits for players who only disconnected. Once all of them
+            // chose to leave, nobody can come back: let the match expire.
             const resumed = applyAction(
-              abandoned.state,
+              waiting.state,
               humans[0].seat,
               { type: "ResumeGame" },
               createEngineContext(Date.now()),

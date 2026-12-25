@@ -545,8 +545,9 @@ human can resume; the engine adds the paused duration to both deadlines so every
 remaining second is preserved. A pause that cuts a roll, a walk or a card short
 also gives back what was already shown of it, 8 seconds at most, because the screen
 plays it again from its beginning. Bots wait for it too. Closing the solo menu resumes; closing a multiplayer
-menu merely returns to the paused board. If all humans exhaust their disconnect
-grace while paused, the room resumes its match clock so abandoned rooms can expire.
+menu merely returns to the paused board. A paused match waits seven days for its
+players after the last one disconnects, with all the time that was left. If every
+human chose to leave the match instead, its clock runs again so the room can expire.
 
 ## Bot difficulty
 

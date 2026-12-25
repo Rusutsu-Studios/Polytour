@@ -4,7 +4,8 @@ The PC game should feel like a **premium toy diorama**: a chunky, softly lit 3D 
 filling the play viewport, pieces with weight and bounce, money that *flies*. A
 sunburst sky, a garden or a small living town in the center and a pale track support
 the original geometry.
-Compact player HUDs sit at the corners, two per corner from five players on; only the
+Compact player HUDs sit at the corners, two per corner from five players on, each with
+its cash and, on a plate under the piece, its rounded net worth; only the
 current decision opens a
 contextual action panel. Journal, proof, instructions and inspection tools stay
 closed until requested. Every event the

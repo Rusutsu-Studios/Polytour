@@ -135,8 +135,8 @@ export default function Help({
               <b>{t("Visez la victoire", "Winning the game")}</b>
               <span>
                 {t(
-                  "Dernier joueur debout, trois monopoles, une ligne complète ou les quatre plages\u00a0: plusieurs routes mènent à la victoire selon les réglages. À la fin du temps, la fortune totale départage les joueurs.",
-                  "Win by being the last player standing, holding three monopolies, owning a whole side or all four beaches, depending on the room settings. When time runs out, highest net worth wins.",
+                  "Dernier joueur debout, trois monopoles, une ligne complète ou les quatre plages\u00a0: plusieurs routes mènent à la victoire selon les réglages. À la fin du temps, la plus grande fortune (argent et propriétés) gagne. Celle de chacun est affichée sous son pion.",
+                  "Win by being the last player standing, holding three monopolies, owning a whole side or all four beaches, depending on the room settings. When time runs out, highest net worth (cash and properties) wins. It is shown under each player’s pawn.",
                 )}
               </span>
             </li>

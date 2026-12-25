@@ -351,11 +351,15 @@ debug socket has been removed; `/api/health` remains.
   match budgets: resume shifts both deadlines by the elapsed pause duration. When the pause cut an
   animation short, the decision deadline also moves by what must play again (8 s at
   most; see [GAME_DESIGN.md](GAME_DESIGN.md)).
-  Grace still runs; after every eligible human has disconnected for 60 seconds,
-  the server resumes the pause and restores unattended match expiry. Reconnect
-  within grace restores the persisted pause. Reconnect restores the pending timers
-  and
+  Grace still runs, but a paused match without players stays paused for seven days
+  and any reconnect restores that pause. Only when every eligible human left through
+  `POST /leave`, and their grace is over, does the server resume the match and restore
+  unattended match expiry. Without a pause, reconnect restores the pending timers and
   may therefore encounter an already expired decision or a finished match.
+- A connection to a room that no longer exists is refused with 401, which a browser
+  cannot tell from a network failure. The client then reads `GET /api/rooms/:roomCode`
+  after the first and the last refused attempt: a 404 `room-not-found` ends the
+  retries with the expired-room message. Any other answer keeps them going.
 - Create/join failures use JSON errors. `room-storage-limit` (503) identifies the
   verified Cloudflare SQLite free-tier write-limit error; other internal failures
   use `room-service-unavailable` (503). A platform response can still be text or

@@ -684,7 +684,7 @@ describe("After a restart that dropped every connection", () => {
     ).toBeNull();
   }, 20_000);
 
-  it("ends a pause once everyone is gone, and leaves a lobby alone", async () => {
+  it("keeps a pause for a week once everyone is gone, and leaves a lobby alone", async () => {
     const { code, host } = await table();
     await run(
       code,
@@ -711,9 +711,21 @@ describe("After a restart that dropped every connection", () => {
     await vi.waitFor(async () =>
       expect(await graces(code)).toEqual(["grace:0"]),
     );
+    const { abandoned } = await timers(code);
+    expect(abandoned).toBeGreaterThan(Date.now() + 7 * DAY - 60_000);
+    expect(abandoned).toBeLessThanOrEqual(Date.now() + 7 * DAY);
     await endGraces(code);
-    expect(await paused()).toBeNull();
-    expect(Object.keys(await timers(code))).toEqual(["match-end"]);
+    expect(await paused()).toBe("paused");
+    expect(await timers(code)).toEqual({ abandoned });
+    // Whoever comes back finds the pause; the next departure starts a new week.
+    await drop(await connect(host));
+    await vi.waitFor(async () =>
+      expect(await timers(code)).toHaveProperty("abandoned"),
+    );
+    expect(await paused()).toBe("paused");
+    await run(code, "UPDATE timers SET fire_at=1 WHERE kind='abandoned'");
+    expect(await runDurableObjectAlarm(roomOf(code))).toBe(true);
+    expect((await reach(host)).status).toBe(401);
 
     const lobby = await create();
     await connect(lobby);
@@ -722,6 +734,69 @@ describe("After a restart that dropped every connection", () => {
     await connect(lobby);
     expect(Object.keys(await timers(lobby.roomCode))).toEqual(["cleanup"]);
     expect((await lobbyOf(lobby.roomCode)).seats[1].name).toBe("Bo");
+  }, 20_000);
+});
+
+describe("Leaving a paused match on purpose", () => {
+  const quit = ({ roomCode, token }: RoomCredentials) =>
+    exports.default.fetch(
+      new Request(`${origin}/api/rooms/${roomCode}/leave`, {
+        method: "POST",
+        headers: { Origin: origin, Authorization: `Bearer ${token}` },
+      }),
+    );
+  const pausedMatch = async () => {
+    const host = await create();
+    const code = host.roomCode;
+    const alex = await connect(host);
+    const { credentials: bo, inbox } = await arrive(code, "Bo");
+    expect(await alex.op({ type: "start", fillBots: true })).toBe("ack");
+    await run(
+      code,
+      "UPDATE state SET json=json_set(json,'$.pause',json(?)) WHERE id=1",
+      JSON.stringify({ kind: "paused", requestedBy: 0, startedAt: Date.now() }),
+    );
+    return { code, host, alex, bo, inbox };
+  };
+  const pauseOf = async (code: string) =>
+    (
+      await run(
+        code,
+        "SELECT json_extract(json,'$.pause.kind') AS kind FROM state",
+      )
+    )[0].kind;
+  const endGraces = async (code: string) => {
+    await run(code, "UPDATE timers SET fire_at=1 WHERE kind LIKE 'grace:%'");
+    await runDurableObjectAlarm(roomOf(code));
+  };
+
+  it("lets the match expire once every player chose to leave", async () => {
+    const { code, host, bo } = await pausedMatch();
+    expect((await quit(host)).status).toBe(200);
+    expect((await quit(bo)).status).toBe(200);
+    expect(await pauseOf(code)).toBe("paused");
+    await endGraces(code);
+    expect(await pauseOf(code)).toBeNull();
+    expect(Object.keys(await timers(code))).toEqual(["match-end"]);
+  }, 20_000);
+
+  it("waits for the player who only disconnected", async () => {
+    const { code, host, bo, inbox } = await pausedMatch();
+    expect((await quit(host)).status).toBe(200);
+    await drop(inbox);
+    await vi.waitFor(async () =>
+      expect(await timers(code)).toHaveProperty("grace:1"),
+    );
+    await endGraces(code);
+    expect(await pauseOf(code)).toBe("paused");
+    expect(Object.keys(await timers(code))).toEqual(["abandoned"]);
+
+    // Coming back takes back an earlier departure.
+    expect(await meta(code, "left:0")).toBe(true);
+    await connect(host);
+    expect(await meta(code, "left:0")).toBeNull();
+    await connect(bo);
+    expect(await pauseOf(code)).toBe("paused");
   }, 20_000);
 });
 

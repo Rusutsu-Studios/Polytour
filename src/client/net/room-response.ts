@@ -54,6 +54,24 @@ export class RoomRequestError extends Error {
   }
 }
 
+/**
+ * True only when the server itself says that this room no longer exists. Any
+ * other failure, the network's included, may pass.
+ */
+export async function roomIsGone(code: string): Promise<boolean> {
+  try {
+    const response = await fetch(`/api/rooms/${code}`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.status !== 404) return false;
+    const body = roomError.safeParse((await response.json()) as unknown);
+    return body.success && body.data.error === "room-not-found";
+  } catch {
+    return false;
+  }
+}
+
 function unavailableMessage(status: number): string {
   if (status === 429)
     return translate(

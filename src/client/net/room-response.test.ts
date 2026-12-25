@@ -1,5 +1,47 @@
-import { describe, expect, it } from "vitest";
-import { parseRoomResponse, RoomRequestError } from "./room-response.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  parseRoomResponse,
+  RoomRequestError,
+  roomIsGone,
+} from "./room-response.js";
+
+describe("asking whether a room still exists", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const answer = (reply: () => Promise<Response>) => {
+    const request = vi.fn(reply);
+    vi.stubGlobal("fetch", request);
+    return request;
+  };
+
+  it("believes the room server that the room is gone", async () => {
+    const request = answer(async () =>
+      Response.json({ error: "room-not-found" }, { status: 404 }),
+    );
+    await expect(roomIsGone("ABCD23")).resolves.toBe(true);
+    expect(request).toHaveBeenCalledWith(
+      "/api/rooms/ABCD23",
+      expect.objectContaining({ cache: "no-store" }),
+    );
+  });
+
+  it.each([
+    ["a room that exists", () => Response.json({ status: "playing" })],
+    [
+      "a limit",
+      () => Response.json({ error: "rate-limited" }, { status: 429 }),
+    ],
+    ["another 404", () => new Response("Not found", { status: 404 })],
+    ["a failing server", () => new Response("Error", { status: 503 })],
+  ])("keeps trying after %s", async (_name, reply) => {
+    answer(async () => reply());
+    await expect(roomIsGone("ABCD23")).resolves.toBe(false);
+  });
+
+  it("keeps trying without a network", async () => {
+    answer(() => Promise.reject(new TypeError("Failed to fetch")));
+    await expect(roomIsGone("ABCD23")).resolves.toBe(false);
+  });
+});
 
 describe("room HTTP response boundary", () => {
   it.each([

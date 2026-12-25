@@ -174,6 +174,32 @@ test("stops retrying an accepted socket that repeatedly fails before welcome", a
   expect(attempts).toBe(6);
 });
 
+test("says that a room has expired instead of retrying, and leads back home", async ({
+  page,
+}) => {
+  // The real server refuses this connection: the room does not exist.
+  await page.addInitScript(() =>
+    sessionStorage.setItem(
+      "polytour-room-v1",
+      JSON.stringify({ roomCode: "ZZYYYY", seat: 0, token: "0".repeat(64) }),
+    ),
+  );
+  await page.goto("/");
+  const alert = page.locator(".network-error");
+  await expect(alert).toContainText("Cette salle a expiré");
+  await expect(page.locator(".connection-dot")).toHaveAttribute(
+    "data-state",
+    "offline",
+  );
+  await expect(alert.getByRole("button")).toHaveText("Retour à l’accueil");
+  await alert.getByRole("button").click();
+  await expect(page.locator(".welcome-play")).toBeVisible();
+  await expect(alert).toBeHidden();
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("polytour-room-v1")),
+  ).toBeNull();
+});
+
 test("coalesces snapshot recovery, suppresses duplicate commands and clears their timer on disconnect", async ({
   page,
 }) => {
