@@ -35,6 +35,7 @@ export {
   maxBuildLevel,
   netWorth,
   nextChampionship,
+  pauseUnattended,
   powerCutActive,
   powerCutLaps,
   previewPropertyRent,

@@ -114,16 +114,22 @@ An accepted pause persists its start time and removes gameplay alarms: match end
 decision, bot and entropy. The engine rejects gameplay intents while paused. On
 resume it emits the replacement decision and match deadlines shifted by the pause
 duration, the decision's also by the animation that plays again; any eligible human can resume, on or off turn. Grace alarms keep running.
-A reconnect or eviction restores the same pause. Once the last player disconnects,
-the `abandoned` timer keeps the paused room for seven days, its clocks still stopped;
-whoever comes back within that time finds the pause and all the remaining time. An
-explicit departure is recorded as `left:<seat>` until that seat connects again or
-changes hands. When every eligible human has left that way and their 60-second grace
-is over, the server resumes the match and restores match expiry while unattended
-gameplay remains asleep. Their seats stay theirs until the match ends. A pause with
-players connected schedules no alarm of its own: after a restart that dropped every socket, only a grace
-that was already running wakes the room. Otherwise it sleeps, still paused, until a
-seated player reconnects, which starts the grace of the others.
+A reconnect or eviction restores the same pause.
+
+A match that everybody leaves pauses by itself. When the last running grace ends and no
+seated socket is open, `pauseUnattended` stores a pause marked `unattended`, dated from
+the departure that started that grace: the minute nobody played costs nothing. Closing a
+tab, losing the network and quitting all count the same, and a reload or a return within
+that minute pauses nothing. The `abandoned` timer keeps any paused room without players
+for seven days, its clocks stopped; whoever comes back within that time finds the pause
+and all the remaining time, and can resume. A match whose humans are all bankrupt does
+not pause, since nobody could resume it, and neither does a room with a pending legacy
+dice commitment: those keep their original deadline.
+
+A pause with players connected schedules no alarm of its own: after a restart that
+dropped every socket, only a grace that was already running wakes the room. Otherwise it
+sleeps, still paused, until a seated player reconnects, which starts the grace of the
+others.
 
 Pending legacy dice block all pause intents. While a commitment is unresolved,
 vote expiry waits as well, keeping the committed event sequence unchanged. Dice
@@ -456,9 +462,9 @@ info is added later, redact per socket using the seat in the attachment.
 | Timer | Fires | Effect |
 | --- | --- | --- |
 | `pause-vote` | `state.pause.deadline` during voting | Clear an expired vote; gameplay continues. Deferred during a pending dice commitment. |
-| `match-end` | `state.matchDeadline` | Finish an active unpaused match, including an unattended match. |
+| `match-end` | `state.matchDeadline` | Finish an active unpaused match, including one whose last player left less than a minute ago. |
 | `decision` | `state.pending.deadline` (computed by the engine) | `applyTimeout` applies the rule-defined default for a human seat (auto-roll, decline purchase, auto-sell cheapest to cover debt). A connected device that lets two or more in a row run out, over at least 60 s, without a sign of life counts as absent. |
-| `grace:<seat>` | 60 s after socket close, or after the room finds a human seat without a socket | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
+| `grace:<seat>` | 60 s after socket close, or after the room finds a human seat without a socket | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. With nobody left and no other grace running, the match pauses instead. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
 | `bot` | `botDecisionAt`: once the events that opened the decision have played at 1×, plus 0.7 s (roll) or 1.4 s (choice); 0.9 s after a wake-up | Bot picks an action via `botAction`; bot seats never hit the `decision` timeout. |
 | `cleanup` | 10 min after `Finished` | `deleteAll()` storage. |
 | `abandoned` | 7 days after the last player left a paused match, one without a time limit, or one with more than 7 days to go | `deleteAll()` storage. The timer goes as soon as a player connects. |

@@ -347,16 +347,16 @@ debug socket has been removed; `/api/health` remains.
   starts when the first player reconnects or at the next alarm. An accepted pause
   schedules no alarm of its own: with no grace already running, it starts when a
   player reconnects.
-- With no open player sockets, a room sleeps instead of simulating bots. The match
-  still ends at its original deadline. An accepted pause retains its decision and
+- With no open player sockets, a room sleeps instead of simulating bots. Once the grace
+  of the last player to go is over, it pauses the match, dated from that departure,
+  whether they quit or only disconnected. Any pause retains its decision and
   match budgets: resume shifts both deadlines by the elapsed pause duration. When the pause cut an
   animation short, the decision deadline also moves by what must play again (8 s at
   most; see [GAME_DESIGN.md](GAME_DESIGN.md)).
-  Grace still runs, but a paused match without players stays paused for seven days
-  and any reconnect restores that pause. Only when every eligible human left through
-  `POST /leave`, and their grace is over, does the server resume the match and restore
-  unattended match expiry. Without a pause, reconnect restores the pending timers and
-  may therefore encounter an already expired decision or a finished match.
+  A paused match without players stays paused for seven days and any reconnect restores
+  that pause. A reconnect within the grace of the last player finds the match running,
+  with its original deadlines: it may therefore encounter an already expired decision or
+  a finished match.
 - A connection to a room that no longer exists is refused with 401, which a browser
   cannot tell from a network failure. The client then reads `GET /api/rooms/:roomCode`
   after the first and the last refused attempt: a 404 `room-not-found` ends the
@@ -461,8 +461,10 @@ missing events follow immediately in an `events` message. Current `lobby` and
 `Snapshot` = `toPublic(GameState)` (no PRNG state, no deck order), including
 `turnOrder` and the current `pending` decision with its `deadline`. Protocol 5
 also includes `pause: null | {kind: "vote", requestedBy, requiredSeats,
-acceptedSeats, deadline} | {kind: "paused", requestedBy, startedAt}` and the real-time
-`pauseCooldownUntil` timestamp. A paused snapshot keeps the stored deadlines;
+acceptedSeats, deadline} | {kind: "paused", requestedBy, startedAt, unattended?}` and the
+real-time `pauseCooldownUntil` timestamp. `unattended: true` marks a pause that nobody
+asked for, because every player was gone; `requestedBy` then names the first human still
+in the game. A paused snapshot keeps the stored deadlines;
 remaining decision and match budgets are measured at `pause.startedAt` until resume.
 `PauseChanged {pause, pauseCooldownUntil}` replaces the pause status.
 `GameResumed {seat, pending, matchDeadline}` clears it and supplies the complete

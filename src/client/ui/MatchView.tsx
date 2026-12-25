@@ -183,14 +183,10 @@ export default function MatchView({
   const pauseAnnouncement = authoritative.pause
     ? `${authoritative.pause.kind}:${authoritative.pause.kind === "vote" ? authoritative.pause.deadline : authoritative.pause.startedAt}`
     : null;
-  useEffect(() => {
-    if (pauseAnnouncement && !solo) {
-      setTool(null);
-      setInspectorOpen(false);
-      setPauseSettingsTab(undefined);
-      setPauseOpen(true);
-    }
-  }, [pauseAnnouncement, solo]);
+  // The room paused by itself, while this player was away too.
+  const unattended =
+    authoritative.pause?.kind === "paused" &&
+    authoritative.pause.unattended === true;
   // Only this tab's menu lifecycle can automatically resume its solo pause.
   // Another tab may keep its menu closed without undoing the shared pause.
   useEffect(() => {
@@ -225,6 +221,16 @@ export default function MatchView({
       room.act({ type: "RequestPause" }, pauseSeat);
     }
   }, [solo, pauseSeat, pauseBlocked, pauseOpen, authoritative, room.act]);
+  // Comes after the effect above, which would take a menu that is not open yet
+  // for one that was just closed.
+  useEffect(() => {
+    if (!pauseAnnouncement || (solo && !unattended)) return;
+    if (solo) soloMenuPause.current = true;
+    setTool(null);
+    setInspectorOpen(false);
+    setPauseSettingsTab(undefined);
+    setPauseOpen(true);
+  }, [pauseAnnouncement, solo, unattended]);
   const openPauseMenu = (
     settingsTab?: SettingsTab,
     pauseGame = true,

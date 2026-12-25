@@ -29,6 +29,7 @@ import {
   expirePauseVote,
   isLegalAction,
   legalActions,
+  pauseUnattended,
   toPublic,
 } from "../shared/engine/index.js";
 import type {
@@ -621,7 +622,7 @@ export class GameRoom extends DurableObject<Env> {
     const seats = this.controlledSeats(own);
     const stored = this.ctx.storage.sql
       .exec<{ k: string }>(
-        "SELECT k FROM meta WHERE k=? OR k LIKE 'takeover:%' OR k LIKE 'left:%'",
+        "SELECT k FROM meta WHERE k=? OR k LIKE 'takeover:%'",
         `missed:${own}`,
       )
       .toArray()
@@ -629,9 +630,7 @@ export class GameRoom extends DurableObject<Env> {
       .filter(
         (k) =>
           k === `missed:${own}` ||
-          seats.some(
-            (seat) => k === `takeover:${seat}` || k === `left:${seat}`,
-          ),
+          seats.some((seat) => k === `takeover:${seat}`),
       );
     if (!stored.length) return false;
     for (const key of stored)
@@ -985,7 +984,6 @@ export class GameRoom extends DurableObject<Env> {
         }
       });
     } else {
-      for (const seat of seats) this.writeMeta(`left:${seat}`, true);
       this.startGrace(saved.state, seats);
     }
     this.dismiss(connections, 1008, "Left room");
@@ -2205,10 +2203,9 @@ export class GameRoom extends DurableObject<Env> {
           `grace:${changed}`,
         );
         this.ctx.storage.sql.exec(
-          "DELETE FROM meta WHERE k IN (?,?,?)",
+          "DELETE FROM meta WHERE k IN (?,?)",
           `takeover:${changed}`,
           `missed:${changed}`,
-          `left:${changed}`,
         );
       }
       // Nobody else can take this place any more.
@@ -2260,7 +2257,7 @@ export class GameRoom extends DurableObject<Env> {
       this.ctx.storage.sql.exec("DELETE FROM commands");
       this.ctx.storage.sql.exec("DELETE FROM timers");
       this.ctx.storage.sql.exec(
-        "DELETE FROM meta WHERE k='pendingDice' OR k LIKE 'takeover:%' OR k LIKE 'missed:%' OR k LIKE 'left:%' OR k LIKE 'claim:%'",
+        "DELETE FROM meta WHERE k='pendingDice' OR k LIKE 'takeover:%' OR k LIKE 'missed:%' OR k LIKE 'claim:%'",
       );
       this.ctx.storage.sql.exec(
         "INSERT INTO timers(kind,fire_at) VALUES('cleanup',?)",
@@ -2555,6 +2552,26 @@ export class GameRoom extends DurableObject<Env> {
     this.refreshTimers(state);
     await this.scheduleAlarm();
   }
+  /**
+   * Everybody left, on purpose or not, and nobody came back in time: the match
+   * waits for them, paused at the moment the last one went.
+   */
+  private pauseEmptyRoom(leftAt: number): void {
+    const awaited = this.ctx.storage.sql
+      .exec("SELECT kind FROM timers WHERE kind LIKE 'grace:%' LIMIT 1")
+      .toArray().length;
+    // A committed roll keeps its place in the sequence of events.
+    if (
+      awaited ||
+      this.seatedSockets().length ||
+      this.readMeta<PendingDice>("pendingDice")
+    )
+      return;
+    const saved = this.readState();
+    if (!saved) return;
+    const paused = pauseUnattended(saved.state, leftAt);
+    if (paused.events.length) this.persist(paused.state, paused.events);
+  }
   private async scheduleAlarm(): Promise<void> {
     if (!this.schemaReady) return;
     const row = this.ctx.storage.sql
@@ -2632,32 +2649,7 @@ export class GameRoom extends DurableObject<Env> {
           this.passLeadership();
           this.broadcast({ type: "lobby", lobby: this.lobby() });
         }
-        const waiting = this.readState();
-        if (waiting?.state.pause?.kind === "paused") {
-          const humans = waiting.state.players.filter(
-            (player) => player.control === "human" && !player.bankrupt,
-          );
-          if (
-            humans.length > 0 &&
-            humans.every(
-              (player) =>
-                !this.seatSockets(player.seat).length &&
-                this.readMeta<boolean>(`takeover:${player.seat}`) === true &&
-                this.readMeta<boolean>(`left:${player.seat}`) === true,
-            )
-          ) {
-            // A pause waits for players who only disconnected. Once all of them
-            // chose to leave, the clock runs again so that the match can expire;
-            // they may still come back before that.
-            const resumed = applyAction(
-              waiting.state,
-              humans[0].seat,
-              { type: "ResumeGame" },
-              createEngineContext(Date.now()),
-            );
-            if (resumed.ok) this.persist(resumed.state, resumed.events);
-          }
-        }
+        this.pauseEmptyRoom(timer.fire_at - RECONNECT_GRACE);
         await this.updateTimers();
         continue;
       }

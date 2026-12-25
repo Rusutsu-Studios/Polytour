@@ -122,7 +122,7 @@ test("a player who closed their tab resumes the paused match from the home scree
   const quit = async () => {
     await home.getByRole("button", { name: "Quitter", exact: true }).click();
     await expect(home.locator(".pause-dialog")).toContainText(
-      "vous pourrez la reprendre depuis l’accueil",
+      "La partie vous attendra en pause pendant 7 jours.",
     );
     await home.getByRole("button", { name: "Quitter la partie" }).click();
     await expect(home.locator(".welcome-play")).toBeVisible();
