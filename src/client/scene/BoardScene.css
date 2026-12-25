@@ -50,12 +50,18 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  /* Whole pixels: a fraction would flatten the ring on one side. */
-  width: round(0.94em, 1px);
+  width: 0.94em;
   aspect-ratio: 1;
   border: 2px solid var(--nuit);
   border-radius: 50%;
   background: var(--surface-soft);
+}
+/* Televisions with an older browser do not know round(). */
+@supports (width: round(1px, 1px)) {
+  .sale-tile-check {
+    /* Whole pixels: a fraction would flatten the ring on one side. */
+    width: round(0.94em, 1px);
+  }
 }
 .sale-tile-check svg {
   width: 100%;
