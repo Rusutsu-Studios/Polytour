@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -133,7 +133,8 @@ export default function StartOrderMoment() {
             setMoment({
               state: event.state,
               reducedMotion,
-              spinMs: reducedMotion || spinMs < SHORTEST_SPIN_MS ? 0 : spinMs,
+              // The draw is the point: the wheel turns on the slowest computer too.
+              spinMs: spinMs < SHORTEST_SPIN_MS ? 0 : spinMs,
             });
           });
         });
@@ -246,22 +247,28 @@ function StartOrder({
                   </span>
                 );
               })}
-              <motion.div
-                className="start-order-pointer"
-                initial={{ rotate: settled ? angle : 135 }}
-                animate={{ rotate: spinMs ? 1440 + angle : angle }}
-                transition={{
-                  delay: spinMs ? OPENING_MS / 1000 : 0,
-                  duration: spinMs / 1000,
-                  // Moves visibly until the end, so the name appears as it stops.
-                  ease: [0.33, 1, 0.68, 1],
-                }}
-                onAnimationComplete={() => setSettled(true)}
-              >
-                <svg viewBox="0 0 60 130" aria-hidden="true" focusable="false">
-                  <path d="M30 4 56 44H41v82H19V44H4z" />
-                </svg>
-              </motion.div>
+              <MotionConfig reducedMotion="never">
+                <motion.div
+                  className="start-order-pointer"
+                  initial={{ rotate: settled ? angle : 135 }}
+                  animate={{ rotate: spinMs ? 1440 + angle : angle }}
+                  transition={{
+                    delay: spinMs ? OPENING_MS / 1000 : 0,
+                    duration: spinMs / 1000,
+                    // Moves visibly until the end, so the name appears as it stops.
+                    ease: [0.33, 1, 0.68, 1],
+                  }}
+                  onAnimationComplete={() => setSettled(true)}
+                >
+                  <svg
+                    viewBox="0 0 60 130"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="M30 4 56 44H41v82H19V44H4z" />
+                  </svg>
+                </motion.div>
+              </MotionConfig>
               <span className="start-order-hub" />
               {settled && !reducedMotion && <Confetti />}
             </div>

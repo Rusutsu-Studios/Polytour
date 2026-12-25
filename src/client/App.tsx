@@ -27,7 +27,7 @@ import { ownSeat } from "./net/saved-seats.js";
 import { useCloudflarePing } from "./net/use-cloudflare-ping.js";
 import { useSeatOffer } from "./net/use-seat-offer.js";
 import { loadMatchView, matchFilesLost, preloadMatch } from "./preload.js";
-import { updateSettings } from "./settings/store.js";
+import { updateSettings, useSettings } from "./settings/store.js";
 import { SeatGiven } from "./ui/AbsentPlayers.js";
 import AppFooter from "./ui/AppFooter.js";
 import AppHeader from "./ui/AppHeader.js";
@@ -176,7 +176,9 @@ function App() {
   const [viewResetKey, setViewResetKey] = useState(0);
   // Only a board that cannot be drawn says no: the home page then takes its final
   // layout before the board arrives, with the pictures under it on their way.
-  const [previewZoomAvailable, setPreviewZoomAvailable] = useState(true);
+  const [previewDraws3D, setPreviewDraws3D] = useState(true);
+  const { graphics } = useSettings();
+  const previewZoomAvailable = previewDraws3D && graphics !== "toaster";
   function resetBoardView() {
     updateSettings({ boardZoom: BOARD_ZOOM.default });
     setViewResetKey((key) => key + 1);
@@ -395,7 +397,7 @@ function App() {
       pawns={credentials ? tablePawns : undefined}
       viewResetKey={viewResetKey}
       onSelect={setSelected}
-      onAvailable={setPreviewZoomAvailable}
+      onAvailable={setPreviewDraws3D}
     />
   );
   const resumeOffer = offer && (
@@ -422,7 +424,7 @@ function App() {
             streamer={streamer}
             onStreamerChange={credentials ? undefined : changeStreamer}
             settingsOpen={homeSettingsTab !== null}
-            onSettings={() => setHomeSettingsTab("video")}
+            onSettings={() => setHomeSettingsTab("game")}
             onHelp={() => setHelpOpen(true)}
             onLeave={
               credentials || invitationCode !== null

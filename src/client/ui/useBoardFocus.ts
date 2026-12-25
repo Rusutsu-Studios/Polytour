@@ -1,12 +1,17 @@
 import { type RefObject, useLayoutEffect, useState } from "react";
 import { interfaceZoom } from "../board-view.js";
+import { getSettings, useSettings } from "../settings/store.js";
 
 type Spots = typeof import("./board-spots.js");
 let spots: Spots | undefined;
 let loading: Promise<void> | undefined;
 
-/** The projection shares the 3D board's own code, so it arrives with it. */
-export function loadBoardSpots(): Promise<void> {
+/**
+ * The projection shares the 3D board's own code, so it arrives with it. The flat
+ * board is measured on the page: a computer that draws nothing else is spared it.
+ */
+export async function loadBoardSpots(): Promise<void> {
+  if (getSettings().graphics === "toaster") return;
   loading ??= import("./board-spots.js")
     .then((loaded) => {
       spots = loaded;
@@ -69,6 +74,9 @@ export function useBoardFocus(
 ): { x: number; y: number } | null {
   const [spot, setSpot] = useState<{ x: number; y: number } | null>(null);
   const wanted = tiles.join();
+  // Another board, drawn elsewhere on the screen: the spaces are found again.
+  const flat = useSettings().graphics === "toaster";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `flat` says which board is on screen.
   useLayoutEffect(() => {
     const stage = document.querySelector<HTMLElement>(".board-stage");
     const element = piece.current;
@@ -113,6 +121,6 @@ export function useBoardFocus(
       arrivals.disconnect();
       stage.style.translate = "";
     };
-  }, [piece, wanted, active]);
+  }, [piece, wanted, active, flat]);
   return spot;
 }

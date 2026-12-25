@@ -1,173 +1,440 @@
-/* Without WebGL the board is still a ring of 32 spaces, seen from above. */
+/* The board from above: a ring of 32 spaces on a card frame around a garden.
+   Nothing here is redrawn between two events, except a pawn on its way. */
 .flat-board {
+  /* flat-board.ts places the pawns with the same gap and corners. */
+  --gap: 4px;
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: 1.3fr repeat(7, minmax(0, 1fr)) 1.3fr;
-  grid-template-rows: 1.3fr repeat(7, minmax(0, 1fr)) 1.3fr;
-  gap: 4px;
+  grid-template:
+    1.65fr repeat(7, minmax(0, 1fr)) 1.65fr /
+    1.4fr repeat(7, minmax(0, 1fr)) 1.4fr;
+  gap: var(--gap);
   margin: auto;
-  padding: 12px 12px 18px;
+  padding: 18px 18px 24px;
   border: var(--outline);
-  border-radius: var(--radius-panel);
-  background: var(--mint);
-  box-shadow: inset 0 -7px 0 var(--mint-lip);
+  border-radius: 30px;
+  background: #fff3d6;
+  box-shadow: inset 0 -7px 0 #e9cf97;
 }
 /* Clear of the header, the footer and the edge of the panel beside it. */
 .lobby-shell .flat-board {
   inset: 92px 24px 58px 40px;
   max-height: 760px;
 }
-/* Clear of the tools and of the strip that asks for a property. */
+/* Clear of the tools, of the players in the corners and of the strip that asks
+   for a property. */
 .game-shell .flat-board {
-  inset: 84px 0 168px;
-  width: min(1000px, 100 * var(--uvw) - 420px);
+  inset: 94px 0 154px;
+  width: min(1180px, 100 * var(--uvw) - 564px);
 }
-.flat-board button {
+.flat-board-lawn {
   position: relative;
-  display: grid;
-  grid-area: var(--row) / var(--column);
-  align-content: center;
-  justify-items: center;
-  min-width: 0;
-  min-height: 0;
-  padding: 7px 2px 1px;
-  overflow: hidden;
-  border: var(--outline-s);
-  border-radius: 9px;
-  background:
-    linear-gradient(var(--tile-color) 0 0) top / 100% 7px no-repeat,
-    color-mix(in srgb, var(--owner, #ffffff) 24%, #ffffff);
-  color: var(--nuit);
-  font-weight: 700;
-  font-size: 13px;
-  line-height: 1.12;
-  cursor: pointer;
-}
-.flat-board button:hover {
-  z-index: 1;
-  transform: scale(1.08);
-}
-.flat-board button[aria-disabled="true"] {
-  cursor: not-allowed;
-  transform: none;
-}
-.flat-board button > span:not(.flat-board-pawns) {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.flat-board button > b {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 15px;
-}
-.flat-board button > :is(svg, .space-art) {
-  width: 48px;
-  height: 30px;
-}
-.flat-board-pawns {
-  position: absolute;
-  right: 1px;
-  bottom: 1px;
-  display: flex;
-}
-.flat-board-pawns .player-avatar {
-  width: 26px;
-  height: 26px;
-  margin-left: -8px;
-  border-radius: 50%;
-}
-/* A crowd squeezes up, so that all eight of them fit on the narrowest space. */
-.flat-board-pawns:has(> :nth-child(3)) .player-avatar {
-  width: 22px;
-  height: 22px;
-  margin-left: -10px;
-}
-.flat-board-pawns:has(> :nth-child(5)) .player-avatar {
-  margin-left: -14px;
-}
-.flat-board-pawns .player-avatar:first-child {
-  margin-left: 0;
-}
-.flat-board button[data-pick="true"] {
-  outline: 4px solid var(--violet);
-  outline-offset: -4px;
-}
-.flat-board button[data-won="true"] {
-  background: var(--yellow);
-}
-.flat-board button[data-sale="true"] {
-  outline: 4px solid var(--mint-lip);
-  outline-offset: -4px;
-}
-.flat-board button[aria-pressed="true"] {
-  background: var(--yellow);
-  outline-color: var(--nuit);
-}
-/* A forced sale leaves only the seller's own properties in colour. */
-.flat-board[data-sale-active="true"] button:not([data-sale="true"]) {
-  background: var(--off);
-  color: var(--off-text);
-  filter: grayscale(1);
-}
-/* The spaces of one player, asked for from their panel. */
-.flat-board button[data-lit="true"] {
-  outline: 4px solid var(--owner);
-  outline-offset: -4px;
-}
-.flat-board[data-spotlight] button:not([data-lit="true"]) {
-  background: var(--off);
-  color: var(--off-text);
-}
-.flat-board-note {
   display: grid;
   grid-area: 2 / 2 / 9 / 9;
   place-content: center;
   justify-items: center;
-  gap: 6px;
+  gap: 14px;
+  overflow: hidden;
+  border: var(--outline-s);
+  border-radius: 14px;
+}
+.flat-lawn {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.flat-board-lawn > :not(.flat-lawn) {
+  position: relative;
+}
+
+/* A space. Its owner paints it whole: nobody has to look for whose it is. */
+.flat-board button {
+  position: relative;
+  display: grid;
+  grid-area: var(--row) / var(--column);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: var(--outline-s);
+  border-radius: 9px;
+  background: var(--space, #ffffff);
+  color: var(--ink, var(--nuit));
   font-weight: 800;
+  font-size: 13px;
+  line-height: 1.1;
 }
-/* A pawn stands beside the price, the name and the picture, never on them. */
-.flat-board button:has(> .flat-board-pawns > *) > b {
-  translate: -11px;
+.flat-board button[data-kind="resort"] {
+  --space: #e3f6ff;
 }
-.flat-board button:has(> .flat-board-pawns > :nth-child(2)) > .space-art {
-  justify-self: start;
+.flat-board button[data-side="corner"] {
+  --space: #ffe7a8;
 }
-.flat-board button > .space-art ~ .flat-board-pawns {
-  top: 8px;
-  bottom: auto;
+.flat-board button[data-owner] {
+  --space: var(--player-color);
+  --ink: var(--player-ink);
 }
-/* Low side spaces: the picture stands beside the name, never over it. */
+.flat-board button:hover {
+  z-index: 1;
+  filter: brightness(1.06);
+}
+.flat-board button[aria-disabled="true"] {
+  cursor: not-allowed;
+  filter: none;
+}
+.flat-text {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 0;
+  padding: 1px 3px;
+}
+.flat-text > span {
+  max-width: 100%;
+  /* Room for the hat of a capital, which the ellipsis would cut. */
+  margin-top: -3px;
+  padding-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.flat-text > b {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1;
+}
+/* The rent of an owned space: what a visitor pays. */
+.flat-board button[data-owner] .flat-text > b {
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #ffffff;
+  color: var(--nuit);
+}
+
+/* The colour of the country runs round the outside and carries the buildings. */
+.flat-band {
+  display: grid;
+  place-items: center;
+  background: var(--tile-color);
+}
+.flat-board button[data-side="top"]:has(> .flat-band) {
+  grid-template-rows: 22px minmax(0, 1fr);
+}
+.flat-board button[data-side="bottom"]:has(> .flat-band) {
+  grid-template-rows: minmax(0, 1fr) 22px;
+}
+.flat-board button[data-side="left"]:has(> .flat-band) {
+  grid-template-columns: 24px minmax(0, 1fr);
+}
+.flat-board button[data-side="right"]:has(> .flat-band) {
+  grid-template-columns: minmax(0, 1fr) 24px;
+}
+.flat-board button[data-side="top"] > .flat-band {
+  border-bottom: var(--outline-s);
+  border-radius: 6px 6px 0 0;
+}
+.flat-board button[data-side="bottom"] > .flat-band {
+  grid-row: 2;
+  border-top: var(--outline-s);
+  border-radius: 0 0 6px 6px;
+}
+.flat-board button[data-side="left"] > .flat-band {
+  border-right: var(--outline-s);
+  border-radius: 6px 0 0 6px;
+}
+.flat-board button[data-side="right"] > .flat-band {
+  grid-column: 2;
+  border-left: var(--outline-s);
+  border-radius: 0 6px 6px 0;
+}
+.flat-board button:is([data-side="bottom"], [data-side="right"]) > .flat-text {
+  grid-area: 1 / 1;
+}
+.flat-buildings {
+  --wide: 18px;
+  --high: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+.flat-buildings[data-level="4"] {
+  --wide: 30px;
+  --high: 20px;
+}
+.flat-board button:is([data-side="left"], [data-side="right"]) .flat-buildings {
+  --wide: 16px;
+  --high: 16px;
+  flex-direction: column;
+}
+.flat-board
+  button:is([data-side="left"], [data-side="right"])
+  .flat-buildings[data-level="4"] {
+  --wide: 18px;
+  --high: 16px;
+}
+.flat-buildings > svg {
+  width: var(--wide);
+  height: var(--high);
+  overflow: visible;
+}
+.flat-board-lawn .dice-faces svg {
+  width: 74px;
+  height: 74px;
+}
+.flat-buildings path {
+  stroke: var(--nuit);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.flat-buildings .wall {
+  fill: #ffffff;
+}
+.flat-buildings .roof {
+  fill: var(--player-color, var(--red));
+}
+.flat-buildings .pane {
+  fill: var(--nuit);
+  stroke: none;
+}
+
+/* Spaces without an owner show their picture. */
+.flat-board button:has(> .space-art) {
+  align-content: center;
+  justify-items: center;
+}
+.flat-board button > .space-art {
+  width: 46px;
+  height: 30px;
+}
+.flat-board button[data-side="corner"] > .space-art {
+  width: 62px;
+  height: 40px;
+}
+.flat-board
+  button:is([data-side="left"], [data-side="right"]):has(> .space-art) {
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: center;
+}
+.flat-board
+  button:is([data-side="left"], [data-side="right"])
+  > .space-art
+  ~ .flat-text {
+  grid-area: auto;
+}
+.flat-board button:is([data-side="left"], [data-side="right"]) > .space-art {
+  width: 34px;
+  height: 28px;
+}
+
+/* Festival, championship, shield and power cut hang on the frame. */
+.flat-pins {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  z-index: 1;
+}
+.flat-pins i {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: var(--outline-s);
+  border-radius: 50%;
+  background: var(--pin, var(--yellow));
+  color: var(--nuit);
+}
+.flat-pins i[data-pin="flag"] {
+  --pin: #ff9ac0;
+}
+.flat-pins i[data-pin="shield"] {
+  --pin: var(--sky-soft);
+}
+.flat-pins i[data-pin="bolt"] {
+  --pin: var(--off);
+}
+.flat-board button[data-side="top"] > .flat-pins {
+  inset: -18px 0 auto;
+}
+.flat-board button[data-side="bottom"] > .flat-pins {
+  inset: auto 0 -20px;
+}
+.flat-board button[data-side="left"] > .flat-pins {
+  inset: 0 auto 0 -20px;
+  flex-direction: column;
+}
+.flat-board button[data-side="right"] > .flat-pins {
+  inset: 0 -20px 0 auto;
+  flex-direction: column;
+}
+.flat-pins i + i {
+  margin: 0 0 0 -5px;
+}
+.flat-board
+  button:is([data-side="left"], [data-side="right"])
+  > .flat-pins
+  i
+  + i {
+  margin: -5px 0 0;
+}
+
+/* The pawns stand on the lawn, against their space. They walk there one space
+   at a time, on every computer: only the page moves them, not a 3D scene. */
+.flat-pawns {
+  position: relative;
+  grid-area: 1 / 1 / -1 / -1;
+  container-type: size;
+  pointer-events: none;
+}
+.flat-board .flat-pawns .flat-pawn.flat-pawn {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transition: translate 240ms ease-in-out;
+}
+.flat-pawn .player-avatar {
+  position: absolute;
+  inset: -20px auto auto -19px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--player-color) 45%, #ffffff);
+}
+.flat-pawn[data-turn] .player-avatar {
+  width: 46px;
+  height: 46px;
+  margin: -4px;
+  outline: 4px solid #ffffff;
+}
+.flat-board .flat-pawns .flat-pawn .player-avatar.player-avatar {
+  animation: flat-hop-even 240ms ease-in-out;
+}
+.flat-board .flat-pawns .flat-pawn[data-hop="1"] .player-avatar.player-avatar {
+  animation-name: flat-hop-odd;
+}
+@keyframes flat-hop-even {
+  45% {
+    transform: translateY(-15px);
+  }
+}
+@keyframes flat-hop-odd {
+  45% {
+    transform: translateY(-15px);
+  }
+}
+
+/* What a decision asks about. */
+.flat-board button[data-pick="true"] {
+  outline: 4px solid var(--violet);
+  outline-offset: -2px;
+}
+.flat-board button[data-won="true"] {
+  --space: var(--yellow);
+  --ink: var(--nuit);
+}
+.flat-board button[data-sale="true"] {
+  outline: 4px solid var(--mint-lip);
+  outline-offset: -2px;
+}
+.flat-board button[aria-pressed="true"] {
+  --space: var(--yellow);
+  --ink: var(--nuit);
+  outline-color: var(--nuit);
+}
+/* A forced sale leaves only the seller's own properties in colour, and a player's
+   panel only their spaces. */
+.flat-board[data-sale-active="true"] button:not([data-sale="true"]),
+.flat-board[data-pick-active="true"] button:not([data-pick="true"]),
+.flat-board[data-spotlight] button:not([data-lit="true"]) {
+  --space: var(--off);
+  --ink: var(--off-text);
+  --tile-color: var(--off-lip);
+  filter: grayscale(1);
+}
+.flat-board button[data-lit="true"] {
+  outline: 4px solid #ffffff;
+  outline-offset: -2px;
+}
+
+/* A low window: every space gives its room to the name and the amount. */
 @media (max-height: 800px) {
-  .flat-board button > .space-art {
-    width: 30px;
-    height: 23px;
+  .flat-board {
+    padding: 15px 16px 20px;
   }
-  .flat-board button[data-side]:has(> .space-art) {
-    grid-template-columns: auto minmax(0, max-content);
-    align-content: stretch;
-    align-items: center;
-    justify-content: center;
-    column-gap: 4px;
+  .flat-board button:not([data-side="corner"]) .flat-text > span {
+    letter-spacing: -0.03em;
+    white-space: nowrap;
   }
-  .flat-board button > .space-art ~ .flat-board-pawns > .player-avatar {
-    width: 21px;
-    height: 21px;
+  .flat-board button:not([data-side="corner"]) .flat-text > span[data-long] {
+    font-size: 12px;
   }
-  /* There the pawns stand above the name, which goes down a little for them. */
-  .flat-board button[data-side] > .space-art ~ .flat-board-pawns {
-    top: 0;
+  .flat-board button {
+    line-height: 1.04;
   }
-  .flat-board button[data-side] > .space-art + span:has(+ * > *) {
-    align-self: end;
+  .flat-text {
+    gap: 1px;
+    padding: 0 1px;
+  }
+  .flat-board button[data-owner] .flat-text > b {
+    padding: 1px 6px;
+  }
+  .flat-board button[data-side="top"]:has(> .flat-band) {
+    grid-template-rows: 18px minmax(0, 1fr);
+  }
+  .flat-board button[data-side="bottom"]:has(> .flat-band) {
+    grid-template-rows: minmax(0, 1fr) 18px;
+  }
+  .flat-board button[data-side="left"]:has(> .flat-band) {
+    grid-template-columns: 19px minmax(0, 1fr);
+  }
+  .flat-board button[data-side="right"]:has(> .flat-band) {
+    grid-template-columns: minmax(0, 1fr) 19px;
+  }
+  .flat-buildings {
+    --wide: 15px;
+    --high: 15px;
+  }
+  .flat-buildings[data-level="4"] {
+    --wide: 24px;
+    --high: 14px;
+  }
+  .flat-board
+    button:is([data-side="left"], [data-side="right"])
+    .flat-buildings {
+    --wide: 12px;
+    --high: 11px;
+    gap: 0;
+  }
+  .flat-board
+    button:is([data-side="left"], [data-side="right"])
+    .flat-buildings[data-level="4"] {
+    --wide: 14px;
+    --high: 13px;
+  }
+  .flat-board button[data-side="corner"] > .space-art {
+    width: 48px;
+    height: 31px;
+  }
+  .flat-board button:is([data-side="left"], [data-side="right"]) > .space-art {
+    width: 26px;
+    height: 24px;
+  }
+}
+/* The players' panels are narrower there too. */
+@media (max-width: 1300px) {
+  .game-shell .flat-board {
+    width: calc(100 * var(--uvw) - 506px);
   }
 }
 @media (max-width: 850px) {
   :is(.lobby-shell, .game-shell) .flat-board {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-template-rows: none;
+    grid-template: none / repeat(4, minmax(0, 1fr));
     grid-auto-rows: 58px;
     width: calc(100 * var(--uvw) - 24px);
     overflow: auto;
@@ -175,7 +442,8 @@
   .flat-board button {
     grid-area: auto;
   }
-  .flat-board-note {
+  .flat-board-lawn,
+  .flat-pawns {
     display: none;
   }
 }

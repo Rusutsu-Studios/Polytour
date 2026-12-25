@@ -1,6 +1,6 @@
 import type { ErrorInfo, ReactNode } from "react";
 import { Component, lazy, Suspense } from "react";
-import type { PawnId } from "../../shared/board/index.js";
+import { type PawnId, SEATS } from "../../shared/board/index.js";
 import type { GameConfig, Seat } from "../../shared/engine/index.js";
 import { translate as t } from "../i18n.js";
 import { useSettings } from "../settings/store.js";
@@ -78,13 +78,17 @@ export default function BoardPreview({
   onAvailable: (available: boolean) => void;
 }) {
   const { boardViewLocked, graphics, boardCenter } = useSettings();
+  const flat = (
+    <BoardFallback
+      state={null}
+      waiting={SEATS.filter((seat) => pawns?.[seat])}
+      config={config}
+      onSelect={onSelect}
+    />
+  );
+  if (graphics === "toaster") return flat;
   return (
-    <SceneBoundary
-      onError={() => onAvailable(false)}
-      fallback={
-        <BoardFallback state={null} config={config} onSelect={onSelect} />
-      }
-    >
+    <SceneBoundary onError={() => onAvailable(false)} fallback={flat}>
       <Suspense fallback={<SceneLoading />}>
         <BoardScene
           state={null}

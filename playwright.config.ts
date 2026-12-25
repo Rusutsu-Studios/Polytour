@@ -28,6 +28,7 @@ export default defineConfig({
       name: "desktop-ui",
       testMatch: [
         "client-flow.spec.ts",
+        "flat-board.spec.ts",
         "absent-player.spec.ts",
         "big-table.spec.ts",
         "board-room.spec.ts",

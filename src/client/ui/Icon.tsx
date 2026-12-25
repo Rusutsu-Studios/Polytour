@@ -156,15 +156,6 @@ const ICONS = {
       />
     </>
   ),
-  accessibility: (
-    <>
-      <circle className="tone" cx="12" cy="4.8" r="2" />
-      <path
-        className="bold"
-        d="m4.8 9 7.2 1.6L19.2 9M12 10.8v3.8l-3.2 5.8M12 14.6l3.2 5.8"
-      />
-    </>
-  ),
   pulse: <path className="bold" d="M2.6 12.6h4.2l2.8-7 4.6 13.2 2.8-6.2h4.4" />,
   sliders: (
     <>

@@ -22,9 +22,10 @@ import {
 } from "../src/shared/protocol/index.js";
 import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { expectAtRest } from "./rest.js";
 import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
 
 for (const entry of ["play", "join", "invitation"] as const) {
   test(`${entry} keeps loading inline without a popup before or after the response`, async ({
@@ -273,7 +274,7 @@ for (const locale of ["fr", "en"] as const) {
       await page.keyboard.press("Escape");
       await expect(page.locator("main")).toHaveAttribute(
         "data-reduced-motion",
-        "true",
+        "false",
       );
       await expect(page.locator(".held-mini")).toHaveCount(12);
       await expect(page.locator(".player-held-cards")).toHaveText([
@@ -296,6 +297,7 @@ for (const locale of ["fr", "en"] as const) {
           await expect(preview.locator("strong")).toHaveText(titles[index]);
           await expect(preview.locator("svg")).toBeVisible();
           await expect(preview.locator("img")).toHaveCount(0);
+          await expectAtRest(preview);
           const bounds = await preview.boundingBox();
           expect(bounds).not.toBeNull();
           if (!bounds) throw new Error("Expected held-card preview bounds");
@@ -1189,7 +1191,7 @@ test("the lobby settings gear groups personal controls and restores keyboard foc
     .getByLabel("Langue", { exact: true })
     .selectOption("en");
   await expect(
-    page.getByRole("tab", { name: "Video", exact: true }),
+    page.getByRole("tab", { name: "Game", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
@@ -1234,6 +1236,7 @@ for (const size of [
         },
       }));
       const tray = page.locator(".decision-popup[open]");
+      await expectAtRest(tray.locator(".decision-popup-ribbon"));
       const ribbon = await tray.locator(".decision-popup-ribbon").boundingBox();
       if (!ribbon) throw new Error("Expected the tray's ribbon");
       expect((size.height - ribbon.y) / size.height).toBeLessThanOrEqual(
@@ -1248,6 +1251,7 @@ for (const size of [
       const [x, z] = tilePoint(tile, 0, 0);
       const lot = await boardScreenPoint(page, { x, y: LOT_TOP, z });
       expect(lot.y).toBeLessThan(ribbon.y);
+      await expectAtRest(marker);
       const label = await marker.boundingBox();
       if (!label) throw new Error("Expected the marker's bounds");
       expect(label.y).toBeGreaterThanOrEqual(0);
@@ -1265,7 +1269,6 @@ test("a rent shows on both players before the next decision opens", async ({
   const clockTime = Date.now();
   await page.clock.install({ time: clockTime - 60 * 60_000 });
   await page.clock.pauseAt(clockTime);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
   const room = await decisionRoom(page);
   await page.keyboard.press("Escape");
   await page.clock.runFor(500);
@@ -1740,6 +1743,8 @@ test("own and opponent cards and taxes keep readable holds and cancel on recover
       document.dispatchEvent(new Event("visibilitychange")),
     );
     await expect(moment).toHaveCount(0);
+    // Once closed it leaves the screen, then the page.
+    await expect(page.locator(".chance-dialog")).toHaveCount(0);
   }
   await page.getByRole("button", { name: "Menu pause", exact: true }).click();
   await page.getByRole("button", { name: "Réglages", exact: true }).click();

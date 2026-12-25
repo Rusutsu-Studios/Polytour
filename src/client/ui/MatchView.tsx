@@ -117,7 +117,8 @@ export default function MatchView({
     boardCenter,
     graphics,
   } = useSettings();
-  const [boardZoomAvailable, setBoardZoomAvailable] = useState(false);
+  const [boardDraws3D, setBoardDraws3D] = useState(false);
+  const boardZoomAvailable = boardDraws3D && graphics !== "toaster";
   const { serverState, busy, starterHidden, history, reducedMotion } =
     useDirector();
   const [pauseOpen, setPauseOpen] = useState(game.pause?.kind === "paused");
@@ -593,9 +594,10 @@ export default function MatchView({
       setTool(null);
     }
   }, [salePending, picking]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a player may ask for the 3D board later.
   useEffect(() => {
     void loadBoardSpots();
-  }, []);
+  }, [graphics]);
   useEffect(() => {
     if (!tool) return;
     const frame = requestAnimationFrame(() => {
@@ -616,55 +618,60 @@ export default function MatchView({
       window.removeEventListener("keydown", closeOverlays);
     };
   }, []);
+  const flatBoard = (
+    <MatchFallback
+      state={game}
+      onSelect={selectOnBoard}
+      targets={pickTargets}
+      picked={picked}
+      saleTargets={salePending ? saleTargets : undefined}
+      saleSelected={saleSelected}
+      saleBlocked={saleBlocked}
+      won={lit}
+      spotlight={spotlight}
+    />
+  );
   return (
     <>
       <div className="board-stage" inert={podium}>
         {/* Under the board until it is drawn, not only until it is fetched. */}
         <SceneLoading />
-        <SceneBoundary
-          onError={() => setBoardZoomAvailable(false)}
-          fallback={
-            <MatchFallback
-              state={game}
-              onSelect={selectOnBoard}
-              targets={pickTargets}
-              picked={picked}
-              saleTargets={salePending ? saleTargets : undefined}
-              saleSelected={saleSelected}
-              saleBlocked={saleBlocked}
-              won={lit}
-              spotlight={spotlight}
-            />
-          }
-        >
-          <Suspense fallback={null}>
-            <BoardScene
-              state={game}
-              pawns={pawns}
-              seatsHere={mySeats}
-              selected={decisionSelected}
-              onSelect={selectOnBoard}
-              targets={pickTargets}
-              picked={picked}
-              pickKey={pickKey}
-              pickSeat={controlSeat ?? undefined}
-              watch={watch}
-              zoom={zoom}
-              onZoom={(next) => updateSettings({ boardZoom: next })}
-              viewResetKey={viewResetKey}
-              viewLocked={viewLocked}
-              interactiveZoom
-              onWebGlAvailableChange={setBoardZoomAvailable}
-              graphics={graphics}
-              center={boardCenter}
-              saleSeat={salePending ? salePending.seat : undefined}
-              saleSelected={saleSelected}
-              saleBlocked={saleBlocked}
-              won={lit}
-              spotlight={spotlight}
-            />
-          </Suspense>
-        </SceneBoundary>
+        {graphics === "toaster" ? (
+          flatBoard
+        ) : (
+          <SceneBoundary
+            onError={() => setBoardDraws3D(false)}
+            fallback={flatBoard}
+          >
+            <Suspense fallback={null}>
+              <BoardScene
+                state={game}
+                pawns={pawns}
+                seatsHere={mySeats}
+                selected={decisionSelected}
+                onSelect={selectOnBoard}
+                targets={pickTargets}
+                picked={picked}
+                pickKey={pickKey}
+                pickSeat={controlSeat ?? undefined}
+                watch={watch}
+                zoom={zoom}
+                onZoom={(next) => updateSettings({ boardZoom: next })}
+                viewResetKey={viewResetKey}
+                viewLocked={viewLocked}
+                interactiveZoom
+                onWebGlAvailableChange={setBoardDraws3D}
+                graphics={graphics}
+                center={boardCenter}
+                saleSeat={salePending ? salePending.seat : undefined}
+                saleSelected={saleSelected}
+                saleBlocked={saleBlocked}
+                won={lit}
+                spotlight={spotlight}
+              />
+            </Suspense>
+          </SceneBoundary>
+        )}
       </div>
 
       {/* Next to the board in the page as well: one Tab from the lots to the

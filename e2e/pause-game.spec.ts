@@ -19,6 +19,7 @@ import type {
   RoomCredentials,
   ServerMessage,
 } from "../src/shared/protocol/index.js";
+import { onPotatoPc } from "./graphics.js";
 
 type TestWindow = Window & { polytourPauseSocket?: WebSocket };
 type Actor = {
@@ -72,8 +73,8 @@ async function enterRoom(
 ) {
   const context = await browser.newContext({
     viewport,
-    reducedMotion: viewport.width === 1440 ? "reduce" : "no-preference",
   });
+  if (viewport.width === 1440) await onPotatoPc(context, locale);
   const page = await context.newPage();
   const actor: Actor = {
     page,

@@ -34,7 +34,7 @@ import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { chooseLanguage } from "./language.js";
 import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
 
 const credentials = {
   roomCode: "SALE23",
@@ -241,7 +241,6 @@ test("Potato PC preserves developed properties, sale picking and city inspection
         version: 1,
         graphics: "potato",
         boardZoom: 1,
-        reducedMotion: "system",
         locale: "fr",
       }),
     );
@@ -497,7 +496,6 @@ test("off-turn debtor selects highlighted cities on the board before confirming 
 });
 
 test.describe("standard animation playback", () => {
-  test.use({ reducedMotion: "no-preference" });
   // The panel returns once the sale has played. A slow software renderer draws
   // less than two frames a second, which stretches that animation past 5 s.
   const salePlayed = { timeout: 30_000 };
@@ -978,6 +976,8 @@ test("country travel and championship pick the same legal targets on the board a
     },
   });
   await expect(page.getByLabel("Ville hôte", { exact: true })).toBeVisible();
+  // The strip of the sale leaves the page before this one is read.
+  await expect(page.locator(".decision-pick")).toHaveCount(1);
   await clickBoardSpace(page, 3);
   await expect(page.locator(".decision-pick .strip-title")).toContainText(
     "Paris",
@@ -1067,9 +1067,6 @@ for (const viewport of DESKTOP_SIZES) {
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.addInitScript(() =>
-      localStorage.setItem("polytour.lowGraphics", "true"),
-    );
     const room = await enterSaleRoom(page);
     const board = page.locator(".canvas-layer");
     for (const zoom of [0.8, 2]) {
@@ -1077,7 +1074,7 @@ for (const viewport of DESKTOP_SIZES) {
         .getByRole("button", { name: "Menu pause", exact: true })
         .click();
       await page.getByRole("button", { name: "Réglages", exact: true }).click();
-      await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
+      await page.getByRole("tab", { name: "Jeu", exact: true }).click();
       await page
         .getByRole("slider", { name: "Zoom du plateau", exact: true })
         .press(zoom === 2 ? "End" : "Home");

@@ -1,4 +1,4 @@
-import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
+import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { ofName } from "../src/client/i18n.js";
 import { SEATS } from "../src/shared/board/index.js";
 import type { PublicState } from "../src/shared/engine/index.js";
@@ -8,10 +8,13 @@ import {
 } from "../src/shared/protocol/index.js";
 import { expectClearOfBoard } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { onToaster } from "./graphics.js";
 import { addBots, seatName } from "./lobby.js";
+import { expectAtRest } from "./rest.js";
 import { EIGHT, lobbyOf, tableOfEight } from "./table-of-eight.js";
+import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
 
 /** As long as a name can be. */
 const LONG_NAMES = [
@@ -29,6 +32,7 @@ const LONG_NAMES = [
 async function expectClearTable(page: Page, players: number) {
   const cards = page.locator(".player-roster .player-card");
   await expect(cards).toHaveCount(players);
+  await expectAtRest(cards);
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
   const boxes = await cards.evaluateAll((elements) =>
     elements.map((element) => {
@@ -109,14 +113,14 @@ test("friends take over bots in a running match of eight, and keep their seat", 
   const arrive = async (name: string) => {
     const context = await browser.newContext({
       viewport: { width: 1280, height: 720 },
-      reducedMotion: "reduce",
     });
+    // Three 3D boards at once freeze a computer without a graphics card.
+    await onToaster(context);
     const friend = await context.newPage();
     watchErrors(friend);
     await friend.goto(`/?room=${code}`);
     await friend.getByLabel("Votre nom de joueur").fill(name);
     await friend.getByRole("button", { name: "Rejoindre" }).click();
-    // Two boards start at once here, each drawn without a graphics card.
     await expect(
       friend.getByRole("heading", { name: "Prenez la place d’un bot" }),
     ).toBeVisible({ timeout: 20_000 });
@@ -293,6 +297,8 @@ test("the player in turn and your own card stand out among eight", async ({
     for (const size of seat === 1 ? DESKTOP_SIZES : DESKTOP_SIZES.slice(0, 1)) {
       await page.setViewportSize(size);
       await expectClearTable(page, 8);
+      // The card grows and the bubble pops in when the turn passes.
+      await expectAtRest(page.locator(".player-medallion, .player-turn"));
       const { active, medallions, others, turn, middle } = await page.evaluate(
         () => {
           const box = (element: Element) => {
@@ -411,33 +417,53 @@ test("a decision and a rent leave every card of a full table readable", async ({
 
   // Seats 0 and 4 share a corner, and one pays the other.
   await page.setViewportSize(DESKTOP_SIZES[0]);
+  // The tags come and go, and a slow computer never sees their spring end: the
+  // page itself reads where they hang once it is over.
+  const reading = page.evaluate(
+    () =>
+      new Promise<boolean[]>((resolve) => {
+        const look = () => {
+          const cards = [...document.querySelectorAll(".player-card")];
+          const tags = cards.flatMap((card) => {
+            const tag = card.querySelector<HTMLElement>(".money-tag");
+            if (!tag) return [];
+            const { transform } = tag.style;
+            tag.style.transform = "none";
+            const box = tag.getBoundingClientRect();
+            tag.style.transform = transform;
+            return [{ card, box }];
+          });
+          if (tags.length < 2) {
+            requestAnimationFrame(look);
+            return;
+          }
+          resolve(
+            tags.flatMap(({ card, box }) =>
+              cards
+                .filter((other) => other !== card)
+                .flatMap((other) => [
+                  ...other.querySelectorAll(".player-name, .player-cash"),
+                ])
+                .map((element) => element.getBoundingClientRect())
+                .map(
+                  (part) =>
+                    box.right <= part.left ||
+                    part.right <= box.left ||
+                    box.bottom <= part.top ||
+                    part.bottom <= box.top,
+                ),
+            ),
+          );
+        };
+        look();
+      }),
+  );
   table.events([
     { type: "DecisionClosed" },
     { type: "RentPaid", seat: 0, owner: 4, tile: 1, amount: 240_000 },
   ]);
-  const read = () =>
-    page.evaluate(() =>
-      [...document.querySelectorAll(".player-card")].flatMap((card) => {
-        const tag = card.querySelector(".money-tag")?.getBoundingClientRect();
-        if (!tag) return [];
-        const others = [...document.querySelectorAll(".player-card")]
-          .filter((other) => other !== card)
-          .flatMap((other) => [
-            ...other.querySelectorAll(".player-name, .player-cash"),
-          ])
-          .map((part) => part.getBoundingClientRect());
-        return others.map(
-          (part) =>
-            tag.right <= part.left ||
-            part.right <= tag.left ||
-            tag.bottom <= part.top ||
-            part.bottom <= tag.top,
-        );
-      }),
-    );
   // Two tags, each against the name and the cash of the seven others.
-  await expect.poll(async () => (await read()).length).toBe(28);
-  expect(await read()).not.toContain(false);
+  expect(await reading).toEqual(Array(28).fill(true));
 });
 
 for (const count of [4, 8]) {
@@ -835,23 +861,35 @@ test("pawns leave the picture and the name of a space in sight on the simple boa
   const spaces = page.locator(".flat-board button");
   await expect(spaces).toHaveCount(32);
   for (const tile of new Set(positions)) {
-    const covered = await spaces.nth(tile).evaluate((space) => {
-      const kept = [...space.querySelectorAll(".space-art, .space-art + span")];
-      const pawns = [...space.querySelectorAll(".player-avatar")];
-      return pawns.filter((pawn) => {
-        const { left, right, top, bottom } = pawn.getBoundingClientRect();
-        return kept.some((part) => {
-          const box = part.getBoundingClientRect();
-          return (
-            left < box.right - 1 &&
-            right > box.left + 1 &&
-            top < box.bottom - 1 &&
-            bottom > box.top + 1
-          );
+    const covered = () =>
+      spaces.nth(tile).evaluate((space, index) => {
+        const kept = [
+          ...space.querySelectorAll(".space-art, .space-art + span"),
+        ];
+        const pawns = [
+          ...document.querySelectorAll(
+            `.flat-pawn[data-tile="${index}"] .player-avatar`,
+          ),
+        ];
+        const over = pawns.filter((pawn) => {
+          const { left, right, top, bottom } = pawn.getBoundingClientRect();
+          return kept.some((part) => {
+            const box = part.getBoundingClientRect();
+            return (
+              left < box.right - 1 &&
+              right > box.left + 1 &&
+              top < box.bottom - 1 &&
+              bottom > box.top + 1
+            );
+          });
         });
-      }).length;
+        return { kept: kept.length, pawns: pawns.length, over: over.length };
+      }, tile);
+    await expect.poll(covered, { message: `pawns by space ${tile}` }).toEqual({
+      kept: 2,
+      pawns: positions.filter((position) => position === tile).length,
+      over: 0,
     });
-    expect(covered, `pawns over space ${tile}`).toBe(0);
   }
 });
 

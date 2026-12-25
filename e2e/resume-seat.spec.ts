@@ -2,7 +2,6 @@ import {
   type BrowserContext,
   expect,
   type Page,
-  test,
   type WebSocketRoute,
 } from "@playwright/test";
 import {
@@ -14,8 +13,10 @@ import {
 } from "../src/shared/protocol/index.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { addBots } from "./lobby.js";
+import { expectAtRest } from "./rest.js";
+import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
 
 const SEATS_KEY = "polytour-seats-v1";
 const offerOf = (page: Page) => page.locator(".resume-offer");
@@ -80,6 +81,7 @@ test("a player who closed their tab resumes the paused match from the home scree
   await expect(offer).toContainText("Partie en cours");
   await expect(offer).toContainText(code);
   await expect(offer).toContainText("Poli");
+  await expectAtRest(offer);
   // The last one is the smallest window the home screen is made for.
   for (const size of [...DESKTOP_SIZES, { width: 1366, height: 650 }]) {
     await home.setViewportSize(size);

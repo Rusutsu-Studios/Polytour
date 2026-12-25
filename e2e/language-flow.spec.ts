@@ -5,7 +5,7 @@ import { chooseLanguage } from "./language.js";
 import { addBots } from "./lobby.js";
 import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
 
 for (const scenario of [
   { name: "English regional browser", browser: "en-GB", expected: "en" },

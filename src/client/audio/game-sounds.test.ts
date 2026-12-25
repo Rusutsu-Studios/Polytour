@@ -32,7 +32,6 @@ const context = (patch: Partial<AnimationContext> = {}): AnimationContext => ({
   upcoming: [],
   playbackRate: 1,
   reducedMotion: false,
-  still: false,
   ...patch,
 });
 
@@ -205,7 +204,7 @@ describe("the sound of an event", () => {
     expect(long.at(-1)).toBeCloseTo(DECISION_TIMING.walkAnimation);
     expect(long[1] - long[0]).toBeCloseTo(DECISION_TIMING.walkAnimation / 31);
     // The pawn that stands on each space in turn is heard at the same moments.
-    expect(cuesFor(walk(), context({ still: true }), [ME])).toEqual(
+    expect(cuesFor(walk(), context({ reducedMotion: true }), [ME])).toEqual(
       cuesFor(walk(), context(), [ME]),
     );
   });
