@@ -122,9 +122,11 @@ debug socket has been removed; `/api/health` remains.
   smaller table to four players with bots; `start {fillBots: false}` starts with the occupied places and is
   rejected with `players-required` below two. A match needs its four corners (seats 0
   to 3) first: at the start, players from seats 4 to 7 take the empty ones in seat order,
-  with their figurine, and their devices get a new `welcome` just before the match
-  events. Everyone else keeps their lobby seat number (colour and corner), so a smaller
-  match can have gaps such as seats 0, 1 and 3. Settings are validated and freeze when the match starts.
+  with their figurine, and their devices get a new `welcome`. Everybody then gets `lobby`
+  with the final seats, bots included, just before the match events: the first image of
+  the match already has everyone's name, corner and figurine. Everyone else keeps their
+  lobby seat number (colour and corner), so a smaller match can have gaps such as seats 0,
+  1 and 3. Settings are validated and freeze when the match starts.
 - `transfer-host` needs another person with their own device (`not-transferable`
   for the leader's seat, a bot, an empty place, a local player or, once the match
   started and until everyone is back in the lobby, a player who is gone or not

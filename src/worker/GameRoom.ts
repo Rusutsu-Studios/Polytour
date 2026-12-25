@@ -2058,7 +2058,6 @@ export class GameRoom extends DurableObject<Env> {
       () => this.writeMeta("allowances", allowances),
     );
     this.send(socket, { type: "ack", id: message.id });
-    this.broadcast({ type: "lobby", lobby: this.lobby() });
     await this.scheduleAlarm();
   }
 
@@ -2312,6 +2311,10 @@ export class GameRoom extends DurableObject<Env> {
       }
       this.refreshTimers(state, true);
     });
+    // The start may move people and add bots. Screens take the places and the
+    // figurines from the lobby, so they need it before they show the match.
+    if (events.some((event) => event.type === "GameCreated"))
+      this.broadcast({ type: "lobby", lobby: this.lobby() });
     if (events.length)
       this.broadcast({
         type: "events",
