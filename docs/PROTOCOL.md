@@ -29,13 +29,13 @@ debug socket has been removed; `/api/health` remains.
   `invalid-room` (400). The same rule covers joining and local players.
   `timeLimitMinutes` goes up to 1,440 (one day): a longer one is stored as one day.
   A room saved with a longer match keeps it while its other settings change.
-  Creation attempts first pass the fixed `room-creation` edge key (120/minute per
-  Cloudflare location), then the Matchmaker named `room-admission` (burst 60,
-  refill 1/second, at most 1,000 admissions per UTC day in one persisted record).
-  No allocation key comes from an IP, cookie or request header. Denials return
+  No limit is shared by all players. One internet connection (an IPv4 address or an
+  IPv6 /64) creates 100 rooms at once, then one more a minute, and at most 120 attempts
+  a minute reach the server. A fixed edge key (1,200/minute per Cloudflare location)
+  sheds floods. Cookies and other request headers change nothing. Denials return
   `{error: "rate-limited"}` with HTTP 429, `Retry-After` in seconds and
-  `Cache-Control: no-store`; edge denials use 60 seconds, durable denials wait for
-  refill or UTC-day reset. Gate failures use the HTTP 503 error path below.
+  `Cache-Control: no-store`; edge denials use 60 seconds, the others the time until
+  one more room. Gate failures use the HTTP 503 error path below.
 - `POST /api/rooms/:code/join {name}` returns 200 and another capability. An open
   lobby seats the newcomer in the first empty place, otherwise in the first bot's
   place. A locked room, a match in progress (or finished) puts them in the waiting
@@ -381,10 +381,10 @@ The prototype client requests a fresh snapshot on reconnect rather than bufferin
 offline actions. Chat, emotes, accounts, matchmaking and spectator messages in the
 launch sketches below remain unimplemented.
 
-The shared creation budget can be exhausted by abusive callers; it constrains
-room allocation rather than guaranteeing DDoS resistance or fair player admission.
-Cloudflare's edge counter is local to each location and eventually consistent;
-the durable gate enforces the shared admission budget across locations.
+The creation gates stop one abusive connection, without a limit shared by all players.
+Cloudflare's edge counters are local to each location and eventually consistent. Many
+connections at once can still create many rooms: this guarantees neither DDoS
+resistance nor a bounded bill.
 
 ## Principles
 

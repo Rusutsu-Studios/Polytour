@@ -19,7 +19,6 @@ import {
   OPENED_ELSEWHERE_CODE,
   SEAT_GIVEN_CODE,
 } from "../src/shared/protocol/index.js";
-import { ROOM_ADMISSION_KEY } from "../src/worker/room-admission.js";
 
 const origin = "https://example.test";
 const sockets: WebSocket[] = [];
@@ -275,14 +274,10 @@ async function wait(code: string, name: string) {
 const playerOf = (state: PublicState | null, seat: Seat) =>
   state?.players.find((player) => player.seat === seat);
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.spyOn(env.ROOM_CREATION_RATE_LIMIT, "limit").mockResolvedValue({
     success: true,
   });
-  await runInDurableObject(
-    env.MATCHMAKER.getByName("room-admission"),
-    (_instance, state) => state.storage.delete(ROOM_ADMISSION_KEY),
-  );
 });
 afterEach(() => {
   for (const socket of sockets.splice(0)) socket.close(1000);

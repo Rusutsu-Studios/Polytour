@@ -19,7 +19,6 @@ import {
   RoomConfigSchema,
 } from "../src/shared/protocol/index.js";
 import { CHANGE_LIMITS } from "../src/worker/change-allowance.js";
-import { ROOM_ADMISSION_KEY } from "../src/worker/room-admission.js";
 
 const origin = "https://example.test";
 const DAY = 86_400_000;
@@ -219,14 +218,10 @@ const pawn = (seat: Seat, count: number) => ({
 const config = (options: Record<string, unknown> = {}) =>
   RoomConfigSchema.parse(options);
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.spyOn(env.ROOM_CREATION_RATE_LIMIT, "limit").mockResolvedValue({
     success: true,
   });
-  await runInDurableObject(
-    env.MATCHMAKER.getByName("room-admission"),
-    (_instance, state) => state.storage.delete(ROOM_ADMISSION_KEY),
-  );
 });
 afterEach(() => {
   for (const socket of sockets.splice(0)) socket.close(1000);

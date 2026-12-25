@@ -11,22 +11,31 @@ the URL. The client keeps it in sessionStorage, so refresh restores its seat in
 that browser session. Accounts, Turnstile, signed cookies, D1 results and R2 replay
 archives below remain the planned launch architecture rather than implemented auth.
 
-`POST /api/rooms` first uses the `ROOM_CREATION_RATE_LIMIT` binding with the fixed
-server key `room-creation`: 120 requests per minute per Cloudflare location. A
-request from another Origin is refused before it is counted; one without an Origin
-header is allowed. After body validation, the existing Matchmaker named `room-admission` atomically
-enforces a burst of 60, refill of one admission per second, and at most 1,000
-admissions per UTC day. It persists one `room-creation-budget` record, independent
-of caller IPs, cookies and headers. An admission is spent on the creation attempt,
-even if room initialization later fails; collision retries share that admission.
+`POST /api/rooms` has no limit shared by all players. Each internet connection has its
+own: an IPv4 address, or the /64 network of an IPv6 one, read from `CF-Connecting-IP`,
+which Cloudflare sets itself. Three gates follow each other:
+
+1. `ROOM_CREATION_SOURCE_RATE_LIMIT`, 120 requests per minute for one connection. It
+   comes first, so a connection that spams cannot use up the next one.
+2. `ROOM_CREATION_RATE_LIMIT`, fixed key `room-creation`, 1,200 requests per minute per
+   Cloudflare location: a flood guard far above real traffic.
+3. After body validation, the Matchmaker named after the connection: 100 rooms at once,
+   then one more a minute. An admission is spent on the attempt, even if room
+   initialization later fails; collision retries share it.
+
+The names are SHA-256 digests, so the address itself is written nowhere, and an alarm
+deletes the Matchmaker's record once the allowance is whole again. A request without
+that header, or from the computer that serves the game, passes only the second gate.
+A request from another Origin is refused before it is counted; one without an Origin
+header is allowed.
+
 These gates do not apply to joins, reconnects or gameplay. Joining and looking up a
 room have two edge limits of their own, `ROOM_ENTRY_RATE_LIMIT` per room code and
 `ROOM_SEARCH_RATE_LIMIT` per location; connecting and leaving have none. Denials return JSON 429
 with `Retry-After` and `Cache-Control: no-store`; gate failures return JSON 503.
 Health endpoints answer in the Worker without looking up any Durable Object.
-The edge limit is location-local and eventually consistent; the durable budget
-constrains allocation across locations. Neither guarantees complete DDoS resistance
-or fair admission: abusive callers can exhaust the shared budget. See
+The edge limits are location-local and eventually consistent. Together the gates stop
+one abusive connection; they do not guarantee DDoS resistance or bound the bill. See
 [CLOUDFLARE_OPERATIONS.md](CLOUDFLARE_OPERATIONS.md#room-allocation-controls).
 
 Besides `seats`, the room stores a `members` table (people waiting for a place:
@@ -533,8 +542,8 @@ game:
 
 ## Matchmaker Durable Object
 
-The implemented class currently serves the fixed `room-admission` creation budget
-described above. Queue matchmaking remains planned:
+The implemented class counts the rooms of one internet connection, one instance per
+connection, as described above. Queue matchmaking remains planned:
 
 One instance per queue, e.g. `getByName("quick-4p")`. Holds hibernatable sockets of
 waiting players, groups them by rating band (widening over time via a timer), then:

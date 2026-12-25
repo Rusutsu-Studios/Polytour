@@ -36,7 +36,6 @@ import type {
   ServerMessage,
 } from "../src/shared/protocol/index.js";
 import { ClientMessageSchema } from "../src/shared/protocol/index.js";
-import { ROOM_ADMISSION_KEY } from "../src/worker/room-admission.js";
 
 const origin = "https://example.test";
 const activeSockets: WebSocket[] = [];
@@ -304,16 +303,11 @@ async function closeInbox(inbox: Inbox): Promise<void> {
   inbox.socket.close(1000);
   await closed;
 }
-beforeEach(async () => {
+beforeEach(() => {
   // Edge throttling is covered in worker-api.test.ts; room fixtures share no quota.
   vi.spyOn(env.ROOM_CREATION_RATE_LIMIT, "limit").mockResolvedValue({
     success: true,
   });
-  // Each test shares the real creation gate only among its own room fixtures.
-  await runInDurableObject(
-    env.MATCHMAKER.getByName("room-admission"),
-    (_instance, state) => state.storage.delete(ROOM_ADMISSION_KEY),
-  );
 });
 afterEach(() => {
   for (const socket of activeSockets.splice(0)) socket.close(1000);
