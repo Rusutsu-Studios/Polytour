@@ -4841,6 +4841,53 @@ describe("Room leader, waiting room and shared screens", () => {
     );
   });
 
+  it("shows who sits where before the first events of a match", async () => {
+    const host = await create();
+    const hostSocket = await connect(host);
+    await hostSocket.next("welcome");
+    const guest = await joinSeated(host.roomCode, "Bo");
+    const guestSocket = await connect(guest);
+    await guestSocket.next("welcome");
+    expect(
+      await roomOp(hostSocket, "local", {
+        type: "add-local",
+        seat: 6,
+        name: "Kim",
+      }),
+    ).toBe("ack");
+    const before = (await lobbyOf(host.roomCode)).seats;
+    const inboxes = [hostSocket, guestSocket];
+    for (const inbox of inboxes) inbox.received.length = 0;
+    // Kim takes a corner, and a bot nobody has seen yet completes the table.
+    expect(
+      await roomOp(hostSocket, "start", { type: "start", fillBots: true }),
+    ).toBe("ack");
+    for (const inbox of inboxes) {
+      const started = await inbox.next("events");
+      const created = started.events.find(
+        (event) => event.type === "GameCreated",
+      );
+      if (created?.type !== "GameCreated")
+        throw new Error("GameCreated expected");
+      const at = inbox.received.indexOf(started);
+      const seated = inbox.received[at - 1];
+      if (seated?.type !== "lobby") throw new Error("Lobby expected first");
+      expect(seated.lobby.status).toBe("playing");
+      const taken = seated.lobby.seats.filter((seat) => seat.control !== null);
+      expect(taken.map(({ seat, name }) => ({ seat, name }))).toEqual(
+        created.state.players.map(({ seat, name }) => ({ seat, name })),
+      );
+      expect(taken.every((seat) => seat.pawn !== null)).toBe(true);
+      expect(taken.find((seat) => seat.name === "Kim")?.pawn).toBe(
+        before[6].pawn,
+      );
+      // Said once: nothing about the seats changes with the events.
+      expect(
+        inbox.received.filter((message) => message.type === "lobby"),
+      ).toHaveLength(1);
+    }
+  });
+
   it("removes a departing waiting member and closes both of their connections", async () => {
     const host = await create();
     const hostSocket = await connect(host);

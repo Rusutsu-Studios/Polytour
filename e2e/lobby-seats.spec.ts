@@ -119,6 +119,78 @@ test("Play opens eight places with only their creator, and any of them takes a b
   expect(errors).toEqual([]);
 });
 
+test("everyone has their own pawn from the first image of the match, on a slow line too", async ({
+  page,
+}) => {
+  // Once the match starts, each message of the room comes well after the last one.
+  let slow = false;
+  let seated = false;
+  await page.routeWebSocket("**/ws/room/**", (ws) => {
+    let line = Promise.resolve();
+    ws.connectToServer().onMessage((message) => {
+      line = line.then(async () => {
+        if (slow) await new Promise((resolve) => setTimeout(resolve, 500));
+        ws.send(message);
+        const text = String(message);
+        if (text.includes('"type":"lobby"') && text.includes('"playing"'))
+          seated = true;
+      });
+    });
+  });
+  await page.goto("/");
+  await page.getByLabel("Votre nom de joueur").fill("Alice");
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Ajouter un joueur sur ce PC à la place 6" })
+    .click();
+  const name = page.getByLabel("Joueur sur ce PC", { exact: true });
+  await name.fill("Bea");
+  await name.press("Enter");
+  await expect(page.locator('.lobby-seat[data-seat="5"]')).toContainText("Bea");
+  await page
+    .getByRole("button", { name: "Ajouter un bot à la place 8" })
+    .click();
+  await expect(page.locator(".lobby-seat.bot")).toHaveCount(1);
+  const chosen = await Promise.all(
+    [0, 5, 7].map((seat) =>
+      page
+        .locator(`.lobby-seat[data-seat="${seat}"] [data-pawn]`)
+        .first()
+        .getAttribute("data-pawn"),
+    ),
+  );
+
+  // Every pawn a player's card ever shows, however briefly.
+  await page.evaluate(() => {
+    const seen = new Set<string>();
+    (window as unknown as { shownPawns: Set<string> }).shownPawns = seen;
+    new MutationObserver(() => {
+      for (const pawn of document.querySelectorAll<HTMLElement>(
+        ".player-card [data-pawn]",
+      ))
+        seen.add(
+          `${pawn.closest<HTMLElement>(".player-card")?.dataset.seat} ${pawn.dataset.pawn}`,
+        );
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ["data-pawn"],
+    });
+  });
+  slow = true;
+  await page.getByRole("button", { name: "Démarrer la partie" }).click();
+  await expect(page.locator(".player-card")).toHaveCount(3);
+  await expect.poll(() => seated).toBe(true);
+  // Bea and the bot took the empty corners, each with their own pawn.
+  await expect(page.locator('.player-card[data-seat="1"]')).toContainText(
+    "Bea",
+  );
+  const shown = await page.evaluate(() => [
+    ...(window as unknown as { shownPawns: Set<string> }).shownPawns,
+  ]);
+  expect(shown.sort()).toEqual(chosen.map((pawn, seat) => `${seat} ${pawn}`));
+});
+
 test("the leader takes a friend out of the lobby after a question", async ({
   page: alice,
   browser,
