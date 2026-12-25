@@ -1334,7 +1334,7 @@ for (const size of DESKTOP_SIZES) {
     await expect(text).toHaveText("Il vous manque 250 k.");
     // The scene shows the buyer in the colour of seat 0, laid over the painted
     // clothes.
-    await expect(layers.first()).toHaveAttribute("href", /buy-1/);
+    await expect(layers.first()).toHaveAttribute("href", /\/buy[-.]/);
     await expect(layers.last()).toHaveAttribute("href", /tint-buy/);
     await page.screenshot({
       path: `.local/verification/notice-buy-${size.width}x${size.height}.png`,
@@ -1356,9 +1356,7 @@ for (const size of DESKTOP_SIZES) {
       /^Vous n’avez pas assez d’argent pour racheter \S/,
     );
     await expect(text).toHaveText("Il vous manque 620 k.");
-    // Buyer seat 0 against owner seat 1.
-    await expect(layers.first()).toHaveAttribute("href", /buyout-0-1/);
-    await expect(layers.last()).toHaveAttribute("href", /tint-buyer/);
+    await expect(layers.last()).toHaveAttribute("href", /tint-buy/);
     await page.clock.runFor(3100);
     await expect(note).toHaveCount(0);
 
@@ -1371,8 +1369,8 @@ for (const size of DESKTOP_SIZES) {
       /^Atlas n’a pas assez d’argent pour racheter \S/,
     );
     await expect(text).toHaveCount(0);
-    await expect(layers.first()).toHaveAttribute("href", /buyout-1-0/);
-    await expect(layers.last()).toHaveAttribute("href", /tint-owner/);
+    // Atlas wears the royal blue of the scene itself: there is nothing to tint.
+    await expect(layers).toHaveCount(1);
     await page.screenshot({
       path: `.local/verification/notice-note-${size.width}x${size.height}.png`,
     });

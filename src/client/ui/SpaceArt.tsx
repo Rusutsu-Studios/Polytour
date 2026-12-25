@@ -14,7 +14,7 @@ export type SpaceArtKind =
   | "ferry"
   | "escape";
 
-// The board's own models, photographed as cut-out blocks; see docs/CARD_ART.md.
+// Cut-out blocks of the board, drawn like the cards; see docs/CARD_ART.md.
 const BLOCKS = import.meta.glob<string>("./space/*.webp", {
   eager: true,
   import: "default",
