@@ -394,6 +394,59 @@ home page and left out. Each of the 18 held the page for 15 to 45 ms at best on 
 machine, about the time between two frames of a living board (33 ms): the frames of the
 home page came every 250 to 400 ms while they were drawn, against 133 ms.
 
+## The ground and the shadows of the board - 25 December 2026
+
+Four changes of what the graphics card and three.js do for a picture that stays the same:
+
+- **No shadow layers without shadows.** Low and Potato PC painted the clear plane that
+  receives the shadows, 200 units wide, for nothing.
+- **A material for each kind of shadow** (`scene/shadow-depth.ts`). With its single
+  material, three.js looked the same programs up again in every picture.
+- **One pass for the light beams and the dice trails**, where their two sides were painted
+  one after the other. The shaders of the beams are also built with the others when the
+  match opens: 2 programs were linked in the middle of play when the first championship
+  started, and none are now.
+- **The base of the board painted last on a computer**, once the lots and the lawn have
+  hidden it (`baseOrder` in `scene/layers.ts`). Televisions, phones and tablets keep it
+  first.
+
+What the card computes for one picture at rest, in screens: 1 is every pixel once. Counted
+with shaders that add one to each pixel they paint, so the machine does not matter.
+
+| Board | Ground, before | Ground, after | Shadow layers, before | after | All, before | All, after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 players, garden, High, 1440 x 900 | 0.558 | 0.236 | 0.624 | 0.624 | 1.580 | 1.257 |
+| 4 players, garden, High, 1920 x 1080 | 0.507 | 0.213 | 0.658 | 0.658 | 1.525 | 1.231 |
+| 8 players, 3D city, High, 1440 x 900 | 0.558 | 0.236 | 0.599 | 0.599 | 1.742 | 1.420 |
+| 4 players, garden, Low, 1440 x 900 | 0.558 | 0.236 | 0.624 | 0 | 1.578 | 0.634 |
+| 4 players, garden, Low, 1920 x 1080 | 0.507 | 0.213 | 0.658 | 0 | 1.523 | 0.574 |
+| 4 players, map, Low, 1440 x 900 | 0.424 | 0.102 | 0.748 | 0 | 1.697 | 0.630 |
+| 4 players, garden, Potato PC, 1920 x 1080 | 0.508 | 0.215 | 0.682 | 0 | 1.439 | 0.465 |
+
+Times three.js looks a program up again in one picture:
+
+| Board | At rest | During a roll | During a walk |
+| --- | ---: | ---: | ---: |
+| 4 players, garden, High, before | 12 | 14.8 | 12 |
+| 4 players, garden, High, after | 0 | 0 | 0 |
+| 8 players, 3D city, High, before | 18 | 20.8 | 18 |
+| 8 players, 3D city, High, after | 2 | 2 | 2 |
+| 4 players, garden, Low, before | 0 | 3 | 0 |
+| 4 players, garden, Low, after | 0 | 0 | 0 |
+
+The last two of the 3D city are the jets of its fountain: painted in one pass, they change
+by up to 52 levels out of 255. Draw calls go from 118 to 117 at rest on High with 4 players
+and from 177 to 176 with 8 in the 3D city.
+
+The pictures of a match were compared pixel for pixel in software rendering: at rest, in a roll, in a
+walk, with a choice and a sale open, and with the board turned and tilted. The beams of the
+stadium change by 1 or 2 levels out of 255, on up to 172 pixels at 1440 x 900 and 244 at
+1920 x 1080. With the board tilted low on a computer,
+one pixel on the seam of its edge changes by 7 levels. Everything else is the same.
+
+No physical graphics card was measured, so this says nothing about frames per second. The
+number of pictures drawn is the same too: this makes each one cheaper.
+
 ## Further work worth considering
 
 Test High and Low on a physical older integrated-GPU PC with an ordinary roll
