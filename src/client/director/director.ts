@@ -3,6 +3,7 @@ import type { GameEvent, PublicState } from "../../shared/engine/index.js";
 import { applyEvent } from "../../shared/engine/index.js";
 import {
   getReducedMotion,
+  getStillPieces,
   subscribeReducedMotion,
   updateSettings,
 } from "../settings/store.js";
@@ -19,7 +20,10 @@ export type AnimationContext = {
    */
   salary?: { event: SalaryPaid; settle: () => boolean };
   playbackRate: number;
+  /** Decor, camera, confetti and panels stay quiet. */
   reducedMotion: boolean;
+  /** The pieces go from picture to picture, in the time others see them move. */
+  still: boolean;
 };
 export type SceneAnimator = {
   /** A moment everyone reads before the event itself plays; null for most. */
@@ -62,6 +66,7 @@ class Director {
   private playing: { entries: Queued[]; from: PublicState } | null = null;
   /** A paused match keeps what was playing, and all that follows, for later. */
   private held = false;
+  private still = getStillPieces();
   private batch = 0;
   private generation = 0;
   private animator: SceneAnimator | null = null;
@@ -211,6 +216,7 @@ class Director {
           upcoming: this.queue.map((queued) => queued.event),
           playbackRate: behind >= CATCH_UP_BATCHES ? CATCH_UP_PLAYBACK_RATE : 1,
           reducedMotion: this.value.reducedMotion,
+          still: this.still,
           salary: salary && { event: salary, settle },
         };
         for (const presenter of this.presenters) {
@@ -254,9 +260,12 @@ class Director {
   }
   syncReducedMotion = () => {
     const reducedMotion = getReducedMotion();
-    if (reducedMotion === this.value.reducedMotion) return;
-    this.update({ reducedMotion });
-    if (reducedMotion) this.returnToView();
+    const stopped = !this.still && getStillPieces();
+    this.still = getStillPieces();
+    if (reducedMotion !== this.value.reducedMotion)
+      this.update({ reducedMotion });
+    // The player asked the pieces to stop: not even the one that moves goes on.
+    if (stopped) this.returnToView();
   };
 }
 

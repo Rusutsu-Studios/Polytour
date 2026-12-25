@@ -192,7 +192,7 @@ sparks for purchase, upgrade and buyout events (1.1 seconds at 1×, after the
 0.65 s cash flight). New houses, hotels and landmarks rise out of their plot one
 after another with an overshoot; during that rise the instanced town draws the
 next state for that one tile, and every other tile stays on `viewState`. The Director
-owns the GSAP timeline; state recovery, reset and reduced motion cancel it and
+owns the GSAP timeline; state recovery, reset and still pieces cancel it and
 hide its effects. A generation guard prevents a cancelled older handler from
 hiding a newly started construction effect. These are the implemented construction
 accents, not the full sound/particle specification in the signature-moment table above.
@@ -444,8 +444,9 @@ next two hops, so two or three spaces move at once, and the last one lifts the p
 back up. The lots stand in a hollow of the board to leave them that room. World Tour and card moves walk the same
 clockwise way, past
 Start when their route crosses it; a move longer than twelve tiles hops faster and
-lower so no walk takes more than 3.6 s, the longest dice walk. Reduced motion and
-state recovery snap straight to the result.
+lower so no walk takes more than 3.6 s, the longest dice walk. Still pieces stand
+on each space for the time of a hop (see [Accessibility](#accessibility)). Only state
+recovery snaps straight to the result.
 
 ## Current illustrated moments
 
@@ -624,8 +625,8 @@ Rules that keep it quiet:
   heard for 600 ms; only the latest one waits. Nothing interrupts the final crowd.
 - Everyone hears the plane of a World Tour to its end (3.1 s, chime included): the
   salary of a flight past Start waits for it, up to 2.5 s. Any other sound that would
-  come more than 1.2 s after its moment is dropped instead, as that salary is with
-  reduced motion.
+  come more than 1.2 s after its moment is dropped instead, as that salary is when
+  the flight sets off right before Start.
 - A sound whose file is not there yet is skipped, except the plane, which may
   still start within 1.2 s.
 - The same action within 1.5 s makes no second sound.
@@ -678,8 +679,8 @@ allow commercial use and redistribution.
   uses DPR 0.75, no live shadows or ambient motion, and omits the central town,
   cash reserves, beach parasols and corner models. It retains corner labels,
   property buildings, flags, shields, kept cards, dice and pawns.
-  While the reduced-motion answer is System, Potato PC also reduces motion, so game events
-  jump to their result; choosing Off in Accessibility plays them in full. No
+  While the reduced-motion answer is System, Potato PC also reduces motion and shows
+  game events in still pictures; choosing Off in Accessibility plays them in full. No
   graphics tier ever changes the saved motion answer. Switching tiers keeps the
   Canvas and WebGL context.
   All three use the same saved personal preference before joining and in a match. See
@@ -698,7 +699,13 @@ allow commercial use and redistribution.
 ## Accessibility
 
 - `prefers-reduced-motion`: no camera shake, no slow-mo, camera cuts instead of
-  sweeps, particles at 30%, but keep money flow animations (they carry information).
+  sweeps and still decor, but the dice, pawns, buildings and money keep moving: they
+  carry information. Many desktops ask for less motion without their owner knowing, as
+  GNOME does without a graphics card or over a remote connection.
+- **Still pieces** (`getStillPieces`): the answer On, or System with Potato PC, and the
+  flat board shown without WebGL. No event is ever over at once: `director/stills.ts`
+  shows it picture by picture in the time of its animation, a pawn on each space of
+  its way, so the view stays with the rest of the table.
 - Every color-coded thing also has an icon or pattern.
 - All decisions reachable by keyboard; essential HUD text ≥ 14 px at 1280×720; numbers have
   sufficient contrast over the 3D scene (panel backgrounds, not raw text on the board).

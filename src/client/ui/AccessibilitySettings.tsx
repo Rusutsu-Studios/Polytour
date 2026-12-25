@@ -33,8 +33,8 @@ export default function AccessibilitySettings({
       />
       <p className="settings-description">
         {t(
-          "Système suit la préférence d’animation de votre appareil et réduit aussi les animations avec Potato PC.",
-          "System follows your device’s motion preference, and also reduces motion with Potato PC.",
+          "Système suit votre appareil, mais les dés et les pions bougent toujours. Avec Activé, ou Système sur Potato PC, chaque coup s’affiche en images fixes.",
+          "System follows your device, but the dice and pawns always move. With On, or System on Potato PC, each move is shown in still pictures.",
         )}
       </p>
       {/* They move or stand still with the answer above. */}

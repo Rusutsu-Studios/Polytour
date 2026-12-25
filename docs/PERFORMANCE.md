@@ -13,7 +13,8 @@ models. Corner names, property levels and ownership, festival and championship
 markers, shields, kept cards, dice, pawns and legal board
 selection remain.
 Switching preserves the Canvas, WebGL context, zoom and camera framing. While
-the reduced-motion answer is System, Potato PC also reduces motion. An explicit
+the reduced-motion answer is System, Potato PC also reduces motion and shows game
+events in still pictures, without an animation frame between them. An explicit
 On or Off wins, and no graphics tier changes the saved answer. Game rules and
 the existing Director handlers are unchanged.
 
