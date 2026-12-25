@@ -8,6 +8,14 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-25
+
+### Changed
+
+- La musique fonctionne maintenant comme une radio : tout le monde entend le même morceau
+  au même moment, dans votre salle comme dans toutes les autres. Si vous arrivez en
+  retard, rechargez la page ou remettez le son, vous retombez là où en sont les autres.
+
 ## [0.11.0] - 2026-12-25
 
 ### Added

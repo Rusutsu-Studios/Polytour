@@ -6,6 +6,14 @@ application updates, independently of GitHub tags or release publication.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-25
+
+### Changed
+
+- The music now plays like a radio: everyone hears the same piece at the same moment, in
+  your room and in every other one. If you join late, reload the page or turn the sound
+  back on, you land where the others are.
+
 ## [0.11.0] - 2026-12-25
 
 ### Added
