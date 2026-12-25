@@ -47,6 +47,34 @@ const POTATO = (
   </svg>
 );
 
+/** The one below it: this machine only draws a board from above. */
+const TOASTER = (
+  <svg viewBox="0 0 120 88" aria-hidden="true" focusable="false">
+    <ellipse cx="60" cy="80" rx="42" ry="5" fill="#2a1a5e" opacity="0.18" />
+    <path fill="#c98645" d="M38 36V15c-5-3-3-10 4-10h36c7 0 9 7 4 10v21z" />
+    <path fill="#f6d9a0" d="M42 36V14c-3-2-2-5 2-5h32c4 0 5 3 2 5v22z" />
+    <path
+      fill="#8fa3b8"
+      d="M20 44c0-9 5-14 14-14h52c9 0 14 5 14 14v24c0 6-3 9-9 9H29c-6 0-9-3-9-9z"
+    />
+    <path
+      fill="#c6d3df"
+      d="M20 44c0-9 5-14 14-14h52c9 0 14 5 14 14v13c0 5-3 8-9 8H29c-6 0-9-3-9-8z"
+    />
+    <path fill="#54637a" d="M34 33h52c3 0 3 5 0 5H34c-3 0-3-5 0-5z" />
+    <path
+      fill="#ffffff"
+      opacity="0.7"
+      d="M27 46c0-3 2-5 5-5h5c-5 2-7 5-7 10-1 2-3 1-3-1z"
+    />
+    <path fill="#e8352e" d="M99 42h9c3 0 3 7 0 7h-9z" />
+    <path
+      fill="#2a1a5e"
+      d="M45 50a3.6 4.8 0 1 0 7.2 0 3.6 4.8 0 1 0-7.2 0M67 50a3.6 4.8 0 1 0 7.2 0 3.6 4.8 0 1 0-7.2 0M53 58c2 2.300 4 3.400 6.700 3.400s4.700-1.100 6.700-3.400c1-1 2.600.1 1.800 1.500-2.200 3.300-5 4.800-8.500 4.800s-6.300-1.500-8.500-4.800c-.8-1.400.8-2.500 1.800-1.500z"
+    />
+  </svg>
+);
+
 export type VideoSettingsProps = {
   /** False while the flat fallback board is on screen. */
   zoomAvailable: boolean;
@@ -84,6 +112,11 @@ export default function VideoSettings({ zoomAvailable }: VideoSettingsProps) {
         icon="graphics"
         label={t("Graphismes", "Graphics")}
         options={[
+          {
+            value: "toaster",
+            label: t("Grille-pain", "Toaster"),
+            art: TOASTER,
+          },
           { value: "potato", label: "Potato PC", art: POTATO },
           {
             value: "low",

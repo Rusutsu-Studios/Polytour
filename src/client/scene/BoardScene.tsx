@@ -216,7 +216,7 @@ type BoardProps = {
   onBoardHitTest?: (test: BoardHitTest) => void;
   onWebGlAvailableChange?: (available: boolean) => void;
   pan?: BoardPan;
-  graphics?: ClientSettings["graphics"];
+  graphics?: Exclude<ClientSettings["graphics"], "toaster">;
   /** What fills the middle of the board. */
   center?: BoardCenterId;
   saleSeat?: Seat;

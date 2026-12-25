@@ -679,14 +679,16 @@ allow commercial use and redistribution.
 - The prototype's optional **Low graphics** setting uses DPR 1 and disables live
   shadows and pauses decorative town and selection motion. Game-event animations
   remain enabled. High keeps DPR ≤ 1.5 and a 2048² shadow map. Before joining,
-  Settings > Video presents **Potato PC**, Low and High side by side. During a
+  Settings > Video presents Toaster, **Potato PC**, Low and High side by side. During a
   match the same panel is under Pause > Settings > Video. Potato PC
   uses DPR 0.75, no live shadows or ambient motion, and omits the central town,
   cash reserves, beach parasols and corner models. It retains corner labels,
   property buildings, flags, shields, kept cards, dice and pawns.
-  It is also the one tier without animations: it shows game events in still pictures.
-  Switching tiers keeps the Canvas and WebGL context.
-  All three use the same saved personal preference before joining and in a match. See
+  It goes without animations: it shows game events in still pictures.
+  Switching between these three keeps the Canvas and WebGL context.
+- **Toaster**, the tier under Potato PC, has no 3D board: the 2D board below takes its
+  place, and the scene is never fetched.
+  All four use the same saved personal preference before joining and in a match. See
   [PERFORMANCE.md](PERFORMANCE.md) for the software-rendering comparison and limits.
 - Particles: one pooled `InstancedMesh` per particle type, recycled.
 - Text in 3D (multiplier badges, floating numbers): drei `<Text>` with a pre-generated
@@ -705,11 +707,19 @@ allow commercial use and redistribution.
   `prefers-reduced-motion` and has no setting for it, because many desktops ask for less
   motion without their owner knowing, as GNOME does without a graphics card or over a
   remote connection. Styles never query it (`reduced-motion.test.ts`).
-- **Reduced motion** (`getReducedMotion`), here and in the code, means Potato PC: still
-  decor, camera cuts instead of sweeps, no confetti and still pieces. The flat board
-  shown without WebGL has still pieces too. No event is ever over at once:
+- **Reduced motion** (`getReducedMotion`), here and in the code, means Potato PC and
+  Toaster: still decor, camera cuts instead of sweeps, no confetti and still pieces. The
+  2D board shown without WebGL has still pieces too. No event is ever over at once:
   `director/stills.ts` shows it picture by picture in the time of its animation, a pawn
   on each space of its way, so the view stays with the rest of the table.
+- **The 2D board** (`ui/BoardFallback.tsx`) stands in for the scene on Toaster and
+  without WebGL. A space takes its owner's colour whole, with its rent on a white pill,
+  its houses or its Hotel on the country's band, and a pin on the frame for a festival,
+  the championship, a shield or a power cut. Pawns stand on the lawn against their
+  space (`ui/flat-board.ts`), never on a name or an amount, the player in turn in front.
+  Their hop from one space to the next is a CSS transition, the one movement kept there:
+  without it nobody could follow a pawn. `e2e/flat-board.spec.ts` checks that every
+  space reads whole at each desktop size, in both languages.
 - Every color-coded thing also has an icon or pattern.
 - All decisions reachable by keyboard; essential HUD text ≥ 14 px at 1280×720; numbers have
   sufficient contrast over the 3D scene (panel backgrounds, not raw text on the board).

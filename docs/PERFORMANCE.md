@@ -1,8 +1,21 @@
 # Desktop rendering review - 3 October 2026
 
+## Toaster (25 December 2026)
+
+Under Potato PC, **Toaster** (« Grille-pain » in French) draws no 3D board at all: the
+2D board of a browser without WebGL takes its place on the welcome page, in the room
+and in the match. `BoardScene` is never mounted, and neither its code nor the code that
+projects a space on the screen is fetched (`preload.ts`, `useBoardFocus.ts`), so the
+page asks for no WebGL context. The pictures of the lots in the panels keep a part of
+three.js: they are computed once from the building models and drawn as SVG. The board is
+ordinary HTML, CSS and SVG: at rest it redraws nothing, and a walk only moves the pawn
+that walks. The tier is saved like the others and changes at once, even during a walk;
+going back to a 3D tier fetches the scene then. What it costs has not been measured on a
+physical computer yet.
+
 ## Potato PC (6 October 2026)
 
-Video settings offer **Potato PC**, Low and High side by side, in that order.
+Video settings offer Toaster, **Potato PC**, Low and High side by side, in that order.
 The tier is opt-in and saved in the existing local settings record; existing
 High/Low and legacy preferences retain their meaning. It applies to the welcome
 preview, room lobby and match, and synchronizes across open tabs.
@@ -13,7 +26,7 @@ models. Corner names, property levels and ownership, festival and championship
 markers, shields, kept cards, dice, pawns and legal board
 selection remain.
 Switching preserves the Canvas, WebGL context, zoom and camera framing. Potato PC
-is also the one tier without animations: it shows game events in still pictures,
+goes without animations: it shows game events in still pictures,
 without an animation frame between them. Game rules and the existing Director
 handlers are unchanged.
 

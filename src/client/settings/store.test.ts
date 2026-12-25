@@ -51,20 +51,23 @@ async function setup({
 afterEach(() => vi.unstubAllGlobals());
 
 describe("local settings", () => {
-  it("persists Potato PC and restores it without changing other preferences", async () => {
-    const store = await setup();
-    store.updateSettings({ graphics: "potato", boardZoom: 1.2 });
-    const saved = store.saved.get(KEY);
-    expect(JSON.parse(saved ?? "null")).toMatchObject({ graphics: "potato" });
-    const restored = await setup({ values: { [KEY]: saved ?? "" } });
-    expect(restored.getSettings()).toEqual(store.getSettings());
-    restored.updateSettings({ graphics: "low" });
-    expect(restored.getSettings()).toMatchObject({
-      graphics: "low",
-      boardZoom: 1.2,
-      locale: "en",
-    });
-  });
+  it.each(["potato", "toaster"] as const)(
+    "persists the %s graphics and restores them without changing other preferences",
+    async (graphics) => {
+      const store = await setup();
+      store.updateSettings({ graphics, boardZoom: 1.2 });
+      const saved = store.saved.get(KEY);
+      expect(JSON.parse(saved ?? "null")).toMatchObject({ graphics });
+      const restored = await setup({ values: { [KEY]: saved ?? "" } });
+      expect(restored.getSettings()).toEqual(store.getSettings());
+      restored.updateSettings({ graphics: "low" });
+      expect(restored.getSettings()).toMatchObject({
+        graphics: "low",
+        boardZoom: 1.2,
+        locale: "en",
+      });
+    },
+  );
 
   it("remembers the chosen board center and falls back to the garden", async () => {
     const store = await setup();
@@ -325,7 +328,7 @@ describe("local settings", () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
-  it("shows every animation, except on Potato PC", async () => {
+  it("shows every animation, except on Potato PC and in 2D", async () => {
     // An answer saved when the game still asked no longer counts.
     const store = await setup({
       values: { [KEY]: JSON.stringify({ version: 1, reducedMotion: "on" }) },
@@ -340,6 +343,8 @@ describe("local settings", () => {
     store.updateSettings({ graphics: "potato" });
     expect(store.getReducedMotion()).toBe(true);
     expect(store.document.documentElement.dataset.reducedMotion).toBe("true");
+    store.updateSettings({ graphics: "toaster" });
+    expect(store.getReducedMotion()).toBe(true);
     store.updateSettings({ graphics: "high" });
     expect(store.getReducedMotion()).toBe(false);
     expect(store.document.documentElement.dataset.reducedMotion).toBe("false");

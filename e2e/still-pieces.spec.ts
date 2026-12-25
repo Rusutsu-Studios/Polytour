@@ -79,11 +79,10 @@ for (const [name, motion, prepare] of [
         const way: number[] = [];
         Object.assign(window, { polytourWay: way });
         new MutationObserver(() => {
-          const alone = [...board.querySelectorAll("button")].findIndex(
-            (space) => space.querySelectorAll(".player-avatar").length === 1,
-          );
-          if (alone > 0 && way.at(-1) !== alone) way.push(alone);
-        }).observe(board, { childList: true, subtree: true });
+          const pawn = board.querySelector('.flat-pawn[data-seat="0"]');
+          const tile = Number(pawn?.getAttribute("data-tile"));
+          if (tile > 0 && way.at(-1) !== tile) way.push(tile);
+        }).observe(board, { subtree: true, attributeFilter: ["data-tile"] });
       });
     const sentAt = Date.now();
     table.events(rollOfSeven());

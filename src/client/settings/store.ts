@@ -8,7 +8,8 @@ import { BOARD_ZOOM, clampBoardZoom } from "../board-view.js";
 
 export type ClientSettings = {
   version: 1;
-  graphics: "high" | "low" | "potato";
+  /** "toaster" draws no 3D board at all. */
+  graphics: "high" | "low" | "potato" | "toaster";
   boardCenter: BoardCenter;
   /** Without a choice of their own, a player follows the game's default. */
   boardCenterChosen: boolean;
@@ -80,7 +81,8 @@ function validate(value: unknown, fallback: ClientSettings): ClientSettings {
     graphics:
       record.graphics === "high" ||
       record.graphics === "low" ||
-      record.graphics === "potato"
+      record.graphics === "potato" ||
+      record.graphics === "toaster"
         ? record.graphics
         : fallback.graphics,
     boardCenter: center ?? fallback.boardCenter,
@@ -139,11 +141,11 @@ export function getSettings(): ClientSettings {
 
 /**
  * Everybody sees every animation: they tell the game, and many desktops ask for
- * less motion without their owner knowing. Only Potato PC goes without: its
- * pieces stand in still pictures and nothing else moves.
+ * less motion without their owner knowing. Only Potato PC and the 2D board go
+ * without: their pieces stand in still pictures and nothing else moves.
  */
 export function getReducedMotion(): boolean {
-  return settings.graphics === "potato";
+  return settings.graphics === "potato" || settings.graphics === "toaster";
 }
 
 function notifyMotion(previous: boolean) {

@@ -530,7 +530,7 @@ test("the settings sheet keeps its size and every category fits its entry", asyn
   }
 });
 
-test("only Potato PC goes without animations, whatever the device asks", async ({
+test("only Potato PC and Grille-pain go without animations, whatever the device asks", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -543,6 +543,7 @@ test("only Potato PC goes without animations, whatever the device asks", async (
   const reduced = (value: "true" | "false") =>
     expect(page.locator("main")).toHaveAttribute("data-reduced-motion", value);
   await expect(graphics.locator("label")).toHaveText([
+    "Grille-pain",
     "Potato PC",
     "Faible",
     "Élevé",
@@ -556,6 +557,11 @@ test("only Potato PC goes without animations, whatever the device asks", async (
   await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   await quality("Faible").check();
   await reduced("false");
+  await quality("Grille-pain").check();
+  await reduced("true");
+  await expect(
+    page.locator(".welcome-board-preview .flat-board"),
+  ).toBeVisible();
   await quality("Élevé").check();
   await reduced("false");
   await page.emulateMedia({ reducedMotion: "no-preference" });

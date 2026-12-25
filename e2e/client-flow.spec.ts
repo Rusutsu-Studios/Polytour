@@ -335,7 +335,7 @@ test.describe("low graphics", () => {
       name: "Potato PC",
       exact: true,
     });
-    await expect(graphics.getByRole("radio")).toHaveCount(3);
+    await expect(graphics.getByRole("radio")).toHaveCount(4);
     await expect(lowGraphics).toBeChecked();
     await expect(highGraphics).not.toBeChecked();
     const highBox = await highGraphics.locator("..").boundingBox();
@@ -396,7 +396,7 @@ test.describe("low graphics", () => {
       }, original),
     ).toBe(true);
     // The third tier changes the existing renderer, leaving the camera and
-    // Director in place. Native radio keys follow Potato PC, Low, High.
+    // Director in place. Native radio keys follow Toaster, Potato PC, Low, High.
     await lowGraphics.focus();
     await lowGraphics.press("ArrowLeft");
     await expect(potatoGraphics).toBeChecked();

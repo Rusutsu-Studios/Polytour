@@ -1,0 +1,251 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+import { DECISION_TIMING, SEATS } from "../src/shared/board/index.js";
+import type { GameEvent } from "../src/shared/engine/index.js";
+import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { chooseLanguage } from "./language.js";
+import { tableOfEight } from "./table-of-eight.js";
+import { test } from "./test.js";
+
+/** The choice below Potato PC: no 3D board at all. */
+const onToaster = (page: Page) =>
+  page.addInitScript(() => {
+    if (localStorage.getItem("polytour.settings.v1")) return;
+    localStorage.setItem(
+      "polytour.settings.v1",
+      JSON.stringify({ version: 1, graphics: "toaster", locale: "fr" }),
+    );
+  });
+
+const walk = (seat: 0 | 1, from: number, steps: number): GameEvent[] => [
+  { type: "DecisionClosed" },
+  {
+    type: "DiceRolled",
+    seat,
+    dice: [3, 4],
+    isDouble: false,
+    purpose: "move",
+  },
+  {
+    type: "PlayerMoved",
+    seat,
+    from,
+    steps,
+    position: from + steps,
+    laps: 0,
+  },
+  {
+    type: "TurnAdvanced",
+    activeSeat: seat === 0 ? 1 : 2,
+    round: 1,
+    roundSeatsRemaining: SEATS.slice(seat + 1),
+  },
+  {
+    type: "DecisionOpened",
+    pending: {
+      kind: "roll",
+      seat: seat === 0 ? 1 : 2,
+      deadline: Date.now() + 60_000,
+    },
+  },
+];
+
+async function openVideo(page: Page) {
+  await page.getByRole("button", { name: "Menu pause", exact: true }).click();
+  await page.getByRole("button", { name: "Réglages", exact: true }).click();
+  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
+}
+
+test("Grille-pain plays without a 3D board and walks the pawns space by space", async ({
+  page,
+}) => {
+  const scenes: string[] = [];
+  page.on("request", (request) => {
+    if (/BoardScene|board-spots/.test(request.url()))
+      scenes.push(request.url());
+  });
+  await onToaster(page);
+  const table = await tableOfEight(page, (state) => state);
+  const board = page.locator(".board-stage .flat-board");
+  await expect(board).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(0);
+  const pawn = board.locator('.flat-pawn[data-seat="0"]');
+  await expect(pawn).toHaveAttribute("data-tile", "0");
+  // The page itself takes note of every space, and of where the pawn is drawn.
+  await pawn.evaluate((element) => {
+    const way: number[] = [];
+    const drawn = new Set<string>();
+    Object.assign(window, { polytourWay: way, polytourDrawn: drawn });
+    new MutationObserver(() => {
+      const tile = Number(element.getAttribute("data-tile"));
+      if (way.at(-1) !== tile) way.push(tile);
+    }).observe(element, { attributeFilter: ["data-tile"] });
+    const look = () => {
+      const { x, y } = element.getBoundingClientRect();
+      drawn.add(`${Math.round(x)}/${Math.round(y)}`);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  const sentAt = Date.now();
+  table.events(walk(0, 0, 7));
+  await expect(board.locator(".dice-faces")).toBeVisible();
+  await expect(page.locator(".player-card.active")).toContainText("Atlas", {
+    timeout: 30_000,
+  });
+  expect(Date.now() - sentAt).toBeGreaterThan(
+    DECISION_TIMING.diceAnimation + 7 * DECISION_TIMING.stepAnimation - 100,
+  );
+  const seen = await page.evaluate(() => {
+    const { polytourWay, polytourDrawn } = window as unknown as {
+      polytourWay: number[];
+      polytourDrawn: Set<string>;
+    };
+    return { way: polytourWay, places: polytourDrawn.size };
+  });
+  expect(seen.way).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  // It slides from one space to the next: more places than spaces.
+  expect(seen.places).toBeGreaterThan(8);
+  expect(scenes).toEqual([]);
+});
+
+test("the graphics change during a walk without stopping the match", async ({
+  page,
+}) => {
+  await onToaster(page);
+  const table = await tableOfEight(page, (state) => state);
+  const flat = page.locator(".board-stage .flat-board");
+  const active = page.locator(".player-card.active");
+  await expect(flat).toBeVisible();
+  await openVideo(page);
+  const graphics = page.getByRole("group", { name: "Graphismes", exact: true });
+  const quality = (name: string) =>
+    graphics.getByRole("radio", { name, exact: true });
+  await expect(quality("Grille-pain")).toBeChecked();
+  // The flat board has no middle to choose, and no view to move.
+  await expect(page.locator(".center-setting")).toHaveCount(0);
+  table.events(walk(0, 0, 7));
+  await quality("Faible").check();
+  await expect(
+    page.locator('.canvas-layer[data-scene-ready="true"]'),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(flat).toHaveCount(0);
+  await expect(page.locator(".center-setting")).toBeVisible();
+  await expect(active).toContainText("Atlas", { timeout: 30_000 });
+
+  table.events(walk(1, 0, 5));
+  await quality("Grille-pain").check();
+  await expect(flat).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(active).toContainText("Noa", { timeout: 30_000 });
+  await expect(flat.locator('.flat-pawn[data-seat="0"]')).toHaveAttribute(
+    "data-tile",
+    "7",
+  );
+  await expect(flat.locator('.flat-pawn[data-seat="1"]')).toHaveAttribute(
+    "data-tile",
+    "5",
+  );
+  await page.reload();
+  await expect(flat).toBeVisible();
+});
+
+/** What a space cuts or lets out: its name, its amount or its buildings. */
+const spoiled = (spaces: Locator) =>
+  spaces.evaluateAll((buttons) =>
+    buttons.flatMap((button) => {
+      const text = button.querySelector(".flat-text");
+      if (!text) return ["no text"];
+      const outside = (part: Element, frame: Element, air: number) => {
+        const [a, b] = [
+          part.getBoundingClientRect(),
+          frame.getBoundingClientRect(),
+        ];
+        return (
+          a.left < b.left - air ||
+          a.right > b.right + air ||
+          a.top < b.top - air ||
+          a.bottom > b.bottom + air
+        );
+      };
+      const band = button.querySelector(".flat-band");
+      return [
+        ...[...text.children].filter(
+          (part) =>
+            part.scrollWidth > part.clientWidth || outside(part, button, 0),
+        ),
+        ...[...button.querySelectorAll(".flat-buildings svg")].filter(
+          (building) => !band || outside(building, band, 0.5),
+        ),
+      ].map((part) => `${button.textContent}: ${part.className}`);
+    }),
+  );
+
+for (const locale of ["fr", "en"] as const)
+  test(`every space of the 2D board reads whole in ${locale}`, async ({
+    page,
+  }) => {
+    await onToaster(page);
+    // Everything is owned and built, and a pawn or two stand on each side.
+    const spots = [3, 3, 13, 0, 8, 19, 28, 28];
+    await tableOfEight(page, (state) => ({
+      ...state,
+      festivalTiles: [2, 13, 21],
+      players: state.players.map((player) => ({
+        ...player,
+        position: spots[player.seat],
+      })),
+      properties: state.properties.map((property) => ({
+        ...property,
+        owner: SEATS[property.tile % 8],
+        level: [4, 14, 18, 25].includes(property.tile)
+          ? 0
+          : (([2, 3, 4] as const)[property.tile % 3] ?? 2),
+      })),
+    }));
+    await chooseLanguage(page, locale);
+    const board = page.locator(".board-stage .flat-board");
+    const spaces = board.locator("button");
+    await expect(spaces).toHaveCount(32);
+    await expect(board.locator('[data-pin="flag"]')).toHaveCount(3);
+    for (const size of DESKTOP_SIZES) {
+      await page.setViewportSize(size);
+      await expect.poll(() => spoiled(spaces)).toEqual([]);
+      // No player's panel lies on the board, and no pawn on a name.
+      const covered = () =>
+        page.evaluate(() => {
+          const boxes = (selector: string) =>
+            [...document.querySelectorAll(selector)].map((element) => ({
+              name: `${element.closest("[data-tile]")?.getAttribute("data-tile") ?? ""} ${element.className} ${element.textContent}`,
+              box: element.getBoundingClientRect(),
+            }));
+          const over = (a: DOMRect, b: DOMRect) =>
+            a.left < b.right - 1 &&
+            b.left < a.right - 1 &&
+            a.top < b.bottom - 1 &&
+            b.top < a.bottom - 1;
+          const meet = (
+            pieces: ReturnType<typeof boxes>,
+            grounds: ReturnType<typeof boxes>,
+          ) =>
+            pieces
+              .filter(({ box }) =>
+                grounds.some((ground) => over(box, ground.box)),
+              )
+              .map(({ name }) => name);
+          return [
+            ...meet(
+              boxes(".player-card *, .roll-button").filter(
+                ({ box }) => box.width > 0,
+              ),
+              boxes(".flat-board"),
+            ),
+            ...meet(
+              boxes(".flat-pawn .player-avatar"),
+              boxes(".flat-text > *"),
+            ),
+          ];
+        });
+      // The pawns glide to their places when the window changes.
+      await expect.poll(covered).toEqual([]);
+    }
+  });

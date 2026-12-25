@@ -833,23 +833,35 @@ test("pawns leave the picture and the name of a space in sight on the simple boa
   const spaces = page.locator(".flat-board button");
   await expect(spaces).toHaveCount(32);
   for (const tile of new Set(positions)) {
-    const covered = await spaces.nth(tile).evaluate((space) => {
-      const kept = [...space.querySelectorAll(".space-art, .space-art + span")];
-      const pawns = [...space.querySelectorAll(".player-avatar")];
-      return pawns.filter((pawn) => {
-        const { left, right, top, bottom } = pawn.getBoundingClientRect();
-        return kept.some((part) => {
-          const box = part.getBoundingClientRect();
-          return (
-            left < box.right - 1 &&
-            right > box.left + 1 &&
-            top < box.bottom - 1 &&
-            bottom > box.top + 1
-          );
+    const covered = () =>
+      spaces.nth(tile).evaluate((space, index) => {
+        const kept = [
+          ...space.querySelectorAll(".space-art, .space-art + span"),
+        ];
+        const pawns = [
+          ...document.querySelectorAll(
+            `.flat-pawn[data-tile="${index}"] .player-avatar`,
+          ),
+        ];
+        const over = pawns.filter((pawn) => {
+          const { left, right, top, bottom } = pawn.getBoundingClientRect();
+          return kept.some((part) => {
+            const box = part.getBoundingClientRect();
+            return (
+              left < box.right - 1 &&
+              right > box.left + 1 &&
+              top < box.bottom - 1 &&
+              bottom > box.top + 1
+            );
+          });
         });
-      }).length;
+        return { kept: kept.length, pawns: pawns.length, over: over.length };
+      }, tile);
+    await expect.poll(covered, { message: `pawns by space ${tile}` }).toEqual({
+      kept: 2,
+      pawns: positions.filter((position) => position === tile).length,
+      over: 0,
     });
-    expect(covered, `pawns over space ${tile}`).toBe(0);
   }
 });
 

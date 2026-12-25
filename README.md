@@ -105,7 +105,8 @@ Set `POLYTOUR_BASE_URL` to a branch Preview URL to run
 fixture in `client-flow.spec.ts` requires the local Vite development server.
 
 After a desktop UI change, verify all three desktop sizes, a complete four-seat
-match, keyboard focus, contextual decisions, overlay dismissal and Potato PC.
+match, keyboard focus, contextual decisions, overlay dismissal, Potato PC
+and Toaster.
 Record actual results in `docs/PLAYABLE_CHECKPOINT.md`; previous browser
 results do not establish that the replacement layout passes.
 

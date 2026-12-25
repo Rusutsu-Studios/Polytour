@@ -623,7 +623,7 @@ test("settings tabs stay local, keyboard navigation and desktop layouts remain u
     name: "Faible",
     exact: true,
   });
-  await expect(graphics.getByRole("radio")).toHaveCount(3);
+  await expect(graphics.getByRole("radio")).toHaveCount(4);
   await expect(lowGraphics).toBeChecked();
   await highGraphics.press("Space");
   await expect(highGraphics).toBeChecked();
@@ -644,7 +644,7 @@ test("settings tabs stay local, keyboard navigation and desktop layouts remain u
       JSON.parse(localStorage.getItem("polytour.settings.v1") ?? "null"),
     ),
   ).toMatchObject({ graphics: "low" });
-  // Only Potato PC goes without animations.
+  // Only Potato PC and the 2D board go without animations.
   await expect(page.locator("main")).toHaveAttribute(
     "data-reduced-motion",
     "false",
