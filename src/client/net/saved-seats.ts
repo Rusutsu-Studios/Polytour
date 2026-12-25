@@ -79,13 +79,16 @@ export function rememberSeat(credentials: RoomCredentials, name: string) {
   );
 }
 
-/** The tab closes: a seat that is still this player's is kept from now on. */
+/**
+ * The tab closes, or its player quits a running match: a seat that is still
+ * theirs is kept from now on.
+ */
 export function renewSeat(token: string) {
   const saved = savedSeats().find((entry) => entry.token === token);
   if (saved) rememberSeat(saved, saved.name);
 }
 
-/** This seat is lost, or its player left it. */
+/** This seat is lost, or its player does not want it any more. */
 export function forgetSeat(token: string) {
   const seats = savedSeats();
   const others = seats.filter((saved) => saved.token !== token);
@@ -177,6 +180,22 @@ export async function findSeatOffer(
     const status = await roomStatus(credentials.roomCode);
     if (status === "gone") forgetSeat(credentials.token);
     else if (status !== null) return { credentials, name, status };
+  }
+  return null;
+}
+
+/**
+ * The seat of a player who types the code of a room they already play in, under
+ * the same name. Asking for a new place there would leave theirs empty.
+ */
+export async function ownSeat(
+  roomCode: string,
+  name: string,
+): Promise<RoomCredentials | null> {
+  if (!tabsAreKnown()) return null;
+  for (const { name: known, until: _until, ...credentials } of savedSeats()) {
+    if (credentials.roomCode !== roomCode || known !== name) continue;
+    if (!(await seatIsOpen(credentials.token))) return credentials;
   }
   return null;
 }

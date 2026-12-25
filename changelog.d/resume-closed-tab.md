@@ -5,10 +5,16 @@
 - If you closed the tab or the browser during a game, the home screen now offers to
   resume it, with the room code and your name. You get your own seat back, and a
   paused game is still paused. The same goes for a room that has not started yet.
+- If you quit a game that is still running, the home screen offers it again too. Typing
+  the room code with the same name also gives you your seat back.
 - Each tab keeps its own player: a seat that is open in another tab is never offered.
-- Your browser remembers your seat for 7 days. It forgets it as soon as you quit the
-  game, lose your seat or the room no longer exists. On a shared computer, quit the game
-  so that nobody else can take your seat.
+- Your browser remembers your seat for 7 days. It forgets it if you lose your seat, if
+  the room no longer exists or if you close the offer with its cross. On a shared
+  computer, close the offer so that nobody else can take your seat.
+
+### Fixed
+
+- The pieces now stand up in the pause menu instead of lying on their side.
 
 <!-- fr -->
 
@@ -18,8 +24,14 @@
   maintenant de la reprendre, avec le code de la salle et votre nom. Vous retrouvez votre
   place, et une partie en pause est toujours en pause. C'est aussi vrai pour une salle
   qui n'a pas encore commencé.
+- Si vous quittez une partie qui continue, l'accueil vous la propose aussi. Entrer le code
+  de la salle avec le même nom vous rend également votre place.
 - Chaque onglet garde son propre joueur : une place ouverte dans un autre onglet n'est
   jamais proposée.
-- Votre navigateur retient votre place pendant 7 jours. Il l'oublie dès que vous quittez
-  la partie, que vous perdez votre place ou que la salle n'existe plus. Sur un ordinateur
-  partagé, quittez la partie pour que personne d'autre ne prenne votre place.
+- Votre navigateur retient votre place pendant 7 jours. Il l'oublie si vous perdez votre
+  place, si la salle n'existe plus ou si vous fermez la proposition avec sa croix. Sur un
+  ordinateur partagé, fermez-la pour que personne d'autre ne prenne votre place.
+
+### Fixed
+
+- Les pions sont maintenant debout dans le menu pause, au lieu d'être couchés sur le côté.

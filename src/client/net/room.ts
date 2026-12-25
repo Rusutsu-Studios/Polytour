@@ -572,18 +572,20 @@ export function useRoom(credentials: RoomCredentials | null) {
           event.reason === "Room expired"
         ) {
           updateConnection("offline");
+          const left = event.reason === "Left room";
           // Other 1008 refusals are about one connection: the place is kept.
-          const lost = event.code !== 1008 || event.reason === "Left room";
-          if (lost) forgetSeat(token);
+          const lost = event.code !== 1008 || left;
+          // The tab that quits learns whether its place is still kept.
+          if (lost && !left) forgetSeat(token);
           // The leave response may arrive after the server closes our socket.
-          if (event.reason === "Left room" && leavingRequest.current) return;
+          if (left && leavingRequest.current) return;
           if (lost) {
             // A reload must not try this dead capability again.
             forgetCredentials();
             setDismissed(true);
           }
           setError(
-            event.reason === "Left room"
+            left
               ? translate(
                   "Vous avez quitté cette salle depuis un autre onglet. Revenez à l’accueil pour rejoindre une salle.",
                   "You left this room from another tab. Return to the home screen to join a room.",
@@ -658,6 +660,7 @@ export function useRoom(credentials: RoomCredentials | null) {
     const controller = new AbortController();
     const departureTimer = setTimeout(() => controller.abort(), 10_000);
     try {
+      let seatKept = false;
       const response = await fetch(`/api/rooms/${credentials.roomCode}/leave`, {
         method: "POST",
         headers: { Authorization: `Bearer ${credentials.token}` },
@@ -674,7 +677,11 @@ export function useRoom(credentials: RoomCredentials | null) {
           body.ok !== true
         )
           throw new Error("Invalid room departure response");
+        seatKept = "seatKept" in body && body.seatKept === true;
       }
+      // The home screen offers a running match to a player who changes their mind.
+      if (seatKept) renewSeat(credentials.token);
+      else forgetSeat(credentials.token);
       disconnect.current?.();
       setConnection("offline");
       debugController.setConnection("offline");

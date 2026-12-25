@@ -118,14 +118,75 @@ test("a player who closed their tab resumes the paused match from the home scree
   await expect(home).toHaveURL(new RegExp(`\\?room=${code}$`));
   expect(await tokenOf(home)).toBe(token);
 
-  // A player who quits is not asked again.
-  await home.getByRole("button", { name: "Quitter", exact: true }).click();
-  await home.getByRole("button", { name: "Quitter la partie" }).click();
-  await expect(home.locator(".welcome-play")).toBeVisible();
+  // Quitting a running match is not final: the player may still change their mind.
+  const quit = async () => {
+    await home.getByRole("button", { name: "Quitter", exact: true }).click();
+    await expect(home.locator(".pause-dialog")).toContainText(
+      "vous pourrez la reprendre depuis l’accueil",
+    );
+    await home.getByRole("button", { name: "Quitter la partie" }).click();
+    await expect(home.locator(".welcome-play")).toBeVisible();
+  };
+  await quit();
+  await expect(offer).toContainText("Partie en cours");
+  await expect(offer).toContainText("Poli");
+  await offer.getByRole("button", { name: "Reprendre la partie" }).click();
+  await expect(home.locator(".player-card")).toHaveCount(2);
+  expect(await tokenOf(home)).toBe(token);
+
+  // Typing the code under the same name is the same wish, not a new player.
+  await expect(home.locator(".pause-note")).toContainText(paused);
+  await quit();
+  await home.getByLabel("Vous avez un code ?").fill(code);
+  await home.getByRole("button", { name: "Rejoindre", exact: true }).click();
+  await expect(home.locator(".player-card")).toHaveCount(2);
+  expect(await tokenOf(home)).toBe(token);
+
+  // A player who declines the offer is not asked again.
+  await expect(home.locator(".pause-note")).toContainText(paused);
+  await quit();
+  await offer
+    .getByRole("button", { name: "Ne plus proposer cette partie" })
+    .click();
+  await expect(home.locator(".player-crew")).toBeVisible();
   expect(await savedSeats(home)).toBeNull();
   await home.reload();
   await expect(home.locator(".player-crew")).toBeVisible();
   await expect(offerOf(home)).toHaveCount(0);
+});
+
+test("the pieces stand up in the pause menu, and a lobby left on purpose is forgotten", async ({
+  page,
+}) => {
+  await openRoom(page, "Poli");
+  expect(await savedSeats(page)).not.toBeNull();
+  await page.getByRole("button", { name: "Quitter", exact: true }).click();
+  await expect(page.locator(".player-crew")).toBeVisible();
+  expect(await savedSeats(page)).toBeNull();
+
+  await openRoom(page, "Poli");
+  await addBots(page, 1);
+  await page.getByRole("button", { name: "Démarrer la partie" }).click();
+  await expect(page.locator(".start-order-dialog[open]")).toBeVisible();
+  await expect(page.locator(".start-order-dialog[open]")).toHaveCount(0, {
+    timeout: 20_000,
+  });
+  await page.getByRole("button", { name: "Menu pause", exact: true }).click();
+  await expect(page.locator(".pause-note")).toContainText("en pause");
+  const pieces = page.locator(".pause-dialog .avatar-pawn");
+  await expect(pieces).toHaveCount(2);
+  for (const piece of await pieces.all())
+    await expect(piece).toHaveCSS("transform", "none");
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.screenshot({
+      path: `.local/verification/pause-crew-${size.width}.png`,
+    });
+  }
 });
 
 test("two tabs of one browser keep their own seats, and only a closed one is offered", async ({
@@ -160,7 +221,9 @@ test("two tabs of one browser keep their own seats, and only a closed one is off
   // Two tabs show the same offer: once one accepts it, the other has nothing.
   const { page: other } = await openHome(context);
   await expect(offerOf(other)).toContainText("Bob");
-  await offerOf(home).getByRole("button").click();
+  await offerOf(home)
+    .getByRole("button", { name: "Revenir dans la salle" })
+    .click();
   await online(home);
   expect(await tokenOf(home)).toBe(bobToken);
   await expect(offerOf(other)).toHaveCount(0);
@@ -192,7 +255,9 @@ test("streamer mode offers the seat without showing the room code", async ({
   const { page: home } = await openHome(context);
   await expect(offerOf(home)).toContainText("Poli");
   expect(await home.content()).not.toContain(code);
-  await offerOf(home).getByRole("button").click();
+  await offerOf(home)
+    .getByRole("button", { name: "Revenir dans la salle" })
+    .click();
   await online(home);
   await expect(home).toHaveURL(/\/$/);
 });
@@ -204,7 +269,6 @@ const credentials = {
 };
 
 for (const [reason, code, message] of [
-  ["Left room", 1008, "Vous avez quitté cette salle"],
   ["Room expired", 1000, "Cette salle a expiré"],
   [REMOVED_REASON, NOT_ADMITTED_CODE, "Le chef de salle vous a retiré"],
   ["Léa", SEAT_GIVEN_CODE, "Léa joue maintenant à votre place."],

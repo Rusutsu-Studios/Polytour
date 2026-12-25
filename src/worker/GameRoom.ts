@@ -933,10 +933,16 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  /** An explicit departure releases lobby places; a dropped socket does not. */
+  /**
+   * An explicit departure releases lobby places; a dropped socket does not. In a
+   * running match the player may still come back: `seatKept` tells them so.
+   */
   async leave(
     token: string,
-  ): Promise<{ ok: true } | { error: "room-not-found" | "unauthorized" }> {
+  ): Promise<
+    | { ok: true; seatKept: boolean }
+    | { error: "room-not-found" | "unauthorized" }
+  > {
     const tokenHash = await hashToken(token);
     if (this.deletingRoom || !this.readMeta("room"))
       return { error: "room-not-found" };
@@ -990,7 +996,10 @@ export class GameRoom extends DurableObject<Env> {
         this.broadcast({ type: "presence", seat, status: "away" });
       await this.updateTimers();
     }
-    return { ok: true };
+    return {
+      ok: true,
+      seatKept: entry !== undefined && saved?.state.status === "active",
+    };
   }
 
   /**
@@ -2638,7 +2647,8 @@ export class GameRoom extends DurableObject<Env> {
             )
           ) {
             // A pause waits for players who only disconnected. Once all of them
-            // chose to leave, nobody can come back: let the match expire.
+            // chose to leave, the clock runs again so that the match can expire;
+            // they may still come back before that.
             const resumed = applyAction(
               waiting.state,
               humans[0].seat,

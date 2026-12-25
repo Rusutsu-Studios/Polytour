@@ -272,9 +272,7 @@ export default function PauseMenu({
               ? mySeats.includes(seat)
                 ? "sad"
                 : "calm"
-              : paused
-                ? "asleep"
-                : "calm"
+              : "calm"
           }
         />
       )}
@@ -474,10 +472,15 @@ export default function PauseMenu({
           {game && page === "confirm-leave" && (
             <div className="pause-leave-confirmation">
               <p>
-                {t(
-                  "Vous reviendrez à l’accueil. La partie continuera pour les autres joueurs.",
-                  "You will return to the lobby. The game will continue for the other players.",
-                )}
+                {mySeats.length
+                  ? t(
+                      "La partie continuera sans vous. Tant que votre place est libre, vous pourrez la reprendre depuis l’accueil.",
+                      "The game will go on without you. While your seat is free, you can take it back from the home screen.",
+                    )
+                  : t(
+                      "Vous reviendrez à l’accueil. La partie continuera pour les autres joueurs.",
+                      "You will return to the home screen. The game will continue for the other players.",
+                    )}
               </p>
               <button
                 ref={stayRef}

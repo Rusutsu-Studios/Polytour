@@ -780,6 +780,25 @@ describe("Leaving a paused match on purpose", () => {
     expect(Object.keys(await timers(code))).toEqual(["match-end"]);
   }, 20_000);
 
+  it("keeps the seat of a player who quits, and says so", async () => {
+    const { code, host } = await pausedMatch();
+    const left = await quit(host);
+    expect(await left.json()).toEqual({ ok: true, seatKept: true });
+    await endGraces(code);
+    expect((await lobbyOf(code)).seats[0].absent).toBe(true);
+    await connect(host);
+    const seat = (await lobbyOf(code)).seats[0];
+    expect(seat).toMatchObject({ name: "Alex", control: "human" });
+    expect(seat.absent).not.toBe(true);
+
+    // Nothing is kept in a room whose match has not started.
+    const lobby = await create();
+    await connect(lobby);
+    const gone = await quit(lobby);
+    expect(await gone.json()).toEqual({ ok: true, seatKept: false });
+    expect((await reach(lobby)).status).toBe(401);
+  }, 20_000);
+
   it("waits for the player who only disconnected", async () => {
     const { code, host, bo, inbox } = await pausedMatch();
     expect((await quit(host)).status).toBe(200);

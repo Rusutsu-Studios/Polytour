@@ -283,9 +283,10 @@ the height left between the clock and the roll button, at every size of the inte
 **The home** is one white console with a violet plate, beside the board, with a
 single large Play button. The header, the board, the six middles and the footer each
 have their own room, down to a 1366 by 650 window, and the page does not scroll.
-For a player who closed the tab of a game, a white strip stands on the console in place
-of the four pieces: what waits, the room code, their name and one violet button. Nothing
-else on the page moves when it arrives, and Play keeps the only yellow.
+For a player who closed the tab of a game or quit a running match, a white strip stands on
+the console in place of the four pieces: what waits, the room code, their name, one violet
+button and a small cross to give the seat up. Nothing else on the page moves when it
+arrives, and Play keeps the only yellow.
 **The lobby** shows characters as cards side by side, the
 room code as a ticket to copy, and the start button always in view. Each card is lit
 behind its figurine, so a figurine stands out on its own colour. The lock stands beside

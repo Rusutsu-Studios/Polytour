@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   findSeatOffer,
+  forgetSeat,
   type SeatOffer,
   seatIsOpen,
   watchSavedSeats,
@@ -50,5 +51,10 @@ export function useSeatOffer(
     lookAgain.current();
     return null;
   }, [offer]);
-  return { offer, accept };
+  /** The player does not want that seat any more: the one before it may come. */
+  const decline = useCallback(() => {
+    if (offer) forgetSeat(offer.credentials.token);
+    lookAgain.current();
+  }, [offer]);
+  return { offer, accept, decline };
 }

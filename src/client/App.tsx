@@ -19,7 +19,7 @@ import {
   readCredentials,
   useRoom,
 } from "./net/room.js";
-import { forgetSeat } from "./net/saved-seats.js";
+import { ownSeat } from "./net/saved-seats.js";
 import { useCloudflarePing } from "./net/use-cloudflare-ping.js";
 import { useSeatOffer } from "./net/use-seat-offer.js";
 import { loadMatchView, matchFilesLost, preloadMatch } from "./preload.js";
@@ -212,10 +212,11 @@ function App() {
     serverConfigKey !== null && JSON.stringify(config) !== serverConfigKey;
   // Rules closed while offline cannot be sent yet; they follow the reconnection.
   const rulesWaiting = useRef(false);
-  const { offer, accept: acceptOffer } = useSeatOffer(
-    credentials === null,
-    invitationCode,
-  );
+  const {
+    offer,
+    accept: acceptOffer,
+    decline: declineOffer,
+  } = useSeatOffer(credentials === null, invitationCode);
   /** This tab now plays that seat. */
   function sitDown(seat: RoomCredentials) {
     director.reset(null);
@@ -272,6 +273,12 @@ function App() {
     setLoading(true);
     setFormError(null);
     try {
+      const own = join ? await ownSeat(code, cleanName) : null;
+      if (own) {
+        keepCredentials(own);
+        sitDown(own);
+        return;
+      }
       const entered = await enterRoom(
         cleanName,
         join ? config : { ...config, randomnessMode: "secure" },
@@ -302,8 +309,6 @@ function App() {
   async function leave(): Promise<boolean> {
     if (!(await room.leave())) return false;
     forgetCredentials();
-    // Declining an invitation leaves no seat behind.
-    if (credentials) forgetSeat(credentials.token);
     setCredentials(null);
     setInvitationCode(null);
     setJoinCode("");
@@ -396,6 +401,7 @@ function App() {
       }
       disabled={loading}
       onResume={() => void resume()}
+      onDecline={declineOffer}
     />
   );
   return (

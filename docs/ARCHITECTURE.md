@@ -119,9 +119,9 @@ the `abandoned` timer keeps the paused room for seven days, its clocks still sto
 whoever comes back within that time finds the pause and all the remaining time. An
 explicit departure is recorded as `left:<seat>` until that seat connects again or
 changes hands. When every eligible human has left that way and their 60-second grace
-is over, nobody can return: the server resumes the match and restores match expiry
-while unattended gameplay remains asleep. A pause with players connected
-schedules no alarm of its own: after a restart that dropped every socket, only a grace
+is over, the server resumes the match and restores match expiry while unattended
+gameplay remains asleep. Their seats stay theirs until the match ends. A pause with
+players connected schedules no alarm of its own: after a restart that dropped every socket, only a grace
 that was already running wakes the room. Otherwise it sleeps, still paused, until a
 seated player reconnects, which starts the grace of the others.
 
@@ -175,12 +175,18 @@ played, and the player decides; nothing connects before that.
 
 - **Kept** when the room welcomes a player into a seat, for seven days, as long as an
   unattended paused room. Each welcome, and closing the tab, starts the seven days
-  again. Someone in the waiting list has no seat to keep.
-- **Forgotten** when the player quits, the leader removes them or gives their place
-  away, the room expires, or the end date passes. A tab that closes later only renews
-  a seat still in the list, so it cannot bring a lost one back.
+  again. Someone in the waiting list has no seat to keep. Quitting a running match also
+  keeps the seat and starts the seven days again: the room holds that place until the
+  leader gives it to someone else (`seatKept` in the answer to `POST /leave`).
+- **Forgotten** when the player quits a lobby or a finished match, declines the offer
+  (its cross), is removed or replaced by the leader, when the room expires, or when the
+  end date passes. A tab that closes later only renews a seat still in the list, so it
+  cannot bring a lost one back.
 - **Offered** only when `GET /api/rooms/:roomCode` says that the room exists. A 404
   `room-not-found` forgets the seat; any other failure keeps it without offering it.
+- **Also found by code.** Joining a room under the name of a seat this browser kept there,
+  and that no tab has open, takes that seat back instead of asking for a new place. The
+  room could be waiting for this very player to let newcomers in.
 - **Never taken from another tab.** A tab in a room holds a [Web
   Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) for its seat, which the
   browser frees when the tab closes or crashes. The home screen passes over the seats
@@ -618,8 +624,9 @@ cached for 60 s with Workers Cache.
   for 180 days on `polytour.fun` (HSTS). Over plain HTTP, a seat token could be read on a shared network.
 - A seat token is on the player's disk for seven days at most, so that they can come back to their
   seat. It opens that one seat in that one room, and only the game's own scripts can read it. Whoever
-  uses the same browser can take the seat back too: quitting the game removes it. Never log the
-  list, send it anywhere or show it; the token only goes to its own room.
+  uses the same browser can take the seat back too: declining the offer on the home screen removes
+  it, and so does quitting a lobby or a finished match, but not a running one. Never
+  log the list, send it anywhere or show it; the token only goes to its own room.
 - Keep `invocation_logs` off in `wrangler.jsonc`. Those logs hold the request headers, and Cloudflare
   does not mask `Sec-WebSocket-Protocol`, which carries the seat token. `console.error` and
   uncaught errors are not affected by that setting.

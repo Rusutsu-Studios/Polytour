@@ -692,7 +692,7 @@ describe("Authoritative private rooms", () => {
     const closed = waitForClose(hostInbox);
     const response = await leave(host);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true });
+    expect(await response.json()).toEqual({ ok: true, seatKept: false });
     expect(await closed).toEqual({ code: 1008, reason: "Left room" });
     // The others keep their places; the leader's stays open.
     const left = await lobbyOf(host.roomCode);

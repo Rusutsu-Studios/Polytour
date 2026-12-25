@@ -2,11 +2,13 @@ import { useId } from "react";
 import type { LobbyState } from "../../shared/protocol/index.js";
 import { useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
+import Icon from "./Icon.js";
 import "./ResumeOffer.css";
 
 /**
- * The way back into the last room of a player who closed their tab. It stands
- * where the pieces do, so nothing on the page moves when it arrives.
+ * The way back into the last room of a player who closed their tab or quit a
+ * match. It stands where the pieces do, so nothing on the page moves when it
+ * arrives.
  */
 export default function ResumeOffer({
   name,
@@ -14,6 +16,7 @@ export default function ResumeOffer({
   code,
   disabled,
   onResume,
+  onDecline,
 }: {
   /** Who the player is in that room: one browser can hold several seats. */
   name: string;
@@ -22,6 +25,8 @@ export default function ResumeOffer({
   code: string | null;
   disabled: boolean;
   onResume: () => void;
+  /** The player gives this seat up: it is never offered again. */
+  onDecline: () => void;
 }) {
   const { t } = useLocale();
   const titleId = useId();
@@ -49,6 +54,19 @@ export default function ResumeOffer({
           ? t("Reprendre la partie", "Resume game")
           : t("Revenir dans la salle", "Return to the room")}
       </ActionButton>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={t(
+          "Ne plus proposer cette partie",
+          "Stop offering this game",
+        )}
+        title={t("Ne plus proposer cette partie", "Stop offering this game")}
+        disabled={disabled}
+        onClick={onDecline}
+      >
+        <Icon name="close" size={18} />
+      </button>
     </section>
   );
 }

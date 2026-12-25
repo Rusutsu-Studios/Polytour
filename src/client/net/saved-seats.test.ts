@@ -4,6 +4,7 @@ import {
   findSeatOffer,
   forgetSeat,
   holdSeat,
+  ownSeat,
   rememberSeat,
   renewSeat,
   seatIsOpen,
@@ -135,6 +136,33 @@ describe("the seat to come back to", () => {
     await expect(find("WXYZ89")).resolves.toMatchObject({ name: "Ada" });
     await expect(find("QRST45")).resolves.toBeNull();
     expect(asked).toEqual(["WXYZ89"]);
+  });
+});
+
+describe("a player who types the code of their own room", () => {
+  beforeEach(() => {
+    rememberSeat(seat("ABCD23", "ada"), "Ada");
+    rememberSeat(seat("ABCD23", "bob"), "Bob");
+  });
+
+  it("gets their seat back under the same name", async () => {
+    await expect(ownSeat("ABCD23", "Ada")).resolves.toEqual(
+      seat("ABCD23", "ada"),
+    );
+  });
+
+  it("is someone new under another name or in another room", async () => {
+    await expect(ownSeat("ABCD23", "Poli")).resolves.toBeNull();
+    await expect(ownSeat("WXYZ89", "Ada")).resolves.toBeNull();
+  });
+
+  it("does not take the seat from the tab that has it open", async () => {
+    const release = holdSeat("test-ada-not-real");
+    await vi.waitFor(() => expect(locks.holders.size).toBe(1));
+    await expect(ownSeat("ABCD23", "Ada")).resolves.toBeNull();
+    release();
+    await vi.waitFor(() => expect(locks.holders.size).toBe(0));
+    await expect(ownSeat("ABCD23", "Ada")).resolves.not.toBeNull();
   });
 });
 

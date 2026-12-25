@@ -53,8 +53,9 @@ debug socket has been removed; `/api/health` remains.
   When the limiter itself fails, the request goes on. Connections and departures of
   people already in a room are not counted.
 - `POST /api/rooms/:code/leave`, authenticated with `Authorization: Bearer <token>`,
-  returns 200 and `{ok:true}` after departure. In a lobby it releases the device's
-  seat and local players, revokes its capability and closes all its sockets with
+  returns 200 and `{ok:true,seatKept}` after departure. `seatKept` is true when the
+  capability still opens a seat of a running match, so the client may offer it again.
+  In a lobby it releases the device's seat and local players, revokes its capability and closes all its sockets with
   1008 (`Left room`). The leader passes to the first remaining online person with
   their own device, or the first remaining device if all are offline. Approved,
   connected waiting members take released places. With no devices left the room
