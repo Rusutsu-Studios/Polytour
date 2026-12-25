@@ -161,6 +161,8 @@ const ARRIVAL_GRACE = 10_000;
 const DISPLAY_COST = 5;
 /** A paused match, or one without an end in sight, waits this long for players. */
 const ABANDONED_LIFETIME = 7 * 86_400_000;
+/** An alarm closer than this moves to its timer rather than ring for nothing. */
+const ALARM_AT_HAND = 1_000;
 /** How often one connection, or one person, may have past events sent again. */
 const REPLAY_INTERVAL = 5_000;
 /**
@@ -3244,14 +3246,28 @@ export class GameRoom extends DurableObject<Env> {
     const paused = pauseUnattended(saved.state, leftAt);
     if (paused.events.length) this.persist(paused.state, paused.events);
   }
+  /**
+   * The room has one alarm for all its timers. It never rings after the first of
+   * them, but it may ring before: each move of an alarm is billed as a written
+   * row, and people answer long before their deadline. An alarm that comes early
+   * finds nothing due, changes nothing and is set to the first timer then.
+   */
   private async scheduleAlarm(): Promise<void> {
     if (!this.schemaReady) return;
     const row = this.ctx.storage.sql
       .exec<{ next: number | null }>("SELECT MIN(fire_at) AS next FROM timers")
       .toArray()[0];
     if (row?.next !== null && row?.next !== undefined) {
-      const next = Math.max(Date.now() + 1, row.next);
-      if ((await this.ctx.storage.getAlarm()) !== next)
+      const now = Date.now();
+      const next = Math.max(now + 1, row.next);
+      const alarm = await this.ctx.storage.getAlarm();
+      // Left alone, one set in the middle of alarm() for a timer that was still
+      // due would ring again at once. One in the past belongs to an alarm() that
+      // is late, or that failed and is tried again only a few times.
+      if (
+        alarm !== next &&
+        (alarm === null || alarm > next || alarm < now + ALARM_AT_HAND)
+      )
         await this.ctx.storage.setAlarm(next);
     } else if ((await this.ctx.storage.getAlarm()) !== null)
       await this.ctx.storage.deleteAlarm();

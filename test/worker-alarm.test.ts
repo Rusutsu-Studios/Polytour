@@ -1,0 +1,341 @@
+import { runInDurableObject } from "cloudflare:test";
+import { env, exports } from "cloudflare:workers";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Action, GameState, Seat } from "../src/shared/engine/index.js";
+import {
+  botAction,
+  decisionOpensAt,
+  toPublic,
+} from "../src/shared/engine/index.js";
+import type { RoomCredentials } from "../src/shared/protocol/index.js";
+
+const origin = "https://example.test";
+const WEEK = 7 * 86_400_000;
+const clients: WebSocket[] = [];
+
+/** The parts of a room that the platform calls, and those these tests watch. */
+type Room = {
+  alarm(): Promise<void>;
+  scheduleAlarm(): Promise<void>;
+  send(socket: WebSocket, message: unknown): void;
+  webSocketMessage(socket: WebSocket, frame: string): Promise<void>;
+  webSocketClose(socket: WebSocket): Promise<void>;
+};
+type Step = "answer" | "roll" | "bot" | "expired" | "early";
+
+/**
+ * A started match whose clock, dice and alarm belong to the test. The alarm
+ * behaves like the platform's: it is gone while alarm() runs, unless set again.
+ */
+class Match {
+  readonly room: Room;
+  clock = Date.now();
+  alarm: number | null = null;
+  /** How often the alarm was set. Each time is billed as a written row. */
+  moves = 0;
+  private readonly durable: DurableObjectState;
+  private readonly read: SqlStorage["exec"];
+  private word = 42;
+
+  constructor(room: Room, durable: DurableObjectState) {
+    this.room = room;
+    this.durable = durable;
+    const { storage } = durable;
+    vi.spyOn(Date, "now").mockImplementation(() => this.clock);
+    vi.spyOn(crypto, "getRandomValues").mockImplementation((view) => {
+      if (!view) return view;
+      const bytes = new Uint8Array(
+        view.buffer,
+        view.byteOffset,
+        view.byteLength,
+      );
+      for (let index = 0; index < bytes.length; index += 1) {
+        this.word = (Math.imul(this.word, 1_664_525) + 1_013_904_223) >>> 0;
+        bytes[index] = this.word >>> 24;
+      }
+      return view;
+    });
+    vi.spyOn(storage, "getAlarm").mockImplementation(async () => this.alarm);
+    vi.spyOn(storage, "setAlarm").mockImplementation(async (time) => {
+      this.moves += 1;
+      this.alarm = Number(time);
+    });
+    vi.spyOn(storage, "deleteAlarm").mockImplementation(async () => {
+      this.alarm = null;
+    });
+    this.read = storage.sql.exec.bind(storage.sql);
+  }
+
+  /** Every row of every table. */
+  stored(): Record<string, unknown[]> {
+    return Object.fromEntries(
+      this.read<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE '\\_cf%' ESCAPE '\\' ORDER BY name",
+      )
+        .toArray()
+        .map(({ name }) => [
+          name,
+          this.read(`SELECT * FROM ${name}`).toArray(),
+        ]),
+    );
+  }
+  get saved(): { seq: number; state: GameState } {
+    const row = this.read<{ seq: number; json: string }>(
+      "SELECT seq,json FROM state WHERE id=1",
+    ).toArray()[0];
+    return { seq: row.seq, state: JSON.parse(row.json) as GameState };
+  }
+  get timers(): Record<string, number> {
+    return Object.fromEntries(
+      this.read<{ kind: string; fire_at: number }>(
+        "SELECT kind,fire_at FROM timers ORDER BY kind",
+      )
+        .toArray()
+        .map(({ kind, fire_at }) => [kind, fire_at]),
+    );
+  }
+  get firstTimer(): number {
+    return Math.min(...Object.values(this.timers));
+  }
+  setTimers(timers: Record<string, number>): void {
+    this.read("DELETE FROM timers");
+    for (const [kind, at] of Object.entries(timers))
+      this.read("INSERT INTO timers(kind,fire_at) VALUES(?,?)", kind, at);
+  }
+
+  sockets(seat?: Seat): WebSocket[] {
+    return this.durable
+      .getWebSockets()
+      .filter(
+        (socket) =>
+          seat === undefined ||
+          (socket.deserializeAttachment() as { seat: Seat }).seat === seat,
+      );
+  }
+  /** The person in this seat sends an action, now. */
+  async act(seat: Seat, action: Action): Promise<void> {
+    await this.room.webSocketMessage(
+      this.sockets(seat)[0],
+      JSON.stringify({
+        type: "intent",
+        id: crypto.randomUUID(),
+        atSeq: this.saved.seq,
+        action,
+      }),
+    );
+  }
+  /** Time passes until the alarm, which the platform then runs. */
+  async ring(): Promise<void> {
+    if (this.alarm === null) throw new Error("No alarm is set");
+    this.clock = Math.max(this.clock, this.alarm);
+    this.alarm = null;
+    await this.room.alarm();
+  }
+  /** Somebody who has the choice answers two seconds after it opens. */
+  private get answerAt(): number {
+    const { state } = this.saved;
+    const opens = decisionOpensAt(toPublic(state));
+    const player = state.players.find(
+      ({ seat }) => seat === state.pending?.seat,
+    );
+    return opens === null || player?.control !== "human"
+      ? Number.POSITIVE_INFINITY
+      : Math.max(this.clock, opens + 2_000);
+  }
+  /** Whatever comes first: an answer or the alarm. */
+  async step(): Promise<Step> {
+    const { state } = this.saved;
+    const { answerAt } = this;
+    if (answerAt < (this.alarm ?? Number.POSITIVE_INFINITY) && state.pending) {
+      const { seat } = state.pending;
+      const action = botAction(toPublic(state), seat);
+      this.clock = answerAt;
+      await this.act(seat, action);
+      return action.type === "Roll" ? "roll" : "answer";
+    }
+    const due = Object.entries(this.timers).filter(
+      ([, at]) => at <= Math.max(this.clock, this.alarm ?? 0),
+    );
+    await this.ring();
+    return due.length === 0
+      ? "early"
+      : due.some(([kind]) => kind === "bot")
+        ? "bot"
+        : "expired";
+  }
+}
+
+function post(path: string, body: unknown): Promise<Response> {
+  return exports.default.fetch(
+    new Request(`${origin}/api/rooms${path}`, {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+async function connect({ roomCode, token }: RoomCredentials): Promise<void> {
+  const { webSocket } = await exports.default.fetch(
+    new Request(`${origin}/ws/room/${roomCode}`, {
+      headers: {
+        Upgrade: "websocket",
+        Origin: origin,
+        "Sec-WebSocket-Protocol": `polytour, seat.${token}`,
+      },
+    }),
+  );
+  if (!webSocket) throw new Error("Socket expected");
+  webSocket.accept();
+  clients.push(webSocket);
+}
+/** Seats these people and bots, starts their match and hands it to the test. */
+async function inMatch(
+  people: number,
+  bots: number,
+  test: (match: Match) => Promise<void>,
+  config: Record<string, unknown> = {},
+): Promise<void> {
+  const created = await post("", { name: "Alex", bots, config });
+  expect(created.status).toBe(201);
+  const host = await created.json<RoomCredentials>();
+  await connect(host);
+  for (let guest = 1; guest < people; guest += 1)
+    await connect(
+      await (
+        await post(`/${host.roomCode}/join`, { name: `Guest ${guest}` })
+      ).json<RoomCredentials>(),
+    );
+  await runInDurableObject(
+    env.GAME_ROOM.getByName(host.roomCode),
+    async (instance, durable) => {
+      const match = new Match(instance as unknown as Room, durable);
+      for (const socket of match.sockets())
+        await match.room.webSocketMessage(
+          socket,
+          JSON.stringify({ type: "sync", lastSeq: null }),
+        );
+      await match.room.webSocketMessage(
+        match.sockets(0)[0],
+        JSON.stringify({
+          type: "lobby",
+          id: "start",
+          op: { type: "start", fillBots: false },
+        }),
+      );
+      expect(match.saved.state.players).toHaveLength(people + bots);
+      await test(match);
+    },
+  );
+}
+
+beforeEach(() => {
+  vi.spyOn(env.ROOM_CREATION_RATE_LIMIT, "limit").mockResolvedValue({
+    success: true,
+  });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  for (const socket of clients.splice(0)) socket.close(1000);
+});
+
+describe("The alarm of a room", () => {
+  it.each([
+    { when: "none is set", alarm: null, timer: 30_000, next: 30_000 },
+    { when: "it is late", alarm: 40_000, timer: 30_000, next: 30_000 },
+    { when: "it is on time", alarm: 30_000, timer: 30_000, next: null },
+    { when: "it is early", alarm: 20_000, timer: 30_000, next: null },
+    { when: "it rings in a second", alarm: 1_000, timer: 30_000, next: null },
+    { when: "it is about to ring", alarm: 999, timer: 30_000, next: 30_000 },
+    { when: "its alarm() failed", alarm: -5_000, timer: 30_000, next: 30_000 },
+    { when: "a timer is overdue", alarm: 20_000, timer: -5_000, next: 1 },
+    { when: "both are overdue", alarm: -5_000, timer: -2_000, next: 1 },
+  ])("covers the first timer when $when", async ({ alarm, timer, next }) => {
+    await inMatch(1, 1, async (match) => {
+      const now = match.clock;
+      match.setTimers({ cleanup: now + timer, "match-end": now + 60_000 });
+      match.alarm = alarm === null ? null : now + alarm;
+      match.moves = 0;
+      await match.room.scheduleAlarm();
+      // An alarm that already covers the timer is not written again.
+      expect(match.moves).toBe(next === null ? 0 : 1);
+      expect(match.alarm).toBe(now + (next ?? alarm ?? 0));
+    });
+  });
+
+  it("stays where it is when somebody answers early, and rings once for nothing", async () => {
+    await inMatch(4, 0, async (match) => {
+      const first = match.saved.state.pending?.deadline;
+      expect(match.alarm).toBe(first);
+      match.moves = 0;
+      expect(await match.step()).toBe("roll");
+      expect(match.alarm).toBe(first);
+      expect(match.moves).toBe(0);
+
+      const { seq, state } = match.saved;
+      const deadline = state.pending?.deadline ?? 0;
+      expect(deadline).toBeGreaterThan(first ?? 0);
+      const stored = match.stored();
+      const send = vi.spyOn(match.room, "send");
+      await match.ring();
+      expect(match.clock).toBe(first);
+      expect(match.stored()).toEqual(stored);
+      expect(send).not.toHaveBeenCalled();
+      expect(match.alarm).toBe(deadline);
+      expect(match.moves).toBe(1);
+
+      // Nobody answers this one: the room does, and not a moment later.
+      await match.ring();
+      expect(match.clock).toBe(deadline);
+      expect(match.saved.seq).toBeGreaterThan(seq);
+      expect(send).toHaveBeenCalled();
+      expect(match.alarm).toBe(match.firstTimer);
+    });
+  });
+
+  it("is gone during a pause, and back for the first timer after it", async () => {
+    await inMatch(1, 1, async (match) => {
+      const early = match.alarm;
+      expect(early).toBe(match.firstTimer);
+      match.clock += 3_000;
+      await match.act(0, { type: "RequestPause" });
+      expect(match.saved.state.pause?.kind).toBe("paused");
+      expect(match.timers).toEqual({});
+      expect(match.alarm).toBeNull();
+      match.clock += WEEK;
+      await match.act(0, { type: "ResumeGame" });
+      expect(match.alarm).toBe(match.firstTimer);
+      expect(match.alarm).toBeGreaterThan(match.clock);
+    });
+  });
+
+  it("lets a room that everybody left sleep, then go", async () => {
+    await inMatch(
+      2,
+      0,
+      async (match) => {
+        const first = match.alarm;
+        for (const socket of match.sockets())
+          await match.room.webSocketClose(socket);
+        const grace = match.clock + 60_000;
+        expect(match.timers).toMatchObject({
+          "grace:0": grace,
+          "grace:1": grace,
+        });
+        // The choice waits for the players now, but its alarm still rings.
+        expect(match.alarm).toBe(first);
+        const { seq } = match.saved;
+        await match.ring();
+        expect(match.saved.seq).toBe(seq);
+        expect(match.alarm).toBe(grace);
+        await match.ring();
+        expect(match.saved.state.pause).toMatchObject({ unattended: true });
+        expect(Object.keys(match.timers)).toEqual(["abandoned"]);
+        expect(match.alarm).toBe(match.timers.abandoned);
+        await match.ring();
+        expect(match.stored()).toEqual({});
+        expect(match.alarm).toBeNull();
+      },
+      { timeLimitMinutes: null },
+    );
+  });
+});

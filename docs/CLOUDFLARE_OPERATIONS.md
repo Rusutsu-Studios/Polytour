@@ -30,8 +30,10 @@ the Cloudflare account's remote Durable Object quota.
   so a guest who left before the start does not remain an unattended human forever.
 - Reconnect resumes the authoritative state and pending work without extending
   decision or match deadlines. Legacy randomness commitments are retained.
-- Timer upserts change rows only when their deadline changes. Platform alarms are
-  only reset when the next wake changes. Secure dice resolve in the request without
+- Timer upserts change rows only when their deadline changes. The platform alarm is
+  moved only when it would ring after the first timer, or for nothing within a second.
+  One that is early stays, finds nothing due and is set to the first timer then. It is
+  deleted when no timer is left. Secure dice resolve in the request without
   an additional immediate alarm: the roll, its proof and its command are stored once and
   sent in one message. A pending commitment and its five-second retry are stored only
   when such a roll fails, and for saved drand rooms.
@@ -61,18 +63,27 @@ same timings before and after, `SqlStorageCursor.rowsWritten` and `setAlarm()` a
 
 | Match | Rows before | Rows after | Messages sent before | after |
 | --- | ---: | ---: | ---: | ---: |
-| 4 people, 87 minutes | 9,928 | 2,499 | 6,722 | 3,402 |
-| 1 person and 3 bots, 57 minutes | 7,718 | 2,440 | 1,384 | 730 |
-| 2 people and 2 bots, 29 minutes | 3,954 | 1,274 | 1,338 | 726 |
-| 6 people and 2 bots, 62 minutes | 7,300 | 2,142 | 7,116 | 3,624 |
+| 4 people, 87 minutes | 9,928 | 2,065 | 6,722 | 3,402 |
+| 1 person and 3 bots, 57 minutes | 7,718 | 2,345 | 1,384 | 730 |
+| 2 people and 2 bots, 29 minutes | 3,954 | 1,181 | 1,338 | 726 |
+| 6 people and 2 bots, 62 minutes | 7,300 | 1,906 | 7,116 | 3,624 |
 
-The events and the final states are the same. An answer now writes four rows: the
-state, the events with their command and dice receipt, the next timer and the alarm. To
-stay there:
+The events and the final states are the same. An answer now writes three rows: the
+state, the events with their command and dice receipt, and the next timer. One that hands
+the turn to a bot also deletes the timer of the person, and sets the alarm for the bot. A
+bot's move writes five: it deletes the timer that rang and sets the alarm.
+
+People answer long before their deadline, so their alarm would move at each answer. It
+stays instead, and rings early now and then: in the match of 4 people it is set 172 times
+instead of 606, and rings 146 times instead of 16. An alarm that rings is one request,
+which costs less than a written row, and on the Free plan the rows run out first.
+
+To stay there:
 
 - Store a change once, with everything it means. Do not write what the same request
   erases, such as the commitment of a roll that waits for nothing.
 - Add to a row that is written anyway before adding a row, and a row before a table.
+- Leave an alarm that comes early where it is. Nothing may happen when it rings.
 - Empty a large table with `DROP` and `CREATE` in one transaction. The cursor counts no
   row for a `DROP TABLE`; Cloudflare's pricing page does not mention that case.
 - Tables with a text key are `WITHOUT ROWID`, except `meta`. A room created before

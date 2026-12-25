@@ -210,7 +210,8 @@ verification commands exist; local browser/proof evidence stays gitignored.
   belong to the Cloudflare account.
 - **No `setTimeout`/`setInterval` in DOs** (they block hibernation). All timers
   (decision deadline, disconnect grace, bot think time) go in a `timers` SQLite table;
-  the single DO alarm is always set to the earliest `fire_at`. Decision deadlines are
+  the single DO alarm never rings after the earliest `fire_at`, and may ring before it
+  for nothing, because moving it is billed as a written row. Decision deadlines are
   computed by the engine, never by the DO.
 - Persist first, then broadcast. Write the new state + event log rows in one
   synchronous `sql.exec` sequence (no `await` between related writes).

@@ -107,8 +107,9 @@ When no player socket remains open, the room stops bot moves, decision alarms
 and entropy retries. It retains the real match deadline and each disconnect grace
 timer, then expires normally; reconnect restores the pending work without moving
 either deadline. Clock sync reads no SQL, unchanged timers are not rewritten and
-an unchanged platform alarm is not reset. See [CLOUDFLARE_OPERATIONS.md](CLOUDFLARE_OPERATIONS.md)
-for the write-quota incident and measured regressions.
+the platform alarm is moved only when it would ring too late. See
+[CLOUDFLARE_OPERATIONS.md](CLOUDFLARE_OPERATIONS.md) for the write-quota incident and
+measured regressions.
 State version 3 adds public pause and cooldown fields; the migration ladder gives
 older states `pause: null` and `pauseCooldownUntil: 0` without changing their frozen
 rules. Protocol version 5 makes older clients reload before interpreting pause events.
@@ -546,8 +547,11 @@ CREATE TABLE IF NOT EXISTS links   (seat INTEGER PRIMARY KEY, key_hash TEXT, exp
 - Presence is **not** stored: a seat is online iff `ctx.getWebSockets("seat:<n>")`
   returns an open socket. A persisted `connected` flag would go stale whenever the
   runtime drops sockets without a close handler running (e.g. a deploy restart).
-- `timers` works around "one alarm per DO": after any change, set the alarm to
-  `MIN(fire_at)`. The `alarm()` handler processes every due timer, then re-arms.
+- `timers` works around "one alarm per DO": after any change, `scheduleAlarm()` sees to
+  it that the alarm rings at `MIN(fire_at)` or before. Moving it is billed as a written
+  row, so an alarm that is early stays, unless it rings within a second. The `alarm()`
+  handler processes every due timer, none if it came early, then sets the alarm to
+  `MIN(fire_at)`. No code may take an alarm as proof that something is due.
 
 ### Handling an intent
 
@@ -571,7 +575,7 @@ sequenceDiagram
     else legal
       E-->>DO: { state', events[] }
       DO->>S: UPDATE state, INSERT one row of events, UPSERT decision timer = state'.pending.deadline (no await between)
-      DO->>DO: setAlarm(min fire_at)
+      DO->>DO: setAlarm(min fire_at), unless it rings before
       DO-->>C: {type:"ack", id}
       DO-->>All: {type:"events", fromSeq, toSeq, events}
     end
