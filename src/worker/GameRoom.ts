@@ -933,6 +933,23 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
+  /**
+   * Brings a deleted room back as it was at this bookmark. It never touches a
+   * room that exists. The answer leaves before the restart that restores it.
+   */
+  async restoreDeleted(
+    bookmark: string,
+  ): Promise<"already-there" | "restarting"> {
+    if (this.readMeta("room")) return "already-there";
+    await this.ctx.storage.onNextSessionRestoreBookmark(bookmark);
+    this.ctx.waitUntil(
+      scheduler
+        .wait(300)
+        .then(() => this.ctx.abort("Restoring a deleted room")),
+    );
+    return "restarting";
+  }
+
   /** An explicit departure releases lobby places; a dropped socket does not. */
   async leave(
     token: string,

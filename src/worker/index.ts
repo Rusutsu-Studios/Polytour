@@ -197,6 +197,22 @@ app.post("/api/rooms/:roomCode/leave", async (context) => {
       })
     : context.json(result, 200, { "Cache-Control": "no-store" });
 });
+/**
+ * One room, at one moment: a match paused on 2026-12-24 that the former rule let
+ * run out and deleted overnight. The bookmark is its history at 21:44 UTC, while
+ * it was still paused. Remove this route and restoreDeleted once it is back.
+ */
+const LOST_ROOM = {
+  code: "K64EX9",
+  bookmark: "00000003-000000d4-0000514b-e9945c9baec2e72bf3ed78701fc9151c",
+};
+app.post(`/api/rooms/${LOST_ROOM.code}/restore`, async (context) =>
+  context.json({
+    result: await context.env.GAME_ROOM.getByName(
+      LOST_ROOM.code,
+    ).restoreDeleted(LOST_ROOM.bookmark),
+  }),
+);
 app.get("/api/rooms/:roomCode", async (context) => {
   if (context.req.header("Upgrade"))
     return context.json({ error: "invalid-route" }, 400);
