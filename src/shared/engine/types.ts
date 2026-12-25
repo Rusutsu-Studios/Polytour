@@ -242,6 +242,8 @@ export type PauseState =
       readonly kind: "paused";
       readonly requestedBy: Seat;
       readonly startedAt: number;
+      /** Nobody asked for it: every player was gone. */
+      readonly unattended?: true;
     };
 export type PublicState = {
   readonly gameId: string;

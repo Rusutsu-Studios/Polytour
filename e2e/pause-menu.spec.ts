@@ -99,6 +99,8 @@ type MatchFixtureOptions = {
   flatBoard?: boolean;
   realClock?: boolean;
   lastRoll?: PublicState["lastRoll"];
+  /** One human against three bots. */
+  solo?: boolean;
 };
 
 const workerHealthRequests = new WeakMap<Page, string[]>();
@@ -155,13 +157,15 @@ async function enterMatch(page: Page, options: MatchFixtureOptions = {}) {
       [0, 1, 2, 3].map((seat) => ({
         playerId: `fixture-player-${seat}`,
         name: ["Camille", "Milo", "Sora", "Atlas"][seat],
-        control: seat < 2 ? ("human" as const) : ("bot" as const),
+        control:
+          seat < (options.solo ? 1 : 2) ? ("human" as const) : ("bot" as const),
         seat: seat as Seat,
       })),
       35,
       { now },
     ).state,
   );
+  let pause: PublicState["pause"] = null;
   const snapshot: PublicState = {
     ...initial,
     activeSeat: 0,
@@ -211,7 +215,7 @@ async function enterMatch(page: Page, options: MatchFixtureOptions = {}) {
           protocolVersion: PROTOCOL_VERSION,
           you: { seat: 0, member: null },
           seq: sequence,
-          snapshot,
+          snapshot: { ...snapshot, pause },
           randomness: null,
           ...(options.roomDiagnostics ? { roomDebugVersion: 1 } : {}),
           lobby: {
@@ -288,6 +292,15 @@ async function enterMatch(page: Page, options: MatchFixtureOptions = {}) {
       const pingSocket = debugPings[index];
       if (!pingSocket) throw new Error(`No fixture ping at index ${index}`);
       pingSocket.send(DEBUG_PING_RESPONSE);
+    },
+    /** What the next connection finds: a match that waited for its players. */
+    pauseWhileAway() {
+      pause = {
+        kind: "paused",
+        requestedBy: 0,
+        startedAt: now + 1_000,
+        unattended: true,
+      };
     },
     async disconnect() {
       if (!socket) throw new Error("Expected an open match socket");
@@ -552,6 +565,33 @@ test("opening a multiplayer pause menu keeps clocks and authoritative updates ru
     match.messages.map((raw) => (JSON.parse(raw) as { type: string }).type),
   ).toEqual(["sync"]);
   expect(errors).toEqual([]);
+});
+
+test("a solo player whose connection dropped finds the match paused, and closing the menu resumes it", async ({
+  page,
+}) => {
+  const match = await enterMatch(page, { solo: true });
+  const resumes = () =>
+    match.messages.filter((raw) => raw.includes("ResumeGame")).length;
+  match.pauseWhileAway();
+  await match.disconnect();
+  await expect.poll(() => match.connections()).toBe(2);
+  const menu = page.locator(".pause-dialog");
+  await expect(menu).toContainText(
+    "La partie s’est mise en pause, car il n’y avait plus personne.",
+  );
+  await expect(
+    menu.getByRole("button", { name: "Reprendre la partie" }),
+  ).toBeFocused();
+  expect(resumes()).toBe(0);
+  await menu.getByRole("button", { name: "Quitter", exact: true }).click();
+  await expect(menu).toContainText(
+    "La partie vous attendra en pause pendant 7 jours.",
+  );
+  await menu.getByRole("button", { name: "Rester dans la partie" }).click();
+  await menu.getByRole("button", { name: "Revenir au plateau" }).click();
+  await expect(menu).toHaveCount(0);
+  await expect.poll(resumes).toBe(1);
 });
 
 test("settings tabs stay local, keyboard navigation and desktop layouts remain usable", async ({

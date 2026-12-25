@@ -28,6 +28,7 @@ const pause = z
       kind: z.literal("paused"),
       requestedBy: seat,
       startedAt: integer.nonnegative(),
+      unattended: z.literal(true).optional(),
     }),
   ])
   .nullable();

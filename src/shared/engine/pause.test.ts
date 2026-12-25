@@ -16,6 +16,7 @@ import {
   DEFAULT_GAME_CONFIG,
   expirePauseVote,
   legalActions,
+  pauseUnattended,
   toPublic,
 } from "./index.js";
 
@@ -366,5 +367,63 @@ describe("authoritative pause", () => {
     rejects(initial, 0, { type: "RequestPause" }, Number.NaN);
     const paused = act(initial, 0, { type: "RequestPause" }, 1_000).state;
     rejects(paused, 0, { type: "ResumeGame" }, 999);
+  });
+
+  it("waits for everyone who left, as the match was when the last one went", () => {
+    const initial = game(2);
+    const { pending, matchDeadline } = initial;
+    if (!pending || matchDeadline === null) throw new Error("Expected clocks");
+    const leftAt = pending.deadline - 5_000;
+    const { state, events } = pauseUnattended(initial, leftAt);
+    expect(events.reduce(applyEvent, toPublic(initial))).toEqual(
+      toPublic(state),
+    );
+    expect(state.pause).toEqual({
+      kind: "paused",
+      requestedBy: 0,
+      startedAt: leftAt,
+      unattended: true,
+    });
+    // It costs nobody the right to ask for a pause.
+    expect(state.pauseCooldownUntil).toBe(0);
+    const later = leftAt + 3 * 86_400_000;
+    expect(applyTimeout(state, { now: later }).events).toEqual([]);
+    // Whoever comes back first resumes, with the time that was left.
+    const resumed = act(state, 1, { type: "ResumeGame" }, later).state;
+    expect(resumed.pause).toBeNull();
+    expect(resumed.pending?.deadline).toBe(later + 5_000);
+    expect(resumed.matchDeadline).toBe(later + matchDeadline - leftAt);
+  });
+
+  it("takes the place of an open vote, but not of a pause or a finished match", () => {
+    const vote = act(game(2), 0, { type: "RequestPause" }, 1_000).state;
+    expect(pauseUnattended(vote, 2_000).state.pause).toMatchObject({
+      kind: "paused",
+      startedAt: 2_000,
+    });
+    const paused = act(game(1), 0, { type: "RequestPause" }, 1_000).state;
+    expect(pauseUnattended(paused, 2_000)).toEqual({
+      state: paused,
+      events: [],
+    });
+    const over = { ...game(1), status: "finished" as const };
+    expect(pauseUnattended(over, 2_000).events).toEqual([]);
+  });
+
+  it("never hides what was played after the last departure, nor waits for nobody", () => {
+    const played = { ...game(1), presentedSince: 9_000 };
+    expect(pauseUnattended(played, 4_000).state.pause).toMatchObject({
+      startedAt: 9_000,
+    });
+    // Without a human left to resume it, such a pause would never end.
+    const initial = game(1);
+    const bankrupt = {
+      ...initial,
+      players: initial.players.map((player) => ({
+        ...player,
+        bankrupt: player.seat === 0,
+      })),
+    };
+    expect(pauseUnattended(bankrupt, 4_000).events).toEqual([]);
   });
 });

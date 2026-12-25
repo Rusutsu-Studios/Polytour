@@ -2017,6 +2017,27 @@ export function expirePauseVote(
     ? pauseChanged(state, null)
     : { state, events: [] };
 }
+/**
+ * Every player is gone: the match waits for them as it was when the last one
+ * left, whether they agreed to a pause or not. Any of them can resume it.
+ */
+export function pauseUnattended(
+  state: GameState,
+  leftAt: number,
+): CreateGameResult {
+  const player = state.players.find(
+    (candidate) => candidate.control === "human" && !candidate.bankrupt,
+  );
+  if (state.status !== "active" || state.pause?.kind === "paused" || !player)
+    return { state, events: [] };
+  return pauseChanged(state, {
+    kind: "paused",
+    requestedBy: player.seat,
+    // Whatever happened after that departure was played before the pause.
+    startedAt: Math.max(leftAt, state.presentedSince ?? 0),
+    unattended: true,
+  });
+}
 function applyPauseAction(
   state: GameState,
   seat: Seat,
