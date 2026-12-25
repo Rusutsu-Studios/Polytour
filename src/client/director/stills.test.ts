@@ -38,7 +38,6 @@ const context = (
   upcoming: [],
   playbackRate: 1,
   reducedMotion: true,
-  still: true,
   ...patch,
 });
 const roll: GameEvent = {

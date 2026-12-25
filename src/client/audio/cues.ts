@@ -63,7 +63,12 @@ export function cuesFor(
   event: GameEvent,
   context: Pick<
     AnimationContext,
-    "previous" | "next" | "upcoming" | "salary" | "playbackRate" | "still"
+    | "previous"
+    | "next"
+    | "upcoming"
+    | "salary"
+    | "playbackRate"
+    | "reducedMotion"
   >,
   localSeats: readonly Seat[],
 ): EventCues {
@@ -76,7 +81,11 @@ export function cuesFor(
   });
   switch (event.type) {
     case "DiceRolled":
-      return main("dice", context.still ? 0 : DICE_IMPACT, local(event.seat));
+      return main(
+        "dice",
+        context.reducedMotion ? 0 : DICE_IMPACT,
+        local(event.seat),
+      );
     case "PlayerMoved": {
       const from =
         event.from ??
@@ -127,7 +136,7 @@ export function cuesFor(
     case "SentToIsland":
       return main(
         "island",
-        context.still ? 0 : ISLAND_IMPACT,
+        context.reducedMotion ? 0 : ISLAND_IMPACT,
         local(event.seat),
       );
     case "ChampionshipChanged":

@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-test.use({ reducedMotion: "reduce" });
-
 for (const size of [
   { width: 1280, height: 720 },
   { width: 1440, height: 900 },

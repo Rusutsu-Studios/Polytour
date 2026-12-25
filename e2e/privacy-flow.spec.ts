@@ -2,8 +2,6 @@ import { expect, test } from "@playwright/test";
 import { chooseLanguage } from "./language.js";
 import { addBots } from "./lobby.js";
 
-test.use({ reducedMotion: "reduce" });
-
 test("enabling streamer mode during a pending room request keeps its code out of the URL", async ({
   page,
 }) => {
@@ -103,8 +101,7 @@ test("streamer mode masks joining, lobby and match codes and survives reload", a
   const setting = page
     .locator(".pause-dialog")
     .getByRole("button", { name: "Streamer mode", exact: true });
-  await expect(setting).not.toBeVisible();
-  await page.getByRole("tab", { name: "Accessibility", exact: true }).click();
+  await page.getByRole("tab", { name: "Game", exact: true }).click();
   await expect(setting).toHaveAttribute("aria-pressed", "true");
   await setting.click();
   await expect(setting).toHaveAttribute("aria-pressed", "false");
@@ -122,7 +119,7 @@ test("streamer mode masks joining, lobby and match codes and survives reload", a
     .locator(".pause-dialog")
     .getByRole("button", { name: "Settings", exact: true })
     .click();
-  await page.getByRole("tab", { name: "Accessibility", exact: true }).click();
+  await page.getByRole("tab", { name: "Game", exact: true }).click();
   await expect(setting).toHaveAttribute("aria-pressed", "false");
   await setting.click();
   await expect(setting).toHaveAttribute("aria-pressed", "true");

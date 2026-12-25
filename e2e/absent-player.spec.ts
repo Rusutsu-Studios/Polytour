@@ -1,4 +1,4 @@
-import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
+import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { PAWNS, SEATS } from "../src/shared/board/index.js";
 import {
   createGame,
@@ -17,9 +17,11 @@ import {
 } from "../src/shared/protocol/index.js";
 import { expectClearOfBoard } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { onLowGraphics } from "./graphics.js";
 import { lobbyOf, tableOfEight } from "./table-of-eight.js";
+import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce", viewport: { width: 1280, height: 720 } });
+test.use({ lowGraphics: true, viewport: { width: 1280, height: 720 } });
 
 const CODE = "ABCD35";
 const LEA = "aaaaaaaaaaaaaaaa";
@@ -173,14 +175,13 @@ test("the leader gives the place of a player who is gone to a friend", async ({
   const errors: string[] = [];
   const table = room();
   const [bo, lea] = await Promise.all(
-    ["Bo", "Léa"].map(async () =>
-      (
-        await browser.newContext({
-          reducedMotion: "reduce",
-          viewport: { width: 1280, height: 720 },
-        })
-      ).newPage(),
-    ),
+    ["Bo", "Léa"].map(async () => {
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 720 },
+      });
+      await onLowGraphics(context);
+      return context.newPage();
+    }),
   );
   for (const page of [alice, bo, lea])
     page.on("pageerror", (error) => errors.push(error.message));

@@ -1,10 +1,13 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { ofName } from "../src/client/i18n.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { onLowGraphics } from "./graphics.js";
 import { chooseLanguage } from "./language.js";
 import { addBots, seatName } from "./lobby.js";
+import { expectAtRest } from "./rest.js";
+import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
 
 /** Where each place stands on screen; nothing may move when one changes. */
 const places = (page: Page) =>
@@ -56,13 +59,14 @@ test("Play opens eight places with only their creator, and any of them takes a b
   );
 
   // The last place takes the bot itself; no other card changes or moves.
+  await expectAtRest(cards);
   const before = await places(page);
   await page
     .getByRole("button", { name: "Ajouter un bot à la place 8" })
     .press("Enter");
   await expect(cards.last()).toHaveClass(/\bbot\b/);
   await expect(page.locator(".lobby-seat.filled")).toHaveCount(2);
-  expect(await places(page)).toEqual(before);
+  await expect.poll(() => places(page)).toEqual(before);
   await expect(start).toBeEnabled();
   await expect(page.locator(".lobby-count")).toContainText(
     "Partie à 2 joueurs",
@@ -78,7 +82,7 @@ test("Play opens eight places with only their creator, and any of them takes a b
   });
   await expect(addLast).toBeFocused();
   await expect(start).toBeDisabled();
-  expect(await places(page)).toEqual(before);
+  await expect.poll(() => places(page)).toEqual(before);
 
   // A friend beside them is named inside the card they chose.
   const local = page.getByRole("button", {
@@ -87,7 +91,7 @@ test("Play opens eight places with only their creator, and any of them takes a b
   await local.press("Enter");
   const name = cards.nth(5).getByLabel("Joueur sur ce PC");
   await expect(name).toBeFocused();
-  expect(await places(page)).toEqual(before);
+  await expect.poll(() => places(page)).toEqual(before);
   await name.press("Escape");
   await expect(local).toBeFocused();
   await local.press("Enter");
@@ -120,7 +124,8 @@ test("the leader changes the pawn of a bot, and nobody else does", async ({
   browser,
 }) => {
   const errors: string[] = [];
-  const context = await browser.newContext({ reducedMotion: "reduce" });
+  const context = await browser.newContext();
+  await onLowGraphics(context);
   const bo = await context.newPage();
   for (const page of [alice, bo])
     page.on("pageerror", (error) => errors.push(error.message));
@@ -263,7 +268,8 @@ test("the leader takes a friend out of the lobby after a question", async ({
   browser,
 }) => {
   const errors: string[] = [];
-  const context = await browser.newContext({ reducedMotion: "reduce" });
+  const context = await browser.newContext();
+  await onLowGraphics(context);
   const bo = await context.newPage();
   for (const page of [alice, bo])
     page.on("pageerror", (error) => errors.push(error.message));
@@ -299,6 +305,8 @@ test("the leader takes a friend out of the lobby after a question", async ({
     await expect(
       alice.getByRole("button", { name: "Retirer Alice" }),
     ).toHaveCount(0);
+    // Zoé's card is still popping in.
+    await expectAtRest(cards);
     const before = await places(alice);
     const remove = alice.getByRole("button", {
       name: "Retirer Bo",
@@ -329,7 +337,7 @@ test("the leader takes a friend out of the lobby after a question", async ({
     await expect(
       alice.locator(".room-lock").getByRole("checkbox"),
     ).toBeChecked();
-    expect(await places(alice)).toEqual(before);
+    await expect.poll(() => places(alice)).toEqual(before);
 
     // Bo learns why. Coming back to that place can never work, so the notice
     // stays and only leads home; a reload leads to the invitation.

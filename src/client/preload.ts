@@ -1,4 +1,5 @@
 import { audioWanted } from "./audio/useGameAudio.js";
+import { getSettings } from "./settings/store.js";
 import { whenBoardReady } from "./ui/board-ready.js";
 import { preloadBuildings } from "./ui/CityIllustration.js";
 
@@ -40,7 +41,8 @@ const online = () =>
 /** The code of a match, the most awaited first. */
 const CODE: readonly (() => Promise<unknown>)[] = [
   loadMatchView,
-  () => import("./ui/board-spots.js"),
+  async () =>
+    getSettings().graphics !== "toaster" && import("./ui/board-spots.js"),
   preloadBuildings,
   // The code alone: no sound is fetched or started before a first click.
   async () => audioWanted() && import("./audio/audio.js"),

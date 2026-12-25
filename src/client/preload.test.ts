@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const loaded: string[] = [];
 let boardReady: (() => void) | undefined;
 let wantsSound = true;
+let graphics = "high";
 
 const images: { src: string; fetchPriority?: string; onload?: () => void }[] =
   [];
@@ -17,6 +18,9 @@ async function open(browser: object = {}) {
     whenBoardReady: (_: unknown, ready: () => void) => {
       boardReady = ready;
     },
+  }));
+  vi.doMock("./settings/store.js", () => ({
+    getSettings: () => ({ graphics }),
   }));
   vi.doMock("./ui/MatchView.js", () =>
     file("match", { MATCH_PICTURES: ["/one.webp", "/two.webp"] }),
@@ -39,6 +43,7 @@ beforeEach(() => {
   images.length = 0;
   boardReady = undefined;
   wantsSound = true;
+  graphics = "high";
   const idle = (run: () => void) => setTimeout(run, 0);
   vi.stubGlobal("window", { requestIdleCallback: idle });
   vi.stubGlobal("requestIdleCallback", idle);
@@ -85,6 +90,14 @@ describe("what a match needs", () => {
     boardReady?.();
     await vi.waitFor(() => expect(images).toHaveLength(1));
     expect(loaded).toEqual(["match", "spots", "buildings"]);
+  });
+
+  it("leaves the code of the 3D board alone on the 2D one", async () => {
+    graphics = "toaster";
+    (await open())();
+    boardReady?.();
+    await vi.waitFor(() => expect(images).toHaveLength(1));
+    expect(loaded).toEqual(["match", "buildings", "audio"]);
   });
 
   it("asks for nothing without a network, then goes on", async () => {

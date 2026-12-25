@@ -1,45 +1,88 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { getBoard } from "../../shared/board/index.js";
-import type { GameConfig, PublicState } from "../../shared/engine/index.js";
+import type {
+  GameConfig,
+  PropertyState,
+  PublicState,
+  Seat,
+} from "../../shared/engine/index.js";
 import {
   getProperty,
+  powerCutActive,
   propertyRefund,
   propertyRent,
+  shieldActive,
 } from "../../shared/engine/index.js";
 import { translate as t } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import Brand from "./Brand.js";
 import {
   money,
-  PLAYER_COLORS,
+  playerStyle,
   tileColor,
   tileName,
   tilePrice,
 } from "./board-display.js";
 import DiceFaces from "./DiceFaces.js";
+import FlatLawn from "./FlatLawn.js";
+import { flatCell, flatPawns } from "./flat-board.js";
+import Icon, { type IconName } from "./Icon.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import SpaceArt from "./SpaceArt.js";
 import type { Spotlight } from "./useSpotlight.js";
 import "./BoardFallback.css";
 
-/** Where a space sits on the ring: Start at the bottom right, then clockwise. */
-function ringCell(index: number) {
-  const step = index % 8;
-  const [column, row] = [
-    [9 - step, 9],
-    [1, 9 - step],
-    [1 + step, 1],
-    [9, 1 + step],
-  ][Math.floor(index / 8)];
-  return { "--column": column, "--row": row };
+/** One house per level, then a Hotel in their place. */
+function Buildings({ level }: { level: PropertyState["level"] }) {
+  if (level === 0) return null;
+  return (
+    <span className="flat-buildings" data-level={level}>
+      {level === 4 ? (
+        <svg viewBox="0 0 34 24" aria-hidden="true" focusable="false">
+          <path className="wall" d="M3 8h28v15H3z" />
+          <path className="roof" d="M1.5 2h31v6.5h-31z" />
+          <path
+            className="pane"
+            d="M7 11.5h4v4H7zM15 11.5h4v4h-4zM23 11.5h4v4h-4zM14 18h6v5h-6z"
+          />
+        </svg>
+      ) : (
+        Array.from({ length: level }, (_, house) => (
+          <svg
+            // biome-ignore lint/suspicious/noArrayIndexKey: a house is its place.
+            key={house}
+            viewBox="0 0 20 20"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path className="wall" d="M4 9h12v10H4z" />
+            <path className="roof" d="M10 1.5 18.5 10h-17z" />
+            <path className="pane" d="M8 13h4v6H8z" />
+          </svg>
+        ))
+      )}
+    </span>
+  );
 }
-/** Between two corners of the left or right edge, where the spaces are low. */
-const onSide = (index: number) =>
-  index % 8 > 0 && Math.floor(index / 8) % 2 === 1;
 
-/** The board as a ring of buttons, for browsers without WebGL. */
+/** What changes the rent of a space or protects it, pinned to the frame. */
+function marks(state: PublicState, tile: number): IconName[] {
+  const property = getProperty(state, tile);
+  return [
+    ...(state.championshipHost?.tile === tile ? (["trophy"] as const) : []),
+    ...(state.festivalTiles.includes(tile) ? (["flag"] as const) : []),
+    ...(property && shieldActive(state, property) ? (["shield"] as const) : []),
+    ...(property && powerCutActive(state, property) ? (["bolt"] as const) : []),
+  ];
+}
+
+/**
+ * The board from above, drawn by the page itself: the choice of the slowest
+ * computers, and what a browser without WebGL shows.
+ */
 export default function BoardFallback({
   state,
+  waiting = [],
   onSelect,
   saleTargets,
   saleSelected,
@@ -51,6 +94,8 @@ export default function BoardFallback({
   config,
 }: {
   state: PublicState | null;
+  /** Who stands on Start before the match. */
+  waiting?: readonly Seat[];
   onSelect: (tile: number) => void;
   saleTargets?: readonly number[];
   saleSelected?: readonly number[];
@@ -69,42 +114,59 @@ export default function BoardFallback({
   // As on the 3D board, a roll is on the table until the turn passes.
   const roll =
     state?.lastRoll?.seat === state?.activeSeat ? state?.lastRoll : null;
+  const pawns = flatPawns(
+    state
+      ? state.players.filter((player) => !player.bankrupt)
+      : waiting.map((seat) => ({ seat, position: 0 })),
+    state?.activeSeat,
+  );
   return (
     <section
       className="flat-board"
       data-sale-active={saleTargets !== undefined}
       data-pick-active={targets != null}
       data-spotlight={spotlight?.seat}
-      aria-label={t("Plateau accessible", "Accessible board")}
+      aria-label={t("Plateau en 2D", "2D board")}
     >
-      <div className="flat-board-note">
+      <div className="flat-board-lawn">
+        <FlatLawn />
         <span aria-hidden="true">
           <Brand />
         </span>
-        {roll ? (
-          <DiceFaces dice={roll.dice} seat={roll.seat} />
-        ) : (
-          <p>{t("Vue légère du plateau", "Simple board view")}</p>
-        )}
+        {roll && <DiceFaces dice={roll.dice} seat={roll.seat} />}
       </div>
       {getBoard(boardConfig).map((tile) => {
-        const owner = state ? getProperty(state, tile.index)?.owner : null;
+        const property = state ? getProperty(state, tile.index) : undefined;
+        const owner = property?.owner ?? null;
         const price = tilePrice(
           tile.index,
           state ?? (config ? { config } : null),
         );
+        const land = tile.kind === "city" || tile.kind === "resort";
+        const pins = state ? marks(state, tile.index) : [];
+        const { side, column, row } = flatCell(tile.index);
+        const name = tileName(tile.index, boardConfig);
+        let amount: ReactNode = null;
+        if (state && saleTargets?.includes(tile.index))
+          amount = <b>+{money(propertyRefund(state, tile.index))}</b>;
+        else if (state && owner !== null)
+          amount = <b>{money(propertyRent(state, tile.index))}</b>;
+        else if (price !== null) amount = <b>{money(price)}</b>;
         return (
           <ActionButton
             type="button"
             key={tile.index}
             style={
               {
-                ...ringCell(tile.index),
+                "--column": column,
+                "--row": row,
                 "--tile-color": tileColor(tile.index, boardConfig),
-                ...(owner != null && { "--owner": PLAYER_COLORS[owner] }),
+                ...(owner !== null && playerStyle(owner)),
               } as CSSProperties
             }
-            data-side={onSide(tile.index) || undefined}
+            data-side={side}
+            data-kind={tile.kind}
+            data-owner={owner ?? undefined}
             data-sale={saleTargets?.includes(tile.index) || undefined}
             data-pick={targets?.includes(tile.index) || undefined}
             data-won={won?.includes(tile.index) || undefined}
@@ -117,8 +179,8 @@ export default function BoardFallback({
             aria-label={
               state && saleTargets?.includes(tile.index)
                 ? t(
-                    `Choisir ${tileName(tile.index, boardConfig)} à vendre · ${money(propertyRefund(state, tile.index))}`,
-                    `Select ${tileName(tile.index, boardConfig)} to sell · ${money(propertyRefund(state, tile.index))}`,
+                    `Choisir ${name} à vendre · ${money(propertyRefund(state, tile.index))}`,
+                    `Select ${name} to sell · ${money(propertyRefund(state, tile.index))}`,
                   )
                 : undefined
             }
@@ -139,32 +201,45 @@ export default function BoardFallback({
             }
             onClick={() => onSelect(tile.index)}
           >
-            {tile.kind !== "city" && tile.kind !== "resort" && (
+            {land ? (
+              <span className="flat-band" aria-hidden="true">
+                {property && <Buildings level={property.level} />}
+              </span>
+            ) : (
               <SpaceArt kind={tile.kind} />
             )}
-            <span>{tileName(tile.index, boardConfig)}</span>
-            {state && saleTargets?.includes(tile.index) ? (
-              <b>+{money(propertyRefund(state, tile.index))}</b>
-            ) : state && owner != null ? (
-              <b>{money(propertyRent(state, tile.index))}</b>
-            ) : (
-              price != null && <b>{money(price)}</b>
-            )}
-            {state && (
-              <span className="flat-board-pawns" aria-hidden="true">
-                {state.players
-                  .filter(
-                    (player) =>
-                      !player.bankrupt && player.position === tile.index,
-                  )
-                  .map((player) => (
-                    <PlayerAvatar key={player.seat} seat={player.seat} />
-                  ))}
+            <span className="flat-text">
+              <span data-long={name.length > 9 || undefined}>{name}</span>
+              {amount}
+            </span>
+            {pins.length > 0 && (
+              <span className="flat-pins" aria-hidden="true">
+                {pins.map((pin) => (
+                  <i key={pin} data-pin={pin}>
+                    <Icon name={pin} size={16} />
+                  </i>
+                ))}
               </span>
             )}
           </ActionButton>
         );
       })}
+      <div className="flat-pawns" aria-hidden="true">
+        {pawns.map(({ seat, tile, style }) => (
+          <span
+            key={seat}
+            className="flat-pawn"
+            data-seat={seat}
+            data-tile={tile}
+            data-turn={(state && seat === state.activeSeat) || undefined}
+            // Two names for one hop: each new space starts it again.
+            data-hop={tile % 2}
+            style={style}
+          >
+            <PlayerAvatar seat={seat} />
+          </span>
+        ))}
+      </div>
     </section>
   );
 }
