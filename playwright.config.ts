@@ -16,7 +16,14 @@ export default defineConfig({
   workers: 1,
   forbidOnly: isCI,
   retries: 0,
-  reporter: isCI ? [["github"], ["html", { open: "never" }]] : "list",
+  reporter: isCI
+    ? [
+        ["github"],
+        ["html", { open: "never" }],
+        // How long each test took: tools/ci/e2e-shards.ts shares them out by it.
+        ["json", { outputFile: "test-results/timings.json" }],
+      ]
+    : "list",
   use: {
     locale: "fr-CH",
     viewport: { width: 1440, height: 900 },

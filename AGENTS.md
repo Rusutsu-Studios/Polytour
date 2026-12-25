@@ -130,6 +130,8 @@ pnpm run deploy     # build + wrangler deploy (bare `pnpm deploy` is a pnpm buil
 pnpm cf-typegen     # wrangler types - rerun after any wrangler.jsonc change
 pnpm test:e2e       # desktop UI plus production Worker/socket flows
                     # first run: pnpm exec playwright install chromium
+pnpm test:ci        # tests of the CI tools, such as the split of the browser tests
+pnpm e2e:timings <folder> # new test durations from a CI run; see docs/RELEASING.md, Browser checks
 pnpm check:bundle   # after `vite build`: lobby JS budget, asset and Worker size limits
 pnpm check:wrangler # DO migrations append-only vs origin/main, SQLite-only, Previews isolated
 pnpm check:version # package version/changelog agreement; --tag vX.Y.Z; --base <git-ref>
@@ -393,10 +395,10 @@ queue. `verify` is the one check to require: it fails if any job fails.
 | --- | --- |
 | `lint` | CLAUDE.md lost `@AGENTS.md`; a Unicode minus, en dash or em dash in `src/`, `e2e/`, `tools/`, `test/`, `public/` or `index.html`; invalid changelog fragments or player notes without their French twin; a PR/merge-queue entry without a new fragment or editing the version/changelogs outside a release; release version/changelog mismatch, a French changelog that differs from the English one in versions, dates, headings or number of notes, or altered dated base history; a tag that does not match the package version; `biome ci` format/lint errors, including the rules above encoded in `biome.json`: `shared/`↔`client/`↔`worker/` import boundaries, `Math.random` or `Date` in `shared/`, `setTimeout`/`setInterval`/`accept()`/`addEventListener` in `worker/` |
 | `typecheck` | `pnpm typecheck`, covering `src/`, `test/`, `e2e/` and `tools/` |
-| `test` | `pnpm test:version`, `pnpm test` or the quick bot simulation |
+| `test` | `pnpm test:version`, `pnpm test:ci`, `pnpm test` or the quick bot simulation |
 | `build` | `vite build`, `pnpm check:bundle` (job summary shows the sizes), `wrangler deploy --dry-run` |
 | `changes` | Decides whether `e2e` runs: skipped only for pull requests that change nothing but `.md` files |
-| `e2e` | `pnpm test:e2e`; on failure the Playwright report and traces are uploaded |
+| `e2e` | `pnpm test:e2e`, shared between 16 runners by test duration; on failure the Playwright report and traces are uploaded |
 | `cloudflare` | `pnpm check:wrangler` against the PR's base commit |
 | `secrets` | gitleaks over the full history and the tree |
 | `dependency-review` | PRs only: a new dependency or action with a high/critical advisory |
