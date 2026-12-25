@@ -83,6 +83,12 @@ describe("Unavailable room service", () => {
       method: "POST",
       body: { name: "Alex" },
     },
+    { path: "/api/rooms/ABC234/screen", method: "POST", body: {} },
+    {
+      path: "/api/rooms/ABC234/link",
+      method: "POST",
+      body: { key: "a".repeat(32) },
+    },
     { path: "/api/rooms/ABC234", method: "GET", body: undefined },
   ])("returns safe JSON when $path fails", async ({ path, method, body }) => {
     const internalError = new Error(
@@ -91,7 +97,15 @@ describe("Unavailable room service", () => {
     const fail = vi.fn().mockRejectedValue(internalError);
     const bindings = {
       ...allowedAdmissionBindings(),
-      GAME_ROOM: { getByName: () => ({ init: fail, join: fail, fetch: fail }) },
+      GAME_ROOM: {
+        getByName: () => ({
+          init: fail,
+          join: fail,
+          addScreen: fail,
+          linkDevice: fail,
+          fetch: fail,
+        }),
+      },
     } as unknown as Env;
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
@@ -399,6 +413,8 @@ describe("Room creation admission and allocation-free health", () => {
 describe("Joining and looking up a room", () => {
   const entries = [
     { path: "/api/rooms/ABC234/join", method: "POST" },
+    { path: "/api/rooms/ABC234/screen", method: "POST" },
+    { path: "/api/rooms/ABC234/link", method: "POST" },
     { path: "/api/rooms/ABC234", method: "GET" },
   ];
   async function reach(
@@ -408,6 +424,8 @@ describe("Joining and looking up a room", () => {
   ) {
     const room = {
       join: vi.fn().mockResolvedValue({ roomCode: "ABC234" }),
+      addScreen: vi.fn().mockResolvedValue({ roomCode: "ABC234" }),
+      linkDevice: vi.fn().mockResolvedValue({ roomCode: "ABC234" }),
       leave: vi.fn().mockResolvedValue({ ok: true }),
       fetch: vi.fn(async () => Response.json({ status: "lobby" })),
     };
@@ -417,7 +435,14 @@ describe("Joining and looking up a room", () => {
       new Request(`https://example.test${path}`, {
         method,
         headers: { "Content-Type": "application/json", ...headers },
-        body: method === "POST" ? JSON.stringify({ name: "Alex" }) : undefined,
+        body:
+          method === "POST"
+            ? JSON.stringify(
+                path.endsWith("/link")
+                  ? { key: "a".repeat(32) }
+                  : { name: "Alex" },
+              )
+            : undefined,
       }),
       { ...bindings, GAME_ROOM: { getByName } } as unknown as Env,
       context,
@@ -456,7 +481,7 @@ describe("Joining and looking up a room", () => {
       ),
     ),
   )(
-    "asks to come back later when $full is used up for $method",
+    "asks to come back later when $full is used up for $method $path",
     async ({ full, ...entry }) => {
       const bindings = allowedAdmissionBindings();
       bindings[full].limit.mockResolvedValue({ success: false });
@@ -466,6 +491,20 @@ describe("Joining and looking up a room", () => {
       expect(response.headers.get("Cache-Control")).toBe("no-store");
       expect(await response.json()).toEqual({ error: "rate-limited" });
       expect(getByName).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(entries.filter(({ method }) => method === "POST"))(
+    "answers another site at $path before it counts anything",
+    async (entry) => {
+      const bindings = allowedAdmissionBindings();
+      const { response, getByName } = await reach(bindings, entry, {
+        Origin: "https://elsewhere.test",
+      });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ error: "origin-rejected" });
+      expect(getByName).not.toHaveBeenCalled();
+      expect(bindings.ROOM_ENTRY_RATE_LIMIT.limit).not.toHaveBeenCalled();
     },
   );
 

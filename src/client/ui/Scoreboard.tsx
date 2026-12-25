@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { PublicState } from "../../shared/engine/index.js";
 import { translate as t } from "../i18n.js";
+import Icon from "./Icon.js";
 import MatchClock from "./MatchClock.js";
 import type { MatchClockState } from "./match-clock.js";
 import "./Scoreboard.css";
@@ -20,6 +21,7 @@ export default function Scoreboard({
   question,
   onPauseMenu,
   championship,
+  requests,
   children,
 }: {
   game: PublicState;
@@ -32,6 +34,8 @@ export default function Scoreboard({
   onPauseMenu: () => void;
   /** The city that hosts the championship. */
   championship: ReactNode;
+  /** People waiting for the leader, when the tool that says so is put away. */
+  requests: number;
   /** The tool buttons. */
   children: ReactNode;
 }) {
@@ -39,8 +43,30 @@ export default function Scoreboard({
   const [championshipEnd, otherEnd] = hostsOnTheLeft
     ? (["right", "left"] as const)
     : (["left", "right"] as const);
+  // A phone keeps the most used tools on the bar and puts the others away.
+  const [more, setMore] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!more) return;
+    const close = (event: PointerEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
+      // Pressing a tool acts first, then the others are put away again.
+      if (
+        event instanceof PointerEvent &&
+        bar.current?.contains(event.target as Node)
+      )
+        return;
+      setMore(false);
+    };
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", close);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", close);
+    };
+  }, [more]);
   return (
-    <div className="scoreboard" data-ended={ended}>
+    <div className="scoreboard" data-ended={ended} data-more={more} ref={bar}>
       <header className="match-topbar">
         {!ended && <MatchClock clock={clock} />}
       </header>
@@ -91,6 +117,20 @@ export default function Scoreboard({
         aria-label={t("Outils de la partie", "Game tools")}
       >
         {children}
+        <button
+          type="button"
+          className="game-tool-button game-tool-more"
+          aria-label={t("Autres outils", "More tools")}
+          aria-expanded={more}
+          onClick={() => setMore((open) => !open)}
+        >
+          <Icon name="more" size={24} />
+          {requests > 0 && !more && (
+            <span className="tool-badge" aria-hidden="true">
+              {requests}
+            </span>
+          )}
+        </button>
       </nav>
     </div>
   );

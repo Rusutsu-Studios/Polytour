@@ -1,0 +1,894 @@
+/* A match held in one hand. The queries are those of phone-screen.ts: a phone
+   upright, or a small tablet; then a phone lying down.
+
+   Upright, the page reads from top to bottom: the clock and three tools, the
+   others as small pieces, the board, the answer to give, and your own money at
+   the very foot. Lying down, the others stand on the left and all the rest in a
+   column on the right, under the thumb.
+
+   `:not(#_)` names nothing: it outranks the rules of each piece, however long. */
+.board-room,
+.game-tool-more,
+.player-open {
+  display: none;
+}
+
+@media (orientation: portrait) and (max-width: 900px),
+  (orientation: landscape) and (max-height: 500px) {
+  /* The page never scrolls, bounces or zooms under a finger. */
+  :root:has(.game-shell) {
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    -webkit-text-size-adjust: 100%;
+  }
+  :root {
+    /* A phone draws the pieces at their size; a tablet is held further away. */
+    --hud-zoom: 1;
+    @media (orientation: portrait) and (min-width: 600px) and (
+        min-height: 800px
+      ) {
+      --hud-zoom: 1.2;
+    }
+    @media (orientation: portrait) and (min-width: 740px) and (
+        min-height: 800px
+      ) {
+      --hud-zoom: 1.35;
+    }
+    --bar: 56px;
+    --bar-top: calc(6px + var(--safe-top));
+    --chip: 44px;
+    --gap: 5px;
+    --own: 60px;
+    --own-bottom: calc(6px + var(--safe-bottom));
+    --roll: 64px;
+  }
+  /* The first line above your own set: trays stand on it too. */
+  :root:has(.game-shell):not(:has(.player-card[data-own])) {
+    --own: 0px;
+  }
+  :root:has(.game-shell) {
+    --own-room: calc(var(--own) + var(--own-bottom) + 8px);
+  }
+  .board-room {
+    display: block;
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+    transition: inset var(--slow) var(--ease-out);
+  }
+
+  .game-shell:not(#_) {
+    /* No long press selects words or opens a menu over the game. */
+    user-select: none;
+    -webkit-touch-callout: none;
+
+    .scoreboard {
+      top: var(--bar-top);
+      translate: none;
+    }
+    .game-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      height: auto;
+      min-height: var(--bar);
+      padding: 1px 5px 5px;
+      border-radius: 19px;
+      box-shadow: inset 0 -5px 0 var(--violet-deep);
+    }
+    .game-tool-button {
+      width: 44px;
+      height: 44px;
+      border-width: var(--line-w-s);
+    }
+    .game-tool-more {
+      display: grid;
+    }
+    .game-tool-button.game-tool-pause {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      padding-inline: 0;
+      border-radius: 50%;
+    }
+    .game-tool-pause > span {
+      display: none;
+    }
+    /* What is used once in a match waits on a second line. */
+    .scoreboard[data-more] .game-tools > :is([data-rare], .sound-toggle) {
+      order: 2;
+    }
+    .scoreboard[data-more="false"]
+      .game-tools
+      > :is([data-rare], .sound-toggle) {
+      display: none;
+    }
+    /* Beside the clock of the narrowest phones: the TV mode stays in sight, and
+       the journal waits with the others. Sideways, only the pause fits. */
+    @media (orientation: portrait) and (max-width: 374px) {
+      .scoreboard[data-more] .game-tools > [data-tool="journal"] {
+        order: 2;
+      }
+      .scoreboard[data-more="false"] .game-tools > [data-tool="journal"] {
+        display: none;
+      }
+    }
+    @media (orientation: landscape) and (max-width: 830px) {
+      .scoreboard[data-more] .game-tools > [data-tool="tv"] {
+        order: 2;
+      }
+      .scoreboard[data-more="false"] .game-tools > [data-tool="tv"] {
+        display: none;
+      }
+    }
+    .scoreboard[data-more="true"] .game-tools {
+      row-gap: 3px;
+      padding-bottom: 9px;
+    }
+    .scoreboard[data-more="true"] .game-tools::after {
+      content: "";
+      order: 1;
+      flex-basis: 100%;
+    }
+    .match-topbar {
+      top: 0;
+      left: 0;
+      translate: none;
+    }
+    .match-clock {
+      height: calc(var(--bar) - 3px);
+      border-radius: 19px;
+      box-shadow: inset 0 -5px 0 var(--surface-deep);
+      font-size: 22px;
+    }
+    .match-clock[role="img"] {
+      font-size: 34px;
+    }
+    .match-clock[data-long] {
+      font-size: 19px;
+    }
+    .match-clock[data-last-minutes] {
+      box-shadow: inset 0 -5px 0 var(--yellow-lip);
+    }
+    .tool-badge {
+      top: -6px;
+      right: -5px;
+      min-width: 22px;
+      height: 22px;
+      font-size: 14px;
+    }
+    .match-notes > :first-child:not(:empty, [role="alert"]),
+    .match-notes > [role="alert"]:first-child > * {
+      padding-top: 4px;
+    }
+    /* Nobody hosts the championship: nothing to say on a small screen. */
+    .championship-chip[data-empty] {
+      display: none;
+    }
+    .championship-chip {
+      font-size: 15px;
+    }
+
+    /* The others: a small piece each, all in their colour, which opens on their
+       sheet. */
+    /* The room between the pieces grows with them, once. */
+    :is(
+        .player-roster,
+        .board-room,
+        .flat-board,
+        .board-closer,
+        .spotlight-off
+      ) {
+      zoom: var(--hud-zoom);
+    }
+    .player-roster {
+      display: grid;
+      gap: var(--gap);
+    }
+    .player-card {
+      zoom: 1;
+      position: relative;
+      inset: auto;
+      align-items: center;
+      flex-direction: row;
+      height: 100%;
+      min-width: 0;
+      max-width: none;
+      padding: 0;
+      border: var(--outline-s);
+      border-radius: calc(var(--chip) / 2) 14px 14px calc(var(--chip) / 2);
+      background: var(--player-color);
+      box-shadow: inset 0 -4px 0 var(--player-shade);
+      translate: none;
+    }
+    /* One of the players is yellow: a white ring says whose turn it is. */
+    .player-card.active {
+      box-shadow:
+        inset 0 -4px 0 var(--player-shade),
+        0 0 0 3px #ffffff;
+    }
+    .player-card.bankrupt {
+      background: var(--off);
+      box-shadow: inset 0 -4px 0 var(--off-lip);
+    }
+    .player-card:not([data-own])
+      :is(.player-name, .player-cash, .player-money) {
+      background: none;
+      color: var(--player-ink);
+    }
+    .player-card.bankrupt:not([data-own])
+      :is(.player-name, .player-cash, .player-money) {
+      color: var(--off-text);
+    }
+    /* The clock around the piece is the round end of the plate itself. */
+    .player-medallion {
+      width: auto;
+      height: calc(100% + 2 * var(--line-w-s));
+      margin: calc(-1 * var(--line-w-s));
+      aspect-ratio: 1;
+      transform: none;
+    }
+    .player-card-body {
+      container-type: inline-size;
+      flex: 1;
+      align-items: stretch;
+      margin: 0 0 0 -4px;
+    }
+    .player-head {
+      flex-direction: row;
+    }
+    .player-card .player-head > .player-name {
+      flex: 1;
+      max-width: none;
+      margin: 0 3px -1px 0;
+      padding: 1px 5px 2px 8px;
+      border: 0;
+      font-size: 12.5px;
+      line-height: 15px;
+      transform: none;
+    }
+    .player-card .player-cash {
+      justify-content: flex-start;
+      gap: 0;
+      min-width: 0;
+      height: auto;
+      padding: 0 3px 5px 8px;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      font-size: clamp(
+        12px,
+        calc((100cqi - 10px) / var(--glyphs, 6) / 0.56),
+        17px
+      );
+      line-height: 19px;
+    }
+    .player-card:not([data-own])
+      :is(.player-tags, .coin-symbol, .player-turn, .player-worth) {
+      display: none;
+    }
+    .player-open {
+      position: absolute;
+      z-index: 2;
+      /* Up to halfway to the next one: eight sets leave little to a finger. */
+      inset: calc(-2px - var(--gap) / 2);
+      display: block;
+      padding: 0;
+      border: 0;
+      border-radius: 14px;
+      background: none;
+    }
+
+    /* Yours keeps the foot of the screen, whatever happens above it. */
+    .player-card[data-own] {
+      --medallion: 60px;
+      position: absolute;
+      height: var(--own);
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+    .player-card[data-own] .player-medallion {
+      width: var(--medallion);
+      height: var(--medallion);
+      margin: 0;
+    }
+    .player-card[data-own] .player-turn {
+      display: none;
+    }
+    .player-card[data-own] .player-card-body {
+      container-type: normal;
+      display: grid;
+      grid-template: "name tags" auto "cash tags" auto / auto minmax(0, 1fr);
+      justify-items: start;
+      margin-left: -16px;
+    }
+    .player-card[data-own] .player-head {
+      grid-area: name;
+      margin-bottom: -4px;
+    }
+    .player-card[data-own] .player-head > .player-name {
+      margin: 0 0 0 18px;
+      padding: 2px 9px 4px;
+      border: var(--outline-s);
+      border-radius: 9px;
+      font-size: 14px;
+      line-height: 1.1;
+      transform: rotate(-1.6deg);
+    }
+    .player-card[data-own] .player-cash {
+      grid-area: cash;
+      gap: 6px;
+      height: 38px;
+      padding: 0 13px 4px 24px;
+      border: var(--outline-s);
+      border-radius: 0 15px 15px 0;
+      background: var(--surface);
+      box-shadow: inset 0 -4px 0 var(--surface-deep);
+      font-size: calc(22px * min(1, 9 / var(--glyphs, 9)));
+    }
+    .player-card[data-own].active .player-cash {
+      background: var(--yellow-soft);
+      box-shadow: inset 0 -4px 0 var(--yellow);
+    }
+    .player-card[data-own] .player-tags {
+      grid-area: tags;
+      /* A held card opens the sheet, which has the room to read it. */
+      pointer-events: none;
+      z-index: 3;
+      align-self: end;
+      justify-self: end;
+      gap: 6px;
+      margin: 0;
+    }
+    .player-card[data-own]
+      .player-tags
+      > :is([data-status], .bot-swap, .player-held-cards) {
+      display: none;
+    }
+    .player-card[data-own] .player-lots {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      justify-content: center;
+      padding: 0 9px 4px;
+      border-radius: 14px;
+      box-shadow: inset 0 -4px 0 var(--surface-deep);
+      font-size: 19px;
+    }
+    .player-card[data-own] .player-lots[aria-pressed="true"] {
+      box-shadow: none;
+    }
+    .held-mini {
+      width: 33px;
+      height: 44px;
+      margin-right: -9px;
+    }
+    .held-hand {
+      padding-right: 9px;
+    }
+
+    /* What somebody wins or loses lands on their own piece. */
+    .player-card .money-tag {
+      z-index: 4;
+      inset: auto 2px -3px auto;
+      rotate: -1.5deg;
+      font-size: 16px;
+    }
+    .player-card[data-own] .money-tag {
+      inset: auto auto calc(100% - 14px) 96px;
+      font-size: 24px;
+    }
+    /* It rises over the button above. */
+    .player-roster:has([data-own] .money-tag) {
+      z-index: var(--z-tools);
+    }
+
+    /* The answer. */
+    .contextual-action {
+      translate: none;
+      /* The board behind its empty part still takes the taps. */
+      pointer-events: none;
+    }
+    .contextual-action > * {
+      pointer-events: auto;
+    }
+    .spectator-note {
+      margin-bottom: 7px;
+      padding: 8px 13px 11px;
+      border-width: var(--line-w-s);
+      font-size: 14.5px;
+      line-height: 1.25;
+    }
+    /* A choice put aside. */
+    .contextual-action:has(.decision-resume) .decision-resume {
+      --depth: 6px;
+      min-height: 68px;
+      gap: 8px;
+      padding: 5px 10px calc(5px + var(--depth)) 88px;
+      border-width: var(--line-w);
+      border-radius: 20px;
+      font-size: 19px;
+    }
+    .decision-resume-art {
+      left: 4px;
+      width: 80px;
+    }
+    .decision-resume small {
+      margin-top: 0;
+      font-size: 14px;
+    }
+    .decision-resume .tray-timer {
+      min-width: 52px;
+      padding-inline: 7px;
+      font-size: 18px;
+    }
+    .decision-status {
+      position: static;
+      width: max-content;
+      max-width: 100%;
+      height: auto;
+      margin: 0 auto;
+      padding: 5px 14px 8px;
+      overflow: hidden;
+      clip: auto;
+      border: var(--outline-s);
+      border-radius: 13px;
+      background: var(--surface);
+      box-shadow: inset 0 -3px 0 var(--surface-deep);
+      font-family: var(--font-display);
+      font-size: 17px;
+      line-height: 1.15;
+      text-align: center;
+      /* A long name takes a second line: what the player does stays readable. */
+      text-wrap: balance;
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+    .roll-again {
+      padding: 3px 11px 6px;
+      font-size: clamp(15px, 4.6vw, 18px);
+    }
+    .decision-actions {
+      display: grid;
+      justify-content: center;
+    }
+    .decision-actions .roll-button {
+      --depth: 8px;
+      min-width: min(100%, 232px);
+      min-height: var(--roll);
+      --radius: 24px;
+      --edge: var(--line-w);
+      font-size: 34px;
+      touch-action: manipulation;
+    }
+    .roll-dice {
+      width: 66px;
+    }
+
+    /* What somebody else is choosing. */
+    .decision-watch {
+      gap: 9px;
+      width: 100%;
+      margin: 0 0 8px;
+      padding: 5px 12px 9px 7px;
+      border-width: var(--line-w-s);
+      border-radius: 17px;
+    }
+    .decision-watch .player-avatar {
+      width: 40px;
+      height: 40px;
+    }
+    .decision-watch-text {
+      flex: 1;
+      gap: 0;
+    }
+    .decision-watch-text strong {
+      font-size: 16px;
+    }
+    .decision-watch-text span {
+      gap: 5px;
+      font-size: 13.5px;
+      line-height: 1.2;
+    }
+    .decision-watch-text svg {
+      flex-shrink: 0;
+      width: 16px;
+      height: 16px;
+    }
+    .decision-watch-debt {
+      padding-left: 9px;
+    }
+    .decision-watch-debt small {
+      font-size: 13px;
+    }
+    .decision-watch-debt strong {
+      font-size: 20px;
+    }
+
+    /* Two pieces about the view stand in the free corners beside the board. */
+    .board-closer {
+      --icon-tone: var(--sky-soft);
+      position: absolute;
+      z-index: var(--z-hud);
+      border-width: var(--line-w-s);
+    }
+    .spotlight-off {
+      position: absolute;
+      z-index: var(--z-hud);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 4px 14px 7px;
+      background: var(--yellow);
+      font-size: 15px;
+    }
+    .frame-monitor,
+    .match-network {
+      bottom: 0;
+      font-size: 10px;
+      line-height: 10px;
+      opacity: 0.6;
+    }
+  }
+}
+
+/* Upright. */
+@media (orientation: portrait) and (max-width: 900px) {
+  .game-shell:not(#_) {
+    --columns: 3;
+    --chip-rows: 1;
+    /* What stands between your own set and the board: the roll button. */
+    --answer: calc(var(--roll) + 8px);
+    --chips-top: calc(var(--bar-top) + var(--bar) + var(--gap));
+    --chips: calc(
+      var(--chip-rows) *
+      var(--chip) +
+      (var(--chip-rows) - 1) *
+      var(--gap)
+    );
+    /* Down to the board. */
+    --head: calc(var(--chips-top) + var(--chips));
+
+    &:has(.player-card:nth-child(2):last-child),
+    &:has(.player-card:nth-child(3):last-child) {
+      --columns: 2;
+    }
+    &:has(.player-roster[data-crowded="true"]) {
+      --columns: 4;
+    }
+    &:has(.player-card:nth-child(6)) {
+      --chip-rows: 2;
+    }
+    /* A strip with its ribbon. The board is the control: it keeps clear. */
+    &:has(.decision-strip:not([data-leaving])) {
+      --answer: 196px;
+    }
+    /* Someone who waits at the door reads why above the line of the turn. */
+    &:has(.spectator-note) {
+      --answer: 100px;
+    }
+    /* What somebody else chooses, over the line that says who plays. */
+    &:has(.decision-watch) {
+      --answer: 112px;
+    }
+    &:has(.spectator-note):has(.decision-watch) {
+      --answer: 168px;
+    }
+    /* Someone who only watches has no set of their own: everybody is above. */
+    &:not(:has(.player-card[data-own])) {
+      --columns: 4;
+    }
+    &:not(:has(.player-card[data-own])):has(.player-card:nth-child(5)) {
+      --chip-rows: 2;
+    }
+
+    :is(.board-room, .flat-board) {
+      inset: calc(var(--head) + 4px) 5px calc(var(--own-room) + var(--answer));
+    }
+    .scoreboard {
+      left: 6px;
+      right: 6px;
+      width: auto;
+      --clock: 104px;
+    }
+    .match-notes {
+      top: calc(var(--head) - var(--bar-top) + var(--gap));
+      left: 2px;
+      max-width: 48%;
+    }
+    .match-notes[data-end="right"] {
+      right: 2px;
+      left: auto;
+    }
+    .player-roster {
+      align-content: start;
+      grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+      grid-auto-rows: var(--chip);
+      padding: var(--chips-top) 7px 0;
+    }
+    .player-card[data-own] {
+      right: 8px;
+      bottom: var(--own-bottom);
+      left: 8px;
+    }
+    @media (max-width: 350px) {
+      .player-roster[data-crowded="true"]
+        .player-card:not([data-own])
+        :is(.player-name, .player-cash) {
+        padding-inline: 7px 1px;
+      }
+    }
+    @media (max-width: 360px) {
+      &:has(.decision-sale:not([data-leaving])) {
+        --answer: 222px;
+      }
+      .held-mini {
+        margin-right: -20px;
+      }
+      .held-hand {
+        padding-right: 20px;
+      }
+      .player-card[data-own] .player-cash {
+        gap: 4px;
+        padding-inline: 21px 9px;
+        font-size: calc(19px * min(1, 9 / var(--glyphs, 9)));
+      }
+    }
+    .contextual-action:is(*, :has(.decision-resume)) {
+      right: 8px;
+      bottom: var(--own-room);
+      left: 8px;
+      width: auto;
+      max-height: none;
+    }
+    .end-return {
+      bottom: calc(var(--own-room) + 4px);
+      max-width: none;
+    }
+    .board-closer {
+      right: 8px;
+      bottom: calc(var(--own-room) + var(--answer) + 2px);
+    }
+    /* Clear of the clock of the strip, however high it stands. */
+    &:has(.decision-strip:not([data-leaving])) .board-closer {
+      bottom: calc(var(--own-room) + 252px);
+    }
+    /* On a short screen, what you pick needs the room of the others' pieces. */
+    @media (max-height: 640px) {
+      &:has(.decision-strip:not([data-leaving])) {
+        --chips: calc(-1 * var(--gap));
+      }
+      &:has(.decision-strip:not([data-leaving])) .board-closer {
+        top: calc(var(--head) + 6px);
+        bottom: auto;
+      }
+      &:has(.decision-strip:not([data-leaving]))
+        :is(.match-notes, .player-card:not([data-own])) {
+        visibility: hidden;
+      }
+    }
+    .spotlight-off {
+      bottom: calc(var(--own-room) + var(--answer) + 2px);
+      left: 8px;
+      max-width: calc(100vw - 72px);
+    }
+  }
+}
+
+/* Lying down: the board has all the height, the right thumb all the answers. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .game-shell:not(#_) {
+    /* The column on the right, up to the edge of the screen. */
+    --side: clamp(186px, 28vw, 240px);
+    --edge-right: calc(8px + var(--safe-right));
+    --edge-left: calc(6px + var(--safe-left));
+    --rail: 0px;
+    --chip-width: 104px;
+
+    &:has(.player-roster[data-crowded="true"]) {
+      --rail: calc(var(--chip-width) + 2px);
+    }
+    :is(.board-room, .flat-board) {
+      inset: 6px calc(var(--side) + var(--edge-right) + 6px) 6px
+        calc(var(--edge-left) + var(--rail));
+    }
+    &:has(.decision-strip:not([data-leaving])) {
+      --side: clamp(262px, 38vw, 330px);
+    }
+    .scoreboard {
+      --clock: 84px;
+      right: var(--edge-right);
+      left: auto;
+      width: var(--side);
+    }
+    .match-clock {
+      font-size: 18px;
+    }
+    .match-clock[data-long] {
+      font-size: 15px;
+    }
+    /* Three tools do not fit beside the clock: these wait with the others. */
+    .scoreboard[data-more] .game-tools > [data-tool]:not([data-tool="tv"]) {
+      order: 2;
+    }
+    .scoreboard[data-more="false"]
+      .game-tools
+      > [data-tool]:not([data-tool="tv"]) {
+      display: none;
+    }
+    .match-notes {
+      top: calc(var(--bar) + 4px);
+      left: 0;
+      max-width: 60%;
+    }
+    .match-notes[data-end="right"] {
+      right: 0;
+      left: auto;
+    }
+    .player-roster {
+      align-content: start;
+      grid-template-columns: var(--chip-width);
+      grid-auto-rows: minmax(0, var(--chip));
+      padding: var(--bar-top) 0 var(--own-bottom) var(--edge-left);
+    }
+    .player-card[data-own] .money-tag {
+      inset: auto 0 calc(100% - 14px) auto;
+    }
+    /* The third of them takes the other corner: the board's own one points at
+       the middle of the edge. */
+    .player-roster:not([data-crowded="true"])
+      .player-card:nth-child(3 of :not([data-own])) {
+      position: absolute;
+      bottom: var(--own-bottom);
+      left: var(--edge-left);
+      width: var(--chip-width);
+      height: var(--chip);
+    }
+    .player-card[data-own] {
+      --medallion: 52px;
+      --own: 52px;
+      right: var(--edge-right);
+      bottom: calc(var(--own-bottom) + var(--roll) + 6px);
+      width: var(--side);
+    }
+    .player-card[data-own] .player-cash {
+      height: 34px;
+      padding: 0 8px 4px 20px;
+      font-size: calc(20px * min(1, 9 / var(--glyphs, 9)));
+    }
+    .player-card[data-own] .player-open {
+      top: -48px;
+    }
+    .player-card[data-own] .player-tags {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 4px);
+    }
+    .contextual-action:is(*, :has(.decision-resume)) {
+      right: var(--edge-right);
+      bottom: var(--own-bottom);
+      left: auto;
+      width: var(--side);
+      max-height: none;
+    }
+    .decision-status {
+      margin-block: 0 8px;
+      font-size: 16px;
+    }
+    /* Good news, in two short lines between your money and your roll. */
+    .roll-again {
+      font-size: 15px;
+    }
+    &:has(.roll-again) .player-card[data-own] {
+      bottom: calc(var(--own-bottom) + var(--roll) + 48px);
+    }
+    .contextual-action:has(.decision-resume) .decision-resume {
+      min-height: var(--roll);
+      padding-left: 72px;
+      font-size: 17px;
+    }
+    .decision-resume-art {
+      width: 66px;
+    }
+    .decision-resume small {
+      display: none;
+    }
+    /* The narrowest side column holds the words, not their picture. */
+    @media (max-width: 700px) {
+      .contextual-action:has(.decision-resume) .decision-resume {
+        padding-left: 12px;
+      }
+      .decision-resume-art {
+        display: none;
+      }
+    }
+    .decision-watch {
+      flex-wrap: wrap;
+      gap: 2px 8px;
+    }
+    .decision-watch-debt {
+      display: flex;
+      flex: 1 1 100%;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding-left: 48px;
+      border-left: 0;
+      white-space: nowrap;
+    }
+    /* Your set makes room for a strip, or for what somebody else chooses. */
+    &:has(:is(.decision-strip:not([data-leaving]), .decision-watch))
+      .player-card[data-own] {
+      top: calc(var(--bar-top) + var(--bar) + 8px);
+      bottom: auto;
+    }
+    &:has(:is(.decision-strip:not([data-leaving]), .decision-watch))
+      :is(.match-notes, .player-card[data-own] .player-tags) {
+      display: none;
+    }
+    .decision-actions .roll-button {
+      min-width: 0;
+      width: var(--side);
+      padding-inline: 8px;
+      font-size: clamp(26px, 4vw, 34px);
+    }
+    .end-return {
+      right: var(--edge-right);
+      bottom: var(--own-bottom);
+      left: auto;
+      gap: 0;
+      width: var(--side);
+      max-width: none;
+      translate: none;
+    }
+    .end-return .button {
+      width: 100%;
+    }
+    .board-closer {
+      right: calc(var(--side) + var(--edge-right) + 8px);
+      bottom: var(--own-bottom);
+    }
+    .spotlight-off {
+      bottom: var(--own-bottom);
+      left: calc(var(--edge-left) + var(--rail));
+    }
+    @media (max-height: 385px) {
+      /* Your money, without the name you know, stays above a tall strip. */
+      &:has(.decision-strip:not([data-leaving])) .player-card[data-own] {
+        --medallion: 42px;
+        --own: 42px;
+        top: calc(var(--bar-top) + var(--bar) + 3px);
+      }
+      &:has(.decision-strip:not([data-leaving]))
+        .player-card[data-own]
+        .player-head {
+        display: none;
+      }
+    }
+    /* Too low for the tools above an answer: they go beside it, in the empty
+       corner of the board, and the clock waits. */
+    @media (max-height: 350px) {
+      &:has(:is(.decision-popup[open], .decision-strip:not([data-leaving])))
+        .scoreboard {
+        right: calc(var(--side) + var(--edge-right) + 6px);
+        width: auto;
+        max-width: 252px;
+      }
+      &:has(.decision-popup[open]) .scoreboard {
+        right: calc(var(--tray) + var(--edge-right) + 6px);
+      }
+      &:has(:is(.decision-popup[open], .decision-strip:not([data-leaving])))
+        :is(.match-topbar, .match-notes) {
+        display: none;
+      }
+      &:has(.decision-strip:not([data-leaving])) .player-card[data-own] {
+        top: var(--bar-top);
+      }
+    }
+  }
+}

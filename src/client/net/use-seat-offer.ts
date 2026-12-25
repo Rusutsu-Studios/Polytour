@@ -16,6 +16,8 @@ export function useSeatOffer(
   away: boolean,
   /** The only room to look in, for someone who followed its invitation. */
   roomCode: string | null,
+  /** A seat open in another tab is offered too: see `findSeatOffer`. */
+  overTabs = false,
 ) {
   const [offer, setOffer] = useState<SeatOffer | null>(null);
   const lookAgain = useRef(() => {});
@@ -26,7 +28,12 @@ export function useSeatOffer(
       search.abort();
       search = new AbortController();
       const { signal } = search;
-      const found = await findSeatOffer(roomCode, signal, () => void look());
+      const found = await findSeatOffer(
+        roomCode,
+        signal,
+        () => void look(),
+        overTabs,
+      );
       if (!signal.aborted) setOffer(found);
     }
     // A server that did not answer may do so when the player comes back.
@@ -43,14 +50,15 @@ export function useSeatOffer(
       document.removeEventListener("visibilitychange", seen);
       setOffer(null);
     };
-  }, [away, roomCode]);
+  }, [away, roomCode, overTabs]);
   /** The offered seat, unless another tab opened it in the meantime. */
   const accept = useCallback(async () => {
     if (!offer) return null;
-    if (!(await seatIsOpen(offer.credentials.token))) return offer.credentials;
+    if (overTabs || !(await seatIsOpen(offer.credentials.token)))
+      return offer.credentials;
     lookAgain.current();
     return null;
-  }, [offer]);
+  }, [offer, overTabs]);
   /** The player does not want that seat any more: the one before it may come. */
   const decline = useCallback(() => {
     if (offer) forgetSeat(offer.credentials.token);

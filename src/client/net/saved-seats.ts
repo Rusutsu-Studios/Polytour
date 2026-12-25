@@ -22,6 +22,8 @@ const SavedSeatSchema = RoomCredentialsSchema.extend({
   name: z.string().max(24),
   /** When this browser forgets the seat. */
   until: z.number(),
+  /** Played in front of a television, without a board. */
+  controller: z.literal(true).optional(),
 });
 type SavedSeat = z.infer<typeof SavedSeatSchema>;
 
@@ -30,6 +32,8 @@ export type SeatOffer = {
   readonly credentials: RoomCredentials;
   readonly name: string;
   readonly status: LobbyState["status"];
+  /** The phone was a controller, and is one again. */
+  readonly controller: boolean;
 };
 
 /**
@@ -70,12 +74,34 @@ function save(seats: readonly SavedSeat[]) {
 export function rememberSeat(credentials: RoomCredentials, name: string) {
   if (!tabsAreKnown()) return;
   const { roomCode, seat, token } = credentials;
-  const others = savedSeats().filter((saved) => saved.token !== token);
+  const seats = savedSeats();
+  const known = seats.find((saved) => saved.token === token);
   save(
     [
-      { roomCode, seat, token, name, until: Date.now() + KEPT_MS },
-      ...others,
+      {
+        roomCode,
+        seat,
+        token,
+        name,
+        until: Date.now() + KEPT_MS,
+        ...(known?.controller ? { controller: true as const } : {}),
+      },
+      ...seats.filter((saved) => saved !== known),
     ].slice(0, MAX_SEATS),
+  );
+}
+
+/** Whoever comes back to this seat finds what they had in their hands. */
+export function noteController(token: string, controller: boolean) {
+  const seats = savedSeats();
+  const known = seats.find((saved) => saved.token === token);
+  if (!known || (known.controller === true) === controller) return;
+  save(
+    seats.map(({ controller: _before, ...saved }) =>
+      saved.token === token && controller
+        ? { ...saved, controller: true as const }
+        : saved,
+    ),
   );
 }
 
@@ -163,23 +189,29 @@ async function whenSeatCloses(
  * The last seat to come back to, in one room or in any: no tab has it open, and
  * the server says that its room still exists. `closed` is called when a tab
  * closes one of the seats passed over, until `signal` aborts.
+ *
+ * On a phone or a tablet, scanning the code of a room again opens a tab in front of the one
+ * that plays there, which stays asleep behind it: with `overTabs`, that seat is
+ * offered too.
  */
 export async function findSeatOffer(
   roomCode: string | null,
   signal: AbortSignal,
   closed: () => void,
+  overTabs = false,
 ): Promise<SeatOffer | null> {
   if (!tabsAreKnown()) return null;
-  for (const { name, until: _until, ...credentials } of savedSeats()) {
+  for (const saved of savedSeats()) {
+    const { name, until: _until, controller = false, ...credentials } = saved;
     if (roomCode !== null && credentials.roomCode !== roomCode) continue;
-    if (await seatIsOpen(credentials.token)) {
+    if (!overTabs && (await seatIsOpen(credentials.token))) {
       void whenSeatCloses(credentials.token, signal, closed);
       continue;
     }
     if (signal.aborted) return null;
     const status = await roomStatus(credentials.roomCode);
     if (status === "gone") forgetSeat(credentials.token);
-    else if (status !== null) return { credentials, name, status };
+    else if (status !== null) return { credentials, name, status, controller };
   }
   return null;
 }
@@ -191,11 +223,13 @@ export async function findSeatOffer(
 export async function ownSeat(
   roomCode: string,
   name: string,
+  overTabs = false,
 ): Promise<RoomCredentials | null> {
   if (!tabsAreKnown()) return null;
-  for (const { name: known, until: _until, ...credentials } of savedSeats()) {
+  for (const saved of savedSeats()) {
+    const { name: known, until: _until, controller: _, ...credentials } = saved;
     if (credentials.roomCode !== roomCode || known !== name) continue;
-    if (!(await seatIsOpen(credentials.token))) return credentials;
+    if (overTabs || !(await seatIsOpen(credentials.token))) return credentials;
   }
   return null;
 }

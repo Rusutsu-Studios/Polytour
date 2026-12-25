@@ -4,6 +4,7 @@ import {
   findSeatOffer,
   forgetSeat,
   holdSeat,
+  noteController,
   ownSeat,
   rememberSeat,
   renewSeat,
@@ -104,8 +105,32 @@ describe("the seat to come back to", () => {
       credentials: seat("ABCD23", "new"),
       name: "Poli",
       status: "playing",
+      controller: false,
     });
     expect(asked).toEqual(["ABCD23"]);
+  });
+
+  it("knows what the player had in their hands", async () => {
+    rooms = { ABCD23: room("playing"), WXYZ89: room("playing") };
+    const phone = seat("ABCD23", "phone");
+    rememberSeat(seat("WXYZ89", "other"), "Ada");
+    rememberSeat(phone, "Poli");
+    noteController(phone.token, true);
+    // Neither a reconnection nor a closed tab changes that.
+    rememberSeat(phone, "Poli");
+    renewSeat(phone.token);
+    await expect(find()).resolves.toEqual({
+      credentials: phone,
+      name: "Poli",
+      status: "playing",
+      controller: true,
+    });
+    await expect(ownSeat("ABCD23", "Poli")).resolves.toEqual(phone);
+    noteController(phone.token, false);
+    await expect(find()).resolves.toMatchObject({ controller: false });
+    noteController("test-unknown-not-real", true);
+    expect(saved()).toHaveLength(2);
+    expect(JSON.stringify(saved())).not.toContain("controller");
   });
 
   it("asks nothing for a player who never sat down", async () => {
@@ -163,6 +188,28 @@ describe("a player who types the code of their own room", () => {
     release();
     await vi.waitFor(() => expect(locks.holders.size).toBe(0));
     await expect(ownSeat("ABCD23", "Ada")).resolves.not.toBeNull();
+  });
+});
+
+describe("a phone that scans the code of its room again", () => {
+  it("finds its seat over the tab asleep behind it", async () => {
+    rooms = { ABCD23: room("playing") };
+    rememberSeat(seat("ABCD23", "ada"), "Ada");
+    const release = holdSeat("test-ada-not-real");
+    await vi.waitFor(() => expect(locks.holders.size).toBe(1));
+    const { signal } = new AbortController();
+    await expect(findSeatOffer("ABCD23", signal, () => {})).resolves.toBeNull();
+    await expect(
+      findSeatOffer("ABCD23", signal, () => {}, true),
+    ).resolves.toMatchObject({
+      credentials: seat("ABCD23", "ada"),
+      name: "Ada",
+    });
+    await expect(ownSeat("ABCD23", "Ada", true)).resolves.toEqual(
+      seat("ABCD23", "ada"),
+    );
+    await expect(ownSeat("ABCD23", "Bob", true)).resolves.toBeNull();
+    release();
   });
 });
 

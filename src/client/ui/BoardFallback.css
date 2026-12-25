@@ -1,8 +1,9 @@
 /* The board from above: a ring of 32 spaces on a card frame around a garden.
    Nothing here is redrawn between two events, except a pawn on its way. */
 .flat-board {
-  /* flat-board.ts places the pawns with the same gap and corners. */
+  /* flat-board.ts places the pawns with these two, and the same corners. */
   --gap: 4px;
+  --pawn-step: 1px;
   position: absolute;
   inset: 0;
   display: grid;
@@ -432,7 +433,9 @@
     width: calc(100 * var(--uvw) - 506px);
   }
 }
-@media (max-width: 850px) {
+/* A narrow window of a computer lists the spaces. A phone keeps the ring: see
+   MatchPhone.css. */
+@media (max-width: 850px) and (orientation: landscape) and (min-height: 501px) {
   :is(.lobby-shell, .game-shell) .flat-board {
     grid-template: none / repeat(4, minmax(0, 1fr));
     grid-auto-rows: 58px;
@@ -445,5 +448,178 @@
   .flat-board-lawn,
   .flat-pawns {
     display: none;
+  }
+}
+/* A phone, as in MatchPhone.css. */
+@media (orientation: portrait) and (max-width: 900px),
+  (orientation: landscape) and (max-height: 500px) {
+  /* The 2D board takes the same room. A space is as wide as a thumb: it says its
+     colour, its owner, its buildings and its price; a tap says the rest. */
+  :is(.lobby-shell, .game-shell) .flat-board {
+    --gap: 2px;
+    --pawn-step: 0.62px;
+    width: auto;
+    max-height: none;
+    padding: 10px 11px 13px;
+    border-width: var(--line-w-s);
+    border-radius: 16px;
+    box-shadow: inset 0 -4px 0 #e9cf97;
+    transition: inset var(--slow) var(--ease-out);
+  }
+  .flat-board button {
+    border-width: 1.5px;
+    border-radius: 5px;
+    grid-template: none;
+    line-height: 1;
+  }
+  .flat-board button[data-side="top"]:has(> .flat-band) {
+    grid-template-rows: 11px minmax(0, 1fr);
+  }
+  .flat-board button[data-side="bottom"]:has(> .flat-band) {
+    grid-template-rows: minmax(0, 1fr) 11px;
+  }
+  .flat-board button[data-side="left"]:has(> .flat-band) {
+    grid-template-columns: 9px minmax(0, 1fr);
+  }
+  .flat-board button[data-side="right"]:has(> .flat-band) {
+    grid-template-columns: minmax(0, 1fr) 9px;
+  }
+  .flat-board button > .flat-band {
+    border-width: 0;
+    border-radius: 3px;
+  }
+  .flat-text {
+    padding: 0;
+  }
+  .flat-board button:not(#_) .flat-text > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .flat-board button .flat-text > b,
+  .flat-board button[data-owner] .flat-text > b {
+    padding: 1px 2px;
+    font-size: 10px;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+  .flat-buildings {
+    --wide: 9px;
+    --high: 9px;
+    gap: 0;
+  }
+  .flat-buildings[data-level="4"] {
+    --wide: 15px;
+  }
+  .flat-board
+    button:is([data-side="left"], [data-side="right"])
+    .flat-buildings,
+  .flat-board
+    button:is([data-side="left"], [data-side="right"])
+    .flat-buildings[data-level="4"] {
+    --wide: 8px;
+    --high: 8px;
+  }
+  .flat-board button > .space-art,
+  .flat-board button:is([data-side="left"], [data-side="right"]) > .space-art {
+    width: 24px;
+    height: 20px;
+  }
+  .flat-board button[data-side="corner"] > .space-art {
+    width: 34px;
+    height: 26px;
+  }
+  .flat-pins i {
+    width: 15px;
+    height: 15px;
+    border-width: 1.5px;
+  }
+  .flat-pins svg {
+    width: 10px;
+    height: 10px;
+  }
+  .flat-board button[data-side="top"] > .flat-pins {
+    inset: -10px 0 auto;
+  }
+  .flat-board button[data-side="bottom"] > .flat-pins {
+    inset: auto 0 -11px;
+  }
+  .flat-board button[data-side="left"] > .flat-pins {
+    inset: 0 auto 0 -11px;
+  }
+  .flat-board button[data-side="right"] > .flat-pins {
+    inset: 0 -11px 0 auto;
+  }
+  .flat-board-lawn {
+    gap: 6px;
+    border-width: 1.5px;
+    border-radius: 8px;
+  }
+  .flat-board-lawn .brand {
+    width: 26vw;
+    max-width: 190px;
+    height: auto;
+  }
+  .flat-board-lawn .dice-faces svg {
+    width: 44px;
+    height: 44px;
+  }
+  .flat-pawn .player-avatar {
+    inset: -12px auto auto -12px;
+    width: 24px;
+    height: 24px;
+    border-width: 1.5px;
+  }
+  .flat-pawn[data-turn] .player-avatar {
+    width: 30px;
+    height: 30px;
+    margin: -3px;
+    outline-width: 2px;
+  }
+  .flat-board
+    button:is([data-pick="true"], [data-sale="true"], [data-lit="true"]) {
+    outline-width: 3px;
+  }
+}
+/* A tablet has room for the names. */
+@media (orientation: portrait) and (min-width: 600px) and (
+    max-width: 900px
+  ) and (min-height: 800px) {
+  .flat-board button:not(#_) .flat-text > span {
+    position: static;
+    width: auto;
+    height: auto;
+    margin-top: -2px;
+    padding-top: 2px;
+    clip-path: none;
+    font-size: 9px;
+    letter-spacing: -0.02em;
+  }
+}
+/* The smallest phones. */
+@media (orientation: portrait) and (max-width: 359px) {
+  .flat-board button .flat-text > b,
+  .flat-board button[data-owner] .flat-text > b {
+    padding: 1px;
+    font-size: 8.5px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 640px) {
+  .flat-board button .flat-text > b,
+  .flat-board button[data-owner] .flat-text > b {
+    padding: 1px;
+    font-size: 8px;
+  }
+  .flat-board button > .space-art {
+    width: 18px;
+    height: 16px;
+  }
+  .flat-board button[data-side="corner"] > .space-art {
+    width: 26px;
+    height: 20px;
   }
 }

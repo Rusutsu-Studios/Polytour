@@ -79,7 +79,7 @@ test("the board of the lobby and of an invitation live too", async ({
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
   await expect(page.locator(`.room-preview ${READY}`)).toBeVisible();
   await board.moves();
-  await page.getByRole("button", { name: "Comment jouer" }).click();
+  await page.getByRole("button", { name: "Manuel" }).click();
   await expect(page.locator("dialog[open]")).toBeVisible();
   await board.rests();
 

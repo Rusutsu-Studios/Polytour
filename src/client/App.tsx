@@ -15,15 +15,26 @@ import {
 import { useGameAudio } from "./audio/useGameAudio.js";
 import { BOARD_ZOOM } from "./board-view.js";
 import { director, useDirector } from "./director/director.js";
+import {
+  type Display,
+  isHandheld,
+  isPhone,
+  readArrival,
+  readDisplay,
+  saveDisplay,
+} from "./display.js";
 import { translate as t, useLocale } from "./i18n.js";
 import {
+  enterAsScreen,
+  enterByLink,
   enterRoom,
   forgetCredentials,
   keepCredentials,
   readCredentials,
   useRoom,
 } from "./net/room.js";
-import { ownSeat } from "./net/saved-seats.js";
+import { RoomRequestError } from "./net/room-response.js";
+import { noteController, ownSeat } from "./net/saved-seats.js";
 import { useCloudflarePing } from "./net/use-cloudflare-ping.js";
 import { useSeatOffer } from "./net/use-seat-offer.js";
 import { loadMatchView, matchFilesLost, preloadMatch } from "./preload.js";
@@ -33,6 +44,9 @@ import AppFooter from "./ui/AppFooter.js";
 import AppHeader from "./ui/AppHeader.js";
 import BoardCenterPicker from "./ui/BoardCenterPicker.js";
 import BoardPreview, { SceneLoading, SceneLost } from "./ui/BoardPreview.js";
+import ControllerPace from "./ui/controller/ControllerPace.js";
+import DevicesButton from "./ui/DevicesPanel.js";
+import { useClosedDoor } from "./ui/door.js";
 import Help from "./ui/Help.js";
 import Home from "./ui/Home.js";
 import InvitationEntry from "./ui/InvitationEntry.js";
@@ -44,13 +58,20 @@ import { deviceSeats } from "./ui/RoomPeople.js";
 import StartOrderMoment from "./ui/StartOrderMoment.js";
 import { SeatPawns } from "./ui/seat-pawns.js";
 import { seatedPawns, seatPawns } from "./ui/table.js";
+import TvDoor from "./ui/tv/TvDoor.js";
+import TvEntry from "./ui/tv/TvEntry.js";
+import TvLink from "./ui/tv/TvLink.js";
+import TvLobby from "./ui/tv/TvLobby.js";
+import TvProblem from "./ui/tv/TvProblem.js";
+import { useTelevision } from "./ui/tv/useTelevision.js";
+import "./ui/phone.css";
 
 const DEFAULT_CONFIG = RoomConfigSchema.parse({});
 
 /** What went wrong on the first page, and which of its two forms says so. */
 type FormError = { from: "play" | "join"; message: string };
 
-type MatchViewComponent = typeof import("./ui/MatchView.js").default;
+type MatchModule = typeof import("./ui/MatchView.js");
 
 /**
  * The match's own interface stays out of the first page, which is drawn sooner
@@ -62,15 +83,15 @@ type MatchViewComponent = typeof import("./ui/MatchView.js").default;
 function useMatchView(
   seated: boolean,
   started: boolean,
-): { view: MatchViewComponent | null; lost: boolean } {
-  const [view, setView] = useState<MatchViewComponent | null>(null);
+): { view: MatchModule | null; lost: boolean } {
+  const [view, setView] = useState<MatchModule | null>(null);
   const [lost, setLost] = useState(false);
   useEffect(() => {
     if (view || !seated) return;
     let current = true;
     loadMatchView().then(
       (module) => {
-        if (current) setView(() => module.default);
+        if (current) setView(module);
       },
       () => {
         if (current && started && !reloadOnce()) setLost(true);
@@ -110,18 +131,15 @@ function reloaded(value?: boolean): boolean {
 
 function App() {
   useLocale();
-  const [invitationCode, setInvitationCode] = useState<string | null>(
-    () =>
-      new URLSearchParams(window.location.search)
-        .get("room")
-        ?.trim()
-        .toUpperCase() ?? null,
-  );
+  const [arrival] = useState(() => readArrival(window.location));
+  const [invitationCode, setInvitationCode] = useState(arrival.room);
   const invalidInvitation =
     invitationCode !== null &&
     !RoomCodeSchema.safeParse(invitationCode).success;
   const [credentials, setCredentials] = useState<RoomCredentials | null>(() => {
     const saved = readCredentials();
+    // A code just scanned to add this device comes before an older place.
+    if (arrival.link && !invalidInvitation) return null;
     return invitationCode !== null && saved?.roomCode !== invitationCode
       ? null
       : saved;
@@ -133,7 +151,10 @@ function App() {
       return "";
     }
   });
-  const [joinCode, setJoinCode] = useState("");
+  // A television that lost its room still has its code in the address.
+  const [joinCode, setJoinCode] = useState(
+    arrival.tv && !invalidInvitation ? (arrival.room ?? "") : "",
+  );
   const [streamer, setStreamer] = useState(() => {
     try {
       return localStorage.getItem("polytour.streamer") === "true";
@@ -188,8 +209,33 @@ function App() {
     import.meta.env.DEV ||
     new URLSearchParams(window.location.search).has("debug");
   const { serverState, viewState, reducedMotion } = useDirector();
-  const room = useRoom(credentials);
-  useGameAudio(deviceSeats(room.lobby, room.you?.seat ?? null));
+  const [chosenDisplay, setChosenDisplay] = useState(readDisplay);
+  function changeDisplay(next: Display) {
+    saveDisplay(next);
+    setChosenDisplay(next);
+  }
+  const display: Display = credentials?.screen ? "tv" : chosenDisplay;
+  const room = useRoom(credentials, display === "tv");
+  useClosedDoor(room, streamer);
+  /** A television at the door of a locked room shows nothing of it yet. */
+  const atDoor =
+    room.you?.screen != null &&
+    room.lobby?.screens?.find((entry) => entry.id === room.you?.screen)
+      ?.asks === true;
+  const token = credentials?.token;
+  const seated = room.you !== null && room.you.seat !== null;
+  useEffect(() => {
+    if (token && seated) noteController(token, chosenDisplay === "controller");
+  }, [token, seated, chosenDisplay]);
+  const tvEntry = !credentials && window.location.pathname === "/tv";
+  useTelevision(tvEntry || (credentials !== null && display === "tv"));
+  useGameAudio(
+    // A television plays the sounds of the whole table around it.
+    display === "tv"
+      ? (room.lobby?.seats ?? []).map((entry) => entry.seat)
+      : deviceSeats(room.lobby, room.you?.seat ?? null),
+    credentials !== null && display === "controller",
+  );
   // Measuring costs requests, so it only runs while somebody can read it.
   const [debugOpen, setDebugOpen] = useState(false);
   const { setDebugActive } = room;
@@ -222,27 +268,34 @@ function App() {
     offer,
     accept: acceptOffer,
     decline: declineOffer,
-  } = useSeatOffer(credentials === null, invitationCode);
-  /** This tab now plays that seat. */
+  } = useSeatOffer(
+    credentials === null,
+    invitationCode,
+    invitationCode !== null && isHandheld(),
+  );
+  /** This tab now plays that seat, or shows that room. */
   function sitDown(seat: RoomCredentials) {
     director.reset(null);
     setCredentials(seat);
+    // A television keeps the address that brings it back as a television.
     window.history.replaceState(
       null,
       "",
-      streamerRef.current
-        ? window.location.pathname
-        : `${window.location.pathname}?room=${seat.roomCode}`,
+      `${seat.screen ? "/tv" : "/"}${streamerRef.current ? "" : `?room=${seat.roomCode}`}`,
     );
   }
   async function resume() {
     if (entering.current) return;
     entering.current = true;
     try {
+      const controller = arrival.besideTv || offer?.controller;
       const seat = await acceptOffer();
       if (!seat) return;
       keepCredentials(seat);
       setFormError(null);
+      // Back in front of the television whose code was just scanned again.
+      // Or back to a match it was the controller of.
+      if (controller && isPhone()) changeDisplay("controller");
       sitDown(seat);
     } finally {
       entering.current = false;
@@ -275,30 +328,80 @@ function App() {
       document.getElementById("room-code")?.focus();
       return;
     }
-    entering.current = true;
-    setLoading(true);
-    setFormError(null);
-    try {
-      const own = join ? await ownSeat(code, cleanName) : null;
-      if (own) {
-        keepCredentials(own);
-        sitDown(own);
-        return;
-      }
-      const entered = await enterRoom(
-        cleanName,
-        join ? config : { ...config, randomnessMode: "secure" },
-        join ? code : undefined,
-      );
+    await openSeat(join ? "join" : "play", async () => {
+      // Someone who types the code of a room they already play in keeps their place.
+      const own = join ? await ownSeat(code, cleanName, isHandheld()) : null;
+      if (own) keepCredentials(own);
+      const entered =
+        own ??
+        (await enterRoom(
+          cleanName,
+          join ? config : { ...config, randomnessMode: "secure" },
+          join ? code : undefined,
+        ));
       try {
         localStorage.setItem("polytour-name", cleanName);
       } catch {
         // Entering a room still works when browser storage is unavailable.
       }
-      sitDown(entered);
+      // Whoever scans the code of a television plays in front of it.
+      changeDisplay(
+        join && code === arrival.room && arrival.besideTv && isPhone()
+          ? "controller"
+          : "board",
+      );
+      return entered;
+    });
+  }
+  /** A television shows a room: a new one, or the one with this code. */
+  async function showOnTv(code?: string) {
+    const target = code?.trim().toUpperCase();
+    if (target !== undefined && !RoomCodeSchema.safeParse(target).success) {
+      setFormError({
+        from: "join",
+        message: t(
+          "Le code de salle contient six lettres ou chiffres.",
+          "Room codes contain six letters or digits.",
+        ),
+      });
+      return;
+    }
+    await openSeat(target ? "join" : "play", () =>
+      enterAsScreen({ ...config, randomnessMode: "secure" }, target),
+    );
+  }
+  /** The code of a seat that did not get through: it may still work. */
+  const [unsentLink, setUnsentLink] = useState<string | null>(null);
+  /** Adds this device to a place its player has, with the code they scanned. */
+  async function linkThisDevice(code: string, key: string) {
+    await openSeat("join", async () => {
+      const entered = await enterByLink(code, key).catch((error: unknown) => {
+        // The room refused it, or nobody could ask the room.
+        const refused =
+          error instanceof RoomRequestError &&
+          (error.status === 409 || error.status === 404);
+        setUnsentLink(refused ? null : key);
+        throw error;
+      });
+      setUnsentLink(null);
+      // The player holds this phone in front of the screen that showed it.
+      changeDisplay(isPhone() ? "controller" : "board");
+      return entered;
+    });
+  }
+  async function openSeat(
+    from: FormError["from"],
+    open: () => Promise<RoomCredentials>,
+  ) {
+    if (entering.current) return;
+    entering.current = true;
+    setLoading(true);
+    setFormError(null);
+    try {
+      sitDown(await open());
     } catch (error) {
       setFormError({
-        from: join ? "join" : "play",
+        from,
         message:
           error instanceof Error
             ? error.message
@@ -312,9 +415,33 @@ function App() {
       setLoading(false);
     }
   }
+  // The code works once: only the first run of this page may use it.
+  const linking = useRef(false);
+  useEffect(() => {
+    if (!arrival.link || !arrival.room || invalidInvitation || linking.current)
+      return;
+    linking.current = true;
+    // Gone from the address before anything else, so no reload tries it again.
+    window.history.replaceState(
+      null,
+      "",
+      streamerRef.current ? "/" : `/?room=${arrival.room}`,
+    );
+    void linkThisDevice(arrival.room, arrival.link);
+  });
+  // The address of a seat, opened in a tab that already shows its room, only
+  // changes what follows the hash: the browser does not load the page again.
+  useEffect(() => {
+    const follow = () => {
+      if (readArrival(window.location).link) window.location.reload();
+    };
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
   async function leave(): Promise<boolean> {
     if (!(await room.leave())) return false;
     forgetCredentials();
+    changeDisplay("board");
     setCredentials(null);
     setInvitationCode(null);
     setJoinCode("");
@@ -322,7 +449,8 @@ function App() {
     setConfig((current) => ({ ...current, randomnessMode: "secure" }));
     director.reset(null);
     setSelected(null);
-    window.history.replaceState(null, "", window.location.pathname);
+    // A television goes back to the page that opens rooms on televisions.
+    window.history.replaceState(null, "", credentials?.screen ? "/tv" : "/");
     return true;
   }
   // A player whose place was given away comes back like anyone with the code:
@@ -347,11 +475,20 @@ function App() {
   }
   const game = viewState ?? serverState;
   const isGame = credentials && game;
-  const { view: MatchView, lost: matchLost } = useMatchView(
+  const { view: match, lost: matchLost } = useMatchView(
     credentials !== null,
     Boolean(isGame),
   );
-  useEffect(preloadMatch, []);
+  // A controller has no board. A phone that scanned a code beside a screen is
+  // about to be one: it is not worth fetching the 3D for its first page.
+  const light =
+    display === "controller" ||
+    (credentials === null &&
+      (arrival.besideTv || arrival.link !== null) &&
+      isPhone());
+  useEffect(() => {
+    if (!light) preloadMatch();
+  }, [light]);
   useEffect(() => {
     if (isGame) setHomeSettingsTab(null);
   }, [isGame]);
@@ -391,7 +528,9 @@ function App() {
     rulesWaiting.current = false;
     if (leader && settingsDirty) room.settings(config);
   });
-  const preview = (
+  const MatchScreen =
+    match && (display === "controller" ? match.ControllerView : match.default);
+  const preview = !light && (
     <BoardPreview
       config={previewConfig}
       pawns={credentials ? tablePawns : undefined}
@@ -418,16 +557,33 @@ function App() {
         className={isGame ? "game-shell" : "lobby-shell"}
         data-reduced-motion={reducedMotion}
       >
-        <StartOrderMoment />
+        {/* On a controller, the wheel is on the television. */}
+        {display === "controller" ? <ControllerPace /> : <StartOrderMoment />}
         {!isGame && (
           <AppHeader
+            tv={
+              room.you && credentials && !credentials.screen ? (
+                <DevicesButton
+                  className="text-button"
+                  room={room}
+                  code={credentials.roomCode}
+                  streamer={streamer}
+                  display={display}
+                  onDisplay={changeDisplay}
+                />
+              ) : (
+                !credentials &&
+                invitationCode === null &&
+                !tvEntry && <TvLink />
+              )
+            }
             streamer={streamer}
             onStreamerChange={credentials ? undefined : changeStreamer}
             settingsOpen={homeSettingsTab !== null}
             onSettings={() => setHomeSettingsTab("game")}
             onHelp={() => setHelpOpen(true)}
             onLeave={
-              credentials || invitationCode !== null
+              credentials || invitationCode !== null || tvEntry
                 ? () => void leave()
                 : undefined
             }
@@ -436,7 +592,20 @@ function App() {
           />
         )}
         {!credentials ? (
-          invitationCode !== null ? (
+          tvEntry ? (
+            <TvEntry
+              code={joinCode}
+              onCode={setJoinCode}
+              onNew={() => void showOnTv()}
+              onShow={() => void showOnTv(joinCode)}
+              loading={loading}
+              newError={formError?.from === "play" ? formError.message : null}
+              showError={formError?.from === "join" ? formError.message : null}
+              streamer={streamer}
+            >
+              {preview}
+            </TvEntry>
+          ) : invitationCode !== null ? (
             <section className="welcome-grid invitation-entry">
               <InvitationEntry
                 name={name}
@@ -446,6 +615,12 @@ function App() {
                 error={formError?.message ?? null}
                 invalid={invalidInvitation}
                 resume={resumeOffer}
+                besideTv={arrival.besideTv}
+                onRetry={
+                  unsentLink && invitationCode
+                    ? () => void linkThisDevice(invitationCode, unsentLink)
+                    : null
+                }
               />
               <div className="welcome-world">
                 <div className="welcome-board-preview">{preview}</div>
@@ -471,6 +646,19 @@ function App() {
               {preview}
             </Home>
           )
+        ) : atDoor ? (
+          !room.dismissed && (
+            <TvDoor lobby={room.lobby} onLeave={() => void leave()} />
+          )
+        ) : !game && display === "tv" ? (
+          <TvLobby
+            room={room}
+            config={config}
+            code={credentials.roomCode}
+            streamer={streamer}
+          >
+            {preview}
+          </TvLobby>
         ) : !game ? (
           <Lobby
             room={room}
@@ -482,17 +670,18 @@ function App() {
             settingsDirty={settingsDirty}
             rulesOpen={homeSettingsTab === "rules"}
             onRules={() => setHomeSettingsTab("rules")}
+            display={display}
           >
             {preview}
           </Lobby>
-        ) : !MatchView ? (
+        ) : !MatchScreen ? (
           matchLost ? (
             <SceneLost />
           ) : (
             <SceneLoading />
           )
         ) : (
-          <MatchView
+          <MatchScreen
             game={game}
             credentials={credentials}
             room={room}
@@ -510,6 +699,8 @@ function App() {
             badges={badges}
             cloudflarePing={cloudflarePing}
             onDebugActiveChange={changeDebugOpen}
+            display={display}
+            onDisplay={changeDisplay}
           />
         )}
         {credentials && !game && (
@@ -520,7 +711,20 @@ function App() {
               : t("Connexion à votre salle…", "Connecting to your room…")}
           </div>
         )}
-        {room.error && (
+        {room.error &&
+        display === "tv" &&
+        (room.dismissed || room.connection === "offline") ? (
+          <TvProblem
+            room={room}
+            screen={credentials?.screen !== undefined}
+            refused={atDoor}
+            message={room.error}
+            error={formError?.message ?? null}
+            busy={loading || room.leaving}
+            onShow={() => void showOnTv(credentials?.roomCode)}
+            onLeave={() => void leave()}
+          />
+        ) : room.error ? (
           <NetworkError
             message={room.error}
             offline={room.connection !== "online"}
@@ -530,7 +734,7 @@ function App() {
             onReconnect={room.reconnect}
             onDismiss={room.clearError}
           />
-        )}
+        ) : null}
         {room.replacedBy !== null && (
           <SeatGiven
             newcomer={room.replacedBy}

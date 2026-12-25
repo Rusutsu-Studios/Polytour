@@ -5,12 +5,50 @@ import {
   propertyRefund,
   type Seat,
 } from "../../shared/engine/index.js";
-import { useLocale } from "../i18n.js";
+import { translate as t, useLocale } from "../i18n.js";
 import { money, tileName } from "./board-display.js";
 import { cardName } from "./chance-display.js";
 import Icon from "./Icon.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import "./DecisionWatch.css";
+
+/** What this player is choosing, for everyone who waits. */
+export function watchTitle(state: PublicState, pending: PendingDecision) {
+  const nameOf = (seat: number | null) =>
+    state.players.find((player) => player.seat === seat)?.name;
+  const name = nameOf(pending.seat) ?? "";
+  const cash =
+    state.players.find((player) => player.seat === pending.seat)?.cash ?? 0;
+  switch (pending.kind) {
+    case "sell":
+      return cash < 0
+        ? t(
+            `${name} vend pour payer ${nameOf(pending.creditor) ?? "la banque"}`,
+            `${name} is selling to pay ${nameOf(pending.creditor) ?? "the bank"}`,
+          )
+        : t(
+            `${name} a payé et peut encore vendre`,
+            `${name} has paid and may keep selling`,
+          );
+    case "travel":
+      return t(
+        `${name} choisit sa destination`,
+        `${name} is choosing a destination`,
+      );
+    case "host":
+      return t(
+        `${name} choisit la ville du championnat`,
+        `${name} is choosing the championship city`,
+      );
+    case "card-target":
+      return t(
+        `${name} joue ${cardName(pending.card)}`,
+        `${name} is playing ${cardName(pending.card)}`,
+      );
+    default:
+      return t(`${name} réfléchit`, `${name} is thinking`);
+  }
+}
 
 /**
  * What another player is deciding, for everyone who waits: why they sell, what
@@ -28,37 +66,13 @@ export default function DecisionWatch({
   tile: number | null;
   pawns: Readonly<Record<Seat, PawnId>>;
 }) {
-  const { t } = useLocale();
-  const nameOf = (seat: number | null) =>
-    state.players.find((player) => player.seat === seat)?.name;
-  const name = nameOf(pending.seat) ?? "";
+  // Drawn again when the language changes.
+  useLocale();
   const city = tile === null ? null : tileName(tile, state.config);
   const cash =
     state.players.find((player) => player.seat === pending.seat)?.cash ?? 0;
   const selling = pending.kind === "sell";
-  const title = selling
-    ? cash < 0
-      ? t(
-          `${name} vend pour payer ${nameOf(pending.creditor) ?? "la banque"}`,
-          `${name} is selling to pay ${nameOf(pending.creditor) ?? "the bank"}`,
-        )
-      : t(
-          `${name} a payé et peut encore vendre`,
-          `${name} has paid and may keep selling`,
-        )
-    : pending.kind === "travel"
-      ? t(`${name} choisit sa destination`, `${name} is choosing a destination`)
-      : pending.kind === "host"
-        ? t(
-            `${name} choisit la ville du championnat`,
-            `${name} is choosing the championship city`,
-          )
-        : pending.kind === "card-target"
-          ? t(
-              `${name} joue ${cardName(pending.card)}`,
-              `${name} is playing ${cardName(pending.card)}`,
-            )
-          : t(`${name} réfléchit`, `${name} is thinking`);
+  const title = watchTitle(state, pending);
   return (
     <section
       className="decision-watch"

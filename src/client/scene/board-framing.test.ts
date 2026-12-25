@@ -3,12 +3,14 @@ import { describe, expect, it } from "vitest";
 import { BOARD_ZOOM, clampBoardZoom } from "../board-view.js";
 import {
   BOARD_ELEVATION,
+  boardLean,
   boardScreenHit,
   boardViewRotation,
   DEFAULT_BOARD_ORIENTATION,
   frameBoard,
   initializeBoardCamera,
   nearestDiagonalYaw,
+  nearestLot,
   rotateBoardOrientation,
 } from "./board-framing.js";
 import {
@@ -429,4 +431,95 @@ describe("player board framing", () => {
       }
     });
   }
+});
+
+describe("the board on a phone", () => {
+  // The room between the pieces of the page, measured on an upright phone and on
+  // one lying down.
+  const PHONES = [
+    [320, 568, { top: 115, right: 5, bottom: 146, left: 5 }],
+    [390, 844, { top: 115, right: 5, bottom: 146, left: 5 }],
+    [568, 320, { top: 6, right: 200, bottom: 6, left: 6 }],
+    [844, 390, { top: 6, right: 250, bottom: 6, left: 114 }],
+  ] as const;
+  const corners = [
+    [BOARD_HALF, BOARD_HALF],
+    [BOARD_HALF, -BOARD_HALF],
+    [-BOARD_HALF, BOARD_HALF],
+    [-BOARD_HALF, -BOARD_HALF],
+  ] as const;
+
+  it.each(PHONES)(
+    "stands whole in the room of %i x %i, and fills it",
+    (width, height, room) => {
+      const camera = initializeBoardCamera(new THREE.OrthographicCamera());
+      const lean = boardLean(width, height, room);
+      const rotation = boardViewRotation({ yaw: 0, pitch: lean });
+      frameBoard(camera, width, height, false, 1, undefined, 1, rotation, room);
+      camera.updateMatrixWorld();
+      const points = corners.map(([x, z]) => {
+        const point = new THREE.Vector3(x, 0, z)
+          .applyQuaternion(rotation)
+          .project(camera);
+        return {
+          x: ((point.x + 1) * width) / 2,
+          y: ((1 - point.y) * height) / 2,
+        };
+      });
+      const left = Math.min(...points.map(({ x }) => x));
+      const right = Math.max(...points.map(({ x }) => x));
+      const top = Math.min(...points.map(({ y }) => y));
+      const bottom = Math.max(...points.map(({ y }) => y));
+      expect(left).toBeGreaterThanOrEqual(room.left - 1);
+      expect(right).toBeLessThanOrEqual(width - room.right + 1);
+      expect(top).toBeGreaterThanOrEqual(room.top - 1);
+      expect(bottom).toBeLessThanOrEqual(height - room.bottom + 1);
+      const across = (right - left) / (width - room.left - room.right);
+      const high = (bottom - top) / (height - room.top - room.bottom);
+      expect(Math.max(across, high)).toBeGreaterThan(0.85);
+    },
+  );
+
+  it("looks from higher where the room is high, and never on a desktop", () => {
+    expect(boardLean(1440, 900, null)).toBe(0);
+    const [[, , room]] = PHONES;
+    const upright = boardLean(390, 844, room);
+    expect(upright).toBeGreaterThan(0);
+    expect(upright + BOARD_ELEVATION.default).toBeLessThan(Math.PI / 3);
+    expect(upright).toBeGreaterThanOrEqual(
+      boardLean(844, 390, { top: 6, right: 250, bottom: 6, left: 114 }),
+    );
+  });
+
+  it("gives a finger the nearest space it may choose, within reach", () => {
+    const [, , , [width, height, room]] = PHONES;
+    const camera = initializeBoardCamera(new THREE.OrthographicCamera());
+    const rotation = boardViewRotation({
+      yaw: 0,
+      pitch: boardLean(width, height, room),
+    });
+    frameBoard(camera, width, height, false, 1, undefined, 1, rotation, room);
+    camera.updateMatrixWorld();
+    const middle = (tile: number) => {
+      const [x, z] = tilePoint(tile, 0, 0);
+      const point = new THREE.Vector3(x, LOT_TOP, z)
+        .applyQuaternion(rotation)
+        .project(camera);
+      return [
+        ((point.x + 1) * width) / 2,
+        ((1 - point.y) * height) / 2,
+      ] as const;
+    };
+    const near = (x: number, y: number, tiles: readonly number[]) =>
+      nearestLot(camera, width, height, x, y, rotation, tiles, 30);
+    for (const tile of [1, 6, 13, 22, 29]) {
+      const [x, y] = middle(tile);
+      expect(near(x, y, [1, 6, 13, 22, 29])).toBe(tile);
+    }
+    // Between two spaces, only one of which may be chosen.
+    const [x, y] = middle(5);
+    expect(near(x, y, [6, 20])).toBe(6);
+    expect(near(x, y, [20])).toBeNull();
+    expect(near(-200, -200, [6, 20])).toBeNull();
+  });
 });

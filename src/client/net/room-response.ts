@@ -8,9 +8,11 @@ import { translate } from "../i18n.js";
 
 export const RoomCredentialsSchema = z.object({
   roomCode: RoomCodeSchema,
-  // Null for someone placed in the waiting list rather than a seat.
+  // Null for a screen, and for someone placed in the waiting list.
   seat: SeatSchema.nullable(),
   token: z.string().min(1),
+  screen: z.literal(true).optional(),
+  linked: z.literal(true).optional(),
 });
 
 const roomError = z.object({
@@ -25,6 +27,18 @@ const ERROR_MESSAGES: Record<string, readonly [string, string]> = {
   "room-full": [
     "Cette salle est complète. Créez une nouvelle partie.",
     "This room is full. Create a new game.",
+  ],
+  "too-many-screens": [
+    "Cette salle s’affiche déjà sur quatre écrans. Retirez-en un, puis réessayez.",
+    "This room already shows on four screens. Remove one, then try again.",
+  ],
+  "too-many-devices": [
+    "Cette place a déjà quatre appareils. Déconnectez-en un, puis réessayez.",
+    "This seat already has four devices. Disconnect one, then try again.",
+  ],
+  "link-expired": [
+    "Ce code QR a déjà servi ou n’est plus valable. Affichez-en un nouveau, puis scannez-le.",
+    "This QR code has been used or has expired. Show a new one, then scan it.",
   ],
   "game-started": [
     "La partie a déjà commencé. Rejoignez un autre salon.",

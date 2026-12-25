@@ -27,8 +27,8 @@ The checklist below records implemented parts, not completion of every phase's
 acceptance criteria. The user clarified on 1 October 2026 that PC is the priority:
 the board fills the desktop viewport, player HUDs sit at its corners and details
 open only when requested. Minimum layout target: 1280×720; main review sizes:
-1440×900 and 1920×1080. Mobile is best effort, with a dedicated adaptation optional
-later. The replacement desktop layout is locally verified at all three sizes,
+1440×900 and 1920×1080. Phones and televisions became supported targets in December
+2026; see [Ways to play](../README.md#ways-to-play). The replacement desktop layout is locally verified at all three sizes,
 including a full four-context match, real drand proof export and an independent
 visual review with no remaining material defects. The deployed Preview passes
 the four production browser scenarios. Target-PC FPS, human group playtest,
@@ -102,12 +102,13 @@ results and the distinction between live gameplay and presentation fixtures.
       without HUD collisions, and an off-turn debtor's decision (Worker unmodified)
 - [x] Confirm the PC replacement against the remote Worker Preview
 - [ ] Measure active-animation FPS on a documented desktop PC/GPU; retain Three.js
-      without making optional phone support determine the renderer
+- [ ] Try a whole match on real phones (iPhone and Android) and on a real television, and
+      record the devices, the frame rate and what broke
 
 **Done when:** a full four-seat match is playable in the desktop 3D client at all
 three layout targets, essential choices are visible without opening unrelated
 tools, and measured performance on the documented target PC meets the chosen
-budget. Aiming for 60 fps is a PC target, not an unverified claim or a phone gate.
+budget. Aiming for 60 fps is a PC target, not an unverified claim.
 
 ## Phase 4 - Accounts & matchmaking (1–2 weeks)
 
@@ -144,4 +145,4 @@ budget. Aiming for 60 fps is a PC target, not an unverified claim or a phone gat
 
 - Ranked mode + seasons, 2v2 teams, spectating, replay viewer (from R2 logs),
   cosmetics (pawn skins, dice skins, board themes), friends & invites; optional
-  mobile/touch adaptation, PWA installation and Capacitor app-store build.
+  PWA installation and Capacitor app-store build.

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ActionSchema, RoomConfigSchema } from "./index.js";
+import {
+  ActionSchema,
+  ClientMessageSchema,
+  CreateRoomSchema,
+  RoomConfigSchema,
+} from "./index.js";
 
 describe("Game duration settings", () => {
   it("defaults to 120 minutes and accepts exact durations or explicit unlimited duration", () => {
@@ -85,4 +90,46 @@ it("drops a rule that no longer exists and still refuses an unknown one", () => 
     RoomConfigSchema.parse({}),
   );
   expect(RoomConfigSchema.safeParse({ botsCheat: true }).success).toBe(false);
+});
+
+describe("Screens and devices", () => {
+  it("opens a room for a player or for a television, never for both", () => {
+    expect(CreateRoomSchema.parse({ name: "Alex" })).toEqual({
+      name: "Alex",
+      bots: 0,
+    });
+    expect(CreateRoomSchema.parse({ screen: true })).toEqual({ screen: true });
+    for (const body of [
+      { screen: true, name: "Alex" },
+      { screen: true, bots: 1 },
+      { screen: false },
+      { screen: true, config: { startExtraRoll: true } },
+    ])
+      expect(CreateRoomSchema.safeParse(body).success).toBe(false);
+  });
+
+  it("accepts the operations about them and nothing beside", () => {
+    const accepts = (message: unknown) =>
+      ClientMessageSchema.safeParse(message).success;
+    const op = (value: unknown) => ({ type: "lobby", id: "one", op: value });
+    const screen = "0123456789abcdef";
+    for (const message of [
+      { type: "display", tv: true },
+      { type: "display", tv: false },
+      op({ type: "link-device", seat: 7 }),
+      op({ type: "unlink-devices" }),
+      op({ type: "remove-screen", screen }),
+    ])
+      expect(accepts(message)).toBe(true);
+    for (const message of [
+      { type: "display" },
+      { type: "display", tv: 1 },
+      { type: "display", tv: true, seat: 0 },
+      op({ type: "link-device" }),
+      op({ type: "link-device", seat: 8 }),
+      op({ type: "unlink-devices", seat: 0 }),
+      op({ type: "remove-screen", screen: "tv" }),
+    ])
+      expect(accepts(message)).toBe(false);
+  });
 });

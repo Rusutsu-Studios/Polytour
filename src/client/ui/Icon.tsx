@@ -56,15 +56,15 @@ const ICONS = {
   ),
   people: (
     <>
-      <circle className="tone" cx="16.4" cy="8.4" r="2.9" />
+      <circle className="tone" cx="16.8" cy="8" r="3.3" />
       <path
         className="tone"
-        d="M12.5 19.6h8.3c0-3.6-1.6-5.6-4.3-5.6-1.9 0-3.3 1-4 2.8z"
+        d="M14 20.4h8.4c0-4.6-2-7-5.6-7-1.7 0-3 .5-4 1.5z"
       />
-      <circle className="solid" cx="8.8" cy="7.7" r="3.5" />
+      <circle className="solid" cx="8.6" cy="7.2" r="4" />
       <path
         className="solid"
-        d="M3 19.9c0-3.8 2.2-5.9 5.8-5.9s5.8 2.1 5.8 5.9z"
+        d="M1.7 20.6c0-5 2.5-7.6 6.9-7.6s6.9 2.6 6.9 7.6z"
       />
     </>
   ),
@@ -104,13 +104,10 @@ const ICONS = {
   ),
   book: (
     <>
-      <path
-        className="tone"
-        d="M13.6 7.2c2-1.2 4.3-1.8 7-1.8v12.4c-2.7 0-5 .5-7 1.6z"
-      />
+      <path className="tone" d="M5.4 16.8h14v4.4h-14z" />
       <path
         className="solid"
-        d="M10.4 7.2c-2-1.2-4.3-1.8-7-1.8v12.4c2.7 0 5 .5 7 1.6z"
+        d={`M7.2 1.8h10.6a2 2 0 0 1 2 2v13.4H7.2a1.5 1.5 0 0 0 0 3h12.6v2H7.2a3.6 3.6 0 0 1-3.6-3.6V5.4a3.6 3.6 0 0 1 3.6-3.6zM11.9 4.8c-2 0-3.3 1.1-3.4 2.9h2.2c0-.6.4-1 1.1-1s1.2.4 1.2 1c0 .5-.3.8-.9 1.2-.9.6-1.3 1.2-1.3 2.4h2.1c0-.6.2-.9 1-1.4.9-.6 1.4-1.3 1.4-2.3 0-1.7-1.4-2.8-3.4-2.8z${hole(11.9, 13.5, 1.35)}`}
       />
     </>
   ),
@@ -129,12 +126,12 @@ const ICONS = {
   ),
   journal: (
     <>
-      <path d="M3 7.8h4M3 12h4M3 16.2h4" />
-      <path className="tone" d="M9 6h9v8H9z" />
+      <path className="tone" d="M8.6 5.6h9v5.4h-9z" />
       <path
         className="solid"
-        d="M7.2 3.4h11.6a1.4 1.4 0 0 1 1.4 1.4v14.4a1.4 1.4 0 0 1-1.4 1.4H7.2a1.4 1.4 0 0 1-1.4-1.4V4.8a1.4 1.4 0 0 1 1.4-1.4zM9 6.6v5.2h8V6.6z"
+        d="M6.8 2.2h11.8a2.2 2.2 0 0 1 2.2 2.2v15.2a2.2 2.2 0 0 1-2.2 2.2H6.8a2.2 2.2 0 0 1-2.2-2.2V4.4a2.2 2.2 0 0 1 2.2-2.2zM9.2 6v4.6h7.8V6zM9.2 13.6v1.9h7.8v-1.9zM9.2 17v1.9h5V17z"
       />
+      <path d="M2.8 7.4h3.4M2.8 12h3.4M2.8 16.6h3.4" />
     </>
   ),
   bolt: (
@@ -148,12 +145,19 @@ const ICONS = {
   ),
   settings: (
     <>
-      <circle className="tone" cx="12" cy="12" r="4" />
+      <circle className="tone" cx="12" cy="12" r="4.4" />
       <path
         className="solid"
-        d={`M10.3 2.7h3.4l.6 2.7 1.7.7 2.4-1.5 2.4 2.4-1.5 2.4.7 1.7 2.7.6v3.4l-2.7.6-.7 1.7 1.5 2.4-2.4 2.4-2.4-1.5-1.7.7-.6 2.7h-3.4l-.6-2.7-1.7-.7-2.4 1.5-2.4-2.4 1.5-2.4-.7-1.7-2.7-.6v-3.4l2.7-.6.7-1.7-1.5-2.4 2.4-2.4 2.4 1.5 1.7-.7z${hole(12, 13.4, 4.2)}`}
-        transform="translate(1.3 .1) scale(.89)"
+        d={`M12 4.4a7.6 7.6 0 1 0 0 15.2 7.6 7.6 0 1 0 0-15.2z${hole(12, 12, 3.5)}`}
       />
+      {[0, 45, 90, 135, 180, 225, 270, 315].map((turn) => (
+        <path
+          key={turn}
+          className="solid"
+          transform={`rotate(${turn} 12 12)`}
+          d="M10.6 1.4h2.8a.8.8 0 0 1 .8.7l.6 4.1H9.2l.6-4.1a.8.8 0 0 1 .8-.7z"
+        />
+      ))}
     </>
   ),
   pulse: <path className="bold" d="M2.6 12.6h4.2l2.8-7 4.6 13.2 2.8-6.2h4.4" />,
@@ -164,6 +168,14 @@ const ICONS = {
       <circle className="tone" cx="12" cy="8.2" r="2.5" />
       <circle className="tone" cx="19" cy="14" r="2.5" />
     </>
+  ),
+  more: (
+    <path
+      className="solid"
+      d={[4.6, 12, 19.4]
+        .map((x) => `M${x - 2.3} 12a2.3 2.3 0 1 0 4.6 0 2.3 2.3 0 1 0-4.6 0z`)
+        .join("")}
+    />
   ),
   search: (
     <>
@@ -181,7 +193,7 @@ const ICONS = {
   pause: (
     <path
       className="solid"
-      d="M5.8 4.6h3.4v14.8H5.8zM14.8 4.6h3.4v14.8h-3.4z"
+      d="M6.3 3.8h2.6a1.4 1.4 0 0 1 1.4 1.4v13.6a1.4 1.4 0 0 1-1.4 1.4H6.3a1.4 1.4 0 0 1-1.4-1.4V5.2a1.4 1.4 0 0 1 1.4-1.4zM15.1 3.8h2.6a1.4 1.4 0 0 1 1.4 1.4v13.6a1.4 1.4 0 0 1-1.4 1.4h-2.6a1.4 1.4 0 0 1-1.4-1.4V5.2a1.4 1.4 0 0 1 1.4-1.4z"
     />
   ),
   fullscreen: (
@@ -247,12 +259,65 @@ const ICONS = {
       />
     </>
   ),
-  screen: (
+  /** A television, with the aerial that no computer has. */
+  tv: (
     <>
-      <path className="tone" d="M6.5 6.5h11v6.5h-11z" />
+      <path className="tone" d="M4.6 9h14.8v7.6H4.6z" />
+      <path className="bold" d="M7.8 2.4 12 6.4l4.2-4" />
       <path
         className="solid"
-        d="M4.8 4.4h14.4v10.8H4.8zM7.2 6.8v6h9.6v-6zM3 18.2h18v1.6H3z"
+        d="M4.6 5.8h14.8A2.6 2.6 0 0 1 22 8.4v8.8a2.6 2.6 0 0 1-2.6 2.6H4.6A2.6 2.6 0 0 1 2 17.2V8.4a2.6 2.6 0 0 1 2.6-2.6zM5 8.8v8h14v-8z"
+      />
+      <path className="bold" d="M7.4 20.4v1.2M16.6 20.4v1.2" />
+    </>
+  ),
+  /** What a phone is in front of a television. */
+  gamepad: (
+    <>
+      <circle className="tone" cx="16.2" cy="11.8" r="2.8" />
+      <path className="tone" d="M4.8 9h6v6h-6z" />
+      <path
+        className="solid"
+        d={`M7.4 5.4h9.2c3 0 4.8 2 5.3 5.2l.8 5.2c.4 3-2.9 4.6-4.9 2.4l-1.9-2.2H8.1l-1.9 2.2c-2 2.2-5.3.6-4.9-2.4l.8-5.2c.5-3.2 2.3-5.2 5.3-5.2zM6.9 8.6v1.9H5v2h1.9v1.9h2v-1.9h1.9v-2H8.9V8.6z${hole(14.8, 12.9, 1.3)}${hole(17.5, 10.2, 1.3)}`}
+      />
+    </>
+  ),
+  /** The whole table, seen as on the screen. */
+  board: (
+    <>
+      <path className="tone" d="M12 6.8 19.2 12 12 17.2 4.8 12z" />
+      <path
+        className="solid"
+        d="M12 2.6 23 10.7a1.6 1.6 0 0 1 0 2.6L12 21.4 1 13.3a1.6 1.6 0 0 1 0-2.6zM12 7 5.2 12l6.8 5 6.8-5z"
+      />
+    </>
+  ),
+  eye: (
+    <>
+      <circle className="tone" cx="12" cy="12" r="4.4" />
+      <path
+        className="solid"
+        d="M12 4.4c5 0 8.9 2.9 10.9 6.7a2 2 0 0 1 0 1.8c-2 3.8-5.9 6.7-10.9 6.7S3.1 16.7 1.1 12.9a2 2 0 0 1 0-1.8C3.1 7.3 7 4.4 12 4.4zM12 7.6a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 1 0 0-8.8z"
+      />
+      <circle className="solid" cx="12" cy="12" r="1.9" />
+    </>
+  ),
+  /** For whoever films the match: a camera. */
+  camera: (
+    <>
+      <circle className="tone" cx="8.7" cy="12" r="3.4" />
+      <path
+        className="solid"
+        d={`M4.4 5.4h8.6a3 3 0 0 1 3 3v7.2a3 3 0 0 1-3 3H4.4a3 3 0 0 1-3-3V8.4a3 3 0 0 1 3-3z${hole(8.7, 12, 2.6)}M17.4 10.3l3.9-2.5a.9.9 0 0 1 1.4.8v6.8a.9.9 0 0 1-1.4.8l-3.9-2.5z`}
+      />
+    </>
+  ),
+  phone: (
+    <>
+      <path className="tone" d="M7.4 5h9.2v12.4H7.4z" />
+      <path
+        className="solid"
+        d={`M7.8 1.4h8.4a2.8 2.8 0 0 1 2.8 2.8v15.6a2.8 2.8 0 0 1-2.8 2.8H7.8A2.8 2.8 0 0 1 5 19.8V4.2a2.8 2.8 0 0 1 2.8-2.8zM7.6 5.2v11.6h8.8V5.2z${hole(12, 19.7, 1.35)}`}
       />
     </>
   ),
@@ -269,8 +334,12 @@ const ICONS = {
   ),
   sound: (
     <>
-      <path className="solid" d="M11 5v14l-4.2-3.6H3.6V8.6h3.2z" />
-      <path d="M15.2 9a4.4 4.4 0 0 1 0 6M18.2 6a8.6 8.6 0 0 1 0 12" />
+      <path
+        className="solid"
+        d="M12 4.5v15a1 1 0 0 1-1.700.7L6.2 16.4H3a1.6 1.6 0 0 1-1.6-1.6V9.2A1.6 1.6 0 0 1 3 7.6h3.2l4.1-3.8a1 1 0 0 1 1.700.7z"
+      />
+      <path className="bold" d="M15.6 9.2a4.2 4.2 0 0 1 0 5.6" />
+      <path className="bold" d="M18.9 6.2a8.6 8.6 0 0 1 0 11.6" />
     </>
   ),
   music: (
@@ -282,8 +351,11 @@ const ICONS = {
   ),
   muted: (
     <>
-      <path className="solid" d="M11 5v14l-4.2-3.6H3.6V8.6h3.2z" />
-      <path d="m15.6 9.4 5.4 5.2M21 9.4l-5.4 5.2" />
+      <path
+        className="solid"
+        d="M12 4.5v15a1 1 0 0 1-1.700.7L6.2 16.4H3a1.6 1.6 0 0 1-1.6-1.6V9.2A1.6 1.6 0 0 1 3 7.6h3.2l4.1-3.8a1 1 0 0 1 1.700.7z"
+      />
+      <path className="bold" d="m16 9.2 5.6 5.6M21.6 9.2 16 14.8" />
     </>
   ),
   plus: <path className="bold" d="M12 4.8v14.4M4.8 12h14.4" />,

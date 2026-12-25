@@ -21,7 +21,7 @@ export type SettingsTab = "rules" | "game" | "video" | "audio" | "debug";
 const TAB_ICONS = {
   rules: "sliders",
   game: "dice",
-  video: "screen",
+  video: "graphics",
   audio: "sound",
   debug: "pulse",
 } as const satisfies Record<SettingsTab, string>;

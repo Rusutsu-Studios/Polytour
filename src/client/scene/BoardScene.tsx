@@ -23,6 +23,7 @@ import {
 } from "../../shared/board/index.js";
 import type {
   GameConfig,
+  GameEvent,
   KeepCard,
   PublicState,
   Seat,
@@ -41,11 +42,12 @@ import {
   type BoardCenter as BoardCenterId,
   DEFAULT_BOARD_CENTER,
 } from "../board-center.js";
-import { clampBoardZoom, interfaceZoom } from "../board-view.js";
+import { clampBoardZoom, useInterfaceZoom } from "../board-view.js";
 import { chargeLevel, diceCharge } from "../dice-charge.js";
-import type { AnimationContext } from "../director/director.js";
+import type { AnimationContext, SceneAnimator } from "../director/director.js";
 import { director, useDirector } from "../director/director.js";
 import { stillPlayer } from "../director/stills.js";
+import { isHandheld } from "../display.js";
 import { useLocale } from "../i18n.js";
 import type { ClientSettings } from "../settings/store.js";
 import {
@@ -69,11 +71,14 @@ import {
 import {
   type BoardOrientation,
   type BoardPan,
+  type BoardRoom,
+  boardLean,
   boardScreenHit,
   boardViewRotation,
   DEFAULT_BOARD_ORIENTATION,
   frameBoard,
   initializeBoardCamera,
+  nearestLot,
 } from "./board-framing.js";
 import {
   BASE_HALF,
@@ -172,6 +177,7 @@ import {
 import { AMBIENT, SHADES, SUN } from "./toon.js";
 import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./town-layout.js";
 import { useAmbientLife } from "./use-ambient-life.js";
+import { type ShotSubject, useBoardShot } from "./use-board-shot.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -215,9 +221,13 @@ type BoardProps = {
   /** And the part that tilts it toward the player. */
   pitch?: number;
   onBoardHitTest?: (test: BoardHitTest) => void;
+  /** The part of the layer the page leaves to the board, on a phone. */
+  room?: BoardRoom | null;
+  /** A pawn sets off for this space. */
+  onDeparture?: (tile: number) => void;
   onWebGlAvailableChange?: (available: boolean) => void;
   pan?: BoardPan;
-  graphics?: Exclude<ClientSettings["graphics"], "toaster">;
+  graphics?: Quality;
   /** What fills the middle of the board. */
   center?: BoardCenterId;
   saleSeat?: Seat;
@@ -231,6 +241,8 @@ type BoardProps = {
    * would name only one of two people who share the screen.
    */
   seatsHere?: readonly Seat[];
+  /** A television speaks to the whole room: nobody on it is "You". */
+  forRoom?: boolean;
 };
 
 export type PawnChoice = Readonly<Partial<Record<Seat, PawnId>>>;
@@ -1228,10 +1240,44 @@ function HeldCards({ state, card }: { state: PublicState; card: KeepCard }) {
 
 /** Where the cup starts from while no city hosts the championship. */
 const STADIUM_TILE = 16;
+const ISLAND_TILE = 8;
+
+/** What the page leaves to the board, once its own stylesheet says so. */
+function readRoom(layer: HTMLElement): BoardRoom | null {
+  const piece = layer.parentElement?.querySelector(".board-room");
+  if (!piece?.getClientRects().length) return null;
+  const all = layer.getBoundingClientRect();
+  const part = piece.getBoundingClientRect();
+  return {
+    top: Math.round(part.top - all.top),
+    right: Math.round(all.right - part.right),
+    bottom: Math.round(all.bottom - part.bottom),
+    left: Math.round(part.left - all.left),
+  };
+}
+
+/** The pan that brings a space to the middle of the board's room. */
+function panTo(
+  tile: number,
+  rotation: THREE.Quaternion,
+  bounds: THREE.Box3,
+): BoardPan {
+  const [x, z] = tileCenter(tile);
+  const spot = new THREE.Vector3(x, LOT_TOP, z)
+    .applyQuaternion(rotation)
+    .applyMatrix4(
+      initializeBoardCamera(new THREE.OrthographicCamera()).matrixWorldInverse,
+    );
+  return {
+    x: (bounds.min.x + bounds.max.x) / 2 - spot.x,
+    y: (bounds.min.y + bounds.max.y) / 2 - spot.y,
+  };
+}
 
 function SceneContent(props: BoardProps) {
   const { state, preview, zoom = 1, pan, onBoardHitTest } = props;
-  const { pawns: chosenPawns, spotlight } = props;
+  const { pawns: chosenPawns, spotlight, room, onDeparture } = props;
+  const targets = choiceTargets(props);
   const seated = useMemo(() => {
     if (state && !preview) return state.players.map((player) => player.seat);
     if (chosenPawns) return SEATS.filter((seat) => chosenPawns[seat]);
@@ -1295,6 +1341,8 @@ function SceneContent(props: BoardProps) {
   const { camera, scene, invalidate, size, gl, viewport } = useThree();
   const cameraRef = useRef(camera);
   cameraRef.current = camera;
+  const departure = useRef(onDeparture);
+  departure.current = onDeparture;
   const life = useAmbientLife({ state, preview, lowGraphics });
   const pawns = useRef<(THREE.Group | null)[]>([]);
   const dice = useRef<(THREE.Group | null)[]>([]);
@@ -1364,19 +1412,38 @@ function SceneContent(props: BoardProps) {
     [dieGeometry],
   );
 
+  const shot = useBoardShot(
+    Boolean(targets || spotlight || props.won) ||
+      selling ||
+      (pending != null &&
+        "tile" in pending &&
+        Boolean(props.seatsHere?.includes(pending.seat))),
+  );
+  // A small screen held in the hand: a television and a desktop never move, nor
+  // does a view its player has locked.
+  const near = useRef(false);
+  near.current =
+    !preview &&
+    !props.forRoom &&
+    !props.viewLocked &&
+    (room !== null || isHandheld());
+  const hudZoom = useInterfaceZoom();
   // biome-ignore lint/correctness/useExhaustiveDependencies: R3F resets the orthographic frustum on DPR changes; restore the board framing.
   useEffect(() => {
-    if (camera instanceof THREE.OrthographicCamera)
-      frameBoard(
+    if (camera instanceof THREE.OrthographicCamera) {
+      const rest = frameBoard(
         camera,
         size.width,
         size.height,
         Boolean(preview),
         zoom,
         pan,
-        interfaceZoom(),
+        hudZoom,
         rotation,
+        room,
       );
+      shot.restAt({ camera, rotation, zoom, pan: rest.pan, frame: rest.frame });
+    }
     invalidate();
   }, [
     camera,
@@ -1385,8 +1452,11 @@ function SceneContent(props: BoardProps) {
     viewport.dpr,
     zoom,
     pan,
+    hudZoom,
     rotation,
+    room,
     preview,
+    shot,
     invalidate,
   ]);
 
@@ -1405,6 +1475,56 @@ function SceneContent(props: BoardProps) {
     });
     return () => onBoardHitTest(() => false);
   }, [camera, gl, onBoardHitTest, rotation]);
+  const spaceUnder = (event: MouseEvent) => {
+    if (!(camera instanceof THREE.OrthographicCamera)) return null;
+    const bounds = gl.domElement.getBoundingClientRect();
+    return nearestLot(
+      camera,
+      bounds.width,
+      bounds.height,
+      event.clientX - bounds.left,
+      event.clientY - bounds.top,
+      rotation,
+      targets ?? getBoard(boardConfig).map((_, index) => index),
+      targets ? 30 : 14,
+    );
+  };
+  // During a close-up the board goes back under the finger: the space it touched
+  // is the one that was there.
+  const touched = useRef<number | null>(null);
+  const press = useRef<(event: PointerEvent) => void>(() => {});
+  press.current = (event) => {
+    touched.current = shot.on ? spaceUnder(event) : null;
+  };
+  const pick = useRef<(event: MouseEvent) => void>(() => {});
+  pick.current = (event) => {
+    // Only a choice waits for the table: a space can be read at any time.
+    if (targets && props.saleBlocked) return;
+    const tile = touched.current ?? (room ? spaceUnder(event) : null);
+    if (tile === null) return;
+    event.stopPropagation();
+    props.onSelect(tile);
+  };
+  useEffect(() => {
+    if (preview) return;
+    // Before the meshes hear of it: they only answer for what is right under.
+    const canvas = gl.domElement;
+    // Safari says that a finger clicks like a mouse; it presses like a finger.
+    let finger = false;
+    const down = (event: PointerEvent) => {
+      finger = event.pointerType === "touch";
+      press.current(event);
+    };
+    const click = (event: MouseEvent) => {
+      if (finger) pick.current(event);
+    };
+    canvas.addEventListener("pointerdown", down);
+    canvas.addEventListener("click", click);
+    return () => {
+      canvas.removeEventListener("pointerdown", down);
+      canvas.removeEventListener("click", click);
+    };
+  }, [gl, preview]);
   useEffect(() => {
     if (preview) return;
     let propertyEffectGeneration = 0;
@@ -1679,6 +1799,7 @@ function SceneContent(props: BoardProps) {
     const pictures = stillPlayer(snap);
     function cancel() {
       pictures.stop();
+      shot.cut();
       propertyEffectGeneration += 1;
       cashEffectGeneration += 1;
       for (const [timeline, done] of timelines.current) {
@@ -2092,7 +2213,28 @@ function SceneContent(props: BoardProps) {
       if (!charge) dropDice();
       else if (charge.thrown === null) takeDice(charge.seat);
     });
-    const unregister = director.register({
+    /** What to show from closer: a piece on its way, or the space of an event. */
+    function subjectOf(event: GameEvent): ShotSubject | null {
+      switch (event.type) {
+        case "PlayerMoved":
+        case "SentToIsland":
+          return pawns.current[event.seat];
+        case "ChampionshipChanged":
+          return event.host && championFlight.current;
+        case "PropertyBought":
+        case "PropertyUpgraded":
+        case "PropertyDowngraded":
+        case "PropertyGiven":
+        case "BoughtOut":
+        case "ShieldRaised":
+        case "ShieldBroken":
+        case "PowerCut":
+          return event.tile;
+        default:
+          return null;
+      }
+    }
+    const animator: SceneAnimator = {
       snap,
       cancel,
       animate: async (event, context) => {
@@ -2101,7 +2243,24 @@ function SceneContent(props: BoardProps) {
         if (event.type === "PropertySold")
           void showGain(event.tile, event.amount, context);
         const rule = boardRule(context.next.config);
-        if (!(await animateCash(cashTransfer(event, rule), context))) return;
+        const transfer = cashTransfer(event, rule);
+        const subject = subjectOf(event);
+        const comeCloser = () => {
+          if (subject !== null && near.current && context.playbackRate === 1)
+            shot.show(event, subject);
+        };
+        // The price of a space lands on it. All other money crosses the whole
+        // board, and so do the dice and an exchange.
+        if (subject !== null && transfer?.to === null) comeCloser();
+        else if (
+          transfer ||
+          event.type === "DiceRolled" ||
+          event.type === "PropertiesSwapped" ||
+          context.playbackRate > 1
+        )
+          shot.leave();
+        if (!(await animateCash(transfer, context))) return;
+        comeCloser();
         // The outline of the space ahead stays through the walk and the
         // decision that opens there; any later event clears it.
         if (
@@ -2253,6 +2412,7 @@ function SceneContent(props: BoardProps) {
             timeline.set({}, {}, budget);
           }, context);
         } else if (event.type === "PlayerMoved") {
+          departure.current?.(event.position);
           const pawn = pawns.current[event.seat];
           if (!pawn) return;
           restKeys();
@@ -2415,6 +2575,7 @@ function SceneContent(props: BoardProps) {
           event.type === "SentToIsland" ||
           event.type === "PlayerBankrupt"
         ) {
+          if (event.type === "SentToIsland") departure.current?.(ISLAND_TILE);
           const pawn = pawns.current[event.seat];
           if (!pawn) return;
           if (event.type === "PlayerBankrupt")
@@ -2704,6 +2865,14 @@ function SceneContent(props: BoardProps) {
           );
         }
       },
+    };
+    const unregister = director.register({
+      ...animator,
+      // The view goes back after the event, which never waits for it.
+      animate: async (event, context) => {
+        await animator.animate(event, context);
+        shot.end(event);
+      },
     });
     return () => {
       stopWatching();
@@ -2722,6 +2891,7 @@ function SceneContent(props: BoardProps) {
     cashColor,
     destinationOutlines,
     pipMaterial,
+    shot,
   ]);
 
   useLayoutEffect(() => {
@@ -2870,6 +3040,7 @@ function SceneContent(props: BoardProps) {
             pawn={props.pawns?.[seat] ?? DEFAULT_PAWNS[seat]}
             own={
               !preview &&
+              !props.forRoom &&
               props.seatsHere?.length === 1 &&
               props.seatsHere[0] === seat
             }
@@ -2989,25 +3160,18 @@ function SaleLabels({
   pan,
   rotation = DEFAULT_BOARD_ROTATION,
   yaw,
+  room,
   width,
   height,
 }: BoardProps & { width: number; height: number }) {
   const { t } = useLocale();
   const targets = saleTargets(state, saleSeat);
+  const hudZoom = useInterfaceZoom();
   const camera = useMemo(() => {
     const value = initializeBoardCamera(new THREE.OrthographicCamera());
-    frameBoard(
-      value,
-      width,
-      height,
-      false,
-      zoom,
-      pan,
-      interfaceZoom(),
-      rotation,
-    );
+    frameBoard(value, width, height, false, zoom, pan, hudZoom, rotation, room);
     return value;
-  }, [width, height, zoom, pan, rotation]);
+  }, [width, height, zoom, pan, hudZoom, rotation, room]);
   if (!state || !targets.length || !width || !height) return null;
   return (
     <fieldset
@@ -3052,6 +3216,24 @@ function SaleLabels({
   );
 }
 
+/** What the 3D board draws: "toaster" has none. */
+type Quality = Exclude<ClientSettings["graphics"], "toaster">;
+/** Pixels drawn per CSS pixel. Between two values, the screen's own is kept. */
+const DESKTOP_DPR: Record<Quality, number | [number, number]> = {
+  high: [1, 1.5],
+  low: 1,
+  potato: 0.75,
+};
+/**
+ * A phone packs three pixels where a desktop has one, and shows a board four
+ * times smaller: its words need two, for no more pixels than a laptop draws.
+ */
+const PHONE_DPR: Record<Quality, number | [number, number]> = {
+  high: [1, 2.5],
+  low: [1, 2],
+  potato: 1,
+};
+
 export default function BoardScene(props: BoardProps) {
   const graphics = props.graphics ?? "high";
   const lowGraphics = graphics !== "high";
@@ -3063,7 +3245,13 @@ export default function BoardScene(props: BoardProps) {
   const [orientation, setOrientation] = useState<BoardOrientation>(
     DEFAULT_BOARD_ORIENTATION,
   );
-  const rotation = useMemo(() => boardViewRotation(orientation), [orientation]);
+  const [room, setRoom] = useState<BoardRoom | null>(null);
+  const lean = boardLean(size.width, size.height, props.preview ? null : room);
+  const pitch = orientation.pitch + lean;
+  const rotation = useMemo(
+    () => boardViewRotation({ yaw: orientation.yaw, pitch }),
+    [orientation.yaw, pitch],
+  );
   const hitTest = useRef<BoardHitTest>(() => false);
   const setHitTest = useCallback((test: BoardHitTest) => {
     hitTest.current = test;
@@ -3074,6 +3262,7 @@ export default function BoardScene(props: BoardProps) {
   );
   const requestedZoom = clampBoardZoom(props.zoom ?? 1);
   const [zoom, setZoom] = useState(requestedZoom);
+  const hudZoom = useInterfaceZoom();
   const framing = useMemo(
     () =>
       frameBoard(
@@ -3083,10 +3272,34 @@ export default function BoardScene(props: BoardProps) {
         Boolean(props.preview),
         zoom,
         undefined,
-        interfaceZoom(),
+        hudZoom,
         rotation,
+        room,
       ),
-    [size.width, size.height, props.preview, zoom, rotation],
+    [size.width, size.height, props.preview, zoom, hudZoom, rotation, room],
+  );
+  // On a phone, a view brought closer goes where the pawn goes, then to the space
+  // being decided. While a space is to be picked, the player looks around.
+  const [departure, setDeparture] = useState<number | null>(null);
+  const deciding = props.state?.pending ?? null;
+  const followed =
+    !room || props.targets || props.saleSeat !== undefined
+      ? null
+      : (departure ??
+        (deciding && "tile" in deciding
+          ? deciding.tile
+          : (props.state?.players.find(
+              ({ seat }) =>
+                seat === (deciding?.seat ?? props.state?.activeSeat),
+            )?.position ?? null)));
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the walk is over once the state shown knows about it.
+  useEffect(() => setDeparture(null), [props.state]);
+  const follow = useMemo(
+    () =>
+      followed === null
+        ? null
+        : { tile: followed, pan: panTo(followed, rotation, framing.bounds) },
+    [followed, rotation, framing.bounds],
   );
   const pan = useBoardView({
     layer,
@@ -3105,6 +3318,10 @@ export default function BoardScene(props: BoardProps) {
     orientation,
     onOrientation: setOrientation,
     canStartGesture,
+    phone: room !== null,
+    lean,
+    middle: framing.middle,
+    follow,
   });
   const resolvedProps = {
     ...props,
@@ -3112,20 +3329,30 @@ export default function BoardScene(props: BoardProps) {
     pan,
     rotation,
     yaw: orientation.yaw,
-    pitch: orientation.pitch,
+    pitch,
+    room,
+    onDeparture: room ? setDeparture : undefined,
     onBoardHitTest: setHitTest,
     targets: choiceTargets(props),
   };
   useEffect(() => {
     const element = layer.current;
     if (!element) return;
-    const observer = new ResizeObserver(([entry]) => {
-      setSize({
-        width: entry.contentRect.width,
-        height: entry.contentRect.height,
-      });
+    const observer = new ResizeObserver((entries) => {
+      const own = entries.find((entry) => entry.target === element);
+      if (own)
+        setSize({
+          width: own.contentRect.width,
+          height: own.contentRect.height,
+        });
+      const next = readRoom(element);
+      setRoom((last) =>
+        JSON.stringify(last) === JSON.stringify(next) ? last : next,
+      );
     });
     observer.observe(element);
+    const piece = element.parentElement?.querySelector(".board-room");
+    if (piece) observer.observe(piece);
     return () => observer.disconnect();
   }, []);
   return (
@@ -3140,6 +3367,11 @@ export default function BoardScene(props: BoardProps) {
       data-board-view-locked={Boolean(props.viewLocked)}
       data-board-pan-x={pan.x}
       data-board-pan-y={pan.y}
+      data-board-room={
+        room
+          ? [room.top, room.right, room.bottom, room.left].join(" ")
+          : undefined
+      }
       data-interactive-zoom={Boolean(
         props.interactiveZoom && !props.preview && !props.viewLocked,
       )}
@@ -3157,7 +3389,7 @@ export default function BoardScene(props: BoardProps) {
         orthographic
         shadows={lowGraphics ? false : { type: THREE.PCFShadowMap }}
         frameloop="demand"
-        dpr={graphics === "potato" ? 0.75 : lowGraphics ? 1 : [1, 1.5]}
+        dpr={room ? PHONE_DPR[graphics] : DESKTOP_DPR[graphics]}
         camera={{ position: [...CAMERA_OFFSET], near: 0.1, far: 100, zoom: 1 }}
         gl={{
           antialias: true,

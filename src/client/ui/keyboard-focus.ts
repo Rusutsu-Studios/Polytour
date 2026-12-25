@@ -26,6 +26,10 @@ export function followKeyboard(page: EventTarget): () => void {
 }
 if (typeof window !== "undefined") followKeyboard(window);
 
+/** The arrows of a remote control walk too, but only on a television. */
+export const startWalking = () => {
+  byKeyboard = true;
+};
 /** Whether somebody walks through the page with the keyboard right now. */
 export const walksByKeyboard = () => byKeyboard;
 

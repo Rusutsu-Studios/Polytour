@@ -799,7 +799,12 @@ describe("Leaving a paused match on purpose", () => {
     await connect(lobby);
     const gone = await quit(lobby);
     expect(await gone.json()).toEqual({ ok: true, seatKept: false });
-    expect((await reach(lobby)).status).toBe(401);
+    const { webSocket } = await reach(lobby);
+    if (!webSocket) throw new Error("Socket expected");
+    const inbox = new Inbox(webSocket);
+    inbox.send({ type: "sync", lastSeq: null });
+    expect((await inbox.closed).reason).toBe("Left room");
+    expect(inbox.messages).toEqual([]);
   }, 20_000);
 
   it("waits for the player who only disconnected", async () => {

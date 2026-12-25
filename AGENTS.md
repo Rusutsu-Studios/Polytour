@@ -7,9 +7,10 @@ CI fails if the import is missing.
 
 Polytour is a web-first, real-time multiplayer property-trading board game in the
 spirit of Business Tour / Modoo Marble (2–8 player rooms, configurable 20/60/120-minute
-limits or unlimited duration). The current target is desktop browsers with mouse and keyboard; mobile
-support is optional. It runs entirely on Cloudflare: a Worker serves the SPA and API, and
-one Durable Object per match runs the authoritative game. The visual bar is high:
+limits or unlimited duration). It is played on a PC with a mouse and keyboard, on a phone,
+or around a television with phones as controllers, all of them in the same match if
+players want ([Ways to play](README.md#ways-to-play)). It runs entirely on Cloudflare: a
+Worker serves the SPA and API, and one Durable Object per match runs the authoritative game. The visual bar is high:
 a stylized 3D board with juicy, choreographed animations.
 
 > **Status: first playable prototype.** Shared rules, 2–8 player private rooms
@@ -51,6 +52,8 @@ a stylized 3D board with juicy, choreographed animations.
 > [src/shared/board/seats.ts](src/shared/board/seats.ts), and pawns are cosmetic.
 > A new lobby holds only its creator: bots are added one by one. During a match the
 > leader can give a bot's place, or the place of a player who is gone, to someone else.
+> Up to four televisions can show a room without a place in it, and a player can use four
+> devices for one place, added with a QR code; none of this changes a rule or a saved match.
 > Two houses
 > before a first completed lap, three after; the Hotel follows on a later
 > visit to a three-house city. Direct
@@ -128,7 +131,7 @@ pnpm lint           # biome check .
 pnpm build          # vite build (client + worker)
 pnpm run deploy     # build + wrangler deploy (bare `pnpm deploy` is a pnpm builtin)
 pnpm cf-typegen     # wrangler types - rerun after any wrangler.jsonc change
-pnpm test:e2e       # desktop UI plus production Worker/socket flows
+pnpm test:e2e       # UI flows plus production Worker/socket flows
                     # first run: pnpm exec playwright install chromium
 pnpm test:ci        # tests of the CI tools, such as the split of the browser tests
 pnpm e2e:timings <folder> # new test durations from a CI run; see docs/RELEASING.md, Browser checks
@@ -181,7 +184,8 @@ verification commands exist; local browser/proof evidence stays gitignored.
 - Use the **WebSocket Hibernation API** in DOs: `this.ctx.acceptWebSocket(server, tags)`
   plus `webSocketMessage` / `webSocketClose` / `webSocketError` handlers. Never
   `server.accept()` or `addEventListener` inside a DO.
-- Per-connection identity (playerId, seat) goes in `ws.serializeAttachment()` (≤16 KB);
+- Per-connection identity (seat, or waiting member, or screen; which of a player's
+  devices) goes in `ws.serializeAttachment()` (≤16 KB);
   anything else must be reloaded from SQLite after hibernation. The constructor runs
   on every wake-up - keep it cheap: check for existing tables inside
   `blockConcurrencyWhile`; create the schema only in `init()`. Unknown and cleaned-up
@@ -197,8 +201,8 @@ verification commands exist; local browser/proof evidence stays gitignored.
   traffic), then the Matchmaker named after the hashed connection: burst 100, one
   more a minute, stored until it is whole again. Read the address only from
   `CF-Connecting-IP`, never from cookies or other headers, and never store or log it.
-  These gates cover creation attempts only. Joining and looking up a room use
-  `ROOM_ENTRY_RATE_LIMIT` (per valid room code) and `ROOM_SEARCH_RATE_LIMIT` (one
+  These gates cover creation attempts only. Joining, looking up or showing a room and
+  adding a device to a place use `ROOM_ENTRY_RATE_LIMIT` (per valid room code) and `ROOM_SEARCH_RATE_LIMIT` (one
   fixed key per location); reconnects, departures and moves have no edge limit.
   Rejections return 429 with `Retry-After` and `no-store`; creation gate
   failures return 503. Health routes answer in the Worker without a DO lookup.
@@ -269,13 +273,19 @@ every branch, PR head, commit message, PR body, and review or issue comment.
 
 ## Client & animation rules
 
+- A tab shows the whole game (`board`), a player's own answers in front of a television
+  (`controller`) or the table for everybody (`tv`); see
+  [ARCHITECTURE.md](docs/ARCHITECTURE.md#televisions-and-phones). Check a change with
+  every one it reaches. A player must always have a device that takes their answers:
+  a television shows one player's choices only when nothing else can (`tvOnly`).
 - The board owns the desktop viewport. Compact player HUDs frame it at the
   corners, two per corner from five players on; the current choice sits near the lower center. Keep history, fairness
   proofs and help behind secondary controls, and show city details on inspection.
 - Validate 1280×720, 1440×900 and 1920×1080 desktop layouts. The e2e layout
-  checks also cover 2560×1440 and 3840×2160 (`e2e/desktop-sizes.ts`). Mobile is
-  best effort and must not force the desktop match into a dashboard or scrolling
-  card stack.
+  checks also cover 2560×1440 and 3840×2160 (`e2e/desktop-sizes.ts`). Phones and
+  televisions have layouts of their own: 44 px targets and no hover on a phone, both ways
+  up; large text and four arrows on a television. They must not force the desktop match
+  into a dashboard or scrolling card stack.
 - Two animation systems with a hard boundary: **GSAP** for anything inside the R3F
   scene (camera, pawns, dice, buildings, particles) and for sequencing; **Motion** for
   DOM UI (HUD, dialogs, menus). Don't mix them on the same element.
@@ -330,8 +340,9 @@ every branch, PR head, commit message, PR body, and review or issue comment.
 - DO/protocol change → a `@cloudflare/vitest-plugin` test covering the message flow
   (connect → intent → broadcast, reconnect with `lastSeq`, alarm firing).
 - Visual change → check real browser rendering and gameplay at the three desktop
-  sizes above. Review keyboard focus, overlays, Potato PC and Toaster. A 60 fps desktop
-  target requires evidence from the target hardware; emulation does not prove it.
+  sizes above, and on a phone and a television when the change reaches them. Review
+  keyboard focus, overlays, Potato PC and Toaster. A 60 fps desktop target requires
+  evidence from the target hardware; emulation does not prove it.
 - Worker routing, `wrangler.jsonc`, or app shell change → `pnpm test:e2e`, and
   `pnpm check:wrangler` for `wrangler.jsonc`.
 

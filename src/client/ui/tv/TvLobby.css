@@ -1,0 +1,168 @@
+.lobby-shell:has(> .tv-lobby) {
+  --rays-x: calc(50vw + 200px * var(--ui-zoom));
+  --rays-y: 32%;
+}
+.tv-lobby {
+  align-items: center;
+  padding: 0 var(--gutter) calc(26px * var(--ui-zoom));
+}
+.tv-lobby .tv-panel {
+  width: 376px;
+}
+.tv-lobby .tv-world {
+  top: calc(-14px * var(--ui-zoom));
+  right: 0;
+  bottom: calc(var(--table-height, 318px) * var(--ui-zoom));
+  left: calc(var(--gutter) + 376px * var(--ui-zoom));
+}
+.tv-table {
+  position: absolute;
+  z-index: 1;
+  right: var(--page-x);
+  bottom: 26px;
+  left: calc(var(--page-x) + 376px + 26px);
+  display: grid;
+  gap: 12px;
+  zoom: var(--ui-zoom);
+}
+.tv-table-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 60px;
+}
+.tv-news {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-display);
+  font-size: 27px;
+  line-height: 1.15;
+  text-wrap: balance;
+  --icon-tone: var(--yellow);
+}
+.tv-news .spinner {
+  width: 30px;
+  height: 30px;
+}
+.tv-door-answers {
+  display: flex;
+  flex-shrink: 0;
+  gap: 12px;
+  margin-left: auto;
+}
+.tv-door-answers .button {
+  min-height: 72px;
+  padding-inline: 26px;
+  border-radius: 22px;
+  font-size: 26px;
+}
+.tv-start {
+  --depth: var(--lip-l);
+  flex-shrink: 0;
+  min-height: 72px;
+  margin-left: auto;
+  padding-inline: 30px;
+  border-radius: 22px;
+  font-size: 32px;
+}
+
+/* One small card per place, in the colour its pawn has on the board. */
+.tv-seats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tv-seat {
+  position: relative;
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  align-items: center;
+  height: 104px;
+  border: var(--outline);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: inset 0 -6px 0 var(--surface-deep);
+  animation: tv-seat-in var(--slow) var(--ease-spring) both;
+}
+@keyframes tv-seat-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8) rotate(-3deg);
+  }
+}
+.tv-seat .player-avatar {
+  width: 66px;
+  height: 100%;
+  border: 0;
+  border-right: var(--outline);
+  padding: 6px 4px 10px;
+  border-radius: 18px 0 0 18px;
+  background: color-mix(in srgb, var(--player-color) 30%, #ffffff);
+  box-shadow: inset 0 -6px 0 var(--player-color);
+}
+.tv-seat > span:not(.tv-seat-crown) {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 5px 6px 10px;
+}
+.tv-seat strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+.tv-seat strong[data-long] {
+  font-size: 18px;
+}
+.tv-seat small > .icon {
+  margin: 0 5px -3px 0;
+}
+.tv-seat small {
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-seat[data-away] .player-avatar {
+  filter: grayscale(0.7);
+}
+.tv-seat-crown {
+  position: absolute;
+  top: -13px;
+  left: -10px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 38px;
+  padding-bottom: 3px;
+  border: var(--outline);
+  border-radius: 13px;
+  background: var(--yellow);
+  box-shadow: inset 0 -3px 0 var(--yellow-lip);
+  rotate: -7deg;
+  --icon-tone: #ffffff;
+}
+.tv-seat[data-empty] {
+  display: grid;
+  grid-template-columns: 1fr;
+  place-items: center;
+  border-style: dashed;
+  background: color-mix(in srgb, #ffffff 26%, transparent);
+  box-shadow: none;
+  font-size: 19px;
+  font-weight: 800;
+  animation: none;
+}

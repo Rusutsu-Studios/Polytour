@@ -17,6 +17,7 @@ import PlayerAvatar from "./PlayerAvatar.js";
 import Show, { Confetti, ShowDialog, ShowTitle } from "./Show.js";
 import { useSeatPawns } from "./seat-pawns.js";
 import { somethingOpen } from "./skip-key.js";
+import { OPENING_MS } from "./start-order-timing.js";
 import { cardPlace } from "./table.js";
 import { LEAVE_MS } from "./useLeaving.js";
 import "./StartOrderMoment.css";
@@ -52,8 +53,6 @@ function wheelSectors(seats: readonly Seat[]) {
 
 /** The longest the opening waits for the board to load. */
 const BOARD_WAIT_MS = 2500;
-/** The band opens first, then the pointer starts. */
-const OPENING_MS = 240;
 /** What stays, at least, to read who starts. */
 const RESULT_MS = 2000;
 /** A shorter spin would only be a flicker: the answer is simply there. */

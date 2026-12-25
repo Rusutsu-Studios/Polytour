@@ -85,6 +85,17 @@
     min-height: 1.6em;
   }
 }
+/* On a phone the tags form steps too, only finer. */
+@media (orientation: portrait) and (max-width: 900px),
+  (orientation: landscape) and (max-height: 500px) {
+  .sale-tile-quote {
+    gap: 0.2em;
+    min-height: 1.45em;
+    padding: 0 0.4em 0.16em 0.3em;
+    border-width: 1.5px;
+    font-size: 12px;
+  }
+}
 .sale-tile-quote:focus-visible {
   outline: 4px solid var(--violet-deep);
   outline-offset: 2px;
