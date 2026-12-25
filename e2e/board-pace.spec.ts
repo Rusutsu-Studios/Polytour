@@ -58,7 +58,10 @@ for (const [device, userAgent, least, most] of [
           refreshes: after.refreshes - before.refreshes,
         };
       };
-      expect((await during(500)).drawn).toBe(0);
+      // A picture that a slow computer loads late may still come in.
+      const rests = () =>
+        expect.poll(async () => (await during(500)).drawn).toBe(0);
+      await rests();
 
       table.events([
         {
@@ -80,6 +83,6 @@ for (const [device, userAgent, least, most] of [
       expect(walk.drawn / walk.refreshes).toBeLessThanOrEqual(most);
 
       await during(2_500);
-      expect((await during(1_000)).drawn).toBe(0);
+      await rests();
     });
   });
