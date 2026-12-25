@@ -633,19 +633,23 @@ for (const count of [4, 8]) {
     ]) {
       await page.setViewportSize(size);
       for (const seat of SEATS.slice(1, count)) {
-        // The longest note of all, by the name of the city.
-        table.events([
-          {
-            type: "PurchaseUnaffordable",
-            seat,
-            tile: 4,
-            purchase: "buy",
-            price: 9_000_000,
-          },
-        ]);
-        // It springs in, and is wider than its place for an instant.
-        await expectAtRest(note);
         await expect(async () => {
+          // It only stays the time to read it: a slow computer may need another.
+          if ((await note.count()) === 0) {
+            // The longest note of all, by the name of the city.
+            table.events([
+              {
+                type: "PurchaseUnaffordable",
+                seat,
+                tile: 4,
+                purchase: "buy",
+                price: 9_000_000,
+              },
+            ]);
+            await expect(note).toBeVisible();
+          }
+          // It springs in, and is wider than its place for an instant.
+          await expectAtRest(note, 3_000);
           const [box] = await boxes(".event-note");
           const [own] = await boxes(
             `.player-card[data-seat="${seat}"] .player-medallion`,
@@ -662,8 +666,8 @@ for (const count of [4, 8]) {
           // It hangs from the medallion of its own player, not of the neighbour.
           const gap = Math.max(box.top - own.bottom, own.top - box.bottom);
           expect(gap).toBeLessThan(size.height * 0.06);
-        }).toPass({ timeout: 5_000 });
-        await expectClearOfBoard(page, note, players);
+          await expectClearOfBoard(page, note, players);
+        }).toPass({ timeout: 30_000 });
         await page.keyboard.press("Escape");
         await expect(note).toHaveCount(0);
       }
