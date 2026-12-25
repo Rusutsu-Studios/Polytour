@@ -47,6 +47,7 @@ export class ServerClock {
     if (socket !== this.socket) return;
     const now = performance.now();
     const trip = now - answer.t;
+    // The proof of life of a page that returns: it carries the time of day.
     if (trip < 0) return;
     // The answer left the server at some point of the trip: take its middle.
     const error = trip / 2;

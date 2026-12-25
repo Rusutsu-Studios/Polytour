@@ -95,6 +95,14 @@ describe("the time of the server", () => {
     expect(Math.abs(wrongBy(clock))).toBeLessThanOrEqual(1);
   });
 
+  it("leaves out the answer to a proof of life", () => {
+    const clock = new ServerClock();
+    const socket = new FakeSocket(clock);
+    clock.setSocket(socket);
+    clock.receive(socket, { t: Date.now(), serverNow: 0 });
+    expect(clock.now()).toBe(Date.now());
+  });
+
   it("keeps a good measure against a slow answer, unless it was wrong", () => {
     const clock = new ServerClock();
     const socket = new FakeSocket(clock);
