@@ -39,6 +39,8 @@ export class DiceTrail {
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
+        // One flat ribbon: drawn once, not each side in turn.
+        forceSinglePass: true,
         toneMapped: false,
       }),
     );

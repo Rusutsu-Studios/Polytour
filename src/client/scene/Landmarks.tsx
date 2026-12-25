@@ -645,12 +645,15 @@ function flagGeometry() {
 }
 
 function Stadium({
+  inMatch,
   hosted,
   hostSeat,
   life,
   lowGraphics,
   glaze,
 }: {
+  /** A match is on this board: a city can host the championship. */
+  inMatch: boolean;
   hosted: boolean;
   hostSeat: Seat | null;
   life: AmbientLife;
@@ -782,8 +785,10 @@ function Stadium({
             />
           </sprite>
         ))}
-      {hosted && !lowGraphics && (
-        <mesh geometry={beams} renderOrder={3}>
+      {/* There before any host, unseen: the board builds their shader as it opens, not
+          in the middle of a turn. */}
+      {inMatch && !lowGraphics && (
+        <mesh geometry={beams} visible={hosted} renderOrder={3}>
           <meshBasicMaterial
             color={glow}
             alphaMap={fade}
@@ -791,6 +796,9 @@ function Stadium({
             opacity={0.5}
             depthWrite={false}
             side={THREE.DoubleSide}
+            // One colour: which side of a beam comes first changes nothing. By itself,
+            // three.js draws the two in turn and looks their program up each time.
+            forceSinglePass
             toneMapped={false}
           />
         </mesh>
@@ -1344,6 +1352,7 @@ export function Landmarks({
         <>
           <Island />
           <Stadium
+            inMatch={state !== null}
             hosted={host !== null}
             hostSeat={hostSeat}
             life={life}
