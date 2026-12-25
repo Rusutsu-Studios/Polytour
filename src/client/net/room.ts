@@ -39,6 +39,7 @@ import {
   rememberSeat,
   renewSeat,
 } from "./saved-seats.js";
+import { serverClock } from "./server-clock.js";
 import { parseServerMessage } from "./server-message.js";
 
 const STORAGE_KEY = "polytour-room-v1";
@@ -291,6 +292,7 @@ export function useRoom(credentials: RoomCredentials | null) {
             attempt = 0;
             if (welcomeTimer) clearTimeout(welcomeTimer);
             debugController.welcome(ws, message.roomDebugVersion);
+            serverClock.setSocket(ws);
             updateConnection("online");
             setError(null);
             sequence.current = message.seq;
@@ -532,6 +534,7 @@ export function useRoom(credentials: RoomCredentials | null) {
             setConsidering({ seat: message.seat, tile: message.tile });
             break;
           case "pong":
+            serverClock.receive(ws, message);
             break;
         }
       });

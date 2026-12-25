@@ -192,6 +192,8 @@ async function enterMatch(page: Page, options: MatchFixtureOptions = {}) {
     socket = ws;
     connections += 1;
     ws.onMessage((raw) => {
+      // The music asks a room for its time whenever it likes.
+      if (String(raw).includes('"type":"ping"')) return;
       messages.push(String(raw));
       if (String(raw) === DEBUG_PING_REQUEST) {
         debugPings.push(ws);

@@ -24,6 +24,8 @@ async function mockRoom(page: Page, session = credentials) {
     connections.push(new URL(socket.url()).pathname);
     socket.onMessage((raw) => {
       const message = JSON.parse(String(raw)) as ClientMessage;
+      // The music asks a room for its time whenever it likes.
+      if (message.type === "ping") return;
       messages.push(message);
       if (message.type !== "sync") return;
       socket.send(

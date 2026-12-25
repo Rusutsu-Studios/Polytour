@@ -3,41 +3,78 @@ import { audioUrl } from "./catalogue.js";
 import { openTrack } from "./track.js";
 
 const LENGTH = 180;
+const FILE = "blob:music";
 
+/** Moves on with the clock of the test once it plays, like a real player. */
 class FakeAudio extends EventTarget {
   static last: FakeAudio;
   /** What the browser answers to each play(), in order; then it accepts. */
   static answers: (() => Promise<void>)[] = [];
-  src: string | null;
+  /** Seconds lost between a jump and its sound. */
+  static latency: number | (() => number) = 0;
+  src: string | null = null;
   volume = 1;
-  paused = true;
-  ended = false;
+  seeking = false;
   readyState = 4;
   duration = LENGTH;
-  seeks = 0;
-  private position = 0;
+  jumps: number[] = [];
+  /** How loud it was at each jump. */
+  jumpVolumes: number[] = [];
+  rates: number[] = [];
+  private stopped = true;
+  private rate = 1;
+  private place = 0;
+  private since = 0;
 
-  constructor(src: string) {
+  constructor() {
     super();
-    this.src = src;
     FakeAudio.last = this;
   }
+  private wait() {
+    const { latency } = FakeAudio;
+    const seconds = typeof latency === "number" ? latency : latency();
+    this.since = performance.now() + seconds * 1_000;
+  }
+  private settle() {
+    const now = performance.now();
+    if (!this.stopped && now > this.since)
+      this.place += ((now - this.since) / 1_000) * this.rate;
+    this.since = Math.max(now, this.since);
+  }
+  get paused() {
+    return this.stopped;
+  }
   get currentTime() {
-    return this.position;
+    this.settle();
+    return this.place;
   }
-  set currentTime(_: number) {
-    this.seeks += 1;
-    this.position = 0;
+  set currentTime(place: number) {
+    this.jumps.push(place);
+    this.jumpVolumes.push(this.volume);
+    this.place = place;
+    this.wait();
   }
-  advance(seconds: number) {
-    this.position += seconds;
+  get playbackRate() {
+    return this.rate;
+  }
+  set playbackRate(rate: number) {
+    this.settle();
+    this.rate = rate;
+    this.rates.push(rate);
+  }
+  /** The computer loses this much time: it slept, or stopped the sound. */
+  lose(seconds: number) {
+    this.settle();
+    this.place -= seconds;
   }
   play = vi.fn(async () => {
     await FakeAudio.answers.shift()?.();
-    this.paused = false;
+    this.stopped = false;
+    this.wait();
   });
   pause = vi.fn(() => {
-    this.paused = true;
+    this.settle();
+    this.stopped = true;
   });
   load = vi.fn();
   removeAttribute() {
@@ -58,11 +95,21 @@ class FakeWindow extends EventTarget {
 const refuse = (name: string) => () =>
   Promise.reject(new DOMException("No sound", name));
 
+const answer = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
+const createObjectURL = vi.fn(() => FILE);
+const revokeObjectURL = vi.fn();
+
 beforeEach(() => {
   vi.useFakeTimers();
   FakeAudio.answers = [];
+  FakeAudio.latency = 0;
+  answer.mockReset().mockImplementation(async () => new Response("music"));
+  createObjectURL.mockClear();
+  revokeObjectURL.mockClear();
   vi.stubGlobal("Audio", FakeAudio);
   vi.stubGlobal("window", new FakeWindow());
+  vi.stubGlobal("fetch", answer);
+  vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -70,58 +117,156 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open(onFailure = () => {}) {
-  const track = openTrack("bossa-antigua", onFailure);
-  return { track, media: FakeAudio.last };
+/** A piece that everybody else started `ago` seconds before. */
+function open(ago = 42) {
+  const clock = { startedAt: performance.now() - ago * 1_000 };
+  const on = { ready: vi.fn(), failure: vi.fn() };
+  const track = openTrack(
+    "bossa-antigua",
+    () => performance.now() - clock.startedAt,
+    on,
+  );
+  const media = FakeAudio.last;
+  return {
+    track,
+    media,
+    clock,
+    on,
+    /** Seconds behind everybody else. */
+    late: () =>
+      (performance.now() - clock.startedAt) / 1_000 - media.currentTime,
+  };
 }
+const pass = (delay: number) => vi.advanceTimersByTimeAsync(delay);
 
-describe("a streamed piece", () => {
-  it("starts silent and fades in", async () => {
-    const { track, media } = open();
-    expect(media.src).toBe(audioUrl("bossa-antigua"));
+describe("a piece of music", () => {
+  it("is downloaded whole before it is ready", async () => {
+    const { track, media, on } = open();
+    expect(answer).toHaveBeenCalledWith(
+      audioUrl("bossa-antigua"),
+      expect.anything(),
+    );
+    expect(media.src).toBeNull();
+    expect(on.ready).not.toHaveBeenCalled();
+    await pass(10);
+    expect(on.ready).toHaveBeenCalledTimes(1);
+    expect(media.src).toBe(FILE);
     expect(media.volume).toBe(0);
+    track.unload();
+    expect(revokeObjectURL).toHaveBeenCalledWith(FILE);
+    expect(media.src).toBeNull();
+    expect(media.load).toHaveBeenCalled();
+  });
+
+  it("starts silent where the others are, then fades in", async () => {
+    const { track, media, late } = open();
+    await pass(10);
     track.play();
     track.fade(0.4, 1_000);
-    await vi.advanceTimersByTimeAsync(500);
+    expect(media.jumps[0]).toBeCloseTo(42, 1);
+    await pass(700);
     expect(media.volume).toBeGreaterThan(0.2);
     expect(media.volume).toBeLessThan(0.4);
-    await vi.advanceTimersByTimeAsync(600);
+    await pass(600);
+    expect(media.volume).toBe(0.4);
+    expect(Math.abs(late())).toBeLessThan(0.02);
+    expect(media.jumps).toHaveLength(1);
+  });
+
+  it("makes up for a browser that is slow to start, before it is heard", async () => {
+    FakeAudio.latency = 0.18;
+    const { track, media, late } = open();
+    await pass(10);
+    track.play();
+    track.fade(0.4, 300);
+    await vi.waitUntil(() => media.volume > 0, { interval: 10 });
+    expect(media.jumps.length).toBeGreaterThan(1);
+    expect(Math.abs(late())).toBeLessThan(0.02);
+  });
+
+  it("plays on, and catches up slowly, when no start is ever on time", async () => {
+    let jumps = 0;
+    FakeAudio.latency = () => (++jumps % 2 ? 0.9 : 0.1);
+    const { track, media, late } = open();
+    await pass(10);
+    track.play();
+    track.fade(0.4, 300);
+    await pass(10_000);
+    expect(media.volume).toBe(0.4);
+    const before = media.jumps.length;
+    expect(before).toBeLessThanOrEqual(5);
+    await pass(120_000);
+    expect(media.jumps).toHaveLength(before);
+    expect(Math.abs(late())).toBeLessThan(0.021);
+  });
+
+  it("catches up on a small delay without a jump", async () => {
+    const { track, media, late } = open();
+    await pass(10);
+    track.play();
+    track.fade(0.4, 300);
+    await pass(2_000);
+    media.lose(0.08);
+    await pass(30_000);
+    expect(Math.abs(late())).toBeLessThan(0.021);
+    expect(media.jumps).toHaveLength(1);
+    expect(Math.max(...media.rates)).toBeGreaterThan(1);
+    expect(Math.max(...media.rates)).toBeLessThanOrEqual(1.01);
+    expect(media.playbackRate).toBe(1);
     expect(media.volume).toBe(0.4);
   });
 
-  it("resumes without ever seeking", async () => {
-    const { track, media } = open();
+  it("jumps, faded out, when the shared time was corrected", async () => {
+    const { track, media, clock, late } = open();
+    await pass(10);
     track.play();
-    await vi.advanceTimersByTimeAsync(0);
-    media.advance(42);
+    track.fade(0.4, 300);
+    await pass(2_000);
+    clock.startedAt -= 9_000;
+    await pass(3_000);
+    expect(media.jumpVolumes).toEqual([0, 0]);
+    expect(Math.abs(late())).toBeLessThan(0.02);
+    expect(media.volume).toBe(0.4);
+  });
+
+  it("comes back from a mute where the others are", async () => {
+    const { track, media, late } = open();
+    await pass(10);
+    track.play();
+    track.fade(0.4, 300);
+    await pass(1_000);
     track.pause();
+    await pass(20_000);
+    expect(media.paused).toBe(true);
     track.play();
-    await vi.advanceTimersByTimeAsync(0);
+    await pass(500);
     expect(media.paused).toBe(false);
-    expect(media.seeks).toBe(0);
-    expect(track.remaining()).toBe((LENGTH - 42) * 1_000);
+    expect(Math.abs(late())).toBeLessThan(0.02);
+    expect(answer).toHaveBeenCalledTimes(1);
   });
 
   it("reaches its volume when it starts later than the fade lasts", async () => {
     const { track, media } = open();
+    await pass(10);
     FakeAudio.answers = [() => new Promise((done) => setTimeout(done, 2_000))];
     track.play();
     track.fade(0.4, 300);
-    await vi.advanceTimersByTimeAsync(1_900);
+    await pass(1_900);
     expect(media.volume).toBe(0);
-    await vi.advanceTimersByTimeAsync(500);
+    await pass(1_500);
     expect(media.volume).toBe(0.4);
   });
 
   it("waits for its first sound before fading in", async () => {
     const { track, media } = open();
+    await pass(10);
     media.readyState = 0;
     track.play();
     track.fade(0.4, 300);
-    await vi.advanceTimersByTimeAsync(5_000);
+    await pass(5_000);
     expect(media.volume).toBe(0);
     media.readyState = 4;
-    await vi.advanceTimersByTimeAsync(400);
+    await pass(1_500);
     expect(media.volume).toBe(0.4);
   });
 
@@ -139,60 +284,65 @@ describe("a streamed piece", () => {
     let setBack = 0;
     const now = performance.now.bind(performance);
     vi.spyOn(performance, "now").mockImplementation(() => now() - setBack);
+    await pass(10);
     track.play();
     track.fade(0.4, 1_000);
-    await vi.advanceTimersByTimeAsync(500);
+    await pass(700);
     setBack = 1_000;
-    await vi.advanceTimersByTimeAsync(1_200);
+    await pass(4_000);
     expect(Math.min(...volumes)).toBeGreaterThanOrEqual(0);
     expect(Math.max(...volumes)).toBeLessThanOrEqual(0.4);
     expect(media.volume).toBe(0.4);
   });
 
   it("starts at the next gesture when the browser asks for one", async () => {
-    const { track, media } = open();
+    const { track, media, late } = open();
+    await pass(10);
     FakeAudio.answers = [refuse("NotAllowedError")];
     track.play();
-    await vi.advanceTimersByTimeAsync(0);
+    await pass(8_000);
     expect(media.paused).toBe(true);
     window.dispatchEvent(new Event("pointerup"));
-    await vi.advanceTimersByTimeAsync(0);
+    await pass(500);
     expect(media.paused).toBe(false);
+    expect(Math.abs(late())).toBeLessThan(0.02);
     window.dispatchEvent(new Event("click"));
     expect(media.play).toHaveBeenCalledTimes(2);
   });
 
   it("forgets that gesture once it is paused", async () => {
     const { track, media } = open();
+    await pass(10);
     FakeAudio.answers = [refuse("NotAllowedError")];
     track.play();
-    await vi.advanceTimersByTimeAsync(0);
+    await pass(0);
     track.pause();
     window.dispatchEvent(new Event("click"));
     expect(media.play).toHaveBeenCalledTimes(1);
   });
 
-  it("knows what is left, and that nothing is left at the end", async () => {
-    const { track, media } = open();
-    expect(track.remaining()).toBeNull();
-    track.play();
-    await vi.advanceTimersByTimeAsync(0);
-    media.duration = Number.NaN;
-    expect(track.remaining()).toBeNull();
-    media.paused = true;
-    media.ended = true;
-    expect(track.remaining()).toBe(0);
-  });
+  it("reports a missing or broken file, but not its own unloading", async () => {
+    answer.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    const missing = open();
+    await pass(10);
+    expect(missing.on.failure).toHaveBeenCalledTimes(1);
+    expect(missing.on.ready).not.toHaveBeenCalled();
 
-  it("reports a broken file, but not its own unloading", () => {
-    const failed = vi.fn();
-    const { track, media } = open(failed);
-    media.dispatchEvent(new Event("error"));
-    expect(failed).toHaveBeenCalledTimes(1);
-    track.unload();
-    media.dispatchEvent(new Event("error"));
-    expect(failed).toHaveBeenCalledTimes(1);
-    expect(media.src).toBeNull();
-    expect(media.load).toHaveBeenCalled();
+    const broken = open();
+    await pass(10);
+    broken.media.dispatchEvent(new Event("error"));
+    expect(broken.on.failure).toHaveBeenCalledTimes(1);
+    broken.track.unload();
+    broken.media.dispatchEvent(new Event("error"));
+    expect(broken.on.failure).toHaveBeenCalledTimes(1);
+
+    const left = open();
+    const signal = answer.mock.lastCall?.[1].signal;
+    left.track.unload();
+    await pass(10);
+    expect(signal?.aborted).toBe(true);
+    expect(left.on.ready).not.toHaveBeenCalled();
+    expect(left.on.failure).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

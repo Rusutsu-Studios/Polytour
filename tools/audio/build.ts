@@ -156,7 +156,7 @@ async function build(page: Page, id: MusicId | SoundId) {
   )) as Checked;
   const { before, peakBefore } = built.report;
   console.log(
-    `${file.padEnd(36)} ${before.toFixed(1)} LUFS, peak ${peakBefore.toFixed(1)} dB -> ${checked.loudness.toFixed(1)} LUFS, peak ${checked.peak.toFixed(1)} dB, ${checked.seconds.toFixed(2)} s`,
+    `${file.padEnd(36)} ${before.toFixed(1)} LUFS, peak ${peakBefore.toFixed(1)} dB -> ${checked.loudness.toFixed(1)} LUFS, peak ${checked.peak.toFixed(1)} dB, ${checked.seconds.toFixed(3)} s`,
   );
 }
 // Three at a time: a long piece takes a few hundred megabytes once decoded.

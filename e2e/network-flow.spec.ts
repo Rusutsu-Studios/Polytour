@@ -36,6 +36,10 @@ const welcome = (seq = 0, protocolVersion = PROTOCOL_VERSION) =>
     },
   });
 
+/** The music asks a room for its time whenever it likes: no part of these tests. */
+const asksTheTime = (message: string | Buffer) =>
+  (JSON.parse(String(message)) as { type: string }).type === "ping";
+
 async function pauseTimers(page: Page) {
   const time = new Date("2026-10-01T07:00:00Z");
   await page.clock.install({ time });
@@ -212,6 +216,7 @@ test("coalesces snapshot recovery, suppresses duplicate commands and clears thei
     sockets.push(ws);
     messages.push([]);
     ws.onMessage((message) => {
+      if (asksTheTime(message)) return;
       messages[index].push(String(message));
       if (messages[index].length === 1) ws.send(welcome());
     });
@@ -267,6 +272,7 @@ test("rules closed while offline are sent once the room is back", async ({
     sockets.push(ws);
     messages.push([]);
     ws.onMessage((message) => {
+      if (asksTheTime(message)) return;
       messages[index].push(String(message));
       if (messages[index].length === 1) ws.send(welcome());
     });
@@ -331,6 +337,7 @@ test("confirms leaving before clearing the lobby, even with a pending socket com
   await page.routeWebSocket("**/ws/room/**", (ws) => {
     sockets.push(ws);
     ws.onMessage((message) => {
+      if (asksTheTime(message)) return;
       messages.push(String(message));
       if (messages.length === 1) ws.send(welcome());
     });
@@ -561,6 +568,7 @@ test("a seat command in flight holds the others back without a flicker", async (
   await page.routeWebSocket("**/ws/room/**", (ws) => {
     sockets.push(ws);
     ws.onMessage((raw) => {
+      if (asksTheTime(raw)) return;
       const message = JSON.parse(String(raw));
       if (message.type === "sync") ws.send(welcome());
       else commands.push(message);

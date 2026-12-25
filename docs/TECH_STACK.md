@@ -26,7 +26,7 @@ versions at scaffold time and record them in `package.json`; this doc records th
 | Fonts | **`@fontsource/lilita-one`**, **`@fontsource-variable/nunito`** | The two typefaces of the interface, served from our own origin so no request leaves for a font host, and pinned like any other package. `styles/fonts.css` declares only the Latin subsets. Both fonts are under the SIL Open Font License 1.1, which allows bundling and commercial use. | Google Fonts at runtime (third-party request, late swap), files copied by hand (no versions, no licence trail). |
 | Client state | **Zustand** | Tiny; works inside and outside React (Director and R3F `useFrame` read it without re-renders). | Redux Toolkit (more ceremony), Jotai (fine, but Zustand fits the two-store model better). |
 | Networking | **`partysocket`** client | Reconnecting WebSocket with backoff; made for DO-backed rooms. Use it with `maxEnqueuedMessages: 0`: its offline buffer would replay stale intents before `sync` (see PROTOCOL.md). | Hand-rolled reconnect logic. |
-| Audio | **Howler.js** | Audio sprites, pooling, mobile unlock quirks handled. Sound effects only: the music streams through a bare media element (see ANIMATION.md, Sound). | Raw Web Audio (more work), Tone.js (music-focused, overkill). |
+| Audio | **Howler.js** | Audio sprites, pooling, mobile unlock quirks handled. Sound effects only: the music plays through a bare media element, at the same place for everybody (see ANIMATION.md, Sound). | Raw Web Audio (more work), Tone.js (music-focused, overkill). |
 | Tests | **Vitest 4** + **`@cloudflare/vitest-plugin`**, **fast-check**, **Playwright** | Engine unit + property tests, DO tests inside `workerd`, end-to-end multi-tab games. | Jest (not supported for Workers). |
 | Lint/format | **Biome** | One fast tool for lint + format. | ESLint + Prettier (slower, more config). |
 | Package manager | **pnpm** | Fast, strict. | npm/yarn. |
@@ -92,7 +92,7 @@ criterion is required for this prototype.
 3. `gltfjsx --types` to generate typed R3F components into `src/client/scene/models/`.
 4. Audio: `node tools/audio/build.ts` trims each original, brings them all to
    -20 LUFS and exports 48 kHz `.webm` (Opus), one file per sound: 80 kbps for
-   music, streamed one piece at a time, 96 kbps for effects. The originals stay out
+   music, downloaded one piece at a time, 96 kbps for effects. The originals stay out
    of the repository; `public/assets/audio/CREDITS.md` lists where each came from.
 5. Fonts: one display face + one UI face, self-hosted `woff2`, subset.
 
