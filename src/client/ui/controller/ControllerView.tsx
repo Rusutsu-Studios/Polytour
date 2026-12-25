@@ -135,7 +135,7 @@ export default function ControllerView({
     const name = state.players.find((each) => each.seat === asked?.seat)?.name;
     return shared && name ? `${name} · ${text}` : text;
   };
-  useWakeLock(playing);
+  useWakeLock(playing, game);
   useBuzz(mine ? asked : null, reducedMotion);
   // One's own turn comes before whatever was being read.
   const [answered, setAnswered] = useState(asked);

@@ -149,7 +149,7 @@ export default function MatchView({
   const { serverState, busy, starterHidden, history, reducedMotion } =
     useDirector();
   const phone = usePhoneScreen();
-  useWakeLock(game.status === "active");
+  useWakeLock(game.status === "active", game);
   // A television first has to know whether it answers for anybody.
   const [pauseOpen, setPauseOpen] = useState(
     game.pause?.kind === "paused" && display !== "tv",

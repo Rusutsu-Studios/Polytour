@@ -44,6 +44,14 @@ export function isPhone(): boolean {
 export const isHandheld = (): boolean =>
   window.matchMedia("(pointer: coarse)").matches;
 
+/** A television's own browser, not a computer plugged into one. */
+export const isTelevisionBrowser = (userAgent: string): boolean =>
+  /Web0S|NetCast|SMART-?TV|HbbTV|Android TV|GoogleTV|BRAVIA|VIDAA|\bAFT\w/i.test(
+    userAgent,
+  );
+export const onTelevision = (): boolean =>
+  isTelevisionBrowser(navigator.userAgent);
+
 /** What an address asks for: a room, how it was reached, a device to add. */
 export type Arrival = {
   /** The room of an invitation, as typed or scanned; it may be malformed. */

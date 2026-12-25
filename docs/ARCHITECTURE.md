@@ -235,6 +235,17 @@ first connected one takes over its row in `seats`, and with it the local players
 seat with somebody else, or freeing it, deletes its devices and codes. A device or a
 screen that made way for a newer one, or was disconnected, hears why when it returns.
 
+**A television that stays on.** `useWakeLock` keeps the screen on with the browser's wake
+lock. A television's own browser ignores it, and starts its screen saver after a few
+minutes without a press on the remote: LG only holds it back for a video that
+[fills the page](https://webostv.developer.lge.com/faq). There, `client/screen-video.ts`
+plays a black one behind the game. These browsers also play one media at a time, so the
+music is joined to that picture in one player, and a silent clip only stands in while
+there is no music. The clip has one small image a second and is only fetched on a
+television. After twenty minutes without any change at the table, both let the screen
+rest: an OLED panel keeps the mark of a picture left there for hours. LG promises nothing
+for a video covered by the page, so only a real television proves that this works.
+
 **A room opened by a television** has no player at first. The first person who joins
 leads it, like the first arrival in a room everybody left. It expires two hours after it
 opened if no match starts, like any other lobby.

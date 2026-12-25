@@ -64,6 +64,7 @@ import TvLink from "./ui/tv/TvLink.js";
 import TvLobby from "./ui/tv/TvLobby.js";
 import TvProblem from "./ui/tv/TvProblem.js";
 import { useTelevision } from "./ui/tv/useTelevision.js";
+import { useWakeLock } from "./useWakeLock.js";
 import "./ui/phone.css";
 
 const DEFAULT_CONFIG = RoomConfigSchema.parse({});
@@ -228,7 +229,9 @@ function App() {
     if (token && seated) noteController(token, chosenDisplay === "controller");
   }, [token, seated, chosenDisplay]);
   const tvEntry = !credentials && window.location.pathname === "/tv";
-  useTelevision(tvEntry || (credentials !== null && display === "tv"));
+  const television = tvEntry || (credentials !== null && display === "tv");
+  useTelevision(television);
+  useWakeLock(television, serverState ?? room.lobby);
   useGameAudio(
     // A television plays the sounds of the whole table around it.
     display === "tv"

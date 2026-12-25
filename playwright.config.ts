@@ -58,6 +58,7 @@ export default defineConfig({
         "home-board.spec.ts",
         "phone-layout.spec.ts",
         "tv-mode.spec.ts",
+        "tv-screen.spec.ts",
         "every-way.spec.ts",
         "streamer-door.spec.ts",
         "phone-return.spec.ts",

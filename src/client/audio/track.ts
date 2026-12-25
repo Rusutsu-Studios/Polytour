@@ -1,3 +1,5 @@
+import { onTelevision } from "../display.js";
+import { type MusicMedia, openMusicVideo } from "../screen-video.js";
 import { audioUrl, type MusicId } from "./catalogue.js";
 import { GESTURES } from "./gestures.js";
 import type { MusicTrack } from "./music.js";
@@ -24,6 +26,26 @@ const STARTED = 0.01;
 const DIP = 150;
 const RECOVERY = 300;
 
+function openMusicPlayer(): MusicMedia {
+  const media = new Audio();
+  let source: string | null = null;
+  return {
+    media,
+    load: async (file) => {
+      source = URL.createObjectURL(file);
+      media.src = source;
+    },
+    begin: () => {},
+    end: () => {},
+    unload: () => {
+      // Dropping the source is what frees the file.
+      media.removeAttribute("src");
+      media.load();
+      if (source !== null) URL.revokeObjectURL(source);
+    },
+  };
+}
+
 const clamp = (value: number, limit: number) =>
   Math.min(limit, Math.max(-limit, value));
 
@@ -40,10 +62,10 @@ export function openTrack(
   position: () => number,
   on: { ready: () => void; failure: () => void },
 ): MusicTrack {
-  const media = new Audio();
+  const player = onTelevision() ? openMusicVideo() : openMusicPlayer();
+  const { media } = player;
   media.volume = 0;
   const download = new AbortController();
-  let source: string | null = null;
   let wanted = false;
   let goal = 0;
   let ramp: ReturnType<typeof setInterval> | undefined;
@@ -63,11 +85,10 @@ export function openTrack(
       if (!response.ok) throw new Error(`No music: ${response.status}`);
       return response.blob();
     })
-    .then((file) => {
+    .then(async (file) => {
       if (download.signal.aborted) return;
-      source = URL.createObjectURL(file);
-      media.src = source;
-      on.ready();
+      await player.load(file);
+      if (!download.signal.aborted) on.ready();
     })
     .catch(() => {
       if (!download.signal.aborted) on.failure();
@@ -162,7 +183,9 @@ export function openTrack(
     tries = TRIES;
     jump();
     keepPlace();
+    player.begin();
     media.play().catch((error: unknown) => {
+      player.end();
       // The browser still wants a gesture: start at the next one. A pause
       // before the start is no problem, and a broken file has its own event.
       if (!(error instanceof DOMException && error.name === "NotAllowedError"))
@@ -182,6 +205,7 @@ export function openTrack(
       forget();
       clearTimeout(watch);
       media.pause();
+      player.end();
     },
     fade: (gain, duration) => {
       goal = gain;
@@ -195,10 +219,7 @@ export function openTrack(
       clearTimeout(watch);
       media.removeEventListener("error", on.failure);
       media.pause();
-      // Dropping the source is what frees the file.
-      media.removeAttribute("src");
-      media.load();
-      if (source !== null) URL.revokeObjectURL(source);
+      player.unload();
     },
   };
 }
