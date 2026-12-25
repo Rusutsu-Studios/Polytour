@@ -507,7 +507,7 @@ CREATE TABLE IF NOT EXISTS meta    (k TEXT PRIMARY KEY, v TEXT NOT NULL);       
 CREATE TABLE IF NOT EXISTS seats   (seat INTEGER PRIMARY KEY, user_id TEXT, is_bot INTEGER);
 CREATE TABLE IF NOT EXISTS state   (id INTEGER PRIMARY KEY CHECK (id = 1), seq INTEGER NOT NULL, json TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS events  (seq INTEGER PRIMARY KEY, json TEXT NOT NULL, proof TEXT); -- append-only log
-CREATE TABLE IF NOT EXISTS commands (seat INTEGER, id TEXT, PRIMARY KEY(seat, id)) WITHOUT ROWID;           -- accepted once
+CREATE TABLE IF NOT EXISTS commands (seat INTEGER, id TEXT, PRIMARY KEY(seat, id)) WITHOUT ROWID;           -- room operations
 CREATE TABLE IF NOT EXISTS timers  (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, name TEXT, token_hash TEXT, approved INTEGER, joined_at INTEGER) WITHOUT ROWID; -- waiting
 CREATE TABLE IF NOT EXISTS screens (id TEXT PRIMARY KEY, token_hash TEXT, joined_at INTEGER) WITHOUT ROWID;               -- televisions
@@ -517,11 +517,15 @@ CREATE TABLE IF NOT EXISTS links   (seat INTEGER PRIMARY KEY, key_hash TEXT, exp
 
 - `state` holds the full engine state (including PRNG state) as of `seq`.
 - `events` is the append-only log. It powers reconnect catch-up and replays. Each row
-  written is billed, so one row holds the whole batch of an action: `{"events":[...]}`
-  under the sequence of its last event, with the dice receipt of the batch in `proof`.
+  written is billed, so one row holds the whole batch of an action:
+  `{"command":"<seat>:<id>","events":[...]}` under the sequence of its last event, with
+  the dice receipt of the batch in `proof`. `command` is the intent that caused it, if
+  any: `commandUsed()` looks for an id there, in the last sixteen rows.
   A match begun before that also holds rows of one bare event each. Read rows through
   `readEvents()` in `GameRoom.ts`, which gives every event its own sequence; a future
   replay export has to do the same.
+- `commands` keeps the ids of room operations, which have no `atSeq`, and of a roll that
+  waits for its dice. An intent saved by an earlier build is there too.
 - Going back to the lobby drops `events` and `commands` and creates them again in the
   same transaction: a `DELETE` is billed for each row it removes, a whole match here.
 - A table with a text key and a rowid keeps an index beside its rows, and an insertion
@@ -554,7 +558,7 @@ sequenceDiagram
       DO-->>C: {type:"reject", id, reason}
     else legal
       E-->>DO: { state', events[] }
-      DO->>S: UPDATE state, INSERT events, UPSERT decision timer = state'.pending.deadline (no await between)
+      DO->>S: UPDATE state, INSERT one row of events, UPSERT decision timer = state'.pending.deadline (no await between)
       DO->>DO: setAlarm(min fire_at)
       DO-->>C: {type:"ack", id}
       DO-->>All: {type:"events", fromSeq, toSeq, events}

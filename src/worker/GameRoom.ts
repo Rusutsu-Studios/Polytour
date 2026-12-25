@@ -140,8 +140,9 @@ type PendingDice = {
   atSeq: number;
 };
 /**
- * One row holds every event of one action, as `{events}` under the sequence of the
- * last one. A match begun before that also holds rows of one bare event each.
+ * One row holds every event of one action, as `{command?,events}` under the
+ * sequence of the last one: the command comes first, for `commandUsed`. A match
+ * begun before that also holds rows of one bare event each.
  */
 type EventRow = { seq: number; json: string; proof: string | null };
 /** Closes the devices of someone who left the room. */
@@ -162,6 +163,11 @@ const DISPLAY_COST = 5;
 const ABANDONED_LIFETIME = 7 * 86_400_000;
 /** How often one connection, or one person, may have past events sent again. */
 const REPLAY_INTERVAL = 5_000;
+/**
+ * The id of an answer is looked for in this many actions. An older answer is
+ * refused for its sequence, like any answer that comes twice.
+ */
+const COMMAND_LOOKBACK = 16;
 /** The last dice proof is looked for in this many events, not in all of them. */
 const PROOF_LOOKBACK = 200;
 /**
@@ -2174,12 +2180,21 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   private commandUsed(seat: Seat, id: string): boolean {
+    const { sql } = this.ctx.storage;
     return (
-      this.ctx.storage.sql
+      sql
         .exec("SELECT id FROM commands WHERE seat=? AND id=?", seat, id)
+        .toArray().length > 0 ||
+      sql
+        .exec(
+          "SELECT seq FROM (SELECT seq,json FROM events ORDER BY seq DESC LIMIT ?) WHERE instr(json,?)=1",
+          COMMAND_LOOKBACK,
+          `{"command":${JSON.stringify(`${seat}:${id}`)},`,
+        )
         .toArray().length > 0
     );
   }
+  /** For what leaves no events, or no sequence that refuses it a second time. */
   private rememberCommand(seat: Seat, id: string): void {
     this.ctx.storage.sql.exec(
       "INSERT INTO commands(seat,id) VALUES(?,?)",
@@ -2661,10 +2676,13 @@ export class GameRoom extends DurableObject<Env> {
     this.persist(
       result.state,
       result.events,
-      { seat: this.hostSeat(), id: message.id },
+      undefined,
       undefined,
       false,
-      () => this.writeMeta("allowances", allowances),
+      () => {
+        this.writeMeta("allowances", allowances);
+        this.rememberCommand(this.hostSeat(), message.id);
+      },
     );
     this.send(socket, { type: "ack", id: message.id });
     await this.scheduleAlarm();
@@ -2787,9 +2805,10 @@ export class GameRoom extends DurableObject<Env> {
       former?.token_hash != null
         ? this.socketsWhere((attachment) => attachment.seat === op.seat)
         : [];
-    this.persist(state, events, { seat, id }, undefined, false, () => {
+    this.persist(state, events, undefined, undefined, false, () => {
       this.ensureSeatColumns();
       this.writeMeta("allowances", allowances);
+      this.rememberCommand(seat, id);
       for (const { seat: place, token_hash } of [
         former,
         ...this.devices(),
@@ -2896,6 +2915,7 @@ export class GameRoom extends DurableObject<Env> {
   private persist(
     state: GameState,
     events: readonly GameEvent[],
+    /** The answer that caused this, kept with its events. */
     command?: { seat: Seat; id: string },
     proof?: DiceProof,
     clearDice = false,
@@ -2916,10 +2936,13 @@ export class GameRoom extends DurableObject<Env> {
         this.ctx.storage.sql.exec(
           "INSERT INTO events(seq,json,proof) VALUES(?,?,?)",
           toSeq,
-          JSON.stringify({ events }),
+          JSON.stringify({
+            command: command && `${command.seat}:${command.id}`,
+            events,
+          }),
           proof && proofIndex >= 0 ? JSON.stringify(proof) : null,
         );
-      if (command) this.rememberCommand(command.seat, command.id);
+      else if (command) this.rememberCommand(command.seat, command.id);
       if (clearDice) {
         this.ctx.storage.sql.exec("DELETE FROM meta WHERE k='pendingDice'");
         this.ctx.storage.sql.exec("DELETE FROM timers WHERE kind='randomness'");

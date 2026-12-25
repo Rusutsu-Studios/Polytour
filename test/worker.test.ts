@@ -2141,6 +2141,14 @@ describe("Authoritative private rooms", () => {
     const after = await readRoll(stub);
     expect(after).toMatchObject({ pending: null, retryAt: null });
     expect(after.seq).toBe(events.toSeq);
+    // That build kept the command in its own table, which still counts.
+    inbox.send({
+      type: "intent",
+      id: "left-behind",
+      atSeq: after.seq,
+      action: { type: "Roll" },
+    });
+    expect(await answer(inbox, "left-behind")).toBe("duplicate");
   });
 
   it.each([
@@ -2256,6 +2264,57 @@ describe("Authoritative private rooms", () => {
       expect(await answer(inbox, "unlucky")).toBe("duplicate");
     },
   );
+
+  it("refuses an answer that comes twice, however long ago the first one was", async () => {
+    const { credentials, inboxes, state, seq } = await startFour();
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    const inbox = inboxes[state.activeSeat];
+    const roll = {
+      type: "intent",
+      id: "once",
+      atSeq: seq,
+      action: { type: "Roll" },
+    };
+    inbox.send(roll);
+    expect(await answer(inbox, "once")).toBe("ack");
+    inbox.send(roll);
+    expect(await answer(inbox, "once")).toBe("stale");
+    // The first answers of a match are far behind; its last ones are known by id.
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    for (let action = 0; action < 20; action += 1) {
+      now = Math.max(now + 1, (await readRoll(stub)).alarm ?? 0);
+      expect(await runDurableObjectAlarm(stub)).toBe(true);
+      const current = await readRoll(stub);
+      expect(current.seq).toBeGreaterThan(seq);
+      inbox.send(action < 10 ? { ...roll, atSeq: current.seq } : roll);
+      expect(await answer(inbox, "once")).toBe(
+        action < 10 ? "duplicate" : "stale",
+      );
+    }
+    // An accepted answer without events has no row of the log to be kept in.
+    await runInDurableObject(stub, (instance, durableState) => {
+      const saved = JSON.parse(
+        durableState.storage.sql
+          .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+          .toArray()[0].json,
+      ) as GameState;
+      const room = instance as unknown as {
+        persist(
+          state: GameState,
+          events: GameEvent[],
+          command: { seat: Seat; id: string },
+        ): void;
+      };
+      room.persist(saved, [], { seat: state.activeSeat, id: "silent" });
+    });
+    inbox.send({
+      ...roll,
+      id: "silent",
+      atSeq: (await readRoll(stub)).seq,
+    });
+    expect(await answer(inbox, "silent")).toBe("duplicate");
+  }, 20_000);
 
   it("goes on after a secure roll whose next alarm could not be set", async () => {
     const { credentials, inboxes, state, seq } = await startFour();
@@ -6248,11 +6307,15 @@ describe("Room leader, waiting room and shared screens", () => {
           ...rolled.events,
         ]);
         expect(await rows("events")).toHaveLength(2);
+        // The answer is kept with its events, the leader's order has none.
+        expect((await rows("events"))[1].json).toMatch(
+          new RegExp(`^{"command":"${opening.activeSeat}:roll","events":`),
+        );
         expect(await rows("commands")).toEqual(
-          expect.arrayContaining([
-            { seat: host.seat, id: "start" },
-            { seat: opening.activeSeat, id: "roll" },
-          ]),
+          [...(match ? ["return"] : []), "start"].map((id) => ({
+            seat: host.seat,
+            id,
+          })),
         );
         if (match === 1) break;
 

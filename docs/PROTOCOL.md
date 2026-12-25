@@ -406,7 +406,9 @@ debug socket has been removed; `/api/health` remains.
   room and the client alike. Bots and timeouts keep selling one property at a time.
   It only adds an accepted intent, so it needs no new protocol version.
 - Each intent has an id and `atSeq`; duplicates, stale state, wrong seats, malformed
-  actions, and actions during pending entropy are rejected. Pause actions keep
+  actions, and actions during pending entropy are rejected. An accepted intent moves the
+  sequence on, so the same message again is `stale`; its id with a fresh sequence is
+  `duplicate` during the next sixteen actions. Pause actions keep
   these checks and device/local-seat authorization, but may be sent off turn.
   A solo human pauses immediately; several humans require unanimous acceptance
   within 30 seconds while gameplay continues. Permanent bots, bankrupt players
