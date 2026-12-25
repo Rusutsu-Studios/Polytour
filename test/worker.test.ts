@@ -6162,6 +6162,157 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(await answer(hostSocket, "sam-rolls")).toBe("ack");
   });
 
+  it.each(["this", "the previous"])(
+    "plays a second match after the lobby in a room created by %s build",
+    async (build) => {
+      const host = await create();
+      const inbox = await connect(host);
+      await inbox.next("welcome");
+      const stub = env.GAME_ROOM.getByName(host.roomCode);
+      if (build === "the previous") {
+        await runInDurableObject(stub, (_instance, durableState) => {
+          const { sql } = durableState.storage;
+          const tables = sql
+            .exec<{ name: string; sql: string }>(
+              "SELECT name,sql FROM sqlite_master WHERE sql LIKE '%WITHOUT ROWID'",
+            )
+            .toArray();
+          expect(tables.map(({ name }) => name).sort()).toEqual([
+            "commands",
+            "devices",
+            "members",
+            "screens",
+            "timers",
+          ]);
+          for (const table of tables) {
+            const rows = sql.exec(`SELECT * FROM ${table.name}`).toArray();
+            sql.exec(`DROP TABLE ${table.name}`);
+            sql.exec(table.sql.replace(" WITHOUT ROWID", ""));
+            for (const row of rows) {
+              const values = Object.values(row);
+              sql.exec(
+                `INSERT INTO ${table.name} VALUES(${values.map(() => "?")})`,
+                ...values,
+              );
+            }
+          }
+        });
+        await evictDurableObject(stub);
+      }
+      const rows = (table: string) =>
+        runInDurableObject(stub, (_instance, durableState) =>
+          durableState.storage.sql.exec(`SELECT * FROM ${table}`).toArray(),
+        );
+      for (let match = 0; match < 2; match += 1) {
+        expect(
+          await roomOp(inbox, "start", { type: "start", fillBots: true }),
+        ).toBe("ack");
+        const started = await eventsWith(inbox, "GameCreated");
+        expect(started.fromSeq).toBe(1);
+        expect(started.events[0].type).toBe("GameCreated");
+        const opening = await runInDurableObject(
+          stub,
+          async (instance, durableState) => {
+            const state = JSON.parse(
+              durableState.storage.sql
+                .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+                .toArray()[0].json,
+            ) as GameState;
+            const room = instance as unknown as {
+              beginDice(
+                seat: Seat,
+                action: { type: "Roll" },
+                intentId: string,
+                atSeq: number,
+              ): Promise<void>;
+            };
+            await room.beginDice(
+              state.activeSeat,
+              { type: "Roll" },
+              "roll",
+              started.toSeq,
+            );
+            return state;
+          },
+        );
+        const rolled = await eventsWith(inbox, "DiceRolled");
+        expect(rolled.fromSeq).toBe(started.toSeq + 1);
+        // Nothing of the match before is left in what a device catches up on.
+        await evictDurableObject(stub);
+        inbox.send({ type: "sync", lastSeq: 0 });
+        const welcome = await inbox.next("welcome");
+        expect(welcome.seq).toBe(rolled.toSeq);
+        expect(welcome.randomness?.proof).toEqual(rolled.proofs?.[0].proof);
+        expect((await inbox.next("events")).events).toEqual([
+          ...started.events,
+          ...rolled.events,
+        ]);
+        expect(await rows("events")).toHaveLength(2);
+        expect(await rows("commands")).toEqual(
+          expect.arrayContaining([
+            { seat: host.seat, id: "start" },
+            { seat: opening.activeSeat, id: "roll" },
+          ]),
+        );
+        if (match === 1) break;
+
+        // A long match: going back costs the same handful of rows.
+        const written = await runInDurableObject(
+          stub,
+          async (instance, durableState) => {
+            const { sql } = durableState.storage;
+            for (let seq = 1_001; seq <= 1_300; seq += 1)
+              sql.exec("INSERT INTO events(seq,json) VALUES(?,'{}')", seq);
+            const exec = sql.exec.bind(sql);
+            const cursors: SqlStorageCursor<Record<string, SqlStorageValue>>[] =
+              [];
+            const spy = vi
+              .spyOn(sql, "exec")
+              .mockImplementation(
+                <T extends Record<string, SqlStorageValue>>(
+                  query: string,
+                  ...bindings: SqlStorageValue[]
+                ) => {
+                  const cursor = exec<T>(query, ...bindings);
+                  cursors.push(cursor);
+                  return cursor;
+                },
+              );
+            const room = instance as unknown as {
+              webSocketMessage(socket: WebSocket, frame: string): Promise<void>;
+            };
+            await room.webSocketMessage(
+              durableState.getWebSockets()[0],
+              JSON.stringify({
+                type: "lobby",
+                id: "return",
+                op: { type: "return-to-lobby" },
+              }),
+            );
+            spy.mockRestore();
+            return cursors.reduce(
+              (sum, { rowsWritten }) => sum + rowsWritten,
+              0,
+            );
+          },
+        );
+        expect(written).toBeLessThan(30);
+        expect(await answer(inbox, "return")).toBe("ack");
+        const lobby = await inbox.next("welcome");
+        expect(lobby).toMatchObject({
+          seq: 0,
+          snapshot: null,
+          randomness: null,
+        });
+        expect(await rows("events")).toEqual([]);
+        expect(await rows("commands")).toEqual([
+          { seat: host.seat, id: "return" },
+        ]);
+        await evictDurableObject(stub);
+      }
+    },
+  );
+
   it("gives a room saved before the waiting room its new tables when it wakes", async () => {
     const host = await create();
     const stub = env.GAME_ROOM.getByName(host.roomCode);

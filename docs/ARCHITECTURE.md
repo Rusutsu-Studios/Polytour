@@ -507,9 +507,11 @@ CREATE TABLE IF NOT EXISTS meta    (k TEXT PRIMARY KEY, v TEXT NOT NULL);       
 CREATE TABLE IF NOT EXISTS seats   (seat INTEGER PRIMARY KEY, user_id TEXT, is_bot INTEGER);
 CREATE TABLE IF NOT EXISTS state   (id INTEGER PRIMARY KEY CHECK (id = 1), seq INTEGER NOT NULL, json TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS events  (seq INTEGER PRIMARY KEY, json TEXT NOT NULL, proof TEXT); -- append-only log
-CREATE TABLE IF NOT EXISTS timers  (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL, payload TEXT);
-CREATE TABLE IF NOT EXISTS screens (id TEXT PRIMARY KEY, token_hash TEXT, joined_at INTEGER);               -- televisions
-CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, seat INTEGER, token_hash TEXT, joined_at INTEGER); -- added by a player
+CREATE TABLE IF NOT EXISTS commands (seat INTEGER, id TEXT, PRIMARY KEY(seat, id)) WITHOUT ROWID;           -- accepted once
+CREATE TABLE IF NOT EXISTS timers  (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, name TEXT, token_hash TEXT, approved INTEGER, joined_at INTEGER) WITHOUT ROWID; -- waiting
+CREATE TABLE IF NOT EXISTS screens (id TEXT PRIMARY KEY, token_hash TEXT, joined_at INTEGER) WITHOUT ROWID;               -- televisions
+CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, seat INTEGER, token_hash TEXT, joined_at INTEGER) WITHOUT ROWID; -- added by a player
 CREATE TABLE IF NOT EXISTS links   (seat INTEGER PRIMARY KEY, key_hash TEXT, expires_at INTEGER, device TEXT);           -- code to add one
 ```
 
@@ -520,6 +522,11 @@ CREATE TABLE IF NOT EXISTS links   (seat INTEGER PRIMARY KEY, key_hash TEXT, exp
   A match begun before that also holds rows of one bare event each. Read rows through
   `readEvents()` in `GameRoom.ts`, which gives every event its own sequence; a future
   replay export has to do the same.
+- Going back to the lobby drops `events` and `commands` and creates them again in the
+  same transaction: a `DELETE` is billed for each row it removes, a whole match here.
+- A table with a text key and a rowid keeps an index beside its rows, and an insertion
+  is billed for both. `WITHOUT ROWID` stores one row; rooms created before December
+  2026 keep the tables they have. `meta` needs its rowid, the order of departures.
 - Presence is **not** stored: a seat is online iff `ctx.getWebSockets("seat:<n>")`
   returns an open socket. A persisted `connected` flag would go stale whenever the
   runtime drops sockets without a close handler running (e.g. a deploy restart).

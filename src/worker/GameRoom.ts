@@ -355,16 +355,20 @@ export class GameRoom extends DurableObject<Env> {
       "CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY CHECK(id=1), seq INTEGER NOT NULL, json TEXT NOT NULL)",
     );
     this.ctx.storage.sql.exec(
-      "CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY, json TEXT NOT NULL, proof TEXT)",
-    );
-    this.ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS timers (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL) WITHOUT ROWID",
+    );
+    this.createMatchTables();
+    this.createPeopleTables();
+    this.schemaReady = true;
+  }
+  /** The two tables that grow with a match: each match starts with empty ones. */
+  private createMatchTables(): void {
+    this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY, json TEXT NOT NULL, proof TEXT)",
     );
     this.ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS commands (seat INTEGER NOT NULL, id TEXT NOT NULL, PRIMARY KEY(seat,id)) WITHOUT ROWID",
     );
-    this.createPeopleTables();
-    this.schemaReady = true;
   }
 
   private openSockets(): WebSocket[] {
@@ -2864,8 +2868,10 @@ export class GameRoom extends DurableObject<Env> {
     this.ctx.storage.transactionSync(() => {
       this.writeMeta("allowances", allowances);
       this.ctx.storage.sql.exec("DELETE FROM state");
-      this.ctx.storage.sql.exec("DELETE FROM events");
-      this.ctx.storage.sql.exec("DELETE FROM commands");
+      // A DELETE is billed for each row it removes, a whole match here.
+      this.ctx.storage.sql.exec("DROP TABLE events");
+      this.ctx.storage.sql.exec("DROP TABLE commands");
+      this.createMatchTables();
       this.ctx.storage.sql.exec("DELETE FROM timers");
       this.ctx.storage.sql.exec(
         "DELETE FROM meta WHERE k='pendingDice' OR k LIKE 'takeover:%' OR k LIKE 'missed:%' OR k LIKE 'claim:%'",
