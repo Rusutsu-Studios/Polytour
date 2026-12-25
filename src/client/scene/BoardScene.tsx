@@ -150,7 +150,7 @@ import { diceTotalSpot } from "./dice-total.js";
 import { DiceTrail } from "./dice-trail.js";
 import { GardenTrees } from "./GardenTrees.js";
 import { Landmarks } from "./Landmarks.js";
-import { baseOrder, GROUND, lotGeometry, PAINT, PRINT } from "./layers.js";
+import { basePaint, GROUND, lotGeometry, PAINT, PRINT } from "./layers.js";
 import {
   KEY_DEPTH,
   KEY_RISE_STEPS,
@@ -353,7 +353,7 @@ function BoardBase({
   // A two-tone edge: a darker base under a lighter rim that frames the lots.
   const lower = BASE_HALF * 2;
   const rim = useDisposable(rimGeometry);
-  const [order] = useState(() => baseOrder());
+  const [paint] = useState(basePaint);
   return (
     <group>
       {/* It has no size: painted without the depth test, it only turns it on again. */}
@@ -372,10 +372,14 @@ function BoardBase({
         position={[0, (BOARD_BOTTOM + BOARD_SEAM) / 2, 0]}
         receiveShadow
         castShadow
-        renderOrder={order}
+        renderOrder={paint.order}
       >
         <boxGeometry args={[lower, BOARD_SEAM - BOARD_BOTTOM, lower]} />
-        <meshStandardMaterial color="#a597ad" roughness={1} />
+        <meshStandardMaterial
+          color="#a597ad"
+          roughness={1}
+          depthFunc={paint.depth}
+        />
       </mesh>
       {/* Unlit: the names read the same on the side in the shade. */}
       <mesh name="side-names" geometry={nameFaces}>

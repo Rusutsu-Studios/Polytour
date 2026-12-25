@@ -407,7 +407,7 @@ Four changes of what the graphics card and three.js do for a picture that stays 
   match opens: 2 programs were linked in the middle of play when the first championship
   started, and none are now.
 - **The base of the board painted last on a computer**, once the lots and the lawn have
-  hidden it (`baseOrder` in `scene/layers.ts`). Televisions, phones and tablets keep it
+  hidden it (`basePaint` in `scene/layers.ts`). Televisions, phones and tablets keep it
   first.
 
 What the card computes for one picture at rest, in screens: 1 is every pixel once. Counted
@@ -441,8 +441,9 @@ and from 177 to 176 with 8 in the 3D city.
 The pictures of a match were compared pixel for pixel in software rendering: at rest, in a roll, in a
 walk, with a choice and a sale open, and with the board turned and tilted. The beams of the
 stadium change by 1 or 2 levels out of 255, on up to 172 pixels at 1440 x 900 and 244 at
-1920 x 1080. With the board tilted low on a computer,
-one pixel on the seam of its edge changes by 7 levels. Everything else is the same.
+1920 x 1080. Everything else is the same. For that, a base painted last only shows where it
+is strictly nearer: on the seam with its rim both are at the same depth, and one or two
+pixels of the edge changed by up to 20 levels with the usual comparison.
 
 No physical graphics card was measured, so this says nothing about frames per second. The
 number of pictures drawn is the same too: this makes each one cheaper.

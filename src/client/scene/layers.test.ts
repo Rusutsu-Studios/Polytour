@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { baseOrder, GROUND, lotGeometry, PAINT, PRINT } from "./layers.js";
+import { basePaint, GROUND, lotGeometry, PAINT, PRINT } from "./layers.js";
 
 /** Where a card looks inside a pixel, in sixteenths of it. */
 const FOUR = [
@@ -75,7 +75,16 @@ describe("the layers of the board", () => {
       [PHONE, "coarse"],
     ] as const) {
       openOn(device, pointer);
-      const order = [test, baseOrder(), lots, rim, middle, prints, 0, dots];
+      const order = [
+        test,
+        basePaint().order,
+        lots,
+        rim,
+        middle,
+        prints,
+        0,
+        dots,
+      ];
       expect(order).toEqual([...new Set(order)].sort((a, b) => a - b));
     }
   });
@@ -83,7 +92,18 @@ describe("the layers of the board", () => {
   it("paints the base after everything that hides it on a computer", () => {
     openOn(COMPUTER, "fine");
     // The frames of a choice are painted at 2, after the dots of the dice.
-    expect(baseOrder()).toBeGreaterThan(Math.max(2, PAINT.dots));
+    expect(basePaint().order).toBeGreaterThan(Math.max(2, PAINT.dots));
+  });
+
+  it("lets the rim show where the base is just as near, on every device", () => {
+    // Painted first, the rim comes over it. Painted last, it has to be nearer.
+    for (const [device, depth] of [
+      [TELEVISION, new THREE.MeshStandardMaterial().depthFunc],
+      [COMPUTER, THREE.LessDepth],
+    ] as const) {
+      openOn(device, "fine");
+      expect(basePaint().depth).toBe(depth);
+    }
   });
 
   it("leaves the top of a space to its print, and keeps its four sides", () => {

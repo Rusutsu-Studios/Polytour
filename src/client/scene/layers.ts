@@ -53,7 +53,7 @@ export const PAINT = {
   prints: -2,
   /** The dots of a die, painted right after the things that stand on the board. */
   dots: 1,
-  /** The base on a computer: see `baseOrder`. */
+  /** The base on a computer: see `basePaint`. */
   baseLast: 3,
 } as const;
 
@@ -62,12 +62,17 @@ export const PAINT = {
  * lawn hide its whole top. A computer paints it last: the card already knows what is
  * hidden, and computes the light of the edge that shows alone.
  *
+ * On the seam of the edge, the base and its rim are at the same depth. The rim shows
+ * there, since it was painted over the base: painted last, the base has to be nearer.
+ *
  * A television, a phone or a tablet paints it first. Their cards find what is hidden by
  * themselves, so they would gain little, and they are the ones that get interrupted: if
  * one lost its depth test on the way, a base painted last would cover the whole board.
  */
-export const baseOrder = () =>
-  onTelevision() || isHandheld() ? PAINT.base : PAINT.baseLast;
+export const basePaint = () =>
+  onTelevision() || isHandheld()
+    ? { order: PAINT.base, depth: THREE.LessEqualDepth }
+    : { order: PAINT.baseLast, depth: THREE.LessDepth };
 
 /**
  * The body of a space, one unit wide. Its print is its top: another one under it
