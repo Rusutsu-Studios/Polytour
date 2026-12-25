@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { sep } from "node:path";
 import { test } from "node:test";
-import { cacheControl, cacheProblems } from "./client-files.ts";
+import {
+  cacheControl,
+  cacheProblems,
+  toasterProblems,
+} from "./client-files.ts";
 
 const HEADERS = readFileSync("public/_headers", "utf8");
 const YEAR = "public, max-age=31536000, immutable";
@@ -48,4 +52,38 @@ test("refuses a name that does not change with its content", () => {
 test("a build whose files are no longer kept is refused", () => {
   const file = "assets/index-D3oioeY7.js";
   assert.equal(cacheProblems([file], new Set(), "").length, 1);
+});
+
+const SCRIPTS = new Map([
+  [
+    "index-1.js",
+    'import{a}from"./page-1.js";import("./BoardScene-1.js"),import(`./LotImage-1.js`)',
+  ],
+  ["page-1.js", ""],
+  ["BoardScene-1.js", 'import"./scene-1.js";'],
+  ["LotImage-1.js", 'import"./core-1.js";'],
+  ["core-1.js", 'warn("WebGLRenderer")'],
+  ["scene-1.js", 'import"./core-1.js";"THREE.WebGLRenderer: R3F: GSAP target"'],
+]);
+
+test("Toaster fetches no code of the 3D scene", () => {
+  assert.deepEqual(toasterProblems(SCRIPTS, "index-1.js"), []);
+});
+
+test("follows what the pictures of the lots bring along", () => {
+  const merged = new Map(SCRIPTS).set("core-1.js", 'import"./scene-1.js";');
+  const problems = toasterProblems(merged, "index-1.js");
+  assert.equal(problems.length, 3);
+  assert.match(
+    problems[0] ?? "",
+    /index-1\.js > LotImage-1\.js > core-1\.js > scene-1\.js$/,
+  );
+});
+
+test("says when it can no longer recognise a library", () => {
+  const renamed = new Map(SCRIPTS).set("scene-1.js", "R3F: GSAP target");
+  assert.match(
+    toasterProblems(renamed, "index-1.js")[0] ?? "",
+    /No file holds/,
+  );
 });
