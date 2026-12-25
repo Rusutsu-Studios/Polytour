@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { isHandheld, onTelevision } from "../display.js";
 
 // What keeps the flat things of the board apart, on every graphics card.
 //
@@ -52,7 +53,21 @@ export const PAINT = {
   prints: -2,
   /** The dots of a die, painted right after the things that stand on the board. */
   dots: 1,
+  /** The base on a computer: see `baseOrder`. */
+  baseLast: 3,
 } as const;
+
+/**
+ * When the base of the board is painted. It lies under everything, and the lots and the
+ * lawn hide its whole top. A computer paints it last: the card already knows what is
+ * hidden, and computes the light of the edge that shows alone.
+ *
+ * A television, a phone or a tablet paints it first. Their cards find what is hidden by
+ * themselves, so they would gain little, and they are the ones that get interrupted: if
+ * one lost its depth test on the way, a base painted last would cover the whole board.
+ */
+export const baseOrder = () =>
+  onTelevision() || isHandheld() ? PAINT.base : PAINT.baseLast;
 
 /**
  * The body of a space, one unit wide. Its print is its top: another one under it

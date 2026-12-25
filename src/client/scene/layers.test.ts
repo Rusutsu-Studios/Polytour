@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
-import { GROUND, lotGeometry, PAINT, PRINT } from "./layers.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { baseOrder, GROUND, lotGeometry, PAINT, PRINT } from "./layers.js";
 
 /** Where a card looks inside a pixel, in sixteenths of it. */
 const FOUR = [
@@ -30,6 +30,24 @@ const spread = (
   return Math.max(...depths) - Math.min(...depths);
 };
 
+/** The device a page opens on, by its browser and by what points on its screen. */
+function openOn(userAgent: string, pointer: "fine" | "coarse") {
+  vi.stubGlobal("navigator", { userAgent });
+  vi.stubGlobal("window", {
+    matchMedia: (query: string) => ({
+      matches: query === `(pointer: ${pointer})`,
+    }),
+  });
+}
+const COMPUTER =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+const TELEVISION =
+  "Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.6099.270 Safari/537.36 WebAppManager";
+const PHONE =
+  "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
+
+afterEach(() => vi.unstubAllGlobals());
+
 describe("the layers of the board", () => {
   it("keeps a print over its ground when the card keeps one depth per pixel", () => {
     const step = (slopeX: number, slopeY: number) =>
@@ -50,9 +68,22 @@ describe("the layers of the board", () => {
   });
 
   it("paints the board before what stands on it, from the ground up", () => {
-    const { test, base, lots, rim, middle, prints, dots } = PAINT;
-    const order = [test, base, lots, rim, middle, prints, 0, dots];
-    expect(order).toEqual([...new Set(order)].sort((a, b) => a - b));
+    const { test, lots, rim, middle, prints, dots } = PAINT;
+    for (const [device, pointer] of [
+      [TELEVISION, "fine"],
+      [TELEVISION, "coarse"],
+      [PHONE, "coarse"],
+    ] as const) {
+      openOn(device, pointer);
+      const order = [test, baseOrder(), lots, rim, middle, prints, 0, dots];
+      expect(order).toEqual([...new Set(order)].sort((a, b) => a - b));
+    }
+  });
+
+  it("paints the base after everything that hides it on a computer", () => {
+    openOn(COMPUTER, "fine");
+    // The frames of a choice are painted at 2, after the dots of the dice.
+    expect(baseOrder()).toBeGreaterThan(Math.max(2, PAINT.dots));
   });
 
   it("leaves the top of a space to its print, and keeps its four sides", () => {

@@ -237,32 +237,47 @@ const changed = (page: Page, before: Buffer, after: Buffer) =>
     },
   );
 
-test("an interrupted graphics card keeps the prints, the dots and the houses", async ({
-  page,
-}) => {
-  await interruptedCard(page);
-  const board = await countFrames(page);
-  await page.goto("/");
-  const place = page.locator(".welcome-board-preview");
-  await expect(
-    place.locator('.canvas-layer[data-scene-ready="true"]'),
-  ).toBeVisible({ timeout: 60_000 });
-  const picture = async (card: Card) => {
-    await page.evaluate((value) => {
-      (window as unknown as Television).polytourCard = value;
-    }, card);
-    // A new size and back: the still board paints itself again.
-    for (const width of [1300, 1280]) {
-      await page.setViewportSize({ width, height: 720 });
-      await board.rests();
-    }
-    return place.screenshot();
-  };
-  const good = await picture("good");
-  // Without its layers the board changes by 4 to 5 percent, and with them by a quarter of one.
-  expect(await changed(page, good, await picture("one-depth"))).toBeLessThan(
-    0.5,
-  );
-  expect(await changed(page, good, await picture("no-test"))).toBeLessThan(0.5);
-  expect(await changed(page, good, await picture("good"))).toBe(0);
-});
+/** The browser of an LG television of 2025, as LG documents it. */
+const TELEVISION =
+  "Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.6099.270 Safari/537.36 WebAppManager";
+
+// A television paints the base of the board first, and a computer paints it last.
+for (const [device, userAgent] of [
+  ["a computer", undefined],
+  ["a television", TELEVISION],
+] as const)
+  test.describe(`on ${device}`, () => {
+    if (userAgent) test.use({ userAgent });
+
+    test("an interrupted graphics card keeps the prints, the dots and the houses", async ({
+      page,
+    }) => {
+      await interruptedCard(page);
+      const board = await countFrames(page);
+      await page.goto("/");
+      const place = page.locator(".welcome-board-preview");
+      await expect(
+        place.locator('.canvas-layer[data-scene-ready="true"]'),
+      ).toBeVisible({ timeout: 60_000 });
+      const picture = async (card: Card) => {
+        await page.evaluate((value) => {
+          (window as unknown as Television).polytourCard = value;
+        }, card);
+        // A new size and back: the still board paints itself again.
+        for (const width of [1300, 1280]) {
+          await page.setViewportSize({ width, height: 720 });
+          await board.rests();
+        }
+        return place.screenshot();
+      };
+      const good = await picture("good");
+      // Without its layers the board changes by 4 to 5 percent, and with them by a quarter of one.
+      expect(
+        await changed(page, good, await picture("one-depth")),
+      ).toBeLessThan(0.5);
+      expect(await changed(page, good, await picture("no-test"))).toBeLessThan(
+        0.5,
+      );
+      expect(await changed(page, good, await picture("good"))).toBe(0);
+    });
+  });

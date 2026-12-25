@@ -736,8 +736,10 @@ allow commercial use and redistribution.
   `GROUND`, from `scene/layers.ts`: both keep them a whole pixel of depth apart at any
   zoom, and move nothing on screen. Leave nothing close under a `GROUND`. The board is
   painted from the ground up (`PAINT`), after a mesh without size or depth test: the next
-  one then tells the card again to compare depths. `e2e/interrupted-card.spec.ts` plays
-  such a card.
+  one then tells the card again to compare depths. A computer paints the base last instead
+  (`baseOrder`): it then never computes what the lots and the lawn hide. Televisions,
+  phones and tablets keep it first. `e2e/interrupted-card.spec.ts` plays such a card in
+  both orders.
 - Shadows are painted with the materials of `scene/shadow-depth.ts`, one for each kind of
   mesh, which `SceneContent` gives to everything that casts one. With its single
   material, three.js looks the same programs up again ten times and more per picture. A
