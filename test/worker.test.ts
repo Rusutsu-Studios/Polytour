@@ -36,6 +36,7 @@ import type {
   ServerMessage,
 } from "../src/shared/protocol/index.js";
 import { ClientMessageSchema } from "../src/shared/protocol/index.js";
+import { BOT_NAMES } from "../src/worker/bot-names.js";
 import { ROOM_ADMISSION_KEY } from "../src/worker/room-admission.js";
 
 const origin = "https://example.test";
@@ -105,6 +106,8 @@ function lobbyOf(code: string): Promise<LobbyState> {
 /** The empty end of an eight-place lobby, as [name, control or controller]. */
 const openPlaces = (count: number) =>
   Array.from({ length: count }, () => ["Place libre", null]);
+/** Bots sit down with a name drawn at random. */
+const botName = expect.stringMatching(new RegExp(`^(${BOT_NAMES.join("|")})$`));
 /** Resolves with "ack" or the rejection reason for one room message. */
 async function answer(inbox: Inbox, id: string): Promise<string> {
   for (;;) {
@@ -2167,7 +2170,7 @@ describe("Authoritative private rooms", () => {
     expect(await seats()).toEqual([
       ["Alex", "human"],
       ...openPlaces(6),
-      ["Hugo", "bot"],
+      [botName, "bot"],
     ]);
     expect(await lobbyOp("drop-last", { type: "remove-bot", seat: 7 })).toBe(
       "ack",
@@ -2176,7 +2179,7 @@ describe("Authoritative private rooms", () => {
     expect(await lobbyOp("bot-1", { type: "add-bot", seat: 1 })).toBe("ack");
     expect(await seats()).toEqual([
       ["Alex", "human"],
-      ["Milo", "bot"],
+      [botName, "bot"],
       ...openPlaces(6),
     ]);
     expect(await lobbyOp("again", { type: "add-bot", seat: 1 })).toBe(
@@ -2194,15 +2197,15 @@ describe("Authoritative private rooms", () => {
     expect(await lobbyOp("bot-2", { type: "add-bot", seat: 2 })).toBe("ack");
     await hostSocket.next("lobby");
     expect(await lobbyOp("bot-3", { type: "add-bot", seat: 3 })).toBe("ack");
-    await hostSocket.next("lobby");
+    const kept = (await hostSocket.next("lobby")).lobby.seats[3].name;
     expect(await lobbyOp("drop-2", { type: "remove-bot", seat: 2 })).toBe(
       "ack",
     );
     expect(await seats()).toEqual([
       ["Alex", "human"],
-      ["Milo", "bot"],
+      [botName, "bot"],
       ...openPlaces(1),
-      ["Atlas", "bot"],
+      [kept, "bot"],
       ...openPlaces(4),
     ]);
     expect(await lobbyOp("drop-1", { type: "remove-bot", seat: 1 })).toBe(
@@ -2211,7 +2214,7 @@ describe("Authoritative private rooms", () => {
     expect(await seats()).toEqual([
       ["Alex", "human"],
       ...openPlaces(2),
-      ["Atlas", "bot"],
+      [kept, "bot"],
       ...openPlaces(4),
     ]);
     // A friend takes the first open place; only the host manages bots.
@@ -2223,7 +2226,7 @@ describe("Authoritative private rooms", () => {
     expect(
       await lobbyOp("guest", { type: "add-bot", seat: 2 }, friendSocket),
     ).toBe("host-only");
-    // Atlas already has a corner of the board, so nobody moves for the gap.
+    // The bot already has a corner of the board, so nobody moves for the gap.
     expect(await lobbyOp("start", { type: "start", fillBots: false })).toBe(
       "ack",
     );
@@ -2240,7 +2243,7 @@ describe("Authoritative private rooms", () => {
     ).toEqual([
       [0, "Alex", "human"],
       [1, "Bo", "human"],
-      [3, "Atlas", "bot"],
+      [3, kept, "bot"],
     ]);
     expect([...created.state.turnOrder].sort()).toEqual([0, 1, 3]);
     let started = (await hostSocket.next("lobby")).lobby;
@@ -4866,14 +4869,15 @@ describe("Room leader, waiting room and shared screens", () => {
       await roomOp(hostSocket, "hand-over", { type: "transfer-host", seat: 4 }),
     ).toBe("ack");
     const lobby = await lobbyOf(host.roomCode);
+    const [corner, beside] = [lobby.seats[3].name, lobby.seats[7].name];
     expect(lobby.seats.map((seat) => [seat.name, seat.controller])).toEqual([
       ["Alex", null],
       ...openPlaces(2),
-      ["Atlas", null],
+      [botName, null],
       ["Bo", null],
       ...openPlaces(1),
       ["Kim", 4],
-      ["Hugo", null],
+      [botName, null],
     ]);
     const pawns = lobby.seats.map((seat) => seat.pawn);
     expect(
@@ -4885,16 +4889,16 @@ describe("Room leader, waiting room and shared screens", () => {
     const moved = await guestSocket.next("welcome");
     expect(moved.you).toEqual({ seat: 1, member: null });
     expect(moved.lobby.hostSeat).toBe(1);
-    // Hugo stays: four corners are enough.
+    // The last bot stays: four corners are enough.
     expect(
       moved.lobby.seats.map((seat) => [seat.name, seat.controller]),
     ).toEqual([
       ["Alex", null],
       ["Bo", null],
       ["Kim", 1],
-      ["Atlas", null],
+      [corner, null],
       ...openPlaces(3),
-      ["Hugo", null],
+      [beside, null],
     ]);
     // Nobody's figurine changes on the way, even one nobody chose.
     expect(
@@ -5146,9 +5150,9 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(lobby).toMatchObject({ hostSeat: 0, locked: false, waiting: [] });
     expect(lobby.seats.map((seat) => [seat.name, seat.control])).toEqual([
       ["Alex", "human"],
-      ["Milo", "bot"],
-      ["Nova", "bot"],
-      ["Atlas", "bot"],
+      [botName, "bot"],
+      [botName, "bot"],
+      [botName, "bot"],
       ...openPlaces(4),
     ]);
     for (const [name, seat] of [
@@ -5336,6 +5340,89 @@ describe("Room leader, waiting room and shared screens", () => {
     ).toEqual(["human", "bot", "bot", "bot", null, null, null, null]);
   });
 
+  it("gives each bot a random name that nobody at the table has", async () => {
+    const host = await create();
+    const hostSocket = await connect(host);
+    await hostSocket.next("welcome");
+    const drawn = new Set<string>();
+    for (let round = 0; round < 6; round++) {
+      expect(
+        await roomOp(hostSocket, `add-${round}`, { type: "add-bot", seat: 1 }),
+      ).toBe("ack");
+      const { name } = (await lobbyOf(host.roomCode)).seats[1];
+      expect(BOT_NAMES).toContain(name);
+      drawn.add(name);
+      expect(
+        await roomOp(hostSocket, `drop-${round}`, {
+          type: "remove-bot",
+          seat: 1,
+        }),
+      ).toBe("ack");
+    }
+    // Six times the same name out of 48: less than once in 200 million.
+    expect(drawn.size).toBeGreaterThan(1);
+
+    const full = await create(undefined, 7);
+    const names = (await lobbyOf(full.roomCode)).seats.map((seat) => seat.name);
+    expect(new Set(names).size).toBe(8);
+  });
+
+  it("lets only the leader choose the bots' figurines, before the match", async () => {
+    const host = await create(undefined, 3);
+    const bo = await join(host.roomCode, "Bo");
+    expect(bo.seat).toBe(4);
+    const hostSocket = await connect(host);
+    const boSocket = await connect(bo);
+    await hostSocket.next("welcome");
+    await boSocket.next("welcome");
+    const pawns = async () =>
+      (await lobbyOf(host.roomCode)).seats.slice(0, 5).map((seat) => seat.pawn);
+    const choose = (inbox: Inbox, id: string, seat: number, pawn: string) =>
+      roomOp(inbox, id, { type: "choose-pawn", seat, pawn });
+    expect(await pawns()).toEqual([
+      "car",
+      "balloon",
+      "duck",
+      "top-hat",
+      "ship",
+    ]);
+    expect(await choose(boSocket, "guest", 1, "dino")).toBe("not-your-seat");
+    expect(await choose(hostSocket, "empty", 5, "dino")).toBe("not-your-seat");
+    expect(await choose(hostSocket, "of-bo", 1, "ship")).toBe("pawn-taken");
+    expect(await choose(hostSocket, "dino", 1, "dino")).toBe("ack");
+    expect(await pawns()).toEqual(["car", "dino", "duck", "top-hat", "ship"]);
+    // Two bots swap, chosen or not, and nobody else changes.
+    expect(await choose(hostSocket, "swap", 3, "dino")).toBe("ack");
+    expect(await pawns()).toEqual(["car", "top-hat", "duck", "dino", "ship"]);
+    expect(await choose(hostSocket, "swap-back", 2, "top-hat")).toBe("ack");
+    const chosen = ["car", "duck", "top-hat", "dino", "ship"];
+    expect(await pawns()).toEqual(chosen);
+    // A person still comes first.
+    expect(await choose(boSocket, "bo-dino", 4, "dino")).toBe("ack");
+    const people = await pawns();
+    expect(people[4]).toBe("dino");
+    expect(people.slice(0, 3)).toEqual(chosen.slice(0, 3));
+    expect(new Set(people).size).toBe(5);
+    expect(await choose(hostSocket, "bot-dino", 3, "dino")).toBe("pawn-taken");
+    // The leader's choice for the bots goes with the role.
+    expect(
+      await roomOp(hostSocket, "hand-over", { type: "transfer-host", seat: 4 }),
+    ).toBe("ack");
+    expect(await choose(hostSocket, "former", 1, "globe")).toBe(
+      "not-your-seat",
+    );
+    expect(await choose(boSocket, "new", 1, "globe")).toBe("ack");
+    expect(
+      await roomOp(boSocket, "start", { type: "start", fillBots: false }),
+    ).toBe("ack");
+    const started = await pawns();
+    // Bo moves to no corner: bots hold them all.
+    expect(started).toEqual(["car", "globe", "top-hat", people[3], "dino"]);
+    expect(await choose(boSocket, "late", 1, "cat")).toBe(
+      "game-already-started",
+    );
+  });
+
   it("lets each device choose different figurines and keeps them for the match", async () => {
     const host = await create();
     const bo = await join(host.roomCode, "Bo");
@@ -5364,7 +5451,7 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(await choose(hostSocket, "dog", 0, "dog")).toBe("ack");
     expect(await choose(boSocket, "same-dog", 1, "dog")).toBe("pawn-taken");
     expect(await choose(boSocket, "not-mine", 0, "car")).toBe("not-your-seat");
-    // Even the leader leaves other people's and bots' figurines alone.
+    // Even the leader leaves other people's figurines alone.
     expect(await choose(hostSocket, "for-bo", 1, "car")).toBe("not-your-seat");
     expect(
       ClientMessageSchema.safeParse({
@@ -5643,7 +5730,7 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(lobby.waiting).toEqual([]);
     expect(lobby.seats.map((seat) => [seat.name, seat.control])).toEqual([
       ["Alex", "human"],
-      ["Milo", "bot"],
+      [botName, "bot"],
       ["Bo", "human"],
       ...openPlaces(5),
     ]);
@@ -5884,8 +5971,8 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(lobby.locked).toBe(false);
     expect(lobby.seats.map((seat) => [seat.name, seat.control])).toEqual([
       ["Alex", "human"],
-      ["Milo", "bot"],
-      ["Nova", "bot"],
+      [botName, "bot"],
+      [botName, "bot"],
       ["Bo", "human"],
       ["Dee", "human"],
       ...openPlaces(3),
@@ -5996,7 +6083,7 @@ describe("Room leader, waiting room and shared screens", () => {
       ["Alex", "human"],
       ["Bo", "human"],
       ["Late", "human"],
-      ["Atlas", "bot"],
+      [botName, "bot"],
       ["Next", "human"],
       ...openPlaces(3),
     ]);
@@ -6024,7 +6111,7 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(
       created?.type === "GameCreated" &&
         created.state.players.map((player) => player.name),
-    ).toEqual(["Alex", "Bo", "Late", "Atlas", "Next"]);
+    ).toEqual(["Alex", "Bo", "Late", lobby.seats[3].name, "Next"]);
   });
 
   it("seats a player who shares a device and lets only that device act for them", async () => {

@@ -211,6 +211,16 @@ const ICONS = {
   reset: (
     <path className="bold" d="M4 4.2v5.6h5.6M4.4 9.6A8.4 8.4 0 1 1 3.8 14.4" />
   ),
+  // One colour only: at this size a pawn reads best as a plain silhouette.
+  pawn: (
+    <>
+      <circle className="solid" cx="12" cy="6.4" r="4" />
+      <path
+        className="solid"
+        d="M8.4 11.4h7.2v1.5h-1.5c.2 2.6 1 4.1 2.7 5.4h2.4v2.5H4.8v-2.5h2.4c1.7-1.3 2.5-2.8 2.7-5.4H8.4z"
+      />
+    </>
+  ),
   target: (
     <>
       <circle cx="12" cy="12" r="7" />
