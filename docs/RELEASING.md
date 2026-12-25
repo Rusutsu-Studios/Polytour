@@ -210,6 +210,12 @@ with `node tools/ci/e2e-shards.ts --shard N/16 --out <file>`, which writes a lis
 `playwright test --test-list <file>`. Every scenario runs on exactly one runner. Each
 runner has one browser worker, so graphics-heavy scenarios do not compete on that
 machine.
+
+Two free ways to go faster were measured in December 2026 and left out. The ARM runners
+(`ubuntu-26.04-arm`) took 48 to 86% longer on the same shards. Two workers per runner took
+21% less time in all, but each scenario took 44% longer, too close to the 120-second limit
+of the longest ones.
+
 The required `verify` check waits for all sixteen shards; failures retain separate
 `playwright-report-N` artifacts. New feature-branch pushes cancel obsolete runs;
 main and release-tag runs always finish.
