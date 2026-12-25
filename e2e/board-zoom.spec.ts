@@ -26,10 +26,18 @@ const walk = (from: number, steps: number, seat: Seat = BOT): GameEvent => ({
 });
 
 type Picture = { zoom: number; x: number; y: number; shot: boolean };
+type OnGlass = { x: number; y: number };
 type Film = {
   pictures: Picture[];
   /** The point of the board a finger has pressed, as it was shown then. */
-  pressed: { x: number; z: number; shot: boolean } | null;
+  pressed: {
+    x: number;
+    z: number;
+    shot: boolean;
+    /** How far one unit along each side of the board goes on the glass. */
+    alongX: OnGlass;
+    alongZ: OnGlass;
+  } | null;
 };
 /** The space at a point of the board, or the nearest one, and how far it is. */
 const spaceAt = ({ x, z }: { x: number; z: number }) => {
@@ -92,6 +100,8 @@ async function film(page: Page) {
           x: (away.x * z.y - away.y * z.x) / area,
           z: (x.x * away.y - x.y * away.x) / area,
           shot: close(),
+          alongX: x,
+          alongZ: z,
         };
       });
       const note = () => {
@@ -116,13 +126,16 @@ const closest = async (page: Page) =>
 
 const layer = (page: Page) => page.locator(".canvas-layer");
 /**
- * Presses the space under Atlas during a close-up, and tells which one it was.
+ * Presses a space beside Atlas during a close-up, and tells which one it was.
  * A slow machine can take a second between a look at the board and the finger,
- * while the board follows the pawn: a finger that comes too late, or beside the
- * board, aims again at the next walk.
+ * and the board follows the pawn meanwhile: after a miss, the finger aims again
+ * at the next walk, corrected by half of what it was from the middle of the
+ * space, since no two walks are drawn at the same pace.
  */
 async function pressDuringShot(page: Page, near: number, start: () => void) {
-  for (;;) {
+  // Pawns stand at the outer edge of the spaces, whose middle is further in.
+  const aim = { x: 30, y: -25 };
+  for (let tries = 0; tries < 8; tries++) {
     await page.evaluate(() => {
       (window as unknown as { film: Film }).film.pressed = null;
     });
@@ -141,16 +154,23 @@ async function pressDuringShot(page: Page, near: number, start: () => void) {
         }),
       near,
     );
-    // Pawns stand at the outer edge of the spaces: a little further in.
-    await page.touchscreen.tap(pawn.x + 14, pawn.y - 10);
+    await page.touchscreen.tap(pawn.x + aim.x, pawn.y + aim.y);
     const { pressed } = await filmOf(page);
     const touched = pressed && spaceAt(pressed);
     if (pressed?.shot && touched?.away === 0) return touched.space;
+    if (pressed?.shot && touched) {
+      const { alongX, alongZ } = pressed;
+      const middle = tileCenter(touched.space);
+      const [x, z] = [middle[0] - pressed.x, middle[1] - pressed.z];
+      aim.x += (x * alongX.x + z * alongZ.x) / 2;
+      aim.y += (x * alongX.y + z * alongZ.y) / 2;
+    }
     await expect(layer(page)).not.toHaveAttribute("data-board-shot");
     const card = page.locator(".city-card");
     if (await card.isVisible()) await page.keyboard.press("Escape");
     await expect(card).toBeHidden();
   }
+  throw new Error("Expected a finger on a space during a close-up");
 }
 
 /** The player's own view, that other pieces of the page measure from. */
