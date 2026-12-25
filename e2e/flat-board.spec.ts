@@ -2,19 +2,10 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { DECISION_TIMING, SEATS } from "../src/shared/board/index.js";
 import type { GameEvent } from "../src/shared/engine/index.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { onToaster } from "./graphics.js";
 import { chooseLanguage } from "./language.js";
 import { tableOfEight } from "./table-of-eight.js";
 import { test } from "./test.js";
-
-/** The choice below Potato PC: no 3D board at all. */
-const onToaster = (page: Page) =>
-  page.addInitScript(() => {
-    if (localStorage.getItem("polytour.settings.v1")) return;
-    localStorage.setItem(
-      "polytour.settings.v1",
-      JSON.stringify({ version: 1, graphics: "toaster", locale: "fr" }),
-    );
-  });
 
 const walk = (seat: 0 | 1, from: number, steps: number): GameEvent[] => [
   { type: "DecisionClosed" },

@@ -14,3 +14,14 @@ export function onPotatoPc(target: Page | BrowserContext, locale: "fr" | "en") {
     JSON.stringify({ version: 1, graphics: "potato", locale }),
   );
 }
+
+/** The choice under Potato PC: no 3D board at all, unless the page says otherwise. */
+export function onToaster(target: Page | BrowserContext) {
+  return target.addInitScript(() => {
+    if (localStorage.getItem("polytour.settings.v1")) return;
+    localStorage.setItem(
+      "polytour.settings.v1",
+      JSON.stringify({ version: 1, graphics: "toaster", locale: "fr" }),
+    );
+  });
+}

@@ -22,6 +22,7 @@ import {
 } from "../src/shared/protocol/index.js";
 import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { expectAtRest } from "./rest.js";
 import { test } from "./test.js";
 
 test.use({ lowGraphics: true });
@@ -296,6 +297,7 @@ for (const locale of ["fr", "en"] as const) {
           await expect(preview.locator("strong")).toHaveText(titles[index]);
           await expect(preview.locator("svg")).toBeVisible();
           await expect(preview.locator("img")).toHaveCount(0);
+          await expectAtRest(preview);
           const bounds = await preview.boundingBox();
           expect(bounds).not.toBeNull();
           if (!bounds) throw new Error("Expected held-card preview bounds");
@@ -1131,6 +1133,7 @@ for (const size of [
         },
       }));
       const tray = page.locator(".decision-popup[open]");
+      await expectAtRest(tray.locator(".decision-popup-ribbon"));
       const ribbon = await tray.locator(".decision-popup-ribbon").boundingBox();
       if (!ribbon) throw new Error("Expected the tray's ribbon");
       expect((size.height - ribbon.y) / size.height).toBeLessThanOrEqual(
@@ -1145,6 +1148,7 @@ for (const size of [
       const [x, z] = tilePoint(tile, 0, 0);
       const lot = await boardScreenPoint(page, { x, y: LOT_TOP, z });
       expect(lot.y).toBeLessThan(ribbon.y);
+      await expectAtRest(marker);
       const label = await marker.boundingBox();
       if (!label) throw new Error("Expected the marker's bounds");
       expect(label.y).toBeGreaterThanOrEqual(0);
@@ -1636,6 +1640,8 @@ test("own and opponent cards and taxes keep readable holds and cancel on recover
       document.dispatchEvent(new Event("visibilitychange")),
     );
     await expect(moment).toHaveCount(0);
+    // Once closed it leaves the screen, then the page.
+    await expect(page.locator(".chance-dialog")).toHaveCount(0);
   }
   await page.getByRole("button", { name: "Menu pause", exact: true }).click();
   await page.getByRole("button", { name: "Réglages", exact: true }).click();

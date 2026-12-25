@@ -3,6 +3,7 @@ import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { onLowGraphics } from "./graphics.js";
 import { chooseLanguage } from "./language.js";
 import { addBots } from "./lobby.js";
+import { expectAtRest } from "./rest.js";
 import { test } from "./test.js";
 
 test.use({ lowGraphics: true });
@@ -57,6 +58,7 @@ test("Play opens eight places with only their creator, and any of them takes a b
   );
 
   // The last place takes the bot itself; no other card changes or moves.
+  await expectAtRest(cards);
   const before = await places(page);
   await page
     .getByRole("button", { name: "Ajouter un bot à la place 8" })
@@ -159,6 +161,8 @@ test("the leader takes a friend out of the lobby after a question", async ({
     await expect(
       alice.getByRole("button", { name: "Retirer Alice" }),
     ).toHaveCount(0);
+    // Zoé's card is still popping in.
+    await expectAtRest(cards);
     const before = await places(alice);
     const remove = alice.getByRole("button", {
       name: "Retirer Bo",
@@ -189,7 +193,7 @@ test("the leader takes a friend out of the lobby after a question", async ({
     await expect(
       alice.locator(".room-lock").getByRole("checkbox"),
     ).toBeChecked();
-    expect(await places(alice)).toEqual(before);
+    await expect.poll(() => places(alice)).toEqual(before);
 
     // Bo learns why. Coming back to that place can never work, so the notice
     // stays and only leads home; a reload leads to the invitation.

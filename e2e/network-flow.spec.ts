@@ -6,9 +6,9 @@ import {
 } from "../src/shared/protocol/index.js";
 import { test } from "./test.js";
 
+// These clocks run for minutes: a living board would draw each second of them.
 test.use({ lowGraphics: true });
 
-// These clocks run for minutes: a living board would draw each second of them.
 const credentials = {
   roomCode: "ABCD23",
   seat: 0,

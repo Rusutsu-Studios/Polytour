@@ -7,6 +7,7 @@ import {
   framedSpaces,
 } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { expectAtRest } from "./rest.js";
 import { tableOfEight } from "./table-of-eight.js";
 import { test } from "./test.js";
 
@@ -127,6 +128,9 @@ test("the end of a match of eight keeps its buttons clear at every size", async 
     await page.setViewportSize(size);
     const buttons = page.locator(".end-tools");
     await expect(buttons).toBeVisible();
+    // The standings slide in from outside the window.
+    await expect(page.locator(".end-sheet")).toBeInViewport({ ratio: 1 });
+    await expectAtRest(page.locator(".end-sheet"));
     await apart(buttons, page.locator(".end-sheet"));
     await apart(buttons, tools);
     const sheet = await box(page.locator(".end-sheet"));
