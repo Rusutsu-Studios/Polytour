@@ -175,15 +175,17 @@ jobs:
         # whole organization: leave room for the other jobs.
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     runs-on: ubuntu-latest
-    # A shard lasts about 6 minutes. The rest is margin for slow runners and
-    # browser downloads.
-    timeout-minutes: 15
+    # A shard lasts 5 to 8 minutes. The rest is margin for slow runners.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      # Without --with-deps: the runner image has every library Chromium needs. What
+      # is missing is fonts for scripts the game never shows, and a slow Ubuntu
+      # mirror could take 7 minutes to send them.
+      - run: pnpm exec playwright install --only-shell chromium
       # Split every scenario across isolated runners, one browser worker each, by
       # the time each one takes (tools/ci/e2e-durations.json).
       # Live drand verification runs separately because it needs a public relay.
