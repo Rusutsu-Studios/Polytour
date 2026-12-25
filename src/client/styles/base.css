@@ -242,6 +242,11 @@ a {
 [data-leaving] {
   pointer-events: none;
 }
+/* Without animations nothing is left to see, not even while the page has yet to
+   take the piece away: the next one may already stand there. */
+:root[data-reduced-motion="true"] [data-leaving] {
+  display: none;
+}
 @keyframes leave-fade {
   to {
     opacity: 0;
