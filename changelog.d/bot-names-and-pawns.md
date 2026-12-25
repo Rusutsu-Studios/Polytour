@@ -10,6 +10,8 @@
 
 - Bots now get a random name when you add them, out of 48, and never one that somebody
   at the table already has. Before, each place always gave the same name.
+- The button that changes a pawn now shows a pawn, for you and for the bots, instead of
+  an arrow that looked like "undo".
 
 ### Fixed
 
@@ -29,6 +31,8 @@
 - Les bots reçoivent maintenant un nom au hasard quand vous les ajoutez, parmi 48, et
   jamais celui de quelqu'un déjà à la table. Avant, chaque place donnait toujours le
   même nom.
+- Le bouton qui change un pion montre maintenant un pion, pour vous et pour les bots, au
+  lieu d'une flèche qui faisait penser à « annuler ».
 
 ### Fixed
 

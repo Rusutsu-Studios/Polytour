@@ -211,6 +211,16 @@ const ICONS = {
   reset: (
     <path className="bold" d="M4 4.2v5.6h5.6M4.4 9.6A8.4 8.4 0 1 1 3.8 14.4" />
   ),
+  pawn: (
+    <>
+      <path className="tone" d="M7.6 11.6h8.8v1.9H7.6z" />
+      <circle className="solid" cx="12" cy="6.6" r="4" />
+      <path
+        className="solid"
+        d="M9.8 14.1h4.4c.3 1.9 1.1 3.1 2.6 4.4h2.4v2.3H4.8v-2.3h2.4c1.5-1.3 2.3-2.5 2.6-4.4z"
+      />
+    </>
+  ),
   target: (
     <>
       <circle cx="12" cy="12" r="7" />

@@ -336,7 +336,7 @@ export default function LobbySeats({
                     }
                     onClick={() => setChoosing(seat)}
                   >
-                    <Icon name="reset" size={16} />
+                    <Icon name="pawn" size={18} />
                     {t("Pion", "Pawn")}
                   </ActionButton>
                 )}
@@ -383,7 +383,7 @@ export default function LobbySeats({
                   aria-label={pawnLabel}
                   onClick={() => setChoosing(seat)}
                 >
-                  <Icon name="reset" size={18} />
+                  <Icon name="pawn" size={22} />
                 </ActionButton>
               )}
               {guest && (
