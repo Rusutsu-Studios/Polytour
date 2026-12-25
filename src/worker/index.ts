@@ -1,10 +1,12 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 
 import {
   CreateRoomSchema,
   JoinRoomSchema,
+  LinkDeviceSchema,
   RoomCodeSchema,
   RoomConfigSchema,
+  ShowRoomSchema,
 } from "../shared/protocol/index.js";
 import { APP_VERSION } from "../shared/version.js";
 import { GameRoom } from "./GameRoom.js";
@@ -26,12 +28,20 @@ app.get("/index.html", (context) => {
   return context.redirect(`/${url.search}`, 308);
 });
 app.get("/", (context) => context.env.ASSETS.fetch(context.req.raw));
-app.get("/rooms/:roomCode", (context) => {
-  // Retain the old browser route without enabling an unrestricted SPA fallback.
+/** The app itself answers here, without enabling an unrestricted SPA fallback. */
+const appShell = (context: Context<{ Bindings: Env }>) => {
   const url = new URL(context.req.url);
   url.pathname = "/";
   return context.env.ASSETS.fetch(new Request(url, context.req.raw));
-});
+};
+// The old browser route of a room, and the short address to type on a television.
+app.get("/rooms/:roomCode", appShell);
+app.get("/tv", appShell);
+// A television's keyboard starts with a capital, and some browsers add the slash.
+const toTv = (context: Context<{ Bindings: Env }>) =>
+  context.redirect(`/tv${new URL(context.req.url).search}`, 308);
+app.get("/:tv{[tT][vV]}", toTv);
+app.get("/:tv{[tT][vV]}/", toTv);
 
 app.onError((error, context) => {
   // Keep the cause in Worker logs, but never send internal failures as plain text
@@ -164,9 +174,9 @@ app.post("/api/rooms", async (context) => {
     const code = roomCode();
     const created = await context.env.GAME_ROOM.getByName(code).init(
       code,
-      parsed.data.name,
+      "name" in parsed.data ? parsed.data.name : null,
       config,
-      parsed.data.bots,
+      "bots" in parsed.data ? parsed.data.bots : 0,
     );
     if (created)
       return context.json(created, 201, { "Cache-Control": "no-store" });
@@ -184,6 +194,40 @@ app.post("/api/rooms/:roomCode/join", async (context) => {
   if (!parsed.success) return context.json({ error: "invalid-room" }, 400);
   const result = await context.env.GAME_ROOM.getByName(code.data).join(
     parsed.data.name,
+  );
+  if ("error" in result)
+    return context.json(result, result.error === "room-not-found" ? 404 : 409);
+  return context.json(result, 200, { "Cache-Control": "no-store" });
+});
+/** A television shows a room its players are already in. */
+app.post("/api/rooms/:roomCode/screen", async (context) => {
+  if (!sameOrigin(context.req.raw))
+    return context.json({ error: "origin-rejected" }, 403);
+  const code = RoomCodeSchema.safeParse(context.req.param("roomCode"));
+  if (!code.success) return context.json({ error: "invalid-room" }, 400);
+  if (!(await mayReachRoom(context.env, code.data)))
+    return context.json(...RATE_LIMITED);
+  const parsed = ShowRoomSchema.safeParse(await readJson(context.req.raw));
+  const result = await context.env.GAME_ROOM.getByName(code.data).addScreen(
+    parsed.data?.token,
+  );
+  if ("error" in result)
+    return context.json(result, result.error === "room-not-found" ? 404 : 409);
+  return context.json(result, 200, { "Cache-Control": "no-store" });
+});
+/** Exchanges a code shown by a player's device for a capability of its own. */
+app.post("/api/rooms/:roomCode/link", async (context) => {
+  if (!sameOrigin(context.req.raw))
+    return context.json({ error: "origin-rejected" }, 403);
+  const code = RoomCodeSchema.safeParse(context.req.param("roomCode"));
+  if (!code.success) return context.json({ error: "invalid-room" }, 400);
+  if (!(await mayReachRoom(context.env, code.data)))
+    return context.json(...RATE_LIMITED);
+  const parsed = LinkDeviceSchema.safeParse(await readJson(context.req.raw));
+  if (!parsed.success) return context.json({ error: "link-expired" }, 409);
+  const result = await context.env.GAME_ROOM.getByName(code.data).linkDevice(
+    parsed.data.key,
+    parsed.data.waiting,
   );
   if ("error" in result)
     return context.json(result, result.error === "room-not-found" ? 404 : 409);

@@ -19,6 +19,7 @@ function ClientApp() {
     <MotionConfig reducedMotion={reducedMotion ? "always" : "never"}>
       {window.location.pathname === "/" ||
       window.location.pathname === "/index.html" ||
+      window.location.pathname === "/tv" ||
       /^\/rooms\/[^/]+$/.test(window.location.pathname) ? (
         <App />
       ) : (

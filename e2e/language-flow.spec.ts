@@ -191,10 +191,10 @@ test("home sliders, language persistence and readable HTTP failure", async ({
   await chooseLanguage(page, "en");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: "New game" })).toBeVisible();
-  await page.getByRole("button", { name: "How to play", exact: true }).click();
+  await page.getByRole("button", { name: "Manual", exact: true }).click();
   const help = page.locator(".help-dialog");
   await expect(
-    help.getByRole("heading", { name: "How to play", exact: true }),
+    help.getByRole("heading", { name: "Manual", exact: true }),
   ).toBeVisible();
   await expect(help.locator(".help-dice")).toContainText(
     "On every roll, the server draws fresh random bytes with Cloudflare’s Web Crypto API. Values that would favor some faces are discarded, giving each face a 1 in 6 chance.",

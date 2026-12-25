@@ -1,0 +1,380 @@
+/* One sheet with two halves: a phone in the hand, and a television. */
+.devices-panel {
+  width: min(980px, 100 * var(--uvw) - 48px);
+  max-width: none;
+  max-height: calc(100 * var(--uvh) - 48px);
+  padding: 0;
+  overflow: hidden;
+  border: var(--outline-l);
+  border-radius: 28px;
+  background: var(--surface);
+  color: var(--nuit);
+  zoom: var(--ui-zoom);
+}
+.devices-panel[open] {
+  display: flex;
+  flex-direction: column;
+  animation: devices-in var(--medium) var(--ease-spring) both;
+}
+.devices-panel::backdrop {
+  background: var(--scrim);
+}
+@keyframes devices-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+.devices-head h2 {
+  font-size: var(--title-l);
+}
+.devices-head h2:focus {
+  outline: none;
+}
+.devices-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.devices-body > .devices-error {
+  grid-column: 1 / -1;
+  margin: 18px 26px 0;
+  padding: 10px 14px;
+  border: var(--outline-s);
+  border-radius: 14px;
+  background: var(--red-soft);
+  font-weight: 700;
+}
+.devices-section {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 18px 26px 22px;
+}
+/* Whoever only watches has no phone to add. */
+.devices-section[data-section="screen"] + .devices-section[data-section="tv"] {
+  grid-column: 1 / -1;
+}
+.devices-section[data-section="phone"] + .devices-section[data-section="tv"] {
+  border-left: 3px dashed var(--line);
+}
+.devices-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+  --icon-tone: var(--yellow);
+}
+.devices-section .icon {
+  flex-shrink: 0;
+}
+.devices-section p {
+  text-wrap: pretty;
+}
+.devices-section .button,
+.devices-section .text-button {
+  justify-self: start;
+}
+.devices-section ol {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.devices-section :where(ol) li {
+  position: relative;
+  min-height: 28px;
+  padding: 2px 0 0 38px;
+  font-weight: 700;
+  line-height: 1.35;
+  counter-increment: step;
+}
+.devices-section :where(ol) li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: var(--outline-s);
+  border-radius: 50%;
+  background: var(--yellow);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 16px;
+  line-height: 1;
+}
+
+/* Who the code is for: the players of this screen, one tap each. */
+.devices-who {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.devices-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 3px 14px 6px 4px;
+  border: var(--outline-s);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-s)) 0 var(--surface-deep);
+  font-weight: 800;
+}
+.devices-player[aria-pressed="true"] {
+  background: var(--yellow);
+  box-shadow: inset 0 calc(-1 * var(--lip-s)) 0 var(--yellow-lip);
+}
+.devices-player .player-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.devices-player > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.devices-link {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.devices-qr {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: var(--outline);
+  border-radius: 20px;
+  background: #ffffff;
+  overflow: hidden;
+  --icon-tone: var(--yellow);
+}
+.devices-qr > [role="status"] {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  font-weight: 800;
+}
+.devices-qr .spinner {
+  font-size: 30px;
+}
+.devices-section .devices-qr .button {
+  justify-self: center;
+}
+.devices-how {
+  display: grid;
+  gap: 12px;
+}
+.devices-clock {
+  color: var(--nuit-soft);
+  font-size: var(--text-s);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.devices-note {
+  color: var(--nuit-soft);
+  font-size: 15px;
+  font-weight: 700;
+}
+.devices-done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: var(--outline-s);
+  border-radius: 14px;
+  background: var(--mint-soft);
+  font-weight: 800;
+}
+.devices-linked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding-top: 14px;
+  border-top: 2px solid var(--line);
+  font-weight: 800;
+}
+.devices-linked p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.devices-linked p .icon {
+  color: var(--mint-text);
+}
+
+/* What has to be typed on the television, large enough to read from afar. */
+.devices-address,
+.devices-panel .room-code-text {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 5px 14px 7px;
+  border: var(--outline-s);
+  border-radius: 12px;
+  background: var(--sky-soft);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.devices-panel .room-code {
+  display: flex;
+}
+.devices-panel .room-code-text {
+  background: var(--yellow-soft);
+  font-size: 30px;
+  letter-spacing: 0.08em;
+}
+.devices-section ol .text-button {
+  display: flex;
+  margin-top: 6px;
+}
+.devices-screens {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.devices-screens li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 2px solid var(--line);
+}
+.devices-screens li > span {
+  flex: 1;
+  min-width: 0;
+}
+.devices-screens strong,
+.devices-screens small {
+  display: block;
+  line-height: 1.25;
+}
+.devices-screens small {
+  color: var(--nuit-soft);
+  font-size: var(--text-s);
+}
+/* The three faces of a screen, one large tile each. */
+.devices-section[data-section="screen"] {
+  grid-column: 1 / -1;
+  border-bottom: 3px dashed var(--line);
+}
+.screen-choices {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.screen-choice {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 76px;
+  padding: 10px 16px calc(10px + var(--lip-m));
+  border: var(--outline);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-m)) 0 var(--surface-deep);
+  color: inherit;
+  text-align: left;
+  --icon-tone: var(--yellow);
+}
+.screen-choice:hover {
+  background: var(--surface-soft);
+}
+.screen-choice[aria-pressed="true"] {
+  background: var(--yellow);
+  box-shadow: inset 0 calc(-1 * var(--lip-m)) 0 var(--yellow-lip);
+  --icon-tone: #ffffff;
+}
+.screen-choice strong,
+.screen-choice small {
+  display: block;
+}
+.screen-choice strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 21px;
+  line-height: 1.15;
+}
+.screen-choice small {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+@media (max-width: 860px), (max-height: 540px) {
+  .devices-panel {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border: 0;
+    border-radius: 0;
+    background: linear-gradient(var(--violet) 50%, var(--surface) 50%);
+  }
+  .devices-head {
+    padding: 12px 14px 18px 20px;
+  }
+  .devices-panel .devices-head h2 {
+    font-size: 26px;
+  }
+  .devices-body {
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1;
+    align-content: start;
+    background: var(--surface);
+  }
+  .devices-section {
+    padding: 20px 18px 24px;
+  }
+  .devices-section[data-section="phone"] + .devices-section[data-section="tv"] {
+    border-top: 3px dashed var(--line);
+    border-left: 0;
+  }
+  .devices-section h3 {
+    font-size: 22px;
+  }
+}
+@media (max-width: 520px) {
+  .devices-link {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .devices-qr {
+    width: min(100%, 250px);
+    justify-self: center;
+  }
+  .devices-section > .button {
+    width: 100%;
+  }
+}

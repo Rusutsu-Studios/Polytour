@@ -1,0 +1,15 @@
+.qr-code {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: #fff;
+}
+.qr-code path {
+  fill: #101820;
+}
+@media (forced-colors: active) {
+  .qr-code {
+    forced-color-adjust: none;
+  }
+}

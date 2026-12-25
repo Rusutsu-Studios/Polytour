@@ -616,3 +616,78 @@ describe("room people at the client boundary", () => {
     expect(message.lobby.seats[0].controller).toBeNull();
   });
 });
+
+describe("screens and devices at the client boundary", () => {
+  const read = (message: unknown) =>
+    parseServerMessage(JSON.stringify(message));
+  const id = "0123456789abcdef";
+  const lobby = (seat: Record<string, unknown>, more = {}) => ({
+    type: "lobby",
+    lobby: {
+      ...welcome.lobby,
+      ...more,
+      seats: welcome.lobby.seats.map((entry) =>
+        entry.seat === 0 ? { ...entry, ...seat } : entry,
+      ),
+    },
+  });
+
+  it("knows a television and an added device from their welcome", () => {
+    expect(
+      read({ ...welcome, you: { seat: null, member: null, screen: id } }),
+    ).toMatchObject({ you: { seat: null, member: null, screen: id } });
+    const phone = read({
+      ...welcome,
+      you: { seat: 2, member: null, linked: true },
+    });
+    expect(phone).toMatchObject({ you: { seat: 2, linked: true } });
+    expect(phone).not.toHaveProperty("you.screen");
+    expect(read(welcome)).not.toHaveProperty("you.linked");
+    expect(() =>
+      read({ ...welcome, you: { seat: 2, linked: false } }),
+    ).toThrow();
+  });
+
+  it("reads who shows the table, and who still has to answer from there", () => {
+    const shown = lobby(
+      { devices: 3, tvOnly: true },
+      { tv: true, screens: [{ id, online: false }] },
+    );
+    expect(read(shown)).toMatchObject({
+      lobby: {
+        tv: true,
+        screens: [{ id, online: false }],
+        seats: { 0: { devices: 3, tvOnly: true } },
+      },
+    });
+    // An older room says nothing of all this.
+    const plain = read(lobby({}));
+    for (const key of ["tv", "screens", "seats[0].devices", "seats[0].tvOnly"])
+      expect(plain).not.toHaveProperty(`lobby.${key}`);
+    for (const wrong of [
+      lobby({ devices: 1 }),
+      lobby({ tvOnly: false }),
+      lobby({}, { tv: false }),
+      lobby({}, { screens: [{ id }] }),
+    ])
+      expect(() => read(wrong)).toThrow();
+  });
+
+  it("takes a code to add a device only when it is a whole one", () => {
+    const link = {
+      type: "link",
+      id: "ask",
+      seat: 1,
+      key: "0f".repeat(16),
+      expiresAt: 1_800_000_000_000,
+    };
+    expect(read(link)).toEqual(link);
+    for (const wrong of [
+      { key: "0123" },
+      { key: `${link.key}0` },
+      { seat: null },
+      { expiresAt: undefined },
+    ])
+      expect(() => read({ ...link, ...wrong })).toThrow();
+  });
+});

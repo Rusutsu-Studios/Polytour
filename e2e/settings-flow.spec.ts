@@ -426,7 +426,7 @@ test("settings rows keep their ink, show keyboard focus and say when the view is
   await close.focus();
   await expect(close).toHaveCSS("outline-color", "rgb(255, 255, 255)");
   const streamer = dialog.getByRole("button", {
-    name: "Mode streamer",
+    name: "Streamer",
     exact: true,
   });
   const ink = await panel.evaluate(

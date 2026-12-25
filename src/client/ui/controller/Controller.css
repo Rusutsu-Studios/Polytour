@@ -1,0 +1,1544 @@
+/* A phone in one hand: who one is at the top, what to answer in the middle, and
+   the pages under the thumb. Three bands that never move, one that scrolls. */
+.ctl {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template:
+    "head" auto
+    "strip" auto
+    "page" minmax(0, 1fr)
+    "tabs" auto / minmax(0, 1fr);
+  overflow: hidden;
+  /* Nobody selects the words of a gamepad with their thumb. */
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+/* The player's own colour, from edge to edge under the notch. */
+.ctl-head {
+  grid-area: head;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(8px + env(safe-area-inset-top))
+    calc(12px + env(safe-area-inset-right)) 14px
+    calc(12px + env(safe-area-inset-left));
+  border-bottom: var(--outline);
+  background: var(--player-color, var(--violet));
+  box-shadow: inset 0 -6px 0 var(--player-shade, var(--violet-deep));
+  color: var(--player-ink, #ffffff);
+  transition: background-color var(--medium) var(--ease-out);
+}
+.ctl-head > .player-avatar,
+.ctl-visitor {
+  flex-shrink: 0;
+  width: 50px;
+  height: 50px;
+  border: var(--outline);
+  border-radius: 50%;
+}
+.ctl-visitor {
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  color: var(--nuit);
+}
+.ctl-who {
+  flex: 1;
+  min-width: 0;
+}
+.ctl-who h1 {
+  overflow: hidden;
+  font-size: 22px;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctl-who p {
+  overflow: hidden;
+  font-weight: 800;
+  font-size: 14px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctl-cash {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 2px 10px 4px 6px;
+  border: var(--outline);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--nuit);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.ctl-cash .coin-symbol {
+  width: 23px;
+  height: 23px;
+}
+.ctl-menu {
+  width: 46px;
+  height: 46px;
+}
+
+/* One quiet line about the connection or the player's other device. */
+.ctl-strip {
+  grid-area: strip;
+  z-index: 1;
+}
+.ctl-strip p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 7px 14px 8px;
+  border-bottom: var(--outline-s);
+  background: var(--mint-soft);
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.ctl-strip p[data-tone="lost"] {
+  background: var(--yellow-soft);
+}
+
+.ctl-page {
+  grid-area: page;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 14px calc(12px + env(safe-area-inset-right)) 18px
+    calc(12px + env(safe-area-inset-left));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ctl-page > * {
+  flex-shrink: 0;
+}
+
+/* The pages, one thumb wide each. */
+.ctl-tabs {
+  grid-area: tabs;
+  z-index: 2;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 6px calc(8px + env(safe-area-inset-right))
+    calc(6px + env(safe-area-inset-bottom))
+    calc(8px + env(safe-area-inset-left));
+  border-top: var(--outline);
+  background: var(--surface);
+}
+.ctl-tabs button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 4px 2px 6px;
+  border: var(--line-w-s) solid transparent;
+  border-radius: 16px;
+  background: none;
+  color: var(--nuit);
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.1;
+  --icon-tone: var(--surface-deep);
+}
+.ctl-tabs button[aria-current] {
+  border-color: var(--nuit);
+  background: var(--yellow);
+  box-shadow: inset 0 -4px 0 var(--yellow-lip);
+  --icon-tone: #ffffff;
+}
+.ctl-tabs button[data-called] {
+  border-color: var(--nuit);
+  background: var(--mint);
+  box-shadow: inset 0 -4px 0 var(--mint-lip);
+}
+.ctl-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+.ctl-badge {
+  position: absolute;
+  top: 0;
+  left: calc(50% + 8px);
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border: var(--outline-s);
+  border-radius: 999px;
+  background: var(--pink-deep);
+  color: #ffffff;
+  font-family: var(--font-body);
+  font-weight: 900;
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* News of the room pass over the page and leave. */
+.ctl-news {
+  position: absolute;
+  z-index: 5;
+  right: 12px;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  left: 12px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+/* ---- What to answer ---------------------------------------------------- */
+
+/* The sheet takes the whole page: its answers stay under the thumb while the
+   list above them scrolls. */
+.ctl-page:has(> .ctl-sheet) {
+  padding: 10px calc(8px + env(safe-area-inset-right)) 10px
+    calc(8px + env(safe-area-inset-left));
+  overflow: hidden;
+}
+.ctl-sheet {
+  display: flex;
+  flex-direction: column;
+  border: var(--outline);
+  border-radius: 24px;
+  background: var(--surface);
+  overflow: hidden;
+  animation: ctl-sheet-in var(--slow) var(--ease-out) both;
+}
+.ctl-page > .ctl-sheet {
+  flex: 1 1 0;
+  min-height: 0;
+}
+@keyframes ctl-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+}
+.ctl-sheet-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 14px 16px;
+  border-bottom: var(--outline);
+  background: var(--violet);
+  box-shadow: inset 0 -5px 0 var(--violet-deep);
+  color: #ffffff;
+}
+.ctl-sheet[data-tone="loss"] .ctl-sheet-head {
+  background: var(--red-text);
+  box-shadow: inset 0 -5px 0 var(--red-text-lip);
+}
+.ctl-sheet[data-tone="gain"] .ctl-sheet-head {
+  background: var(--mint-text);
+  box-shadow: inset 0 -5px 0 var(--mint-text-lip);
+}
+.ctl-sheet-head h2 {
+  min-width: 0;
+  font-size: 23px;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.ctl-sheet-head h2:focus {
+  outline: none;
+}
+.ctl-sheet-head .tray-timer {
+  min-width: 58px;
+  padding: 3px 9px 7px;
+  font-size: 20px;
+}
+.ctl-question {
+  flex-shrink: 0;
+  padding: 10px 12px 0;
+}
+.ctl-sheet-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ctl-sheet-body > * {
+  flex-shrink: 0;
+}
+.ctl-answers {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 10px 12px;
+  border-top: var(--outline-s);
+  background: var(--surface-soft);
+}
+.ctl-answers .button {
+  min-height: 60px;
+  padding-inline: 12px;
+  font-size: 18px;
+}
+.ctl-refuse {
+  flex: 1 1 84px;
+}
+.ctl-refuse:has(.price-tag) {
+  flex-basis: 170px;
+}
+.ctl-confirm {
+  flex: 2.2 1 158px;
+}
+.ctl-answers .ctl-refuse {
+  --fill: var(--surface);
+  --hover: var(--surface);
+}
+.ctl-confirm[data-refusal] {
+  --fill: var(--surface);
+  --hover: var(--surface);
+  --lip: var(--surface-deep);
+}
+.ctl-picked {
+  flex: 1 0 100%;
+}
+.ctl-picked:empty {
+  display: none;
+}
+.ctl-note {
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+/* The city in question: its block, its name, and why its rent is higher. */
+.ctl-city {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: var(--outline);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--accent) 24%, #ffffff);
+}
+.ctl-city-art {
+  flex-shrink: 0;
+  width: 112px;
+  margin: 4px 0 4px 6px;
+}
+.ctl-city-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.ctl-city > div {
+  min-width: 0;
+  padding: 8px 10px 10px 0;
+}
+.ctl-city strong {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.ctl-city :where(div) > span {
+  display: block;
+  margin-top: 2px;
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.ctl-city .rent-effects {
+  margin-top: 6px;
+}
+.ctl-transfer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.ctl-transfer .player-avatar {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+}
+
+/* A line to choose. Chosen, it is yellow like every chosen piece. */
+.ctl-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ctl-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 68px;
+  padding: 5px 10px 9px 6px;
+  border: var(--outline-s);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-s)) 0 var(--surface-deep);
+  color: var(--nuit);
+  text-align: left;
+  transition: background-color var(--fast) var(--ease-out);
+}
+.ctl-choice:active {
+  transform: translateY(2px);
+}
+.ctl-choice[aria-pressed="true"] {
+  background: var(--yellow);
+  box-shadow:
+    inset 0 calc(-1 * var(--lip-s)) 0 var(--yellow-lip),
+    0 0 0 2px var(--nuit);
+}
+.ctl-choice[data-locked] {
+  background: var(--surface-soft);
+  box-shadow: none;
+  color: var(--off-text);
+}
+.ctl-choice-art {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 62px;
+  height: 52px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent, transparent) 30%, transparent);
+  overflow: hidden;
+}
+.ctl-choice-art > svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ctl-choice[data-locked] .ctl-choice-art {
+  opacity: 0.55;
+}
+.ctl-choice-text {
+  flex: 1;
+  min-width: 0;
+}
+.ctl-choice-text strong {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 19px;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.ctl-choice-text small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 9px;
+  margin-top: 2px;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.ctl-rent {
+  white-space: nowrap;
+}
+.ctl-choice .price-tag {
+  border-width: var(--line-w-s);
+  font-size: 17px;
+}
+.ctl-choice .price-tag[data-gain] {
+  --tag: var(--mint-soft);
+}
+.ctl-choice-mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: var(--outline-s);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.ctl-choice-mark[data-several] {
+  border-radius: 8px;
+}
+.ctl-choice[aria-pressed="true"] .ctl-choice-mark {
+  background: var(--nuit);
+  color: #ffffff;
+}
+.ctl-choice[data-locked] .ctl-choice-mark {
+  border-color: transparent;
+  background: none;
+}
+
+/* The board as a list: places under the name of whoever owns them. */
+.ctl-group {
+  display: grid;
+  gap: 2px;
+}
+.ctl-group h3 {
+  position: sticky;
+  z-index: 1;
+  top: -12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -12px;
+  padding: 6px 14px 7px;
+  background: var(--surface);
+  font-size: 18px;
+}
+.ctl-group :where(h3) .player-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+.ctl-group :where(h3) small {
+  color: var(--nuit-soft);
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 14px;
+}
+.ctl-lead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ctl-lead-art {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 76px;
+  height: 64px;
+}
+.ctl-lead-art > svg {
+  width: 100%;
+  height: 100%;
+}
+.ctl-lead p {
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+/* What it costs, and what is left. */
+.ctl-ledger {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+.ctl-ledger > div {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 7px 10px 8px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+.ctl-ledger dt {
+  color: var(--nuit-soft);
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.ctl-ledger dd {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1.1;
+}
+.ctl-ledger > [data-balance] {
+  background: var(--mint-soft);
+}
+.ctl-ledger > [data-loss] {
+  background: var(--red-soft);
+}
+.ctl-ledger > [data-loss] dd {
+  color: var(--red-text);
+}
+.ctl-debt {
+  position: sticky;
+  z-index: 2;
+  top: -12px;
+  display: grid;
+  gap: 8px;
+  margin: -12px -12px 0;
+  padding: 12px;
+  border-bottom: 2px solid var(--line);
+  background: var(--surface);
+}
+.ctl-gauge {
+  position: relative;
+  height: 16px;
+  border: var(--outline-s);
+  border-radius: 999px;
+  background: var(--red-soft);
+  overflow: hidden;
+}
+.ctl-gauge::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--mint);
+  transform: scaleX(var(--covered));
+  transform-origin: 0 50%;
+  transition: transform var(--medium) var(--ease-out);
+}
+
+/* The roll: one piece, as large as the hand asks for. */
+.ctl-roll {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding-block: 8px;
+}
+.ctl-roll > h2 {
+  font-size: 34px;
+  text-align: center;
+  text-wrap: balance;
+}
+.ctl-roll > h2.ctl-again {
+  padding: 6px 18px 9px;
+  background: var(--mint);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 23px;
+  white-space: normal;
+  rotate: -2deg;
+}
+.ctl-roll .roll-button {
+  --radius: 48px;
+  --depth: 14px;
+  --hover: var(--yellow);
+  isolation: isolate;
+  flex-direction: column;
+  gap: 20px;
+  width: min(100%, 330px);
+  aspect-ratio: 1 / 0.92;
+  max-height: 46dvh;
+  padding: 10px 18px calc(10px + var(--depth));
+  border-width: var(--edge);
+  border-radius: var(--radius);
+  font-size: 36px;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  animation: ctl-roll-in 420ms var(--ease-spring) both;
+}
+@keyframes ctl-roll-in {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+}
+.ctl-roll .roll-button:active {
+  transform: translateY(8px);
+}
+.ctl-tumble .roll-dice {
+  --rattle: roll-shake;
+  --rattle-time: 170ms;
+  --rattle-wait: 0ms;
+  display: block;
+  width: 176px;
+}
+.ctl-roll .roll-button .roll-dice {
+  width: min(56%, 170px);
+  margin: 0;
+}
+.ctl-roll .roll-button[data-charging="true"]::before {
+  animation-name: ctl-charge;
+}
+@keyframes ctl-charge {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.ctl-roll .roll-button[data-charging="true"] {
+  --rattle: roll-shake;
+  --rattle-time: 170ms;
+  --rattle-wait: 180ms;
+}
+.ctl-roll .roll-button[aria-disabled="true"] {
+  --rattle: none;
+}
+.ctl-roll-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-weight: 800;
+  font-size: 16px;
+}
+
+/* ---- What the television tells ----------------------------------------- */
+
+.ctl-stage {
+  display: grid;
+  place-items: center;
+  min-height: 262px;
+}
+.ctl-story {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  text-align: center;
+  animation: ctl-story-in var(--medium) var(--ease-out) both;
+}
+@keyframes ctl-story-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+.ctl-story-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 148px;
+}
+.ctl-story-art > .player-avatar {
+  width: 138px;
+  height: 138px;
+  border: var(--outline-l);
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      ellipse 62% 50% at 50% 42%,
+      color-mix(in srgb, var(--player-color) 18%, #ffffff) 12%,
+      transparent 70%
+    ),
+    color-mix(in srgb, var(--player-color) 62%, #ffffff);
+}
+:where(.ctl-story[data-quiet]) .ctl-story-art > .player-avatar {
+  width: 118px;
+  height: 118px;
+}
+.ctl-story-tag {
+  position: absolute;
+  right: -20px;
+  bottom: 4px;
+  max-width: 180px;
+  overflow: hidden;
+  background: var(--yellow);
+  font-size: 17px;
+  text-overflow: ellipsis;
+  rotate: -4deg;
+}
+.ctl-story h2 {
+  max-width: 100%;
+  font-size: 27px;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.ctl-story:where([data-event="DiceRolled"][data-revealed="true"]) h2 {
+  font-size: 58px;
+  line-height: 1;
+}
+.ctl-story h2:empty {
+  display: none;
+}
+.ctl-story > p {
+  max-width: 32ch;
+  font-weight: 800;
+  font-size: 17px;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.ctl-amount {
+  color: var(--red-text);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 38px;
+  line-height: 1.1;
+}
+.ctl-amount[data-gain="true"] {
+  color: var(--mint-text);
+}
+.ctl-story:has(.ctl-amount) {
+  /* Red and green are read on white, not on the sky. */
+  width: auto;
+  min-width: min(100%, 270px);
+  padding: 6px 22px 18px;
+  border: var(--outline);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
+}
+.ctl-story:has(.ctl-amount) .ctl-story-art {
+  min-height: 112px;
+}
+:where(.ctl-story:has(.ctl-amount)) .ctl-story-art > .player-avatar {
+  width: 104px;
+  height: 104px;
+}
+.ctl-tumble[data-still] .roll-dice {
+  --rattle: none;
+}
+.ctl-story .dice-faces svg {
+  width: 104px;
+  height: 104px;
+}
+.ctl-story-card {
+  display: block;
+  padding: 14px;
+  font-size: 7px;
+}
+.ctl-story-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border: var(--outline);
+  border-radius: 20px;
+  background: var(--surface);
+  font-weight: 800;
+  font-size: 19px;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.ctl-recent {
+  padding: 12px 14px 8px;
+  border: var(--outline);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.ctl-recent h3 {
+  margin-bottom: 4px;
+  color: var(--nuit-soft);
+  font-size: 16px;
+}
+.ctl-recent ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ctl-recent li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.ctl-recent :where(li) + li {
+  border-top: 2px solid var(--line);
+}
+.ctl-noboard,
+.ctl-notice {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px 16px;
+  border: var(--outline);
+  border-style: dashed;
+  border-radius: 20px;
+  background: color-mix(in srgb, #ffffff 62%, transparent);
+  font-weight: 800;
+  line-height: 1.35;
+}
+.ctl-noboard > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.ctl-paused {
+  align-content: center;
+  gap: 14px;
+  flex: 1;
+  text-align: center;
+}
+.ctl-paused .player-avatar {
+  width: 132px;
+  height: 132px;
+  border: var(--outline-l);
+  border-radius: 50%;
+}
+.ctl-paused h2 {
+  font-size: 30px;
+}
+
+/* ---- Cities, players, room, results ------------------------------------ */
+
+.ctl-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: var(--outline);
+  border-radius: 22px;
+  background: var(--surface);
+}
+.ctl-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+.ctl-card h2 {
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+.ctl-card-head > span {
+  color: var(--nuit-soft);
+  font-weight: 800;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.ctl-empty {
+  color: var(--nuit-soft);
+  font-weight: 700;
+}
+.ctl-country {
+  display: grid;
+  gap: 6px;
+}
+.ctl-country[data-complete] {
+  padding: 10px 10px 4px;
+  border: var(--outline-s);
+  border-radius: 16px;
+  background: var(--yellow-soft);
+}
+.ctl-country h3 {
+  justify-self: start;
+  background: var(--yellow);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 15px;
+  --icon-tone: #ffffff;
+}
+.ctl-lines {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ctl-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+}
+.ctl-line + .ctl-line,
+.ctl-country:not([data-complete]) + .ctl-country:not([data-complete]) {
+  border-top: 2px solid var(--line);
+}
+.ctl-line-art {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 62px;
+  height: 52px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent, transparent) 30%, transparent);
+  overflow: hidden;
+}
+.ctl-line .ctl-line-art > svg {
+  width: 100%;
+  height: 100%;
+}
+.ctl-line-text {
+  flex: 1;
+  min-width: 0;
+}
+.ctl-line-text strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 1.15;
+}
+.ctl-line-text small {
+  display: block;
+  color: var(--nuit-soft);
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.ctl-line-text .rent-effects {
+  margin-top: 4px;
+}
+.ctl-shield {
+  display: inline-flex;
+  color: var(--violet);
+}
+.ctl-line-rent {
+  flex-shrink: 0;
+  text-align: right;
+}
+.ctl-line-rent small {
+  display: block;
+  color: var(--nuit-soft);
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.ctl-line-rent b {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 19px;
+  line-height: 1.15;
+}
+.ctl-kept {
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 3px dashed var(--line);
+}
+
+.ctl-players {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ctl-players > li {
+  border: var(--outline-s);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--player-color) 14%, #ffffff);
+}
+.ctl-players > li[data-active] {
+  box-shadow: 0 0 0 3px var(--yellow);
+}
+.ctl-players > li[data-bankrupt] {
+  background: var(--surface-soft);
+}
+.ctl-players > :where(li[data-bankrupt]) .player-avatar {
+  filter: grayscale(0.8);
+}
+.ctl-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 62px;
+  padding: 6px 10px 6px 7px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--nuit);
+  text-align: left;
+}
+.ctl-player .player-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+.ctl-player-text {
+  flex: 1;
+  min-width: 0;
+}
+.ctl-player-text strong {
+  display: block;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctl-player-text small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.ctl-player-text :where(small) span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.ctl-player-cash {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 19px;
+}
+.ctl-player-cash[data-debt] {
+  color: var(--red-text);
+}
+.ctl-player-cash .coin-symbol {
+  width: 20px;
+  height: 20px;
+}
+.ctl-chevron {
+  display: grid;
+  flex-shrink: 0;
+  transition: rotate var(--fast) var(--ease-out);
+}
+.ctl-player[aria-expanded="true"] .ctl-chevron {
+  rotate: 90deg;
+}
+.ctl-players .ctl-lines {
+  padding: 0 12px 6px;
+  border-top: var(--outline-s);
+  border-radius: 0 0 16px 16px;
+  background: var(--surface);
+}
+
+.ctl-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px 10px 14px;
+  border: var(--outline-s);
+  border-radius: 16px;
+  background: var(--yellow-soft);
+}
+.ctl-code small {
+  display: block;
+  font-weight: 800;
+  font-size: 14px;
+}
+.ctl-code strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 32px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+.ctl-rows {
+  display: grid;
+  margin: -4px 0;
+  padding: 0;
+  list-style: none;
+}
+.ctl-rows :where(li) + li {
+  border-top: 2px solid var(--line);
+}
+.ctl-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--nuit);
+  font-family: var(--font-display);
+  font-size: 18px;
+  text-align: left;
+  --icon-tone: var(--surface-deep);
+}
+.ctl-row > span:nth-of-type(1) {
+  flex: 1;
+}
+
+.ctl-results {
+  display: grid;
+  gap: 14px;
+}
+.ctl-winner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 14px 20px;
+  border: var(--outline);
+  border-radius: 24px;
+  background: var(--player-color);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--player-shade);
+  color: var(--player-ink);
+  overflow: hidden;
+}
+.ctl-winner > .player-avatar {
+  width: 104px;
+  height: 104px;
+  border: var(--outline);
+  border-radius: 50%;
+}
+.ctl-winner > div {
+  position: relative;
+  min-width: 0;
+}
+.ctl-winner h2 {
+  font-size: 28px;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.ctl-winner p {
+  margin-top: 4px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.ctl-standings {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ctl-standings li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 4px 12px 5px 14px;
+  border: var(--outline-s);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.ctl-standings li[data-mine] {
+  background: color-mix(in srgb, var(--player-color) 30%, #ffffff);
+}
+.ctl-standings li > b {
+  width: 1.1em;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 21px;
+}
+.ctl-standings .player-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+.ctl-standings strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctl-standings span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-display);
+  font-size: 18px;
+}
+.ctl-standings .coin-symbol {
+  width: 20px;
+  height: 20px;
+}
+.ctl-results-next {
+  display: grid;
+  gap: 10px;
+}
+.ctl-results-next p {
+  font-weight: 800;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* The switch keeps its look and takes a thumb. */
+:is(.ctl, .ctl-lobby) .toy-switch::after {
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
+}
+/* The questions of the room, folded to the width of a hand. */
+.ctl :is(.seat-requests li, .take-seat-bar, .still-here) {
+  flex-wrap: wrap;
+}
+.ctl .still-here {
+  width: 100%;
+}
+.ctl .still-here p {
+  flex-basis: 190px;
+}
+.ctl .still-here .button {
+  flex: 1 1 100%;
+  min-height: 50px;
+}
+.ctl .seat-requests li > p {
+  flex: 1 1 calc(100% - 70px);
+}
+.ctl .seat-requests li > .button {
+  flex: 1 1 110px;
+}
+.ctl :is(.ctl-question, .ctl-roll) .still-here-tag {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+/* ---- Small phones, then a phone held sideways --------------------------- */
+
+@media (max-width: 359px) {
+  .ctl-who h1 {
+    font-size: 19px;
+  }
+  .ctl-head {
+    gap: 7px;
+  }
+  .ctl-head > .player-avatar {
+    width: 40px;
+    height: 40px;
+  }
+  .ctl-cash {
+    gap: 4px;
+    padding-inline: 4px 8px;
+    font-size: 17px;
+  }
+  .ctl-menu {
+    width: 44px;
+  }
+  .ctl-choice {
+    gap: 7px;
+    padding-right: 7px;
+  }
+  .ctl-choice-art {
+    width: 50px;
+    height: 46px;
+  }
+  .ctl-choice-text strong {
+    font-size: 17px;
+  }
+  .ctl-choice .price-tag {
+    font-size: 15px;
+  }
+  .ctl-answers .button {
+    font-size: 16px;
+  }
+}
+/* A short screen keeps its height for what there is to choose. */
+@media (max-height: 620px) {
+  .ctl-city-art {
+    width: 74px;
+  }
+  .ctl-city strong {
+    font-size: 21px;
+  }
+  .ctl-lead-art {
+    width: 60px;
+    height: 50px;
+  }
+  .ctl-note,
+  .ctl-lead p {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .ctl-choice {
+    min-height: 60px;
+  }
+  .ctl-sheet-body {
+    gap: 9px;
+    padding: 9px;
+  }
+  .ctl-group h3 {
+    top: -9px;
+    margin-inline: -9px;
+  }
+  .ctl-debt {
+    top: -9px;
+    margin: -9px -9px 0;
+    padding: 9px;
+  }
+  .ctl-answers {
+    padding: 8px;
+  }
+  .ctl-answers .button {
+    min-height: 54px;
+  }
+}
+/* Sideways, the bands stand on the left and the page keeps the whole height. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .ctl {
+    --bar: clamp(208px, 29vw, 244px);
+    grid-template:
+      "head page" auto
+      "strip page" auto
+      "tabs page" minmax(0, 1fr) /
+      calc(var(--bar) + env(safe-area-inset-left)) minmax(0, 1fr);
+  }
+  /* The two buttons stand one above the other, beside the name and the cash. */
+  .ctl-head {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    grid-auto-flow: row dense;
+    align-items: center;
+    padding: calc(8px + env(safe-area-inset-top)) 10px 14px
+      calc(10px + env(safe-area-inset-left));
+    border-right: var(--outline);
+  }
+  .ctl-head > .player-avatar,
+  .ctl-visitor {
+    width: 44px;
+    height: 44px;
+  }
+  .ctl-who h1 {
+    font-size: 19px;
+  }
+  .ctl-cash {
+    grid-column: 1 / 3;
+  }
+  .ctl-menu {
+    grid-column: 3;
+    width: 44px;
+    height: 44px;
+  }
+  .ctl-strip p {
+    border-right: var(--outline);
+    font-size: 14px;
+  }
+  .ctl-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+    grid-auto-rows: minmax(48px, 92px);
+    align-content: end;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom))
+      calc(8px + env(safe-area-inset-left));
+    border-top: 0;
+    border-right: var(--outline);
+  }
+  .ctl-tabs button {
+    min-height: 48px;
+  }
+  .ctl-page {
+    padding: calc(10px + env(safe-area-inset-top))
+      calc(12px + env(safe-area-inset-right))
+      calc(12px + env(safe-area-inset-bottom)) 12px;
+  }
+  .ctl-page:has(> .ctl-sheet) {
+    padding: calc(6px + env(safe-area-inset-top))
+      calc(6px + env(safe-area-inset-right))
+      calc(6px + env(safe-area-inset-bottom)) 6px;
+  }
+  .ctl-sheet-head {
+    padding: 5px 10px 9px 14px;
+  }
+  .ctl-sheet-head h2 {
+    font-size: 20px;
+  }
+  .ctl-answers {
+    padding: 7px 8px 8px;
+  }
+  .ctl-answers .button {
+    min-height: 50px;
+    padding-block: 6px 10px;
+  }
+  .ctl-choices {
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  }
+  /* An answer says more than the name of a city: it wants a wider column. */
+  .ctl-choices.ctl-ways {
+    grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  }
+  .ctl-stage {
+    min-height: 0;
+    flex: 1 0 auto;
+  }
+  .ctl-story-art {
+    min-height: 0;
+  }
+  .ctl-roll {
+    gap: 12px;
+  }
+  .ctl-roll .roll-button {
+    flex-direction: row;
+    width: min(100%, 460px);
+    max-height: none;
+    aspect-ratio: auto;
+    min-height: min(44dvh, 170px);
+    font-size: 34px;
+  }
+  .ctl-roll .roll-button .roll-dice {
+    width: 116px;
+  }
+  .ctl-roll > h2 {
+    font-size: 26px;
+  }
+  .ctl-news {
+    bottom: 12px;
+    left: calc(var(--bar) + 12px);
+  }
+}
+:root[data-reduced-motion="true"] .ctl .roll-button {
+  --rattle: none;
+}
+
+/* The menu opens over the controller, so it is outside of it. */
+body:has(.ctl) .pause-menu-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+body:has(.ctl) .pause-action {
+  padding-inline: 10px;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  body:has(.ctl) .pause-dialog {
+    width: min(740px, 100vw - 32px);
+    max-height: calc(100dvh - 16px);
+  }
+  body:has(.ctl) .pause-dialog-header {
+    padding: 10px 70px 4px;
+  }
+  body:has(.ctl) .pause-dialog-header h2 {
+    font-size: 27px;
+  }
+  body:has(.ctl) .pause-dialog-body {
+    max-height: calc(100dvh - 72px);
+    padding: 6px 20px 20px;
+  }
+  /* Who agrees on the left, one's own menu on the right: all in one look. */
+  body:has(.ctl) .pause-dialog-body:has(> .pause-vote) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 10px 22px;
+  }
+  body:has(.ctl) .pause-dialog-body > :not(.pause-vote, .pause-menu-actions) {
+    grid-column: 1 / -1;
+  }
+  body:has(.ctl) .pause-vote {
+    margin-bottom: 0;
+  }
+  body:has(.ctl) .pause-vote ul {
+    margin: 8px 0;
+  }
+  body:has(.ctl) .pause-vote .player-avatar {
+    width: 54px;
+    height: 54px;
+  }
+  /* The settings already scroll as one sheet on a short screen: a taller one. */
+  body:has(.ctl) .pause-dialog[data-page="settings"] .pause-dialog-body {
+    height: calc(100dvh - 92px);
+  }
+}

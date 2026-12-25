@@ -1207,7 +1207,7 @@ test("the lobby settings gear groups personal controls and restores keyboard foc
     await expect(trigger.locator("svg")).toBeVisible();
     await expect(trigger.locator("svg + span")).toBeVisible();
     const help = await page
-      .getByRole("button", { name: "Comment jouer", exact: true })
+      .getByRole("button", { name: "Manuel", exact: true })
       .boundingBox();
     const settings = await trigger.boundingBox();
     expect(settings).not.toBeNull();
@@ -1918,9 +1918,7 @@ test("the podium keeps the focus of its two views and shows no spent clock", asy
   await expect(
     tools.getByRole("button", { name: "Couper le son" }),
   ).toBeVisible();
-  await expect(
-    tools.getByRole("button", { name: "Comment jouer" }),
-  ).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Manuel" })).toBeVisible();
 
   const board = page.getByRole("button", { name: "Voir le plateau" });
   const podium = page.getByRole("button", { name: "Voir le podium" });

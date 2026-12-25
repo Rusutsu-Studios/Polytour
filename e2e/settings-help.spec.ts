@@ -46,7 +46,7 @@ for (const locale of ["fr", "en"] as const) {
             hard: "Difficile",
             player: "Votre nom de joueur",
             play: "Jouer",
-            streamer: "Mode streamer",
+            streamer: "Streamer",
             game: "Jeu",
             rules: "Règles",
             gifts: "Les cadeaux peuvent causer une faillite",
@@ -61,7 +61,7 @@ for (const locale of ["fr", "en"] as const) {
             hard: "Hard",
             player: "Player name",
             play: "Play",
-            streamer: "Streamer mode",
+            streamer: "Streamer",
             game: "Game",
             rules: "Rules",
             gifts: "Gifts can cause bankruptcy",
@@ -274,9 +274,7 @@ test("the rules on the home screen pay Grand Tour 1.5 times the chosen salary", 
     ["500000", "500 k", "750 k"],
   ] as const) {
     await salary.fill(amount);
-    await page
-      .getByRole("button", { name: "Comment jouer", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Manuel", exact: true }).click();
     await page
       .locator(".help-cards .luck-card-button")
       .filter({ hasText: "Grand tour" })

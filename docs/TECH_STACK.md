@@ -1,8 +1,9 @@
 # Tech stack and why
 
-Target: a **desktop browser** property-board game, played on PC with a mouse and
-keyboard. A large isometric board and compact corner HUDs define the experience;
-mobile adaptation and PWA installation are optional future work. Pin exact
+Target: a **browser** property-board game, played on a PC with a mouse and keyboard, on
+a phone, or on a television with phones as controllers (see
+[Ways to play](../README.md#ways-to-play)). A large isometric board and compact corner
+HUDs define the experience; PWA installation is optional future work. Pin exact
 versions at scaffold time and record them in `package.json`; this doc records the
 *choices* and the reasons.
 
@@ -33,6 +34,7 @@ versions at scaffold time and record them in `package.json`; this doc records th
 | Live dice entropy | **Worker Web Crypto** | Fresh cryptographically secure bytes for every roll, uniform rejection sampling, no network wait. | `Math.random`, client-chosen dice, a public deterministic seed. |
 | Legacy beacon compatibility | **drand-client** | Retained signature verification for saved drand rooms and compatibility tools; absent from normal new-room settings. | Breaking saved commitments or mislabelling server draws as publicly verified. |
 | Simulator runner | **tsx** (development only) | Runs the same TypeScript engine with Node, without a separate emit/build step. | A second implementation of the rules in a simulator. |
+| QR codes | **`qr`** | Draws the codes that bring a phone into a room or add it to a place. No dependency, and it only computes the squares: `QrCode.tsx` draws them as one SVG path, so no canvas, image or address outside our own. Its encoder is about 15 kB minified, 7 kB gzipped, in a chunk loaded when a code is first shown, so the lobby does not carry it. MIT or Apache-2.0. | An image service (a third party would see every room code, and the page's policy refuses it), our own encoder (error correction and masks are easy to get wrong and a wrong code only fails on some phones). |
 | Mesh reduction | **meshoptimizer** (development only) | Brings each sculpted piece of `tools/pawns` down to a mesh the board can afford, keeping its silhouette and its colours. MIT, WebAssembly, no native build. | three.js `SimplifyModifier` (slower, ignores colours), Blender (a manual step outside the repository). |
 | PWA | **vite-plugin-pwa** | Installable, offline shell, precached assets. | Hand-written service worker. |
 
@@ -58,8 +60,8 @@ games comes from things that are cheap in 3D and expensive in 2D:
 
 Three.js remains the chosen renderer for the PC prototype. Reconsider **PixiJS v8**
 only if a future product decision deliberately changes the art direction to a
-flat illustration. Optional support for low-end phones does not determine the
-desktop renderer or block the current release.
+flat illustration. A device without WebGL, as some televisions are, gets the light DOM
+board, and a phone used as a controller draws no board during a match.
 
 Keep WebGL 2 as the target. Three.js's WebGPU renderer can be evaluated later behind
 a flag; don't depend on it for launch.
@@ -69,6 +71,7 @@ a flag; don't depend on it for launch.
 | Budget | Target |
 | --- | --- |
 | Desktop viewport | 1280×720 minimum; review at 1440×900 and 1920×1080 as well |
+| Phone and television | A phone both ways up, playing alone and as a controller; a television at 1920×1080, read from a sofa |
 | Frame rate | Aim for 60 fps on a documented PC/GPU during active animation; record the measured hardware and result before claiming it |
 | Draw calls | < 150 in the main board view (instance tiles, houses, coins) |
 | Initial JS (lobby) | < 250 KB gzipped; 3D scene, the match interface, Rapier, and audio are lazy chunks |
@@ -82,8 +85,8 @@ budget here and there together.
 
 Use measured desktop scene cost to decide quality reductions (shadows → bloom →
 DPR). Drei's `<PerformanceMonitor>` and `@pmndrs/detect-gpu` remain planned helpers,
-not claims about dependencies already present. No physical phone frame-rate
-criterion is required for this prototype.
+not claims about dependencies already present. The frame rate on phones and televisions
+has no measured figure yet: record the device and the result before claiming one.
 
 ## Asset pipeline
 
@@ -96,12 +99,16 @@ criterion is required for this prototype.
    of the repository; `public/assets/audio/CREDITS.md` lists where each came from.
 5. Fonts: one display face + one UI face, self-hosted `woff2`, subset.
 
-## Desktop first, other platforms later
+## One web app for the PC, the phone and the television
 
-- Ship the browser PC experience first: viewport-filling board, compact corner
-  information, keyboard-accessible decisions and overlays, mouse tile inspection.
-- Preserve best-effort narrow-screen behavior without making portrait or touch
-  design a desktop acceptance criterion. A dedicated mobile/PWA adaptation can
-  later add touch controls, audio unlocking and optional haptics.
+- The PC keeps its own layout: viewport-filling board, compact corner information,
+  keyboard-accessible decisions and overlays, mouse tile inspection. A phone or
+  television layout must not turn it into something else.
+- A phone and a television open the same page and choose what they show
+  ([ARCHITECTURE.md](ARCHITECTURE.md#televisions-and-phones)). No app to install, no
+  casting protocol: a television needs its browser or a cable.
+- Detect a feature before using it. iPhones have no vibration and no full screen for an
+  element; browsers of televisions can be several years old, may lack WebGL and are
+  driven by four arrows and OK.
 - If app-store presence is needed later, wrap the same build with **Capacitor**.
   Nothing in the stack blocks this - keep native-only features behind feature checks.

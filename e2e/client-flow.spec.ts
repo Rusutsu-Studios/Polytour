@@ -25,7 +25,7 @@ test.use({ lowGraphics: true });
 
 async function expectDiceHelp(panel: Locator) {
   await expect(
-    panel.getByRole("heading", { name: "Comment jouer", exact: true }),
+    panel.getByRole("heading", { name: "Manuel", exact: true }),
   ).toBeVisible();
   const dice = panel.locator(".help-dice");
   await expect(dice).toBeVisible();
@@ -928,9 +928,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   await expect(
     page.getByRole("button", { name: "Jouer", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Comment jouer", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Manuel", exact: true }).click();
   await expectDiceHelp(page.locator(".help-dialog"));
   await expect(page.locator(".dice-explanation-link")).toHaveCount(1);
   await page.getByRole("button", { name: "C’est parti" }).click();
@@ -1525,7 +1523,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
     page.getByRole("button", { name: "Menu pause", exact: true }),
   ).toBeVisible();
   await minimizeOwnDecision(page, 120_000);
-  await page.getByRole("button", { name: "Comment jouer" }).click();
+  await page.getByRole("button", { name: "Manuel" }).click();
   await expectDiceHelp(page.locator(".help-dialog"));
   await expect(page.locator(".dice-explanation-link")).toHaveCount(1);
   await page.getByRole("button", { name: "C’est parti" }).click();
@@ -2544,7 +2542,7 @@ for (const locale of ["fr", "en"] as const) {
     await page.goto("/");
     await chooseLanguage(page, locale);
     const helpTrigger = page.getByRole("button", {
-      name: locale === "fr" ? "Comment jouer" : "How to play",
+      name: locale === "fr" ? "Manuel" : "Manual",
       exact: true,
     });
     await helpTrigger.click();
@@ -2643,12 +2641,14 @@ for (const startLandingBonus of [undefined, true]) {
   test(`match card help uses the active salary and saved economy with landing bonus ${startLandingBonus ?? "omitted"}`, async ({
     page,
   }) => {
+    // Three bots can play first, with doubles.
+    test.setTimeout(240_000);
     await page.goto("/");
     await page.getByLabel("Votre nom de joueur").fill("Card help match");
     await playWithBots(page);
     await expect(
       page.getByRole("button", { name: "Lancer les dés", exact: true }),
-    ).toBeEnabled({ timeout: 60_000 });
+    ).toBeEnabled({ timeout: 150_000 });
     // A legacy presentation fixture differs deliberately from welcome settings.
     // It does not modify the authoritative room or send a game action.
     await page.evaluate(async (startLandingBonus) => {
@@ -2679,9 +2679,7 @@ for (const startLandingBonus of [undefined, true]) {
         },
       });
     }, startLandingBonus);
-    await page
-      .getByRole("button", { name: "Comment jouer", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Manuel", exact: true }).click();
     const help = page.locator(".help-dialog");
     const catalogue = help.locator(".help-cards");
     await expect(catalogue.locator(".luck-card-button")).toHaveCount(25);

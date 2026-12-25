@@ -25,7 +25,7 @@ export default function SoundToggle({
       data-help-pin="false"
       onClick={() => updateSettings({ muted: !muted })}
     >
-      <Icon name={muted ? "muted" : "sound"} size={18} />
+      <Icon name={muted ? "muted" : "sound"} size={compact ? 24 : 21} />
     </button>
   );
 }

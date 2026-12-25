@@ -1,12 +1,15 @@
 import type { ReactNode } from "react";
 import { ECONOMY } from "../../shared/board/index.js";
 import type { RoomConfig } from "../../shared/protocol/index.js";
+import type { Display } from "../display.js";
 import { translate as t } from "../i18n.js";
 import type { useRoom } from "../net/room.js";
 import ActionButton from "./ActionButton.js";
 import { money } from "./board-display.js";
+import ControllerLobby from "./controller/ControllerLobby.js";
 import Icon from "./Icon.js";
 import LobbySeats from "./LobbySeats.js";
+import RoomCode from "./RoomCode.js";
 import { RoomLock, WaitingNotice, WaitingRoom } from "./RoomPeople.js";
 import "./Lobby.css";
 
@@ -35,6 +38,7 @@ export default function Lobby({
   settingsDirty,
   rulesOpen,
   onRules,
+  display,
   children,
 }: {
   room: ReturnType<typeof useRoom>;
@@ -47,6 +51,7 @@ export default function Lobby({
   settingsDirty: boolean;
   rulesOpen: boolean;
   onRules: () => void;
+  display: Display;
   /** The board preview. */
   children: ReactNode;
 }) {
@@ -64,6 +69,20 @@ export default function Lobby({
   const seated =
     lobby?.seats.filter((seat) => seat.control !== null).length ?? 0;
   const places = lobby?.seats.length ?? ECONOMY.maximumPlayers;
+  if (display === "controller")
+    return (
+      <ControllerLobby
+        room={room}
+        rules={rulesSummary(config)}
+        code={code}
+        streamer={streamer}
+        copied={copied}
+        onCopy={onCopy}
+        settingsDirty={settingsDirty}
+        rulesOpen={rulesOpen}
+        onRules={onRules}
+      />
+    );
   return (
     <section className="room-lobby">
       <div className="room-lobby-main">
@@ -73,6 +92,7 @@ export default function Lobby({
             {leader && (
               <RoomLock
                 locked={lobby?.locked ?? false}
+                streamer={streamer}
                 pending={room.pending}
                 disabled={offline}
                 onChange={room.lock}
@@ -82,9 +102,7 @@ export default function Lobby({
           <div className="room-code-block" data-copied={copied || undefined}>
             <div>
               <span>{t("Code de la salle", "Room code")}</span>
-              <strong data-hidden={streamer || undefined}>
-                {streamer ? t("Code masqué", "Code hidden") : code}
-              </strong>
+              <RoomCode code={code} streamer={streamer} />
             </div>
             <button type="button" className="ticket-stub" onClick={onCopy}>
               <Icon name={copied ? "check" : "copy"} size={28} />

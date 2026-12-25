@@ -268,9 +268,13 @@ export function actionLabel(action: Action, state: PublicState): string {
 export function pickConfirmLabel(
   action: BoardPickAction,
   state: PublicState,
+  /** On a phone's button, under the name of the city and the title. */
+  brief = false,
 ): string {
   switch (action.type) {
     case "Travel":
+      if (brief)
+        return `${t("Voyager", "Travel")} · ${money(actionCost(state, action))}`;
       return t(
         `Voyager à ${tileName(action.tile, state.config)} · ${money(actionCost(state, action))}`,
         `Travel to ${tileName(action.tile, state.config)} · ${money(actionCost(state, action))}`,
@@ -279,8 +283,12 @@ export function pickConfirmLabel(
       const fee = championshipCost(state, action.tile);
       const verb =
         state.championshipHost?.tile === action.tile
-          ? t("Renouveler le championnat", "Renew the Championship")
-          : t("Organiser le championnat", "Host the Championship");
+          ? brief
+            ? t("Renouveler", "Renew")
+            : t("Renouveler le championnat", "Renew the Championship")
+          : brief
+            ? t("Organiser", "Host")
+            : t("Organiser le championnat", "Host the Championship");
       return `${verb} · ${fee > 0 ? money(fee) : t("gratuit", "free")}`;
     }
     case "ChooseTarget":

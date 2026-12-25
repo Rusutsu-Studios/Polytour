@@ -13,6 +13,7 @@ import { money, playerStyle } from "./board-display.js";
 import { botDifficultyName } from "./bot-display.js";
 import Icon from "./Icon.js";
 import PlayerAvatar from "./PlayerAvatar.js";
+import { thisDevice } from "./this-device.js";
 import "./BotTakeover.css";
 
 type Pawns = Readonly<Record<Seat, PawnId>>;
@@ -488,6 +489,7 @@ export function ReplacePlayers({
   onLocal: (seat: Seat, name: string) => void;
 }) {
   const { t } = useLocale();
+  const here = thisDevice();
   const facts = usePlayerFacts();
   const id = useId();
   const [naming, setNaming] = useState<Seat | null>(null);
@@ -601,16 +603,16 @@ export function ReplacePlayers({
                       "Waiting for the server connection.",
                     )}
                     aria-label={t(
-                      `Remplacer ${player.name} par un joueur sur ce PC`,
-                      `Replace ${player.name} with a player on this PC`,
+                      `Remplacer ${player.name} par un joueur sur ${here.fr}`,
+                      `Replace ${player.name} with a player on ${here.en}`,
                     )}
                     onClick={() => {
                       setName("");
                       setNaming(player.seat);
                     }}
                   >
-                    <Icon name="screen" size={20} />
-                    {t("Sur ce PC", "On this PC")}
+                    <Icon name={here.icon} size={20} />
+                    {t(`Sur ${here.fr}`, `On ${here.en}`)}
                   </ActionButton>
                 </>
               )}

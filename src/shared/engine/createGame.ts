@@ -833,7 +833,11 @@ function instantWin(state: PublicState, seat: Seat): WinKind | null {
     return "resort-monopoly";
   return null;
 }
-function animationBudget(events: readonly GameEvent[]): number {
+/**
+ * How long the client's 1× presentation of these events lasts. A phone used as
+ * a controller also waits this long before it tells what the television shows.
+ */
+export function animationBudget(events: readonly GameEvent[]): number {
   return events.reduce((total, event) => {
     switch (event.type) {
       case "GameCreated":

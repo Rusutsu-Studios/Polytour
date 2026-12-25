@@ -8,8 +8,8 @@ everyone to the lobby and start again. It stores state, events, proof receipts, 
 that room. Create/join issues a cryptographically random seat capability; only its
 hash is stored. The WebSocket sends the token in `Sec-WebSocket-Protocol`, never
 the URL. Each tab keeps its own in sessionStorage, so refresh restores its seat,
-and the browser remembers it for a player who closed that tab (see
-[Coming back to a seat](#coming-back-to-a-seat)). Accounts, Turnstile, signed cookies, D1 results and R2 replay
+and the browser remembers it for a player who closed that tab, or whose phone closed it
+(see [Coming back to a seat](#coming-back-to-a-seat)). Accounts, Turnstile, signed cookies, D1 results and R2 replay
 archives below remain the planned launch architecture rather than implemented auth.
 
 `POST /api/rooms` has no limit shared by all players. Each internet connection has its
@@ -30,10 +30,10 @@ that header, or from the computer that serves the game, passes only the second g
 A request from another Origin is refused before it is counted; one without an Origin
 header is allowed.
 
-These gates do not apply to joins, reconnects or gameplay. Joining and looking up a
-room have two edge limits of their own, `ROOM_ENTRY_RATE_LIMIT` per room code and
-`ROOM_SEARCH_RATE_LIMIT` per location; connecting and leaving have none. Denials return JSON 429
-with `Retry-After` and `Cache-Control: no-store`; gate failures return JSON 503.
+These gates do not apply to joins, reconnects or gameplay. Joining, looking up or
+showing a room and adding a device to a place have two edge limits of their own,
+`ROOM_ENTRY_RATE_LIMIT` per room code and `ROOM_SEARCH_RATE_LIMIT` per location;
+connecting and leaving have none. Denials return JSON 429 with `Retry-After` and `Cache-Control: no-store`; gate failures return JSON 503.
 Health endpoints answer in the Worker without looking up any Durable Object.
 The edge limits are location-local and eventually consistent. Together the gates stop
 one abusive connection; they do not guarantee DDoS resistance or bound the bill. See
@@ -51,18 +51,20 @@ device let run out in a row (how many, since when and until when),
 `removed:<token hash>` with the reason the leader sent that person away. The last two
 stay until the room is deleted, and only the 32 newest `removed:` keys are kept; they
 answer that one capability, so coming back with a new one is not affected.
-`arriving:<member>` marks someone who joined the
+`asking:<screen>` marks a television at the door of a locked room, `arriving:<member>` marks someone who joined the
 waiting list and has not connected yet, and `allowances` holds what each device and the
 room may still change (`change-allowance.ts`): it is written with the change it pays
-for, so it survives a reconnection and a sleep of the room. Both tables are created with the room; a room
+for, so it survives a reconnection and a sleep of the room. Three more tables hold
+the screens and the devices (see [Televisions and phones](#televisions-and-phones)). All five are created with the room; a room
 saved before them gains them with `IF NOT EXISTS` when it next wakes (unknown
 rooms still allocate nothing), so saved rooms need no state migration. Sockets are matched to seats and
 members through their attachments rather than tags, so a waiting member's socket
-stays open when that person takes a place. Spectating members do not count as an
-audience: with only them connected, the room sleeps like an abandoned match.
+stays open when that person takes a place. Spectating members and screens do not count
+as an audience: with only them connected, the room sleeps like an abandoned match.
 
 Explicit departure uses a capability-authenticated HTTP request, even while the
-socket reconnects. In a lobby it releases the device's own and local places,
+socket reconnects. A player who has another device connected only leaves from this one.
+Otherwise, in a lobby it releases the device's own and local places,
 revokes its capability, closes all its sockets and transfers the persisted leader
 to another person with their own device. The others keep their lobby places, and
 bots and local players can be added in any open one. A match needs its four corners
@@ -181,6 +183,62 @@ WebSocket upgrades. Each live match is a `GameRoom` Durable Object: a single-thr
 strongly consistent actor that owns the game state, the players' sockets, and the
 turn timers. Everything that outlives a match (accounts, results, ratings) goes to D1.
 
+## Televisions and phones
+
+Two separate ideas make every combination of the [README](../README.md#ways-to-play)
+work, several at the same table included. The room knows **who a device plays for**;
+each tab decides **what it shows**.
+
+| Who a device plays for | Where the room keeps it | What it may do |
+| --- | --- | --- |
+| The device a player came with | `seats.token_hash` | Everything for its seat and for the local players of its screen |
+| A device they added, three at most | `devices`: id, seat, token hash | The same |
+| A screen, such as a television, four at most | `screens`: id, token hash | See the match, and lock the room. Every other intent and operation gets `not-seated` |
+
+A tab shows the whole game (`board`), only its player's answers and affairs
+(`controller`, a phone in front of a television) or the table for the people around it
+(`tv`). That choice lives in `client/display.ts` and sessionStorage, can change at any
+time and never touches the state of a match. The room hears one thing about it: a
+player's device says `display {tv: true}` while it shows the table, which it remembers in
+the socket's attachment. A screen always shows the table.
+
+**Adding a device.** A player's device asks for a code, and shows it as a QR code to its
+own player. The room stores a hash of it in `links` (one per seat, ten minutes, one use)
+and gives whoever posts it a new capability for that seat. The code is used up when that
+device connects, not when it is scanned: a lost answer only takes another scan. The key travels behind the
+hash of the address, which browsers do not send, then in the body of `POST /link`: it is
+in no log, no referrer and no public message. For a player who shares somebody's screen
+the same code moves the seat to their own phone, during a match too, and leaves money,
+cities and turn as they are. It moves when the phone connects: until then the screen they
+share still answers for them. A phone that was waiting in line for that room gives its
+place in line up, so that nobody sits down twice in the next lobby.
+
+**The door of a filmed room.** Thousands of people can read a code on a stream. While
+Streamer is on, `client/ui/door.ts` keeps the room locked from the leader's device or from
+the television, and `HoldToShow` shows the code only while it is held. In a locked room the
+leader accepts each person and each television (`asking:<screen>`). The lock stops nobody
+while no person leads, or a table opened on a television could never start.
+
+**Who answers.** All of a player's devices can, and the engine takes the first legal
+answer. A television in a player's hands (a PC plugged into it) gives the answers to their
+phone, and takes them back when `tvOnly` says that nothing else can answer: the phone is
+disconnected, or it let the last decision run out and has been silent since. The second
+case matters because a phone whose battery dies does not close its socket, and nothing in
+the platform promises to notice it soon.
+
+**When a device goes.** A seat is online while one of its devices is: grace, absence and
+bot takeover look at all of them together. When a player leaves from one device while
+another is connected, only that device goes. During a match it keeps its capability: the
+other one may be a phone in a pocket with an empty battery, and the home screen offers the
+match again on both. In a lobby it is out for good. If it is the one they came with, the
+first connected one takes over its row in `seats`, and with it the local players. Filling a
+seat with somebody else, or freeing it, deletes its devices and codes. A device or a
+screen that made way for a newer one, or was disconnected, hears why when it returns.
+
+**A room opened by a television** has no player at first. The first person who joins
+leads it, like the first arrival in a room everybody left. It expires two hours after it
+opened if no match starts, like any other lobby.
+
 ## Coming back to a seat
 
 A tab plays the seat in its own sessionStorage (`polytour-room-v1`), so several tabs of
@@ -210,6 +268,18 @@ played, and the player decides; nothing connects before that.
   whose lock is held, offers one as soon as its tab closes, and looks at the lock again
   when the player accepts. The lock is named after a hash of the token. Locks need a secure
   address (HTTPS or this computer): without them, no seat is written or offered.
+- **Except on a phone or a tablet, in the room of the invitation.** Scanning a room's code again opens
+  a tab in front of the one that plays there, asleep behind it. That seat is offered and
+  found by name all the same, or the same person would sit down twice; both tabs are then
+  connected as one device.
+- **As it was.** The list also says that a phone was a controller: it is one again.
+- **A television has no seat to keep.** Its address holds the room code, so one press shows
+  the room again after a reload or a power cut. `client/net/saved-passes.ts` keeps the
+  capability of the last room shown, sent along so that the room knows the same television
+  again (`polytour-screen-v1`), and that of the last place in line, which a phone gives up when
+  it takes its player's seat (`polytour-waiting-v1`).
+- **From any device.** Quitting a running match on one device while another plays on keeps
+  the seat on both.
 
 ## Public HTML and crawl routing
 
@@ -357,7 +427,7 @@ Add them only when a concrete requirement appears.
   "assets": {
     "binding": "ASSETS",
     "not_found_handling": "none",
-    "run_worker_first": ["/", "/index.html", "/robots.txt", "/sitemap.xml", "/rooms/*", "/api/*", "/ws/*"]
+    "run_worker_first": ["/", "/index.html", "/robots.txt", "/sitemap.xml", "/rooms/*", "/tv", "/api/*", "/ws/*"]
   },
   "durable_objects": {
     "bindings": [
@@ -377,12 +447,14 @@ Add them only when a concrete requirement appears.
 | --- | --- |
 | `http://` on a public address | Permanent redirect to the same address over HTTPS, before any other route |
 | `GET /`, `/rooms/:roomCode` | Worker serves app HTML with canonical, crawl and security headers |
+| `GET /tv` | The same app, on the short address to type on a television; kept out of search engines |
 | `GET /robots.txt`, `/sitemap.xml` | Worker applies the production-origin crawl policy |
 | `GET /index.html` | Permanent redirect to `/`, preserving the query |
 | `GET /*` (existing static file) | Static assets (Worker not invoked); unknown paths return 404 |
 | `POST /api/auth/guest` | Verify Turnstile, create guest user in D1, set signed session cookie |
 | `GET /api/me` | Current user profile |
-| `POST /api/rooms` | Create private room: generate a 6-char code, call `GAME_ROOM.getByName(code).init()`; on "already initialized", retry with a new code → returns the code |
+| `POST /api/rooms` | Create private room: generate a 6-char code, call `GAME_ROOM.getByName(code).init()`; on "already initialized", retry with a new code → returns the code. `{screen: true}` opens it from a television |
+| `POST /api/rooms/:code/join`, `/screen`, `/link` | Take a place, show the room on a television, add a device to a place |
 | `GET /api/leaderboard` | Top ratings from D1 (cache with Workers Cache) |
 | `GET /api/matches/:id/replay` | Stream event log from R2 |
 | `GET /ws/room/:code` | Check `Origin`, authenticate cookie → `env.GAME_ROOM.getByName(code).fetch(req)` |
@@ -425,6 +497,9 @@ CREATE TABLE IF NOT EXISTS seats   (seat INTEGER PRIMARY KEY, user_id TEXT, is_b
 CREATE TABLE IF NOT EXISTS state   (id INTEGER PRIMARY KEY CHECK (id = 1), seq INTEGER NOT NULL, json TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS events  (seq INTEGER PRIMARY KEY, json TEXT NOT NULL); -- append-only log
 CREATE TABLE IF NOT EXISTS timers  (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL, payload TEXT);
+CREATE TABLE IF NOT EXISTS screens (id TEXT PRIMARY KEY, token_hash TEXT, joined_at INTEGER);               -- televisions
+CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, seat INTEGER, token_hash TEXT, joined_at INTEGER); -- added by a player
+CREATE TABLE IF NOT EXISTS links   (seat INTEGER PRIMARY KEY, key_hash TEXT, expires_at INTEGER, device TEXT);           -- code to add one
 ```
 
 - `state` holds the full engine state (including PRNG state) as of `seq`.
@@ -574,6 +649,11 @@ game:
   original 50% refunds and unrestricted travel. Board selection reaches the engine,
   economy helpers, client labels, textures, town plots and tile inspection, so an
   old tile index never becomes a different property after deployment.
+- Televisions and added devices (protocol version 15) belong to the room, not to the
+  match: no state migration, no rules version. A room saved before them gains its three
+  tables when it wakes, so a match that was running can be shown on a television, and
+  played from a phone, right after the deploy. Attachments saved by the previous version
+  have no `screen`, `device` or `tv` and mean a player's only device.
 - A protocol bump forces old browser clients to reload before they interpret new
   places, state or events (see [PROTOCOL.md](PROTOCOL.md)). Internal rule markers are server-owned and cannot
   be submitted as room settings. The state migration ladder checks older shapes
@@ -660,6 +740,10 @@ Everybody in a room was given its code, so these are choices, not checks to add 
 - The leader can end a match at any time, and give the place of a bot or of a player who is gone to
   someone else, or to themselves on a shared screen.
 - One person can hold several places from several windows, and friends can help each other.
+- Whoever scans the code a player shows to add a device plays that player's seat. It serves
+  one device, for ten minutes, and `unlink-devices` disconnects whoever used it.
+- Anybody with the room code can show an unlocked room on a screen. Its people are told how
+  many there are; the leader can close each one, and lock the room.
 - Whoever waits for a place sees the match and the names, even in a locked room. All of it is public
   to the players too, so watching gives no hidden information.
 
@@ -702,7 +786,9 @@ its own public URL. Previews do not inherit production bindings; they use the
 
 ## Cost model (rough)
 
-A match is ~20 minutes, 4 sockets, a few hundred messages. With hibernation the DO
+A match is ~20 minutes, 4 sockets, a few hundred messages. A television and each added
+device are one more socket, which receives what the others do and hardly sends anything.
+With hibernation the DO
 is billed for active wall-clock time handling messages and alarms, not the whole 20
 minutes. Static assets are free. Check current pricing at
 https://developers.cloudflare.com/durable-objects/platform/pricing/ before launch and

@@ -80,7 +80,7 @@ export type VideoSettingsProps = {
   zoomAvailable: boolean;
 };
 
-function useFullscreen() {
+export function useFullscreen() {
   const [active, setActive] = useState(Boolean(document.fullscreenElement));
   const [failed, setFailed] = useState(false);
   useEffect(() => {

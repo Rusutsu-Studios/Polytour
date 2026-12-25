@@ -34,6 +34,7 @@ function findLot(stage: HTMLElement, tile: number) {
     const box = button.getBoundingClientRect();
     return {
       x: box.left - still.left + box.width / 2,
+      right: box.right - still.left,
       bottom: box.bottom - still.top,
       tip: box.top - still.top + 4,
     };
@@ -44,9 +45,13 @@ function findLot(stage: HTMLElement, tile: number) {
   );
   if (!layer || !spots) return null;
   const read = (name: string) => Number(layer.dataset[name] ?? 0) || 0;
+  const [top, right, bottom, left] = (layer.dataset.boardRoom ?? "")
+    .split(" ")
+    .map(Number);
   return spots.lotSpot(tile, {
     width: layer.clientWidth,
     height: layer.clientHeight,
+    room: layer.dataset.boardRoom ? { top, right, bottom, left } : null,
     zoom: read("boardZoom") || 1,
     yaw: read("boardYaw"),
     pitch: read("boardPitch"),
@@ -55,14 +60,28 @@ function findLot(stage: HTMLElement, tile: number) {
   });
 }
 
+/**
+ * Where a piece stands, as its stylesheet says in `--dock`: at the foot of the
+ * window, or beside the board on a phone held sideways. "clear" already leaves
+ * the board a room of its own.
+ */
+function dockOf(piece: HTMLElement) {
+  return getComputedStyle(piece).getPropertyValue("--dock").trim();
+}
+
 /** Air between a space and what covers the foot of the window. */
 const CLEARANCE = 34;
+/** On a phone the ribbon of the piece already counts, and height is dear. */
+const PHONE_CLEARANCE = 6;
+/** Beside the board, the name over the space needs its half as well. */
+const SIDE_CLEARANCE = 40;
 
 /**
  * Keeps the spaces of a decision in sight: while `piece` covers the foot of the
  * window, the whole board slides up just enough for the lowest of them to stand
- * clear of it, and slides back when the decision is over. The picture moves,
- * never the camera, so the player's own framing is left alone.
+ * clear of it (or sideways, when the piece stands beside the board), and slides
+ * back when the decision is over. The picture moves, never the camera, so the
+ * player's own framing is left alone.
  *
  * Returns where to pin a marker over the first space, in the pixels of `piece`;
  * a leaving piece keeps its last one.
@@ -98,10 +117,27 @@ export function useBoardFocus(
       if (lots.length === 0) return;
       arrivals.disconnect();
       const zoom = element.currentCSSZoom ?? 1;
+      const dock = dockOf(element);
+      const clearance = dock ? PHONE_CLEARANCE : CLEARANCE;
+      if (dock === "clear") {
+        stage.style.translate = "";
+        setSpot({ x: lots[0].x / zoom, y: lots[0].tip / zoom });
+        return;
+      }
+      if (dock === "side") {
+        const edge = element.getBoundingClientRect().left - SIDE_CLEARANCE;
+        const shift = Math.max(
+          0,
+          Math.round(Math.max(...lots.map((lot) => lot.right)) - edge),
+        );
+        stage.style.translate = shift ? `${-shift}px 0` : "";
+        setSpot({ x: (lots[0].x - shift) / zoom, y: lots[0].tip / zoom });
+        return;
+      }
       // Measured where the piece will rest, not where its arrival has it now.
       const arrival = new DOMMatrix(getComputedStyle(element).transform).f;
       const edge =
-        element.getBoundingClientRect().top - (arrival + CLEARANCE) * zoom;
+        element.getBoundingClientRect().top - (arrival + clearance) * zoom;
       const lift = Math.max(
         0,
         Math.round(Math.max(...lots.map((lot) => lot.bottom)) - edge),

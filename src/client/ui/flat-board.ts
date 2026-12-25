@@ -6,9 +6,8 @@ export type FlatSide = "bottom" | "left" | "top" | "right" | "corner";
 
 /** Corners are this much wider and higher than the spaces between them. */
 const CORNER = { cqw: 1.4, cqh: 1.65 };
-/** The same as in BoardFallback.css, in pixels. */
-const GAP = 4;
-/** Between two pawns of one space, then between two rows of them, in pixels. */
+/** Between two pawns of one space, then between two rows of them. All of these
+ * are pixels of the desktop board: `--pawn-step` makes them smaller on a phone. */
 const ELBOW = 28;
 const ROW = 30;
 const PER_ROW = 3;
@@ -48,8 +47,9 @@ function along(line: number, unit: "cqw" | "cqh", offset: number) {
   const parts =
     line === 1 ? corner : line === 9 ? corner + 7 : corner + line - 1.5;
   const share = parts / (2 * corner + 7);
-  const gaps = GAP * (line === 9 ? 8 : line - 1);
-  return `calc(${(share * 100).toFixed(3)}${unit} + ${(gaps - share * 8 * GAP + offset).toFixed(2)}px)`;
+  // `--gap` and `--pawn-step` are in BoardFallback.css.
+  const gaps = (line === 9 ? 8 : line - 1) - share * 8;
+  return `calc(${(share * 100).toFixed(3)}${unit} + ${gaps.toFixed(3)} * var(--gap) + ${offset.toFixed(2)} * var(--pawn-step))`;
 }
 
 /**
