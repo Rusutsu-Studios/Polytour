@@ -420,10 +420,15 @@ debug socket has been removed; `/api/health` remains.
   `randomness-pending` for pause intents and defer vote expiry until that roll
   resolves, preserving the commitment sequence.
 - `randomness {status,commitment?,proof?,message?}` carries the persisted roll
-  context and resolved receipt. New-room defaults use immediate server Web Crypto:
-  no beacon fetch, null round/chain/signature, `verified: false`. Saved drand rooms
-  retain their future-round commitment, waiting/error status and verified proof;
-  their committed round is unchanged on retry. The wire shapes remain compatible.
+  context and resolved receipt of a roll that has to wait. New-room defaults use
+  immediate server Web Crypto: no beacon fetch, null round/chain/signature,
+  `verified: false`. Such a roll waits for nothing, so its only message is `events`,
+  with the receipt in `proofs`, then the `ack`. Until December 2026 it also sent
+  `committed` before and `resolved` after; clients of any build take the receipt from
+  `proofs`. If the roll fails, `randomness` says `error` and the room tries the same
+  commitment again every five seconds. Saved drand rooms retain their future-round
+  commitment, waiting/error status and verified proof; their committed round is
+  unchanged on retry. The wire shapes remain compatible.
 - `events {fromSeq,toSeq,events,proofs?}` drives the shared reducer and Director.
   `CardDrawn` records a uniform draw without replacement using fresh server
   `EngineContext.chanceEntropy`, independent of seeded setup. A Detour or

@@ -2927,23 +2927,82 @@ export class GameRoom extends DurableObject<Env> {
       Date.now(),
     );
     const pending: PendingDice = { commitment, seat, action, intentId, atSeq };
+    if (commitment.mode === "secure") return this.rollNow(pending);
+    this.commitDice(pending);
+    this.broadcast({ type: "randomness", status: "committed", commitment });
+    await this.scheduleAlarm();
+  }
+
+  /** Stores a roll whose dice are still to come. */
+  private commitDice(pending: PendingDice): void {
     this.ctx.storage.transactionSync(() => {
       this.writeMeta("pendingDice", pending);
-      if (intentId) this.rememberCommand(seat, intentId);
+      if (pending.intentId)
+        this.rememberCommand(pending.seat, pending.intentId);
       this.ctx.storage.sql.exec(
         "DELETE FROM timers WHERE kind IN ('bot','decision','pause-vote')",
       );
       this.ctx.storage.sql.exec(
         "INSERT OR REPLACE INTO timers(kind,fire_at) VALUES('randomness',?)",
-        commitment.availableAt,
+        pending.commitment.availableAt,
       );
     });
-    this.broadcast({ type: "randomness", status: "committed", commitment });
-    // Secure dice resolve in this request. Do not wake an extra alarm at now+1
-    // for a commitment that finishDice is about to clear. The previous durable
-    // decision/match alarm remains a recovery path if this request is interrupted.
-    if (commitment.mode === "secure") await this.finishDice();
-    else await this.scheduleAlarm();
+  }
+
+  /**
+   * The server's own dice wait for nothing: the roll, its proof and its command
+   * are stored once, and sent once with the events. Only a roll that fails is
+   * stored as a commitment, which the alarm tries again.
+   */
+  private async rollNow(pending: PendingDice): Promise<void> {
+    try {
+      const result = await resolveDice(pending.commitment);
+      const saved = this.readState();
+      if (saved?.seq === pending.atSeq)
+        this.applyRoll(saved.state, pending, result, false);
+      await this.scheduleAlarm();
+    } catch {
+      const saved = this.readState();
+      // Whatever fails once the roll is stored must not roll a second time.
+      if (saved?.seq !== pending.atSeq || saved.state.status !== "active")
+        return;
+      this.commitDice(pending);
+      await this.retryDice(pending.commitment);
+    }
+  }
+
+  /** Plays a roll with its dice. False when the match was over before it. */
+  private applyRoll(
+    state: GameState,
+    { seat, action, intentId }: PendingDice,
+    { dice, proof }: Awaited<ReturnType<typeof resolveDice>>,
+    /** A stored commitment remembers its command, and goes with this roll. */
+    committed: boolean,
+  ): boolean {
+    const command = intentId && !committed ? { seat, id: intentId } : undefined;
+    const now = Date.now();
+    if (state.matchDeadline !== null && now >= state.matchDeadline) {
+      const ended = applyTimeout(state, createEngineContext(now));
+      this.persist(ended.state, ended.events, command, undefined, committed);
+      this.broadcast({ type: "lobby", lobby: this.lobby() });
+      return false;
+    }
+    const context = createEngineContext(now, dice);
+    const applied = action
+      ? applyAction(state, seat, action, context)
+      : { ok: true as const, ...applyTimeout(state, context) };
+    if (!applied.ok) throw new Error(applied.error.message);
+    // A vote may expire while a legacy beacon is pending. Keep its committed
+    // sequence stable until the roll resolves, then clear the vote in this batch.
+    const expiredVote = expirePauseVote(applied.state, now);
+    this.persist(
+      expiredVote.state,
+      [...applied.events, ...expiredVote.events],
+      command,
+      proof,
+      committed,
+    );
+    return true;
   }
 
   private async finishDice(): Promise<void> {
@@ -2966,49 +3025,12 @@ export class GameRoom extends DurableObject<Env> {
         saved.state.pause?.kind === "paused"
       )
         return;
-      if (
-        saved.state.matchDeadline !== null &&
-        Date.now() >= saved.state.matchDeadline
-      ) {
-        const ended = applyTimeout(
-          saved.state,
-          createEngineContext(Date.now()),
-        );
-        this.persist(ended.state, ended.events, undefined, undefined, true);
-        this.broadcast({ type: "lobby", lobby: this.lobby() });
-        await this.scheduleAlarm();
-        return;
-      }
-      const applied = pending.action
-        ? applyAction(
-            saved.state,
-            pending.seat,
-            pending.action,
-            createEngineContext(Date.now(), result.dice),
-          )
-        : {
-            ok: true as const,
-            ...applyTimeout(
-              saved.state,
-              createEngineContext(Date.now(), result.dice),
-            ),
-          };
-      if (!applied.ok) throw new Error(applied.error.message);
-      // A vote may expire while a legacy beacon is pending. Keep its committed
-      // sequence stable until the roll resolves, then clear the vote in this batch.
-      const expiredVote = expirePauseVote(applied.state, Date.now());
-      this.persist(
-        expiredVote.state,
-        [...applied.events, ...expiredVote.events],
-        undefined,
-        result.proof,
-        true,
-      );
-      this.broadcast({
-        type: "randomness",
-        status: "resolved",
-        proof: result.proof,
-      });
+      if (this.applyRoll(saved.state, pending, result, true))
+        this.broadcast({
+          type: "randomness",
+          status: "resolved",
+          proof: result.proof,
+        });
       await this.scheduleAlarm();
     } catch {
       if (
@@ -3016,25 +3038,30 @@ export class GameRoom extends DurableObject<Env> {
         this.readState()?.state.status !== "active"
       )
         return;
-      if (this.seatedSockets().length === 0) {
-        await this.updateTimers();
-        return;
-      }
-      this.ctx.storage.sql.exec(
-        "INSERT OR REPLACE INTO timers(kind,fire_at) VALUES('randomness',?)",
-        Date.now() + 5000,
-      );
-      this.broadcast({
-        type: "randomness",
-        status: "error",
-        commitment: pending.commitment,
-        message:
-          pending.commitment.mode === "drand"
-            ? "Le tirage vérifiable est indisponible. La même balise sera réessayée, sans modifier les dés."
-            : "Le tirage serveur est indisponible. Le serveur réessaie automatiquement.",
-      });
-      await this.scheduleAlarm();
+      await this.retryDice(pending.commitment);
     }
+  }
+
+  /** Tries a stored commitment again soon, or once somebody is back. */
+  private async retryDice(commitment: DiceCommitment): Promise<void> {
+    if (this.seatedSockets().length === 0) {
+      await this.updateTimers();
+      return;
+    }
+    this.ctx.storage.sql.exec(
+      "INSERT OR REPLACE INTO timers(kind,fire_at) VALUES('randomness',?)",
+      Date.now() + 5000,
+    );
+    this.broadcast({
+      type: "randomness",
+      status: "error",
+      commitment,
+      message:
+        commitment.mode === "drand"
+          ? "Le tirage vérifiable est indisponible. La même balise sera réessayée, sans modifier les dés."
+          : "Le tirage serveur est indisponible. Le serveur réessaie automatiquement.",
+    });
+    await this.scheduleAlarm();
   }
 
   private refreshTimers(

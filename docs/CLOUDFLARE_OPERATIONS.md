@@ -32,7 +32,9 @@ the Cloudflare account's remote Durable Object quota.
   decision or match deadlines. Legacy randomness commitments are retained.
 - Timer upserts change rows only when their deadline changes. Platform alarms are
   only reset when the next wake changes. Secure dice resolve in the request without
-  an additional immediate alarm.
+  an additional immediate alarm: the roll, its proof and its command are stored once and
+  sent in one message. A pending commitment and its five-second retry are stored only
+  when such a roll fails, and for saved drand rooms.
 - Ping/pong clock synchronization performs no SQL operations. A client that plays music
   sends five pings when it enters a room, then five more at most every five minutes and
   only just after a message of the room: they never wake a Durable Object that sleeps.
