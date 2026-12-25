@@ -5,7 +5,7 @@ import {
   type WebSocketRoute,
 } from "@playwright/test";
 import { LOT_TOP, tilePoint } from "../src/client/scene/board-layout.js";
-import { ruleEconomy } from "../src/shared/board/index.js";
+import { DECISION_TIMING, ruleEconomy } from "../src/shared/board/index.js";
 import {
   createGame,
   DEFAULT_GAME_CONFIG,
@@ -190,6 +190,22 @@ async function decisionRoom(
       socket.send(JSON.stringify({ type: "ack", id }));
     },
   };
+}
+
+/**
+ * Moves a stopped clock until the board has played what comes before `moment`.
+ * One frame per step: drawing them all takes minutes at 4K.
+ */
+async function playUntil(page: Page, moment: Locator) {
+  await expect
+    .poll(
+      async () => {
+        await page.clock.fastForward(100);
+        return moment.isVisible();
+      },
+      { intervals: [50], timeout: 30_000 },
+    )
+    .toBe(true);
 }
 
 for (const locale of ["fr", "en"] as const) {
@@ -920,6 +936,9 @@ for (const locale of ["fr", "en"] as const) {
         .selectOption("en");
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
+      // Opening the menu asks for a pause. Left without an answer, the room is
+      // refreshed after ten seconds and the log starts again from nothing.
+      room.acknowledge();
     }
     await page
       .getByRole("button", {
@@ -1315,7 +1334,7 @@ for (const size of DESKTOP_SIZES) {
       room.send([
         { type: "PurchaseUnaffordable", seat, tile, purchase, price },
       ]);
-      await expect(note).toBeVisible();
+      await playUntil(page, note);
       await page.clock.runFor(1000);
       await expectBesideMedallion(page, note, seat);
       // Never the stage: the board stays in sight.
@@ -1426,7 +1445,7 @@ for (const size of DESKTOP_SIZES) {
       { type: "CardAimed", seat: 1, card: "Forced Sale", tile: 3 },
       { type: "PropertySold", seat: 0, tile: 3, amount: 240_000 },
     ]);
-    await expect(notice).toBeVisible();
+    await playUntil(page, notice);
     await expect(title).toHaveText("Vous vendez Paris");
     await expect(text).toHaveText("Vous récupérez 240 k.");
     await expect(notice.locator(".show-player")).toContainText("Vente forcée");
@@ -1447,6 +1466,7 @@ for (const size of DESKTOP_SIZES) {
         amount: 900_000,
       },
     ]);
+    await playUntil(page, notice);
     await expect(title).toHaveText("Atlas vend 3 propriétés");
     await tidy();
     await page.screenshot({
@@ -1519,7 +1539,7 @@ for (const size of DESKTOP_SIZES) {
     await expect(roll).toHaveCount(0);
     await page.clock.runFor(3_100);
     await expect(notice).toHaveCount(0);
-    await expect(roll).toBeVisible();
+    await playUntil(page, roll);
     room.send([
       { type: "DecisionClosed" },
       { type: "SentToIsland", seat: 0, reason: "triple-double" },
@@ -1541,10 +1561,18 @@ for (const size of DESKTOP_SIZES) {
     ).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.locator(".notice-dialog")).toHaveCount(0);
-    // Any other way to the Island speaks for itself.
-    room.send([{ type: "SentToIsland", seat: 0, reason: "card" }]);
-    await page.clock.runFor(200);
+    // Any other way to the Island speaks for itself: the turn goes on sooner
+    // than a notice would let it.
+    const now = () => page.evaluate(() => Date.now());
+    const sent = await now();
+    room.send([
+      { type: "DecisionClosed" },
+      { type: "SentToIsland", seat: 0, reason: "card" },
+      ...nextTurn(0),
+    ]);
+    await playUntil(page, roll);
     await expect(page.locator(".notice-dialog")).toHaveCount(0);
+    expect((await now()) - sent).toBeLessThan(DECISION_TIMING.noticeAnimation);
   });
 }
 
