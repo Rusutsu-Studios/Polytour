@@ -1,13 +1,15 @@
 // Checks the production build (`vite build`) against the performance budgets in
 // docs/TECH_STACK.md and the Cloudflare platform limits that would otherwise
 // only fail at deploy time. Writes a table to the GitHub job summary when run
-// in Actions, so every run shows how the bundle is trending.
+// in Actions, so every run shows how the bundle is trending. It also checks which
+// files browsers keep: see client-files.ts.
 //
 // Usage: node tools/ci/check-bundle-size.ts   (after `vite build`)
 
 import { appendFileSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { gzipSync } from "node:zlib";
+import { cacheProblems } from "./client-files.ts";
 
 // docs/TECH_STACK.md → Performance budgets. kB = 1000 bytes, as Vite reports.
 const LOBBY_JS_GZIP_BUDGET = 250_000;
@@ -29,7 +31,8 @@ function readJson<T>(path: string): T {
 function listFiles(root: string): string[] {
   return readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) => relative(root, join(entry.parentPath, entry.name)));
+    .map((entry) => relative(root, join(entry.parentPath, entry.name)))
+    .map((file) => file.replaceAll(sep, "/"));
 }
 
 function formatBytes(bytes: number): string {
@@ -140,6 +143,23 @@ rows.push({
   ok: workerBytes <= MAX_WORKER_BYTES,
 });
 
+const read = (file: string) => readFileSync(join(assetsDir, file), "utf8");
+const problems = {
+  "Cache of the static files": cacheProblems(
+    assets.map(({ file }) => file),
+    new Set(listFiles("public")),
+    read("_headers"),
+  ),
+};
+for (const [check, found] of Object.entries(problems)) {
+  rows.push({
+    check,
+    actual: found.length === 0 ? "right" : `${found.length} problem(s)`,
+    limit: "-",
+    ok: found.length === 0,
+  });
+}
+
 const table = [
   "| Check | Actual | Limit | |",
   "| --- | ---: | ---: | :---: |",
@@ -154,6 +174,9 @@ for (const asset of oversized) {
     `✗ ${asset.file} is ${formatBytes(asset.bytes)}; Workers Static Assets rejects files over 25 MiB.`,
   );
 }
+for (const problem of Object.values(problems).flat()) {
+  console.error(`✗ ${problem}`);
+}
 if (process.env.GITHUB_STEP_SUMMARY) {
   appendFileSync(
     process.env.GITHUB_STEP_SUMMARY,
@@ -161,6 +184,6 @@ if (process.env.GITHUB_STEP_SUMMARY) {
   );
 }
 if (rows.some((row) => row.ok === false)) {
-  console.error("✗ Bundle budget exceeded.");
+  console.error("✗ The build breaks a budget or a check above.");
   process.exitCode = 1;
 }

@@ -2,3 +2,19 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: same-origin
+
+# The build writes a hash of the content in these names, so a browser may keep a
+# file for a year: when it changes, its address does too.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Files of public/assets keep their name when they change, so a browser must ask
+# before using them again. A new folder or file there needs a rule here as well:
+# without one, players would keep the old file for a year. `pnpm check:bundle`
+# looks for that.
+/assets/audio/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+/assets/pawns/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate

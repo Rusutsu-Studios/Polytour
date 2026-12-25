@@ -102,3 +102,36 @@ test("protects the files served without the Worker", async ({ request }) => {
     expect(response.headers()["x-content-type-options"], path).toBe("nosniff");
   }
 });
+
+test("lets browsers keep the files named after their content, and no other", async ({
+  request,
+}) => {
+  const page = await (await request.get("/")).text();
+  const script = page.match(/src="(\/assets\/[^"]+\.js)"/)?.[1] ?? "";
+  const cache = async (path: string, headers = {}) => {
+    const response = await request.get(path, { headers });
+    return [response.status(), response.headers()["cache-control"] ?? ""];
+  };
+  const year = "public, max-age=31536000, immutable";
+  expect(await cache(script)).toEqual([200, year]);
+
+  // The pawns and the sounds keep their name when they change. Browsers ask for a
+  // sound in parts.
+  const again = "public, max-age=0, must-revalidate";
+  expect(await cache("/assets/pawns/car-0.webp")).toEqual([200, again]);
+  expect(await cache("/assets/audio/dice.webm")).toEqual([200, again]);
+  const part = await cache("/assets/audio/dice.webm", { range: "bytes=0-9" });
+  expect(part[1]).toBe(again);
+
+  // A file that a new version removed, and the pages themselves.
+  const missing = "/assets/index-gone0000.js";
+  for (const [status, value] of [
+    await cache(missing),
+    await cache(missing, { accept: "text/html" }),
+  ]) {
+    expect(status).toBe(404);
+    expect(value).not.toContain("immutable");
+  }
+  for (const path of ["/", "/?room=ABC234"])
+    expect((await cache(path))[1], path).not.toContain("immutable");
+});
