@@ -52,6 +52,32 @@ rows, while the corrected refresh writes zero. This is a measured operation,
 not a claim of zero writes per game. State, event history, proof receipts and actual
 timer changes still require durable writes.
 
+## Rows written by a match - December 2026
+
+Each row written is billed, and the Free plan stops at 100,000 a day. A deleted row and
+a `setAlarm()` count too, and so does the index of a text key in a table with a rowid.
+Whole matches played by the real `GameRoom` in local workerd, with the same dice and the
+same timings before and after, `SqlStorageCursor.rowsWritten` and `setAlarm()` added up:
+
+| Match | Rows before | Rows after | Messages sent before | after |
+| --- | ---: | ---: | ---: | ---: |
+| 4 people, 87 minutes | 9,928 | 2,499 | 6,722 | 3,402 |
+| 1 person and 3 bots, 57 minutes | 7,718 | 2,440 | 1,384 | 730 |
+| 2 people and 2 bots, 29 minutes | 3,954 | 1,274 | 1,338 | 726 |
+| 6 people and 2 bots, 62 minutes | 7,300 | 2,142 | 7,116 | 3,624 |
+
+The events and the final states are the same. An answer now writes four rows: the
+state, the events with their command and dice receipt, the next timer and the alarm. To
+stay there:
+
+- Store a change once, with everything it means. Do not write what the same request
+  erases, such as the commitment of a roll that waits for nothing.
+- Add to a row that is written anyway before adding a row, and a row before a table.
+- Empty a large table with `DROP` and `CREATE` in one transaction. The cursor counts no
+  row for a `DROP TABLE`; Cloudflare's pricing page does not mention that case.
+- Tables with a text key are `WITHOUT ROWID`, except `meta`. A room created before
+  keeps its tables, and writes 1% to 16% more rows until it ends, most with bots.
+
 ## Room allocation controls
 
 No limit is shared by all players. `POST /api/rooms` applies three server-owned gates,

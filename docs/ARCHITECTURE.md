@@ -601,7 +601,8 @@ the server and the client Director can't drift apart.
 The client keeps `lastSeq`. On connect it sends `{type:"sync", lastSeq}`. The DO
 always answers with `welcome` first (protocol version, seat, current `seq`), then:
 - If `lastSeq` is within the last 500 events → `welcome.snapshot = null`, followed by
-  `events WHERE seq > lastSeq`.
+  the events after it: the rows `WHERE seq > lastSeq`, without the first events of a
+  batch that the client already has.
 - Otherwise → `welcome` carries a full snapshot; the client snaps `viewState` to it
   (no animation).
 
