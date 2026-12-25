@@ -1,0 +1,693 @@
+/* The pages before a match and the windows they share with it, on a phone. The
+   queries are those of phone-screen.ts. The match itself has MatchPhone.css.
+
+   `:not(#_)` names nothing: it outranks the rules of each piece, however long. */
+@media (orientation: portrait) and (max-width: 900px),
+  (orientation: landscape) and (max-height: 500px) {
+  :root {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  .lobby-shell:not(#_) {
+    padding-right: var(--safe-right);
+    padding-left: var(--safe-left);
+
+    /* iOS zooms into a field written smaller than this, and stays there. */
+    :is(input:not([type="range"], [type="checkbox"], [type="radio"]), select) {
+      font-size: max(16px, 1em);
+    }
+  }
+  .checkbox-label:not(#_),
+  :is(.room-setting-precise, .room-setting-time-value):not(#_) input {
+    min-height: 44px;
+  }
+  /* The groove stays as it is; a finger takes it from further. */
+  .toy-slider:not(#_) {
+    height: 44px;
+    margin-block: -6px;
+  }
+
+  /* The pieces of the header, without their words. */
+  .lobby-shell:not(#_) .topbar {
+    align-items: center;
+    gap: 8px;
+    padding: calc(8px + var(--safe-top)) 10px 4px;
+
+    .topbar-right {
+      flex-wrap: nowrap;
+      gap: 5px;
+    }
+    /* The settings have it too, and the logo needs the room. */
+    .streamer-toggle {
+      display: none;
+    }
+    .text-button {
+      flex: none;
+      width: 44px;
+      min-height: 46px;
+      padding-inline: 0;
+    }
+    .text-button > span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+  .lobby-shell:not(#_) .lobby-footer {
+    justify-content: center;
+    gap: 4px 22px;
+    padding: 6px 12px calc(12px + var(--safe-bottom));
+
+    .lobby-credit {
+      flex-wrap: wrap;
+      flex-basis: 100%;
+      justify-content: center;
+      gap: 0 16px;
+      margin: 0;
+    }
+    /* A dash would end a line that breaks. */
+    .lobby-credit > [aria-hidden] {
+      display: none;
+    }
+    :is(a, button) {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+  }
+
+  /* The first page: the console, then the board. */
+  .lobby-shell:not(#_) {
+    .welcome-grid {
+      padding: 0 12px 8px;
+    }
+    .welcome-copy {
+      --crew-height: 62px;
+      --pad: 16px;
+    }
+    .welcome-head {
+      padding-block: 9px 14px;
+    }
+    .welcome-head h1 {
+      font-size: clamp(27px, 8vw, 36px);
+    }
+    .welcome-intro {
+      line-height: 1.3;
+    }
+    .welcome-form {
+      padding-top: 14px;
+    }
+    .welcome-form input {
+      min-height: 54px;
+      font-size: 20px;
+    }
+    .welcome-play {
+      min-height: 72px;
+      font-size: 34px;
+    }
+    /* On one line, down to the narrowest phone. */
+    .resume-offer {
+      gap: 6px;
+      padding: 5px 5px 9px 12px;
+    }
+    .resume-offer h2 {
+      font-size: 17px;
+    }
+    .resume-offer .button {
+      padding-inline: 11px;
+      font-size: clamp(14px, 4.2vw, 17px);
+      white-space: nowrap;
+    }
+    .join-form label {
+      font-size: 16px;
+    }
+    .code-input {
+      font-size: 20px;
+    }
+  }
+  /* Too narrow for its words beside its button: the button goes under them. */
+  @media (max-width: 374px) {
+    .lobby-shell:not(#_) .welcome-copy:has(> .resume-offer) {
+      margin-top: 122px;
+    }
+    .lobby-shell:not(#_) .resume-offer {
+      flex-wrap: wrap;
+      padding: 5px 5px 11px 12px;
+
+      .button {
+        flex: 1 0 calc(100% - 7px);
+        order: 1;
+        margin-right: 7px;
+        font-size: 19px;
+      }
+    }
+  }
+  /* One row that slides under the finger, at a size to aim at. */
+  .lobby-shell:not(#_) .board-center-picker {
+    align-self: stretch;
+    padding: 0;
+
+    legend {
+      position: static;
+      width: auto;
+      margin-inline: auto;
+    }
+    .center-tiles {
+      justify-content: safe center;
+      gap: 8px;
+      padding: 6px 12px 8px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+    }
+    .center-tile {
+      flex: 1 0 88px;
+      max-width: 120px;
+    }
+    .center-tile span {
+      font-size: 14px;
+    }
+  }
+  /* Whoever comes by an invitation has one thing to do: no board to draw yet,
+     which a phone would feel in its battery. */
+  .lobby-shell:not(#_) :is(.invitation-entry .welcome-world, .room-preview) {
+    display: none;
+  }
+  .lobby-shell:not(#_) .invitation-entry {
+    justify-content: safe center;
+  }
+
+  /* The room before a match. */
+  .lobby-shell:not(#_) .room-lobby {
+    display: block;
+    padding: 0 12px 12px;
+
+    /* A column, so that the way in can stay under the thumb. */
+    .room-lobby-main {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .lobby-head {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+    }
+    .lobby-head h1 {
+      font-size: 32px;
+    }
+    .room-code-block {
+      --stub: 118px;
+      flex: 1 1 270px;
+      grid-template-columns: minmax(0, 1fr) var(--stub);
+      transform: none;
+    }
+    .room-code-block > div {
+      padding: 7px 14px 12px;
+    }
+    .room-code-block strong {
+      font-size: clamp(30px, 9.4vw, 38px);
+    }
+    .lobby-seats,
+    .lobby-seats[data-crowded="true"] {
+      /* Two in a row on a phone, four on a tablet. */
+      grid-template-columns: repeat(
+          auto-fill,
+          minmax(max(140px, 100% / 5), 1fr)
+        );
+      gap: 14px 10px;
+    }
+    .lobby-seat,
+    .lobby-seats[data-crowded="true"] .lobby-seat {
+      --card-height: 172px;
+    }
+    /* A free place asks for less room than a player. */
+    .lobby-seats[data-crowded] .lobby-seat.empty {
+      height: auto;
+      min-height: 142px;
+    }
+    .seat-choices {
+      max-width: none;
+    }
+    .seat-choice {
+      min-height: 44px;
+      padding-inline: 4px;
+      font-size: 14.5px;
+      white-space: nowrap;
+    }
+    .seat-choice [data-icon="screen"] {
+      display: none;
+    }
+    .seat-open {
+      padding: 6px 9px;
+    }
+    :is(.seat-remove, .seat-promote, .seat-bot-pawn) {
+      width: 44px;
+      height: 44px;
+    }
+    :is(.seat-bot-difficulty, .seat-pawn) {
+      min-height: 44px;
+    }
+    .lobby-launch,
+    .lobby-notes {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .lobby-launch {
+      display: contents;
+    }
+    .welcome-play {
+      min-height: 68px;
+      font-size: clamp(23px, 7vw, 30px);
+    }
+    /* On the lowest edge until the page reaches its place. */
+    :is(.welcome-play, .waiting-host, .waiting-notice) {
+      position: sticky;
+      z-index: 3;
+      bottom: calc(8px + var(--safe-bottom));
+      order: 1;
+      width: 100%;
+    }
+    :is(.waiting-host, .waiting-notice) {
+      min-height: 62px;
+      border-style: solid;
+      background: var(--surface);
+      font-size: 16px;
+    }
+    .settings-trigger {
+      margin-top: 8px;
+    }
+    .lobby-side {
+      position: static;
+      width: auto;
+      margin-bottom: 12px;
+    }
+  }
+  .lobby-shell:not(#_) .lobby-connection {
+    position: static;
+    justify-content: center;
+  }
+
+  /* The rule book and the notes of a version: the way out stays in view. */
+  :is(.help-dialog, .changelog-dialog):not(#_) {
+    width: min(720px, 100% - 16px - var(--safe-left) - var(--safe-right));
+    height: calc(
+      100 *
+      var(--uvh) -
+      16px -
+      var(--safe-top) -
+      var(--safe-bottom)
+    );
+    max-height: none;
+  }
+  .help-dialog[open]:not(#_) {
+    display: flex;
+    overflow: hidden;
+
+    .help-pages {
+      display: block;
+      overflow-y: auto;
+    }
+    .help-pages > * {
+      overflow: visible;
+    }
+    .help-rules {
+      padding: 18px 16px;
+    }
+    /* A narrow page: the picture keeps to its number, beside the title. */
+    .rules-list > * {
+      grid-template-columns: 64px minmax(0, 1fr);
+      align-content: start;
+      column-gap: 14px;
+      min-height: 0;
+    }
+    .rules-list .rule-art {
+      align-self: start;
+    }
+    .help-cards {
+      padding: 18px 12px 24px;
+      border-top: var(--outline);
+      border-left: 0;
+    }
+    .help-foot {
+      padding: 9px 12px 12px;
+    }
+    .help-foot .button {
+      width: 100%;
+      min-height: 50px;
+    }
+    .luck-card-list {
+      grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+      gap: 12px 8px;
+    }
+  }
+
+  /* The pause window and its settings. */
+  .pause-dialog:not(#_) {
+    width: min(480px, 100% - 20px - var(--safe-left) - var(--safe-right));
+    max-height: calc(
+      100 *
+      var(--uvh) -
+      12px -
+      var(--safe-top) -
+      var(--safe-bottom)
+    );
+
+    .pause-dialog-body {
+      padding: 6px 14px 24px;
+    }
+    .pause-dialog-header h2 {
+      font-size: 27px;
+    }
+    .pause-menu-actions {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .pause-menu-actions .button:not(.pause-primary) {
+      padding-inline: 8px;
+      font-size: 18px;
+    }
+    .pause-vote ul {
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-block: 10px;
+    }
+    /* Agreed, or still waiting. */
+    .pause-vote li > :last-child {
+      padding-inline: 7px;
+      white-space: nowrap;
+    }
+    /* Who asks and the two answers fill a small screen. */
+    @media (max-height: 600px) and (orientation: portrait), (max-height: 340px) {
+      .pause-vote > p:last-child {
+        display: none;
+      }
+    }
+    .pause-vote li {
+      flex-basis: 86px;
+    }
+    .pause-vote .player-avatar {
+      width: 54px;
+      height: 54px;
+    }
+  }
+  .pause-dialog[data-page="settings"]:not(#_) {
+    width: min(760px, 100% - 16px - var(--safe-left) - var(--safe-right));
+
+    .pause-dialog-header {
+      min-height: 62px;
+      padding: 9px 64px 14px;
+    }
+    .pause-dialog-header h2 {
+      font-size: 27px;
+    }
+    .pause-dialog-body {
+      height: min(
+        640px,
+        100 *
+        var(--uvh) -
+        78px -
+        var(--safe-top) -
+        var(--safe-bottom)
+      );
+      padding: 0 0 var(--lip-l);
+    }
+    :is(input:not([type="range"]), select) {
+      font-size: 16px;
+    }
+  }
+}
+@media (orientation: portrait) and (max-width: 900px) {
+  .pause-dialog[data-page="settings"]:not(#_) {
+    .settings-rail {
+      gap: 9px;
+      padding: 9px 8px;
+      border-right: 0;
+      border-bottom: var(--outline);
+      border-radius: 0;
+    }
+    /* As wide as their words: five equal columns would cut the longest. */
+    .settings-tabs {
+      display: flex;
+      gap: 2px;
+    }
+    .settings-tabs button {
+      flex: 1 1 auto;
+      min-width: 44px;
+      padding: 0 1px;
+      font-size: clamp(12px, 3.4vw, 15px);
+      letter-spacing: -0.01em;
+    }
+    .settings-panel {
+      padding: 10px 14px 20px;
+      scrollbar-gutter: auto;
+    }
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* The keyboard leaves a strip of the page: a field and its button share it. */
+  .lobby-shell:not(#_) {
+    .welcome-copy {
+      width: min(100%, 640px);
+      margin-inline: auto;
+    }
+    .welcome-form {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+      column-gap: 14px;
+    }
+    .welcome-form > :is(label, .error-message) {
+      grid-column: 1 / -1;
+    }
+    .welcome-play {
+      min-height: 58px;
+      margin-top: 4px;
+      font-size: 28px;
+    }
+  }
+  /* What an invitation says beside what it asks: nothing waits further down. */
+  .lobby-shell:not(#_) .invitation-entry .welcome-copy {
+    --crew-height: 40px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-rows: auto 1fr;
+    width: min(100%, 720px);
+
+    .welcome-head {
+      grid-row: 1 / 3;
+      display: grid;
+      align-content: center;
+      border-right: var(--outline);
+      border-bottom: 0;
+      border-radius: 26px 0 0 26px;
+    }
+    .welcome-head h1 {
+      font-size: 25px;
+    }
+    &:has(> .beside-tv) .welcome-intro {
+      display: none;
+    }
+    &:has(> .beside-tv) .welcome-head {
+      grid-row: 1;
+      border-bottom: var(--outline);
+      border-radius: 26px 0 0;
+    }
+    .beside-tv {
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: 6px;
+      padding: 10px 12px 16px;
+      border-right: var(--outline);
+      border-bottom: 0;
+      border-radius: 0 0 0 26px;
+      text-align: center;
+    }
+    .beside-tv svg {
+      width: 80px;
+    }
+    .beside-tv strong {
+      font-size: 17px;
+    }
+    :is(.welcome-form, .error-message) {
+      grid-row: 1 / 3;
+      grid-column: 2;
+      align-self: center;
+    }
+    .welcome-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .welcome-form .error-message {
+      grid-row: auto;
+      grid-column: 1;
+    }
+  }
+  @media (max-height: 340px) {
+    .lobby-shell:not(#_)
+      .invitation-entry
+      .welcome-copy:not(:has(> .resume-offer)) {
+      margin-top: 2px;
+    }
+    .lobby-shell:not(#_) .invitation-entry .player-crew {
+      display: none;
+    }
+  }
+  .lobby-shell:not(#_) .room-lobby {
+    .lobby-head {
+      flex-wrap: nowrap;
+    }
+    .room-code-block {
+      flex: 0 1 330px;
+    }
+    :is(.welcome-play, .waiting-host, .waiting-notice) {
+      align-self: center;
+      width: min(100%, 440px);
+    }
+    .welcome-play {
+      min-height: 58px;
+      font-size: 25px;
+    }
+  }
+  /* The cross closes the book; its large button would take a third of a page. */
+  :is(.help-dialog, .changelog-dialog)[open]:not(#_) {
+    .toy-plate {
+      padding-block: 8px 12px;
+    }
+    :is(.help-foot, .changelog-footer, .toy-plate p) {
+      display: none;
+    }
+  }
+  .pause-dialog:not(#_) {
+    .pause-dialog-header {
+      padding: 9px 60px 6px;
+    }
+    .pause-dialog-body {
+      max-height: calc(100 * var(--uvh) - 76px);
+      padding-bottom: 18px;
+    }
+    .pause-menu-actions .pause-primary.primary {
+      min-height: 58px;
+      font-size: 24px;
+    }
+    .pause-request {
+      margin-top: 10px;
+    }
+    /* Who agreed, beside your own answer: a vote does not wait for a scroll. */
+    .pause-vote {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+      align-items: center;
+      column-gap: 14px;
+    }
+    .pause-vote > * {
+      grid-column: 2;
+      margin-block: 3px;
+    }
+    .pause-vote > p[role="status"] {
+      grid-column: 1 / -1;
+    }
+    .pause-vote > ul {
+      grid-row: 2 / span 6;
+      grid-column: 1;
+    }
+    /* One row for the ways out of the match: the page has no height for two. */
+    .pause-menu-actions {
+      grid-template-columns: 1fr 1fr 1.3fr;
+      gap: 8px;
+    }
+    .pause-menu-actions .button:not(.pause-primary) {
+      gap: 7px;
+      padding-inline: 5px;
+      font-size: 16px;
+      line-height: 1.05;
+    }
+    &:has(.pause-vote) .pause-menu-actions {
+      grid-template-columns: 1.1fr 1fr 1fr;
+      margin-top: 8px;
+    }
+    &:has(.pause-vote) .pause-menu-actions .pause-primary {
+      grid-column: auto;
+      min-height: 0;
+      padding-inline: 5px;
+      font-size: 16px;
+    }
+    &:has(.pause-vote) .pause-menu-actions > .pause-primary > [aria-hidden] {
+      display: none;
+    }
+    .pause-vote ul {
+      margin-block: 2px;
+    }
+    .pause-vote li .player-avatar {
+      width: 46px;
+      height: 46px;
+    }
+  }
+  /* No headroom for the figurines. */
+  .pause-dialog:has(> .player-crew):not(#_) {
+    translate: none;
+  }
+  .pause-dialog:not(#_) > .player-crew {
+    display: none;
+  }
+  .pause-dialog[data-page="settings"]:not(#_) {
+    .pause-dialog-header {
+      min-height: 54px;
+      padding-block: 5px 11px;
+    }
+    .pause-close,
+    .pause-back {
+      top: 3px;
+    }
+    .pause-dialog-body {
+      height: calc(100 * var(--uvh) - 68px);
+      overflow: hidden;
+    }
+    /* The categories stay beside the page, each with its own scroll. */
+    .personal-settings {
+      flex: 1;
+      grid-template-columns: 158px minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .settings-rail {
+      gap: 8px;
+      padding: 8px;
+      border-right: var(--outline);
+      border-bottom: 0;
+      overflow-y: auto;
+    }
+    .settings-tabs {
+      display: grid;
+      grid-auto-flow: row;
+      gap: 0;
+    }
+    .settings-tabs button {
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: 9px;
+      height: 44px;
+      padding: 0 9px 4px;
+      font-size: 16px;
+    }
+    .settings-tab-marker {
+      display: none;
+    }
+    .settings-tabs button[aria-selected="true"] {
+      background: var(--yellow);
+    }
+    .settings-language {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2px;
+    }
+    .settings-panel {
+      padding: 6px 14px 16px;
+      overflow-y: auto;
+      scrollbar-gutter: auto;
+    }
+    .settings-row {
+      flex-wrap: wrap;
+      gap: 8px 16px;
+    }
+  }
+}

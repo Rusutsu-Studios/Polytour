@@ -5,6 +5,7 @@ import {
   isBoardCenter,
 } from "../board-center.js";
 import { BOARD_ZOOM, clampBoardZoom } from "../board-view.js";
+import { isPhone } from "../display.js";
 
 export type ClientSettings = {
   version: 1;
@@ -37,10 +38,20 @@ function browserLocale(): ClientSettings["locale"] {
   return "fr";
 }
 
+/** Shadows and soft edges warm a phone up: its player may still ask for them. */
+function startingGraphics(): ClientSettings["graphics"] {
+  return typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.screen &&
+    isPhone()
+    ? "low"
+    : "high";
+}
+
 function defaults(): ClientSettings {
   return {
     version: 1,
-    graphics: "high",
+    graphics: startingGraphics(),
     boardCenter: DEFAULT_BOARD_CENTER,
     boardCenterChosen: false,
     boardZoom: BOARD_ZOOM.default,
@@ -123,7 +134,7 @@ function read(): ClientSettings {
     const locale = window.localStorage.getItem("polytour.locale");
     const migrated: ClientSettings = {
       ...fallback,
-      graphics: graphics === "true" ? "low" : "high",
+      graphics: graphics === "true" ? "low" : fallback.graphics,
       locale: locale === "fr" || locale === "en" ? locale : fallback.locale,
     };
     save(migrated);

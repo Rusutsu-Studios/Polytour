@@ -5,11 +5,13 @@ import {
   lazy,
   type ReactNode,
   Suspense,
+  useContext,
 } from "react";
 import { type BoardRule, getBoard } from "../../shared/board/index.js";
 import type { BuildLevel } from "../../shared/board/types.js";
 import type { LotImageProps } from "../scene/LotImage.js";
 import { tileColor } from "./board-display.js";
+import LightLot, { LightPictures } from "./LightLot.js";
 import "./CityIllustration.css";
 
 // Lazy: the picture is drawn from the 3D models, and three.js must stay out of
@@ -75,8 +77,10 @@ export default function CityIllustration({
   /** Nobody owns it: the land carries a sign, a beach its parasol. */
   free?: boolean;
 }) {
+  const light = useContext(LightPictures);
   const LotImage = loaded ?? LazyImage;
   const block = <Block />;
+  const beach = getBoard(boardRule)[tile].kind === "resort";
   return (
     <svg
       className="city-art"
@@ -86,18 +90,25 @@ export default function CityIllustration({
       aria-hidden="true"
       focusable="false"
     >
-      <PictureBoundary fallback={block}>
-        <Suspense fallback={block}>
-          <LotImage
-            tile={tile}
-            boardRule={boardRule}
-            beach={getBoard(boardRule)[tile].kind === "resort"}
-            level={level}
-            color={color}
-            free={free}
-          />
-        </Suspense>
-      </PictureBoundary>
+      {light ? (
+        <>
+          {block}
+          <LightLot beach={beach} level={level} color={color} free={free} />
+        </>
+      ) : (
+        <PictureBoundary fallback={block}>
+          <Suspense fallback={block}>
+            <LotImage
+              tile={tile}
+              boardRule={boardRule}
+              beach={beach}
+              level={level}
+              color={color}
+              free={free}
+            />
+          </Suspense>
+        </PictureBoundary>
+      )}
     </svg>
   );
 }

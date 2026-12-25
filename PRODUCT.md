@@ -8,7 +8,17 @@ web
 
 ## Users
 
-Friends who want to play a property board game for two to eight players in a PC browser with a mouse and keyboard. A player can also start alone and add server-controlled bots. Desktop is the product priority: 1280×720 is the minimum layout target, with 1440×900 and 1920×1080 as the main evaluation sizes. Mobile support is best effort and may become a separate future adaptation; it is not a release gate for this prototype.
+Friends who want to play a property board game for two to eight players, each with what they have at hand: a PC with a mouse and keyboard, a phone, or a television they all look at with a phone each. A player can also start alone and add server-controlled bots. On a PC, 1280×720 is the minimum layout target, with 1440×900 and 1920×1080 as the main evaluation sizes. Phones and televisions are supported targets with layouts of their own, and every way to play can meet in one match:
+
+| Around the table | What each device shows |
+| --- | --- |
+| Someone on a PC, alone or with players who share it | The whole game |
+| Someone on a phone, at home or away | The whole game |
+| Friends around a television, a phone each | The table on the television, each player's answers on their phone |
+| A PC plugged into a television, its player holding a phone | The same, and the PC takes the answers again when the phone is gone |
+| Any of these with friends playing from elsewhere | Each device keeps its own view of the same match |
+
+A player can move from one to another during a match, and a player who shared a screen can move to their own phone with everything they own.
 
 ## Product Purpose
 
@@ -20,7 +30,7 @@ The user asks for a property game without paid advantages and with honest random
 
 ## Operating Context
 
-The existing architecture specifies a Cloudflare Worker, one authoritative Durable Object per room, deterministic shared rules, and events driving animation. A room has eight seats, four in rooms opened before version 0.9.0, and starts with two or more players. Play opens the lobby with its creator alone; a friend entering the code takes an open place, or a bot's once the room is full, and any seated player can seat someone sharing their screen. The room leader (its creator until they pass the role on) adds or removes bots, starts, locks the room so newcomers wait for approval, hands a bot's place to someone who arrived mid-game, and brings everyone back to the lobby for another game. Reconnection restores the player's seat from a credential stored in the current browser session. During a match, the board occupies the desktop viewport and the players stand around it as compact portraits. Contextual decisions appear when needed; journal, proof, instructions, room information and tile details are closed by default.
+The existing architecture specifies a Cloudflare Worker, one authoritative Durable Object per room, deterministic shared rules, and events driving animation. A room has eight seats, four in rooms opened before version 0.9.0, and starts with two or more players. Play opens the lobby with its creator alone; a friend entering the code takes an open place, or a bot's once the room is full, and any seated player can seat someone sharing their screen. The room leader (its creator until they pass the role on) adds or removes bots, starts, locks the room so newcomers wait for approval, hands a bot's place to someone who arrived mid-game, and brings everyone back to the lobby for another game. Reconnection restores the player's seat from a credential stored in the current browser session. A television can open a room too: the first person who joins it leads. During a match, the board occupies the viewport of a PC and the players stand around it as compact portraits. Contextual decisions appear when needed; journal, proof, instructions, room information and tile details are closed by default.
 
 ## Capabilities and Constraints
 
@@ -36,7 +46,7 @@ The existing architecture specifies a Cloudflare Worker, one authoritative Durab
 
 ## Brand Commitments
 
-Polytour is the existing name. The user supplied board-game screenshots as references for feel, values, and room settings, and asked about Three.js. On 1 October 2026 the user clarified that the game is for PC and should follow the familiar property-board game composition: a large central isometric board, player information at the corners and discreet menus. The latest reference requires a shallow, clear board with simple low-poly buildings, readable printed city names and prices, and much less raised scenery. Retain readable motion and distinct player colors, with a sunburst sky around the board and a grassy center. The user selected a travel progression from affordable French cities toward international cities, finishing with Osaka and Tokyo. Build original geometry; do not import competitor branding, characters, or artwork. The interface now supports French and English, with French as the default. Instructions name the actual game action; remove hollow marketing slogans. The welcome screen offers play, room creation/joining and three quick-setting sliders beside the board.
+Polytour is the existing name. The user supplied board-game screenshots as references for feel, values, and room settings, and asked about Three.js. On 1 October 2026 the user clarified that the game is for PC first (phones and televisions joined it in December 2026) and should follow the familiar property-board game composition: a large central isometric board, player information at the corners and discreet menus. The latest reference requires a shallow, clear board with simple low-poly buildings, readable printed city names and prices, and much less raised scenery. Retain readable motion and distinct player colors, with a sunburst sky around the board and a grassy center. The user selected a travel progression from affordable French cities toward international cities, finishing with Osaka and Tokyo. Build original geometry; do not import competitor branding, characters, or artwork. The interface now supports French and English, with French as the default. Instructions name the actual game action; remove hollow marketing slogans. The welcome screen offers play, room creation/joining and three quick-setting sliders beside the board.
 
 ## Evidence on Hand
 
@@ -49,7 +59,9 @@ The architecture and animation documentation live in `docs/`. Screenshots and ex
 - Player choices stay legible while animation catches up.
 - Explain server randomness honestly; never claim a publicly verifiable proof for Web Crypto dice.
 - The room code and reconnect path make playing with friends practical.
-- The board leads the PC experience; the interface supports the match without occupying its play area.
+- The board leads the experience on a PC and a television; the interface supports the match without occupying its play area.
+- No device is a dead end: when one is gone, what is left still lets its player play.
+- What only concerns one player shows on their own device, and what concerns the table shows where everybody looks.
 
 ## Connection diagnostics
 
@@ -57,4 +69,4 @@ Debug shows connected players' Cloudflare ingress routes toward their shared Gam
 
 ## Accessibility & Inclusion
 
-Players are identified by color only, with names wherever text refers to them; there are no per-player symbols. All decisions, room controls, and tile inspection have keyboard-accessible DOM controls. Respect reduced motion and recover automatically from delayed events or hidden tabs. A pause menu offers continue, personal settings and leave; every human must agree before a shared match stops. The same personal settings panel opens from the lobby gear and pause menu. Language stays in view beside the setting categories; graphics, board size and motion choices persist together and synchronize between tabs. Reduced motion follows System, On or Off across the scene and interface. Audio holds the mute switch, separate volumes for the music and the sound effects, and the credits; a speaker button mutes everything from the lobby and the match toolbar. Debug and its network indicator appear only in development or with ?debug. Cloudflare's HTTP round-trip time is measured through a static asset that bypasses the Worker; Debug shares that measurement and shows the contacted host and Cloudflare entry point with its region. A small bottom-right indicator such as `AMS · 42 ms` refreshes every five seconds throughout the visible, connected match in debug mode. Room WebSocket diagnostics run only while Debug is open. Money, deadlines and essential labels must remain legible at the minimum desktop target, and overlays must preserve keyboard focus and dismissal. Optional mobile adaptation must not compromise the desktop board or require a physical phone FPS result to ship this prototype.
+Players are identified by color only, with names wherever text refers to them; there are no per-player symbols. All decisions, room controls, and tile inspection have keyboard-accessible DOM controls. Respect reduced motion and recover automatically from delayed events or hidden tabs. A pause menu offers continue, personal settings and leave; every human must agree before a shared match stops. The same personal settings panel opens from the lobby gear and pause menu. Language stays in view beside the setting categories; graphics, board size and motion choices persist together and synchronize between tabs. Reduced motion follows System, On or Off across the scene and interface. Audio holds the mute switch, separate volumes for the music and the sound effects, and the credits; a speaker button mutes everything from the lobby and the match toolbar. Debug and its network indicator appear only in development or with ?debug. Cloudflare's HTTP round-trip time is measured through a static asset that bypasses the Worker; Debug shares that measurement and shows the contacted host and Cloudflare entry point with its region. A small bottom-right indicator such as `AMS · 42 ms` refreshes every five seconds throughout the visible, connected match in debug mode. Room WebSocket diagnostics run only while Debug is open. Money, deadlines and essential labels must remain legible at the minimum desktop target, and overlays must preserve keyboard focus and dismissal. On a phone every action needs a target of at least 44 px; on a television, text is read from a sofa and a remote has only four arrows and OK. These layouts must not compromise the desktop board.

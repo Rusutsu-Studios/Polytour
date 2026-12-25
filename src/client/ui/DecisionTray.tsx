@@ -5,6 +5,7 @@ import {
   type RefObject,
   useLayoutEffect,
   useRef,
+  useState,
 } from "react";
 import { createPortal } from "react-dom";
 import { getBoard } from "../../shared/board/index.js";
@@ -13,92 +14,41 @@ import {
   type Action,
   actionCost,
   boardRule,
-  buyoutPriceAt,
-  cityTopLevel,
   getProperty,
-  lapShieldActive,
-  maxBuildLevel,
   type PublicState,
   previewPropertyRent,
-  rentCardPayment,
   type Seat,
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
+import { usePhoneScreen } from "../phone-screen.js";
 import ActionButton from "./ActionButton.js";
 import { levelName, money, PLAYER_COLORS, tileName } from "./board-display.js";
 import CardArt from "./CardArt.js";
 import CityIllustration from "./CityIllustration.js";
 import DecisionTimer from "./DecisionTimer.js";
 import { actionKey, actionLabel, confirmLabel } from "./decision-copy.js";
+import {
+  decisionLedger,
+  ISLAND_WAYS,
+  levelSteps,
+  lockedIslandReason,
+  lockedLevelReason,
+  ruleCap,
+  type TrayPending,
+} from "./decision-options.js";
 import { buildShortfall } from "./decision-shortfall.js";
 import Icon from "./Icon.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import PriceLabel from "./PriceLabel.js";
 import RentEffects from "./RentEffects.js";
 import { rentEffects } from "./rent-effects.js";
-import SpaceArt, { type SpaceArtKind } from "./SpaceArt.js";
+import SpaceArt from "./SpaceArt.js";
 import { TRAY_MOTION } from "./tray-motion.js";
 import { useBoardFocus } from "./useBoardFocus.js";
 import { useLasting } from "./useLasting.js";
 import { useModal } from "./useLeaving.js";
 import "./Tray.css";
 import "./DecisionTray.css";
-
-type ConstructionAction = Extract<Action, { type: "Buy" | "Build" }>;
-export type TrayPending = Extract<
-  NonNullable<PublicState["pending"]>,
-  { kind: "buy" | "build" | "buyout" | "island" | "rent-card" }
->;
-const ISLAND_WAYS: readonly { action: Action; art: SpaceArtKind }[] = [
-  { action: { type: "Roll" }, art: "roll" },
-  { action: { type: "PayIsland" }, art: "ferry" },
-  { action: { type: "UseEscapeCard" }, art: "escape" },
-];
-
-/** The levels the rules allow now; legalActions then leaves out what cash denies. */
-function ruleCap(state: PublicState, pending: TrayPending, seat: Seat): number {
-  if (pending.kind !== "buy" && pending.kind !== "build") return 0;
-  return state.config.hotelPurchaseRule === "staged-hotels"
-    ? Math.min(
-        pending.maxLevel,
-        maxBuildLevel(state, seat, pending.tile, pending.kind === "buy"),
-      )
-    : pending.maxLevel;
-}
-
-/**
- * Every level the room allows, up to the hotel; the ones this player cannot
- * take now stay on the table, locked, so they read as "not yet".
- */
-function levelSteps(
-  state: PublicState,
-  pending: TrayPending,
-  seat: Seat,
-  legal: readonly ConstructionAction[],
-): { action: ConstructionAction; legal: boolean }[] {
-  if (pending.kind !== "buy" && pending.kind !== "build") return [];
-  if (getBoard(state.config)[pending.tile].kind === "resort") return [];
-  const first =
-    pending.kind === "buy"
-      ? 0
-      : (getProperty(state, pending.tile)?.level ?? 0) + 1;
-  const last = Math.min(
-    cityTopLevel(state.config),
-    Math.max(4, ruleCap(state, pending, seat)),
-  );
-  const steps: { action: ConstructionAction; legal: boolean }[] = [];
-  for (let level = first; level <= last; level++) {
-    const action = legal.find((choice) => choice.level === level);
-    steps.push({
-      action: action ?? {
-        type: pending.kind === "buy" ? "Buy" : "Build",
-        level: level as BuildLevel,
-      },
-      legal: Boolean(action),
-    });
-  }
-  return steps;
-}
 
 /** The decisions that need reading: buy, build, buy out, leave the island, rent. */
 export default function DecisionTray({
@@ -143,6 +93,13 @@ export default function DecisionTray({
   onDismiss: () => void;
 }) {
   const { t } = useLocale();
+  // Cards stand side by side on a phone, however few they are.
+  const phone = usePhoneScreen();
+  // A phone keeps its tools over the tray, and they answer: from there one goes
+  // to the pause, the room or the controller while a decision waits.
+  const [shell] = useState(() =>
+    phone ? document.querySelector(".game-shell") : null,
+  );
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const previousFocus = useRef<Element | null>(null);
@@ -150,7 +107,7 @@ export default function DecisionTray({
   useLayoutEffect(() => {
     previousFocus.current = document.activeElement;
   }, []);
-  const leaving = useModal(dialog);
+  const leaving = useModal(dialog, true, shell === null);
   useLayoutEffect(() => {
     if (!leaving) {
       heading.current?.focus();
@@ -183,15 +140,7 @@ export default function DecisionTray({
     tile !== null && getBoard(state.config)[tile].kind === "resort";
   const construction = pending.kind === "buy" || pending.kind === "build";
   const cap = ruleCap(state, pending, seat);
-  const steps = levelSteps(
-    state,
-    pending,
-    seat,
-    actions.filter(
-      (action): action is ConstructionAction =>
-        action.type === "Buy" || action.type === "Build",
-    ),
-  );
+  const steps = levelSteps(state, pending, seat, actions);
   const cards = actions.filter((action) => action.type === "UseRentCard");
   const count =
     pending.kind === "island"
@@ -201,110 +150,14 @@ export default function DecisionTray({
     selectedAction && "level" in selectedAction
       ? selectedAction.level
       : (shortfall?.level ?? property?.level ?? 0);
-  const cost = !selectedAction
-    ? 0
-    : pending.kind === "rent-card"
-      ? rentCardPayment(
-          pending.amount,
-          selectedAction.type === "UseRentCard" ? selectedAction.card : null,
-        )
-      : actionCost(state, selectedAction);
-  const spends =
-    pending.kind === "rent-card" ||
-    (selectedAction !== undefined &&
-      ["Buy", "Build", "Buyout", "PayIsland"].includes(selectedAction.type));
   const effects =
     tile !== null && pending.kind !== "rent-card"
       ? rentEffects(state, tile, seat, level)
       : [];
 
   const lockedReason = (locked: BuildLevel) =>
-    locked <= cap
-      ? t("Pas assez d’argent", "Not enough cash")
-      : locked === 4 && state.config.hotelPurchaseRule === "staged-hotels"
-        ? t(
-            "Hôtel : 3 maisons, un tour complet, puis revenir ici",
-            "Hotel: three houses, one complete lap, then land here again",
-          )
-        : locked === 4
-          ? t(
-              "Hôtel après votre premier tour complet",
-              "Hotel after your first complete lap",
-            )
-          : locked === 3
-            ? t(
-                "3 maisons après votre premier tour complet",
-                "Three houses after your first complete lap",
-              )
-            : t("Pas encore disponible", "Not available yet");
-  const islandReason = (action: Action) =>
-    action.type !== "UseEscapeCard"
-      ? t("Pas assez d’argent", "Not enough cash")
-      : player?.heldCards.includes("Escape")
-        ? t(
-            "Cette carte ne peut pas être utilisée maintenant.",
-            "This card cannot be used right now.",
-          )
-        : state.config.escapeCard === true
-          ? t(
-              "Vous n’avez pas de carte d’évasion. Obtenez-la sur une case Surprise.",
-              "You do not have an escape card. Draw one on a Chance space.",
-            )
-          : t(
-              "Les cartes d’évasion ne font pas partie des règles de cette salle.",
-              "Escape cards are not part of this room’s rules.",
-            );
-
-  // One line of accounts: what it is, how much, and which kind of line. The
-  // price is not one of them: every answer carries its own.
-  const ledger: [
-    label: string,
-    amount: string,
-    name?: string,
-    loss?: boolean,
-  ][] = [];
-  if (shortfall)
-    ledger.push(
-      [t("Coût des travaux", "Building cost"), money(shortfall.cost)],
-      [t("Votre argent", "Your cash"), money(shortfall.cash)],
-      [
-        t("Il vous manque", "Short by"),
-        money(shortfall.missing),
-        "ledger-balance",
-        true,
-      ],
-    );
-  else {
-    if (pending.kind === "rent-card")
-      ledger.push([
-        t("Loyer avant protection", "Rent before protection"),
-        money(pending.amount),
-      ]);
-    if (!spends)
-      ledger.push([t("Votre argent", "Your cash"), money(player?.cash ?? 0)]);
-    if (tile !== null && pending.kind !== "rent-card")
-      ledger.push([
-        t("Nouveau loyer", "New rent"),
-        money(previewPropertyRent(state, tile, seat, level)),
-      ]);
-    if (construction && tile !== null) {
-      const price =
-        property && lapShieldActive(state, property)
-          ? null
-          : buyoutPriceAt(state, tile, level);
-      ledger.push([
-        t("Rachat par un adversaire", "Opponent buyout"),
-        price === null ? t("Protégé", "Protected") : money(price),
-      ]);
-    }
-    if (spends && player)
-      ledger.push([
-        t("Argent restant", "Cash remaining"),
-        money(player.cash - cost),
-        "ledger-balance",
-        player.cash < cost,
-      ]);
-  }
+    lockedLevelReason(state, locked, cap);
+  const ledger = decisionLedger(state, pending, seat, selectedAction, level);
 
   /** One way out, drawn on a card like the building levels. */
   function choiceCard(action: Action, art: ReactNode, index: number) {
@@ -322,12 +175,12 @@ export default function DecisionTray({
         data-locked={!legal}
         aria-pressed={legal ? chosen : undefined}
         disabled={!legal}
-        disabledReason={islandReason(action)}
+        disabledReason={lockedIslandReason(state, seat, action)}
         waiting={blocked}
         waitingReason={unavailableReason}
         onClick={() => onChoose(action)}
       >
-        <span className="choice-art bay" data-side="left">
+        <span className="choice-art bay" data-side={phone ? "top" : "left"}>
           {art}
         </span>
         <span className="choice-label">
@@ -353,12 +206,15 @@ export default function DecisionTray({
       data-decision={decisionKey}
       data-own="true"
       data-busy={blocked}
-      data-layout={count === 0 ? "plain" : count > 3 ? "hand" : "wide"}
+      data-layout={count === 0 ? "plain" : count > 3 || phone ? "hand" : "wide"}
       aria-labelledby="decision-heading"
       aria-describedby={description ? "decision-description" : undefined}
       aria-busy={blocked}
       onKeyDown={(event) => {
-        if (event.key === "Escape") event.stopPropagation();
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        // Only a modal hears of it by itself, through its cancel event.
+        if (shell) onDismiss();
       }}
       onCancel={(event) => {
         event.preventDefault();
@@ -480,8 +336,12 @@ export default function DecisionTray({
             </span>
           )}
           <dl className="decision-ledger">
-            {ledger.map(([label, amount, name, loss]) => (
-              <div key={label} className={name} data-negative={loss}>
+            {ledger.map(({ label, amount, balance, loss }) => (
+              <div
+                key={label}
+                className={balance && "ledger-balance"}
+                data-negative={loss}
+              >
                 <dt>{label}</dt>
                 <dd>{amount}</dd>
               </div>
@@ -536,7 +396,7 @@ export default function DecisionTray({
                       >
                         <span
                           className="choice-art bay"
-                          data-side={steps.length > 3 ? "top" : "left"}
+                          data-side={steps.length > 3 || phone ? "top" : "left"}
                         >
                           {tile !== null && (
                             <CityIllustration
@@ -631,7 +491,7 @@ export default function DecisionTray({
         </div>
       </motion.div>
     </dialog>,
-    document.body,
+    shell ?? document.body,
   );
 }
 

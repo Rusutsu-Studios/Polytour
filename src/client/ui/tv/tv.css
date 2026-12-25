@@ -1,0 +1,85 @@
+/* A television page is laid out for 1280 by 720, then enlarged to its window:
+   see stage.ts, which measures it. */
+:root[data-tv] {
+  --ui-zoom: var(--tv-zoom, 1);
+  --hud-zoom: var(--tv-zoom, 1);
+}
+/* One tab stop glows from the sofa: a white ring inside the night outline. */
+:root[data-tv]
+:is(button, input, select, summary, a, [role="tab"]):focus-visible {
+  outline: 6px solid var(--nuit);
+  outline-offset: 4px;
+  box-shadow:
+    inset 0 calc(-1 * var(--depth, 0px)) 0 var(--lip, transparent),
+    0 0 0 5px #ffffff;
+}
+
+/* Outside a match: the panel to use on the left, the board on what is left. */
+.tv-page {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.tv-panel {
+  position: relative;
+  z-index: 1;
+  zoom: var(--ui-zoom);
+}
+.tv-world {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+}
+/* Without WebGL, what is left there is too low for a ring of 32 spaces: only
+   the name in its middle stays. */
+.tv-world .flat-board {
+  inset: 0;
+  max-height: none;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.tv-world .flat-board > button {
+  display: none;
+}
+.tv-world .flat-board-note {
+  grid-area: 1 / 1 / -1 / -1;
+}
+.tv-world .flat-board-note > p {
+  display: none;
+}
+.tv-world .flat-board-note > span {
+  zoom: calc(2 * var(--ui-zoom));
+}
+/* The page belongs to the table: its small print stays on the website. */
+:root[data-tv] :is(.lobby-footer, .lobby-connection) {
+  display: none;
+}
+/* Questions and problems, read by everyone on the sofa. */
+:root[data-tv] .seat-question {
+  width: min(700px, calc(100 * var(--uvw) - 32px));
+}
+:root[data-tv] .seat-question > div {
+  gap: 20px;
+  padding: 30px 36px 44px;
+}
+:root[data-tv] .seat-question h2 {
+  font-size: 40px;
+}
+:root[data-tv] .seat-question p {
+  font-size: 23px;
+}
+:root[data-tv] .seat-question-actions {
+  gap: 20px;
+}
+:root[data-tv] .seat-question-actions .button {
+  min-height: 66px;
+  font-size: 25px;
+}
+/* Its place on the page is in window pixels, its size is not. */
+:root[data-tv] .network-error {
+  max-width: 420px;
+  font-size: 20px;
+  zoom: var(--ui-zoom);
+}

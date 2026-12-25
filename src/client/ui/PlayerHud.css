@@ -445,6 +445,12 @@
     display: none;
   }
 }
+/* So do they to the tag of the championship, which hangs beside the top ones. */
+@media (max-width: 1300px) {
+  .player-card[data-corner^="top"] .player-held-cards {
+    display: none;
+  }
+}
 @media (max-width: 1520px) {
   .player-card[data-corner] .player-cash {
     min-width: 172px;
@@ -658,40 +664,5 @@ body:has(.show-dialog[open])
     min-width: 0;
     height: 42px;
     font-size: 22px;
-  }
-}
-@media (max-width: 640px) {
-  .player-card,
-  .player-card[data-own] {
-    --medallion: 54px;
-    max-width: calc(50vw - 10px);
-  }
-  .player-card[data-corner^="top"] {
-    top: 112px;
-  }
-  .player-card[data-corner] .player-name {
-    max-width: 112px;
-    margin-inline: 14px 0;
-    padding-inline: 7px;
-    font-size: 14px;
-  }
-  .player-cash {
-    height: 34px;
-    padding: 0 8px 3px 24px;
-    border-width: var(--line-w-s);
-    font-size: 16px;
-  }
-  .player-card[data-corner$="right"] .player-cash {
-    padding: 0 24px 3px 8px;
-  }
-  .player-tags > :is(span[data-status], .player-lots) {
-    display: none;
-  }
-  .player-worth {
-    padding-inline: 5px;
-    font-size: 13px;
-  }
-  .player-turn {
-    font-size: 12px;
   }
 }

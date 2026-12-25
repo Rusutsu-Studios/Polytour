@@ -6,6 +6,7 @@ export {
 } from "../board/index.js";
 export {
   actionCost,
+  animationBudget,
   applyAction,
   applyEvent,
   applyTimeout,

@@ -175,21 +175,41 @@ function waitForClose(inbox: Inbox): Promise<{ code: number; reason: string }> {
     ),
   );
 }
-async function expectRevoked(credentials: RoomCredentials): Promise<void> {
-  const repeated = await leave(credentials);
-  expect(repeated.status).toBe(401);
-  expect(await repeated.json()).toEqual({ error: "unauthorized" });
-  const reconnect = await exports.default.fetch(
-    new Request(`${origin}/ws/room/${credentials.roomCode}`, {
+const reach = ({ roomCode, token }: RoomCredentials) =>
+  exports.default.fetch(
+    new Request(`${origin}/ws/room/${roomCode}`, {
       headers: {
         Upgrade: "websocket",
         Origin: origin,
-        "Sec-WebSocket-Protocol": `polytour, seat.${credentials.token}`,
+        "Sec-WebSocket-Protocol": `polytour, seat.${token}`,
       },
     }),
   );
+async function expectNoLeave(credentials: RoomCredentials): Promise<void> {
+  const repeated = await leave(credentials);
+  expect(repeated.status).toBe(401);
+  expect(await repeated.json()).toEqual({ error: "unauthorized" });
+}
+async function expectRevoked(credentials: RoomCredentials): Promise<void> {
+  await expectNoLeave(credentials);
+  const reconnect = await reach(credentials);
   expect(reconnect.status).toBe(401);
   expect(await reconnect.json()).toEqual({ error: "unauthorized" });
+}
+/**
+ * A browser cannot read a refused upgrade: a device that sleeps while its player
+ * leaves hears why it is out, and nothing else of the room.
+ */
+async function expectLeft(credentials: RoomCredentials): Promise<void> {
+  await expectNoLeave(credentials);
+  const { webSocket } = await reach(credentials);
+  if (!webSocket) throw new Error("Socket expected");
+  const inbox = new Inbox(webSocket);
+  const closed = waitForClose(inbox);
+  // Like for anyone sent away, the answer comes with the device's first message.
+  inbox.send({ type: "sync", lastSeq: null });
+  expect(await closed).toEqual({ code: 4003, reason: "Left room" });
+  expect(inbox.messages).toEqual([]);
 }
 async function connect(
   credentials: RoomCredentials,
@@ -706,17 +726,7 @@ describe("Authoritative private rooms", () => {
       ["Cam", "human"],
       ...openPlaces(5),
     ]);
-    const rejectedReconnect = await exports.default.fetch(
-      new Request(`${origin}/ws/room/${host.roomCode}`, {
-        headers: {
-          Upgrade: "websocket",
-          Origin: origin,
-          "Sec-WebSocket-Protocol": `polytour, seat.${host.token}`,
-        },
-      }),
-    );
-    expect(rejectedReconnect.status).toBe(401);
-    expect(await rejectedReconnect.json()).toEqual({ error: "unauthorized" });
+    await expectLeft(host);
     const stub = env.GAME_ROOM.getByName(host.roomCode);
     await closeInbox(nextHostInbox);
     await evictDurableObject(stub);
@@ -4826,14 +4836,14 @@ describe("Room leader, waiting room and shared screens", () => {
       controller: 2,
       online: true,
     });
-    await expectRevoked(host);
+    await expectLeft(host);
     const guestClosed = waitForClose(resumed);
     expect((await leave(guest)).status).toBe(200);
     await guestClosed;
     expect(
       (await lobbyOf(host.roomCode)).seats.every((seat) => !seat.control),
     ).toBe(true);
-    await expectRevoked(guest);
+    await expectLeft(guest);
   });
 
   it("keeps lobby places where they are, then fills the empty corners when the match starts", async () => {
@@ -5067,7 +5077,7 @@ describe("Room leader, waiting room and shared screens", () => {
       online: false,
       controller: null,
     });
-    await expectRevoked(waiter);
+    await expectLeft(waiter);
   });
 
   it.each([false, true])(
@@ -5129,7 +5139,7 @@ describe("Room leader, waiting room and shared screens", () => {
           config: promoted.lobby.config,
         }),
       ).toBe("ack");
-      await expectRevoked(host);
+      await expectLeft(host);
       const resumed = await connect(waiter);
       expect((await resumed.next("welcome")).you).toEqual({
         seat: 0,

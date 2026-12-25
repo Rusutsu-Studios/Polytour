@@ -6,10 +6,12 @@ async function setup({
   values = {},
   languages = ["en-GB"],
   unavailable = false,
+  phone = false,
 }: {
   values?: Record<string, string>;
   languages?: string[];
   unavailable?: boolean;
+  phone?: boolean;
 } = {}) {
   vi.resetModules();
   const saved = new Map(Object.entries(values));
@@ -20,7 +22,11 @@ async function setup({
   const window = Object.assign(new EventTarget(), {
     localStorage: storage,
     // The device asks for less motion, as many desktops do on their own.
-    matchMedia: () => Object.assign(new EventTarget(), { matches: true }),
+    matchMedia: (query: string) =>
+      Object.assign(new EventTarget(), {
+        matches: query === "(pointer: coarse)" ? phone : true,
+      }),
+    screen: phone ? { width: 390, height: 844 } : { width: 1920, height: 1080 },
   });
   const document = Object.assign(new EventTarget(), {
     documentElement: { dataset: {} as Record<string, string>, lang: "" },
@@ -51,6 +57,17 @@ async function setup({
 afterEach(() => vi.unstubAllGlobals());
 
 describe("local settings", () => {
+  it("starts a phone without the shadows of a desktop, until its player asks for them", async () => {
+    expect((await setup()).getSettings().graphics).toBe("high");
+    const store = await setup({ phone: true });
+    expect(store.getSettings().graphics).toBe("low");
+    store.updateSettings({ graphics: "high" });
+    const back = await setup({
+      phone: true,
+      values: Object.fromEntries(store.saved),
+    });
+    expect(back.getSettings().graphics).toBe("high");
+  });
   it.each(["potato", "toaster"] as const)(
     "persists the %s graphics and restores them without changing other preferences",
     async (graphics) => {

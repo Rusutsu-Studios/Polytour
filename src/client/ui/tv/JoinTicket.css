@@ -1,0 +1,112 @@
+/* A big ticket to hold up to the room: a violet head, the code on white. */
+.join-ticket {
+  border: var(--outline-l);
+  border-radius: 30px;
+  background: var(--surface);
+  box-shadow: inset 0 calc(-1 * var(--lip-l)) 0 var(--surface-deep);
+  text-align: center;
+}
+.join-ticket h2 {
+  padding: 14px 18px 18px;
+  border-bottom: var(--outline-l);
+  border-radius: 25px 25px 0 0;
+  background: var(--violet);
+  box-shadow: inset 0 -5px 0 var(--violet-deep);
+  color: #ffffff;
+  font-size: 34px;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.join-ticket-body {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 14px 20px calc(12px + var(--lip-l));
+}
+.join-ticket-code {
+  display: grid;
+  place-items: center;
+  width: 316px;
+  height: 316px;
+}
+/* The code stays off a filmed picture: a camera keeps its place. */
+.join-ticket-code[data-hidden] {
+  border: 3px dashed var(--line);
+  border-radius: 24px;
+  --icon-tone: var(--yellow);
+}
+.join-ticket[data-streamer] .join-ticket-code {
+  width: 262px;
+  height: 262px;
+}
+.join-ticket[data-streamer] .hold-to-show {
+  width: 100%;
+  margin-top: 8px;
+}
+.join-ticket-code .spinner {
+  width: 64px;
+  height: 64px;
+}
+.join-ticket p {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.join-ticket-address {
+  display: block;
+  color: var(--violet-deep);
+  font-size: 23px;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+.join-ticket-address[data-long] {
+  font-size: 18px;
+}
+.join-ticket-room {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 68px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  /* The space after the last letter would push the code off its middle. */
+  margin-right: -0.04em;
+}
+
+/* During a match it only visits the edge of the board. */
+.join-ticket[data-small] {
+  border-width: var(--line-w);
+  border-radius: 24px;
+}
+.join-ticket[data-small] h2 {
+  padding: 6px 12px 10px;
+  border-bottom-width: var(--line-w);
+  border-radius: 20px 20px 0 0;
+  font-size: 22px;
+}
+.join-ticket[data-small] .join-ticket-body {
+  gap: 1px;
+  padding: 2px 12px calc(5px + var(--lip-l));
+}
+.join-ticket[data-small] .join-ticket-code {
+  width: 204px;
+  height: 204px;
+}
+.join-ticket[data-small][data-streamer] .join-ticket-code {
+  width: 180px;
+  height: 180px;
+}
+.join-ticket[data-small] .hold-to-show {
+  min-height: 48px;
+  padding-inline: 8px;
+  font-size: 16px;
+}
+.join-ticket[data-small] p {
+  font-size: 16px;
+}
+.join-ticket[data-small] .join-ticket-address {
+  font-size: 17px;
+}
+.join-ticket[data-small] .join-ticket-room {
+  font-size: 40px;
+}

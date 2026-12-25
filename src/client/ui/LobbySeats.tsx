@@ -4,6 +4,7 @@ import { ECONOMY, type PawnId } from "../../shared/board/index.js";
 import type { BotDifficulty, Seat } from "../../shared/engine/index.js";
 import { type LobbyState, nameToSend } from "../../shared/protocol/index.js";
 import { ofName, useLocale } from "../i18n.js";
+import { deviceWords } from "../phone-screen.js";
 import { Question } from "./AbsentPlayers.js";
 import ActionButton from "./ActionButton.js";
 import { PLAYER_COLORS, pawnName, playerStyle } from "./board-display.js";
@@ -13,6 +14,7 @@ import PawnPicker from "./PawnPicker.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import { deviceSeats } from "./RoomPeople.js";
 import { useSeatPawns } from "./seat-pawns.js";
+import { thisDevice } from "./this-device.js";
 import "./LobbySeats.css";
 
 /**
@@ -57,6 +59,7 @@ export default function LobbySeats({
   const [choosing, setChoosing] = useState<Seat | null>(null);
   const [removing, setRemoving] = useState<{ seat: Seat; name: string }>();
   const pawns = useSeatPawns();
+  const here = thisDevice();
   const mine = deviceSeats(lobby, you);
   // The room says how many places it has: eight, or four in an older one.
   const places = lobby?.seats ?? [];
@@ -131,7 +134,7 @@ export default function LobbySeats({
                   onSubmit={(event) => addLocal(event, seat)}
                 >
                   <label htmlFor={`local-player-${seat}`}>
-                    {t("Joueur sur ce PC", "Player on this PC")}
+                    {t(`Joueur sur ${here.fr}`, `Player on ${here.en}`)}
                   </label>
                   <input
                     id={`local-player-${seat}`}
@@ -221,16 +224,16 @@ export default function LobbySeats({
                         disabled={disabled}
                         waiting={pending}
                         aria-label={t(
-                          `Ajouter un joueur sur ce PC à la place ${seat + 1}`,
-                          `Add a player on this PC to seat ${seat + 1}`,
+                          `Ajouter un joueur sur ${here.fr} à la place ${seat + 1}`,
+                          `Add a player on ${here.en} to seat ${seat + 1}`,
                         )}
                         onClick={() => {
                           setLocalName("");
                           setNaming(seat);
                         }}
                       >
-                        <Icon name="screen" size={20} />
-                        {t("Sur ce PC", "On this PC")}
+                        <Icon name={here.icon} size={20} />
+                        {t(`Sur ${here.fr}`, `On ${here.en}`)}
                       </ActionButton>
                     </div>
                   )}
@@ -302,11 +305,8 @@ export default function LobbySeats({
                   >
                     {local
                       ? player.controller === you
-                        ? t("Ce PC", "This PC")
-                        : t(
-                            `Sur le PC de ${controllerName}`,
-                            `On ${controllerName}’s PC`,
-                          )
+                        ? deviceWords(t("Ce PC", "This PC"))
+                        : t(`Avec ${controllerName}`, `With ${controllerName}`)
                       : !player.online
                         ? t("Connexion…", "Connecting…")
                         : seat === you
@@ -447,7 +447,7 @@ export default function LobbySeats({
           </div>
           {leaving.length > 0 && (
             <p className="seat-question-note">
-              <Icon name="screen" size={24} />
+              <Icon name="people" size={24} />
               {t(
                 `Cela retire aussi ${new Intl.ListFormat(locale).format(leaving)}, sur le même écran.`,
                 `This also removes ${new Intl.ListFormat(locale).format(leaving)}, on the same screen.`,

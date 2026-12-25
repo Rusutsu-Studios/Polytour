@@ -199,7 +199,16 @@ async function enterMatch(page: Page, options: MatchFixtureOptions = {}) {
         debugPings.push(ws);
         return;
       }
-      const message = JSON.parse(String(raw)) as { type: string };
+      const message = JSON.parse(String(raw)) as { type: string; t?: number };
+      // A page back from a sleep or a new network checks that the room answers.
+      if (message.type === "ping")
+        ws.send(
+          JSON.stringify({
+            type: "pong",
+            t: message.t ?? 0,
+            serverNow: Date.now(),
+          } satisfies ServerMessage),
+        );
       if (message.type === "debug-info") {
         metadataRequests += 1;
         if (options.roomDiagnostics) {
@@ -910,11 +919,12 @@ test("Cloudflare HTTP ping refreshes every five seconds throughout a visible onl
   await expect.poll(() => requests).toBe(afterLeaving + 1);
   await expect(page.locator(".lobby-network")).toHaveText(/^FRA · \d+ ms$/);
   expect(match.connections()).toBe(1);
+  // One proof of life for each return: visible again, then the network twice.
   expect(
     match.messages.map((raw) =>
       raw.startsWith("{") ? (JSON.parse(raw) as { type: string }).type : raw,
     ),
-  ).toEqual(["sync"]);
+  ).toEqual(["sync", "ping", "ping", "ping"]);
 });
 
 test("the shared probe refreshes after network and room connection changes and pauses while hidden or offline", async ({
@@ -1526,9 +1536,15 @@ test("room diagnostics use the game socket only while Debug is visible and refre
     (raw) =>
       raw !== DEBUG_PING_REQUEST && JSON.parse(raw).type !== "debug-info",
   );
+  // One proof of life for each return: visible again, then each new network.
   expect(ordinaryMessages.map((raw) => JSON.parse(raw).type)).toEqual([
     "sync",
+    "ping",
+    "ping",
+    "ping",
+    "ping",
     "sync",
+    "ping",
   ]);
 });
 
@@ -2267,7 +2283,7 @@ test("home preview fills its stage and personal settings mirror the welcome stre
   }
   const shortcut = page
     .locator(".topbar")
-    .getByRole("button", { name: "Mode streamer", exact: true });
+    .getByRole("button", { name: "Streamer", exact: true });
   await shortcut.click();
   await page.getByRole("button", { name: "Réglages", exact: true }).click();
   await expect(
@@ -2278,7 +2294,7 @@ test("home preview fills its stage and personal settings mirror the welcome stre
   ).toBeVisible();
   const setting = page
     .locator(".pause-dialog")
-    .getByRole("button", { name: "Mode streamer", exact: true });
+    .getByRole("button", { name: "Streamer", exact: true });
   await expect(setting).toHaveAttribute("aria-pressed", "true");
   await setting.click();
   await expect(shortcut).toHaveAttribute("aria-pressed", "false");
@@ -2555,11 +2571,11 @@ test("locked board freezes every gesture and zoom preference but toolbar reset r
   await expect(
     page
       .locator(".game-tools")
-      .getByRole("button", { name: "Mode streamer", exact: true }),
+      .getByRole("button", { name: "Streamer", exact: true }),
   ).toHaveCount(0);
   const streamer = page
     .locator(".pause-dialog")
-    .getByRole("button", { name: "Mode streamer", exact: true });
+    .getByRole("button", { name: "Streamer", exact: true });
   await streamer.click();
   await expect(streamer).toHaveAttribute("aria-pressed", "true");
   await expect(
@@ -2571,11 +2587,17 @@ test("locked board freezes every gesture and zoom preference but toolbar reset r
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await zoomBoard(page, -100, 1.1);
+  // The view is nobody else's business. Streamer closes the door of the room.
   expect(
     match.messages
       .filter((raw) => raw.startsWith("{"))
-      .map((raw) => (JSON.parse(raw) as { type: string }).type),
-  ).toEqual(["sync", "sync"]);
+      .map((raw) => JSON.parse(raw) as { type: string; op?: unknown })
+      .map(({ type, op }) => (op ? { type, op } : type)),
+  ).toEqual([
+    "sync",
+    "sync",
+    { type: "lobby", op: { type: "lock", locked: true } },
+  ]);
 });
 
 test("the center map toolbar button explains itself without pinning help", async ({

@@ -23,8 +23,8 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
 - **Camera:** fixed isometric framing with an orthographic camera for the PC
   board, aimed from the Start corner: Start sits at the front and play leaves it
   to the left, clockwise on screen. Default view keeps all corners visible
-  between the top tools and the bottom choice; any future action shot must
-  return to that frame and preserve access to the current decision. Geometry
+  between the top tools and the bottom choice; a close-up returns to that frame
+  and preserves access to the current decision. Geometry
   lives in `client/scene/board-layout.ts` and its orientation is unit-tested.
   In a match the board takes all the height between the clock and the roll button:
   `MATCH_FRAME` in `client/scene/board-framing.ts` holds the sizes of both, so change
@@ -63,6 +63,20 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   does the marker over the space of a decision. A tray that would cover that space
   slides the whole board stage up in CSS; the camera is left alone. View changes never cancel an event animation, advance the
   event queue, change a shared rule or send a server intent.
+- **Close-ups:** on a phone or a tablet the board is small, so it comes closer by
+  itself to what happens in one place: a pawn on its way, a purchase, a building, a
+  buyout, the cup of the championship or an attack card. A space becomes about 46 CSS
+  pixels wide, with a zoom from 125% to 190%, and never less than the player's own. The
+  view comes in 0.45 seconds, goes after the pawn, stays 0.45 seconds at the end and
+  goes back in 0.5. Two events in a row are one close-up. Dice, an exchange of cities
+  and money between players cross the table: they are seen on the whole board. A
+  close-up never makes an event longer. It lets go in 0.25 seconds when a finger takes
+  the board, when spaces are to be picked and when a choice of this screen stands over
+  one. There is none on a computer, on a television, in a locked view, while the view
+  catches up, or on Potato PC and Toaster. It lies over the player's own view:
+  `use-board-shot.ts` moves only the camera, so React state and the `data-board-*`
+  attributes always tell the view at rest, and `data-board-shot` says that the board is
+  elsewhere for now. Its numbers are in `BOARD_SHOT` of `client/scene/board-shot.ts`.
 - **Lighting:** one ambient light and one warm sun with soft shadows, both set in
   `client/scene/toon.ts`. There is no hemisphere or fill light and no environment
   map, so shades stay flat. Only the players' pieces, the golden cup and the glass of
@@ -172,7 +186,7 @@ flowchart LR
 | --- | --- | --- |
 | `GameCreated` | The opening wheel places names on ribbons in their corners, spins onto the server-selected starter for 2 seconds, then stamps the starter in place of the question and holds it over the clockwise order for 2.5 seconds. Name badges show their colours while spinning and receive order numbers at the reveal. Reconnect snapshots snap without replaying it. Nobody can skip it, because the server waits for the whole wheel before the first move; the pointer turns on Potato PC and Toaster too, because the draw is the point. | 4.5 s |
 | `DiceRolled` | Dice thrown from the player's side, tumble, bounce, settle on the server's values; camera micro-shake on impact; values pop above dice. Doubles: gold flash + "DOUBLE!" stamp. | 1.2 s |
-| `PawnMoved` | Pawn hops tile-to-tile on an arc with squash & stretch (anticipation → hop → land squash). Each space goes down under it like a piano key, and a soft tick sound whose pitch climbs. Camera follows with damped lerp. Teleports: pawn spins up into a light beam, lands with a ring shockwave. | 0.28 s / tile |
+| `PawnMoved` | Pawn hops tile-to-tile on an arc with squash & stretch (anticipation → hop → land squash). Each space goes down under it like a piano key, and a soft tick sound whose pitch climbs. On a phone or a tablet the board comes closer and goes after the pawn (see Close-ups). Teleports: pawn spins up into a light beam, lands with a ring shockwave. | 0.28 s / tile |
 | `SalaryPaid` | Start tile flares; coins arc into the player's corner HUD; counter rolls up. | 0.8 s |
 | `PropertyBought` | Ownership flag/tile border sweeps in the player's color; land plot "unfolds". | 0.7 s |
 | `PropertyUpgraded` | Building rises out of the tile with overshoot (elastic ease) and dust puff particles. | 0.9 s |
@@ -734,13 +748,16 @@ allow commercial use and redistribution.
   space (`ui/flat-board.ts`), never on a name or an amount, the player in turn in front.
   Their hop from one space to the next is a CSS transition, the one movement kept on that
   board: without it nobody could follow a pawn. `e2e/flat-board.spec.ts` checks that every
-  space reads whole at each desktop size, in both languages.
+  space reads whole at each desktop size, in both languages. On a phone a space keeps its
+  colour, its buildings and its price, and a tap tells the rest; a tablet keeps the names
+  too. `e2e/phone-layout.spec.ts` checks the ring, the pawns and the dice there.
 - Every color-coded thing also has an icon or pattern.
 - All decisions reachable by keyboard; essential HUD text ≥ 14 px at 1280×720; numbers have
   sufficient contrast over the 3D scene (panel backgrounds, not raw text on the board).
 - Validate the whole board, corner HUDs, contextual choices and dismissible tools
-  at 1280×720, 1440×900 and 1920×1080. Preserve Potato PC and keyboard focus.
-  Mobile remains best effort; physical phone FPS is not an acceptance criterion.
+  at 1280×720, 1440×900 and 1920×1080, on a phone both ways up and on a 1920×1080
+  television. Preserve Potato PC, Toaster and keyboard focus. No frame rate has been
+  measured on a real phone or television yet.
 
 ## References to study (for feel, not assets)
 

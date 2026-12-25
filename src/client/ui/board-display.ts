@@ -300,6 +300,17 @@ export function fullMoney(value: number) {
     maximumFractionDigits: 0,
   }).format(value);
 }
+/** At most three digits (12,5 M, 891 k): a fortune on a phone's small pieces. */
+export function shortMoney(value: number) {
+  const millions = Math.abs(value) >= 999_500;
+  const scaled = value / (millions ? 1_000_000 : 1000);
+  if (Math.abs(value) < 1000) return money(value);
+  const digits = new Intl.NumberFormat(
+    getLocale() === "fr" ? "fr-CH" : "en-GB",
+    { maximumSignificantDigits: 3 },
+  ).format(scaled);
+  return `${digits}\u00a0${millions ? "M" : "k"}`;
+}
 /** Compact amount (1,2 M, 80 k). The unit never starts a line on its own. */
 export function money(value: number) {
   const locale = getLocale() === "fr" ? "fr-CH" : "en-GB";

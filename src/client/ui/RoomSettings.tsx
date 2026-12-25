@@ -6,6 +6,7 @@ import {
   type RoomConfig,
 } from "../../shared/protocol/index.js";
 import { useLocale } from "../i18n.js";
+import { touchWords } from "../phone-screen.js";
 import { money } from "./board-display.js";
 import { botDifficultyName } from "./bot-display.js";
 import "./RoomSettings.css";
@@ -184,9 +185,11 @@ function botDifficultyHelp(
             "Builds and buys out while keeping a small cash reserve.",
           );
   return [
-    t(
-      "Niveau utilisé pour les nouveaux bots. Cliquez sur le niveau d’un bot dans sa carte pour le changer individuellement.",
-      "The level used for new bots. Click a bot’s level on its card to change it individually.",
+    touchWords(
+      t(
+        "Niveau utilisé pour les nouveaux bots. Cliquez sur le niveau d’un bot dans sa carte pour le changer individuellement.",
+        "The level used for new bots. Click a bot’s level on its card to change it individually.",
+      ),
     ),
     description,
   ].join(" ");

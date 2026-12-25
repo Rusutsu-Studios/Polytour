@@ -69,6 +69,7 @@ export default function Home({
             value={name}
             maxLength={24}
             autoComplete="nickname"
+            enterKeyHint="go"
             placeholder={t("Votre pseudo", "Your nickname")}
             aria-describedby={playError ? "welcome-error" : undefined}
             aria-invalid={(playError !== null && !name.trim()) || undefined}
@@ -106,7 +107,7 @@ export default function Home({
         </section>
         <div className="join-form">
           <label htmlFor="room-code">
-            {t("Vous avez un code ?", "Have a room code?")}
+            {t("Vous avez un code\u00a0?", "Have a room code?")}
           </label>
           <input
             id="room-code"
@@ -118,6 +119,7 @@ export default function Home({
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
+            enterKeyHint="go"
             aria-describedby={joinError ? "join-error" : undefined}
             aria-invalid={joinError !== null || undefined}
             onChange={(event) => onCode(event.target.value.toUpperCase())}

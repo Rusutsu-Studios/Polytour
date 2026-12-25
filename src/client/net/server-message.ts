@@ -2,6 +2,7 @@ import { SEATS } from "../../shared/board/index.js";
 import type { GameEvent, PublicState } from "../../shared/engine/index.js";
 import type { ServerMessage } from "../../shared/protocol/index.js";
 import {
+  LinkKeySchema,
   PawnSchema,
   RoomConfigSchema,
   SeatSchema,
@@ -243,6 +244,16 @@ const lobby = z.object({
       }),
     )
     .default([]),
+  screens: z
+    .array(
+      z.object({
+        id: z.string(),
+        online: z.boolean(),
+        asks: z.literal(true).optional(),
+      }),
+    )
+    .optional(),
+  tv: z.literal(true).optional(),
   status: z.enum(["lobby", "playing", "finished"]),
   config: RoomConfigSchema,
   boardRule: z.enum(["country", "legacy"]).default("country"),
@@ -278,6 +289,8 @@ const lobby = z.object({
         controller: seat.nullable().default(null),
         absent: z.boolean().optional(),
         missed: integer.nonnegative().optional(),
+        devices: integer.min(2).optional(),
+        tvOnly: z.literal(true).optional(),
       }),
     )
     // Rooms opened before the table grew to eight places keep their four.
@@ -311,6 +324,8 @@ const envelope = z.discriminatedUnion("type", [
     you: z.object({
       seat: seat.nullable(),
       member: z.string().nullable().default(null),
+      screen: z.string().optional(),
+      linked: z.literal(true).optional(),
     }),
     seq: integer.nonnegative(),
     snapshot: state.nullable(),
@@ -327,6 +342,13 @@ const envelope = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("lobby"), lobby }),
   z.object({ type: z.literal("ack"), id: z.string() }),
+  z.object({
+    type: z.literal("link"),
+    id: z.string(),
+    seat,
+    key: LinkKeySchema,
+    expiresAt: z.number(),
+  }),
   z.object({
     type: z.literal("reject"),
     id: z.string(),

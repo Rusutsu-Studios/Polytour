@@ -123,6 +123,17 @@ export function deviceSeats(lobby: LobbyState | null, seat: Seat | null) {
 }
 
 /**
+ * The seats a TV display answers for. It leaves its players to the phone or
+ * computer they hold, and takes their answers again when that one is gone.
+ */
+export function tvSeats(lobby: LobbyState | null, seat: Seat | null) {
+  return deviceSeats(lobby, seat).filter(
+    (each) =>
+      lobby?.seats.find((entry) => entry.seat === each)?.tvOnly === true,
+  );
+}
+
+/**
  * People without a place: they asked to enter a locked room, joined during a
  * match or found every place taken. The leader admits or turns them away, and
  * during a match can hand one of them the place of a bot or an absent player.
@@ -151,14 +162,25 @@ export function WaitingRoom({
   onDeclineClaim: (member: string) => void;
 }) {
   const { t } = useLocale();
-  if (!lobby?.waiting.length) return null;
+  const screens = lobby?.screens?.filter((screen) => screen.asks) ?? [];
+  if (!lobby || lobby.waiting.length + screens.length === 0) return null;
   const nameOf = (seat: Seat) =>
     lobby.seats.find((entry) => entry.seat === seat)?.name ?? "";
   return (
     <section className="waiting-room" aria-labelledby="waiting-room-heading">
       <h2 id="waiting-room-heading">{t("Salle d’attente", "Waiting room")}</h2>
       <ul>
-        {lobby.waiting.map((member) => (
+        {[
+          ...lobby.waiting,
+          // A television asks like anybody else, and never takes a place.
+          ...screens.map(({ id, online }) => ({
+            id,
+            online,
+            name: t("Une télé", "A TV"),
+            approved: false,
+            wants: null,
+          })),
+        ].map((member) => (
           <li key={member.id} data-approved={member.approved}>
             <span className="waiting-name">
               <strong>{member.name}</strong>
@@ -284,11 +306,14 @@ export function WaitingRoom({
 
 export function RoomLock({
   locked,
+  streamer,
   pending,
   disabled,
   onChange,
 }: {
   locked: boolean;
+  /** Keeps the door closed: the leader accepts each newcomer. */
+  streamer: boolean;
   /** A room command awaits its answer. */
   pending: boolean;
   disabled: boolean;
@@ -313,19 +338,24 @@ export function RoomLock({
               "En attente de la connexion au serveur.",
               "Waiting for the server connection.",
             )
-          : lasting
+          : streamer
             ? t(
-                "En attente de la réponse de la salle.",
-                "Waiting for the room.",
+                "Avec Streamer, la salle reste verrouillée.",
+                "With Streamer on, the room stays locked.",
               )
-            : undefined
+            : lasting
+              ? t(
+                  "En attente de la réponse de la salle.",
+                  "Waiting for the room.",
+                )
+              : undefined
       }
     >
       <input
         type="checkbox"
         className="toy-switch"
-        checked={draft ?? locked}
-        disabled={disabled}
+        checked={streamer || (draft ?? locked)}
+        disabled={disabled || streamer}
         // The switch keeps the keyboard while its own answer is on its way.
         aria-disabled={waiting || undefined}
         data-brief={(waiting && !lasting) || undefined}

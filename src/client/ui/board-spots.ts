@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import {
   type BoardPan,
+  type BoardRoom,
+  boardLean,
   boardViewRotation,
   frameBoard,
   initializeBoardCamera,
@@ -17,10 +19,13 @@ export type BoardView = {
   readonly pan: BoardPan;
   /** The interface zoom the framing keeps clear of. */
   readonly ui: number;
+  /** What the page leaves to the board, on a phone. */
+  readonly room?: BoardRoom | null;
 };
-/** A space on screen: its middle, its lowest edge and the point above it. */
+/** A space on screen: its middle, its last edges and the point above it. */
 export type LotSpot = {
   readonly x: number;
+  readonly right: number;
   readonly bottom: number;
   readonly tip: number;
 };
@@ -33,7 +38,11 @@ const point = new THREE.Vector3();
 
 /** Where a space stands, in the pixels of the board's own layer. */
 export function lotSpot(tile: number, view: BoardView): LotSpot {
-  const rotation = boardViewRotation(view);
+  const room = view.room ?? null;
+  const rotation = boardViewRotation({
+    yaw: view.yaw,
+    pitch: view.pitch + boardLean(view.width, view.height, room),
+  });
   frameBoard(
     camera,
     view.width,
@@ -43,6 +52,7 @@ export function lotSpot(tile: number, view: BoardView): LotSpot {
     view.pan,
     view.ui,
     rotation,
+    room,
   );
   const project = (along: number, inward: number, y: number) => {
     const [x, z] = tilePoint(tile, along, inward);
@@ -61,6 +71,7 @@ export function lotSpot(tile: number, view: BoardView): LotSpot {
   const tip = project(0, 0, TIP_HEIGHT);
   return {
     x: tip.x,
+    right: Math.max(...corners.map((corner) => corner.x)),
     bottom: Math.max(...corners.map((corner) => corner.y)),
     tip: tip.y,
   };

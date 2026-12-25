@@ -9,6 +9,7 @@ import {
   type Seat,
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
+import { touchWords } from "../phone-screen.js";
 import ActionButton from "./ActionButton.js";
 import { levelName, money, PLAYER_COLORS, tileName } from "./board-display.js";
 import { cardSubject } from "./CardArt.js";
@@ -174,19 +175,23 @@ export default function SaleStrip({
               : property
                 ? levelName(property.level)
                 : settled
-                  ? t(
-                      "Pour vendre encore, cliquez une ville",
-                      "To sell more, click a city",
+                  ? touchWords(
+                      t(
+                        "Pour vendre encore, cliquez une ville",
+                        "To sell more, click a city",
+                      ),
                     )
-                  : sellsTogether(state)
-                    ? t(
-                        "Cliquez une ou plusieurs villes en surbrillance",
-                        "Click one or more highlighted cities",
-                      )
-                    : t(
-                        "Cliquez une ville en surbrillance",
-                        "Click a highlighted city",
-                      )}
+                  : touchWords(
+                      sellsTogether(state)
+                        ? t(
+                            "Cliquez une ou plusieurs villes en surbrillance",
+                            "Click one or more highlighted cities",
+                          )
+                        : t(
+                            "Cliquez une ville en surbrillance",
+                            "Click a highlighted city",
+                          ),
+                    )}
           </span>
         </div>
         <div className="sale-accounts">

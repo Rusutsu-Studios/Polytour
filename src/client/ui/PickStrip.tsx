@@ -14,6 +14,7 @@ import {
   travelSalary,
 } from "../../shared/engine/index.js";
 import { useLocale } from "../i18n.js";
+import { touchWords, usePhoneScreen } from "../phone-screen.js";
 import ActionButton from "./ActionButton.js";
 import { money, PLAYER_COLORS, tileName } from "./board-display.js";
 import type { BoardPickAction } from "./board-pick.js";
@@ -79,6 +80,7 @@ export default function PickStrip({
   act: (action: Action) => void;
 }) {
   const { t } = useLocale();
+  const phone = usePhoneScreen();
   const strip = useRef<HTMLElement>(null);
   const leaving = useLeaving(strip);
   const waited = useLasting(blocked);
@@ -94,7 +96,7 @@ export default function PickStrip({
     `Liste des cases (${choices.length})`,
     `List of spaces (${choices.length})`,
   );
-  const hint =
+  const words =
     travel && choices.length === 0
       ? t(
           `Il faut ${money(pending.fee)} pour voyager. Lancez les dés pour continuer.`,
@@ -103,6 +105,7 @@ export default function PickStrip({
       : pending.kind === "card-target"
         ? `${instruction} ${t("Cliquez-la sur le plateau.", "Click it on the board.")}`
         : instruction;
+  const hint = touchWords(words);
   return (
     <motion.section
       ref={strip}
@@ -179,7 +182,7 @@ export default function PickStrip({
           // that it is one. The real control lies over it.
           <span className="button quiet strip-list">
             <span aria-hidden="true">
-              {picked
+              {picked || phone
                 ? t(`Liste (${choices.length})`, `List (${choices.length})`)
                 : list}
             </span>
@@ -250,7 +253,7 @@ export default function PickStrip({
           {waited ? (
             t("Veuillez patienter…", "Please wait…")
           ) : (
-            <PriceLabel text={pickConfirmLabel(picked, state)} />
+            <PriceLabel text={pickConfirmLabel(picked, state, phone)} />
           )}
         </ActionButton>
       )}
@@ -283,7 +286,7 @@ function PickedArt({
 }
 
 /** What the choice leaves in the player's pocket. */
-function PickLedger({
+export function PickLedger({
   state,
   seat,
   picked,

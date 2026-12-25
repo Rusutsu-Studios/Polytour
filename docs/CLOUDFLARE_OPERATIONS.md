@@ -85,8 +85,8 @@ the Matchmaker). A gate failure returns JSON 503 without allocating.
 Until December 2026 one Matchmaker named `room-admission` held a budget for the whole
 game (burst 60, one per second, 1,000 per UTC day). Creation no longer reads it.
 
-`POST /api/rooms/:code/join` and `GET /api/rooms/:code` pass two other edge limits
-before the body is read or the room is reached:
+`POST /api/rooms/:code/join`, `/screen` and `/link`, and `GET /api/rooms/:code`, pass two
+other edge limits before the body is read or the room is reached:
 
 | Gate | Scope and budget |
 | --- | --- |

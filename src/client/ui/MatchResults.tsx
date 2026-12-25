@@ -26,7 +26,7 @@ import { useSeatPawns } from "./seat-pawns.js";
 import VictoryArt from "./VictoryArt.js";
 import "./MatchResults.css";
 
-function victoryReason(kind: WinKind) {
+export function victoryReason(kind: WinKind) {
   const reasons: Record<WinKind, string> = {
     "last-standing": t(
       "Tous les autres joueurs ont fait faillite.",
@@ -86,6 +86,7 @@ export default function MatchResults({
   onJournal,
   leaving,
   reducedMotion: motionReduced,
+  tv = false,
 }: {
   players: readonly PlayerState[];
   result: NonNullable<PublicState["result"]>;
@@ -106,6 +107,8 @@ export default function MatchResults({
   onJournal: (button: HTMLButtonElement) => void;
   leaving: boolean;
   reducedMotion: boolean;
+  /** A television has its own bar to leave, and nobody reads the log on it. */
+  tv?: boolean;
 }) {
   const pawns = useSeatPawns();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -201,14 +204,16 @@ export default function MatchResults({
       </div>
       {/* The window of the podium folds away and leaves the finished board. */}
       <div className="end-tools">
-        <button
-          type="button"
-          className="button secondary"
-          onClick={(event) => onJournal(event.currentTarget)}
-        >
-          <Icon name="journal" />
-          {t("Carnet de voyage", "Game log")}
-        </button>
+        {!tv && (
+          <button
+            type="button"
+            className="button secondary"
+            onClick={(event) => onJournal(event.currentTarget)}
+          >
+            <Icon name="journal" />
+            {t("Carnet de voyage", "Game log")}
+          </button>
+        )}
         <button
           ref={swap}
           type="button"
@@ -327,18 +332,20 @@ export default function MatchResults({
               )}
             </p>
           )}
-          <ActionButton
-            type="button"
-            className="button secondary"
-            onClick={onLeave}
-            disabled={leaving}
-            disabledReason={t(
-              "Vous quittez la salle. Veuillez patienter.",
-              "You are leaving the room. Please wait.",
-            )}
-          >
-            {t("Quitter la salle", "Leave the room")}
-          </ActionButton>
+          {!tv && (
+            <ActionButton
+              type="button"
+              className="button secondary"
+              onClick={onLeave}
+              disabled={leaving}
+              disabledReason={t(
+                "Vous quittez la salle. Veuillez patienter.",
+                "You are leaving the room. Please wait.",
+              )}
+            >
+              {t("Quitter la salle", "Leave the room")}
+            </ActionButton>
+          )}
         </div>
       </motion.div>
     </div>

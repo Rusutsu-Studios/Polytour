@@ -17,6 +17,7 @@
       "/robots.txt",
       "/sitemap.xml",
       "/rooms/*",
+      "/tv",
       "/api/*",
       "/ws/*"
     ]

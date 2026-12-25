@@ -4,6 +4,7 @@ import { ECONOMY } from "../../shared/board/index.js";
 import type { Seat } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
 import { useLocale } from "../i18n.js";
+import { usePhoneScreen } from "../phone-screen.js";
 import Icon from "./Icon.js";
 import { seatCorner } from "./PlayerHud.js";
 import { ShowClock, type ShowTone } from "./Show.js";
@@ -55,6 +56,7 @@ export default function EventNote({
     (other) => other !== seat && seatCorner(other, seats).corner === corner,
   );
   const crowded = seats.length > ECONOMY.standardPlayers;
+  const phone = usePhoneScreen();
   const note = useRef<HTMLElement>(null);
   const leaving = useLeaving(note);
   const done = useRef(onDone);
@@ -67,14 +69,16 @@ export default function EventNote({
   return (
     <motion.section
       ref={note}
-      className="event-note pointed"
+      className={phone ? "event-note" : "event-note pointed"}
       // The medallion it speaks about is above it at the top of the window.
       data-point={corner.startsWith("top") ? "up" : "down"}
       data-corner={corner}
       data-shape={
-        crowded || window.matchMedia(NARROW_SKY).matches ? "ticket" : "band"
+        !phone && (crowded || window.matchMedia(NARROW_SKY).matches)
+          ? "ticket"
+          : "band"
       }
-      data-swap={(shared && rank === 0) || undefined}
+      data-swap={(!phone && shared && rank === 0) || undefined}
       data-crowded={crowded || undefined}
       data-tone={tone}
       data-moment={moment}

@@ -9,7 +9,7 @@ export default function StreamerToggle({
   onChange: (enabled: boolean) => void;
 }) {
   const { t } = useLocale();
-  const label = t("Mode streamer", "Streamer mode");
+  const label = t("Streamer", "Streamer");
   return (
     <button
       type="button"
@@ -24,7 +24,7 @@ export default function StreamerToggle({
       data-help-pin="false"
       onClick={() => onChange(!enabled)}
     >
-      <Icon name="shield" size={18} />
+      <Icon name="camera" size={21} />
       <span>{label}</span>
     </button>
   );

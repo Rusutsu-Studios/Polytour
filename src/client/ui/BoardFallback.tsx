@@ -92,6 +92,7 @@ export default function BoardFallback({
   won,
   spotlight,
   config,
+  forRoom = false,
 }: {
   state: PublicState | null;
   /** Who stands on Start before the match. */
@@ -107,13 +108,17 @@ export default function BoardFallback({
   /** The spaces of the player whose panel is asked about. */
   spotlight?: Spotlight | null;
   config?: GameConfig;
+  /** A television shows the last roll to people who hold no dice. */
+  forRoom?: boolean;
 }) {
   const choices = targets ?? saleTargets;
   const chosen = targets != null ? [picked] : saleSelected;
   const boardConfig = state?.config ?? config;
   // As on the 3D board, a roll is on the table until the turn passes.
   const roll =
-    state?.lastRoll?.seat === state?.activeSeat ? state?.lastRoll : null;
+    forRoom || state?.lastRoll?.seat === state?.activeSeat
+      ? state?.lastRoll
+      : null;
   const pawns = flatPawns(
     state
       ? state.players.filter((player) => !player.bankrupt)
