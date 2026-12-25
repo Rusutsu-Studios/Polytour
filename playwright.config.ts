@@ -54,6 +54,7 @@ export default defineConfig({
       name: "production",
       testMatch: [
         "room-flow.spec.ts",
+        "resume-seat.spec.ts",
         "bot-difficulty.spec.ts",
         "pause-game.spec.ts",
         "smoke.spec.ts",

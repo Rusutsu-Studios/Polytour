@@ -7,8 +7,9 @@ room of two to eight seats. A room outlives its matches: its leader can return
 everyone to the lobby and start again. It stores state, events, proof receipts, commands and timers in
 that room. Create/join issues a cryptographically random seat capability; only its
 hash is stored. The WebSocket sends the token in `Sec-WebSocket-Protocol`, never
-the URL. The client keeps it in sessionStorage, so refresh restores its seat in
-that browser session. Accounts, Turnstile, signed cookies, D1 results and R2 replay
+the URL. Each tab keeps its own in sessionStorage, so refresh restores its seat,
+and the browser remembers it for a player who closed that tab (see
+[Coming back to a seat](#coming-back-to-a-seat)). Accounts, Turnstile, signed cookies, D1 results and R2 replay
 archives below remain the planned launch architecture rather than implemented auth.
 
 `POST /api/rooms` has no limit shared by all players. Each internet connection has its
@@ -122,16 +123,22 @@ An accepted pause persists its start time and removes gameplay alarms: match end
 decision, bot and entropy. The engine rejects gameplay intents while paused. On
 resume it emits the replacement decision and match deadlines shifted by the pause
 duration, the decision's also by the animation that plays again; any eligible human can resume, on or off turn. Grace alarms keep running.
-A reconnect or eviction restores the same pause. Once the last player disconnects,
-the `abandoned` timer keeps the paused room for seven days, its clocks still stopped;
-whoever comes back within that time finds the pause and all the remaining time. An
-explicit departure is recorded as `left:<seat>` until that seat connects again or
-changes hands. When every eligible human has left that way and their 60-second grace
-is over, nobody can return: the server resumes the match and restores match expiry
-while unattended gameplay remains asleep. A pause with players connected
-schedules no alarm of its own: after a restart that dropped every socket, only a grace
-that was already running wakes the room. Otherwise it sleeps, still paused, until a
-seated player reconnects, which starts the grace of the others.
+A reconnect or eviction restores the same pause.
+
+A match that everybody leaves pauses by itself. When the last running grace ends and no
+seated socket is open, `pauseUnattended` stores a pause marked `unattended`, dated from
+the departure that started that grace: the minute nobody played costs nothing. Closing a
+tab, losing the network and quitting all count the same, and a reload or a return within
+that minute pauses nothing. The `abandoned` timer keeps any paused room without players
+for seven days, its clocks stopped; whoever comes back within that time finds the pause
+and all the remaining time, and can resume. A match whose humans are all bankrupt does
+not pause, since nobody could resume it, and neither does a room with a pending legacy
+dice commitment: those keep their original deadline.
+
+A pause with players connected schedules no alarm of its own: after a restart that
+dropped every socket, only a grace that was already running wakes the room. Otherwise it
+sleeps, still paused, until a seated player reconnects, which starts the grace of the
+others.
 
 Pending legacy dice block all pause intents. While a commitment is unresolved,
 vote expiry waits as well, keeping the committed event sequence unchanged. Dice
@@ -171,6 +178,36 @@ Polytour is one Cloudflare Worker that serves the web client, an HTTP API, and
 WebSocket upgrades. Each live match is a `GameRoom` Durable Object: a single-threaded,
 strongly consistent actor that owns the game state, the players' sockets, and the
 turn timers. Everything that outlives a match (accounts, results, ratings) goes to D1.
+
+## Coming back to a seat
+
+A tab plays the seat in its own sessionStorage (`polytour-room-v1`), so several tabs of
+one browser are several players. `client/net/saved-seats.ts` adds a list that outlives
+the tab, in localStorage (`polytour-seats-v1`): for each seat the room code, the seat,
+its token, the player's name and an end date, for eight seats at most. It only serves
+the home screen, and the invitation page of the same room. They offer the last seat
+played, and the player decides; nothing connects before that.
+
+- **Kept** when the room welcomes a player into a seat, for seven days, as long as an
+  unattended paused room. Each welcome, and closing the tab, starts the seven days
+  again. Someone in the waiting list has no seat to keep. Quitting a running match also
+  keeps the seat and starts the seven days again: the room holds that place until the
+  leader gives it to someone else (`seatKept` in the answer to `POST /leave`).
+- **Forgotten** when the player quits a lobby or a finished match, declines the offer
+  (its cross), is removed or replaced by the leader, when the room expires, or when the
+  end date passes. A tab that closes later only renews a seat still in the list, so it
+  cannot bring a lost one back.
+- **Offered** only when `GET /api/rooms/:roomCode` says that the room exists. A 404
+  `room-not-found` forgets the seat; any other failure keeps it without offering it.
+- **Also found by code.** Joining a room under the name of a seat this browser kept there,
+  and that no tab has open, takes that seat back instead of asking for a new place. The
+  room could be waiting for this very player to let newcomers in.
+- **Never taken from another tab.** A tab in a room holds a [Web
+  Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) for its seat, which the
+  browser frees when the tab closes or crashes. The home screen passes over the seats
+  whose lock is held, offers one as soon as its tab closes, and looks at the lock again
+  when the player accepts. The lock is named after a hash of the token. Locks need a secure
+  address (HTTPS or this computer): without them, no seat is written or offered.
 
 ## Public HTML and crawl routing
 
@@ -434,9 +471,9 @@ info is added later, redact per socket using the seat in the attachment.
 | Timer | Fires | Effect |
 | --- | --- | --- |
 | `pause-vote` | `state.pause.deadline` during voting | Clear an expired vote; gameplay continues. Deferred during a pending dice commitment. |
-| `match-end` | `state.matchDeadline` | Finish an active unpaused match, including an unattended match. |
+| `match-end` | `state.matchDeadline` | Finish an active unpaused match, including one whose last player left less than a minute ago. |
 | `decision` | `state.pending.deadline` (computed by the engine) | `applyTimeout` applies the rule-defined default for a human seat (auto-roll, decline purchase, auto-sell cheapest to cover debt). A connected device that lets two or more in a row run out, over at least 60 s, without a sign of life counts as absent. |
-| `grace:<seat>` | 60 s after socket close, or after the room finds a human seat without a socket | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
+| `grace:<seat>` | 60 s after socket close, or after the room finds a human seat without a socket | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. With nobody left and no other grace running, the match pauses instead. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
 | `bot` | `botDecisionAt`: once the events that opened the decision have played at 1×, plus 0.7 s (roll) or 1.4 s (choice); 0.9 s after a wake-up | Bot picks an action via `botAction`; bot seats never hit the `decision` timeout. |
 | `cleanup` | 10 min after `Finished` | `deleteAll()` storage. |
 | `abandoned` | 7 days after the last player left a paused match, one without a time limit, or one with more than 7 days to go | `deleteAll()` storage. The timer goes as soon as a player connects. |
@@ -600,6 +637,11 @@ cached for 60 s with Workers Cache.
   code the policy refuses. Static files get their headers from `public/_headers`.
 - Public addresses answer over HTTPS only: the Worker redirects `http://`, and browsers remember it
   for 180 days on `polytour.fun` (HSTS). Over plain HTTP, a seat token could be read on a shared network.
+- A seat token is on the player's disk for seven days at most, so that they can come back to their
+  seat. It opens that one seat in that one room, and only the game's own scripts can read it. Whoever
+  uses the same browser can take the seat back too: declining the offer on the home screen removes
+  it, and so does quitting a lobby or a finished match, but not a running one. Never
+  log the list, send it anywhere or show it; the token only goes to its own room.
 - Keep `invocation_logs` off in `wrangler.jsonc`. Those logs hold the request headers, and Cloudflare
   does not mask `Sec-WebSocket-Protocol`, which carries the seat token. `console.error` and
   uncaught errors are not affected by that setting.

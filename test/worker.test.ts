@@ -404,7 +404,7 @@ describe("Authoritative private rooms", () => {
       false,
     );
   });
-  it("sleeps abandoned matches, retains their deadline and resumes after eviction", async () => {
+  it("pauses abandoned matches with their deadlines intact, and keeps them so after eviction", async () => {
     const game = await startFour();
     const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
     await Promise.all(game.inboxes.map(closeInbox));
@@ -457,11 +457,11 @@ describe("Authoritative private rooms", () => {
           .toArray()[0].seq,
       }),
     );
-    expect(sleeping.timers).toEqual([
-      { kind: "match-end", fire_at: game.state.matchDeadline },
-    ]);
-    expect(sleeping.alarm).toBe(game.state.matchDeadline);
-    expect(sleeping.seq).toBe(game.seq);
+    // One pause was stored, and no move.
+    const pausedSeq = game.seq + 1;
+    expect(sleeping.timers.map((timer) => timer.kind)).toEqual(["abandoned"]);
+    expect(sleeping.alarm).toBe(sleeping.timers[0].fire_at);
+    expect(sleeping.seq).toBe(pausedSeq);
     // An old deployment may leave a due bot timer in an already abandoned room.
     await runInDurableObject(stub, (_instance, durableState) => {
       durableState.storage.sql.exec(
@@ -478,11 +478,12 @@ describe("Authoritative private rooms", () => {
             .exec<{ seq: number }>("SELECT seq FROM state WHERE id=1")
             .toArray()[0].seq,
       ),
-    ).toBe(game.seq);
+    ).toBe(pausedSeq);
     await evictDurableObject(stub);
     const resumed = await connect(game.credentials[0]);
     const welcome = await resumed.next("welcome");
-    expect(welcome.seq).toBe(game.seq);
+    expect(welcome.seq).toBe(pausedSeq);
+    expect(welcome.snapshot?.pause).toMatchObject({ unattended: true });
     expect(welcome.snapshot?.matchDeadline).toBe(game.state.matchDeadline);
     expect(welcome.snapshot?.pending?.deadline).toBe(
       game.state.pending?.deadline,
@@ -496,7 +497,7 @@ describe("Authoritative private rooms", () => {
           .exec("SELECT v FROM meta WHERE k='takeover:0'")
           .toArray().length,
       })),
-    ).toEqual({ turnTimers: 1, takeover: 0 });
+    ).toEqual({ turnTimers: 0, takeover: 0 });
   });
 
   it("expires an abandoned match once without replaying two hours of bot moves", async () => {
@@ -686,7 +687,7 @@ describe("Authoritative private rooms", () => {
     const closed = waitForClose(hostInbox);
     const response = await leave(host);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true });
+    expect(await response.json()).toEqual({ ok: true, seatKept: false });
     expect(await closed).toEqual({ code: 1008, reason: "Left room" });
     // The others keep their places; the leader's stays open.
     const left = await lobbyOf(host.roomCode);

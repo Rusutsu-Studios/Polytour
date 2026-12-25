@@ -22,8 +22,9 @@ the Cloudflare account's remote Durable Object quota.
 
 - Bot moves, decision timers and randomness retries stop when no OPEN player socket
   remains. A socket in CLOSING state does not keep the game running.
-- Disconnect grace runs once per disconnected seat. The original match deadline
-  remains durable; an abandoned room finishes once, without a bot catch-up.
+- Disconnect grace runs once per disconnected seat. When the last one ends with nobody
+  connected, the room stores one pause and sleeps until a player returns or its seven days
+  are over, without a bot catch-up.
 - Lobby departure still broadcasts presence without adding move/grace alarms.
   Starting a match grants offline human seats 60 seconds of reconnect grace,
   so a guest who left before the start does not remain an unattended human forever.

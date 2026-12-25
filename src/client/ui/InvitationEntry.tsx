@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { translate as t } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import Icon from "./Icon.js";
@@ -12,6 +12,7 @@ export default function InvitationEntry({
   loading,
   error,
   invalid,
+  resume,
 }: {
   name: string;
   onName: (name: string) => void;
@@ -19,6 +20,8 @@ export default function InvitationEntry({
   loading: boolean;
   error: string | null;
   invalid: boolean;
+  /** The seat this player already has in the room, in place of the pieces. */
+  resume: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -27,7 +30,7 @@ export default function InvitationEntry({
 
   return (
     <div className="welcome-copy">
-      <PlayerCrew />
+      {resume ?? <PlayerCrew />}
       <div className="welcome-head">
         <h1>{t("Rejoindre la salle", "Join room")}</h1>
         {!invalid && (
