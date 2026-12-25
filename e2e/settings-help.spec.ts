@@ -2,8 +2,6 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { chooseLanguage } from "./language.js";
 
-test.use({ reducedMotion: "reduce" });
-
 const DESKTOPS = [
   { width: 1280, height: 720 },
   { width: 1440, height: 900 },
@@ -49,7 +47,7 @@ for (const locale of ["fr", "en"] as const) {
             player: "Votre nom de joueur",
             play: "Jouer",
             streamer: "Mode streamer",
-            accessibility: "Accessibilité",
+            game: "Jeu",
             rules: "Règles",
             gifts: "Les cadeaux peuvent causer une faillite",
             easyCopy: "profite moins bien de certaines occasions",
@@ -64,7 +62,7 @@ for (const locale of ["fr", "en"] as const) {
             player: "Player name",
             play: "Play",
             streamer: "Streamer mode",
-            accessibility: "Accessibility",
+            game: "Game",
             rules: "Rules",
             gifts: "Gifts can cause bankruptcy",
             easyCopy: "occasionally misses opportunities",
@@ -158,9 +156,7 @@ for (const locale of ["fr", "en"] as const) {
       name: words.streamer,
       exact: true,
     });
-    await dialog
-      .getByRole("tab", { name: words.accessibility, exact: true })
-      .click();
+    await dialog.getByRole("tab", { name: words.game, exact: true }).click();
     for (const viewport of DESKTOP_SIZES) {
       await page.setViewportSize(viewport);
       await settingsStreamer.hover();

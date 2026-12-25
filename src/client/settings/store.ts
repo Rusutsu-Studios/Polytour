@@ -15,7 +15,6 @@ export type ClientSettings = {
   boardZoom: number;
   /** Keeps the board still: no orbit, pan or zoom while it is on. */
   boardViewLocked: boolean;
-  reducedMotion: "system" | "on" | "off";
   locale: "fr" | "en";
   muted: boolean;
   /** Slider positions from 0 to 1. */
@@ -45,7 +44,6 @@ function defaults(): ClientSettings {
     boardCenterChosen: false,
     boardZoom: BOARD_ZOOM.default,
     boardViewLocked: false,
-    reducedMotion: "system",
     locale: browserLocale(),
     muted: false,
     musicVolume: 0.5,
@@ -95,12 +93,6 @@ function validate(value: unknown, fallback: ClientSettings): ClientSettings {
       typeof record.boardViewLocked === "boolean"
         ? record.boardViewLocked
         : fallback.boardViewLocked,
-    reducedMotion:
-      record.reducedMotion === "system" ||
-      record.reducedMotion === "on" ||
-      record.reducedMotion === "off"
-        ? record.reducedMotion
-        : fallback.reducedMotion,
     locale:
       record.locale === "fr" || record.locale === "en"
         ? record.locale
@@ -126,13 +118,10 @@ function read(): ClientSettings {
     const saved = window.localStorage.getItem(SETTINGS_KEY);
     if (saved !== null) return validate(JSON.parse(saved) as unknown, fallback);
     const graphics = window.localStorage.getItem("polytour.lowGraphics");
-    const motion = window.localStorage.getItem("polytour.reducedMotion");
     const locale = window.localStorage.getItem("polytour.locale");
     const migrated: ClientSettings = {
       ...fallback,
       graphics: graphics === "true" ? "low" : "high",
-      reducedMotion:
-        motion === "true" ? "on" : motion === "false" ? "off" : "system",
       locale: locale === "fr" || locale === "en" ? locale : fallback.locale,
     };
     save(migrated);
@@ -143,52 +132,25 @@ function read(): ClientSettings {
 }
 
 let settings = read();
-const systemMotion =
-  typeof window !== "undefined" && typeof window.matchMedia === "function"
-    ? window.matchMedia("(prefers-reduced-motion: reduce)")
-    : null;
-let systemReducedMotion = systemMotion?.matches ?? false;
 
 export function getSettings(): ClientSettings {
   return settings;
 }
 
 /**
- * An explicit answer always wins. Without one, the device decides, and Potato PC
- * also asks for less motion. Decor, camera, confetti and panels follow it.
+ * Everybody sees every animation: they tell the game, and many desktops ask for
+ * less motion without their owner knowing. Only Potato PC goes without: its
+ * pieces stand in still pictures and nothing else moves.
  */
 export function getReducedMotion(): boolean {
-  return getStillPieces() || followsDevice();
+  return settings.graphics === "potato";
 }
 
-/** What the device asks, for a player who did not answer. */
-function followsDevice(): boolean {
-  return settings.reducedMotion === "system" && systemReducedMotion;
-}
-
-/**
- * The dice, pawns and money tell the game: a device that asks for less motion
- * does not stop them. Desktops often ask it on their own, without a graphics
- * card or over a remote connection. Only the player's answer does, or Potato PC.
- */
-export function getStillPieces(): boolean {
-  return (
-    settings.reducedMotion === "on" ||
-    (settings.reducedMotion === "system" && settings.graphics === "potato")
-  );
-}
-
-type Motion = { reduced: boolean; still: boolean };
-const currentMotion = (): Motion => ({
-  reduced: getReducedMotion(),
-  still: getStillPieces(),
-});
-
-function notifyMotion(previous: Motion) {
-  const { reduced, still } = currentMotion();
+function notifyMotion(previous: boolean) {
+  const reducedMotion = getReducedMotion();
   if (typeof document !== "undefined")
-    document.documentElement.dataset.reducedMotion = String(reduced);
-  if (previous.reduced === reduced && previous.still === still) return;
+    document.documentElement.dataset.reducedMotion = String(reducedMotion);
+  if (previous === reducedMotion) return;
   for (const listener of motionListeners) listener();
 }
 
@@ -199,14 +161,13 @@ function apply(next: ClientSettings) {
     next.boardCenterChosen === settings.boardCenterChosen &&
     next.boardZoom === settings.boardZoom &&
     next.boardViewLocked === settings.boardViewLocked &&
-    next.reducedMotion === settings.reducedMotion &&
     next.locale === settings.locale &&
     next.muted === settings.muted &&
     next.musicVolume === settings.musicVolume &&
     next.soundVolume === settings.soundVolume
   )
     return;
-  const previousMotion = currentMotion();
+  const previousMotion = getReducedMotion();
   settings = next;
   notifyMotion(previousMotion);
   for (const listener of listeners) listener();
@@ -247,12 +208,7 @@ export function useResolvedReducedMotion() {
   );
 }
 
-notifyMotion(currentMotion());
-systemMotion?.addEventListener("change", (event) => {
-  const previous = currentMotion();
-  systemReducedMotion = event.matches;
-  notifyMotion(previous);
-});
+notifyMotion(getReducedMotion());
 
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (event) => {

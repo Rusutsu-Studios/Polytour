@@ -19,8 +19,6 @@ import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { tableOfEight } from "./table-of-eight.js";
 import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
-
 /** Two pawns share city 3; the others are spread over lots and corners. */
 const PLACES = [3, 3, 13, 0, 8, 19, 24, 29] as const;
 
@@ -195,8 +193,6 @@ test("the ground under a pawn still opens its space", async ({ page }) => {
 });
 
 test.describe("with every animation", () => {
-  test.use({ reducedMotion: "no-preference" });
-
   test("the others make room for a pawn that comes and close up behind it", async ({
     page,
   }) => {

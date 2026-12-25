@@ -54,7 +54,11 @@ const rollOfSeven = (): GameEvent[] => [
 // A result shown at once would tell nobody what the dice or the pawn did.
 for (const [name, motion, prepare] of [
   ["a device that asks for less motion", "reduce", saved({})],
-  ["reduced motion", "no-preference", saved({ reducedMotion: "on" })],
+  [
+    "an old answer asking for less motion",
+    "reduce",
+    saved({ reducedMotion: "on" }),
+  ],
   ["Potato PC", "no-preference", saved({ graphics: "potato" })],
   ["the simple board", "no-preference", withoutWebGl],
 ] as const)

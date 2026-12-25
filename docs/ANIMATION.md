@@ -450,7 +450,7 @@ back up. The lots stand in a hollow of the board to leave them that room. World 
 clockwise way, past
 Start when their route crosses it; a move longer than twelve tiles hops faster and
 lower so no walk takes more than 3.6 s, the longest dice walk. Still pieces stand
-on each space for the time of a hop (see [Accessibility](#accessibility)). Only state
+on each space for the time of a hop (see [Motion and legibility](#motion-and-legibility)). Only state
 recovery snaps straight to the result.
 
 ## Current illustrated moments
@@ -674,7 +674,7 @@ allow commercial use and redistribution.
   Low graphics and reduced motion skip it and render only on demand. It never asks for
   a frame while the last one is being drawn, and when frames take over 40 ms it rests
   as long as each one took, so decor uses at most half of a slow computer. A browser test
-  that advances a fake clock by minutes asks for reduced motion, or each minute
+  that advances a fake clock by minutes saves Low graphics, or each minute
   becomes thousands of software renders.
 - The prototype's optional **Low graphics** setting uses DPR 1 and disables live
   shadows and pauses decorative town and selection motion. Game-event animations
@@ -684,10 +684,8 @@ allow commercial use and redistribution.
   uses DPR 0.75, no live shadows or ambient motion, and omits the central town,
   cash reserves, beach parasols and corner models. It retains corner labels,
   property buildings, flags, shields, kept cards, dice and pawns.
-  While the reduced-motion answer is System, Potato PC also reduces motion and shows
-  game events in still pictures; choosing Off in Accessibility plays them in full. No
-  graphics tier ever changes the saved motion answer. Switching tiers keeps the
-  Canvas and WebGL context.
+  It is also the one tier without animations: it shows game events in still pictures.
+  Switching tiers keeps the Canvas and WebGL context.
   All three use the same saved personal preference before joining and in a match. See
   [PERFORMANCE.md](PERFORMANCE.md) for the software-rendering comparison and limits.
 - Particles: one pooled `InstancedMesh` per particle type, recycled.
@@ -701,21 +699,22 @@ allow commercial use and redistribution.
 | Medium | ≤ 1.5 | contact shadows | selective, half-res | 60% | SMAA |
 | High | ≤ 2 | soft shadow map | selective, full-res | 100% | SMAA |
 
-## Accessibility
+## Motion and legibility
 
-- `prefers-reduced-motion`: no camera shake, no slow-mo, camera cuts instead of
-  sweeps and still decor, but the dice, pawns, buildings and money keep moving: they
-  carry information. Many desktops ask for less motion without their owner knowing, as
-  GNOME does without a graphics card or over a remote connection.
-- **Still pieces** (`getStillPieces`): the answer On, or System with Potato PC, and the
-  flat board shown without WebGL. No event is ever over at once: `director/stills.ts`
-  shows it picture by picture in the time of its animation, a pawn on each space of
-  its way, so the view stays with the rest of the table.
+- Everybody sees every animation: they carry information. The game ignores
+  `prefers-reduced-motion` and has no setting for it, because many desktops ask for less
+  motion without their owner knowing, as GNOME does without a graphics card or over a
+  remote connection. Styles never query it (`reduced-motion.test.ts`).
+- **Reduced motion** (`getReducedMotion`), here and in the code, means Potato PC: still
+  decor, camera cuts instead of sweeps, no confetti and still pieces. The flat board
+  shown without WebGL has still pieces too. No event is ever over at once:
+  `director/stills.ts` shows it picture by picture in the time of its animation, a pawn
+  on each space of its way, so the view stays with the rest of the table.
 - Every color-coded thing also has an icon or pattern.
 - All decisions reachable by keyboard; essential HUD text ≥ 14 px at 1280×720; numbers have
   sufficient contrast over the 3D scene (panel backgrounds, not raw text on the board).
 - Validate the whole board, corner HUDs, contextual choices and dismissible tools
-  at 1280×720, 1440×900 and 1920×1080. Preserve reduced motion and keyboard focus.
+  at 1280×720, 1440×900 and 1920×1080. Preserve Potato PC and keyboard focus.
   Mobile remains best effort; physical phone FPS is not an acceptance criterion.
 
 ## References to study (for feel, not assets)

@@ -1,9 +1,11 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { onLowGraphics } from "./graphics.js";
 import { chooseLanguage } from "./language.js";
 import { addBots } from "./lobby.js";
+import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
 
 /** Where each place stands on screen; nothing may move when one changes. */
 const places = (page: Page) =>
@@ -61,7 +63,7 @@ test("Play opens eight places with only their creator, and any of them takes a b
     .press("Enter");
   await expect(cards.last()).toHaveClass(/\bbot\b/);
   await expect(page.locator(".lobby-seat.filled")).toHaveCount(2);
-  expect(await places(page)).toEqual(before);
+  await expect.poll(() => places(page)).toEqual(before);
   await expect(start).toBeEnabled();
   await expect(page.locator(".lobby-count")).toContainText(
     "Partie à 2 joueurs",
@@ -77,7 +79,7 @@ test("Play opens eight places with only their creator, and any of them takes a b
   });
   await expect(addLast).toBeFocused();
   await expect(start).toBeDisabled();
-  expect(await places(page)).toEqual(before);
+  await expect.poll(() => places(page)).toEqual(before);
 
   // A friend beside them is named inside the card they chose.
   const local = page.getByRole("button", {
@@ -86,7 +88,7 @@ test("Play opens eight places with only their creator, and any of them takes a b
   await local.press("Enter");
   const name = cards.nth(5).getByLabel("Joueur sur ce PC");
   await expect(name).toBeFocused();
-  expect(await places(page)).toEqual(before);
+  await expect.poll(() => places(page)).toEqual(before);
   await name.press("Escape");
   await expect(local).toBeFocused();
   await local.press("Enter");
@@ -120,7 +122,8 @@ test("the leader takes a friend out of the lobby after a question", async ({
   browser,
 }) => {
   const errors: string[] = [];
-  const context = await browser.newContext({ reducedMotion: "reduce" });
+  const context = await browser.newContext();
+  await onLowGraphics(context);
   const bo = await context.newPage();
   for (const page of [alice, bo])
     page.on("pageerror", (error) => errors.push(error.message));

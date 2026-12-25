@@ -10,7 +10,7 @@ import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { tableOfEight } from "./table-of-eight.js";
 import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
 
 /** A match of eight that Atlas has just won with these spaces. */
 const won =

@@ -1,4 +1,4 @@
-import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
+import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { SEATS } from "../src/shared/board/index.js";
 import type { PublicState } from "../src/shared/engine/index.js";
 import {
@@ -7,10 +7,13 @@ import {
 } from "../src/shared/protocol/index.js";
 import { expectClearOfBoard } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { onLowGraphics } from "./graphics.js";
 import { addBots } from "./lobby.js";
+import { expectAtRest } from "./rest.js";
 import { EIGHT, lobbyOf, tableOfEight } from "./table-of-eight.js";
+import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
 
 /** As long as a name can be. */
 const LONG_NAMES = [
@@ -105,8 +108,8 @@ test("friends take over bots in a running match of eight, and keep their seat", 
   const arrive = async (name: string) => {
     const context = await browser.newContext({
       viewport: { width: 1280, height: 720 },
-      reducedMotion: "reduce",
     });
+    await onLowGraphics(context);
     const friend = await context.newPage();
     watchErrors(friend);
     await friend.goto(`/?room=${code}`);
@@ -429,7 +432,10 @@ test("a decision and a rent leave every card of a full table readable", async ({
     );
   // Two tags, each against the name and the cash of the seven others.
   await expect.poll(async () => (await read()).length).toBe(28);
-  expect(await read()).not.toContain(false);
+  await expectAtRest(page.locator(".money-tag"));
+  const clear = await read();
+  expect(clear).toHaveLength(28);
+  expect(clear).not.toContain(false);
 });
 
 for (const count of [4, 8]) {

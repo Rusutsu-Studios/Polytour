@@ -3,8 +3,6 @@ import { countFrames } from "./frames.js";
 import { addBots } from "./lobby.js";
 import { test } from "./test.js";
 
-test.use({ reducedMotion: "no-preference" });
-
 const READY = '.canvas-layer[data-scene-ready="true"]';
 
 test("the home board lives like the one of a match, and rests when nobody looks", async ({
@@ -52,19 +50,22 @@ test("the home board lives like the one of a match, and rests when nobody looks"
   });
   await board.moves();
 
+  // Many desktops ask for less motion on their own: the board lives on.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await board.rests();
-  const still = await place.screenshot();
-  await page.waitForTimeout(500);
-  expect((await place.screenshot()).equals(still)).toBe(true);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
   await board.moves();
 
-  await page.locator(".personal-settings-trigger").click();
-  await page.getByRole("radio", { name: "Faible", exact: true }).check();
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".pause-dialog")).toHaveCount(0);
-  await board.rests();
+  const settings = page.locator(".pause-dialog");
+  for (const name of ["Potato PC", "Faible"]) {
+    await page.locator(".personal-settings-trigger").click();
+    await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
+    await page.getByRole("radio", { name, exact: true }).check();
+    await page.keyboard.press("Escape");
+    await expect(settings).toHaveCount(0);
+    await board.rests();
+    const still = await place.screenshot();
+    await page.waitForTimeout(500);
+    expect((await place.screenshot()).equals(still)).toBe(true);
+  }
   expect(errors).toEqual([]);
 });
 

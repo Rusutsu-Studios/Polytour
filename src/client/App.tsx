@@ -416,7 +416,7 @@ function App() {
             streamer={streamer}
             onStreamerChange={credentials ? undefined : changeStreamer}
             settingsOpen={homeSettingsTab !== null}
-            onSettings={() => setHomeSettingsTab("video")}
+            onSettings={() => setHomeSettingsTab("game")}
             onHelp={() => setHelpOpen(true)}
             onLeave={
               credentials || invitationCode !== null

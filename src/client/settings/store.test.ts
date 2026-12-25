@@ -5,12 +5,10 @@ const KEY = "polytour.settings.v1";
 async function setup({
   values = {},
   languages = ["en-GB"],
-  reducedMotion = false,
   unavailable = false,
 }: {
   values?: Record<string, string>;
   languages?: string[];
-  reducedMotion?: boolean;
   unavailable?: boolean;
 } = {}) {
   vi.resetModules();
@@ -19,10 +17,10 @@ async function setup({
     getItem: (key: string) => saved.get(key) ?? null,
     setItem: (key: string, value: string) => saved.set(key, value),
   };
-  const media = Object.assign(new EventTarget(), { matches: reducedMotion });
   const window = Object.assign(new EventTarget(), {
     localStorage: storage,
-    matchMedia: () => media,
+    // The device asks for less motion, as many desktops do on their own.
+    matchMedia: () => Object.assign(new EventTarget(), { matches: true }),
   });
   const document = Object.assign(new EventTarget(), {
     documentElement: { dataset: {} as Record<string, string>, lang: "" },
@@ -47,10 +45,6 @@ async function setup({
     storageEvent(key: string | null = KEY) {
       window.dispatchEvent(Object.assign(new Event("storage"), { key }));
     },
-    systemMotion(matches: boolean) {
-      media.matches = matches;
-      media.dispatchEvent(Object.assign(new Event("change"), { matches }));
-    },
   };
 }
 
@@ -68,7 +62,6 @@ describe("local settings", () => {
     expect(restored.getSettings()).toMatchObject({
       graphics: "low",
       boardZoom: 1.2,
-      reducedMotion: "system",
       locale: "en",
     });
   });
@@ -140,7 +133,7 @@ describe("local settings", () => {
       "polytour.reducedMotion": "false",
       "polytour.locale": "fr",
     };
-    const store = await setup({ values: legacy, reducedMotion: true });
+    const store = await setup({ values: legacy });
     expect(store.getSettings()).toEqual({
       version: 1,
       graphics: "low",
@@ -148,7 +141,6 @@ describe("local settings", () => {
       boardCenterChosen: false,
       boardZoom: 1,
       boardViewLocked: false,
-      reducedMotion: "off",
       locale: "fr",
       muted: false,
       musicVolume: 0.5,
@@ -162,19 +154,17 @@ describe("local settings", () => {
     expect(store.getReducedMotion()).toBe(false);
   });
 
-  it("keeps the browser's first supported language and system motion by default", async () => {
+  it("keeps the browser's first supported language and every animation by default", async () => {
     const store = await setup({
       languages: ["de-CH", "fr-CH", "en-GB"],
-      reducedMotion: true,
     });
     expect(store.getSettings()).toMatchObject({
       graphics: "high",
       boardZoom: 1,
-      reducedMotion: "system",
       locale: "fr",
     });
-    expect(store.getReducedMotion()).toBe(true);
-    expect(store.document.documentElement.dataset.reducedMotion).toBe("true");
+    expect(store.getReducedMotion()).toBe(false);
+    expect(store.document.documentElement.dataset.reducedMotion).toBe("false");
   });
 
   it("uses safe defaults for malformed and future versions without replacing the saved record", async () => {
@@ -192,7 +182,6 @@ describe("local settings", () => {
         boardCenterChosen: false,
         boardZoom: 1,
         boardViewLocked: false,
-        reducedMotion: "system",
         locale: "en",
         muted: false,
         musicVolume: 0.5,
@@ -210,7 +199,6 @@ describe("local settings", () => {
           graphics: "ultra",
           boardZoom: "1.2",
           boardViewLocked: "yes",
-          reducedMotion: true,
           locale: "de",
         }),
       },
@@ -220,7 +208,6 @@ describe("local settings", () => {
       boardCenter: "garden",
       boardZoom: 1,
       boardViewLocked: false,
-      reducedMotion: "system",
       locale: "en",
     });
     store.updateSettings({ boardViewLocked: true });
@@ -276,17 +263,14 @@ describe("local settings", () => {
       store.updateSettings({
         locale: "fr",
         graphics: "low",
-        reducedMotion: "on",
         boardZoom: 1.2,
       }),
     ).not.toThrow();
     expect(store.getSettings()).toMatchObject({
       locale: "fr",
       graphics: "low",
-      reducedMotion: "on",
       boardZoom: 1.2,
     });
-    expect(store.getReducedMotion()).toBe(true);
     expect(listener).toHaveBeenCalledOnce();
   });
 
@@ -316,9 +300,8 @@ describe("local settings", () => {
       KEY,
       JSON.stringify({
         ...store.getSettings(),
-        graphics: "low",
+        graphics: "potato",
         locale: "fr",
-        reducedMotion: "on",
         boardZoom: 1.2,
       }),
     );
@@ -326,9 +309,8 @@ describe("local settings", () => {
     expect(listener).not.toHaveBeenCalled();
     store.storageEvent();
     expect(store.getSettings()).toMatchObject({
-      graphics: "low",
+      graphics: "potato",
       locale: "fr",
-      reducedMotion: "on",
       boardZoom: 1.2,
     });
     expect(listener).toHaveBeenCalledOnce();
@@ -338,75 +320,30 @@ describe("local settings", () => {
     expect(store.getSettings()).toMatchObject({
       graphics: "high",
       locale: "en",
-      reducedMotion: "system",
       boardZoom: 1,
     });
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
-  it("follows system changes, honors overrides, and resumes following after selecting System", async () => {
-    const store = await setup();
+  it("shows every animation, except on Potato PC", async () => {
+    // An answer saved when the game still asked no longer counts.
+    const store = await setup({
+      values: { [KEY]: JSON.stringify({ version: 1, reducedMotion: "on" }) },
+    });
     const listener = vi.fn();
     store.subscribeReducedMotion(listener);
-    store.systemMotion(true);
-    expect(store.getReducedMotion()).toBe(true);
-    store.updateSettings({ reducedMotion: "on" });
-    store.systemMotion(false);
-    expect(store.getReducedMotion()).toBe(true);
-    store.updateSettings({ reducedMotion: "off" });
     expect(store.getReducedMotion()).toBe(false);
-    store.systemMotion(true);
-    expect(store.getReducedMotion()).toBe(false);
-    store.updateSettings({ reducedMotion: "system" });
-    expect(store.getReducedMotion()).toBe(true);
-    store.systemMotion(false);
-    expect(store.getReducedMotion()).toBe(false);
-    expect(store.document.documentElement.dataset.reducedMotion).toBe("false");
-    // The answer On also stops the pieces, which the device alone never does.
-    expect(listener).toHaveBeenCalledTimes(5);
-  });
-
-  it("keeps the pieces moving for a device that asks for less motion", async () => {
-    const store = await setup({ reducedMotion: true });
-    expect(store.getReducedMotion()).toBe(true);
-    expect(store.getStillPieces()).toBe(false);
-    store.updateSettings({ reducedMotion: "on" });
-    expect(store.getStillPieces()).toBe(true);
-    store.updateSettings({ reducedMotion: "off" });
-    expect(store.getStillPieces()).toBe(false);
-    store.updateSettings({ graphics: "potato" });
-    expect(store.getStillPieces()).toBe(false);
-    store.updateSettings({ reducedMotion: "system" });
-    expect(store.getStillPieces()).toBe(true);
-    store.systemMotion(false);
-    expect(store.getStillPieces()).toBe(true);
-  });
-
-  it("lets Potato PC reduce motion only while the answer is System", async () => {
-    const store = await setup();
-    const listener = vi.fn();
-    store.subscribeReducedMotion(listener);
-    store.updateSettings({ graphics: "potato" });
-    expect(store.getReducedMotion()).toBe(true);
+    expect(store.getSettings()).not.toHaveProperty("reducedMotion");
     store.updateSettings({ graphics: "low" });
     expect(store.getReducedMotion()).toBe(false);
-    store.updateSettings({ graphics: "potato", reducedMotion: "off" });
+    expect(listener).not.toHaveBeenCalled();
+    store.updateSettings({ graphics: "potato" });
+    expect(store.getReducedMotion()).toBe(true);
+    expect(store.document.documentElement.dataset.reducedMotion).toBe("true");
+    store.updateSettings({ graphics: "high" });
     expect(store.getReducedMotion()).toBe(false);
-    expect(store.getSettings().reducedMotion).toBe("off");
+    expect(store.document.documentElement.dataset.reducedMotion).toBe("false");
     expect(listener).toHaveBeenCalledTimes(2);
-  });
-
-  it("keeps reduced motion when a higher graphics tier is chosen", async () => {
-    const device = await setup({ reducedMotion: true });
-    device.updateSettings({ graphics: "potato" });
-    device.updateSettings({ graphics: "high" });
-    expect(device.getReducedMotion()).toBe(true);
-    const chosen = await setup();
-    chosen.updateSettings({ reducedMotion: "on" });
-    chosen.updateSettings({ graphics: "potato" });
-    chosen.updateSettings({ graphics: "high" });
-    expect(chosen.getSettings().reducedMotion).toBe("on");
-    expect(chosen.getReducedMotion()).toBe(true);
   });
 
   it("preserves a page's title when unrelated preferences change", async () => {
@@ -420,7 +357,6 @@ describe("local settings", () => {
     store.updateSettings({
       graphics: "low",
       boardZoom: 1.2,
-      reducedMotion: "on",
     });
     expect(store.document.title).toBe(pageTitle);
     store.saved.set(
@@ -429,7 +365,6 @@ describe("local settings", () => {
         ...store.getSettings(),
         graphics: "high",
         boardZoom: 1.1,
-        reducedMotion: "off",
       }),
     );
     store.storageEvent();
@@ -450,19 +385,14 @@ describe("local settings", () => {
     expect(store.getSettings().locale).toBe("fr");
     expect(translate("Bonjour", "Hello")).toBe("Bonjour");
     expect(store.document.documentElement.lang).toBe("fr");
-    director.setReducedMotion(true);
-    expect(store.getSettings().reducedMotion).toBe("on");
-    expect(director.getSnapshot().reducedMotion).toBe(true);
-    store.updateSettings({ reducedMotion: "system" });
-    expect(director.getSnapshot().reducedMotion).toBe(false);
-    store.systemMotion(true);
+    store.updateSettings({ graphics: "potato" });
     expect(director.getSnapshot().reducedMotion).toBe(true);
     store.saved.set(
       KEY,
       JSON.stringify({
         ...store.getSettings(),
+        graphics: "high",
         locale: "en",
-        reducedMotion: "off",
       }),
     );
     store.storageEvent();

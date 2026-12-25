@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { countFrames } from "./frames.js";
 import { chooseLanguage } from "./language.js";
@@ -9,34 +9,30 @@ type Pictures = Window & {
   polytourPictures: string[];
 };
 
-test.use({ reducedMotion: "no-preference" });
-
 test("the shared personal panel fits desktop sizes and supports tab keys", async ({
   page,
 }, testInfo) => {
   await page.goto("/");
   const gear = page.locator(".personal-settings-trigger");
   await gear.press("Enter");
+  const game = page.getByRole("tab", { name: "Jeu", exact: true });
   const video = page.getByRole("tab", { name: "Vidéo", exact: true });
-  await video.focus();
-  await video.press("ArrowRight");
-  const accessibility = page.getByRole("tab", {
-    name: "Accessibilité",
-    exact: true,
-  });
-  await expect(accessibility).toBeFocused();
-  await expect(accessibility).toHaveAttribute("aria-selected", "true");
-  await accessibility.press("Home");
+  await expect(game).toHaveAttribute("aria-selected", "true");
+  await game.focus();
+  await game.press("ArrowRight");
   await expect(video).toBeFocused();
-  await video.press("ArrowDown");
-  await expect(accessibility).toBeFocused();
-  await accessibility.press("ArrowUp");
+  await expect(video).toHaveAttribute("aria-selected", "true");
+  await video.press("Home");
+  await expect(game).toBeFocused();
+  await game.press("ArrowDown");
   await expect(video).toBeFocused();
+  await video.press("ArrowUp");
+  await expect(game).toBeFocused();
   for (const viewport of DESKTOP_SIZES.slice(0, 3)) {
     await page.setViewportSize(viewport);
     for (const [name, tab] of [
+      ["game", game],
       ["video", video],
-      ["accessibility", accessibility],
     ] as const) {
       await tab.click();
       const layout = await page.locator(".pause-dialog").evaluate((element) => {
@@ -115,6 +111,7 @@ test("the home page opens on the garden and remembers another board center", asy
   await expect(board).toHaveAttribute("data-board-center", "map");
   // The settings hold the same choice, for the lobby and the match.
   await page.locator(".personal-settings-trigger").click();
+  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   const setting = page
     .locator(".pause-dialog")
     .getByRole("group", { name: "Centre du plateau", exact: true });
@@ -140,9 +137,10 @@ test("a chosen middle is complete in the first picture drawn of it", async ({
   context,
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
   const drawn = await countFrames(page);
   await page.addInitScript(() => {
+    // Nothing else moves on this board, so each picture shows a middle.
+    localStorage.setItem("polytour.lowGraphics", "true");
     const surface = window as unknown as Pictures;
     surface.polytourPictures = [];
     const nextFrame = window.requestAnimationFrame.bind(window);
@@ -244,7 +242,6 @@ test("the home page offers no middle for a board drawn without WebGL", async ({
 test("header, board, caption and choices each have their room in a browser window", async ({
   page,
 }, testInfo) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(
     page.locator(".welcome-board-preview .canvas-layer"),
@@ -340,7 +337,7 @@ test("legacy preferences migrate intact and shared settings update another open 
   await page.addInitScript(() => {
     localStorage.setItem("polytour.locale", "en");
     localStorage.setItem("polytour.lowGraphics", "true");
-    localStorage.setItem("polytour.reducedMotion", "false");
+    localStorage.setItem("polytour.reducedMotion", "true");
   });
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -349,19 +346,15 @@ test("legacy preferences migrate intact and shared settings update another open 
     "false",
   );
   await page.locator(".personal-settings-trigger").click();
+  await page.getByRole("tab", { name: "Video", exact: true }).click();
   await expect(
     page.getByRole("radio", { name: "Low", exact: true }),
-  ).toBeChecked();
-  await page.getByRole("tab", { name: "Accessibility", exact: true }).click();
-  await expect(
-    page.getByRole("radio", { name: "Off", exact: true }),
   ).toBeChecked();
   expect(
     await page.evaluate(() => ({
       saved: JSON.parse(localStorage.getItem("polytour.settings.v1") ?? "null"),
       locale: localStorage.getItem("polytour.locale"),
       graphics: localStorage.getItem("polytour.lowGraphics"),
-      motion: localStorage.getItem("polytour.reducedMotion"),
     })),
   ).toEqual({
     saved: {
@@ -372,24 +365,22 @@ test("legacy preferences migrate intact and shared settings update another open 
       boardCenterChosen: false,
       boardZoom: 1,
       boardViewLocked: false,
-      reducedMotion: "off",
       muted: false,
       musicVolume: 0.5,
       soundVolume: 0.7,
     },
     locale: "en",
     graphics: "true",
-    motion: "false",
   });
 
   const otherTab = await context.newPage();
   await otherTab.goto("/");
   await otherTab.locator(".personal-settings-trigger").click();
+  await otherTab.getByRole("tab", { name: "Video", exact: true }).click();
   await expect(
     otherTab.getByRole("radio", { name: "Low", exact: true }),
   ).toBeChecked();
   await otherTab.getByRole("radio", { name: "High", exact: true }).check();
-  await page.getByRole("tab", { name: "Video", exact: true }).click();
   await expect(
     page.getByRole("radio", { name: "High", exact: true }),
   ).toBeChecked();
@@ -403,6 +394,7 @@ test("legacy preferences migrate intact and shared settings update another open 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await page.locator(".personal-settings-trigger").click();
+  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   await expect(
     page.getByRole("radio", { name: "Potato PC", exact: true }),
   ).toBeChecked();
@@ -432,7 +424,6 @@ test("settings rows keep their ink, show keyboard focus and say when the view is
   const close = dialog.getByRole("button", { name: "Fermer les réglages" });
   await close.focus();
   await expect(close).toHaveCSS("outline-color", "rgb(255, 255, 255)");
-  await dialog.getByRole("tab", { name: "Accessibilité", exact: true }).click();
   const streamer = dialog.getByRole("button", {
     name: "Mode streamer",
     exact: true,
@@ -457,13 +448,19 @@ test("every setting stays reachable in a very short window", async ({
     { width: 683, height: 325 },
   ]) {
     await page.setViewportSize(viewport);
-    for (const target of [
-      dialog.getByRole("tab", { name: "Accessibilité", exact: true }),
-      dialog.locator(".settings-language select"),
-      dialog.getByRole("button", { name: "Plein écran", exact: true }),
-    ]) {
+    const reach = async (target: Locator) => {
       await target.scrollIntoViewIfNeeded();
       await expect(target).toBeInViewport({ ratio: 1 });
+    };
+    await reach(dialog.getByRole("tab", { name: "Débogage", exact: true }));
+    await reach(dialog.locator(".settings-language select"));
+    // The last control of each page that can be longer than the window.
+    for (const [name, last] of [
+      ["Jeu", "Vue par défaut"],
+      ["Vidéo", "Plein écran"],
+    ] as const) {
+      await dialog.getByRole("tab", { name, exact: true }).click();
+      await reach(dialog.getByRole("button", { name: last, exact: true }));
     }
   }
 });
@@ -479,8 +476,8 @@ test("the settings sheet keeps its size and every category fits its entry", asyn
     await page.setViewportSize(viewport);
     await page.locator(".settings-trigger").click();
     for (const [locale, names] of [
-      ["en", ["Rules", "Video", "Accessibility", "Audio", "Debug"]],
-      ["fr", ["Règles", "Vidéo", "Accessibilité", "Audio", "Débogage"]],
+      ["en", ["Rules", "Game", "Video", "Audio", "Debug"]],
+      ["fr", ["Règles", "Jeu", "Vidéo", "Audio", "Débogage"]],
     ] as const) {
       await dialog.locator(".settings-language select").selectOption(locale);
       await expect(dialog.getByRole("tab")).toHaveText([...names]);
@@ -519,35 +516,28 @@ test("the settings sheet keeps its size and every category fits its entry", asyn
       }
       for (const box of boxes) expect(box).toEqual(boxes[0]);
     }
-    // The video page needs no scrolling on any supported desktop.
-    await dialog.getByRole("tab", { name: "Vidéo", exact: true }).click();
-    expect(
-      await dialog
-        .locator(".settings-panel:not([hidden])")
-        .evaluate((panel) => panel.scrollHeight - panel.clientHeight),
-    ).toBe(0);
+    // These pages need no scrolling on any supported desktop.
+    for (const name of ["Jeu", "Vidéo"]) {
+      await dialog.getByRole("tab", { name, exact: true }).click();
+      expect(
+        await dialog
+          .locator(".settings-panel:not([hidden])")
+          .evaluate((panel) => panel.scrollHeight - panel.clientHeight),
+      ).toBe(0);
+    }
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
   }
 });
 
-test("Potato PC reduces motion by default and no graphics choice changes the saved answer", async ({
+test("only Potato PC goes without animations, whatever the device asks", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await page.locator(".personal-settings-trigger").click();
-  const video = page.getByRole("tab", { name: "Vidéo", exact: true });
-  const accessibility = page.getByRole("tab", {
-    name: "Accessibilité",
-    exact: true,
-  });
+  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   const graphics = page.getByRole("group", { name: "Graphismes", exact: true });
-  const motion = page.getByRole("group", {
-    name: "Réduire les animations",
-    exact: true,
-  });
-  const answer = (name: string) =>
-    motion.getByRole("radio", { name, exact: true });
   const quality = (name: string) =>
     graphics.getByRole("radio", { name, exact: true });
   const reduced = (value: "true" | "false") =>
@@ -557,95 +547,25 @@ test("Potato PC reduces motion by default and no graphics choice changes the sav
     "Faible",
     "Élevé",
   ]);
-  await quality("Potato PC").check();
-  await reduced("true");
-  await quality("Faible").check();
   await reduced("false");
   await quality("Potato PC").check();
-  await accessibility.click();
-  await expect(answer("Système")).toBeChecked();
-  await answer("Désactivé").check();
-  await reduced("false");
+  await reduced("true");
   await page.reload();
-  await reduced("false");
+  await reduced("true");
   await page.locator(".personal-settings-trigger").click();
-  await expect(quality("Potato PC")).toBeChecked();
-  await accessibility.click();
-  await expect(answer("Désactivé")).toBeChecked();
-  await answer("Activé").check();
-  await video.click();
-  await quality("Élevé").check();
-  await reduced("true");
-  await accessibility.click();
-  await expect(answer("Activé")).toBeChecked();
-  await answer("Système").check();
-  await reduced("false");
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await reduced("true");
-  await video.click();
+  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   await quality("Faible").check();
+  await reduced("false");
   await quality("Élevé").check();
-  await reduced("true");
-});
-
-test("System follows operating-system motion changes while explicit answers survive reload", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.locator(".personal-settings-trigger").click();
-  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
-  const motion = page.getByRole("group", {
-    name: "Réduire les animations",
-    exact: true,
-  });
-  await expect(
-    motion.getByRole("radio", { name: "Système", exact: true }),
-  ).toBeChecked();
-  await expect(page.locator("main")).toHaveAttribute(
-    "data-reduced-motion",
-    "false",
-  );
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(page.locator("main")).toHaveAttribute(
-    "data-reduced-motion",
-    "true",
-  );
-  await motion.getByRole("radio", { name: "Désactivé", exact: true }).check();
-  await expect(page.locator("main")).toHaveAttribute(
-    "data-reduced-motion",
-    "false",
-  );
-  await page.reload();
-  await expect(page.locator("main")).toHaveAttribute(
-    "data-reduced-motion",
-    "false",
-  );
-  await page.locator(".personal-settings-trigger").click();
-  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
-  await expect(
-    motion.getByRole("radio", { name: "Désactivé", exact: true }),
-  ).toBeChecked();
-  await motion.getByRole("radio", { name: "Activé", exact: true }).check();
+  await reduced("false");
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await expect(page.locator("main")).toHaveAttribute(
-    "data-reduced-motion",
-    "true",
-  );
-  await motion.getByRole("radio", { name: "Système", exact: true }).check();
-  await expect(page.locator("main")).toHaveAttribute(
-    "data-reduced-motion",
-    "false",
-  );
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(page.locator("main")).toHaveAttribute(
-    "data-reduced-motion",
-    "true",
-  );
+  await reduced("false");
 });
 
 test("Video enters and exits the browser fullscreen mode", async ({ page }) => {
   await page.goto("/");
   await page.locator(".personal-settings-trigger").click();
+  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   const fullscreen = page.getByRole("button", {
     name: "Plein écran",
     exact: true,
@@ -713,8 +633,8 @@ test("production measures the connection only while Debug is open, and shows bad
   await expect(page.locator(".lobby-network")).toHaveCount(0);
   await page.locator(".personal-settings-trigger").click();
   await expect(page.getByRole("tab")).toHaveText([
+    "Jeu",
     "Vidéo",
-    "Accessibilité",
     "Audio",
     "Débogage",
   ]);

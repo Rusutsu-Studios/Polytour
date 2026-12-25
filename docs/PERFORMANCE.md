@@ -12,11 +12,10 @@ removes the central town, cash reserves, beach parasols and the three corner
 models. Corner names, property levels and ownership, festival and championship
 markers, shields, kept cards, dice, pawns and legal board
 selection remain.
-Switching preserves the Canvas, WebGL context, zoom and camera framing. While
-the reduced-motion answer is System, Potato PC also reduces motion and shows game
-events in still pictures, without an animation frame between them. An explicit
-On or Off wins, and no graphics tier changes the saved answer. Game rules and
-the existing Director handlers are unchanged.
+Switching preserves the Canvas, WebGL context, zoom and camera framing. Potato PC
+is also the one tier without animations: it shows game events in still pictures,
+without an animation frame between them. Game rules and the existing Director
+handlers are unchanged.
 
 At the same CSS size, DPR 0.75 draws 43.75% fewer pixels than Low's DPR 1. The
 DOM HUD, decision dialogs and projected sale labels retain full resolution.
@@ -99,7 +98,7 @@ uses those invalid samples. No animation-scheduler bug was established.
 
 ## Implemented change
 
-The welcome gear opens **Video** settings before joining. During a match,
+The welcome gear opens the settings, with a **Video** page, before joining. During a match,
 **Pause > Settings > Video** opens the same panel. It presents **Low** and **High**
 beside Potato PC as explicit choices, with immediate effect and the same saved
 local preference.

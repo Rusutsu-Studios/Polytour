@@ -2095,7 +2095,7 @@ function SceneContent(props: BoardProps) {
       snap,
       cancel,
       animate: async (event, context) => {
-        if (context.still) return pictures.play(event, context);
+        if (context.reducedMotion) return pictures.play(event, context);
         // The price rises from the city while its money flies to the seller.
         if (event.type === "PropertySold")
           void showGain(event.tile, event.amount, context);
@@ -2661,10 +2661,7 @@ function SceneContent(props: BoardProps) {
             ),
           ]);
         } else if (event.type === "TurnAdvanced") {
-          passDice(
-            context.next,
-            context.reducedMotion ? undefined : context.playbackRate,
-          );
+          passDice(context.next, context.playbackRate);
           invalidate();
         } else if (event.type === "ChampionshipChanged") {
           if (event.host) await moveChampionship(event.host, context);

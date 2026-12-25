@@ -1,13 +1,14 @@
-import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
+import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import {
   OPENED_ELSEWHERE_CODE,
   PROTOCOL_VERSION,
   RoomConfigSchema,
 } from "../src/shared/protocol/index.js";
+import { test } from "./test.js";
+
+test.use({ lowGraphics: true });
 
 // These clocks run for minutes: a living board would draw each second of them.
-test.use({ reducedMotion: "reduce" });
-
 const credentials = {
   roomCode: "ABCD23",
   seat: 0,
