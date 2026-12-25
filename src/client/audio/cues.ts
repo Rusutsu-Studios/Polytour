@@ -63,26 +63,20 @@ export function cuesFor(
   event: GameEvent,
   context: Pick<
     AnimationContext,
-    | "previous"
-    | "next"
-    | "upcoming"
-    | "salary"
-    | "playbackRate"
-    | "reducedMotion"
+    "previous" | "next" | "upcoming" | "salary" | "playbackRate" | "still"
   >,
   localSeats: readonly Seat[],
 ): EventCues {
-  const still = context.reducedMotion;
   const local = (seat: Seat) => localSeats.includes(seat);
   const traveller = departing(event, context.upcoming);
   if (context.playbackRate > 1 && traveller === null) return SILENT;
   const main = (sound: SoundId, at = 0, own = true): EventCues => ({
-    main: { sound, at: still ? 0 : at, own },
+    main: { sound, at, own },
     steps: [],
   });
   switch (event.type) {
     case "DiceRolled":
-      return main("dice", DICE_IMPACT, local(event.seat));
+      return main("dice", context.still ? 0 : DICE_IMPACT, local(event.seat));
     case "PlayerMoved": {
       const from =
         event.from ??
@@ -103,7 +97,7 @@ export function cuesFor(
         ...(paid
           ? main("salary", times[atStart] ?? times.at(-1) ?? 0)
           : SILENT),
-        steps: still ? [] : times,
+        steps: times,
       };
     }
     case "SalaryPaid":
@@ -131,7 +125,11 @@ export function cuesFor(
     case "RentPaid":
       return event.amount > 0 && local(event.owner) ? main("rent") : SILENT;
     case "SentToIsland":
-      return main("island", ISLAND_IMPACT, local(event.seat));
+      return main(
+        "island",
+        context.still ? 0 : ISLAND_IMPACT,
+        local(event.seat),
+      );
     case "ChampionshipChanged":
       return event.host ? main("championship") : SILENT;
     case "TurnAdvanced": {

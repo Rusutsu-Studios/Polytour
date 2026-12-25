@@ -20,7 +20,6 @@ import {
   useSignOfLife,
 } from "./AbsentPlayers.js";
 import ActionButton from "./ActionButton.js";
-import BoardFallback from "./BoardFallback.js";
 import { BoardScene, SceneBoundary, SceneLoading } from "./BoardPreview.js";
 import {
   isAbsent,
@@ -38,6 +37,7 @@ import DecisionPanel from "./DecisionPanel.js";
 import DecisionWatch from "./DecisionWatch.js";
 import { eventText } from "./game-log.js";
 import Icon from "./Icon.js";
+import MatchFallback from "./MatchFallback.js";
 import MatchNews from "./MatchNews.js";
 import MatchResults from "./MatchResults.js";
 import type { MatchClockState } from "./match-clock.js";
@@ -624,7 +624,7 @@ export default function MatchView({
         <SceneBoundary
           onError={() => setBoardZoomAvailable(false)}
           fallback={
-            <BoardFallback
+            <MatchFallback
               state={game}
               onSelect={selectOnBoard}
               targets={pickTargets}

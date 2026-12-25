@@ -10,7 +10,7 @@ import type {
 import { netWorth } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
 import { translate as t } from "../i18n.js";
-import { fullMoney, money, playerStyle } from "./board-display.js";
+import { fullMoney, money, playerStyle, roundMoney } from "./board-display.js";
 import { botDifficultyName } from "./bot-display.js";
 import CoinIcon from "./CoinIcon.js";
 import { cardName } from "./chance-display.js";
@@ -219,6 +219,7 @@ export default function PlayerHud({
             : online
               ? null
               : t("Hors ligne", "Offline");
+  const worth = netWorth(game, player.seat);
   const owned = player.properties.length;
   const lots = t(
     `${owned} propriété${owned > 1 ? "s" : ""}`,
@@ -271,6 +272,22 @@ export default function PlayerHud({
                   : "calm"
           }
         />
+        {!player.bankrupt && (
+          <span
+            className="player-worth"
+            role="img"
+            aria-label={t(
+              `Fortune : ${roundMoney(worth)}`,
+              `Net worth: ${roundMoney(worth)}`,
+            )}
+            title={t(
+              `Fortune : ${fullMoney(worth)} (argent et propriétés)`,
+              `Net worth: ${fullMoney(worth)} (cash and properties)`,
+            )}
+          >
+            {roundMoney(worth)}
+          </span>
+        )}
         {!crowded && turn}
       </div>
       <div className="player-card-body">
@@ -290,8 +307,8 @@ export default function PlayerHud({
           className="player-cash"
           style={{ "--glyphs": fullMoney(cash).length } as CSSProperties}
           title={t(
-            `Fortune ${money(netWorth(game, player.seat))} · ${lots}`,
-            `Net worth ${money(netWorth(game, player.seat))} · ${lots}`,
+            `Fortune ${money(worth)} · ${lots}`,
+            `Net worth ${money(worth)} · ${lots}`,
           )}
         >
           <CoinIcon />

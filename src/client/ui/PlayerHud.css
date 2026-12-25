@@ -113,6 +113,25 @@
   overflow: visible;
 }
 
+/* Cash and properties together, on a plate at the foot of the piece: every
+   fortune is read at the same place, and the tags keep their room. */
+.player-worth {
+  position: absolute;
+  z-index: 2;
+  bottom: -4px;
+  left: 50%;
+  padding: 2px 8px 4px;
+  border: var(--outline-s);
+  border-radius: 9px;
+  background: var(--player-color);
+  color: var(--player-ink);
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
 /* Whose turn it is: the piece says it, from above in the bottom corners
    and from below in the top ones, so no piece is covered. */
 .player-turn {
@@ -153,8 +172,9 @@
   background: inherit;
   transform: rotate(45deg);
 }
+/* The plate stands between the piece and the words. */
 .player-card[data-corner^="top"] .player-turn {
-  top: calc(100% + 3px);
+  top: calc(100% + 9px);
   bottom: auto;
 }
 .player-card[data-corner$="right"] .player-turn {
@@ -467,6 +487,10 @@
     height: 44px;
     font-size: calc(23px * min(1, 9 / var(--glyphs, 9)));
   }
+  .player-worth {
+    padding-inline: 6px;
+    font-size: 15px;
+  }
   /* What the player does is said right after their name, like a bubble. */
   .player-turn {
     position: relative;
@@ -556,6 +580,9 @@
     }
     .player-card[data-corner^="bottom"] .player-name {
       max-width: 190px;
+    }
+    .player-worth {
+      font-size: 17px;
     }
     .player-card[data-corner^="bottom"]:is(.active, [data-absent])
       .player-name {
@@ -659,6 +686,10 @@ body:has(.show-dialog[open])
   }
   .player-tags > :is(span[data-status], .player-lots) {
     display: none;
+  }
+  .player-worth {
+    padding-inline: 5px;
+    font-size: 13px;
   }
   .player-turn {
     font-size: 12px;
