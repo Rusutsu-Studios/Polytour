@@ -440,6 +440,81 @@ test("a decision and a rent leave every card of a full table readable", async ({
   expect(await read()).not.toContain(false);
 });
 
+for (const count of [4, 8]) {
+  test(`the fortune of ${count} players is read without pointing at it`, async ({
+    page,
+  }) => {
+    const table = await tableOfEight(page, (state) => {
+      const owned = owning(state, 0);
+      return {
+        ...owned,
+        players: owned.players.slice(0, count).map((player) => ({
+          ...player,
+          // The widest amount: two digits, one after the comma.
+          cash: player.seat === 1 ? 32_460_000 : player.cash,
+          bankrupt: player.seat === 3,
+        })),
+      };
+    });
+    const worth = (seat: number) =>
+      page.locator(`.player-card[data-seat="${seat}"] .player-worth`);
+    // Two cities and their houses come on top of the cash.
+    await expect(worth(0)).toHaveText(/^2,[1-9]\sM$/);
+    await expect(worth(0)).toHaveAccessibleName(/^Fortune : 2,[1-9]\sM$/);
+    await expect(worth(1)).toHaveText(/^32,5\sM$/);
+    await expect(worth(2)).toHaveText(/^2\sM$/);
+    // Somebody out of the game has none left.
+    await expect(page.locator(".player-worth")).toHaveCount(count - 1);
+
+    // Seat 1 sits at the top: what they do is said under their plate.
+    table.events([
+      { type: "DecisionClosed" },
+      {
+        type: "TurnAdvanced",
+        activeSeat: 1,
+        round: 1,
+        roundSeatsRemaining: [1, 2],
+      },
+      {
+        type: "DecisionOpened",
+        pending: { kind: "roll", seat: 1, deadline: Date.now() + 60_000 },
+      },
+    ]);
+    await expect(page.locator(".player-turn")).toHaveText("Lance les dés");
+    for (const size of DESKTOP_SIZES) {
+      await page.setViewportSize(size);
+      await expect(async () => {
+        const { plates, parts } = await page.evaluate(() => {
+          const boxes = (selector: string) =>
+            [...document.querySelectorAll(selector)].map((element) => {
+              const { left, right, top, bottom } =
+                element.getBoundingClientRect();
+              return { left, right, top, bottom };
+            });
+          return {
+            plates: boxes(".player-worth"),
+            parts: boxes(".player-name, .player-tags > *"),
+          };
+        });
+        expect(plates).toHaveLength(count - 1);
+        for (const plate of plates) {
+          expect(plate.left).toBeGreaterThanOrEqual(0);
+          expect(plate.top).toBeGreaterThanOrEqual(0);
+          expect(plate.right).toBeLessThanOrEqual(size.width);
+          expect(plate.bottom).toBeLessThanOrEqual(size.height);
+          for (const part of parts)
+            expect(
+              plate.right <= part.left ||
+                part.right <= plate.left ||
+                plate.bottom <= part.top ||
+                part.bottom <= plate.top,
+            ).toBe(true);
+        }
+      }).toPass({ timeout: 5_000 });
+    }
+  });
+}
+
 test("the house of a player lights their spaces on the board", async ({
   page,
 }) => {

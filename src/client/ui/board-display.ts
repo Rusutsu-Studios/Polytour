@@ -309,3 +309,8 @@ export function money(value: number) {
     return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value / 1000)}\u00a0k`;
   return new Intl.NumberFormat(locale).format(value);
 }
+/** An amount to compare at a glance: 7,4 M, 645 k. */
+export function roundMoney(value: number) {
+  const step = Math.abs(value) >= 999_500 ? 100_000 : 1000;
+  return money(Math.round(value / step) * step);
+}
