@@ -65,6 +65,7 @@ export default defineConfig({
         "devices-return.spec.ts",
         "board-zoom.spec.ts",
         "interrupted-card.spec.ts",
+        "board-pace.spec.ts",
       ],
       use: { baseURL: remoteBaseURL ?? devURL },
     },

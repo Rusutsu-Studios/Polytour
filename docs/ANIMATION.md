@@ -706,7 +706,12 @@ allow commercial use and redistribution.
 
 - Tiles, houses, coins, and particles are **instanced**. Target < 150 draw calls.
 - Never allocate in `useFrame`; keep temp `Vector3`/`Quaternion` objects module-level.
-- `frameloop="demand"`; call `invalidate()` from GSAP's `onUpdate`. The town's
+- `frameloop="demand"`: something that moves once calls `invalidate()`, and GSAP's
+  `onUpdate` calls `redraw()` from `scene/use-redraw.ts`. GSAP runs before React Three
+  Fiber in a refresh, so `invalidate()` from there draws only one refresh in two;
+  `redraw()` draws them all, then one more picture, and the board rests again. A
+  television keeps one refresh in two for now: `drawsEveryRefresh` in that file decides,
+  and `e2e/board-pace.spec.ts` counts. The town's
   ambient life adds a capped 30 fps `invalidate()` loop to every board;
   Low graphics and reduced motion skip it and render only on demand. It never asks for
   a frame while the last one is being drawn, and when frames take over 40 ms it rests

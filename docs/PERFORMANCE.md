@@ -447,6 +447,28 @@ one pixel on the seam of its edge changes by 7 levels. Everything else is the sa
 No physical graphics card was measured, so this says nothing about frames per second. The
 number of pictures drawn is the same too: this makes each one cheaper.
 
+## Animations at every refresh - 25 December 2026
+
+The dice, the pawns and the money moved on one refresh of the screen in two: GSAP ran
+before React Three Fiber in a refresh, and the picture it asked for came at the next one.
+`scene/use-redraw.ts` asks for the next picture while one is being drawn. Pictures drawn
+per second of a 60 Hz screen, counted with a clock moved by hand, so on a computer that
+always keeps up:
+
+| | At rest | During a roll | During a walk | Next player |
+| --- | ---: | ---: | ---: | ---: |
+| High, before | 30.5 | 31 | 30.8 | 32 |
+| High, after | 30.5 | 60 | 60 | 60 |
+| Low, before | 0 | 31 | 30 | 30 |
+| Low, after | 0 | 60 | 60 | 60 |
+| Television, High, before and after | 30.5 | 31 | 30.8 | 32 |
+
+4 and 8 players give the same numbers. A computer has twice the pictures to draw while
+something moves; one that cannot follow draws between 30 and 60, less evenly than before.
+No physical graphics card was measured. A television keeps its rate until one is: the
+choice is `drawsEveryRefresh` in that file. `e2e/board-pace.spec.ts` counts both, and that
+the board rests again.
+
 ## Further work worth considering
 
 Test High and Low on a physical older integrated-GPU PC with an ordinary roll

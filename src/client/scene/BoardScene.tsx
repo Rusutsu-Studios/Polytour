@@ -183,6 +183,7 @@ import { useAmbientLife } from "./use-ambient-life.js";
 import { type ShotSubject, useBoardShot } from "./use-board-shot.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
+import { useRedraw } from "./use-redraw.js";
 
 // GSAP counts a frame of over half a second as a thirtieth: on a computer that
 // draws that slowly, a roll of the dice would take half a minute.
@@ -1377,6 +1378,7 @@ function SceneContent(props: BoardProps) {
         ? []
         : [props.picked];
   const { camera, scene, invalidate, size, gl, viewport } = useThree();
+  const redraw = useRedraw();
   const cameraRef = useRef(camera);
   cameraRef.current = camera;
   const departure = useRef(onDeparture);
@@ -1630,7 +1632,7 @@ function SceneContent(props: BoardProps) {
         die.quaternion.multiplyQuaternions(tremble, held.still[index]);
         keepDieOnBoard(die);
       }
-      invalidate();
+      redraw();
     }
     function takeDice(seat: Seat) {
       restDice();
@@ -1653,7 +1655,7 @@ function SceneContent(props: BoardProps) {
     function dropDice() {
       const before = held;
       if (!before || !letGoOfDice()) return;
-      const timeline = gsap.timeline({ onUpdate: invalidate });
+      const timeline = gsap.timeline({ onUpdate: redraw });
       for (const [index, die] of dice.current.entries()) {
         if (!die) continue;
         const [x, y, z] = DIE_REST[index];
@@ -1711,7 +1713,7 @@ function SceneContent(props: BoardProps) {
       if (seat === diceSeat) return;
       restDice();
       diceSeat = seat;
-      const timeline = gsap.timeline({ onUpdate: invalidate });
+      const timeline = gsap.timeline({ onUpdate: redraw });
       const { hop, apart, height } = DICE_PASS;
       const fade = { value: 0 };
       const inks = [
@@ -1864,7 +1866,7 @@ function SceneContent(props: BoardProps) {
       return new Promise<void>((resolve) => {
         const timeline = gsap.timeline({
           paused: true,
-          onUpdate: invalidate,
+          onUpdate: redraw,
           onComplete: () => {
             timelines.current.delete(timeline);
             resolve();
@@ -1963,7 +1965,7 @@ function SceneContent(props: BoardProps) {
         onUpdate: () => {
           keys.current?.move(tile, key.offset);
           pawn.position.y = height + key.offset;
-          invalidate();
+          redraw();
         },
       });
       settling.timeScale(rate);
@@ -2922,6 +2924,7 @@ function SceneContent(props: BoardProps) {
   }, [
     preview,
     invalidate,
+    redraw,
     growth,
     sparkProgress,
     sparkTransform,
