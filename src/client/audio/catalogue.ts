@@ -47,6 +47,19 @@ export const MUSIC = {
 } as const satisfies Record<string, AudioCredit>;
 export type MusicId = keyof typeof MUSIC;
 
+/**
+ * Milliseconds, as `tools/audio/build.ts` reports them. Every player's schedule
+ * comes from these; `tools/ci/music-lengths.test.ts` compares them with the files.
+ */
+export const MUSIC_LENGTHS: Record<MusicId, number> = {
+  "local-forecast-elevator": 188_753,
+  "bossa-antigua": 280_870,
+  "lobby-time": 188_233,
+  "bassa-island": 122_644,
+  "plain-loafer": 85_478,
+  "peppy-pepe": 157_413,
+};
+
 export const SOUNDS = {
   dice: kenney("die-throw-2 (Casino Audio)", "casino-audio"),
   "step-1": kenney("impactWood_light_000 (Impact Sounds)", "impact-sounds"),

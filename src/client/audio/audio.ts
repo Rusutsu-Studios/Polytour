@@ -1,6 +1,7 @@
 import { Howl, Howler } from "howler";
 import type { Seat } from "../../shared/engine/index.js";
 import { director } from "../director/director.js";
+import { serverClock } from "../net/server-clock.js";
 import { getSettings, subscribeSettings } from "../settings/store.js";
 import { audioUrl, SOUND_IDS, type SoundId } from "./catalogue.js";
 import { GameSounds } from "./game-sounds.js";
@@ -27,7 +28,7 @@ export function startAudio(localSeats: () => readonly Seat[]) {
   const music = new MusicPlayer({
     open: openTrack,
     after,
-    random: Math.random,
+    now: () => serverClock.now(),
   });
   let soundGain = 0;
   const playing = new Map<SoundId, number>();
@@ -69,7 +70,9 @@ export function startAudio(localSeats: () => readonly Seat[]) {
     if (soundGain > 0) loadEffects();
     else sounds.cancel();
     music.setGain(MIX.music * volumeGain(musicVolume));
-    music.setActive(audible && musicVolume > 0);
+    const musical = audible && musicVolume > 0;
+    serverClock.setWanted(musical);
+    music.setActive(musical);
   };
   const follow = () =>
     music.setScene(director.getSnapshot().viewState ? "game" : "lobby");
@@ -84,6 +87,7 @@ export function startAudio(localSeats: () => readonly Seat[]) {
   return () => {
     for (const stop of stops) stop();
     document.removeEventListener("visibilitychange", sync);
+    serverClock.setWanted(false);
     music.dispose();
     Howler.unload();
   };

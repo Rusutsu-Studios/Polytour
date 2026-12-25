@@ -43,6 +43,7 @@ import {
   rememberSeat,
   renewSeat,
 } from "./saved-seats.js";
+import { serverClock } from "./server-clock.js";
 import { parseServerMessage } from "./server-message.js";
 import { answeredElsewhere } from "./shared-answers.js";
 
@@ -360,6 +361,7 @@ export function useRoom(credentials: RoomCredentials | null, tv = false) {
           return;
         }
         if (!welcomed && message.type !== "welcome") return;
+        serverClock.heard(ws);
         switch (message.type) {
           case "welcome": {
             if (message.protocolVersion !== PROTOCOL_VERSION) {
@@ -379,6 +381,7 @@ export function useRoom(credentials: RoomCredentials | null, tv = false) {
             attempt = 0;
             if (welcomeTimer) clearTimeout(welcomeTimer);
             debugController.welcome(ws, message.roomDebugVersion);
+            serverClock.setSocket(ws);
             updateConnection("online");
             setError(null);
             sequence.current = message.seq;
@@ -645,6 +648,7 @@ export function useRoom(credentials: RoomCredentials | null, tv = false) {
             setConsidering({ seat: message.seat, tile: message.tile });
             break;
           case "pong":
+            serverClock.receive(ws, message);
             break;
         }
       });

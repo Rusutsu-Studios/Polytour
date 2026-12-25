@@ -132,6 +132,10 @@ debug socket has been removed; `/api/health` remains.
   bounded per-socket FIFO retains expired/suspended attempts so a late fixed pong
   cannot be attributed to a new measurement. Socket replacement resets that FIFO.
   Old servers without the capability are never sent these new debug messages.
+- `ping {t}` returns `pong {t, serverNow}`, with `t` unchanged. The client sends five in
+  a row after `welcome`, only while it plays music: the music is at the same place for
+  everybody (see ANIMATION.md, Sound). It asks again at most every five minutes, and only
+  just after a message of the room. `serverNow` is taken as the middle of the round trip.
 - The room leader is `lobby.hostSeat`: the creator, until they hand the role on.
   During a match, and on its results, a leader who is gone (see `absent` below)
   loses the role to the first person clockwise who is there with their own device.
@@ -539,7 +543,7 @@ type ServerMessage =
   | { type: "presence"; seat: Seat; status: "online" | "away" | "bot" }
   | { type: "emote"; seat: Seat; emote: EmoteId }
   | { type: "chat"; seat: Seat; text: string }
-  | { type: "pong"; t: number; serverNow: number };   // clock offset for countdown rings
+  | { type: "pong"; t: number; serverNow: number };   // clock offset, for the shared music
 ```
 
 `welcome` is **always** the first message the server sends on a socket, on first

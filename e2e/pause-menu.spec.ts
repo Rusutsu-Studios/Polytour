@@ -144,6 +144,16 @@ async function expectSharedPing(
     .toBe(true);
 }
 
+/**
+ * The music asks a room for its time whenever it likes, counted from the opening of
+ * the page. The proof of life of a page that returns carries the time of day.
+ */
+function isMusicPing(raw: string) {
+  if (!raw.startsWith("{")) return false;
+  const { type, t = 0 } = JSON.parse(raw) as { type: string; t?: number };
+  return type === "ping" && t < Date.UTC(2020, 0);
+}
+
 /** Deterministic authoritative frames; no room or gameplay action is sent to the Worker. */
 async function enterMatch(page: Page, options: MatchFixtureOptions = {}) {
   const now = Date.now();
@@ -192,6 +202,7 @@ async function enterMatch(page: Page, options: MatchFixtureOptions = {}) {
     socket = ws;
     connections += 1;
     ws.onMessage((raw) => {
+      if (isMusicPing(String(raw))) return;
       messages.push(String(raw));
       if (String(raw) === DEBUG_PING_REQUEST) {
         debugPings.push(ws);

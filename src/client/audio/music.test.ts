@@ -1,48 +1,54 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MusicId } from "./catalogue.js";
 import { AUDIO_TIMING } from "./mix.js";
-import { MusicPlayer, type MusicTrack, PLAYLISTS } from "./music.js";
+import { MusicPlayer, type MusicTrack } from "./music.js";
+import { type Airing, airingAt } from "./timeline.js";
 
-const LENGTH = 60_000;
+const DOWNLOAD = 400;
 
-function setup() {
-  const opened: {
-    id: MusicId;
-    gain: number;
-    playing: boolean;
-    unloaded: boolean;
-    fades: number[];
-    fail: () => void;
-  }[] = [];
-  let seed = 1;
+type Opened = {
+  id: MusicId;
+  gain: number;
+  playing: boolean;
+  unloaded: boolean;
+  fades: number[];
+  position: () => number;
+  fail: () => void;
+};
+
+/** One player's screen. `skew` is how wrong the clock it goes by is. */
+function setup({ skew = 0, download = DOWNLOAD, offline = false } = {}) {
+  const opened: Opened[] = [];
+  const clock = { skew };
+  const now = () => Date.now() + clock.skew;
   const player = new MusicPlayer({
-    open: (id, onFailure): MusicTrack => {
-      let position = 0;
-      let since = 0;
-      const track = {
+    open: (id, position, on): MusicTrack => {
+      const track: Opened = {
         id,
         gain: 0,
         playing: false,
         unloaded: false,
-        fades: [] as number[],
-        fail: onFailure,
+        fades: [],
+        position,
+        fail: on.failure,
       };
       opened.push(track);
+      setTimeout(() => {
+        if (track.unloaded) return;
+        if (offline) on.failure();
+        else on.ready();
+      }, download);
       return {
         play: () => {
           track.playing = true;
-          since = Date.now();
         },
         pause: () => {
-          position += Date.now() - since;
           track.playing = false;
         },
         fade: (gain, duration) => {
           track.gain = gain;
           track.fades.push(duration);
         },
-        remaining: () =>
-          track.playing ? LENGTH - position - (Date.now() - since) : null,
         unload: () => {
           track.unloaded = true;
           track.playing = false;
@@ -53,118 +59,189 @@ function setup() {
       const timer = setTimeout(callback, delay);
       return () => clearTimeout(timer);
     },
-    random: () => {
-      seed = (seed * 16_807) % 2_147_483_647;
-      return seed / 2_147_483_647;
-    },
+    now,
   });
   player.setGain(0.2);
   return {
     player,
     opened,
+    clock,
+    airing: () => airingAt("game", now()),
     audible: () => opened.filter(({ playing, gain }) => playing && gain > 0),
   };
 }
+const heard = ({ audible }: ReturnType<typeof setup>) =>
+  audible().map(({ id, position }) => ({ id, position: position() }));
+const until = ({ startsAt }: Airing) => startsAt - Date.now();
 
 describe("background music", () => {
-  beforeEach(() => void vi.useFakeTimers());
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // The middle of a piece, far from any change.
+    vi.setSystemTime(airingAt("game", Date.UTC(2026, 11, 25)).next.startsAt);
+    vi.advanceTimersByTime(20_000);
+  });
   afterEach(() => vi.useRealTimers());
 
   it("plays the elevator piece in the lobby and crossfades into the match", () => {
-    const { player, opened, audible } = setup();
+    const { player, opened, audible, airing } = setup();
     player.setScene("lobby");
     expect(opened).toEqual([]);
     player.setActive(true);
-    expect(opened.map(({ id }) => id)).toEqual(["local-forecast-elevator"]);
+    vi.advanceTimersByTime(DOWNLOAD);
+    expect(audible().map(({ id }) => id)).toEqual(["local-forecast-elevator"]);
     player.setScene("game");
-    expect(opened).toHaveLength(2);
-    expect(PLAYLISTS.game).toContain(opened[1]?.id);
-    // Both still sound while one leaves and the other comes in.
+    // The lobby goes on until the music of the match is there.
+    expect(opened[1]?.id).toBe(airing().current.id);
+    expect(audible()).toEqual([opened[0]]);
+    vi.advanceTimersByTime(DOWNLOAD);
+    expect(audible()).toEqual([opened[1]]);
     expect(opened[0]).toMatchObject({ playing: true, gain: 0 });
     expect(opened[0]?.fades.at(-1)).toBe(AUDIO_TIMING.sceneFade);
     vi.advanceTimersByTime(AUDIO_TIMING.sceneFade);
     expect(opened[0]?.unloaded).toBe(true);
-    expect(audible()).toHaveLength(1);
     player.setScene("lobby");
-    expect(opened[2]?.id).toBe("local-forecast-elevator");
+    vi.advanceTimersByTime(DOWNLOAD);
+    expect(audible().map(({ id }) => id)).toEqual(["local-forecast-elevator"]);
   });
 
-  it("goes through every piece before a repeat, never the same twice running", () => {
-    const { player, opened, audible } = setup();
-    player.setScene("game");
-    player.setActive(true);
+  it("plays the same thing at the same time in every match", () => {
+    const first = setup();
+    first.player.setScene("game");
+    first.player.setActive(true);
+    vi.advanceTimersByTime(47_000);
+    const second = setup({ download: 3_000 });
+    second.player.setScene("game");
+    second.player.setActive(true);
     for (let index = 0; index < 60; index++) {
-      vi.advanceTimersByTime(LENGTH / 4);
-      expect(audible()).toHaveLength(1);
+      vi.advanceTimersByTime(31_000);
+      expect(heard(first)).toHaveLength(1);
+      expect(heard(second)).toEqual(heard(first));
     }
-    const ids = opened.map(({ id }) => id);
-    expect(ids.length).toBeGreaterThan(12);
-    expect(new Set(ids.slice(0, 5)).size).toBe(5);
-    expect(new Set(ids.slice(5, 10)).size).toBe(5);
-    for (let index = 1; index < ids.length; index++)
-      expect(ids[index]).not.toBe(ids[index - 1]);
-    expect(opened.filter(({ unloaded }) => !unloaded).length).toBeLessThan(3);
+    const ids = first.opened.map(({ id }) => id);
+    expect(ids.length).toBeGreaterThan(8);
+    for (const { opened } of [first, second])
+      expect(opened.filter(({ unloaded }) => !unloaded).length).toBeLessThan(3);
   });
 
-  it("starts the next piece as the current one ends", () => {
-    const { player, opened } = setup();
+  it("downloads the next piece ahead and starts it on time", () => {
+    const { player, opened, audible, airing } = setup();
     player.setScene("game");
     player.setActive(true);
-    vi.advanceTimersByTime(LENGTH - AUDIO_TIMING.crossfade - 1_000);
+    const { next } = airing();
+    vi.advanceTimersByTime(until(next) - 31_000);
     expect(opened).toHaveLength(1);
-    vi.advanceTimersByTime(1_500);
-    expect(opened).toHaveLength(2);
+    vi.advanceTimersByTime(2_000);
+    expect(opened.map(({ id }) => id)).toEqual([opened[0]?.id, next.id]);
+    vi.advanceTimersByTime(until(next) - 1);
+    expect(audible()).toEqual([opened[0]]);
+    vi.advanceTimersByTime(2);
+    expect(audible()).toEqual([opened[1]]);
     expect(opened[0]).toMatchObject({ gain: 0, playing: true });
+    expect(opened[1]?.fades).toEqual([AUDIO_TIMING.crossfade]);
+    expect(opened[1]?.position()).toBeLessThan(5);
   });
 
-  it("pauses when muted and resumes the same piece", () => {
+  it("resumes the same piece after a short mute, without a new download", () => {
     const { player, opened, audible } = setup();
     player.setScene("game");
     player.setActive(true);
-    vi.advanceTimersByTime(10_000);
+    vi.advanceTimersByTime(5_000);
     player.setActive(false);
-    vi.advanceTimersByTime(120_000);
+    vi.advanceTimersByTime(10_000);
     expect(audible()).toEqual([]);
-    expect(opened).toHaveLength(1);
+    expect(opened[0]).toMatchObject({ playing: false, unloaded: false });
     player.setActive(true);
+    vi.advanceTimersByTime(1_000);
     expect(opened).toHaveLength(1);
     expect(opened[0]).toMatchObject({ playing: true, gain: 0.2 });
+  });
+
+  it("comes back to what the others hear after a long mute", () => {
+    const { player, opened, audible, airing } = setup();
+    player.setScene("game");
+    player.setActive(true);
+    vi.advanceTimersByTime(5_000);
+    player.setActive(false);
+    const { next } = airing();
+    vi.advanceTimersByTime(until(next) + 10_000);
+    // Muted, nothing is downloaded.
+    expect(opened).toHaveLength(1);
+    player.setActive(true);
+    vi.advanceTimersByTime(DOWNLOAD);
+    expect(audible().map(({ id }) => id)).toEqual([next.id]);
+    expect(opened[0]?.unloaded).toBe(true);
   });
 
   it("starts the right piece when the scene changed while muted", () => {
     const { player, opened, audible } = setup();
     player.setScene("game");
     player.setActive(true);
+    vi.advanceTimersByTime(DOWNLOAD);
     player.setActive(false);
     player.setScene("lobby");
     vi.advanceTimersByTime(5_000);
     expect(audible()).toEqual([]);
     player.setActive(true);
+    vi.advanceTimersByTime(DOWNLOAD);
     expect(audible().map(({ id }) => id)).toEqual(["local-forecast-elevator"]);
     expect(opened).toHaveLength(2);
+    expect(opened[0]?.unloaded).toBe(true);
+  });
+
+  it("changes piece when the server says that its clock was wrong", () => {
+    const { player, audible, clock, airing } = setup({ skew: 600_000 });
+    player.setScene("game");
+    player.setActive(true);
+    vi.advanceTimersByTime(5_000);
+    clock.skew = 0;
+    vi.advanceTimersByTime(1_000);
+    const { id, startsAt } = airing().current;
+    expect(audible()).toHaveLength(1);
+    expect(audible()[0]?.id).toBe(id);
+    expect(audible()[0]?.position()).toBe(Date.now() - startsAt);
   });
 
   it("steps back behind the applause and returns", () => {
     const { player, opened } = setup();
     player.setScene("game");
     player.setActive(true);
+    vi.advanceTimersByTime(DOWNLOAD);
     player.duck(0.5, 5_000);
     expect(opened[0]?.gain).toBeCloseTo(0.1);
     vi.advanceTimersByTime(5_000);
     expect(opened[0]?.gain).toBeCloseTo(0.2);
   });
 
-  it("gives up after a few failed downloads and tries again on a new scene", () => {
-    const { player, opened } = setup();
+  it("opens a piece that breaks while it plays again", () => {
+    const { player, opened, audible } = setup();
     player.setScene("game");
     player.setActive(true);
-    for (let index = 0; index < 10; index++) {
-      // Each one fails as soon as it opens, five seconds after the last.
-      opened.at(-1)?.fail();
-      vi.advanceTimersByTime(5_000);
-    }
+    vi.advanceTimersByTime(5_000);
+    opened[0]?.fail();
+    expect(opened[0]?.unloaded).toBe(true);
+    vi.advanceTimersByTime(5_000 + DOWNLOAD);
+    expect(audible()).toEqual([opened[1]]);
+  });
+
+  it("gives up after a few failed downloads and tries again on a new scene", () => {
+    const { player, opened } = setup({ offline: true });
+    player.setScene("game");
+    player.setActive(true);
+    vi.advanceTimersByTime(60_000);
     expect(opened).toHaveLength(3);
     player.setScene("lobby");
     expect(opened).toHaveLength(4);
+  });
+
+  it("downloads and plays nothing more once it is over", () => {
+    const { player, opened, audible } = setup();
+    player.setScene("game");
+    player.setActive(true);
+    player.dispose();
+    vi.advanceTimersByTime(600_000);
+    expect(audible()).toEqual([]);
+    expect(opened.map(({ unloaded }) => unloaded)).toEqual([true]);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

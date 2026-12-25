@@ -659,13 +659,29 @@ Rules that keep it quiet:
   was pending.
 - Muting or hiding the tab stops the current sound and everything planned after it.
 
-Music: one piece in the lobby, a shuffled playlist of five in a match, 3 s
-crossfades between pieces and 2 s between scenes. It pauses when the tab is hidden
-or the sound is muted, resumes where it was, and steps back behind the final crowd.
-`track.ts` plays it through a bare media element and never seeks: Workers Static
-Assets ignore range requests, so Chromium can only seek a streamed piece to its
-start. The Vite dev server accepts them and hides the problem; check music changes
-on the production build.
+Music: one piece in the lobby, a playlist of five in a match, 3 s crossfades between
+pieces and 2 s between scenes. It steps back behind the final crowd, and pauses when
+the tab is hidden or the sound is muted.
+
+It works like a radio: everybody hears the same piece at the same moment, in one match
+and from one match to another. `timeline.ts` derives the piece and the place in it from
+the time alone, so no message carries it: rounds of the playlist follow each other, each
+shuffled by its own number. A pause never holds the music back: whoever returns, reloads or
+joins late lands where the others are. After changing a piece or its cut, update
+`MUSIC_LENGTHS` in `catalogue.ts`; a test compares it with the files.
+
+- The time is the server's (`net/server-clock.ts`): five pings when a player who hears
+  music enters a room. Later, five minutes or more after the last ones, five others ride
+  on a message of the room, so they never wake one that sleeps. The quickest answer
+  counts. On the home page, before any room, it is the computer's own time.
+- `track.ts` downloads a piece whole (1 to 3 MB) and plays it from memory with a bare
+  media element. Workers Static Assets ignore range requests, so Chromium can only move
+  a streamed piece to its start. The Vite dev server accepts them and hides the problem;
+  check music changes on the production build. The next piece comes 30 s ahead, and the
+  piece before goes on until the new one is there.
+- A piece starts silent, finds its place, then fades in. Up to 20 ms away it is left
+  alone; up to 250 ms it plays at most 1% faster or slower until it is back; further, it
+  fades out for a moment and jumps.
 
 Levels: every file is built at the same loudness, so `mix.ts` is the only place
 that decides what stands out. Volumes (music, effects) and the mute are saved with

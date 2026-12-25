@@ -1,57 +1,57 @@
 import type { MusicId } from "./catalogue.js";
 import { AUDIO_TIMING } from "./mix.js";
+import { type Airing, airingAt, type MusicScene } from "./timeline.js";
 
-/** Where the player is: the home screen and waiting room, or a match. */
-export type MusicScene = "lobby" | "game";
-
-export const PLAYLISTS: Record<MusicScene, readonly MusicId[]> = {
-  lobby: ["local-forecast-elevator"],
-  game: [
-    "bossa-antigua",
-    "lobby-time",
-    "bassa-island",
-    "plain-loafer",
-    "peppy-pepe",
-  ],
-};
-
-/** One piece being streamed. */
+/** One piece, which keeps itself where the timeline says. */
 export type MusicTrack = {
+  /** Plays, from the place everybody has reached. */
   play: () => void;
   pause: () => void;
   /** Moves the volume to this gain, from wherever it is. */
   fade: (gain: number, duration: number) => void;
-  /** Milliseconds left, or null while the length is unknown. */
-  remaining: () => number | null;
   /** Stops it and frees its download. */
   unload: () => void;
 };
 export type MusicOutput = {
-  open: (id: MusicId, onFailure: () => void) => MusicTrack;
+  open: (
+    id: MusicId,
+    /** Milliseconds into the piece at which everybody is now. */
+    position: () => number,
+    on: { ready: () => void; failure: () => void },
+  ) => MusicTrack;
   after: (delay: number, callback: () => void) => () => void;
-  random: () => number;
+  /** The time every player shares: the server's. */
+  now: () => number;
 };
+type Loaded = Airing & { handle: MusicTrack; ready: boolean };
 
 const CHECK_EVERY = 500;
+/** The next piece downloads this long before its start, so that it is on time. */
+const LOAD_AHEAD = 30_000;
 const RETRY_AFTER = 5_000;
 /** Offline or blocked: stay silent until the scene changes or sound returns. */
 const MAX_FAILURES = 3;
 
+const same = (a: Airing | null, b: Airing) =>
+  a?.id === b.id && a.startsAt === b.startsAt;
+
 /**
- * The background music: one piece per scene, crossfaded at its end into the
- * next one of a shuffled playlist, and into the other scene's when it changes.
+ * The background music. The timeline says which piece plays; this follows it,
+ * crossfading from one piece to the next and from one scene to the other.
  */
 export class MusicPlayer {
   private output: MusicOutput;
   private scene: MusicScene | null = null;
-  private track: { id: MusicId; handle: MusicTrack } | null = null;
-  private bag: MusicId[] = [];
-  private lastId: MusicId | null = null;
+  /** The piece being heard, or paused while the sound is off. */
+  private track: Loaded | null = null;
+  /** The piece that takes over once it is downloaded and its time has come. */
+  private coming: Loaded | null = null;
   private gain = 0;
   private level = 1;
   private active = false;
   private failures = 0;
   private cancelCheck: (() => void) | null = null;
+  private cancelRetry: (() => void) | null = null;
   private cancelPause: (() => void) | null = null;
   private cancelDuck: (() => void) | null = null;
   private leaving = new Map<MusicTrack, () => void>();
@@ -63,10 +63,8 @@ export class MusicPlayer {
   setScene(scene: MusicScene) {
     if (scene === this.scene) return;
     this.scene = scene;
-    this.bag = [];
-    this.failures = 0;
-    if (this.active) this.next(AUDIO_TIMING.sceneFade);
-    else this.drop();
+    this.forgive();
+    this.follow();
   }
 
   setGain(gain: number) {
@@ -75,37 +73,31 @@ export class MusicPlayer {
     if (this.active) this.track?.handle.fade(this.gain * this.level, 60);
   }
 
-  /** Muted or hidden, the music pauses and later resumes where it was. */
+  /** Muted or hidden, the music pauses. It comes back where the others are. */
   setActive(active: boolean) {
     if (active === this.active) return;
     this.active = active;
     this.cancelPause?.();
     this.cancelPause = null;
-    const handle = this.track?.handle;
+    const { track } = this;
     if (!active) {
-      this.cancelCheck?.();
-      this.cancelCheck = null;
-      for (const [track, cancel] of this.leaving) {
-        cancel();
-        track.unload();
-      }
-      this.leaving.clear();
-      if (!handle) return;
-      handle.fade(0, AUDIO_TIMING.pauseFade);
+      this.quiet();
+      if (!track) return;
+      track.handle.fade(0, AUDIO_TIMING.pauseFade);
       this.cancelPause = this.output.after(AUDIO_TIMING.pauseFade, () => {
         this.cancelPause = null;
-        handle.pause();
+        track.handle.pause();
       });
       return;
     }
-    this.failures = 0;
-    if (!handle) {
-      this.next(AUDIO_TIMING.sceneFade);
-      return;
+    this.forgive();
+    if (track && this.scene) {
+      if (same(track, airingAt(this.scene, this.output.now()).current)) {
+        track.handle.play();
+        track.handle.fade(this.gain * this.level, AUDIO_TIMING.pauseFade);
+      } else this.drop();
     }
-    handle.play();
-    handle.fade(this.gain * this.level, AUDIO_TIMING.pauseFade);
-    this.watch();
+    this.follow();
   }
 
   /** Steps back for a while, behind a sound that carries the moment. */
@@ -121,16 +113,24 @@ export class MusicPlayer {
   }
 
   dispose() {
-    this.cancelCheck?.();
-    this.cancelPause?.();
+    this.active = false;
     this.cancelDuck?.();
+    this.quiet();
+    this.drop();
+  }
+
+  /** Leaves the current piece alone: no other one is heard, awaited or loaded. */
+  private quiet() {
+    this.cancelCheck?.();
+    this.cancelCheck = null;
+    this.forgive();
+    this.coming?.handle.unload();
+    this.coming = null;
     for (const [track, cancel] of this.leaving) {
       cancel();
       track.unload();
     }
     this.leaving.clear();
-    this.drop();
-    this.active = false;
   }
 
   private drop() {
@@ -140,27 +140,60 @@ export class MusicPlayer {
     this.track = null;
   }
 
-  /** Every piece once in a random order, never the same one twice in a row. */
-  private draw(scene: MusicScene): MusicId {
-    if (!this.bag.length) {
-      this.bag = [...PLAYLISTS[scene]];
-      for (let index = this.bag.length - 1; index > 0; index--) {
-        const other = Math.floor(this.output.random() * (index + 1));
-        const swapped = this.bag[index] as MusicId;
-        this.bag[index] = this.bag[other] as MusicId;
-        this.bag[other] = swapped;
-      }
-      if (this.bag.length > 1 && this.bag.at(-1) === this.lastId)
-        this.bag.reverse();
-    }
-    const id = this.bag.pop() as MusicId;
-    this.lastId = id;
-    return id;
+  private forgive() {
+    this.failures = 0;
+    this.cancelRetry?.();
+    this.cancelRetry = null;
   }
 
-  private next(fade: number) {
-    const { scene } = this;
-    if (!scene || !this.active) return;
+  /** Brings the music to what the timeline says, now and at each change. */
+  private follow() {
+    this.cancelCheck?.();
+    this.cancelCheck = null;
+    if (!this.scene || !this.active) return;
+    const now = this.output.now();
+    const { current, next } = airingAt(this.scene, now);
+    // The piece before goes on until this one can be heard.
+    if (!same(this.track, current)) {
+      this.load(current);
+      if (this.coming?.ready) this.enter(this.coming, now);
+    } else if (next.startsAt - now <= LOAD_AHEAD) this.load(next);
+    else this.load(null);
+    this.cancelCheck = this.output.after(
+      Math.max(1, Math.min(CHECK_EVERY, next.startsAt - now)),
+      () => this.follow(),
+    );
+  }
+
+  private load(airing: Airing | null) {
+    if (airing ? same(this.coming, airing) : !this.coming) return;
+    this.coming?.handle.unload();
+    this.coming = null;
+    if (!airing || this.cancelRetry || this.failures >= MAX_FAILURES) return;
+    const loaded: Loaded = {
+      ...airing,
+      ready: false,
+      handle: this.output.open(
+        airing.id,
+        () => this.output.now() - airing.startsAt,
+        {
+          ready: () => {
+            loaded.ready = true;
+            if (this.coming === loaded) this.follow();
+          },
+          failure: () => this.failed(loaded),
+        },
+      ),
+    };
+    this.coming = loaded;
+  }
+
+  private enter(loaded: Loaded, now: number) {
+    // On time, it starts over the end of the piece before.
+    const fade =
+      now - loaded.startsAt < AUDIO_TIMING.crossfade
+        ? AUDIO_TIMING.crossfade
+        : AUDIO_TIMING.sceneFade;
     const previous = this.track?.handle;
     if (previous) {
       previous.fade(0, fade);
@@ -172,35 +205,23 @@ export class MusicPlayer {
         }),
       );
     }
-    const id = this.draw(scene);
-    const handle = this.output.open(id, () => this.failed(handle));
-    this.track = { id, handle };
-    handle.play();
-    handle.fade(this.gain * this.level, fade);
-    this.watch();
+    this.coming = null;
+    this.track = loaded;
+    this.failures = 0;
+    loaded.handle.play();
+    loaded.handle.fade(this.gain * this.level, fade);
   }
 
-  private failed(handle: MusicTrack) {
-    if (this.track?.handle !== handle) return;
-    this.drop();
-    this.cancelCheck?.();
-    this.cancelCheck = null;
+  private failed(loaded: Loaded) {
+    if (loaded === this.track) this.track = null;
+    else if (loaded === this.coming) this.coming = null;
+    else return;
+    loaded.handle.unload();
     this.failures += 1;
-    if (this.active && this.failures < MAX_FAILURES)
-      this.cancelCheck = this.output.after(RETRY_AFTER, () =>
-        this.next(AUDIO_TIMING.sceneFade),
-      );
-  }
-
-  private watch() {
-    this.cancelCheck?.();
-    this.cancelCheck = this.output.after(CHECK_EVERY, () => {
-      this.cancelCheck = null;
-      const left = this.track?.handle.remaining() ?? null;
-      if (left !== null) this.failures = 0;
-      if (left !== null && left <= AUDIO_TIMING.crossfade)
-        this.next(AUDIO_TIMING.crossfade);
-      else this.watch();
+    this.cancelRetry?.();
+    this.cancelRetry = this.output.after(RETRY_AFTER, () => {
+      this.cancelRetry = null;
+      this.follow();
     });
   }
 }
