@@ -678,13 +678,14 @@ type QueueServerMessage =
 
 ## Versioning
 
-`welcome` includes `protocolVersion`. On mismatch the client shows "Update
-available" and reloads (the service worker fetches the new build). Never deploy a
-protocol change that old clients can misread silently - bump the version.
+`welcome` includes `protocolVersion`. On mismatch the client stops, says that the
+game was updated and asks the player to refresh the page, which always loads the
+latest build. Never deploy a protocol change that old clients can misread silently -
+bump the version.
 
 Every deploy restarts the Durable Objects and drops their WebSockets, so every open
 client reconnects to the new code within seconds. That reconnect's `welcome` is
 where a mismatch is caught, which is why `welcome` is never skipped. A deploy also
-removes the previous build's hashed chunks: an old client that later lazy-loads the
-3D scene gets a failed import. The client listens for Vite's `vite:preloadError` and
-reloads (after restoring the room code from the URL).
+removes the previous build's hashed chunks: an old client that did not fetch the
+match yet gets a failed import. `useMatchView` in `App.tsx` then opens the page again
+once when a match starts, and the player keeps their seat.

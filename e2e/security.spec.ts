@@ -115,8 +115,8 @@ test("lets browsers keep the files named after their content, and no other", asy
   const year = "public, max-age=31536000, immutable";
   expect(await cache(script)).toEqual([200, year]);
 
-  // The pawns and the sounds keep their name when they change. Browsers ask for a
-  // sound in parts.
+  // The pawns and the sounds keep their name when they change. Cloudflare sets no
+  // Cache-Control of its own when a browser asks for a part of a file.
   const again = "public, max-age=0, must-revalidate";
   expect(await cache("/assets/pawns/car-0.webp")).toEqual([200, again]);
   expect(await cache("/assets/audio/dice.webm")).toEqual([200, again]);

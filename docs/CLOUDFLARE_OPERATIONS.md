@@ -155,15 +155,16 @@ changes no bill: it spares the player the wait. `public/_headers` sets it:
 | --- | --- |
 | `/assets/*`, named after their content by the build | `public, max-age=31536000, immutable` |
 | `/assets/audio/*` and `/assets/pawns/*`, copied from `public/` | `public, max-age=0, must-revalidate` |
-| Everything else | Cloudflare's own value, the same as the line above |
+| Every other static file | Cloudflare's own value, the same as the line above |
 
 A file added under `public/assets` keeps its name when it changes, so it needs a rule like
 the one of the sounds. Without it a browser would keep the old file for a year, and no
 deploy could correct that. `pnpm check:bundle` compares the build with `public/` and fails
 on such a file.
 
-A file that a deploy removed answers 404 without that header, and so do pages: neither can
-stay in a browser. A rollback is safe, as a name always means the same content.
+A file that a deploy removed answers 404 without that header, and pages come from the
+Worker, which never sends it: neither can stay in a browser. A rollback is safe, as a name
+always means the same content.
 
 Do not turn on Workers Cache (`cache.enabled`) for these files: Cloudflare then bills
 static requests that are free today.
