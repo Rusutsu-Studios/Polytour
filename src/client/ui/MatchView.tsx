@@ -41,7 +41,7 @@ import DecisionPanel from "./DecisionPanel.js";
 import DecisionWatch from "./DecisionWatch.js";
 import DevicesButton from "./DevicesPanel.js";
 import { atTheDoor } from "./door.js";
-import { eventText } from "./game-log.js";
+import { latestLines } from "./game-log.js";
 import Icon from "./Icon.js";
 import { hasOtherDevice } from "./leave-note.js";
 import MatchFallback from "./MatchFallback.js";
@@ -587,11 +587,9 @@ export default function MatchView({
       : tool === "proof"
         ? diceToolLabel
         : t("Votre salle", "Your room");
-  const journalEntries = history
-    .map((event, index) => ({ content: eventText(event, game), key: index }))
-    .filter((item) => item.content !== null)
-    .slice(-40)
-    .reverse();
+  // Every event of the match draws this screen: a closed log is not written.
+  const journalEntries =
+    tool === "journal" ? latestLines(history, game, 40) : [];
   function showTool(
     next: Exclude<GameTool, null>,
     trigger?: HTMLButtonElement,
