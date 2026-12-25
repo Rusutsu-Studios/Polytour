@@ -671,8 +671,9 @@ joins late lands where the others are. After changing a piece or its cut, update
 `MUSIC_LENGTHS` in `catalogue.ts`; a test compares it with the files.
 
 - The time is the server's (`net/server-clock.ts`): five pings when a player who hears
-  music enters a room, then every five minutes. The quickest answer counts. On the home
-  page, before any room, it is the computer's own time.
+  music enters a room. Later, five minutes or more after the last ones, five others ride
+  on a message of the room, so they never wake one that sleeps. The quickest answer
+  counts. On the home page, before any room, it is the computer's own time.
 - `track.ts` downloads a piece whole (1 to 3 MB) and plays it from memory with a bare
   media element. Workers Static Assets ignore range requests, so Chromium can only move
   a streamed piece to its start. The Vite dev server accepts them and hides the problem;

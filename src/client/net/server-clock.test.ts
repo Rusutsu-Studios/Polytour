@@ -54,11 +54,12 @@ describe("the time of the server", () => {
     expect(Math.abs(wrongBy(clock))).toBeLessThanOrEqual(1);
   });
 
-  it("asks nothing while nobody needs it, then again every few minutes", () => {
+  it("asks nothing while nobody needs it, and never wakes a room that sleeps", () => {
     const clock = new ServerClock();
     const socket = new FakeSocket(clock);
     clock.setSocket(socket);
     vi.advanceTimersByTime(600_000);
+    clock.heard(socket);
     expect(socket.sent).toBe(0);
     clock.setWanted(true);
     vi.advanceTimersByTime(2_000);
@@ -69,12 +70,19 @@ describe("the time of the server", () => {
       clock.setWanted(true);
     }
     clock.setSocket(socket);
+    clock.heard(socket);
     vi.advanceTimersByTime(60_000);
     expect(socket.sent).toBe(5);
-    vi.advanceTimersByTime(300_000);
+    // An hour without a word: the room may sleep.
+    vi.advanceTimersByTime(3_600_000);
+    expect(socket.sent).toBe(5);
+    clock.heard(socket);
+    clock.heard(socket);
+    vi.advanceTimersByTime(2_000);
     expect(socket.sent).toBe(10);
     clock.setWanted(false);
     vi.advanceTimersByTime(900_000);
+    clock.heard(socket);
     expect(socket.sent).toBe(10);
   });
 
@@ -86,6 +94,7 @@ describe("the time of the server", () => {
     vi.advanceTimersByTime(2_000);
     old.readyState = 3;
     vi.advanceTimersByTime(600_000);
+    clock.heard(old);
     expect(old.sent).toBe(5);
     const socket = new FakeSocket(clock);
     clock.setSocket(socket);

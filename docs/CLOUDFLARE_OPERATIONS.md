@@ -34,7 +34,8 @@ the Cloudflare account's remote Durable Object quota.
   only reset when the next wake changes. Secure dice resolve in the request without
   an additional immediate alarm.
 - Ping/pong clock synchronization performs no SQL operations. A client that plays music
-  sends five pings when it enters a room and five more every five minutes.
+  sends five pings when it enters a room, then five more at most every five minutes and
+  only just after a message of the room: they never wake a Durable Object that sleeps.
 - Cleanup closes sockets and deletes room data. Later close callbacks do not write
   orphan grace timers, and subsequent fetch/join returns JSON404. The constructor
   checks for an existing schema; only `init()` creates it. Unknown lookups and

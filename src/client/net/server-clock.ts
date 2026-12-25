@@ -2,9 +2,8 @@ type ClockSocket = { readyState: number; send: (value: string) => void };
 
 const PINGS = 5;
 const PING_GAP = 150;
+/** Two clocks drift apart by a few hundredths of a second in this time. */
 const MEASURE_EVERY = 5 * 60_000;
-/** Closing and opening a tab again does not need another measure this soon. */
-const FRESH = 60_000;
 /** How far two computer clocks drift apart, at worst: 0.1 ms each second. */
 const DRIFT = 1e-4;
 
@@ -12,8 +11,9 @@ const DRIFT = 1e-4;
  * The time of the server, for what all players live at the same moment. A
  * computer's own clock can be seconds or minutes off.
  *
- * Measuring costs messages, so it only runs while somebody needs it. Until the
- * first answer, and out of a room, this is the computer's own time.
+ * A message wakes a room that sleeps, which costs money. So this measures only
+ * while somebody needs it: once on arrival, then when the room has just spoken.
+ * Until the first answer, and out of a room, this is the computer's own time.
  */
 export class ServerClock {
   /** `error` is the most this can be wrong by when it was measured. */
@@ -34,13 +34,25 @@ export class ServerClock {
     if (socket === this.socket) return;
     this.socket = socket;
     this.lastMeasure = null;
-    this.schedule();
+    this.start();
+  }
+
+  /** The room has just said something, so it is awake. */
+  heard(socket: ClockSocket) {
+    if (
+      socket === this.socket &&
+      this.lastMeasure !== null &&
+      performance.now() - this.lastMeasure >= MEASURE_EVERY
+    ) {
+      this.lastMeasure = null;
+      this.start();
+    }
   }
 
   setWanted(wanted: boolean) {
     if (wanted === this.wanted) return;
     this.wanted = wanted;
-    this.schedule();
+    this.start();
   }
 
   receive(socket: ClockSocket, answer: { t: number; serverNow: number }) {
@@ -63,26 +75,18 @@ export class ServerClock {
       this.measured = { offset, error, at: now };
   }
 
-  private schedule() {
+  private start() {
     clearTimeout(this.timer);
-    if (!this.wanted || !this.socket) return;
-    const age =
-      this.lastMeasure === null ? null : performance.now() - this.lastMeasure;
-    if (age === null || age >= FRESH) this.measure(PINGS);
-    else this.wait(MEASURE_EVERY - age);
-  }
-
-  private wait(delay: number) {
-    this.timer = setTimeout(() => this.measure(PINGS), delay);
+    if (this.wanted && this.socket && this.lastMeasure === null)
+      this.measure(PINGS);
   }
 
   private measure(left: number) {
     this.lastMeasure = performance.now();
-    if (this.socket?.readyState === 1)
-      this.socket.send(JSON.stringify({ type: "ping", t: performance.now() }));
+    if (this.socket?.readyState !== 1) return;
+    this.socket.send(JSON.stringify({ type: "ping", t: performance.now() }));
     if (left > 1)
       this.timer = setTimeout(() => this.measure(left - 1), PING_GAP);
-    else this.wait(MEASURE_EVERY);
   }
 }
 

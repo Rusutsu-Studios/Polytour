@@ -361,6 +361,7 @@ export function useRoom(credentials: RoomCredentials | null, tv = false) {
           return;
         }
         if (!welcomed && message.type !== "welcome") return;
+        serverClock.heard(ws);
         switch (message.type) {
           case "welcome": {
             if (message.protocolVersion !== PROTOCOL_VERSION) {
