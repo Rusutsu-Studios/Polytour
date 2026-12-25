@@ -16,7 +16,11 @@ export function useWakeLock(active: boolean, table: unknown) {
   useEffect(() => {
     if (!active) return;
     const timer = setTimeout(() => setForgotten({ table }), REST_AFTER);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      // The same page may come back later: a television between two rooms.
+      setForgotten(null);
+    };
   }, [active, table]);
   const on = active && !(forgotten && forgotten.table === table);
   useEffect(() => (on ? keepScreenOn() : undefined), [on]);

@@ -95,6 +95,13 @@ test.describe("on a television's own browser", () => {
     await page.clock.fastForward("02:00");
     await expect(root).not.toHaveAttribute("data-screen-on");
     await expect(page.locator("video")).toHaveCount(0);
+    // A room brings it back, and so does the same page after that room.
+    await page.getByRole("button", { name: /Nouvelle partie/ }).click();
+    await expect(page.locator(".join-ticket-room")).toBeVisible();
+    await expect(root).toHaveAttribute("data-screen-on");
+    await page.getByRole("button", { name: "Quitter" }).click();
+    await expect(page.locator(".tv-choices")).toBeVisible();
+    await expect(root).toHaveAttribute("data-screen-on");
   });
 });
 
