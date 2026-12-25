@@ -6,6 +6,7 @@ import type {
   CityTile,
   EconomyRule,
   ResortTile,
+  ShieldRule,
   WorldTourRule,
 } from "../board/index.js";
 import {
@@ -55,9 +56,15 @@ import type {
   Seat,
   SeatInfo,
   Standing,
+  TargetCard,
   WinKind,
 } from "./types.js";
-import { CHANCE_CARDS, LEGACY_CHANCE_CARDS, SHIELDED_CARDS } from "./types.js";
+import {
+  CHANCE_CARDS,
+  LEGACY_CHANCE_CARDS,
+  SHIELDED_CARDS,
+  UNUSABLE_CARD,
+} from "./types.js";
 
 export { applyEvent, toPublic } from "./reducer.js";
 export const DEFAULT_GAME_CONFIG = {
@@ -85,6 +92,8 @@ export const DEFAULT_GAME_CONFIG = {
   escapeCard: true,
   chanceRule: "reworked",
   powerCutLaps: CHANCE_AMOUNTS.powerCutLaps,
+  shieldRule: "laps",
+  unusableCardPay: true,
   turnOrderRule: "clockwise",
   sellBackPercent: 100,
   sellBeyondDebt: true,
@@ -115,6 +124,10 @@ export function chanceRule(config: Pick<GameConfig, "chanceRule">): ChanceRule {
 /** Saves before rules version 15 keep the original three-lap Power Cut. */
 export function powerCutLaps(config: Pick<GameConfig, "powerCutLaps">): 1 | 3 {
   return config.powerCutLaps ?? CHANCE_AMOUNTS.originalPowerCutLaps;
+}
+/** Saves before rules version 17 keep the Shield that stops a single attack. */
+export function shieldRule(config: Pick<GameConfig, "shieldRule">): ShieldRule {
+  return config.shieldRule ?? "one-attack";
 }
 /** The highest level a city can ever reach under the match's rules. */
 export function cityTopLevel(
@@ -190,6 +203,24 @@ export function powerCutActive(
     property.owner !== null &&
     getPlayer(state, property.owner).laps < property.powerCutUntilLap
   );
+}
+/** A lap Shield keeps attacks and buyouts away until its owner's laps run out. */
+export function lapShieldActive(
+  state: PublicState,
+  property: PropertyState,
+): boolean {
+  return (
+    property.shieldUntilLap !== undefined &&
+    property.owner !== null &&
+    getPlayer(state, property.owner).laps < property.shieldUntilLap
+  );
+}
+/** Whether any Shield, of either rule, protects this property right now. */
+export function shieldActive(
+  state: PublicState,
+  property: PropertyState,
+): boolean {
+  return property.shielded === true || lapShieldActive(state, property);
 }
 /** The opponent still in play with the least (or most) cash; ties keep turn order. */
 export function cashRankedOpponent(
@@ -383,10 +414,12 @@ export function propertyRentAt(
     tile,
   );
 }
-/** Quote the current owned city; the protected Hotel/legacy Landmark cannot be bought out. */
+/** Quote the current owned city; a Hotel/legacy Landmark or a lap Shield forbids it. */
 export function buyoutPrice(state: PublicState, tile: number): number | null {
   const property = getProperty(state, tile);
-  return !property || property.owner === null
+  return !property ||
+    property.owner === null ||
+    lapShieldActive(state, property)
     ? null
     : buyoutPriceAt(state, tile, property.level);
 }
@@ -1286,6 +1319,34 @@ function resolver(
     });
     if (kept) return;
     secrets({ discard: [...state.discard, card] });
+    /** A helpful card asks for its target; without one, the bank makes up for it. */
+    const aim = (
+      targetCard: TargetCard,
+      targets: readonly number[],
+      sourceTile?: number,
+    ) => {
+      if (targets.length)
+        open({
+          kind: "card-target",
+          seat,
+          card: targetCard,
+          targets,
+          ...(sourceTile === undefined ? {} : { sourceTile }),
+        });
+      else if (state.config.unusableCardPay === true)
+        emit({
+          type: "MoneyTransferred",
+          from: null,
+          to: seat,
+          amount: CHANCE_AMOUNTS.unusableCard,
+          reason: UNUSABLE_CARD,
+        });
+    };
+    /** An attack can only aim at a property that no lap Shield protects. */
+    const exposed = (property: PropertyState) =>
+      property.owner !== null &&
+      property.owner !== seat &&
+      !lapShieldActive(state, property);
     const relocate = (target: number) => {
       secrets({ extraRoll: false });
       moveTo(seat, target);
@@ -1360,14 +1421,13 @@ function resolver(
         const targets = state.properties
           .filter(
             (property) =>
-              property.owner !== null &&
-              property.owner !== seat &&
+              exposed(property) &&
               property.level > 0 &&
               property.level < 5 &&
               getTile(property.tile, state.config)?.kind === "city",
           )
           .map((property) => property.tile);
-        if (targets.length) open({ kind: "card-target", seat, card, targets });
+        aim(card, targets);
         break;
       }
       case "Land Swap": {
@@ -1379,24 +1439,17 @@ function resolver(
         const own = state.properties
           .filter((property) => property.owner === seat && swappable(property))
           .sort((a, b) => price(a.tile) - price(b.tile) || a.tile - b.tile)[0];
-        if (!own) break;
-        const targets = state.properties
-          .filter(
-            (property) =>
-              property.owner !== null &&
-              property.owner !== seat &&
-              swappable(property) &&
-              price(property.tile) <= price(own.tile),
-          )
-          .map((property) => property.tile);
-        if (targets.length)
-          open({
-            kind: "card-target",
-            seat,
-            card,
-            targets,
-            sourceTile: own.tile,
-          });
+        const targets = own
+          ? state.properties
+              .filter(
+                (property) =>
+                  exposed(property) &&
+                  swappable(property) &&
+                  price(property.tile) <= price(own.tile),
+              )
+              .map((property) => property.tile)
+          : [];
+        aim(card, targets, own?.tile);
         break;
       }
       case "Detour":
@@ -1412,35 +1465,40 @@ function resolver(
         const targets = state.properties
           .filter(
             (property) =>
-              property.owner !== null &&
-              property.owner !== seat &&
+              exposed(property) &&
               getTile(property.tile, state.config)?.kind === "city" &&
               !powerCutActive(state, property),
           )
           .map((property) => property.tile);
-        if (targets.length) open({ kind: "card-target", seat, card, targets });
+        aim(card, targets);
         break;
       }
       case "Contractor":
-      case "Patron": {
-        const targets = upgradeTargets(seat);
-        if (targets.length) open({ kind: "card-target", seat, card, targets });
+      case "Patron":
+        aim(card, upgradeTargets(seat));
         break;
-      }
       case "Forced Sale":
       case "Shield":
+        // Forced Sale hits any opponent property; Shield guards one of yours.
+        aim(
+          card,
+          state.properties
+            .filter((property) =>
+              card === "Forced Sale"
+                ? exposed(property)
+                : property.owner === seat && !shieldActive(state, property),
+            )
+            .map((property) => property.tile),
+        );
+        break;
       case "Gift": {
-        // Forced Sale hits any opponent property; Shield guards one of yours;
-        // Gift gives away one of your cities below the Hotel.
+        // A bad card: with no city below the Hotel to give away, nobody pays.
         const targets = state.properties
-          .filter((property) =>
-            card === "Forced Sale"
-              ? property.owner !== null && property.owner !== seat
-              : property.owner === seat &&
-                (card === "Shield"
-                  ? !property.shielded
-                  : getTile(property.tile, state.config)?.kind === "city" &&
-                    property.level < rules(state).protectedLevel),
+          .filter(
+            (property) =>
+              property.owner === seat &&
+              getTile(property.tile, state.config)?.kind === "city" &&
+              property.level < rules(state).protectedLevel,
           )
           .map((property) => property.tile);
         if (targets.length) open({ kind: "card-target", seat, card, targets });
@@ -1611,7 +1669,8 @@ function resolver(
             property.level < rules(state).protectedLevel &&
             getTile(task.tile, state.config)?.kind === "city"
           ) {
-            const price = buyoutPriceAt(state, task.tile, property.level);
+            // No offer, and no "too expensive" notice, while a Shield protects it.
+            const price = buyoutPrice(state, task.tile);
             if (price !== null && getPlayer(state, task.seat).cash >= price)
               open({ kind: "buyout", seat: task.seat, tile: task.tile, price });
             else if (price !== null)
@@ -1817,7 +1876,17 @@ function resolver(
               });
             }
           } else if (pending.card === "Shield")
-            emit({ type: "ShieldRaised", seat, tile });
+            emit({
+              type: "ShieldRaised",
+              seat,
+              tile,
+              ...(shieldRule(state.config) === "laps"
+                ? {
+                    untilLap:
+                      getPlayer(state, seat).laps + CHANCE_AMOUNTS.shieldLaps,
+                  }
+                : {}),
+            });
           else if (pending.card === "Gift") {
             const to = cashRankedOpponent(state, seat, false);
             if (to !== undefined) {
@@ -2865,6 +2934,16 @@ export function createGame(
   )
     throw new RangeError("Power Cut must last one or three laps");
   if (
+    config.shieldRule !== undefined &&
+    !["laps", "one-attack"].includes(config.shieldRule)
+  )
+    throw new RangeError("Unsupported Shield rule");
+  if (
+    config.unusableCardPay !== undefined &&
+    typeof config.unusableCardPay !== "boolean"
+  )
+    throw new RangeError("Unusable card rule must be a boolean");
+  if (
     config.hotelsAllowed !== undefined &&
     typeof config.hotelsAllowed !== "boolean"
   )
@@ -2995,6 +3074,8 @@ export function createGame(
       startExtraRoll: config.startExtraRoll ?? true,
       chanceRule: chances,
       powerCutLaps: config.powerCutLaps ?? CHANCE_AMOUNTS.powerCutLaps,
+      shieldRule: config.shieldRule ?? "laps",
+      unusableCardPay: config.unusableCardPay ?? true,
       turnOrderRule,
       sellBackPercent: config.sellBackPercent ?? economy.sellBackPercent,
       sellBeyondDebt: config.sellBeyondDebt ?? true,

@@ -14,6 +14,7 @@ const botDifficulty = z.enum(["easy", "medium", "hard"]);
 const tile = z.number().int().min(0).max(31);
 const integer = z.number().int();
 const powerCutLaps = z.union([z.literal(1), z.literal(3)]);
+const shieldRule = z.enum(["laps", "one-attack"]);
 const pause = z
   .discriminatedUnion("kind", [
     z.object({
@@ -64,6 +65,8 @@ const publicState = z.object({
       startExtraRoll: z.boolean().optional(),
       debtLimitedToAssets: z.boolean().optional(),
       powerCutLaps: powerCutLaps.optional(),
+      shieldRule: shieldRule.optional(),
+      unusableCardPay: z.boolean().optional(),
       hotelsAllowed: z.boolean().optional(),
       botDifficulty: botDifficulty.optional(),
       turnOrderRule: z.enum(["clockwise", "shuffled"]).optional(),
@@ -95,6 +98,7 @@ const publicState = z.object({
       level: integer.min(0).max(5),
       powerCutUntilLap: integer.optional(),
       shielded: z.literal(true).optional(),
+      shieldUntilLap: integer.optional(),
     }),
   ),
   turnOrder: z.array(seat),
@@ -199,6 +203,8 @@ const event = z.custom<GameEvent>((value) => {
         power: integer.min(1).max(100).optional(),
       })
       .safeParse(value).success;
+  if (value.type === "ShieldRaised")
+    return z.object({ untilLap: integer.optional() }).safeParse(value).success;
   if (value.type === "SaleConfirmed")
     return z
       .object({
@@ -255,6 +261,8 @@ const lobby = z.object({
   startExtraRoll: z.boolean().optional(),
   chanceRule: z.enum(["reworked", "original"]).default("reworked"),
   powerCutLaps: powerCutLaps.optional(),
+  shieldRule: shieldRule.optional(),
+  unusableCardPay: z.boolean().optional(),
   turnOrderRule: z.enum(["clockwise", "shuffled"]).optional(),
   festivalDistribution: z.enum(["spread", "random"]).optional(),
   resortFestivals: z.boolean().optional(),

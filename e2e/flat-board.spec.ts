@@ -171,6 +171,42 @@ const spoiled = (spaces: Locator) =>
     }),
   );
 
+test("the 2D board shows a Shield for as long as it protects", async ({
+  page,
+}) => {
+  await onToaster(page);
+  const table = await tableOfEight(page, (state) => ({
+    ...state,
+    players: state.players.map((player) => ({ ...player, laps: 2 })),
+    properties: state.properties.map((property) =>
+      [3, 5, 6].includes(property.tile)
+        ? {
+            ...property,
+            owner: 1,
+            // The Shield of this one ended with the lap of its owner.
+            ...(property.tile === 6 && { shieldUntilLap: 2 }),
+          }
+        : property,
+    ),
+  }));
+  const shielded = () =>
+    page
+      .locator(".flat-board button")
+      .evaluateAll((spaces) =>
+        spaces.flatMap((space, tile) =>
+          space.querySelector('[data-pin="shield"]') ? [tile] : [],
+        ),
+      );
+  await expect(page.locator(".flat-board button")).toHaveCount(32);
+  expect(await shielded()).toEqual([]);
+  table.events([
+    { type: "ShieldRaised", seat: 1, tile: 3, untilLap: 5 },
+    // An older match keeps a Shield that lasts until an attack.
+    { type: "ShieldRaised", seat: 1, tile: 5 },
+  ]);
+  await expect.poll(shielded).toEqual([3, 5]);
+});
+
 for (const locale of ["fr", "en"] as const)
   test(`every space of the 2D board reads whole in ${locale}`, async ({
     page,

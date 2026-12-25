@@ -9,7 +9,7 @@ import {
 } from "../../shared/engine/index.js";
 import { translate as t } from "../i18n.js";
 import { money } from "./board-display.js";
-import type { CardDraw } from "./chance-display.js";
+import { type CardDraw, unusableCardPay } from "./chance-display.js";
 
 /** What somebody else's card does to a player of this screen. */
 export type CardReach = { readonly seat: Seat; readonly good: boolean };
@@ -85,11 +85,18 @@ export function describeCardNews(
   event: CardDraw,
   state: PublicState,
   you: boolean,
+  upcoming: readonly GameEvent[] = [],
 ): string {
   const name =
     state.players.find((player) => player.seat === event.seat)?.name ??
     t("Un joueur", "A player");
   const steps = event.roll ?? CHANCE_AMOUNTS.detourSteps;
+  const paid = unusableCardPay(event, upcoming);
+  if (paid !== null)
+    return t(
+      `${name} n’a aucune cible : la banque lui verse ${money(paid)}.`,
+      `${name} has no target: the bank pays them ${money(paid)}.`,
+    );
   if (
     (event.card === "Guardian Angel" ||
       event.card === "Coupon" ||

@@ -274,11 +274,13 @@ describe("room debug server envelopes", () => {
       ),
     ).toThrow();
   });
-  it("carries the Start roll, Power Cut, debt and Hotel rules of a room", () => {
+  it("carries the Start roll, Power Cut, Shield, debt and Hotel rules of a room", () => {
     const rules = {
       startExtraRoll: true,
       powerCutLaps: 1,
       debtLimitedToAssets: true,
+      shieldRule: "laps",
+      unusableCardPay: true,
     };
     const created = createGame(
       { ...DEFAULT_GAME_CONFIG, hotelsAllowed: false },
@@ -308,6 +310,8 @@ describe("room debug server envelopes", () => {
       { startExtraRoll: "yes" },
       { powerCutLaps: 2 },
       { debtLimitedToAssets: 1 },
+      { shieldRule: "forever" },
+      { unusableCardPay: 100_000 },
     ])
       expect(() =>
         parseServerMessage(
@@ -349,6 +353,7 @@ describe("room debug server envelopes", () => {
       { type: "CardDrawn", seat: 1, card: "Tailwind", kept: false, roll: 4 },
       { type: "PowerCut", seat: 1, tile: 13, untilLap: 3 },
       { type: "ShieldRaised", seat: 0, tile: 1 },
+      { type: "ShieldRaised", seat: 0, tile: 1, untilLap: 3 },
       { type: "ShieldBroken", seat: 1, tile: 1 },
       { type: "PropertyGiven", seat: 0, to: 2, tile: 3 },
     ];

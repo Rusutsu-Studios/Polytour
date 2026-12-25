@@ -1,4 +1,4 @@
-import { getBoard } from "../../shared/board/index.js";
+import { CHANCE_AMOUNTS, getBoard } from "../../shared/board/index.js";
 import {
   type Action,
   actionCost,
@@ -13,6 +13,7 @@ import {
   propertyRent,
   rentCardPayment,
   type Seat,
+  shieldRule,
 } from "../../shared/engine/index.js";
 import { ofName, translate as t } from "../i18n.js";
 import { levelName, money, tileName, tilePrice } from "./board-display.js";
@@ -103,6 +104,11 @@ export function cardTargetCopy(
             "Choose the opponent’s property to sell. Its owner is refunded; a Hotel only loses one level.",
           );
     case "Shield":
+      if (shieldRule(state.config) === "laps")
+        return t(
+          `Choisissez la propriété à protéger des attaques et du rachat pendant vos ${CHANCE_AMOUNTS.shieldLaps} prochains tours de plateau.`,
+          `Choose the property to protect from attacks and buyouts for your next ${CHANCE_AMOUNTS.shieldLaps} laps.`,
+        );
       return t(
         "Choisissez la propriété que le bouclier protégera de la prochaine attaque.",
         "Choose the property the shield will guard against the next attack.",

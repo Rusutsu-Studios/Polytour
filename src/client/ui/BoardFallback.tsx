@@ -11,6 +11,7 @@ import {
   powerCutActive,
   propertyRefund,
   propertyRent,
+  shieldActive,
 } from "../../shared/engine/index.js";
 import { translate as t } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
@@ -70,7 +71,7 @@ function marks(state: PublicState, tile: number): IconName[] {
   return [
     ...(state.championshipHost?.tile === tile ? (["trophy"] as const) : []),
     ...(state.festivalTiles.includes(tile) ? (["flag"] as const) : []),
-    ...(property?.shielded ? (["shield"] as const) : []),
+    ...(property && shieldActive(state, property) ? (["shield"] as const) : []),
     ...(property && powerCutActive(state, property) ? (["bolt"] as const) : []),
   ];
 }
