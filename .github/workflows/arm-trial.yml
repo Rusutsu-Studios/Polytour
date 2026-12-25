@@ -1,0 +1,40 @@
+# Temporary: compares the free ARM runners with the x64 ones on the same browser tests.
+# Removed before this pull request is merged.
+name: ARM trial
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arm-trial-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  arm:
+    name: ARM ${{ matrix.shard }}/16
+    if: github.head_ref == 'claude/vigilant-mayer-0uv5mf'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 9, 14]
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: |
+          pnpm exec playwright install --only-shell chromium
+          shell=$(find ~/.cache/ms-playwright -type f -name '*headless*shell' | head -1)
+          if ldd "$shell" | grep "not found"; then
+            pnpm exec playwright install-deps chromium
+          fi
+      - run: node tools/ci/e2e-shards.ts --shard ${{ matrix.shard }}/16 --out "$RUNNER_TEMP/e2e-tests.txt"
+      - run: pnpm test:e2e --test-list "$RUNNER_TEMP/e2e-tests.txt" --workers 1
