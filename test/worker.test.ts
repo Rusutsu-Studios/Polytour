@@ -2348,6 +2348,48 @@ describe("Authoritative private rooms", () => {
     expect((await readRoll(stub)).alarm).toBeGreaterThan(Date.now());
   });
 
+  it("forgets a failed secure roll when another answer rolls in its place", async () => {
+    const { credentials, inboxes, state, seq } = await startFour();
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    const getRandomValues = crypto.getRandomValues.bind(crypto);
+    let failures = 1;
+    vi.spyOn(crypto, "getRandomValues").mockImplementation(((
+      view: Uint8Array,
+    ) => {
+      // Only the dice ask for sixteen bytes.
+      if (view.byteLength === 16 && failures-- > 0)
+        throw new Error("No entropy");
+      return getRandomValues(view);
+    }) as typeof crypto.getRandomValues);
+    // Two devices of one player answer together, and the first has no dice.
+    await runInDurableObject(stub, async (instance) => {
+      const room = instance as unknown as {
+        beginDice(
+          seat: Seat,
+          action: { type: "Roll" },
+          intentId: string,
+          atSeq: number,
+        ): Promise<void>;
+      };
+      await Promise.all(
+        ["television", "phone"].map((id) =>
+          room.beginDice(state.activeSeat, { type: "Roll" }, id, seq),
+        ),
+      );
+    });
+    const rolled = await eventsWith(inboxes[0], "DiceRolled");
+    expect(rolled.fromSeq).toBe(seq + 1);
+    // Its commitment is for a sequence that is gone: kept, it would refuse every
+    // answer of the match for good.
+    const after = await readRoll(stub);
+    expect(after).toMatchObject({
+      seq: rolled.toSeq,
+      pending: null,
+      retryAt: null,
+    });
+    expect(after.alarm).toBeGreaterThan(Date.now());
+  });
+
   it("ends a match whose time ran out before a secure roll could be stored", async () => {
     const { credentials, inboxes, state, seq } = await startFour();
     const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);

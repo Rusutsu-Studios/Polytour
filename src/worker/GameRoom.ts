@@ -3031,14 +3031,14 @@ export class GameRoom extends DurableObject<Env> {
     state: GameState,
     { seat, action, intentId }: PendingDice,
     { dice, proof }: Awaited<ReturnType<typeof resolveDice>>,
-    /** A stored commitment remembers its command, and goes with this roll. */
+    /** The command of a stored commitment is remembered already. */
     committed: boolean,
   ): boolean {
     const command = intentId && !committed ? { seat, id: intentId } : undefined;
     const now = Date.now();
     if (state.matchDeadline !== null && now >= state.matchDeadline) {
       const ended = applyTimeout(state, createEngineContext(now));
-      this.persist(ended.state, ended.events, command, undefined, committed);
+      this.persist(ended.state, ended.events, command, undefined, true);
       this.broadcast({ type: "lobby", lobby: this.lobby() });
       return false;
     }
@@ -3050,12 +3050,14 @@ export class GameRoom extends DurableObject<Env> {
     // A vote may expire while a legacy beacon is pending. Keep its committed
     // sequence stable until the roll resolves, then clear the vote in this batch.
     const expiredVote = expirePauseVote(applied.state, now);
+    // No commitment may outlive the sequence it was made for: it could never be
+    // played, and every answer would wait for it.
     this.persist(
       expiredVote.state,
       [...applied.events, ...expiredVote.events],
       command,
       proof,
-      committed,
+      true,
     );
     return true;
   }
