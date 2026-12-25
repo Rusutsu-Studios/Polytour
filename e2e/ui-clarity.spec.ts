@@ -505,6 +505,44 @@ test("special spaces show a picture and their figures", async ({ page }) => {
   }
 });
 
+test("news over the board lets a click reach the space under it", async ({
+  page,
+}) => {
+  const room = await decisionRoom(page);
+  await page.keyboard.press("Escape");
+  room.send([
+    { type: "ChampionshipChanged", host: { tile: 1, multiplier: 2 } },
+  ]);
+  const news = page.locator(".match-news");
+  await expect(news).toBeVisible();
+  const [along, across] = tilePoint(17, 0, -0.35);
+  const { x, y } = await boardScreenPoint(page, {
+    x: along,
+    y: LOT_TOP + 0.003,
+    z: across,
+  });
+  // Read at once, before the news leaves: what stands over the space, and
+  // what a click there reaches.
+  expect(
+    await news.evaluate(
+      (element, point) => {
+        const box = element.getBoundingClientRect();
+        return {
+          covered:
+            point.x > box.left &&
+            point.x < box.right &&
+            point.y > box.top &&
+            point.y < box.bottom,
+          reached: document.elementFromPoint(point.x, point.y)?.tagName,
+        };
+      },
+      { x, y },
+    ),
+  ).toEqual({ covered: true, reached: "CANVAS" });
+  await page.mouse.click(x, y);
+  await expect(page.locator(".city-card")).toHaveAttribute("data-space", "17");
+});
+
 for (const size of [
   { width: 1280, height: 720 },
   { width: 1440, height: 900 },
