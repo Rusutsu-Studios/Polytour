@@ -6,8 +6,10 @@ import {
   DEFAULT_GAME_CONFIG,
   type GameConfig,
   toPublic,
+  UNUSABLE_CARD,
 } from "../../shared/engine/index.js";
 import { setLocale } from "../i18n.js";
+import { describeCardNews } from "./card-news.js";
 import {
   describeCard,
   describeChanceCard,
@@ -30,6 +32,21 @@ describe("luck-card descriptions without a draw", () => {
       expect(description.text).not.toContain("400\u00a0k");
     },
   );
+
+  it("says how many times the room's salary Grand Tour pays", () => {
+    const read = (startSalary: number) =>
+      describeChanceCard("Grand Tour", { ...DEFAULT_GAME_CONFIG, startSalary });
+    expect(read(400_000).badge).toBe("1,5 fois votre salaire");
+    expect(read(400_000).text).toBe(
+      "Rejoignez le Départ : vous touchez 1,5 fois votre salaire de 400\u00a0k, soit 600\u00a0k, et vous rejouez.",
+    );
+    expect(read(500_000).text).toContain("de 500\u00a0k, soit 750\u00a0k");
+    setLocale("en");
+    expect(read(500_000).badge).toBe("1.5 times your salary");
+    expect(read(500_000).text).toContain(
+      "1.5 times your 500\u00a0k salary, which is 750\u00a0k",
+    );
+  });
 
   it.each(["fr", "en"] as const)(
     "keeps the flat salary in %s on a saved match without the landing bonus",
@@ -251,11 +268,99 @@ describe("luck-card descriptions without a draw", () => {
             : "Beaches, Hotels and Landmarks",
         );
         expect(detail).toContain(
-          locale === "fr" ? "défaussée sans effet" : "discarded without effect",
+          locale === "fr"
+            ? "la banque vous verse 100\u00a0k"
+            : "the bank pays you 100\u00a0k",
         );
       }
     },
   );
+
+  it.each(["fr", "en"] as const)(
+    "explains the Shield and a card without a target by the rules of the room in %s",
+    (locale) => {
+      setLocale(locale);
+      const read = (card: ChanceCard, saved = false) => {
+        const {
+          shieldRule: _shield,
+          unusableCardPay: _pay,
+          ...older
+        } = DEFAULT_GAME_CONFIG;
+        const config: GameConfig = saved ? older : DEFAULT_GAME_CONFIG;
+        const { badge, short, text } = describeChanceCard(card, config);
+        return [
+          badge,
+          short,
+          text,
+          ...describeChanceCardDetails(card, config),
+        ].join(" ");
+      };
+      const fr = locale === "fr";
+      expect(read("Shield")).toMatch(fr ? /3 tours/ : /3 laps/);
+      expect(read("Shield")).toContain(fr ? "la racheter" : "buy it out");
+      expect(read("Shield", true)).toContain(
+        fr ? "Les rachats ne sont pas bloqués" : "Buyouts are not blocked",
+      );
+      const paid = fr ? "vous verse 100\u00a0k" : "pays you 100\u00a0k";
+      const nothing = fr ? "défaussée sans effet" : "discarded without effect";
+      for (const card of [
+        "Contractor",
+        "Patron",
+        "Shield",
+        "Earthquake",
+        "Power Cut",
+        "Forced Sale",
+        "Land Swap",
+      ] as const) {
+        expect(read(card), card).toContain(paid);
+        expect(read(card, true), card).toContain(nothing);
+      }
+      // Giving a city away is no gift to its drawer: nothing makes up for it.
+      expect(read("Gift")).toContain(nothing);
+    },
+  );
+
+  it("says on the drawn card that the bank pays when there is no target", () => {
+    const state = toPublic(
+      createGame(
+        DEFAULT_GAME_CONFIG,
+        ["Ada", "Bea"].map((name) => ({
+          playerId: name,
+          name,
+          control: "human" as const,
+        })),
+        3,
+        { now: 0 },
+      ).state,
+    );
+    const drawn = {
+      type: "CardDrawn",
+      seat: 0,
+      card: "Contractor",
+      kept: false,
+    } as const;
+    const pay = {
+      type: "MoneyTransferred",
+      from: null,
+      to: 0,
+      amount: 100_000,
+      reason: UNUSABLE_CARD,
+    } as const;
+    expect(describeCard(drawn, state, [pay]).short).toBe(
+      "Aucune cible : la banque vous verse 100\u00a0k.",
+    );
+    expect(describeCardNews(drawn, state, false, [pay])).toBe(
+      "Ada n’a aucune cible : la banque lui verse 100\u00a0k.",
+    );
+    for (const other of [
+      [],
+      [{ ...pay, reason: "Patron" }],
+      [{ type: "DecisionClosed" } as const, pay],
+    ])
+      expect(describeCard(drawn, state, other).short).toBe(
+        "Construisez gratuitement dans une de vos villes.",
+      );
+  });
 
   it.each(["fr", "en"] as const)(
     "gives the Power Cut length of the room in %s",

@@ -60,6 +60,10 @@ export const CHANCE_AMOUNTS = {
   powerCutLaps: 1,
   /** The same count in rooms opened before rules version 15. */
   originalPowerCutLaps: 3,
+  /** Start passes the owner makes before a Shield fades. */
+  shieldLaps: 3,
+  /** The bank pays this when a helpful card has nothing to act on. */
+  unusableCard: 100_000,
   /** A full country, a festival and a newly hosted championship each double rent. */
   countryMultiplier: 2,
   initialHostMultiplier: 2,

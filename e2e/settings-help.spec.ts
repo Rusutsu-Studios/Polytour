@@ -261,3 +261,47 @@ test("help stays under the pointer after its page scrolled, and leaves with its 
   await page.mouse.wheel(0, -2000);
   await expect(popup).not.toBeVisible();
 });
+
+test("the rules on the home screen pay Grand Tour 1.5 times the chosen salary", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const salary = page.getByRole("slider", {
+    name: "Salaire au départ",
+    exact: true,
+  });
+  const card = page.locator(".luck-card-dialog");
+  // A room that keeps the default pays 400 k; the slider moves both amounts.
+  await expect(salary).toHaveValue("400000");
+  for (const [amount, passing, landing] of [
+    ["400000", "400 k", "600 k"],
+    ["500000", "500 k", "750 k"],
+  ] as const) {
+    await salary.fill(amount);
+    await page
+      .getByRole("button", { name: "Comment jouer", exact: true })
+      .click();
+    await page
+      .locator(".help-cards .luck-card-button")
+      .filter({ hasText: "Grand tour" })
+      .click();
+    await expect(card.locator(".luck-card-description")).toContainText(
+      `Rejoignez le Départ : vous touchez 1,5 fois votre salaire de ${passing}, soit ${landing}, et vous rejouez.`,
+    );
+    await expect(card).toContainText("1,5 fois votre salaire");
+    for (const size of DESKTOPS) {
+      await page.setViewportSize(size);
+      const box = await card.boundingBox();
+      if (!box) throw new Error("Visible luck card expected");
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    }
+    await page.screenshot({
+      path: `.local/verification/grand-tour-${amount}.png`,
+    });
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".help-dialog")).not.toBeVisible();
+  }
+});
