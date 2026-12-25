@@ -50,25 +50,39 @@ timer changes still require durable writes.
 
 ## Room allocation controls
 
-`POST /api/rooms` applies two server-owned gates before room allocation:
+No limit is shared by all players. `POST /api/rooms` applies three server-owned gates,
+in this order, before room allocation:
 
 | Gate | Scope and budget |
 | --- | --- |
-| `ROOM_CREATION_RATE_LIMIT`, fixed key `room-creation` | 120 requests per 60 seconds per Cloudflare location, before body reads or durable storage |
-| Existing Matchmaker named `room-admission` | Burst 60, refill 1 admission/second, at most 1,000 admissions per UTC day; one transactional `room-creation-budget` record |
+| `ROOM_CREATION_SOURCE_RATE_LIMIT`, key of the internet connection | 120 requests per 60 seconds per Cloudflare location, before anything others share |
+| `ROOM_CREATION_RATE_LIMIT`, fixed key `room-creation` | 1,200 requests per 60 seconds per Cloudflare location, before body reads or durable storage |
+| Matchmaker named after the internet connection | 100 rooms at once, then one more a minute; one record and one alarm |
 
-The Origin check comes first, so only the game's own pages and tools without an Origin
-header are counted. The durable gate runs after request validation. Only successful
-admissions update its record; rejected requests add no per-caller records. An
-admitted creation attempt consumes budget even if initialization fails. Up to five
-room-code collision retries share that admission. Production and Preview use
-separate edge namespaces and Durable Object storage.
+A connection is an IPv4 address or an IPv6 /64 network, from `CF-Connecting-IP`.
+Everyone at a LAN party shares it: 100 rooms seat 800 players, and playing again in a
+room creates none. Somebody who never stops creates at most 1,540 rooms on the first
+day, then 1,440 a day. `ROOM_CREATION_LIMIT` in `src/worker/room-admission.ts` sets
+both numbers. Cookies and other headers grant no extra budget.
 
-Neither gate keys on IP, cookies or request headers, so many hosts behind one LAN
-address can create rooms and inventing new identities grants no extra budget.
-The gates apply only to creation attempts. Denials return JSON 429 with `Retry-After` and
-`Cache-Control: no-store` (60 seconds at the edge; refill/day-reset wait at the
-durable gate). Gate failures return JSON 503 instead of allocating without admission.
+The keys are SHA-256 digests: no address is stored or logged. A digest of an IPv4
+address can still be guessed by trying them all, so treat these names as personal
+data. The Matchmaker deletes its record when the allowance is whole again, 100 minutes
+after the last room at the latest. A refusal writes nothing.
+
+The location gate is a flood guard, to keep far above real traffic: raise it in
+`wrangler.jsonc` if real players ever come near it. The Origin check comes first, so
+only the game's own pages and tools without an Origin header are counted. The
+connection gates count nothing on the computer that serves the game (development and
+browser tests). Production and Preview use separate edge namespaces and Durable Object
+storage.
+
+These gates apply only to creation attempts. Denials return JSON 429 with `Retry-After`
+and `Cache-Control: no-store` (60 seconds at the edge, the time until one more room in
+the Matchmaker). A gate failure returns JSON 503 without allocating.
+
+Until December 2026 one Matchmaker named `room-admission` held a budget for the whole
+game (burst 60, one per second, 1,000 per UTC day). Creation no longer reads it.
 
 `POST /api/rooms/:code/join` and `GET /api/rooms/:code` pass two other edge limits
 before the body is read or the room is reached:
@@ -90,12 +104,17 @@ room lookups may wake a GameRoom, but its constructor only checks for existing
 tables: `init()` alone creates the schema. Cleanup uses `deleteAll()` and leaves
 tables absent through later callbacks, alarms and lookups.
 
-These controls constrain room allocation rather than guaranteeing complete DDoS
-resistance or fair admission. Abusive callers can exhaust the shared budget and
-deny legitimate new hosts. The [Cloudflare edge counter](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/#locality)
-is location-local and eventually consistent; it is not global quota accounting.
-The durable gate enforces the shared budget across locations, but neither gate
-bounds all Worker requests, existing-game writes or account-wide platform usage.
+These controls stop one abusive connection. They do not bound what many connections do
+together, all Worker requests, existing-game writes or account-wide usage, and they do
+not guarantee DDoS resistance. The
+[Cloudflare edge counters](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/#locality)
+are location-local and eventually consistent; they are not global quota accounting.
+
+The account's plan is what is left to stop new rooms. On Free, the daily allowances
+below still apply. On Workers Paid, usage beyond the included amounts is billed: an
+owner can set an email alert, which stops nothing, or a spending limit, which pauses
+every match once reached, in the dashboard under **Billing** > **Spend Management**
+([documentation](https://developers.cloudflare.com/billing/manage/spend-management/)).
 
 ## Free-tier budget and recovery
 

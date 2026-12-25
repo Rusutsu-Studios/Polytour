@@ -9,6 +9,7 @@ import {
 import { APP_VERSION } from "../shared/version.js";
 import { GameRoom } from "./GameRoom.js";
 import { Matchmaker } from "./Matchmaker.js";
+import { connectionKey, connectionOf } from "./room-admission.js";
 import { addSecurityHeaders, httpsRedirect } from "./security.js";
 import { robotsResponse, sitemapResponse, withSeoHeaders } from "./seo.js";
 import { workerDiagnostics } from "./worker-diagnostics.js";
@@ -132,24 +133,32 @@ app.post("/api/rooms", async (context) => {
   // Only the game's own pages count towards the creation budget.
   if (!sameOrigin(context.req.raw))
     return context.json({ error: "origin-rejected" }, 403);
-  // Aggregate edge shedding happens before reading a body or reaching storage.
-  // Use a fixed key: a LAN party shares no IP-specific quota, and attacker-chosen
-  // cookies/headers cannot bypass this gate by inventing fresh identities.
-  const edge = await context.env.ROOM_CREATION_RATE_LIMIT.limit({
+  // Rooms have no limit shared by everyone: each internet connection has its own,
+  // wide enough for a LAN party. Somebody who spams stops at the edge first, before
+  // using up the flood guard of the location or reaching storage.
+  const connection = connectionOf(context.req.raw.headers);
+  const source = connection === null ? null : await connectionKey(connection);
+  if (source !== null) {
+    const own = await context.env.ROOM_CREATION_SOURCE_RATE_LIMIT.limit({
+      key: source,
+    });
+    if (!own.success) return context.json(...RATE_LIMITED);
+  }
+  const location = await context.env.ROOM_CREATION_RATE_LIMIT.limit({
     key: "room-creation",
   });
-  if (!edge.success) return context.json(...RATE_LIMITED);
+  if (!location.success) return context.json(...RATE_LIMITED);
   const parsed = CreateRoomSchema.safeParse(await readJson(context.req.raw));
   if (!parsed.success) return context.json({ error: "invalid-room" }, 400);
-  const admission =
-    await context.env.MATCHMAKER.getByName(
-      "room-admission",
-    ).admitRoomCreation();
-  if (!admission.success)
-    return context.json({ error: "rate-limited" }, 429, {
-      "Retry-After": String(admission.retryAfter),
-      "Cache-Control": "no-store",
-    });
+  if (source !== null) {
+    const admission =
+      await context.env.MATCHMAKER.getByName(source).admitRoomCreation();
+    if (!admission.success)
+      return context.json({ error: "rate-limited" }, 429, {
+        "Retry-After": String(admission.retryAfter),
+        "Cache-Control": "no-store",
+      });
+  }
   const config = parsed.data.config ?? RoomConfigSchema.parse({});
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const code = roomCode();

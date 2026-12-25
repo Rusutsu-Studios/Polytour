@@ -27,15 +27,21 @@
       { "name": "MATCHMAKER", "class_name": "Matchmaker" }
     ]
   },
-  // Creation: fixed route key, aggregate shedding per Cloudflare location, not per
-  // IP. The durable Matchmaker budget below the edge gate enforces global capacity.
+  // Creation: SOURCE counts one internet connection, before its durable allowance in
+  // the Matchmaker. The other one is a flood guard for a whole location, with a fixed
+  // key: rooms have no limit shared by everyone, so keep it far above real traffic.
   // Joining and looking up: ENTRY counts one room code, SEARCH a whole location. A
   // binding has a single limit for all its keys, hence two of them.
   "ratelimits": [
     {
+      "name": "ROOM_CREATION_SOURCE_RATE_LIMIT",
+      "namespace_id": "4610060307",
+      "simple": { "limit": 120, "period": 60 }
+    },
+    {
       "name": "ROOM_CREATION_RATE_LIMIT",
       "namespace_id": "4610060301",
-      "simple": { "limit": 120, "period": 60 }
+      "simple": { "limit": 1200, "period": 60 }
     },
     {
       "name": "ROOM_ENTRY_RATE_LIMIT",
@@ -91,9 +97,14 @@
     // A preview never spends the production rate-limit budget.
     "ratelimits": [
       {
+        "name": "ROOM_CREATION_SOURCE_RATE_LIMIT",
+        "namespace_id": "4610060308",
+        "simple": { "limit": 120, "period": 60 }
+      },
+      {
         "name": "ROOM_CREATION_RATE_LIMIT",
         "namespace_id": "4610060302",
-        "simple": { "limit": 120, "period": 60 }
+        "simple": { "limit": 1200, "period": 60 }
       },
       {
         "name": "ROOM_ENTRY_RATE_LIMIT",

@@ -8,6 +8,9 @@ import worker from "../src/worker/index.js";
 
 function allowedAdmissionBindings() {
   return {
+    ROOM_CREATION_SOURCE_RATE_LIMIT: {
+      limit: vi.fn().mockResolvedValue({ success: true }),
+    },
     ROOM_CREATION_RATE_LIMIT: {
       limit: vi.fn().mockResolvedValue({ success: true }),
     },
@@ -146,29 +149,104 @@ describe("Room creation admission and allocation-free health", () => {
     return response;
   }
 
-  it("allows several LAN hosts with the same address without an IP quota", async () => {
+  const from = (address: string, extra: Record<string, string> = {}) => ({
+    headers: {
+      "Content-Type": "application/json",
+      "CF-Connecting-IP": address,
+      ...extra,
+    },
+  });
+
+  it("counts a LAN party as one connection, whatever its browsers send", async () => {
     const admission = allowedAdmissionBindings();
     const init = vi.fn().mockResolvedValue({ roomCode: "ABC234" });
     const bindings = {
       ...admission,
       GAME_ROOM: { getByName: vi.fn().mockReturnValue({ init }) },
     } as unknown as Env;
-    const responses = await Promise.all(
-      Array.from({ length: 12 }, () =>
-        request(bindings, "/api/rooms", {
-          headers: {
-            "Content-Type": "application/json",
-            "CF-Connecting-IP": "192.0.2.10",
-          },
+    for (const browser of ["one", "two", "three"]) {
+      const response = await request(
+        bindings,
+        "/api/rooms",
+        from("192.0.2.10", {
+          Cookie: `browser=${browser}`,
+          "X-Browser-Id": browser,
+          "X-Forwarded-For": `198.51.100.${browser.length}`,
         }),
-      ),
+      );
+      expect(response.status).toBe(201);
+    }
+    await request(bindings, "/api/rooms", from("192.0.2.11"));
+    const names = admission.MATCHMAKER.getByName.mock.calls.map(([name]) =>
+      String(name),
     );
-    expect(responses.every((response) => response.status === 201)).toBe(true);
-    expect(init).toHaveBeenCalledTimes(12);
+    expect(new Set(names.slice(0, 3)).size).toBe(1);
+    expect(names[3]).not.toBe(names[0]);
+    // The address itself is written nowhere.
+    expect(names.join()).not.toContain("192.0.2");
+    expect(admission.ROOM_CREATION_SOURCE_RATE_LIMIT.limit.mock.calls).toEqual(
+      names.map((key) => [{ key }]),
+    );
     for (const [limit] of admission.ROOM_CREATION_RATE_LIMIT.limit.mock.calls)
       expect(limit).toEqual({ key: "room-creation" });
-    for (const [name] of admission.MATCHMAKER.getByName.mock.calls)
-      expect(name).toBe("room-admission");
+  });
+
+  it("has no limit shared by everyone on the rooms people create", async () => {
+    const admission = allowedAdmissionBindings();
+    const init = vi.fn().mockResolvedValue({ roomCode: "ABC234" });
+    const bindings = {
+      ...admission,
+      GAME_ROOM: { getByName: vi.fn().mockReturnValue({ init }) },
+    } as unknown as Env;
+    // One more than the former allowance of the whole game for a day.
+    for (let host = 0; host <= 1_000; host += 1) {
+      const address = `198.18.${host >> 8}.${host & 255}`;
+      const response = await request(bindings, "/api/rooms", from(address));
+      expect(response.status).toBe(201);
+    }
+    const names = admission.MATCHMAKER.getByName.mock.calls.map(
+      ([name]) => name,
+    );
+    expect(new Set(names).size).toBe(1_001);
+  });
+
+  it("stops a connection that spams before it uses what others share", async () => {
+    const admission = allowedAdmissionBindings();
+    admission.ROOM_CREATION_SOURCE_RATE_LIMIT.limit.mockResolvedValue({
+      success: false,
+    });
+    const roomLookup = vi.fn();
+    const response = await request(
+      { ...admission, GAME_ROOM: { getByName: roomLookup } } as unknown as Env,
+      "/api/rooms",
+      from("192.0.2.10"),
+    );
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("60");
+    expect(await response.json()).toEqual({ error: "rate-limited" });
+    expect(admission.ROOM_CREATION_RATE_LIMIT.limit).not.toHaveBeenCalled();
+    expect(admission.MATCHMAKER.getByName).not.toHaveBeenCalled();
+    expect(roomLookup).not.toHaveBeenCalled();
+  });
+
+  it("says when a connection that used its allowance can create a room again", async () => {
+    const admission = allowedAdmissionBindings();
+    admission.MATCHMAKER.getByName.mockReturnValue({
+      admitRoomCreation: vi
+        .fn()
+        .mockResolvedValue({ success: false, retryAfter: 7 }),
+    });
+    const roomLookup = vi.fn();
+    const response = await request(
+      { ...admission, GAME_ROOM: { getByName: roomLookup } } as unknown as Env,
+      "/api/rooms",
+      from("192.0.2.10"),
+    );
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("7");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.json()).toEqual({ error: "rate-limited" });
+    expect(roomLookup).not.toHaveBeenCalled();
   });
 
   it("answers another site before it counts anything", async () => {
@@ -204,60 +282,32 @@ describe("Room creation admission and allocation-free health", () => {
     expect(response.headers.get("Retry-After")).toBe("60");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(await response.json()).toEqual({ error: "rate-limited" });
-    expect(admission.MATCHMAKER.getByName).not.toHaveBeenCalled();
     expect(roomLookup).not.toHaveBeenCalled();
   });
 
-  it("does not spend the durable creation budget on invalid input", async () => {
+  it("does not spend the allowance of a connection on invalid input", async () => {
     const admission = allowedAdmissionBindings();
     const roomLookup = vi.fn();
     const response = await request(
       { ...admission, GAME_ROOM: { getByName: roomLookup } } as unknown as Env,
       "/api/rooms",
-      { body: JSON.stringify({ name: "" }) },
+      { ...from("192.0.2.10"), body: JSON.stringify({ name: "" }) },
     );
     expect(response.status).toBe(400);
     expect(admission.MATCHMAKER.getByName).not.toHaveBeenCalled();
     expect(roomLookup).not.toHaveBeenCalled();
   });
 
-  it("changing browser identities cannot reset the global durable budget", async () => {
-    const admission = allowedAdmissionBindings();
-    const admit = vi.fn().mockResolvedValue({ success: false, retryAfter: 7 });
-    admission.MATCHMAKER.getByName.mockReturnValue({
-      admitRoomCreation: admit,
-    });
-    const roomLookup = vi.fn();
-    const bindings = {
-      ...admission,
-      GAME_ROOM: { getByName: roomLookup },
-    } as unknown as Env;
-    for (const identity of ["one", "two", "three"]) {
-      const response = await request(bindings, "/api/rooms", {
-        headers: {
-          "Content-Type": "application/json",
-          Cookie: `browser=${identity}`,
-          "X-Browser-Id": identity,
-          "CF-Connecting-IP": `192.0.2.${identity.length}`,
-        },
-      });
-      expect(response.status).toBe(429);
-      expect(response.headers.get("Retry-After")).toBe("7");
-      expect(response.headers.get("Cache-Control")).toBe("no-store");
-      expect(await response.json()).toEqual({ error: "rate-limited" });
-    }
-    expect(admit).toHaveBeenCalledTimes(3);
-    for (const [name] of admission.MATCHMAKER.getByName.mock.calls)
-      expect(name).toBe("room-admission");
-    expect(roomLookup).not.toHaveBeenCalled();
-  });
-
-  it.each(["edge", "durable"])(
+  it.each(["source", "location", "allowance"])(
     "fails closed when the %s gate fails",
     async (gate) => {
       const admission = allowedAdmissionBindings();
       const failure = new Error("private limiter failure");
-      if (gate === "edge")
+      if (gate === "source")
+        admission.ROOM_CREATION_SOURCE_RATE_LIMIT.limit.mockRejectedValue(
+          failure,
+        );
+      else if (gate === "location")
         admission.ROOM_CREATION_RATE_LIMIT.limit.mockRejectedValue(failure);
       else
         admission.MATCHMAKER.getByName.mockReturnValue({
@@ -266,10 +316,14 @@ describe("Room creation admission and allocation-free health", () => {
       const roomLookup = vi.fn();
       const logged = vi.spyOn(console, "error").mockImplementation(() => {});
       try {
-        const response = await request({
-          ...admission,
-          GAME_ROOM: { getByName: roomLookup },
-        } as unknown as Env);
+        const response = await request(
+          {
+            ...admission,
+            GAME_ROOM: { getByName: roomLookup },
+          } as unknown as Env,
+          "/api/rooms",
+          from("192.0.2.10"),
+        );
         expect(response.status).toBe(503);
         expect(response.headers.get("Cache-Control")).toBe("no-store");
         expect(await response.json()).toEqual({
@@ -323,7 +377,7 @@ describe("Room creation admission and allocation-free health", () => {
     expect(lookup).not.toHaveBeenCalled();
   });
 
-  it("keeps joins outside the global creation budget", async () => {
+  it("keeps joins outside the creation gates", async () => {
     const admission = allowedAdmissionBindings();
     admission.ROOM_CREATION_RATE_LIMIT.limit.mockResolvedValue({
       success: false,
@@ -339,7 +393,6 @@ describe("Room creation admission and allocation-free health", () => {
     expect(response.status).toBe(200);
     expect(join).toHaveBeenCalledOnce();
     expect(admission.ROOM_CREATION_RATE_LIMIT.limit).not.toHaveBeenCalled();
-    expect(admission.MATCHMAKER.getByName).not.toHaveBeenCalled();
   });
 });
 
