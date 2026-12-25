@@ -50,7 +50,9 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   touch and trackpad pinches cannot magnify the page while locked. The two reset
   buttons remain usable. Lobby previews use only Video controls.
   The accessible flat-board fallback keeps camera controls unavailable.
-  Gestures apply immediately. Orbit is free while the button is held. On
+  Gestures apply immediately; the zoom of a wheel is saved once, when it stops,
+  because a saved preference draws the whole match again (`when-quiet.ts`).
+  Orbit is free while the button is held. On
   release, yaw eases over 0.35 seconds to the nearest quarter turn, where the
   four sides look equally long, and the chosen tilt, zoom and pan stay. A new
   grab takes over from the settle; zooming does not stop it. Reduced motion
