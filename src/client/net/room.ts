@@ -28,12 +28,23 @@ import { director } from "../director/director.js";
 import { translate } from "../i18n.js";
 import { sellerKeepsLooking } from "./considering.js";
 import { RoomDebugController } from "./room-debug.js";
-import { parseRoomResponse, RoomCredentialsSchema } from "./room-response.js";
+import {
+  parseRoomResponse,
+  RoomCredentialsSchema,
+  roomIsGone,
+} from "./room-response.js";
 import { parseServerMessage } from "./server-message.js";
 
 const STORAGE_KEY = "polytour-room-v1";
 /** How long controls stay still after the room asked to slow down. */
 const SLOW_DOWN_MS = 2_000;
+/** How many times a lost connection is tried again before the player decides. */
+const RECONNECT_ATTEMPTS = 5;
+const roomExpired = () =>
+  translate(
+    "Cette salle a expiré. Revenez à l’accueil pour créer une partie.",
+    "This room has expired. Return to the home screen to create a game.",
+  );
 export type Connection = "connecting" | "online" | "reconnecting" | "offline";
 
 export function readCredentials(): RoomCredentials | null {
@@ -161,6 +172,23 @@ export function useRoom(credentials: RoomCredentials | null) {
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
     let incompatible = false;
+    /**
+     * A refused connection looks like a network failure to the browser, so the
+     * server is asked whether the room still exists.
+     */
+    async function stopIfGone(roomCode: string) {
+      if (!(await roomIsGone(roomCode)) || disposed || leavingRequest.current)
+        return;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      const ws = socket.current;
+      if (ws) debugController.disconnect(ws);
+      socket.current = null;
+      ws?.close();
+      updateConnection("offline");
+      // The place is only forgotten when the player goes back home.
+      setDismissed(true);
+      setError(roomExpired());
+    }
     function connect() {
       if (disposed || !credentials) return;
       updateConnection(attempt || retry > 0 ? "reconnecting" : "connecting");
@@ -171,6 +199,7 @@ export function useRoom(credentials: RoomCredentials | null) {
       );
       socket.current = ws;
       debugController.setSocket(ws);
+      let opened = false;
       let welcomed = false;
       let syncing = false;
       let welcomeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -192,6 +221,7 @@ export function useRoom(credentials: RoomCredentials | null) {
       }
       requestSync.current = sync;
       ws.addEventListener("open", () => {
+        opened = true;
         if (disposed || socket.current !== ws) return;
         // The upgrade alone does not mean the Durable Object loaded this room.
         // Keep actions blocked and the retry budget intact until its welcome.
@@ -524,10 +554,7 @@ export function useRoom(credentials: RoomCredentials | null) {
                   "You left this room from another tab. Return to the home screen to join a room.",
                 )
               : event.reason === "Room expired"
-                ? translate(
-                    "Cette salle a expiré. Revenez à l’accueil pour créer une partie.",
-                    "This room has expired. Return to the home screen to create a game.",
-                  )
+                ? roomExpired()
                 : event.reason === REMOVED_REASON
                   ? translate(
                       "Le chef de salle vous a retiré de la salle. Revenez à l’accueil pour créer ou rejoindre une autre partie.",
@@ -546,8 +573,12 @@ export function useRoom(credentials: RoomCredentials | null) {
           return;
         }
         attempt += 1;
-        updateConnection(attempt > 5 ? "offline" : "reconnecting");
-        if (attempt <= 5)
+        const last = attempt > RECONNECT_ATTEMPTS;
+        updateConnection(last ? "offline" : "reconnecting");
+        // Asked at once, then again in case the network was down until now.
+        if (!opened && (attempt === 1 || last))
+          void stopIfGone(credentials.roomCode);
+        if (!last)
           reconnectTimer = setTimeout(
             connect,
             Math.min(500 * 2 ** attempt, 8000),

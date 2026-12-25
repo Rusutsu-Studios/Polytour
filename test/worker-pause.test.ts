@@ -446,7 +446,7 @@ describe("Authoritative game pause", () => {
     );
   });
 
-  it("preserves a paused snapshot and replay after eviction, and resumes once every disconnected human's grace expires", async () => {
+  it("preserves a paused snapshot and replay after eviction, and keeps the pause for a week once every human is gone", async () => {
     const game = await start(2);
     await intent(game.code, game.inboxes[0], "request", {
       type: "RequestPause",
@@ -460,6 +460,7 @@ describe("Authoritative game pause", () => {
     const disconnected = await readRoom(game.code);
     expect(disconnected.state.pause).toEqual(paused.state.pause);
     expect(disconnected.timers.map((timer) => timer.kind)).toEqual([
+      "abandoned",
       "grace:0",
       "grace:1",
     ]);
@@ -484,12 +485,48 @@ describe("Authoritative game pause", () => {
     });
     expect(await runDurableObjectAlarm(stub)).toBe(true);
     const abandoned = await readRoom(game.code);
-    expect(abandoned.state.pause).toBeNull();
-    expect(abandoned.state.status).toBe("active");
-    expect(abandoned.timers.map((timer) => timer.kind)).toEqual(["match-end"]);
-    expect(abandoned.state.pending?.deadline).toBeGreaterThanOrEqual(
-      paused.state.pending?.deadline ?? 0,
+    expect(abandoned.state).toEqual(paused.state);
+    expect(abandoned.timers.map((timer) => timer.kind)).toEqual(["abandoned"]);
+
+    // They come back 14 hours later, long after the match would have ended.
+    const away = 14 * 3_600_000;
+    await editState(game.code, (state) => {
+      if (
+        state.pause?.kind !== "paused" ||
+        !state.pending ||
+        state.matchDeadline === null
+      )
+        throw new Error("Paused game expected");
+      return {
+        ...state,
+        pause: { ...state.pause, startedAt: state.pause.startedAt - away },
+        presentedSince: state.pause.startedAt - away,
+        pending: { ...state.pending, deadline: state.pending.deadline - away },
+        matchDeadline: state.matchDeadline - away,
+      };
+    });
+    await evictDurableObject(stub);
+    const back = await connect(game.credentials[1]);
+    expect(back.welcome.snapshot?.pause?.kind).toBe("paused");
+    const waiting = await readRoom(game.code);
+    expect(waiting.timers.map((timer) => timer.kind)).not.toContain(
+      "abandoned",
     );
+    if (
+      waiting.state.pause?.kind !== "paused" ||
+      waiting.state.matchDeadline === null
+    )
+      throw new Error("Paused game expected");
+    const left = waiting.state.matchDeadline - waiting.state.pause.startedAt;
+    const before = Date.now();
+    const resumed = await intent(game.code, back.inbox, "resume", {
+      type: "ResumeGame",
+    });
+    expect(resumed.state.pause).toBeNull();
+    expect(resumed.state.status).toBe("active");
+    // Exactly the time that was left when the pause began.
+    expect(resumed.state.matchDeadline).toBeGreaterThanOrEqual(before + left);
+    expect(resumed.state.matchDeadline).toBeLessThan(before + left + 60_000);
   });
 
   it("counts disconnected takeover humans and authorizes local votes without admitting waiting members", async () => {
