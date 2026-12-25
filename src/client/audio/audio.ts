@@ -22,7 +22,7 @@ function after(delay: number, callback: () => void) {
 export function startAudio(
   localSeats: () => readonly Seat[],
   /** What plays the music on a television, which needs a picture with it. */
-  openPlayer?: () => MusicMedia,
+  openPlayer?: (failure: () => void) => MusicMedia,
 ) {
   const effects = new Map<SoundId, Howl>();
   const loadEffects = () => {

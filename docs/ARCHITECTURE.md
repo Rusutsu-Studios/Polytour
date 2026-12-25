@@ -236,15 +236,25 @@ seat with somebody else, or freeing it, deletes its devices and codes. A device 
 screen that made way for a newer one, or was disconnected, hears why when it returns.
 
 **A television that stays on.** `useWakeLock` keeps the screen on with the browser's wake
-lock. A television's own browser ignores it, and starts its screen saver after a few
+lock. A television's own browser may refuse it, and start its screen saver after a few
 minutes without a press on the remote: LG only holds it back for a video that
-[fills the page](https://webostv.developer.lge.com/faq). There, `client/screen-video.ts`
-plays a black one behind the game. These browsers also play one media at a time, so the
-music is joined to that picture in one player, and a silent clip only stands in while
-there is no music. The clip has one small image a second and is only fetched on a
-television. After twenty minutes without any change at the table, both let the screen
-rest: an OLED panel keeps the mark of a picture left there for hours. LG promises nothing
-for a video covered by the page, so only a real television proves that this works.
+[fills the whole screen](https://webostv.developer.lge.com/develop/guides/screensaver).
+There, `client/screen-video.ts` plays a black one behind the game. LG draws it on a layer
+of its own, under the page, so the page needs an opaque background over all of it.
+
+These browsers also
+[play one media at a time](https://webostv.developer.lge.com/faq). The music is therefore
+joined to that picture in one player, which has its file only while it plays, so a piece
+that waits for its turn disturbs nothing. A silent clip only stands in while there is no
+music, or once it stopped by itself. A television can accept the two files and still fail
+to play them together: after two failures in a row the music plays without a picture. The
+clips have one small image a second and, like their code, are only fetched on a television.
+
+After twenty minutes without any change at the table, both let the screen rest, on a
+phone and a computer too: an OLED panel keeps the mark of a picture left there for hours.
+LG promises nothing for a video covered by the page, and players report browsers whose
+screen saver starts during a film. Only a real television proves that this works, with the
+page in full screen: the browser's own bars leave the video less than the whole screen.
 
 **A room opened by a television** has no player at first. The first person who joins
 leads it, like the first arrival in a room everybody left. It expires two hours after it

@@ -61,9 +61,9 @@ export function openTrack(
   id: MusicId,
   position: () => number,
   on: { ready: () => void; failure: () => void },
-  openPlayer: () => MusicMedia = openMusicPlayer,
+  openPlayer: (failure: () => void) => MusicMedia = openMusicPlayer,
 ): MusicTrack {
-  const player = openPlayer();
+  const player = openPlayer(on.failure);
   const { media } = player;
   media.volume = 0;
   const download = new AbortController();
@@ -181,16 +181,16 @@ export function openTrack(
   const start = () => {
     forget();
     if (!wanted) return;
+    player.begin();
     tries = TRIES;
     jump();
     keepPlace();
-    player.begin();
     media.play().catch((error: unknown) => {
-      player.end();
       // The browser still wants a gesture: start at the next one. A pause
       // before the start is no problem, and a broken file has its own event.
       if (!(error instanceof DOMException && error.name === "NotAllowedError"))
         return;
+      player.end();
       for (const gesture of GESTURES)
         window.addEventListener(gesture, start, true);
     });

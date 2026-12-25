@@ -321,6 +321,69 @@ describe("a piece of music", () => {
     expect(media.play).toHaveBeenCalledTimes(1);
   });
 
+  describe("on the player of a television", () => {
+    /** Has its file only while it plays: see screen-video.ts. */
+    function openOnTelevision() {
+      const order: string[] = [];
+      let tell = () => {};
+      const on = { ready: vi.fn(), failure: vi.fn() };
+      const track = openTrack(
+        "bossa-antigua",
+        () => 42_000,
+        on,
+        (failure) => {
+          tell = failure;
+          const media = new FakeAudio();
+          return {
+            media: media as unknown as HTMLMediaElement,
+            load: async () => {},
+            begin: () => order.push(`begin after ${media.jumps.length} jumps`),
+            end: () => order.push("end"),
+            unload: () => order.push("unload"),
+          };
+        },
+      );
+      return { track, media: FakeAudio.last, on, order, fail: () => tell() };
+    }
+
+    it("has its file before it looks for its place", async () => {
+      const { track, media, order } = openOnTelevision();
+      await pass(10);
+      expect(order).toEqual([]);
+      track.play();
+      expect(order).toEqual(["begin after 0 jumps"]);
+      expect(media.jumps[0]).toBeCloseTo(42, 1);
+    });
+
+    it("gives the screen back when the browser wants a gesture first", async () => {
+      const { track, order } = openOnTelevision();
+      await pass(10);
+      FakeAudio.answers = [refuse("NotAllowedError")];
+      track.play();
+      await pass(0);
+      expect(order).toEqual(["begin after 0 jumps", "end"]);
+      window.dispatchEvent(new Event("click"));
+      expect(order.at(-1)).toMatch(/^begin/);
+    });
+
+    it("keeps it when a start is only overtaken by another", async () => {
+      const { track, order } = openOnTelevision();
+      await pass(10);
+      FakeAudio.answers = [refuse("AbortError")];
+      track.play();
+      await pass(0);
+      expect(order).toEqual(["begin after 0 jumps"]);
+    });
+
+    it("reports what the player says of a piece that cannot play", async () => {
+      const { track, on, fail } = openOnTelevision();
+      await pass(10);
+      track.play();
+      fail();
+      expect(on.failure).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("reports a missing or broken file, but not its own unloading", async () => {
     answer.mockResolvedValueOnce(new Response(null, { status: 404 }));
     const missing = open();

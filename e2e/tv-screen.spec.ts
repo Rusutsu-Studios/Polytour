@@ -21,10 +21,18 @@ const videos = (page: Page) =>
       .filter((video) => !video.paused)
       .map((video) => {
         const { x, y, width, height } = video.getBoundingClientRect();
-        const middle = document.elementFromPoint(
-          innerWidth / 2,
-          innerHeight / 2,
+        // The page takes every press, so ask for the video a moment.
+        video.style.pointerEvents = "auto";
+        const seen = [0.01, 0.25, 0.5, 0.75, 0.99].flatMap((across) =>
+          [0.01, 0.5, 0.99].filter(
+            (down) =>
+              document.elementFromPoint(
+                across * innerWidth,
+                down * innerHeight,
+              ) === video,
+          ),
         );
+        video.style.pointerEvents = "";
         return {
           whole:
             x === 0 &&
@@ -32,11 +40,24 @@ const videos = (page: Page) =>
             width === innerWidth &&
             height === innerHeight,
           picture: video.videoWidth > 0 && video.readyState > 2,
-          covered: middle !== video,
-          music: !video.muted && video.volume > 0,
+          covered: seen.length === 0,
+          // Heard, not only started: it begins at next to nothing.
+          music: !video.muted && video.volume > 0.01 && video.readyState > 2,
         };
       }),
   );
+/** The page, once two pictures of it in a row are the same. */
+async function stillPage(page: Page) {
+  let last = await page.screenshot();
+  await expect
+    .poll(async () => {
+      const before = last;
+      last = await page.screenshot();
+      return last.equals(before);
+    })
+    .toBe(true);
+  return last;
+}
 const SILENT = [{ whole: true, picture: true, covered: true, music: false }];
 const MUSICAL = [{ whole: true, picture: true, covered: true, music: true }];
 
@@ -55,6 +76,13 @@ test.describe("on a television's own browser", () => {
     // The first press of the remote starts the music: never two media at once.
     await page.keyboard.press("ArrowDown");
     await expect.poll(() => videos(page), { timeout: 30_000 }).toEqual(MUSICAL);
+    // Nothing of it shows: another colour there changes no pixel.
+    const plain = await stillPage(page);
+    await page.addStyleTag({
+      content:
+        ".screen-video { background: #f0f; object-position: -9999px 0 !important; object-fit: none !important; }",
+    });
+    expect((await stillPage(page)).equals(plain)).toBe(true);
     // Without music, the silent clip comes back.
     const settings = await page.context().newPage();
     await settings.goto("/robots.txt");
@@ -68,21 +96,39 @@ test.describe("on a television's own browser", () => {
     await expect.poll(() => videos(page), { timeout: 30_000 }).toEqual(SILENT);
   });
 
-  test("a television that cannot join music and picture keeps its music", async ({
-    page,
-  }) => {
-    await lightBoard(page);
-    await page.addInitScript(() => {
-      MediaSource.prototype.addSourceBuffer = () => {
-        throw new DOMException("No", "NotSupportedError");
-      };
+  for (const [name, cannotJoin] of [
+    [
+      "refuses to join",
+      () => {
+        MediaSource.prototype.addSourceBuffer = () => {
+          throw new DOMException("No", "NotSupportedError");
+        };
+      },
+    ],
+    [
+      // What LG says of its own: accepted does not mean played.
+      "joins but cannot play",
+      () => {
+        const { endOfStream } = MediaSource.prototype;
+        MediaSource.prototype.endOfStream = function () {
+          endOfStream.call(this, "decode");
+        };
+      },
+    ],
+  ] as const)
+    test(`a television that ${name} music and picture keeps its music`, async ({
+      page,
+    }) => {
+      await lightBoard(page);
+      await page.addInitScript(cannotJoin);
+      await page.goto("/tv");
+      // A press before the page listens would start nothing.
+      await expect.poll(() => videos(page)).toEqual(SILENT);
+      await page.keyboard.press("ArrowDown");
+      await expect
+        .poll(() => videos(page), { timeout: 45_000 })
+        .toEqual([expect.objectContaining({ music: true, picture: false })]);
     });
-    await page.goto("/tv");
-    await page.keyboard.press("ArrowDown");
-    await expect
-      .poll(() => videos(page), { timeout: 30_000 })
-      .toEqual([expect.objectContaining({ music: true })]);
-  });
 
   test("a page nobody touches lets the screen rest", async ({ page }) => {
     await lightBoard(page);
