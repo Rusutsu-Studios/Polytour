@@ -380,9 +380,10 @@ describe("The rows a match writes", () => {
       kinds: ["answer", "roll", "early"],
     },
     {
-      table: "one person and three bots",
-      people: 1,
-      bots: 3,
+      // Alone against three, a person has too few turns with some dice.
+      table: "two people and two bots",
+      people: 2,
+      bots: 2,
       kinds: ["answer", "roll", "bot"],
     },
   ] as const)(
