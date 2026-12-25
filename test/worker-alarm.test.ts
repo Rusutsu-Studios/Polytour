@@ -35,6 +35,7 @@ class Match {
   moves = 0;
   private readonly durable: DurableObjectState;
   private readonly read: SqlStorage["exec"];
+  private cursors: { readonly rowsWritten: number }[] = [];
   private word = 42;
 
   constructor(room: Room, durable: DurableObjectState) {
@@ -63,7 +64,18 @@ class Match {
     vi.spyOn(storage, "deleteAlarm").mockImplementation(async () => {
       this.alarm = null;
     });
-    this.read = storage.sql.exec.bind(storage.sql);
+    const exec = storage.sql.exec.bind(storage.sql);
+    this.read = exec;
+    vi.spyOn(storage.sql, "exec").mockImplementation(
+      <T extends Record<string, SqlStorageValue>>(
+        query: string,
+        ...bindings: SqlStorageValue[]
+      ) => {
+        const cursor = exec<T>(query, ...bindings);
+        this.cursors.push(cursor);
+        return cursor;
+      },
+    );
   }
 
   /** Every row of every table. */
@@ -162,6 +174,17 @@ class Match {
       : due.some(([kind]) => kind === "bot")
         ? "bot"
         : "expired";
+  }
+  /** What one step of the match wrote, its alarm apart. */
+  async measured() {
+    this.cursors = [];
+    const moves = this.moves;
+    const step = await this.step();
+    return {
+      step,
+      rows: this.cursors.reduce((sum, cursor) => sum + cursor.rowsWritten, 0),
+      moves: this.moves - moves,
+    };
   }
 }
 
@@ -338,4 +361,56 @@ describe("The alarm of a room", () => {
       { timeLimitMinutes: null },
     );
   });
+});
+
+describe("The rows a match writes", () => {
+  /**
+   * The state, the events with what caused them, and the next timer; a bot's
+   * timer that rang is deleted too. The Free plan stops at 100,000 rows a day.
+   * See "Rows written by a match" in docs/CLOUDFLARE_OPERATIONS.md before
+   * raising a number.
+   */
+  const BUDGET = { answer: 3, roll: 3, bot: 4, early: 0 } as const;
+
+  it.each([
+    {
+      table: "four people",
+      people: 4,
+      bots: 0,
+      kinds: ["answer", "roll", "early"],
+    },
+    {
+      table: "one person and three bots",
+      people: 1,
+      bots: 3,
+      kinds: ["answer", "roll", "bot"],
+    },
+  ] as const)(
+    "stay within the budget of each step with $table",
+    async ({ people, bots, kinds }) => {
+      await inMatch(people, bots, async (match) => {
+        const control = () => {
+          const { pending, players } = match.saved.state;
+          return players.find(({ seat }) => seat === pending?.seat)?.control;
+        };
+        const seen: Record<string, number> = {};
+        for (let turn = 0; turn < 120; turn += 1) {
+          const before = control();
+          const { step, rows, moves } = await match.measured();
+          expect(match.saved.state.status).toBe("active");
+          // No deadline is ever later than the alarm.
+          expect(match.alarm).not.toBeNull();
+          expect(match.alarm).toBeLessThanOrEqual(match.firstTimer);
+          expect(step).not.toBe("expired");
+          if (step === "expired") continue;
+          expect(moves, step).toBeLessThanOrEqual(1);
+          // From a person to a bot, one timer is deleted for the other.
+          const handover = before === "human" && control() === "bot" ? 1 : 0;
+          expect(rows, step).toBeLessThanOrEqual(BUDGET[step] + handover);
+          if (!handover) seen[step] = (seen[step] ?? 0) + 1;
+        }
+        for (const kind of kinds) expect(seen[kind], kind).toBeGreaterThan(3);
+      });
+    },
+  );
 });

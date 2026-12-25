@@ -78,7 +78,7 @@ stays instead, and rings early now and then: in the match of 4 people it is set 
 instead of 606, and rings 146 times instead of 16. An alarm that rings is one request,
 which costs less than a written row, and on the Free plan the rows run out first.
 
-To stay there:
+`test/worker-alarm.test.ts` holds the rows of each step to these numbers. To stay there:
 
 - Store a change once, with everything it means. Do not write what the same request
   erases, such as the commitment of a roll that waits for nothing.
