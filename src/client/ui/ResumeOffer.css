@@ -1,0 +1,74 @@
+/* It takes the place of the pieces above the console, with a clear gap and the
+   same edges. */
+.resume-offer {
+  position: absolute;
+  right: calc(-1 * var(--line-w));
+  bottom: calc(100% + 9px);
+  left: calc(-1 * var(--line-w));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 60px;
+  padding: 5px 9px 9px 18px;
+  border: var(--outline);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: inset 0 -5px 0 var(--surface-deep);
+  animation: offer-in var(--slow) var(--ease-spring) both;
+}
+@keyframes offer-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+}
+.resume-offer > div {
+  flex: 1;
+  min-width: 0;
+}
+.resume-offer h2 {
+  font-size: 19px;
+  line-height: 1.1;
+}
+.resume-offer p {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+/* A long name gives way, never the code. */
+.resume-offer p > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.resume-offer strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.resume-offer .button {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 6px 15px calc(6px + var(--depth));
+  border-radius: 14px;
+  font-size: 17px;
+}
+/* A low window has no room between the logo and the console: the line under the
+   title gives its own. */
+@media (max-height: 719px) and (min-width: 901px) {
+  .welcome-copy:has(> .resume-offer) {
+    margin-top: 64px;
+  }
+  .resume-offer ~ .welcome-head .welcome-intro {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .welcome-copy:has(> .resume-offer) {
+    margin-top: 76px;
+  }
+}
