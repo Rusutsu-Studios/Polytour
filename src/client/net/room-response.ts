@@ -1,4 +1,7 @@
-import type { RoomCredentials } from "../../shared/protocol/index.js";
+import type {
+  LobbyState,
+  RoomCredentials,
+} from "../../shared/protocol/index.js";
 import { RoomCodeSchema, SeatSchema } from "../../shared/protocol/index.js";
 import { z } from "../../shared/protocol/zod.js";
 import { translate } from "../i18n.js";
@@ -54,23 +57,34 @@ export class RoomRequestError extends Error {
   }
 }
 
+const roomFound = z.object({
+  status: z.enum(["lobby", "playing", "finished"]),
+});
+
 /**
- * True only when the server itself says that this room no longer exists. Any
- * other failure, the network's included, may pass.
+ * What the server says of this room: "gone" only when it no longer exists. Any
+ * other failure, the network's included, may pass, and gives null.
  */
-export async function roomIsGone(code: string): Promise<boolean> {
+export async function roomStatus(
+  code: string,
+): Promise<LobbyState["status"] | "gone" | null> {
   try {
     const response = await fetch(`/api/rooms/${code}`, {
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     });
-    if (response.status !== 404) return false;
-    const body = roomError.safeParse((await response.json()) as unknown);
-    return body.success && body.data.error === "room-not-found";
+    if (!response.ok && response.status !== 404) return null;
+    const body = (await response.json()) as unknown;
+    if (response.ok) return roomFound.safeParse(body).data?.status ?? null;
+    return roomError.safeParse(body).data?.error === "room-not-found"
+      ? "gone"
+      : null;
   } catch {
-    return false;
+    return null;
   }
 }
+export const roomIsGone = async (code: string): Promise<boolean> =>
+  (await roomStatus(code)) === "gone";
 
 function unavailableMessage(status: number): string {
   if (status === 429)

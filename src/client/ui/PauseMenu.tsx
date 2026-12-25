@@ -106,14 +106,28 @@ export default function PauseMenu({
       mySeats.includes(player.seat),
   );
   const canResume = paused && eligible.length > 0;
+  // Without this device, nobody is left to play and the room pauses.
+  const lastOut =
+    eligible.length > 0 &&
+    (game?.players ?? []).every(
+      (player) =>
+        player.control !== "human" ||
+        player.bankrupt ||
+        mySeats.includes(player.seat),
+    );
   const answering = (vote?.requiredSeats ?? []).filter(
     (seat) => mySeats.includes(seat) && !vote?.acceptedSeats.includes(seat),
   );
   const pauseNote = paused
-    ? t(
-        "La partie est en pause. Les tours et les chronomètres sont arrêtés.",
-        "The game is paused. Turns and clocks are stopped.",
-      )
+    ? game?.pause?.kind === "paused" && game.pause.unattended
+      ? t(
+          "La partie s’est mise en pause, car il n’y avait plus personne.",
+          "The game paused itself because nobody was left.",
+        )
+      : t(
+          "La partie est en pause. Les tours et les chronomètres sont arrêtés.",
+          "The game is paused. Turns and clocks are stopped.",
+        )
     : willPause && solo && eligible.length > 0 && game?.status === "active"
       ? t("Mise en pause de la partie…", "Pausing the game…")
       : null;
@@ -272,9 +286,7 @@ export default function PauseMenu({
               ? mySeats.includes(seat)
                 ? "sad"
                 : "calm"
-              : paused
-                ? "asleep"
-                : "calm"
+              : "calm"
           }
         />
       )}
@@ -474,10 +486,20 @@ export default function PauseMenu({
           {game && page === "confirm-leave" && (
             <div className="pause-leave-confirmation">
               <p>
-                {t(
-                  "Vous reviendrez à l’accueil. La partie continuera pour les autres joueurs.",
-                  "You will return to the lobby. The game will continue for the other players.",
-                )}
+                {lastOut
+                  ? t(
+                      "La partie vous attendra en pause pendant 7 jours. Vous pourrez la reprendre depuis l’accueil.",
+                      "The game will wait for you, paused, for 7 days. You can resume it from the home screen.",
+                    )
+                  : mySeats.length
+                    ? t(
+                        "La partie continuera sans vous. Tant que votre place est libre, vous pourrez la reprendre depuis l’accueil.",
+                        "The game will go on without you. While your seat is free, you can take it back from the home screen.",
+                      )
+                    : t(
+                        "Vous reviendrez à l’accueil. La partie continuera pour les autres joueurs.",
+                        "You will return to the home screen. The game will continue for the other players.",
+                      )}
               </p>
               <button
                 ref={stayRef}

@@ -6,7 +6,7 @@ import {
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAWNS } from "../src/shared/board/index.js";
-import type { Seat } from "../src/shared/engine/index.js";
+import type { GameState, Seat } from "../src/shared/engine/index.js";
 import type {
   LobbyState,
   RoomCredentials,
@@ -674,7 +674,12 @@ describe("After a restart that dropped every connection", () => {
     const { abandoned } = await timers(code);
     await endGraces(code);
     expect(await timers(code)).toEqual({ abandoned });
-    expect((await stored(code)).state).toEqual(state);
+    const before = JSON.parse(String(state[0].json));
+    const after = JSON.parse(String((await stored(code)).state[0].json));
+    expect(after).toEqual({
+      ...before,
+      pause: expect.objectContaining({ kind: "paused", unattended: true }),
+    });
     await run(code, "UPDATE timers SET fire_at=1");
     expect(await runDurableObjectAlarm(roomOf(code))).toBe(true);
     expect(
@@ -770,14 +775,36 @@ describe("Leaving a paused match on purpose", () => {
     await runDurableObjectAlarm(roomOf(code));
   };
 
-  it("lets the match expire once every player chose to leave", async () => {
+  it("keeps the pause for a week, even once every player chose to leave", async () => {
     const { code, host, bo } = await pausedMatch();
     expect((await quit(host)).status).toBe(200);
     expect((await quit(bo)).status).toBe(200);
-    expect(await pauseOf(code)).toBe("paused");
     await endGraces(code);
-    expect(await pauseOf(code)).toBeNull();
-    expect(Object.keys(await timers(code))).toEqual(["match-end"]);
+    expect(await pauseOf(code)).toBe("paused");
+    const { abandoned, ...others } = await timers(code);
+    expect(others).toEqual({});
+    expect(abandoned).toBeGreaterThan(Date.now() + 7 * DAY - 60_000);
+    await connect(bo);
+    expect(await pauseOf(code)).toBe("paused");
+  }, 20_000);
+
+  it("keeps the seat of a player who quits, and says so", async () => {
+    const { code, host } = await pausedMatch();
+    const left = await quit(host);
+    expect(await left.json()).toEqual({ ok: true, seatKept: true });
+    await endGraces(code);
+    expect((await lobbyOf(code)).seats[0].absent).toBe(true);
+    await connect(host);
+    const seat = (await lobbyOf(code)).seats[0];
+    expect(seat).toMatchObject({ name: "Alex", control: "human" });
+    expect(seat.absent).not.toBe(true);
+
+    // Nothing is kept in a room whose match has not started.
+    const lobby = await create();
+    await connect(lobby);
+    const gone = await quit(lobby);
+    expect(await gone.json()).toEqual({ ok: true, seatKept: false });
+    expect((await reach(lobby)).status).toBe(401);
   }, 20_000);
 
   it("waits for the player who only disconnected", async () => {
@@ -791,12 +818,94 @@ describe("Leaving a paused match on purpose", () => {
     expect(await pauseOf(code)).toBe("paused");
     expect(Object.keys(await timers(code))).toEqual(["abandoned"]);
 
-    // Coming back takes back an earlier departure.
-    expect(await meta(code, "left:0")).toBe(true);
     await connect(host);
-    expect(await meta(code, "left:0")).toBeNull();
     await connect(bo);
     expect(await pauseOf(code)).toBe("paused");
+  }, 20_000);
+});
+
+describe("A running match that everybody leaves", () => {
+  const match = async () => {
+    const host = await create();
+    const code = host.roomCode;
+    const alex = await connect(host);
+    const { credentials: bo, inbox } = await arrive(code, "Bo");
+    expect(await alex.op({ type: "start", fillBots: true })).toBe("ack");
+    return { code, host, alex, bo, inbox };
+  };
+  const stateOf = async (code: string) =>
+    JSON.parse(String((await stored(code)).state[0].json)) as GameState;
+  /** Everything that waits for this seat's return happened this much earlier. */
+  const endGrace = async (code: string, seat: Seat) => {
+    const kind = `grace:${seat}`;
+    await vi.waitFor(async () =>
+      expect(await timers(code)).toHaveProperty(kind),
+    );
+    const fireAt = (await timers(code))[kind];
+    await run(
+      code,
+      "UPDATE state SET json=json_set(json,'$.presentedSince',0) WHERE id=1",
+    );
+    const due = Date.now() - 1;
+    await run(code, "UPDATE timers SET fire_at=? WHERE kind=?", due, kind);
+    expect(await runDurableObjectAlarm(roomOf(code))).toBe(true);
+    return { fireAt, leftAt: due - 60_000 };
+  };
+
+  it("pauses where the last player left it, and resumes with the time that was left", async () => {
+    const { code, host, alex, bo, inbox } = await match();
+    const { matchDeadline } = await stateOf(code);
+    await drop(alex);
+    await endGrace(code, 0);
+    // Bo still plays: a bot replaces Alex, and the match goes on.
+    expect((await stateOf(code)).pause).toBeNull();
+    await drop(inbox);
+    const { leftAt } = await endGrace(code, 1);
+    const paused = await stateOf(code);
+    expect(paused.pause).toEqual({
+      kind: "paused",
+      requestedBy: 0,
+      startedAt: leftAt,
+      unattended: true,
+    });
+    const { abandoned, ...others } = await timers(code);
+    expect(others).toEqual({});
+    expect(abandoned).toBeGreaterThan(Date.now() + 7 * DAY - 60_000);
+
+    const back = await connect(bo);
+    const seq = Number((await stored(code)).state[0].seq);
+    back.send({
+      type: "intent",
+      id: "resume-after-absence",
+      atSeq: seq,
+      action: { type: "ResumeGame" },
+    });
+    await back.next("ack");
+    const resumed = await stateOf(code);
+    expect(resumed.pause).toBeNull();
+    const left = (matchDeadline ?? 0) - leftAt;
+    expect((resumed.matchDeadline ?? 0) - Date.now()).toBeGreaterThan(
+      left - 5_000,
+    );
+    expect(Object.keys(await timers(code))).toContain("match-end");
+    await connect(host);
+    expect((await lobbyOf(code)).seats[0].absent).not.toBe(true);
+  }, 20_000);
+
+  it("goes on for someone who only reloads the page, or comes back within a minute", async () => {
+    const { code, host, alex, inbox } = await match();
+    await drop(inbox);
+    await drop(alex);
+    await vi.waitFor(async () =>
+      expect(await timers(code)).toHaveProperty("grace:0"),
+    );
+    // Bo's minute ends first: Alex still has some of theirs.
+    await run(code, "UPDATE timers SET fire_at=1 WHERE kind='grace:1'");
+    await runDurableObjectAlarm(roomOf(code));
+    expect((await stateOf(code)).pause).toBeNull();
+    await connect(host);
+    expect((await stateOf(code)).pause).toBeNull();
+    expect(Object.keys(await timers(code))).toContain("match-end");
   }, 20_000);
 });
 
@@ -926,7 +1035,7 @@ describe("How long a room lasts", () => {
     expect(gone.status).toBe(404);
   }, 20_000);
 
-  it("leaves a timed match to its own end", async () => {
+  it("leaves a timed match on its own clock until the grace is over", async () => {
     const host = await create({ bots: 1 });
     const code = host.roomCode;
     const alex = await connect(host);

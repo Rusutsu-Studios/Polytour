@@ -21,6 +21,7 @@ export default function Home({
   playError,
   joinError,
   streamer,
+  resume,
   picker,
   children,
 }: {
@@ -36,6 +37,8 @@ export default function Home({
   playError: string | null;
   joinError: string | null;
   streamer: boolean;
+  /** The last room to come back to, in place of the pieces. */
+  resume: ReactNode;
   /** The middles to choose from, under the board. */
   picker: ReactNode;
   /** The board preview. */
@@ -44,7 +47,7 @@ export default function Home({
   return (
     <section className="welcome-grid">
       <div className="welcome-copy">
-        <PlayerCrew />
+        {resume ?? <PlayerCrew />}
         <div className="welcome-head">
           <h1>{t("Nouvelle partie", "New game")}</h1>
           <p className="welcome-intro">

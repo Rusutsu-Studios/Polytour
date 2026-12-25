@@ -3,6 +3,7 @@ import {
   parseRoomResponse,
   RoomRequestError,
   roomIsGone,
+  roomStatus,
 } from "./room-response.js";
 
 describe("asking whether a room still exists", () => {
@@ -40,6 +41,17 @@ describe("asking whether a room still exists", () => {
   it("keeps trying without a network", async () => {
     answer(() => Promise.reject(new TypeError("Failed to fetch")));
     await expect(roomIsGone("ABCD23")).resolves.toBe(false);
+  });
+
+  it.each([
+    ["playing", () => Response.json({ status: "playing", locked: false })],
+    ["gone", () => Response.json({ error: "room-not-found" }, { status: 404 })],
+    [null, () => Response.json({ status: "something-new" })],
+    [null, () => new Response("<!doctype html>")],
+    [null, () => Response.json({ error: "rate-limited" }, { status: 429 })],
+  ])("reads what the room is doing: %s", async (status, reply) => {
+    answer(async () => reply());
+    await expect(roomStatus("ABCD23")).resolves.toBe(status);
   });
 });
 
