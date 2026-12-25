@@ -12,30 +12,13 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
 
 ### Added
 
-- Le plateau simple, affiché quand un navigateur ne peut pas dessiner en 3D, montre
-  maintenant les dés.
-- Le chef de salle peut maintenant choisir le pion de chaque bot dans le salon, avec le
-  bouton en haut à gauche de sa carte. Si un autre bot a ce pion, les deux
-  l'échangent. Le pion choisi par une personne reste le sien.
-- Si vous avez fermé l'onglet ou le navigateur pendant une partie, l'accueil vous propose
-  maintenant de la reprendre, avec le code de la salle et votre nom. Vous retrouvez votre
-  place. C'est aussi vrai pour une salle qui n'a pas encore commencé.
-- Si vous quittez une partie qui continue, l'accueil vous la propose aussi. Entrer le code
-  de la salle avec le même nom vous rend également votre place.
-- Quand tous les joueurs sont partis, la partie se met maintenant en pause toute seule au
-  bout d'une minute et les attend pendant 7 jours. Elle repart avec le temps qui restait
-  au départ du dernier joueur. C'est aussi vrai pour les parties déjà commencées.
-- Chaque onglet garde son propre joueur : une place ouverte dans un autre onglet n'est
-  jamais proposée.
-- Votre navigateur retient votre place pendant 7 jours. Il l'oublie si vous perdez votre
-  place, si la salle n'existe plus ou si vous fermez la proposition avec sa croix. Sur un
-  ordinateur partagé, fermez-la pour que personne d'autre ne prenne votre place.
 - Affichez le plateau sur une télé. Ouvrez `polytour.fun/tv` dans son navigateur, puis
   lancez une nouvelle partie ou tapez le code d’une salle. Les personnes autour la
   rejoignent en scannant le code à l’écran.
 - Utilisez votre téléphone comme manette devant la télé : vos choix, vos villes et votre
   argent sont sur votre téléphone, et le plateau reste sur le grand écran.
-- Jouez une partie entière sur votre téléphone, en portrait ou en paysage, où que vous soyez.
+- Jouez une partie entière sur votre téléphone, en portrait ou en paysage, où que vous
+  soyez. S’il a été verrouillé, fermé ou a changé de réseau, il retrouve sa place.
 - Mélangez tout dans une même partie : une télé, des téléphones, des ordinateurs, des
   joueurs qui partagent un écran, des bots et des amis à distance.
 - Ajoutez votre téléphone à votre propre place, même en pleine partie : touchez « Mode TV »
@@ -45,85 +28,81 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
   téléphone. Si le téléphone se déconnecte, l’ordinateur reprend vos réponses.
 - Avec Streamer, maintenez un bouton pour montrer le code de la salle et ses codes QR, sur
   un ordinateur, un téléphone ou une télé. Ils se cachent dès que vous relâchez.
+- Si vous avez fermé l’onglet ou quitté une partie qui continue, l’accueil vous propose de
+  la reprendre pendant 7 jours, et vous retrouvez votre place. Entrer le code de la salle
+  avec le même nom marche aussi. Sur un ordinateur partagé, fermez cette proposition avec
+  sa croix pour que personne d’autre ne prenne votre place.
+- Quand tous les joueurs sont partis, qu’ils aient quitté ou perdu la connexion, la partie
+  se met maintenant en pause toute seule au bout d’une minute. Elle les attend 7 jours, avec
+  tout le temps qui restait. Avant, son chrono continuait et la salle pouvait disparaître
+  pendant la nuit.
 - Grille-pain, un nouveau choix sous Potato PC dans Réglages > Vidéo > Graphismes, pour les
   ordinateurs que même Potato PC fait souffrir. Il remplace le plateau 3D par un joli
   plateau en 2D, où vous suivez toujours chaque pion case par case.
 - La fortune de chaque joueur (argent et propriétés) reste maintenant affichée sur une
-  plaque sous son pion, par exemple 7,4 M. Avant, il fallait passer la souris sur son
-  argent pour la lire. Passez la souris sur la plaque pour voir le montant exact.
+  plaque sous son pion, par exemple 7,4 M. Passez la souris sur la plaque pour voir le
+  montant exact.
+- Le chef de salle peut maintenant choisir le pion de chaque bot dans le salon, avec le
+  bouton en haut à gauche de sa carte. Si un autre bot a ce pion, les deux
+  l’échangent. Le pion choisi par une personne reste le sien.
 
 ### Changed
 
-- Les bots reçoivent maintenant un nom au hasard quand vous les ajoutez, parmi 48, et
-  jamais celui de quelqu'un déjà à la table. Avant, chaque place donnait toujours le
-  même nom.
-- Le bouton qui change un pion montre maintenant un pion, pour vous et pour les bots, au
-  lieu d'une flèche qui faisait penser à « annuler ».
 - La carte Bouclier protège maintenant une propriété pendant vos 3 prochains tours de
   plateau. Pendant ce temps, aucun adversaire ne peut la racheter, et aucun tremblement
   de terre, coupure de courant, vente forcée ou échange de terrain ne peut la viser.
-  Avant, il se brisait à la première attaque et ne bloquait pas les rachats. Sélectionnez
+  Avant, elle se brisait à la première attaque et ne bloquait pas les rachats. Sélectionnez
   la propriété pour voir combien de tours il reste.
-- Une carte utile qui n'a aucune cible vous rapporte maintenant 100 k. Par exemple, Coup
-  de pouce ou Mécène quand vous n'avez aucune ville à améliorer, ou Tremblement de terre
-  quand il n'y a rien à toucher.
+- Une carte utile qui n’a aucune cible vous rapporte maintenant 100 k. Par exemple, Coup
+  de pouce ou Mécène quand vous n’avez aucune ville à améliorer, ou Tremblement de terre
+  quand il n’y a rien à toucher.
 - La carte Grand tour indique maintenant clairement ce que vous touchez : 1,5 fois le
   salaire choisi pour la salle, avec les deux montants.
 - Les parties et les salles déjà ouvertes gardent leur ancien Bouclier et leurs cartes.
-- Toutes les animations sont maintenant toujours jouées, quoi que demande votre
-  ordinateur. La page Accessibilité et son réglage Réduire les animations disparaissent ;
-  Potato PC, dans les réglages Vidéo, reste le choix pour un plateau immobile.
-- Une nouvelle page Jeu, dans les réglages, réunit Streamer, le zoom du plateau,
-  le verrouillage de la vue et la Vue par défaut. La page Vidéo garde les graphismes, le
-  centre du plateau et le plein écran.
+  Elles acceptent aussi les télés et les téléphones.
+- Toutes les animations sont maintenant toujours jouées, même sur les ordinateurs qui en
+  demandent moins. La page Accessibilité et son réglage Réduire les animations
+  disparaissent. Seuls Potato PC et Grille-pain montrent des images fixes à la place, et la
+  roue qui tire au sort le premier joueur y tourne aussi.
+- Le plateau en 2D, affiché aussi quand un navigateur ne sait pas dessiner en 3D, montre
+  maintenant les dés, et d’un coup d’œil à qui appartient chaque case : elle prend la
+  couleur de son propriétaire, avec ses maisons ou son Hôtel, et des repères clairs
+  signalent les festivals, le championnat, les boucliers et les coupures de courant.
 - Avec Streamer, la salle reste verrouillée : le chef de salle accepte chaque personne qui
   arrive, et chaque télé aussi.
 - Les boutons du haut ont de nouvelles icônes et des noms plus courts : « Mode TV »,
   « Streamer » et « Manuel ».
 - Sur téléphone et tablette, la vue s’approche du pion qui bouge, puis revient au plateau
   entier.
-- Votre téléphone retrouve sa place après avoir été verrouillé, fermé ou changé de réseau.
-  Scanner à nouveau le code propose votre place au lieu d’une nouvelle.
-- Si vous quittez une partie sur votre ordinateur pendant que votre téléphone joue encore,
-  l’accueil des deux appareils propose de la reprendre.
-- Sur téléphone, le plateau 2D du réglage graphique le plus bas montre tout le tour, avec
-  les pions et les dés.
-- Les parties en cours continuent avec les mêmes règles, et acceptent aussi les télés et
-  les téléphones.
-- Le plateau en 2D, affiché aussi quand un navigateur ne sait pas dessiner en 3D, montre
-  d'un coup d'œil à qui appartient chaque case : elle prend la couleur de son propriétaire,
-  avec ses maisons ou son Hôtel, et des repères clairs signalent les festivals, le
-  championnat, les boucliers et les pannes de courant.
-- La roue qui tire au sort le premier joueur tourne désormais vraiment sur Potato PC
-  aussi, au lieu d'afficher tout de suite sa réponse.
-- Il n'y a plus de limite de salles par jour partagée entre tous les joueurs. Chaque
-  connexion internet a maintenant la sienne : 100 salles d'un coup, puis une de plus
-  par minute. Une LAN a largement de quoi jouer, et quelqu'un qui abuse ne bloque plus
+- Une nouvelle page Jeu, dans les réglages, réunit Streamer, le zoom du plateau,
+  le verrouillage de la vue et la Vue par défaut. La page Vidéo garde les graphismes, le
+  centre du plateau et le plein écran.
+- Les bots reçoivent maintenant un nom au hasard quand vous les ajoutez, parmi 48, et
+  jamais celui de quelqu’un déjà à la table.
+- Le bouton qui change un pion montre maintenant un pion, au lieu d’une flèche qui faisait
+  penser à « annuler ».
+- Il n’y a plus de limite de salles par jour partagée entre tous les joueurs. Chaque
+  connexion internet a maintenant la sienne : 100 salles d’un coup, puis une de plus
+  par minute. Une LAN a largement de quoi jouer, et quelqu’un qui abuse ne bloque plus
   tout le monde.
 
 ### Fixed
 
-- Les dés, les pions et l'argent bougent toujours sur les ordinateurs qui demandent moins
-  d'animations, comme certains Linux le font d'eux-mêmes. Seul le décor y reste immobile.
-- Avec les animations réduites, avec Potato PC et sur le plateau simple, un coup ne saute
-  plus à son résultat. Les dés restent visibles et le pion s'arrête sur chaque case de son
-  trajet, au même rythme que chez les autres joueurs.
+- Avec Potato PC et sur le plateau en 2D, un coup ne saute plus à son résultat. Les dés
+  restent visibles et le pion s’arrête sur chaque case de son trajet, au même rythme que
+  chez les autres joueurs.
 - Sur un ordinateur qui affiche le plateau très lentement, les dés et les pions ne prennent
   plus un grand retard sur les autres joueurs.
+- Quand une salle n’existe plus, le jeu indique maintenant qu’elle a expiré et vous
+  ramène à l’accueil, au lieu de vous proposer de vous reconnecter.
+- Au début d’une partie, chacun a son propre pion dès la première image. Un joueur déplacé
+  dans un autre coin, ou un bot ajouté pour compléter la table, pouvait en montrer un
+  mauvais pendant un instant.
+- Une case située sous l’annonce du championnat ouvre sa carte quand vous cliquez
+  dessus, au lieu de ne rien faire jusqu’à la fin de l’annonce.
+- Les pions sont maintenant debout dans le menu pause, au lieu d’être couchés sur le côté.
 - Au clavier, fermer le choix du pion vous ramène au bouton utilisé, et non plus en
   haut de la page.
-- Une partie en pause vous attend maintenant 7 jours après la déconnexion du dernier
-  joueur, avec tout le temps qui restait. Avant, son chrono repartait au bout d'une
-  minute et la salle pouvait disparaître pendant la nuit. Si tous les joueurs quittent
-  la partie, elle se termine quand même.
-- Quand une salle n'existe plus, le jeu indique maintenant qu'elle a expiré et vous
-  ramène à l'accueil, au lieu de vous proposer de vous reconnecter.
-- Les pions sont maintenant debout dans le menu pause, au lieu d'être couchés sur le côté.
-- Au début d'une partie, un joueur déplacé dans un autre coin du plateau, ou un bot
-  ajouté pour compléter la table, pouvait montrer un mauvais pion pendant un instant.
-  Chacun a maintenant son propre pion dès la première image.
-- Une case située sous l'annonce du championnat ouvre sa carte quand vous cliquez
-  dessus, au lieu de ne rien faire jusqu'à la fin de l'annonce.
 
 ## [0.10.1] - 2026-12-24
 
