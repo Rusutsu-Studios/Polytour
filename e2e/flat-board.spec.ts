@@ -4,6 +4,7 @@ import type { GameEvent } from "../src/shared/engine/index.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { onToaster } from "./graphics.js";
 import { chooseLanguage } from "./language.js";
+import { addBots } from "./lobby.js";
 import { tableOfEight } from "./table-of-eight.js";
 import { test } from "./test.js";
 
@@ -170,6 +171,43 @@ const spoiled = (spaces: Locator) =>
       ].map((part) => `${button.textContent}: ${part.className}`);
     }),
   );
+
+test("the wheel really draws the first player on Grille-pain", async ({
+  page,
+}) => {
+  await onToaster(page);
+  await page.goto("/");
+  await page.getByLabel("Votre nom de joueur").fill("Alice");
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await addBots(page, 2);
+  // Every angle of the pointer until the wheel gives its answer.
+  const turning = page.evaluate(
+    () =>
+      new Promise<{ angles: number; ms: number }>((resolve) => {
+        const angles = new Set<string>();
+        let since = 0;
+        const look = (now: number) => {
+          const wheel = document.querySelector<HTMLElement>(
+            ".start-order-dialog[open]",
+          );
+          const pointer = wheel?.querySelector(".start-order-pointer");
+          if (pointer) since ||= now;
+          if (wheel?.dataset.revealed === "true") {
+            resolve({ angles: angles.size, ms: now - since });
+            return;
+          }
+          if (pointer) angles.add(getComputedStyle(pointer).transform);
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      }),
+  );
+  await page.getByRole("button", { name: "Démarrer la partie" }).click();
+  const { angles, ms } = await turning;
+  expect(angles).toBeGreaterThan(10);
+  expect(ms).toBeGreaterThan(900);
+  await expect(page.locator(".start-order-result")).toContainText("commence !");
+});
 
 test("the 2D board shows a Shield for as long as it protects", async ({
   page,

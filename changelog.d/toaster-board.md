@@ -11,6 +11,8 @@
 - The 2D board, also shown when a browser cannot draw in 3D, tells at a glance who owns
   what: a space takes its owner's colour, with its houses or its Hotel, and clear marks
   show festivals, the championship, shields and power cuts.
+- The wheel that draws the first player now really turns on Potato PC too, instead of
+  showing its answer at once.
 
 <!-- fr -->
 
@@ -26,3 +28,5 @@
   d'un coup d'œil à qui appartient chaque case : elle prend la couleur de son propriétaire,
   avec ses maisons ou son Hôtel, et des repères clairs signalent les festivals, le
   championnat, les boucliers et les pannes de courant.
+- La roue qui tire au sort le premier joueur tourne désormais vraiment sur Potato PC
+  aussi, au lieu d'afficher tout de suite sa réponse.

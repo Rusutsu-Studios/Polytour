@@ -60,7 +60,7 @@ async function seatLocalPlayers(page: Page, count: number, english: boolean) {
 for (const size of SIZES) {
   for (const potato of [false, true]) {
     const english = potato;
-    test(`start wheel follows the board with ${size.players} players at ${size.width}x${size.height} (${english ? "EN Potato PC" : "FR animated"})`, async ({
+    test(`start wheel follows the board with ${size.players} players at ${size.width}x${size.height} (${english ? "EN Potato PC" : "FR"})`, async ({
       page,
       request,
     }) => {
@@ -130,24 +130,22 @@ for (const size of SIZES) {
       );
       await expect(page.locator(".player-card")).toHaveCount(size.players);
       await expect(page.locator(".roll-button")).not.toBeVisible();
-      if (!potato) {
-        await expect(dialog).toHaveAttribute("data-revealed", "false");
-        await expect(dialog.locator(".start-order-result")).toHaveText("");
-        await expect(dialog.locator(".start-order-sequence")).not.toBeVisible();
-        // Nothing around the wheel gives the answer away while it turns.
-        await expect(page.locator(".player-card.active")).toHaveCount(0);
-        await expect(page.locator(".player-turn")).toHaveCount(0);
-        for (const badge of await dialog
-          .locator(".start-order-player .start-order-number")
-          .all())
-          await expect(badge).toHaveText("");
-        await page.clock.runFor(DECISION_TIMING.startSpinAnimation - 600);
-        await expect(dialog).toHaveAttribute("data-revealed", "false");
-        await page.screenshot({
-          path: `.local/verification/start-order-${size.width}-fr-spinning.png`,
-        });
-        await page.clock.runFor(900);
-      }
+      await expect(dialog).toHaveAttribute("data-revealed", "false");
+      await expect(dialog.locator(".start-order-result")).toHaveText("");
+      await expect(dialog.locator(".start-order-sequence")).not.toBeVisible();
+      // Nothing around the wheel gives the answer away while it turns.
+      await expect(page.locator(".player-card.active")).toHaveCount(0);
+      await expect(page.locator(".player-turn")).toHaveCount(0);
+      for (const badge of await dialog
+        .locator(".start-order-player .start-order-number")
+        .all())
+        await expect(badge).toHaveText("");
+      await page.clock.runFor(DECISION_TIMING.startSpinAnimation - 600);
+      await expect(dialog).toHaveAttribute("data-revealed", "false");
+      await page.screenshot({
+        path: `.local/verification/start-order-${size.width}-${english ? "en-potato" : "fr"}-spinning.png`,
+      });
+      await page.clock.runFor(900);
       await expect(dialog).toHaveAttribute("data-revealed", "true");
       await expect(page.locator(".player-card.active")).toHaveAttribute(
         "data-seat",

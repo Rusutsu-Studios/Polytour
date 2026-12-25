@@ -170,7 +170,7 @@ flowchart LR
 
 | Event | Animation | Budget |
 | --- | --- | --- |
-| `GameCreated` | The opening wheel places names on ribbons in their corners, spins onto the server-selected starter for 2 seconds, then stamps the starter in place of the question and holds it over the clockwise order for 2.5 seconds. Name badges show their colours while spinning and receive order numbers at the reveal. Reconnect snapshots snap without replaying it. Nobody can skip it, because the server waits for the whole wheel before the first move; reduced motion shows the result for the same 4.5 seconds without spinning. | 4.5 s |
+| `GameCreated` | The opening wheel places names on ribbons in their corners, spins onto the server-selected starter for 2 seconds, then stamps the starter in place of the question and holds it over the clockwise order for 2.5 seconds. Name badges show their colours while spinning and receive order numbers at the reveal. Reconnect snapshots snap without replaying it. Nobody can skip it, because the server waits for the whole wheel before the first move; the pointer turns on Potato PC and Toaster too, because the draw is the point. | 4.5 s |
 | `DiceRolled` | Dice thrown from the player's side, tumble, bounce, settle on the server's values; camera micro-shake on impact; values pop above dice. Doubles: gold flash + "DOUBLE!" stamp. | 1.2 s |
 | `PawnMoved` | Pawn hops tile-to-tile on an arc with squash & stretch (anticipation → hop → land squash). Each space goes down under it like a piano key, and a soft tick sound whose pitch climbs. Camera follows with damped lerp. Teleports: pawn spins up into a light beam, lands with a ring shockwave. | 0.28 s / tile |
 | `SalaryPaid` | Start tile flares; coins arc into the player's corner HUD; counter rolls up. | 0.8 s |
@@ -717,8 +717,8 @@ allow commercial use and redistribution.
   its houses or its Hotel on the country's band, and a pin on the frame for a festival,
   the championship, a shield or a power cut. Pawns stand on the lawn against their
   space (`ui/flat-board.ts`), never on a name or an amount, the player in turn in front.
-  Their hop from one space to the next is a CSS transition, the one movement kept there:
-  without it nobody could follow a pawn. `e2e/flat-board.spec.ts` checks that every
+  Their hop from one space to the next is a CSS transition, the one movement kept on that
+  board: without it nobody could follow a pawn. `e2e/flat-board.spec.ts` checks that every
   space reads whole at each desktop size, in both languages.
 - Every color-coded thing also has an icon or pattern.
 - All decisions reachable by keyboard; essential HUD text ≥ 14 px at 1280×720; numbers have
