@@ -7,6 +7,7 @@ import {
   PAWNS,
   type PawnId,
   SEATS,
+  type ShieldRule,
   type WorldTourRule,
 } from "../board/index.js";
 import type {
@@ -20,12 +21,13 @@ import type { DiceCommitment, DiceProof } from "../randomness/types.js";
 import type { RoomDiagnostics } from "./room-diagnostics.js";
 import { z } from "./zod.js";
 
-// Version 13 adds the public CardAimed and SaleConfirmed notices and the power
+// Version 14 adds the lap count that ends a Shield (`untilLap`, `shieldUntilLap`).
+// Version 13 added the public CardAimed and SaleConfirmed notices and the power
 // of a throw. Version 12 replaced six of the twelve pieces a player can choose.
 // Version 11 opened eight places and let a person ask, during a match, for the
 // place of a bot or of a player who is gone; version 10 added the public
 // PurchaseUnaffordable notice. Stale clients reload.
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 14;
 /**
  * Closes the socket of someone the leader did not let into the room, or took
  * out of the lobby. The close reason tells which.
@@ -362,6 +364,10 @@ export type LobbyState = {
   readonly chanceRule: ChanceRule;
   /** Omitted by older servers; those rooms keep the three-lap Power Cut. */
   readonly powerCutLaps?: 1 | 3;
+  /** Omitted by older servers; there a Shield stops one attack and no buyout. */
+  readonly shieldRule?: ShieldRule;
+  /** Omitted by older servers; there a card without a target pays nothing. */
+  readonly unusableCardPay?: boolean;
   /** Omitted by older servers; those rooms pay a flat salary on every crossing. */
   readonly startLandingBonus?: boolean;
   /** Omitted by older servers; a landing on Start gives no extra roll there. */

@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CHANCE_AMOUNTS } from "../shared/board/index.js";
 import type { GameConfig } from "../shared/engine/index.js";
-import { powerCutLaps, resortFestivals } from "../shared/engine/index.js";
+import {
+  powerCutLaps,
+  resortFestivals,
+  shieldRule,
+} from "../shared/engine/index.js";
 import type { RoomConfig, RoomCredentials } from "../shared/protocol/index.js";
 import {
   nameToSend,
@@ -373,6 +377,8 @@ function App() {
     powerCutLaps: room.lobby
       ? powerCutLaps(room.lobby)
       : CHANCE_AMOUNTS.powerCutLaps,
+    shieldRule: room.lobby ? shieldRule(room.lobby) : "laps",
+    unusableCardPay: room.lobby ? room.lobby.unusableCardPay === true : true,
   };
   const you = room.you?.seat ?? null;
   const leader = you !== null && you === room.lobby?.hostSeat;

@@ -14,7 +14,9 @@ import {
   buyoutPrice,
   cityTopLevel,
   economyRule,
+  getPlayer,
   getProperty,
+  lapShieldActive,
   type PublicState,
   powerCutActive,
   previewPropertyRent,
@@ -218,6 +220,26 @@ function rentHeadline(
     : { label: t("Loyer à payer ici", "Rent due here"), figure, tone: "loss" };
 }
 
+/** How long a Shield still protects this space, in its owner's laps. */
+function ShieldLeft({ state, index }: { state: PublicState; index: number }) {
+  const property = getProperty(state, index);
+  if (!property || property.owner === null || !lapShieldActive(state, property))
+    return null;
+  const laps =
+    (property.shieldUntilLap ?? 0) - getPlayer(state, property.owner).laps;
+  return (
+    <p className="city-card-buyout">
+      {t("Bouclier : ni attaque ni rachat", "Shield: no attack or buyout")}
+      <b>
+        {t(
+          `encore ${laps} tour${laps === 1 ? "" : "s"}`,
+          `${laps} more lap${laps === 1 ? "" : "s"}`,
+        )}
+      </b>
+    </p>
+  );
+}
+
 function CityDeed({
   state,
   seat,
@@ -306,6 +328,7 @@ function CityDeed({
         </tbody>
       </table>
       <div className="city-card-foot">
+        <ShieldLeft state={state} index={index} />
         {owner !== null && (
           <p className="city-card-buyout">
             {owner === seat
@@ -419,6 +442,7 @@ function ResortDeed({
           })}
         </tbody>
       </table>
+      <ShieldLeft state={state} index={index} />
       <p className="city-card-note">
         {resortFestivals(state.config)
           ? t(

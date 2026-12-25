@@ -2,7 +2,11 @@ import { useFrame } from "@react-three/fiber";
 import { type Ref, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { BOARD_SIZE } from "../../shared/board/index.js";
-import { getProperty, type PublicState } from "../../shared/engine/index.js";
+import {
+  getProperty,
+  type PublicState,
+  shieldActive,
+} from "../../shared/engine/index.js";
 import { type AmbientLife, lifeTime } from "./ambient.js";
 import { bake } from "./bake.js";
 import {
@@ -39,7 +43,8 @@ export function championshipPole(state: PublicState | null, tile: number) {
     return screenTop(tile) < 0 && (tile % 8 === 1 || tile % 8 === 7)
       ? CORNER_POLE
       : POLE;
-  return state && getProperty(state, tile)?.shielded ? SHIELD_POLE : POLE;
+  const property = state && getProperty(state, tile);
+  return property && shieldActive(state, property) ? SHIELD_POLE : POLE;
 }
 
 /**

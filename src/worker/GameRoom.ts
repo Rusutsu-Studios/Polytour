@@ -153,9 +153,11 @@ const PROOF_LOOKBACK = 200;
  * 14 lets a seller who has settled their debt keep selling;
  * 15 opens eight places instead of four, shortens a Power Cut to one lap and
  *    lets a player who stops on Start roll again;
- * 16 pays a creditor no more than what the bankrupt player was worth.
+ * 16 pays a creditor no more than what the bankrupt player was worth;
+ * 17 makes a Shield stop every attack and buyout for three laps of the owner, and
+ *    pays the drawer of a helpful card that has nothing to act on.
  */
-const RULES_VERSION = 16;
+const RULES_VERSION = 17;
 /** Rooms opened before version 15 keep the four places they were created with. */
 function placesOf(version: number | null): readonly Seat[] {
   return version !== null && version >= 15 ? SEATS : SEATS.slice(0, 4);
@@ -176,7 +178,8 @@ function frozenRules(version: number | null) {
     version !== 13 &&
     version !== 14 &&
     version !== 15 &&
-    version !== 16
+    version !== 16 &&
+    version !== 17
   )
     throw new Error("Unsupported saved rules version");
   return {
@@ -204,6 +207,8 @@ function frozenRules(version: number | null) {
       version >= 15
         ? CHANCE_AMOUNTS.powerCutLaps
         : CHANCE_AMOUNTS.originalPowerCutLaps,
+    shieldRule: version >= 17 ? ("laps" as const) : ("one-attack" as const),
+    unusableCardPay: version >= 17,
   };
 }
 
@@ -403,7 +408,16 @@ export class GameRoom extends DurableObject<Env> {
     const startBonus = state.config.startLandingBonus;
     const startRoll = state.config.startExtraRoll;
     const powerCut = state.config.powerCutLaps;
+    const shields = state.config.shieldRule;
+    const unusableCard = state.config.unusableCardPay;
     if (
+      // Saves through version 16 keep the Shield that stops one attack, and pay
+      // nothing for a card without a target.
+      (rulesVersion !== null &&
+        ((shields !== frozen.shieldRule &&
+          (rulesVersion >= 17 || shields !== undefined)) ||
+          (unusableCard !== frozen.unusableCardPay &&
+            (rulesVersion >= 17 || unusableCard !== undefined)))) ||
       // Saves through version 15 pay a creditor in full.
       (rulesVersion !== null &&
         limitedDebt !== frozen.debtLimitedToAssets &&
