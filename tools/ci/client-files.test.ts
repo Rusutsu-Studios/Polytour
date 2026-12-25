@@ -5,6 +5,7 @@ import { test } from "node:test";
 import {
   cacheControl,
   cacheProblems,
+  fontProblems,
   toasterProblems,
 } from "./client-files.ts";
 
@@ -86,4 +87,24 @@ test("says when it can no longer recognise a library", () => {
     toasterProblems(renamed, "index-1.js")[0] ?? "",
     /No file holds/,
   );
+});
+
+const CSS =
+  "src:url(/assets/n-latin-ext-wght-1.woff2)src:url(/assets/n-latin-wght-2.woff2)src:url(/assets/l-latin-400-3.woff2)";
+const link = (name: string, more = " crossorigin") =>
+  `<link rel="preload" as="font"${more} href="/assets/${name}.woff2">`;
+
+test("asks ahead for the Latin fonts of the styles only", () => {
+  const both = link("n-latin-wght-2") + link("l-latin-400-3");
+  assert.deepEqual(fontProblems(both, CSS), []);
+  for (const html of [
+    "",
+    link("n-latin-wght-2"),
+    both + link("n-latin-ext-wght-1"),
+    both + link("n-latin-wght-2"),
+    link("n-latin-wght-old") + link("l-latin-400-3"),
+    link("n-latin-wght-2", "") + link("l-latin-400-3"),
+  ])
+    assert.equal(fontProblems(html, CSS).length, 1, html);
+  assert.equal(fontProblems("", "").length, 1);
 });

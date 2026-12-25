@@ -2,14 +2,19 @@
 // docs/TECH_STACK.md and the Cloudflare platform limits that would otherwise
 // only fail at deploy time. Writes a table to the GitHub job summary when run
 // in Actions, so every run shows how the bundle is trending. It also checks which
-// files browsers keep and what Toaster fetches: see client-files.ts.
+// files browsers keep, what Toaster fetches and the fonts asked for ahead: see
+// client-files.ts.
 //
 // Usage: node tools/ci/check-bundle-size.ts   (after `vite build`)
 
 import { appendFileSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { gzipSync } from "node:zlib";
-import { cacheProblems, toasterProblems } from "./client-files.ts";
+import {
+  cacheProblems,
+  fontProblems,
+  toasterProblems,
+} from "./client-files.ts";
 
 // docs/TECH_STACK.md → Performance budgets. kB = 1000 bytes, as Vite reports.
 const LOBBY_JS_GZIP_BUDGET = 250_000;
@@ -157,6 +162,10 @@ const problems = {
     read("_headers"),
   ),
   "Files Toaster never needs": toasterProblems(scripts, entry),
+  "Fonts asked for ahead": fontProblems(
+    html,
+    [...initialCss].map((file) => readFileSync(file, "utf8")).join("\n"),
+  ),
 };
 for (const [check, found] of Object.entries(problems)) {
   rows.push({

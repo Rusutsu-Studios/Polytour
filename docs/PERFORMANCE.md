@@ -313,6 +313,41 @@ page downloads 3.25 MB before its board instead of 2.78 MB. Its board shows afte
 1.0 s from a local server, and after 3.4 s instead of 3.0 s at 10 Mbit/s and 40 ms, on a
 first visit.
 
+## Coming back to the game - 25 December 2026
+
+Every file of the build has a hash of its content in its name, and a browser now keeps
+these for a year (`public/_headers`). Before, it asked for each of them again on every
+visit, to be told that nothing had changed. The portraits and the sounds of `public/`
+keep their name when they change, so they are still asked for.
+
+React, Motion and Zod have a file of their own, and so do three.js with its renderer,
+react-three-fiber and gsap (`vite.config.ts`). They used to share files with the game's
+code, whose names change with every version. The core of three.js stays apart from the
+renderer: it is all that Toaster needs for the pictures of the lots.
+
+The two Latin fonts are asked for by the page itself, beside the code, instead of by the
+first text drawn with them.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Requests from the home page to a match, second visit | 110 | 27 |
+| JavaScript fetched again after a one-line change, gzip | 519 kB | 204 kB |
+| Same, on the home page before its board, over HTTP/2 with Brotli | 443 kB | 128 kB |
+| JavaScript of the first page, gzip | 240.2 kB | 244.2 kB |
+| JavaScript of the home page and the match on Toaster, Brotli | 449 kB | 449 kB |
+
+The requests were counted in Chromium against the production build and the local asset
+server of Cloudflare, with a profile that keeps its files between visits. On a first
+visit at 20 Mbit/s and 40 ms, medians of 14 visits of each version in turn on a busy
+computer: both fonts were there after 245 ms instead of 800 ms, and the form was drawn
+after 718 ms instead of 837 ms, within the spread of the runs. The first paint, the
+welcome text of the page before any script, came after 314 ms instead of 298 ms: the
+50 kB of fonts share the connection with the styles. No frame rate changes.
+
+`pnpm check:bundle` refuses a build where a file without a hash would be kept, where
+anything Toaster can fetch leads to the renderer, react-three-fiber or gsap, or where the
+fonts asked for ahead are not the Latin ones of the styles.
+
 ## Further work worth considering
 
 Test High and Low on a physical older integrated-GPU PC with an ordinary roll

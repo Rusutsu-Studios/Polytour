@@ -1,12 +1,51 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 
 const packages = (names: string) =>
   new RegExp(`node_modules[\\\\/](?:${names})[\\\\/]`);
 
+/** What every screen is written in. The extended Latin files wait to be needed. */
+const FIRST_FONTS = [
+  "nunito-latin-wght-normal.woff2",
+  "lilita-one-latin-400-normal.woff2",
+];
+
+/**
+ * Fetches the fonts beside the code, before the first text asks for them, so that
+ * the page does not change typeface under the player. Builds only: the address is
+ * the one the built styles use, and the development server has another.
+ */
+const preloadFonts = (): Plugin => ({
+  name: "polytour:preload-fonts",
+  apply: "build",
+  transformIndexHtml: {
+    order: "post",
+    handler: (_html, { bundle = {} }) =>
+      FIRST_FONTS.map((name) => {
+        const font = Object.values(bundle).find(
+          (file) => file.type === "asset" && file.names.includes(name),
+        );
+        if (!font)
+          throw new Error(`The styles no longer use the font ${name}.`);
+        return {
+          tag: "link",
+          attrs: {
+            rel: "preload",
+            as: "font",
+            type: "font/woff2",
+            // Fonts are always asked for this way: without it, they come twice.
+            crossorigin: true,
+            href: `/${font.fileName}`,
+          },
+          injectTo: "head",
+        };
+      }),
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), cloudflare()],
+  plugins: [react(), cloudflare(), preloadFonts()],
   environments: {
     // The Worker stays one file.
     client: {

@@ -1,6 +1,6 @@
 // What check-bundle-size.ts verifies in the files of a production build besides
-// their size: how long a browser keeps them and which ones Toaster fetches. Each
-// check returns what is wrong, one sentence a problem.
+// their size: how long a browser keeps them, which ones Toaster fetches, and the
+// fonts asked for ahead. Each check returns what is wrong, one sentence a problem.
 
 /** Cache-Control for one address by the rules of public/_headers: exact or `/x/*`. */
 export function cacheControl(headers: string, address: string): string {
@@ -76,4 +76,25 @@ export function toasterProblems(
       return path ? `Toaster would fetch ${library}: ${path}` : [];
     });
   });
+}
+
+/** The page asks ahead for the Latin fonts of its styles, and for no other. */
+export function fontProblems(html: string, css: string): string[] {
+  const wanted = new Set(
+    [...css.matchAll(/url\(["']?([^"')]+\.woff2)/g)]
+      .map(([, address = ""]) => address)
+      .filter((address) => !address.includes("-latin-ext-")),
+  );
+  const links = [...html.matchAll(/<link\b[^>]*>/g)]
+    .map(([link]) => link)
+    .filter((link) => /\bas="font"/.test(link));
+  const asked = links.map((link) => /\bhref="([^"]+)"/.exec(link)?.[1] ?? "");
+  const problems = links
+    .filter((link) => !/\bcrossorigin\b/.test(link))
+    .map((link) => `Without crossorigin the font comes twice: ${link}`);
+  if (wanted.size === 0 || asked.sort().join() !== [...wanted].sort().join())
+    problems.push(
+      `index.html preloads [${asked.join(", ")}], its styles use [${[...wanted].join(", ")}]: see FIRST_FONTS in vite.config.ts.`,
+    );
+  return problems;
 }
