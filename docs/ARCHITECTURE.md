@@ -113,10 +113,13 @@ An accepted pause persists its start time and removes gameplay alarms: match end
 decision, bot and entropy. The engine rejects gameplay intents while paused. On
 resume it emits the replacement decision and match deadlines shifted by the pause
 duration, the decision's also by the animation that plays again; any eligible human can resume, on or off turn. Grace alarms keep running.
-A reconnect or eviction restores the same pause; if every eligible human completes
-its usual 60-second disconnect grace, the server resumes the match and restores
-match expiry while unattended gameplay remains asleep. This also covers leaving a
-paused room explicitly, without retaining paused room storage indefinitely. A pause
+A reconnect or eviction restores the same pause. Once the last player disconnects,
+the `abandoned` timer keeps the paused room for seven days, its clocks still stopped;
+whoever comes back within that time finds the pause and all the remaining time. An
+explicit departure is recorded as `left:<seat>` until that seat connects again or
+changes hands. When every eligible human has left that way and their 60-second grace
+is over, nobody can return: the server resumes the match and restores match expiry
+while unattended gameplay remains asleep. A pause with players connected
 schedules no alarm of its own: after a restart that dropped every socket, only a grace
 that was already running wakes the room. Otherwise it sleeps, still paused, until a
 seated player reconnects, which starts the grace of the others.
@@ -427,7 +430,7 @@ info is added later, redact per socket using the seat in the attachment.
 | `grace:<seat>` | 60 s after socket close, or after the room finds a human seat without a socket | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
 | `bot` | `botDecisionAt`: once the events that opened the decision have played at 1×, plus 0.7 s (roll) or 1.4 s (choice); 0.9 s after a wake-up | Bot picks an action via `botAction`; bot seats never hit the `decision` timeout. |
 | `cleanup` | 10 min after `Finished` | `deleteAll()` storage. |
-| `abandoned` | 7 days after the last player left a match without a time limit, or with more than 7 days to go | `deleteAll()` storage. The timer goes as soon as a player connects. |
+| `abandoned` | 7 days after the last player left a paused match, one without a time limit, or one with more than 7 days to go | `deleteAll()` storage. The timer goes as soon as a player connects. |
 
 During an accepted pause, only disconnect grace and existing cleanup work remain
 scheduled. Starting a pause after an already expired decision applies that decision's
