@@ -524,8 +524,10 @@ CREATE TABLE IF NOT EXISTS links   (seat INTEGER PRIMARY KEY, key_hash TEXT, exp
   A match begun before that also holds rows of one bare event each. Read rows through
   `readEvents()` in `GameRoom.ts`, which gives every event its own sequence; a future
   replay export has to do the same.
-- `commands` keeps the ids of room operations, which have no `atSeq`, and of a roll that
-  waits for its dice. An intent saved by an earlier build is there too.
+- `commands` keeps the ids of room operations, which have no `atSeq`, of an accepted
+  intent without events, and of a roll that waits for its dice. An intent saved by an
+  earlier build is there too. A build from before December 2026 looks for ids only here:
+  after a rollback, `atSeq` alone refuses an intent that comes twice.
 - Going back to the lobby drops `events` and `commands` and creates them again in the
   same transaction: a `DELETE` is billed for each row it removes, a whole match here.
 - A table with a text key and a rowid keeps an index beside its rows, and an insertion
