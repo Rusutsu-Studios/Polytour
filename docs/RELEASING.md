@@ -205,11 +205,23 @@ have been verified.
 ## Browser checks
 
 GitHub CI keeps the complete Playwright suite, excluding the separate `@live`
-randomness check. It distributes individual scenarios across six isolated
-runners using `--fully-parallel --workers 1 --shard N/6`. Each runner has one
-browser worker, so graphics-heavy scenarios do not compete on that machine.
-The required `verify` check waits for all six shards; failures retain separate
+randomness check. It shares individual scenarios between sixteen isolated runners
+with `node tools/ci/e2e-shards.ts --shard N/16 --out <file>`, which writes a list for
+`playwright test --test-list <file>`. Every scenario runs on exactly one runner. Each
+runner has one browser worker, so graphics-heavy scenarios do not compete on that
+machine.
+The required `verify` check waits for all sixteen shards; failures retain separate
 `playwright-report-N` artifacts. New feature-branch pushes cancel obsolete runs;
 main and release-tag runs always finish.
+
+The split follows the durations in `tools/ci/e2e-durations.json`. A new scenario runs
+without being listed there; it counts for the average of its file. When some shards
+last much longer than others, take the durations of a recent successful run on `main`
+and commit the updated file:
+
+```bash
+gh run download <run-id> --pattern 'e2e-timings-*' --dir .local/e2e-timings
+pnpm e2e:timings .local/e2e-timings
+```
 
 Run the full suite locally with `pnpm test:e2e --grep-invert @live`.
