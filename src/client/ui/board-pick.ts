@@ -37,3 +37,19 @@ export function boardPickKey(state: PublicState | null): string {
     ? `${state?.gameId}:${pending.kind}:${pending.seat}:${pending.deadline}`
     : "";
 }
+
+/**
+ * What the others should now hear of the space a player looks at, or null when
+ * they know it already. `told` is what this gave for the last look they heard of.
+ * A choice can follow at once the one of somebody else on the same screen, and
+ * nobody has anything to hear before its first look.
+ */
+export function newLook(
+  told: string | null,
+  seat: Seat,
+  tile: number | null,
+): string | null {
+  const look = `${seat}:${tile}`;
+  if (look === told) return null;
+  return tile === null && !told?.startsWith(`${seat}:`) ? null : look;
+}

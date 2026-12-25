@@ -4,7 +4,7 @@ import {
   createGame,
   DEFAULT_GAME_CONFIG,
 } from "../../shared/engine/index.js";
-import { boardPickActions, isBoardPick } from "./board-pick.js";
+import { boardPickActions, isBoardPick, newLook } from "./board-pick.js";
 
 describe("Championship board choices", () => {
   it("exposes the owned city on the first turn before completing a lap", () => {
@@ -39,5 +39,30 @@ describe("Championship board choices", () => {
         state.turnOrder.find((other) => other !== seat) ?? seat,
       ),
     ).toEqual([]);
+  });
+});
+
+describe("the space the others hear of", () => {
+  it("is said once, from the first look of each player on a screen", () => {
+    let told: string | null = null;
+    const heard: string[] = [];
+    for (const [seat, tile] of [
+      [0, null],
+      [0, 6],
+      [0, 6],
+      [0, null],
+      [0, 1],
+      // The next choice is somebody else's, who has looked at nothing yet.
+      [2, null],
+      [2, 1],
+      [2, null],
+      [2, null],
+    ] as const) {
+      const look = newLook(told, seat, tile);
+      if (look === null) continue;
+      told = look;
+      heard.push(look);
+    }
+    expect(heard).toEqual(["0:6", "0:null", "0:1", "2:1", "2:null"]);
   });
 });

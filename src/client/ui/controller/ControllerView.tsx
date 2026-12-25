@@ -23,6 +23,7 @@ import {
   TakeBotSeat,
 } from "../BotTakeover.js";
 import { playerStyle } from "../board-display.js";
+import { newLook } from "../board-pick.js";
 import CoinIcon from "../CoinIcon.js";
 import DevicesButton from "../DevicesPanel.js";
 import { atTheDoor } from "../door.js";
@@ -674,9 +675,8 @@ function useLook(
       sent.current = null;
       return;
     }
-    const look = `${seat}:${tile}`;
-    if (sent.current === look || (sent.current === null && tile === null))
-      return;
+    const look = newLook(sent.current, seat, tile);
+    if (look === null) return;
     const timer = setTimeout(() => {
       sent.current = look;
       consider(tile, seat);

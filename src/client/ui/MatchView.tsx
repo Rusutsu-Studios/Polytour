@@ -33,7 +33,12 @@ import {
   SeatRequests,
   TakeBotSeat,
 } from "./BotTakeover.js";
-import { boardPickActions, boardPickKey, isBoardPick } from "./board-pick.js";
+import {
+  boardPickActions,
+  boardPickKey,
+  isBoardPick,
+  newLook,
+} from "./board-pick.js";
 import CardMoment from "./CardMoment.js";
 import ChampionshipChip from "./Championship.js";
 import CityCard from "./CityCard.js";
@@ -511,10 +516,8 @@ export default function MatchView({
     }
     // A pause only hides the sale: the choice is there again when it ends.
     if (pausedAt !== null) return;
-    const look = `${controlSeat}:${looking}`;
-    if (sentLook.current === look) return;
-    // Nothing to say before the first look of a decision.
-    if (sentLook.current === null && looking === null) return;
+    const look = newLook(sentLook.current, controlSeat, looking);
+    if (look === null) return;
     // Browsing the list with the keyboard only shares where it settles.
     const timer = setTimeout(() => {
       sentLook.current = look;
