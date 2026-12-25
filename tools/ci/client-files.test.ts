@@ -108,3 +108,12 @@ test("asks ahead for the Latin fonts of the styles only", () => {
     assert.equal(fontProblems(html, CSS).length, 1, html);
   assert.equal(fontProblems("", "").length, 1);
 });
+
+test("asks for the fonts without holding the first paint", () => {
+  const both = link("n-latin-wght-2") + link("l-latin-400-3");
+  assert.deepEqual(fontProblems(`<head></head><body>${both}</body>`, CSS), []);
+  assert.equal(
+    fontProblems(`<head>${both}</head><body></body>`, CSS).length,
+    1,
+  );
+});

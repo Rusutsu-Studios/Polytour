@@ -38,7 +38,8 @@ const preloadFonts = (): Plugin => ({
             crossorigin: true,
             href: `/${font.fileName}`,
           },
-          injectTo: "head",
+          // In the head, Chromium holds the first paint until they have come.
+          injectTo: "body",
         };
       }),
   },

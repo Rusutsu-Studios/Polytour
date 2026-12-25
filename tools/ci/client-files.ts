@@ -92,6 +92,10 @@ export function fontProblems(html: string, css: string): string[] {
   const problems = links
     .filter((link) => !/\bcrossorigin\b/.test(link))
     .map((link) => `Without crossorigin the font comes twice: ${link}`);
+  if (/\bas="font"[\s\S]*<body\b/.test(html))
+    problems.push(
+      "A font asked for ahead in the head holds the first paint in Chromium: ask in the body.",
+    );
   if (wanted.size === 0 || asked.sort().join() !== [...wanted].sort().join())
     problems.push(
       `index.html preloads [${asked.join(", ")}], its styles use [${[...wanted].join(", ")}]: see FIRST_FONTS in vite.config.ts.`,

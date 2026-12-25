@@ -337,16 +337,24 @@ first text drawn with them.
 | JavaScript of the home page and the match on Toaster, Brotli | 449 kB | 449 kB |
 
 The requests were counted in Chromium against the production build and the local asset
-server of Cloudflare, with a profile that keeps its files between visits. On a first
-visit at 20 Mbit/s and 40 ms, medians of 14 visits of each version in turn on a busy
-computer: both fonts were there after 245 ms instead of 800 ms, and the form was drawn
-after 718 ms instead of 837 ms, within the spread of the runs. The first paint, the
-welcome text of the page before any script, came after 314 ms instead of 298 ms: the
-50 kB of fonts share the connection with the styles. No frame rate changes.
+server of Cloudflare, with a profile that keeps its files between visits. No frame rate
+changes.
+
+The fonts were timed on first visits at 20 Mbit/s and 40 ms, from an HTTP/2 server that
+sends the files by the browser's priorities. Medians of 14 visits of each version in turn:
+
+| | Before | After | Asked for in the head |
+| --- | ---: | ---: | ---: |
+| First paint, the welcome text before any script | 188 ms | 182 ms | 310 ms |
+| Form drawn | 400 ms | 390 ms | 409 ms |
+| Both fonts there | 515 ms | 256 ms | 260 ms |
+
+They are asked for at the end of the body because Chromium holds the first paint for a
+font asked for in the head. The times of the form differ by less than the runs do.
 
 `pnpm check:bundle` refuses a build where a file without a hash would be kept, where
 anything Toaster can fetch leads to the renderer, react-three-fiber or gsap, or where the
-fonts asked for ahead are not the Latin ones of the styles.
+fonts asked for ahead are not the Latin ones of the styles, or hold the first paint.
 
 ## Further work worth considering
 
