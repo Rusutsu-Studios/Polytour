@@ -92,6 +92,7 @@ import {
   facingPlayer,
   INNER_HALF,
   isCorner,
+  LAWN_HALF,
   LAWN_TOP,
   LOT_DEPTH,
   LOT_FLOOR,
@@ -149,6 +150,7 @@ import { diceTotalSpot } from "./dice-total.js";
 import { DiceTrail } from "./dice-trail.js";
 import { GardenTrees } from "./GardenTrees.js";
 import { Landmarks } from "./Landmarks.js";
+import { GROUND, lotGeometry, PAINT, PRINT, renewDepthTest } from "./layers.js";
 import {
   KEY_DEPTH,
   KEY_RISE_STEPS,
@@ -306,7 +308,11 @@ function keepDieOnBoard(die: THREE.Object3D) {
   die.position.y = Math.max(die.position.y, LAWN_TOP + reach);
 }
 
-/** The rim around the lots and the plate under the middle, with a hollow between. */
+/**
+ * The rim around the lots and the curb around the middle, with a hollow between.
+ * The lawn only lies on the edge of the curb: a plate under all of it would come
+ * through on a small board.
+ */
 function rimGeometry() {
   const height = BOARD_TOP - LOT_FLOOR;
   const square = (half: number) =>
@@ -318,8 +324,9 @@ function rimGeometry() {
     ].map(([x, y]) => new THREE.Vector2(x, y));
   const frame = new THREE.Shape(square(RIM_HALF));
   frame.holes.push(new THREE.Path(square(BOARD_HALF - LOT_GAP / 2)));
-  const plate = new THREE.Shape(square(INNER_HALF + LOT_GAP / 2));
-  return new THREE.ExtrudeGeometry([frame, plate], {
+  const curb = new THREE.Shape(square(INNER_HALF + LOT_GAP / 2));
+  curb.holes.push(new THREE.Path(square(LAWN_HALF - 0.1)));
+  return new THREE.ExtrudeGeometry([frame, curb], {
     depth: height,
     bevelEnabled: false,
   })
@@ -351,6 +358,8 @@ function BoardBase({
         position={[0, (BOARD_BOTTOM + BOARD_SEAM) / 2, 0]}
         receiveShadow
         castShadow
+        renderOrder={PAINT.base}
+        onBeforeRender={renewDepthTest}
       >
         <boxGeometry args={[lower, BOARD_SEAM - BOARD_BOTTOM, lower]} />
         <meshStandardMaterial color="#a597ad" roughness={1} />
@@ -362,9 +371,16 @@ function BoardBase({
           transparent
           opacity={NAME_OPACITY}
           toneMapped={false}
+          {...PRINT}
         />
       </mesh>
-      <mesh geometry={rim} receiveShadow castShadow onAfterRender={onRendered}>
+      <mesh
+        geometry={rim}
+        receiveShadow
+        castShadow
+        renderOrder={PAINT.rim}
+        onAfterRender={onRendered}
+      >
         <meshStandardMaterial color="#e9e3ed" roughness={1} />
       </mesh>
       <BoardCenter center={center} boardRule={boardRule} />
@@ -429,6 +445,7 @@ function TileFace({
       position={[x, LOT_TOP + 0.0015, z]}
       rotation={[-Math.PI / 2, 0, faceRotation(index)]}
       receiveShadow
+      renderOrder={PAINT.prints}
       onClick={(event) => {
         if (preview || !pickable) return;
         event.stopPropagation();
@@ -450,6 +467,7 @@ function TileFace({
         map={texture}
         color={dimmed ? DIMMED[dimmed] : unpowered ? "#7f8bab" : "#ffffff"}
         toneMapped={false}
+        {...GROUND}
       />
     </mesh>
   );
@@ -475,6 +493,7 @@ function BoardTiles({
   const rule = boardConfig ? boardRule(boardConfig) : "country";
   const board = getBoard(rule);
   const mesh = useRef<THREE.InstancedMesh>(null);
+  const body = useDisposable(lotGeometry);
   const transforms = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
   const neutral = useMemo(() => new THREE.Color("#ece6ef"), []);
@@ -528,9 +547,10 @@ function BoardTiles({
       {/* biome-ignore lint/a11y/noStaticElementInteractions: R3F meshes are inspected with the accessible board controls. */}
       <instancedMesh
         ref={mesh}
-        args={[undefined, undefined, board.length]}
+        args={[body, undefined, board.length]}
         receiveShadow
         castShadow
+        renderOrder={PAINT.lots}
         onClick={(event) => {
           if (
             preview ||
@@ -543,7 +563,6 @@ function BoardTiles({
           onSelect(event.instanceId);
         }}
       >
-        <boxGeometry />
         <meshStandardMaterial roughness={1} />
       </instancedMesh>
       {board.map((tile) => {
@@ -895,7 +914,7 @@ function PickHighlights({
         frustumCulled={false}
         renderOrder={2}
       >
-        <meshBasicMaterial toneMapped={false} />
+        <meshBasicMaterial toneMapped={false} {...PRINT} />
       </instancedMesh>
       {!tagged &&
         picked.map((tile) => (
@@ -1176,7 +1195,11 @@ function Die({
           shadowSide={THREE.FrontSide}
         />
       </mesh>
-      <instancedMesh ref={pips} args={[undefined, pipMaterial, 21]}>
+      <instancedMesh
+        ref={pips}
+        args={[undefined, pipMaterial, 21]}
+        renderOrder={PAINT.dots}
+      >
         <circleGeometry args={[0.05, 14]} />
       </instancedMesh>
     </group>
@@ -1353,7 +1376,7 @@ function SceneContent(props: BoardProps) {
   ];
   const trailsRef = useRef(trails);
   const pipMaterial = useDisposable(
-    () => new THREE.MeshBasicMaterial({ toneMapped: false }),
+    () => new THREE.MeshBasicMaterial({ toneMapped: false, ...PRINT }),
   );
   const score = useRef<THREE.Sprite>(null);
   const scoreTextures = useRef(new Map<string, THREE.Texture>());

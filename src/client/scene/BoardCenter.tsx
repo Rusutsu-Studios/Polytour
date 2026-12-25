@@ -6,6 +6,7 @@ import { LAWN_HALF, LAWN_TOP } from "./board-layout.js";
 import { lawnTexture } from "./board-textures.js";
 import { centerPrint, type FlatCenter } from "./center-prints.js";
 import { gardenTexture } from "./garden-print.js";
+import { PAINT, PRINT } from "./layers.js";
 
 type Props = { boardRule: BoardRule };
 
@@ -18,6 +19,7 @@ function Grass({ print }: { print: () => THREE.Texture }) {
       position={[0, LAWN_TOP, 0]}
       rotation={[-Math.PI / 2, 0, 0]}
       receiveShadow
+      renderOrder={PAINT.middle}
     >
       <planeGeometry args={[LAWN_HALF * 2, LAWN_HALF * 2]} />
       <meshStandardMaterial map={lawn} roughness={1} />
@@ -34,7 +36,11 @@ function FlatPrint({ center, boardRule }: Props & { center: FlatCenter }) {
   useEffect(() => () => print.dispose(), [print]);
   return (
     <>
-      <mesh position={[0, LAWN_TOP, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh
+        position={[0, LAWN_TOP, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        renderOrder={PAINT.middle}
+      >
         <planeGeometry args={[LAWN_HALF * 2, LAWN_HALF * 2]} />
         <meshBasicMaterial map={print} toneMapped={false} />
       </mesh>
@@ -46,7 +52,7 @@ function FlatPrint({ center, boardRule }: Props & { center: FlatCenter }) {
         receiveShadow
       >
         <planeGeometry args={[LAWN_HALF * 2, LAWN_HALF * 2]} />
-        <shadowMaterial color="#1d2f36" opacity={0.16} />
+        <shadowMaterial color="#1d2f36" opacity={0.16} {...PRINT} />
       </mesh>
     </>
   );

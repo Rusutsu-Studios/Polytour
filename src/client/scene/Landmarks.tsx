@@ -19,6 +19,7 @@ import {
   type Vec3,
 } from "./board-layout.js";
 import { canvasTexture, labelTexture, mix } from "./board-textures.js";
+import { PRINT } from "./layers.js";
 import { palmParts, parasolGeometry } from "./models.js";
 import { SHADES } from "./toon.js";
 import { useDisposable } from "./use-disposable.js";
@@ -752,7 +753,7 @@ function Stadium({
         receiveShadow
       >
         <planeGeometry args={[STADIUM.pitch.width, STADIUM.pitch.depth]} />
-        <meshToonMaterial gradientMap={SHADES} map={turf} />
+        <meshToonMaterial gradientMap={SHADES} map={turf} {...PRINT} />
       </mesh>
       <mesh geometry={lights}>
         <meshToonMaterial

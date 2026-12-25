@@ -64,6 +64,7 @@ export default defineConfig({
         "phone-return.spec.ts",
         "devices-return.spec.ts",
         "board-zoom.spec.ts",
+        "interrupted-card.spec.ts",
       ],
       use: { baseURL: remoteBaseURL ?? devURL },
     },
