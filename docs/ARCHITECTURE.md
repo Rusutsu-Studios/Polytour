@@ -263,8 +263,11 @@ sends it back to its own clock at once.
 
 In the same way anybody who plays passes on a card, a note or an announcement for the
 whole table, from a phone or with OK or Back on the remote. The television gives each one
-at least 0.7 seconds. A computer or a phone with a board is not part of this: it closes its own
-cards, and nobody closes them for it. Matches without a television send nothing of it.
+at least 0.7 seconds. The button of a phone goes with the event, whoever ends it, and the
+phone takes no tap for a moment then: the thumb that was on its way would answer the
+choice that comes up in its place. A computer or a phone with a board is not part of this:
+it closes its own cards, and nobody closes them for it. Matches without a television send
+nothing of it.
 
 **A television that stays on.** `useWakeLock` keeps the screen on with the browser's wake
 lock. A television's own browser may refuse it, and start its screen saver after a few

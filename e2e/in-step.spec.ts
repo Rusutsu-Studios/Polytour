@@ -286,6 +286,49 @@ test("a card passed on from a phone closes everywhere and opens the choice", asy
   expect(steps(other).slice(sent)).toEqual(["skip"]);
 });
 
+const cannotPay = reading((seat) => ({
+  type: "PurchaseUnaffordable",
+  seat,
+  tile: 5,
+  purchase: "buy",
+  price: 9_000_000,
+}));
+
+test("no late tap on the button that goes answers in its place", async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(150_000);
+  const { anna, ben } = await table(browser, baseURL, { receive: cannotPay });
+  for (const phone of [anna, ben]) {
+    // What the page does at the very moment the button goes.
+    await phone.evaluate(() => {
+      let there = false;
+      const gone: boolean[] = [];
+      Object.assign(window, { gone });
+      new MutationObserver(() => {
+        const now = document.querySelector(".ctl-skip") !== null;
+        if (there && !now)
+          gone.push(document.querySelector(".ctl[data-lifting]") !== null);
+        there = now;
+      }).observe(document, { subtree: true, childList: true });
+    });
+  }
+  await start(anna);
+  const roller = await firstRoll([anna, ben]);
+  const skip = roller.locator(".ctl-skip");
+  await expect(skip).toBeVisible({ timeout: 40_000 });
+  // Nobody skips: the four seconds run out under the thumb.
+  await expect(skip).toBeHidden({ timeout: 10_000 });
+  expect(
+    await roller.evaluate(
+      () => (window as unknown as { gone: boolean[] }).gone,
+    ),
+  ).toEqual([true]);
+  // Then the phone answers again.
+  await expect(roller.locator(".ctl[data-lifting]")).toHaveCount(0);
+});
+
 for (const { what, receive, read, key } of [
   {
     what: "OK, a card",

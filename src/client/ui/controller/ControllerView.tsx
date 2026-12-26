@@ -60,8 +60,8 @@ type Tab = "play" | "cities" | "players" | "room";
 /** How long the phone says that another device was faster. */
 const OUTRUN_MS = 3_200;
 /**
- * What was read is gone, and an answer stands where the thumb still is: it takes
- * no tap for a moment, whoever at the table passed on.
+ * What was read is gone, and an answer stands where the thumb was about to pass
+ * on: it takes no tap for a moment, whether somebody skipped or time ran out.
  */
 const LIFT_MS = 400;
 /** A connection lost for less than this is nobody's business. */
@@ -255,12 +255,10 @@ export default function ControllerView({
 
   const lost = useLasting(offline, LOST_MS);
   const outrun = useNews(room.outrun, OUTRUN_MS);
-  const lifting = useNews(step.skipped, LIFT_MS);
   // Whoever plays may pass on, not only the one it is about. A television that
   // cannot hear it yet, during an update, keeps its own time and so do they.
-  const passing =
+  const read =
     own !== null &&
-    tab === "play" &&
     busy &&
     !paused &&
     beat !== null &&
@@ -269,6 +267,7 @@ export default function ControllerView({
     (step.kept || !lobby?.tv)
       ? beat
       : null;
+  const lifting = useGone(read?.id ?? null, LIFT_MS);
   const status = finished
     ? t("Partie terminée", "Match over")
     : paused
@@ -548,13 +547,11 @@ export default function ControllerView({
             />
           )}
         </main>
-        {passing && (
+        {tab === "play" && read && (
           <ControllerSkip
-            key={passing.id}
+            key={read.id}
             everybody={step.kept}
-            onSkip={() =>
-              inStep.tell({ type: "skip", seq: passing.context.seq })
-            }
+            onSkip={() => inStep.tell({ type: "skip", seq: read.context.seq })}
           />
         )}
         <nav
@@ -734,4 +731,16 @@ function useNews(count: number, ms: number): boolean {
     return () => clearTimeout(timer);
   }, [count, seen, ms]);
   return count !== seen;
+}
+
+/** True for a moment once what had this number is there no more. */
+function useGone(id: number | null, ms: number): boolean {
+  const [last, setLast] = useState(id);
+  useEffect(() => {
+    if (id === last) return;
+    if (last === null) return setLast(id);
+    const timer = setTimeout(() => setLast(id), ms);
+    return () => clearTimeout(timer);
+  }, [id, last, ms]);
+  return last !== null && id !== last;
 }
