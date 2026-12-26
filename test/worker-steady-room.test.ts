@@ -1170,10 +1170,11 @@ describe("A running match that everybody leaves", () => {
     const { code, alex, inbox } = await match();
     const { activeSeat } = await stateOf(code);
     const atSeq = await seqOf(code);
-    await runInDurableObject(roomOf(code), async (instance) => {
+    const landed = await runInDurableObject(roomOf(code), async (instance) => {
       const room = instance as unknown as {
         commitDice(pending: unknown): void;
         finishDice(): Promise<void>;
+        readState(): { state: GameState; seq: number };
         webSocketClose(socket: WebSocket): Promise<void>;
         ctx: DurableObjectState;
       };
@@ -1189,12 +1190,18 @@ describe("A running match that everybody leaves", () => {
         intentId: null,
         atSeq,
       });
-      const landing = room.finishDice();
       for (const socket of room.ctx.getWebSockets())
         await room.webSocketClose(socket);
-      await landing;
+      // Everybody is gone, and the roll keeps its place until it lands.
+      expect(room.readState()).toMatchObject({
+        seq: atSeq,
+        state: { pause: null },
+      });
+      await room.finishDice();
+      // Read here: the platform still has its own closes to tell the room.
+      return room.readState().state;
     });
-    const { lastRoll, pause } = await stateOf(code);
+    const { lastRoll, pause } = landed;
     expect(lastRoll?.seat).toBe(activeSeat);
     expect(pause).toMatchObject({ kind: "paused", unattended: true });
     await Promise.all([alex.closed, inbox.closed]);

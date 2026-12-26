@@ -465,8 +465,12 @@ describe("The rows a match writes", () => {
         const { leaving, coming } = await reload(match, host, pages);
         const { pause } = match.saved.state;
         // The pause and its end, then only the timers of who is there.
-        if (count <= 5) expect(pause, `reload ${count}`).toBeNull();
-        else expect(pause).toMatchObject({ unattended: true });
+        if (count <= 5) {
+          expect(pause, `reload ${count}`).toBeNull();
+          // Or the room would sleep in the middle of the match.
+          expect(match.alarm).not.toBeNull();
+          expect(match.alarm).toBeLessThanOrEqual(match.firstTimer);
+        } else expect(pause).toMatchObject({ unattended: true });
         expect(leaving.rows).toBeLessThanOrEqual(count <= 6 ? 6 : 2);
         expect(coming.rows).toBeLessThanOrEqual(count <= 5 ? 6 : 2);
         expect(leaving.moves + coming.moves).toBeLessThanOrEqual(3);
