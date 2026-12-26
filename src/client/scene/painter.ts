@@ -98,11 +98,20 @@ const towardsEye = new THREE.Vector3();
 
 /**
  * What a see-through mesh needs, on a television, to paint only the triangles that can
- * show. Its inside is hidden by the depth alone: a card that lost it paints the seats over
- * the car. From any other side than the default one, all of it is painted.
+ * show, from the back to the front. Its inside is hidden by the depth alone: a card that
+ * lost it paints the seats over the car. The list of its corners is there twice: in that
+ * order first, then as it came, for any other side than the default one.
  */
 export function onlyWhatShows(geometry: THREE.BufferGeometry) {
   if (!onTelevision()) return {};
+  const { index, attributes } = geometry;
+  const { count } = index ?? attributes.position;
+  const corners = Array.from({ length: count }, (_, at) =>
+    index ? index.getX(at) : at,
+  );
+  geometry.setIndex([...corners, ...corners]);
+  geometry.setDrawRange(0, count);
+  setSections(geometry, [{ start: 0, count }]);
   geometry.userData.seeThrough = true;
   return {
     onBeforeRender(
@@ -116,9 +125,10 @@ export function onlyWhatShows(geometry: THREE.BufferGeometry) {
       looked.copy(hidden.eye).transformDirection(this.matrixWorld);
       towardsEye.setFromMatrixColumn(camera.matrixWorld, 2).normalize();
       if (looked.dot(towardsEye) > SAME_SIDE)
-        geometry.setDrawRange(hidden.corners, Number.POSITIVE_INFINITY);
+        geometry.setDrawRange(hidden.corners, count - hidden.corners);
+      else geometry.setDrawRange(count, count);
     },
-    onAfterRender: () => geometry.setDrawRange(0, Number.POSITIVE_INFINITY),
+    onAfterRender: () => geometry.setDrawRange(0, count),
   };
 }
 /** Two looks that differ by less than a fifth of a degree see the same triangles. */
@@ -325,7 +335,7 @@ function arrange(
     index.setX(section.start + at, first + corners[at]);
   index.addUpdateRange(section.start, corners.length);
   index.needsUpdate = true;
-  if (hidden)
+  if (geometry.userData.seeThrough)
     geometry.userData.hidden = {
       corners: hidden,
       eye: new THREE.Vector3(...eye),

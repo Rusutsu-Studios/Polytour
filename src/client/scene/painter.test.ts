@@ -187,6 +187,7 @@ describe("the painter of a television", () => {
   it("paints only what shows of a see-through mesh, from the default side", () => {
     // Three of its six sides turn their back.
     const geometry = new THREE.BoxGeometry();
+    const asItCame = corners(geometry);
     const mesh = new THREE.Mesh(
       geometry,
       new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }),
@@ -201,21 +202,21 @@ describe("the painter of a television", () => {
       type Args = Parameters<THREE.Object3D["onBeforeRender"]>;
       const args = [null, null, camera, geometry, null, null];
       mesh.onBeforeRender(...(args as unknown as Args));
-      const { start } = geometry.drawRange;
+      const { start, count } = geometry.drawRange;
       mesh.onAfterRender(...(args as unknown as Args));
-      // The same corners make the shadow and the shape: they need them all.
-      expect(geometry.drawRange.start).toBe(0);
-      return start;
+      // The same corners make the shadow and the shape: they need them all, once.
+      expect(geometry.drawRange).toEqual({ start: 0, count: 36 });
+      return corners(geometry).slice(start, start + count);
     };
     // Nothing is left out before the order is known.
-    expect(paint()).toBe(0);
+    expect(paint()).toEqual(asItCame);
     new Painter().look(board);
     expect(jobs).toHaveLength(1);
-    expect(paint()).toBe(18);
-    // Somebody turns the board: what was behind can show.
+    expect(paint()).toHaveLength(18);
+    // Somebody turns the board: what was behind can show, and others touch.
     board.rotation.y = 0.1;
     board.updateMatrixWorld(true);
-    expect(paint()).toBe(0);
+    expect(paint()).toEqual(asItCame);
     vi.stubGlobal("navigator", { userAgent: "Chrome/143.0.0.0" });
     expect(onlyWhatShows(plates())).toEqual({});
   });
