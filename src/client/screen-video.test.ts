@@ -227,6 +227,20 @@ describe("the music of a television", () => {
     expect(playing().map(({ muted }) => muted)).toEqual([true]);
   });
 
+  it("starts the silent clip again after something else stopped it", async () => {
+    const release = screen.playScreenVideo();
+    const [clip] = playing() as [FakeVideo];
+    clip.paused = true;
+    clip.tell("pause");
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(playing()).toEqual([clip]);
+    clip.paused = true;
+    clip.tell("pause");
+    release();
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(FakeVideo.inPage).toEqual([]);
+  });
+
   it("takes the player from the piece before, never beside it", async () => {
     screen.playScreenVideo();
     const first = await open();

@@ -32,6 +32,8 @@ export const PICTURE_LENGTH = 360;
  * without a gesture, then stops it at its first sound.
  */
 const NOT_SILENT = 0.0001;
+/** The silent clip comes back this long after something else stopped it. */
+const RESUME_AFTER = 5_000;
 
 /** How many parts of the page want the screen on. */
 let wanted = 0;
@@ -75,6 +77,8 @@ function update() {
       standIn = screenVideo();
       standIn.muted = true;
       standIn.loop = true;
+      // Without a press on the remote, nothing else would start it again.
+      standIn.addEventListener("pause", () => setTimeout(update, RESUME_AFTER));
       for (const [src, type] of [
         [film, "video/mp4"],
         [picture, "video/webm"],
@@ -86,7 +90,7 @@ function update() {
       }
       document.body.prepend(standIn);
     }
-    // Refused, or taken over by another media: the screen may sleep.
+    // Refused: the screen may sleep.
     void standIn.play().catch(() => {});
   } else if (standIn) {
     dispose(standIn);
