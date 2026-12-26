@@ -108,7 +108,12 @@ export function createPace(options: {
   options.step.subscribe(() => {
     const before = heard;
     heard = options.step.getSnapshot();
-    if (heard.shown !== before.shown || heard.kept !== before.kept)
+    // What this phone skips by itself counts as shown too: that is no word from
+    // a dark television.
+    if (
+      heard.kept !== before.kept ||
+      (heard.shown !== before.shown && heard.skipped === before.skipped)
+    )
       trusted = true;
     playing?.look();
   });

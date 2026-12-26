@@ -261,6 +261,16 @@ describe("the pace of a phone beside the television", () => {
       expect(now().beat?.revealed).toBe(true);
     });
 
+    it("does not wait again because somebody skips in front of a dark television", async () => {
+      const { pace, step, now } = play(card);
+      await wait(SILENCE_MS);
+      expect(now().beat).toMatchObject({ event: card, revealed: true });
+      step.tell({ type: "skip", seq: 1 });
+      void pace.presenter.animate(dice, context({ seq: 2 }));
+      await wait(DICE_READ_MS);
+      expect(now().beat).toMatchObject({ event: dice, revealed: true });
+    });
+
     it("goes on as soon as the television is gone", async () => {
       const { step, now } = play(dice);
       await wait(400);
