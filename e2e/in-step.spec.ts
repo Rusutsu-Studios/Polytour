@@ -329,6 +329,35 @@ test("no late tap on the button that goes answers in its place", async ({
   await expect(roller.locator(".ctl[data-lifting]")).toHaveCount(0);
 });
 
+test("a computer that shows the table says so once a place there is its own", async ({
+  browser,
+  baseURL,
+}) => {
+  const host = await device(browser, baseURL, TELEVISION);
+  await host.goto("/");
+  await host.getByLabel("Votre nom de joueur").fill("Anna");
+  await host
+    .getByRole("button", { name: /^Jouer/ })
+    .first()
+    .click();
+  await host.getByLabel(/Verrouiller la salle/).check();
+  const code = await host.locator(".room-code-block strong").innerText();
+  const visitor = await device(browser, baseURL, TELEVISION);
+  await visitor.goto(`/?room=${code}`);
+  await visitor.getByLabel("Votre nom de joueur").fill("Cora");
+  await visitor.getByRole("button", { name: /^Rejoindre/ }).click();
+  const admit = host.getByRole("button", { name: "Accepter Cora" });
+  await expect(admit).toBeVisible();
+  await visitor.getByRole("button", { name: "Mode TV" }).click();
+  await visitor.locator(".screen-choice", { hasText: "Télé" }).last().click();
+  await expect(visitor.locator(".tv-seats")).toBeVisible();
+  // The room would refuse it from somebody who only waits, and never hear it
+  // again.
+  expect(steps(visitor)).toEqual([]);
+  await admit.click();
+  await expect.poll(() => steps(visitor)).toEqual(["step"]);
+});
+
 for (const { what, receive, read, key } of [
   {
     what: "OK, a card",

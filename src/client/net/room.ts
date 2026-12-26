@@ -815,11 +815,14 @@ export function useRoom(credentials: RoomCredentials | null, display: Display) {
   const atDoor =
     you?.screen !== undefined &&
     lobby?.screens?.find((entry) => entry.id === you.screen)?.asks === true;
+  // The board of a visitor who waits for a place is no television to the room,
+  // until that place is theirs.
+  const visiting = tv && !seated && you?.screen === undefined;
   // After the display, which the room has to know first.
   useInStep({
     socket,
     online: connection === "online" && keepsStep,
-    display: you === null || atDoor ? null : display,
+    display: you === null || atDoor || visiting ? null : display,
     lobby,
   });
 
