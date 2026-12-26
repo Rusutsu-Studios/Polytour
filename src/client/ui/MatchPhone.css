@@ -124,6 +124,10 @@
         display: none;
       }
     }
+    /* The bar of a tablet has no room for it; this second line does. */
+    .scoreboard[data-more="true"] .sound-toggle {
+      display: grid;
+    }
     .scoreboard[data-more="true"] .game-tools {
       row-gap: 3px;
       padding-bottom: 9px;
