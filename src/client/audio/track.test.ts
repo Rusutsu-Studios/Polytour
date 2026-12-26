@@ -120,7 +120,12 @@ afterEach(() => {
 /** A piece that everybody else started `ago` seconds before. */
 function open(ago = 42) {
   const clock = { startedAt: performance.now() - ago * 1_000 };
-  const on = { ready: vi.fn(), failure: vi.fn(), stopped: vi.fn() };
+  const on = {
+    ready: vi.fn(),
+    failure: vi.fn(),
+    steady: vi.fn(),
+    stopped: vi.fn(),
+  };
   const track = openTrack(
     "bossa-antigua",
     () => performance.now() - clock.startedAt,
@@ -326,7 +331,12 @@ describe("a piece of music", () => {
     /** Has its file only while it plays: see screen-video.ts. */
     function openOnTelevision() {
       const order: string[] = [];
-      const on = { ready: vi.fn(), failure: vi.fn(), stopped: vi.fn() };
+      const on = {
+        ready: vi.fn(),
+        failure: vi.fn(),
+        steady: vi.fn(),
+        stopped: vi.fn(),
+      };
       const startedAt = performance.now() - 42_000;
       const track = openTrack(
         "bossa-antigua",
@@ -342,7 +352,7 @@ describe("a piece of music", () => {
             unload: () => order.push("unload"),
             television: {
               steady: () => order.push("steady"),
-              broken: () => order.push("broken"),
+              stopped: (broken) => order.push(broken ? "broken" : "stopped"),
             },
           };
         },
@@ -383,7 +393,7 @@ describe("a piece of music", () => {
       expect(on.stopped).toHaveBeenCalledTimes(1);
       // Left to rest, it gives the screen back but still knows the gesture.
       track.rest();
-      expect(order).toEqual(["begin after 0 jumps", "end"]);
+      expect(order).toEqual(["begin after 0 jumps", "stopped", "end"]);
       window.dispatchEvent(new Event("click"));
       expect(order.at(-1)).toMatch(/^begin/);
       await pass(500);
@@ -400,11 +410,17 @@ describe("a piece of music", () => {
       expect(on.stopped).toHaveBeenCalledTimes(1);
       expect(on.failure).not.toHaveBeenCalled();
       expect(order).toEqual(["begin after 0 jumps", "broken"]);
+      expect(on.steady).not.toHaveBeenCalled();
       track.play();
-      await pass(12_000);
+      await pass(22_000);
+      expect(on.steady).toHaveBeenCalledTimes(1);
       media.dispatchEvent(new Event("error"));
       expect(on.stopped).toHaveBeenCalledTimes(2);
-      expect(order.slice(2)).toEqual(["begin after 1 jumps", "steady"]);
+      expect(order.slice(2)).toEqual([
+        "begin after 1 jumps",
+        "steady",
+        "stopped",
+      ]);
       track.unload();
       expect(vi.getTimerCount()).toBe(0);
     });

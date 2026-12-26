@@ -705,9 +705,9 @@ time it needs to notice that the place is lost and to look for it again. So ther
 - there is no crossfade: a piece leaves in 1 s, gives the player back, and the next one
   starts. That leaves about a second of silence between two pieces;
 - four times a second something looks whether the piece moved on. Stopped, frozen for 2 s
-  or broken, it starts again from memory after a quarter of a second, then after 1, 2, 4, 8
-  and 16 s if that keeps happening, then it waits for the next piece. Twenty seconds of
-  music clear this count.
+  or broken, it gives its file up at once and starts again from memory after half a second,
+  then after 1, 2, 4, 8 and 16 s if that keeps happening, then it waits for the next piece.
+  Twenty seconds of music clear this count.
 
 `television.fixture.ts` is a television for the tests, with one player that loses its sound
 the way the filmed one did; `e2e/tv-screen.spec.ts` does the same to a real Chromium. Both

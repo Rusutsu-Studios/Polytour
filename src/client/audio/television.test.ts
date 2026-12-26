@@ -146,7 +146,7 @@ describe("the music of a television", () => {
     night = await evening();
     await pass(5_000);
     const stretches: string[] = [];
-    // Whatever starts is stopped again a second later.
+    // Whatever starts is stopped again a second later, picture or not.
     for (let time = 0, since = 0; time < 100_000; time += 100) {
       await pass(100);
       since = night.tv.heard() ? since + 100 : 0;
@@ -292,15 +292,18 @@ describe("the music of a television", () => {
     expect(night.tv.heard()).toBe(night.airing().current.id);
   });
 
-  it("plays without the picture when the two do not go together", async () => {
-    night = await evening({ joins: false });
-    await pass(8_000);
-    expect(night.tv.heard()).toBe(night.airing().current.id);
-    const { jumps } = night.tv.asked;
-    await pass(untilChange(night, 10_000));
-    expect(night.tv.heard()).toBe(night.airing().current.id);
-    expect(night.tv.asked.jumps).toBe(jumps + 1);
-  });
+  it.each(["error", "pause", "freeze"] satisfies Loss[])(
+    "plays without the picture when the two together end in a %s",
+    async (parts) => {
+      night = await evening({ parts });
+      await pass(20_000);
+      expect(night.tv.heard()).toBe(night.airing().current.id);
+      const { jumps } = night.tv.asked;
+      await pass(untilChange(night, 10_000));
+      expect(night.tv.heard()).toBe(night.airing().current.id);
+      expect(night.tv.asked.jumps).toBe(jumps + 1);
+    },
+  );
 
   it("starts once and stays late on a television that is slow to start", async () => {
     night = await evening({ jump: 4_000 });
@@ -311,6 +314,39 @@ describe("the music of a television", () => {
       expect(stretches).toHaveLength(2);
     }
     expect(night.tv.asked.jumps).toBe(4);
+  });
+
+  it("starts again when its player is slow to be free", async () => {
+    night = await evening({ releases: 300 });
+    await pass(20_000);
+    const { clips } = night.tv.asked;
+    for (let change = 0; change < 8; change++) {
+      const { stretches } = await listen(night, untilChange(night, 30_000));
+      expect(stretches).toHaveLength(2);
+      expect(stretches[1]?.hole).toBeLessThanOrEqual(HOLE + 1_000);
+    }
+    expect(night.tv.asked.clips).toBe(clips);
+  });
+
+  it("starts again even if the match opens and closes meanwhile", async () => {
+    night = await evening();
+    await pass(20_000);
+    night.tv.interrupt("pause");
+    await pass(100);
+    night.music.setScene("lobby");
+    night.music.setScene("game");
+    await pass(3_000);
+    expect(night.tv.heard()).toBe(night.airing().current.id);
+  });
+
+  it("gets every new start again once a press got it going", async () => {
+    night = await evening({ asks: true });
+    await pass(60_000);
+    night.tv.press();
+    await pass(25_000);
+    night.tv.interrupt("pause");
+    await pass(3_000);
+    expect(night.tv.heard()).toBe(night.airing().current.id);
   });
 
   it("holds through a long evening, and keeps nothing of it", async () => {

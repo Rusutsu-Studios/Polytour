@@ -22,6 +22,8 @@ export type MusicOutput = {
     on: {
       ready: () => void;
       failure: () => void;
+      /** On a television: it has played well for a while. */
+      steady: () => void;
       /** On a television: it no longer plays, and nobody asked for that. */
       stopped: () => void;
     },
@@ -47,13 +49,12 @@ const MAX_FAILURES = 3;
 /** Nobody touches a television to get its music back, so it goes on asking. */
 const TELEVISION_RETRY = 60_000;
 /**
- * A piece that a television stopped comes back almost at once. When that happens
- * again and again it waits longer and longer: silence is better than a second of
- * music now and then. After the last of these, the next piece gets its chance.
+ * A piece that a television stopped comes back almost at once: this leaves it the
+ * time to be done with the last start. When that happens again and again it waits
+ * longer and longer: silence is better than a second of music now and then. After
+ * the last of these, the next piece gets its chance.
  */
-const RESTART_AFTER = [250, 1_000, 2_000, 4_000, 8_000, 16_000];
-/** A piece that has played this long owes nothing for its earlier stops. */
-const STEADY = 20_000;
+const RESTART_AFTER = [500, 1_000, 2_000, 4_000, 8_000, 16_000];
 
 const same = (a: Airing | null, b: Airing) =>
   a?.id === b.id && a.startsAt === b.startsAt;
@@ -76,7 +77,6 @@ export class MusicPlayer {
   private failures = 0;
   private stops = 0;
   private cancelRestart: (() => void) | null = null;
-  private cancelSteady: (() => void) | null = null;
   private cancelCheck: (() => void) | null = null;
   private cancelRetry: (() => void) | null = null;
   private cancelPause: (() => void) | null = null;
@@ -149,6 +149,8 @@ export class MusicPlayer {
   private quiet() {
     this.cancelCheck?.();
     this.cancelCheck = null;
+    this.cancelRestart?.();
+    this.cancelRestart = null;
     this.forgive();
     this.coming?.handle.unload();
     this.coming = null;
@@ -171,10 +173,6 @@ export class MusicPlayer {
     this.cancelRetry?.();
     this.cancelRetry = null;
     this.stops = 0;
-    this.cancelRestart?.();
-    this.cancelRestart = null;
-    this.cancelSteady?.();
-    this.cancelSteady = null;
   }
 
   /** A television turns early, so that the next piece starts on its time. */
@@ -219,6 +217,10 @@ export class MusicPlayer {
             if (this.coming === loaded) this.follow();
           },
           failure: () => this.failed(loaded),
+          steady: () => {
+            // It owes nothing any more for the stops before.
+            if (loaded === this.track) this.stops = 0;
+          },
           stopped: () => this.stopped(loaded),
         },
       ),
@@ -265,19 +267,10 @@ export class MusicPlayer {
     loaded.started = true;
     loaded.handle.play();
     loaded.handle.fade(this.gain * this.level, fade);
-    this.cancelSteady?.();
-    this.cancelSteady = this.stops
-      ? this.output.after(STEADY, () => {
-          this.cancelSteady = null;
-          this.stops = 0;
-        })
-      : null;
   }
 
   private stopped(loaded: Loaded) {
     if (loaded !== this.track || !this.active) return;
-    this.cancelSteady?.();
-    this.cancelSteady = null;
     const delay = RESTART_AFTER[this.stops];
     if (delay === undefined) return loaded.handle.rest();
     this.stops += 1;

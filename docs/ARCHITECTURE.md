@@ -250,8 +250,9 @@ piece that waits for its turn has none, the one that leaves gives its own up bef
 gets one, and a silent clip only stands in while no music is meant to play. How a piece is
 kept playing there is in [ANIMATION.md](ANIMATION.md#sound). A television can accept the two
 files and still fail to play them together: after two failures in a row the music plays
-without a picture. The clips have one small image a second and, like their code, are only
-fetched on a television.
+without a picture, and the screen may then sleep. One that has already played them for 20 s
+gets six. The clips have one small image a second and, like their code, are only fetched on
+a television.
 
 After twenty minutes without any change at the table, both let the screen rest, on a
 phone and a computer too: an OLED panel keeps the mark of a picture left there for hours.

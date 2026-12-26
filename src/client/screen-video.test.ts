@@ -215,6 +215,14 @@ describe("the music of a television", () => {
     media.paused = true;
     media.tell("pause");
     expect(FakeVideo.inPage).toEqual([media]);
+    // Its file goes at once: a television takes a moment to be done with it.
+    piece.television?.stopped(false);
+    expect(media.holdsFile).toBe(false);
+    expect(addresses.size).toBe(0);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(FakeVideo.inPage).toEqual([]);
+    await play();
+    expect(playing()).toEqual([media]);
     piece.end();
     expect(playing().map(({ muted }) => muted)).toEqual([true]);
   });
@@ -243,7 +251,7 @@ describe("the music of a television", () => {
       await play();
       outcomes.push(joined.has(media.src));
       // LG: both files are accepted, and then the player gives up.
-      piece.television?.broken();
+      piece.television?.stopped(true);
       piece.unload();
     }
     expect(outcomes).toEqual([true, true, false]);
@@ -254,10 +262,25 @@ describe("the music of a television", () => {
       const { piece, media, play } = await open();
       await play();
       expect(joined.has(media.src)).toBe(true);
-      if (time % 2 === 0) piece.television?.broken();
+      if (time % 2 === 0) piece.television?.stopped(true);
       else piece.television?.steady();
       piece.unload();
     }
+  });
+
+  it("keeps the picture through a bad moment of a television that has played it", async () => {
+    const joins = async (stopped: boolean) => {
+      const { piece, media, play } = await open();
+      await play();
+      const result = joined.has(media.src);
+      if (stopped) piece.television?.stopped(true);
+      else piece.television?.steady();
+      piece.unload();
+      return result;
+    };
+    expect(await joins(false)).toBe(true);
+    for (let time = 0; time < 6; time++) expect(await joins(true)).toBe(true);
+    expect(await joins(true)).toBe(false);
   });
 
   it("tells of files that cannot be joined", async () => {

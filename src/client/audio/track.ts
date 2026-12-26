@@ -30,11 +30,11 @@ const RECOVERY = 300;
  * else's, finds it again: once a piece, because each time costs a silence.
  */
 const FAR = 3;
-/** Readings with a step forward that mean that it plays well: 10 s. */
-const STEADY = 40;
-/** Readings without one that mean that it stopped: 2 s, or 8 s for its start. */
+/** Readings with a step forward that mean that it plays well: 20 s. */
+const STEADY = 80;
+/** Readings without one that mean that it stopped: 2 s, or 10 s for its start. */
 const STUCK = 8;
-const NEVER_BEGAN = 200;
+const NEVER_BEGAN = 250;
 /**
  * Seconds a television needs from its start to its sound, as the last piece
  * measured it: the next one starts that much further on.
@@ -82,7 +82,12 @@ const clamp = (value: number, limit: number) =>
 export function openTrack(
   id: MusicId,
   position: () => number,
-  on: { ready: () => void; failure: () => void; stopped: () => void },
+  on: {
+    ready: () => void;
+    failure: () => void;
+    steady: () => void;
+    stopped: () => void;
+  },
   openPlayer: () => MusicMedia = openMusicPlayer,
 ): MusicTrack {
   const player = openPlayer();
@@ -127,12 +132,12 @@ export function openTrack(
     .catch(() => {
       if (!download.signal.aborted) on.failure();
     });
-  /** `broken`: it cannot play this, rather than something else took it over. */
+  /** `broken`: maybe it cannot play this, rather than was not allowed to yet. */
   const stop = (broken: boolean) => {
     if (state !== "playing") return;
     state = "stopped";
     clearTimeout(watch);
-    if (broken && steps < STEADY) television?.broken();
+    television?.stopped(broken && steps < STEADY);
     on.stopped();
   };
   const fail = () => {
@@ -221,17 +226,20 @@ export function openTrack(
   const watchOver = () => {
     // Over, and the next piece is late: the player is free meanwhile.
     if (media.ended) return rest();
-    if (media.paused) return stop(false);
+    if (media.paused) return stop(found);
     const place = media.currentTime;
     if (place === lastPlace) {
       still += 1;
-      if (still >= (found ? STUCK : NEVER_BEGAN)) stop(!found);
+      if (still >= (found ? STUCK : NEVER_BEGAN)) stop(true);
       return;
     }
     lastPlace = place;
     still = 0;
     steps += 1;
-    if (steps === STEADY) television?.steady();
+    if (steps === STEADY) {
+      television?.steady();
+      on.steady();
+    }
     // The first one can be the jump itself.
     if (steps < 2) return;
     found = true;

@@ -41,9 +41,11 @@ let standIn: HTMLVideoElement | null = null;
 /**
  * A browser may accept the two files and only then fail to play them together: LG
  * says so of its own. After this many failures in a row, the music plays without
- * a picture.
+ * a picture. Without one the screen may sleep, so a television that has already
+ * played the two together is given longer: something else must have stopped it.
  */
 const TRIES = 2;
+const TRIES_ONCE_PLAYED = 6;
 let tries = TRIES;
 
 function screenVideo(): HTMLVideoElement {
@@ -119,8 +121,12 @@ export type MusicMedia = {
   television: {
     /** It has played well for a while. */
     steady: () => void;
-    /** It could not be played: not at all, or not for long. */
-    broken: () => void;
+    /**
+     * It stopped by itself. Its file goes at once, for the television to be done
+     * with it before the next start; the player stays with this piece, or the
+     * silent clip would come in between. `broken`: it did not play for long.
+     */
+    stopped: (broken: boolean) => void;
   } | null;
   /** Frees the player and the file. */
   unload: () => void;
@@ -170,13 +176,16 @@ export function openMusicVideo(): MusicMedia {
     source = URL.createObjectURL(from);
     media.src = source;
   };
-  const free = () => {
-    if (freePiece === free) freePiece = null;
+  const empty = () => {
     if (source === null) return;
     dispose(media);
     URL.revokeObjectURL(source);
     source = null;
     joined = false;
+  };
+  const free = () => {
+    if (freePiece === free) freePiece = null;
+    empty();
   };
   const join = async (music: ArrayBuffer, black: ArrayBuffer) => {
     const both = new MediaSource();
@@ -233,10 +242,11 @@ export function openMusicVideo(): MusicMedia {
     end,
     television: {
       steady: () => {
-        if (joined) tries = TRIES;
+        if (joined) tries = TRIES_ONCE_PLAYED;
       },
-      broken: () => {
-        if (joined) tries -= 1;
+      stopped: (broken) => {
+        if (joined && broken) tries -= 1;
+        empty();
       },
     },
     unload: () => {

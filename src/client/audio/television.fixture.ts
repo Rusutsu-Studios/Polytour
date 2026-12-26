@@ -15,8 +15,10 @@ export type Manners = {
   speed: number;
   /** How much longer a jump or a change of speed can take, at random. */
   uneven: number;
-  /** Whether it can play the music and the picture together. */
-  joins: boolean;
+  /** How it loses the music and the picture together, if it cannot play them. */
+  parts: Loss | null;
+  /** A start sooner than this after the last file was given up is lost. */
+  releases: number;
   /** Whether it wants a press before the first sound. */
   asks: boolean;
 };
@@ -32,7 +34,8 @@ const FILMED: Manners = {
   jump: 700,
   speed: 1_500,
   uneven: 600,
-  joins: true,
+  parts: null,
+  releases: 0,
   asks: false,
 };
 
@@ -51,6 +54,7 @@ export function television(given: Partial<Manners> = {}) {
   let player: Video | null = null;
   let most = 0;
   let refusedUntil = 0;
+  let released = Number.NEGATIVE_INFINITY;
   let offline = false;
   let addresses = 0;
   let seed = 7;
@@ -123,8 +127,14 @@ export function television(given: Partial<Manners> = {}) {
       };
       if (file instanceof Source)
         file.addEventListener("whole", () => {
-          if (manners.joins) open(file.piece, file.length);
-          else if (this.address === address) this.lose("error");
+          const { parts } = manners;
+          if (parts !== "error") open(file.piece, file.length);
+          else if (this.address === address) this.lose(parts);
+          // It accepts them, and starts: then the two do not keep together.
+          if (parts === "pause" || parts === "freeze")
+            setTimeout(() => {
+              if (this.address === address) this.lose(parts);
+            }, manners.load + 2_500);
         });
       else
         void (file as Blob).text().then((path) => {
@@ -138,6 +148,8 @@ export function television(given: Partial<Manners> = {}) {
       const before = player;
       player = this;
       if (before !== this && before?.holdsFile) before.lose(manners.rival);
+      if (now() - released < manners.releases)
+        queueMicrotask(() => this.lose("pause"));
     }
     private open(piece: string, length: number) {
       this.piece = piece;
@@ -216,6 +228,7 @@ export function television(given: Partial<Manners> = {}) {
       this.paused = true;
     }
     load() {
+      if (player === this) released = now();
       Object.assign(this, { piece: "", paused: true, ended: false });
       this.readyAt = Number.POSITIVE_INFINITY;
       this.place = 0;
