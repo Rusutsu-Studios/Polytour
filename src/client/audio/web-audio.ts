@@ -35,9 +35,19 @@ export function openWebAudio(beside: () => boolean): SoundEngine {
 
   let wanted = false;
   let tries = 0;
+  /** The phone said no, instead of leaving the question open. */
+  let refused = false;
   let lastTry = Number.NEGATIVE_INFINITY;
   let sleep: ReturnType<typeof setTimeout> | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
+  const ask = (again?: () => void) => {
+    refused = false;
+    context.resume().catch((error) => {
+      refused = true;
+      note("resume", error);
+      again?.();
+    });
+  };
   const wake = () => {
     clearTimeout(retry);
     if (!wanted || document.hidden || context.state === "running") return;
@@ -48,8 +58,7 @@ export function openWebAudio(beside: () => boolean): SoundEngine {
     if (tries >= TRIES) return;
     tries += 1;
     lastTry = now;
-    context.resume().catch((error) => {
-      note("resume", error);
+    ask(() => {
       retry = setTimeout(wake, RETRY_AFTER * tries);
     });
   };
@@ -65,17 +74,22 @@ export function openWebAudio(beside: () => boolean): SoundEngine {
     if (away && context.state === "running")
       context.suspend().catch((error) => note("suspend", error));
     away = false;
-    context.resume().catch((error) => note("resume", error));
+    ask();
   };
   let heartbeat = -1;
+  let before = context.state;
   let still = 0;
   const pulse = setInterval(() => {
     const { currentTime, state } = context;
-    const stands = wanted && state !== "suspended" && currentTime === heartbeat;
+    const stands = wanted && currentTime === heartbeat && state === before;
     heartbeat = currentTime;
+    before = state;
     still = stands ? still + 1 : 0;
-    // The end of a call can be missed.
-    if (state === "interrupted" && still % ASK_AGAIN === 1) insist();
+    // The end of a call can be missed. A game opened during one is not told of it
+    // at all: its first question stays without an answer.
+    const waits =
+      state === "interrupted" || (state === "suspended" && !refused);
+    if (waits && still % ASK_AGAIN === 1) insist();
     // An output can say that it runs and stand still: it starts again then.
     if (state !== "running" || still !== 2) return;
     note("clock", new Error("stopped"));
@@ -84,6 +98,7 @@ export function openWebAudio(beside: () => boolean): SoundEngine {
 
   const effects = openEffects(context, output);
   const followState = () => {
+    refused = false;
     if (context.state !== "running") effects.cut();
     wake();
   };

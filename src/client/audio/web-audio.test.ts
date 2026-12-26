@@ -116,6 +116,27 @@ describe("the one output of an iPhone", () => {
     expect(context.state).toBe("running");
   });
 
+  it("starts by itself after a call that was there first", async () => {
+    // Neither yes nor no, and no word when the call ends.
+    context.onResume = () => new Promise(() => {});
+    engine.want(true);
+    await seconds(30);
+    expect(context.state).toBe("suspended");
+    expect(context.resume.mock.calls.length).toBeLessThan(9);
+    context.onResume = async () => context.run();
+    await seconds(6);
+    expect(context.state).toBe("running");
+    // A clock that has only just started is not one that stands still.
+    expect(context.suspend).not.toHaveBeenCalled();
+
+    // Muted, it asks for nothing.
+    engine.want(false);
+    await seconds(1);
+    context.resume.mockClear();
+    await seconds(30);
+    expect(context.resume).not.toHaveBeenCalled();
+  });
+
   it("does not insist against a phone that says no, until something changes", async () => {
     context.onResume = async () => {
       throw new DOMException("Not now", "NotAllowedError");
