@@ -656,6 +656,7 @@ export function useRoom(credentials: RoomCredentials | null, display: Display) {
             break;
           case "shown":
           case "skip":
+          case "music":
             inStep.hear(message);
             break;
           case "pong":

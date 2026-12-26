@@ -1,3 +1,4 @@
+import type { MusicPlace } from "../net/in-step.js";
 import type { MusicId } from "./catalogue.js";
 import { AUDIO_TIMING } from "./mix.js";
 import { type Airing, airingAt, type MusicScene } from "./timeline.js";
@@ -11,6 +12,10 @@ export type MusicTrack = {
   rest: () => void;
   /** Moves the volume to this gain, from wherever it is. */
   fade: (gain: number, duration: number) => void;
+  /** Milliseconds behind that place, or null while it is not heard. */
+  late: () => number | null;
+  /** That place has just moved: goes there at once, in one short dip. */
+  correct: () => void;
   /** Stops it and frees its download. */
   unload: () => void;
 };
@@ -36,6 +41,8 @@ export type MusicOutput = {
 };
 type Loaded = Airing & {
   handle: MusicTrack;
+  /** Milliseconds: as late as the television that this phone stands beside. */
+  behind: number;
   ready: boolean;
   started: boolean;
 };
@@ -73,6 +80,8 @@ export class MusicPlayer {
   private coming: Loaded | null = null;
   private gain = 0;
   private level = 1;
+  /** The last thing a television told of its own music. */
+  private beside: MusicPlace | null = null;
   private active = false;
   private failures = 0;
   private stops = 0;
@@ -136,6 +145,28 @@ export class MusicPlayer {
       this.level = 1;
       if (this.active) this.track?.handle.fade(this.gain, 1_500);
     });
+  }
+
+  /** Where the piece being heard is, for the phones in front of a television. */
+  place(): MusicPlace | null {
+    const late = this.active ? this.track?.handle.late() : null;
+    return this.track && typeof late === "number"
+      ? { startsAt: this.track.startsAt, late: Math.round(late) }
+      : null;
+  }
+
+  /**
+   * Plays along with a television, which starts late and stays so. Its word is
+   * about one piece: the next one is on time until it says otherwise.
+   */
+  playBeside(place: MusicPlace) {
+    this.beside = place;
+    for (const loaded of [this.track, this.coming]) {
+      if (loaded?.startsAt !== place.startsAt || loaded.behind === place.late)
+        continue;
+      loaded.behind = place.late;
+      loaded.handle.correct();
+    }
   }
 
   dispose() {
@@ -208,9 +239,10 @@ export class MusicPlayer {
       ...airing,
       ready: false,
       started: false,
+      behind: this.beside?.startsAt === airing.startsAt ? this.beside.late : 0,
       handle: this.output.open(
         airing.id,
-        () => this.output.now() - airing.startsAt,
+        () => this.output.now() - airing.startsAt - loaded.behind,
         {
           ready: () => {
             loaded.ready = true;

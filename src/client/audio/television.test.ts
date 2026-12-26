@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createInStep, type MusicPlace } from "../net/in-step.js";
 import type { MusicPlayer } from "./music.js";
 import { type Loss, type Manners, television } from "./television.fixture.js";
+import { tellPlace } from "./tell-place.js";
 import { airingAt } from "./timeline.js";
 
 const pass = (delay: number) => vi.advanceTimersByTimeAsync(delay);
@@ -380,4 +382,187 @@ describe("the music of a television", () => {
     expect(tv.files.size).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
   }, 30_000);
+});
+
+describe("what a television tells the phones of its music", () => {
+  let night: Evening;
+  let stop = () => {};
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.resetModules();
+  });
+  afterEach(() => {
+    stop();
+    night.stop();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** An evening with phones, unless they come later. */
+  async function withPhones(given: Partial<Manners> = {}, here = true) {
+    night = await evening(given);
+    const step = createInStep();
+    const told: MusicPlace[] = [];
+    const phones = (there: boolean) =>
+      step.connect(
+        there
+          ? (news) => {
+              if (news.type === "music")
+                told.push({ startsAt: news.startsAt, late: news.late });
+            }
+          : null,
+      );
+    phones(here);
+    stop = tellPlace({
+      place: () => night.music.place(),
+      step,
+      after: (delay, callback) => {
+        const timer = setTimeout(callback, delay);
+        return () => clearTimeout(timer);
+      },
+    });
+    const late = () =>
+      Date.now() - night.airing().current.startsAt - night.tv.place() * 1_000;
+    /** How far a phone that believes it is from what is heard here. */
+    const apart = () => {
+      const word = told.at(-1);
+      const believed =
+        word?.startsAt === night.airing().current.startsAt ? word.late : 0;
+      return Math.abs(late() - believed);
+    };
+    return { told, phones, late, apart };
+  }
+
+  it("is at most one word for each piece, soon after it starts", async () => {
+    const { told, apart } = await withPhones();
+    await pass(10_000);
+    expect(told).toHaveLength(1);
+    expect(apart()).toBeLessThan(31);
+    for (let change = 0; change < 20; change++) {
+      await pass(untilChange(night, 5_000));
+      expect(apart()).toBeLessThan(31);
+    }
+    expect(told.length).toBeGreaterThan(5);
+    expect(told.length).toBeLessThanOrEqual(21);
+    expect(new Set(told.map(({ startsAt }) => startsAt)).size).toBe(
+      told.length,
+    );
+    // Its own music was only read: one jump a piece, no speed.
+    expect(night.tv.asked).toMatchObject({ jumps: 21, speeds: 0 });
+  });
+
+  it("is nothing for a piece that starts on time", async () => {
+    const { told, late } = await withPhones({ uneven: 0 });
+    await pass(untilChange(night, 10_000));
+    const words = told.length;
+    for (let change = 0; change < 5; change++) {
+      await pass(untilChange(night, 10_000));
+      expect(Math.abs(late())).toBeLessThan(30);
+    }
+    // The first change taught it how long it takes to start.
+    expect(told).toHaveLength(words);
+  });
+
+  it("is nothing while no phone is there, then its place at once", async () => {
+    const { told, phones, late } = await withPhones({}, false);
+    await pass(60_000);
+    expect(told).toEqual([]);
+    phones(true);
+    await pass(1_000);
+    expect(told).toHaveLength(1);
+    expect(Math.abs((told[0]?.late ?? 0) - late())).toBeLessThan(10);
+    phones(false);
+    await pass(untilChange(night, 20_000));
+    expect(told).toHaveLength(1);
+    // Even on time: they may still believe what it said before.
+    phones(true);
+    await pass(1_000);
+    expect(told).toHaveLength(2);
+  });
+
+  it("follows a piece that started again, and a mute", async () => {
+    const { told, apart } = await withPhones({ uneven: 1_500 });
+    await pass(20_000);
+    for (const interruption of [
+      () => night.tv.interrupt("pause"),
+      () => night.tv.interrupt("freeze"),
+      () => {
+        mute(night.music, true);
+        setTimeout(() => mute(night.music, false), 5_000);
+      },
+    ]) {
+      const words = told.length;
+      interruption();
+      await pass(12_000);
+      expect(apart()).toBeLessThan(31);
+      expect(told.length - words).toBeLessThanOrEqual(1);
+    }
+    const words = told.length;
+    mute(night.music, true);
+    await pass(30_000);
+    expect(told).toHaveLength(words);
+  });
+
+  it("is not a place that is still moving, or nowhere near", async () => {
+    let late = 0;
+    const step = createInStep();
+    const told: number[] = [];
+    step.connect((news) => {
+      if (news.type === "music") told.push(news.late);
+    });
+    night = await evening();
+    stop = tellPlace({
+      place: () => ({ startsAt: 1_000, late }),
+      step,
+      after: (delay, callback) => {
+        const timer = setTimeout(callback, delay);
+        return () => clearTimeout(timer);
+      },
+    });
+    for (let time = 0; time < 4_000; time += 40) {
+      await pass(40);
+      late += 40;
+    }
+    expect(told).toEqual([]);
+    late = 20_000;
+    await pass(20_000);
+    expect(told).toEqual([]);
+    late = 700;
+    await pass(5_000);
+    expect(told).toEqual([700]);
+    // Two sounds this close are one.
+    late = 725;
+    await pass(20_000);
+    expect(told).toEqual([700]);
+    late = 745;
+    await pass(8_000);
+    expect(told).toEqual([700, 745]);
+  });
+
+  it("is right on a television that updates its place in steps", async () => {
+    let since = Date.now();
+    const step = createInStep();
+    const told: number[] = [];
+    step.connect((news) => {
+      if (news.type === "music") told.push(news.late);
+    });
+    night = await evening();
+    since = Date.now() - 900;
+    stop = tellPlace({
+      place: () => {
+        const played = Date.now() - since;
+        // 250 ms at a time, as every browser says that something changed.
+        const read = Math.floor(played / 250) * 250;
+        return { startsAt: 1_000, late: 900 + played - read };
+      },
+      step,
+      after: (delay, callback) => {
+        const timer = setTimeout(callback, delay);
+        return () => clearTimeout(timer);
+      },
+    });
+    await pass(60_000);
+    expect(told).toHaveLength(1);
+    expect(Math.abs((told[0] ?? 0) - 900)).toBeLessThanOrEqual(30);
+  });
 });

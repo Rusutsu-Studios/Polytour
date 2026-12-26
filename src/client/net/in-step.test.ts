@@ -12,6 +12,7 @@ describe("what a television and its phones tell each other", () => {
       shown: 1,
       skipped: 0,
       follows: false,
+      music: null,
     });
     step.tell({ type: "shown", seq: 1 });
     expect(say).not.toHaveBeenCalled();
@@ -32,6 +33,7 @@ describe("what a television and its phones tell each other", () => {
       shown: 9,
       skipped: 9,
       follows: false,
+      music: null,
     });
   });
 
@@ -44,6 +46,20 @@ describe("what a television and its phones tell each other", () => {
     expect(step.getSnapshot()).toMatchObject({ kept: true, follows: false });
     step.connect(null, true);
     expect(step.getSnapshot()).toMatchObject({ kept: false, follows: false });
+  });
+
+  it("keeps the last word on the music through a new connection", () => {
+    const step = createInStep();
+    const say = vi.fn();
+    step.connect(say);
+    const place = { startsAt: 1_766_000_000_000, late: 812 };
+    step.tell({ type: "music", ...place });
+    expect(say.mock.calls).toEqual([[{ type: "music", ...place }]]);
+    const phone = createInStep();
+    phone.connect(() => {}, true);
+    phone.hear({ type: "music", ...place });
+    phone.reset(40);
+    expect(phone.getSnapshot()).toMatchObject({ music: place, shown: 40 });
   });
 
   it("does not repeat what another television told", () => {

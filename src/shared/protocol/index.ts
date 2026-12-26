@@ -31,12 +31,17 @@ import { z } from "./zod.js";
 // PurchaseUnaffordable notice. Stale clients reload.
 export const PROTOCOL_VERSION = 15;
 /**
- * The room passes on `shown` and `skip` between a television and the phones in
- * front of it. It says so in its welcome: a page never sends them to a room that
- * would refuse them, and the room only sends them to a page that sent `step`. So
- * neither side has to reload while the other is one deploy behind.
+ * The room passes on `shown`, `skip` and `music` between a television and the
+ * phones in front of it. It says so in its welcome: a page never sends them to a
+ * room that would refuse them, and the room only sends them to a page that sent
+ * `step`. So neither side has to reload while the other is one deploy behind.
  */
 export const STEP_VERSION = 1;
+/**
+ * Milliseconds. A television further than this from everybody else's music does
+ * not say so: something else is wrong there, and no phone should follow it.
+ */
+export const MUSIC_LATE_LIMIT = 15_000;
 /**
  * Closes the socket of someone the leader did not let into the room, or took
  * out of the lobby. The close reason tells which.
@@ -301,6 +306,13 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     .strict(),
   z.object({ type: z.literal("shown"), seq: eventSeq }).strict(),
   z.object({ type: z.literal("skip"), seq: eventSeq }).strict(),
+  z
+    .object({
+      type: z.literal("music"),
+      startsAt: z.number().int().positive(),
+      late: z.number().int().min(-MUSIC_LATE_LIMIT).max(MUSIC_LATE_LIMIT),
+    })
+    .strict(),
   z.object({ type: z.literal("ping"), t: z.number().finite() }).strict(),
   z.object({ type: z.literal("debug-info") }).strict(),
 ]);
@@ -388,6 +400,12 @@ export type ClientMessage =
   | { type: "shown"; seq: number }
   /** Whoever plays, or holds the remote, has read this event: on to the next. */
   | { type: "skip"; seq: number }
+  /**
+   * A television plays the piece that started then, by the clock of the server,
+   * this many milliseconds behind everybody else, or before them when negative.
+   * The phones in front of it play theirs at the same place.
+   */
+  | { type: "music"; startsAt: number; late: number }
   | { type: "ping"; t: number }
   | { type: "debug-info" };
 
@@ -469,7 +487,7 @@ export type LobbyState = {
   tv?: true;
   /**
    * Only sent while true: a television and a phone without a board are both
-   * here, and say `shown` and `skip` to each other.
+   * here, and hear each other's `shown`, `skip` and `music`.
    */
   inStep?: true;
   status: "lobby" | "playing" | "finished";
@@ -518,7 +536,7 @@ export type ServerMessage =
       type: "welcome";
       protocolVersion: number;
       roomDebugVersion?: number;
-      /** Omitted by older servers, which refuse `step`, `shown` and `skip`. */
+      /** Omitted by older servers, which refuse `step` and what goes with it. */
       stepVersion?: number;
       /**
        * A seated device has a seat; a waiting member, or a screen, has an id
@@ -551,6 +569,8 @@ export type ServerMessage =
   /** Passed on as sent, only to the devices that said `step`. */
   | { type: "shown"; seq: number }
   | { type: "skip"; seq: number }
+  /** Passed on as sent, only to the phones that said `step`. */
+  | { type: "music"; startsAt: number; late: number }
   | { type: "presence"; seat: Seat; status: "online" | "away" | "bot" }
   | ({ type: "randomness" } & RandomnessStatus)
   | { type: "pong"; t: number; serverNow: number }

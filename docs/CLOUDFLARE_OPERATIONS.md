@@ -41,6 +41,10 @@ the Cloudflare account's remote Durable Object quota.
 - Ping/pong clock synchronization performs no SQL operations. A client that plays music
   sends five pings when it enters a room, then five more at most every five minutes and
   only just after a message of the room: they never wake a Durable Object that sleeps.
+- A phone without a board plays music too, and pings like the others. The television in
+  front of it says at most about once for each piece where its music is, which is around
+  20 messages an hour, and nothing without a phone. That one can wake a Durable Object, but
+  writes no row and sets no alarm; the room keeps it in the attachment of the socket.
 - Cleanup closes sockets and deletes room data. Later close callbacks do not write
   orphan grace timers, and subsequent fetch/join returns JSON404. The constructor
   checks for an existing schema; only `init()` creates it. Unknown lookups and

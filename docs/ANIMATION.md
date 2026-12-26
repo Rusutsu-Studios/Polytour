@@ -707,6 +707,9 @@ joins late lands where the others are. After changing a piece or its cut, update
 - A piece starts silent, finds its place, then fades in. Up to 20 ms away it is left
   alone; up to 250 ms it plays at most 1% faster or slower until it is back; further, it
   fades out for a moment and jumps. A television does none of this.
+- Chromium only knows a fifth of a second after a start where its sound is, about 30 ms
+  behind what it said first. So the place is looked at again then, and the next jump of that
+  piece takes it into account.
 
 A television's own browser is left alone once a piece plays. LG lists
 [no speed but 1](https://webostv.developer.lge.com/develop/specifications/streaming-protocol-drm)
@@ -725,6 +728,29 @@ time it needs to notice that the place is lost and to look for it again. So ther
   then after 1, 2, 4, 8 and 16 s if that keeps happening, then it waits for the next piece.
   Twenty seconds of music clear this count;
 - without a connection it asks for the next piece every 15 s, where a computer gives up.
+
+So a television is often late, by another amount for each piece, and is never moved for it.
+The phones in front of it go to its place instead:
+
+- `tell-place.ts` runs on the television, reads where its piece is and changes nothing. It
+  takes the least late of eight readings, since some browsers update the place in steps, and
+  believes it once two such measures in a row are within 25 ms. That takes about a second
+  from the first sound. Then it looks again every three seconds;
+- it only speaks when the phones expect something else, by more than 30 ms: a piece is on
+  time until the television says otherwise. So it is about one message for each piece
+  ([PROTOCOL.md](PROTOCOL.md), `music`), and nothing without a phone. After each new
+  connection it says its place once, even on time;
+- the phone moves its own piece by that much. From 50 ms on it does so in one dip of about
+  a quarter of a second, not with nudges that would leave an echo for half a minute. The
+  next piece starts on time again, so there is one dip after a change of piece at most, and
+  none on a television that starts on time;
+- when the television is muted, hidden or gone, the phone stays where it is until the piece
+  ends: music that goes on is better than a jump to be alone on time. One that starts again
+  after a stop or a mute says its new place;
+- a computer in TV mode finds its own place like any other, so it says nothing.
+
+What a page reads is the clock of the player. The time from there to the loudspeakers, or
+to a soundbar, is something it cannot know, so the two may still be heard apart by that.
 
 `television.fixture.ts` is a television for the tests, with one player that loses its sound
 the way the filmed one did; `e2e/tv-screen.spec.ts` does the same to a real Chromium. Both

@@ -305,6 +305,16 @@ debug socket has been removed; `/api/health` remains.
     acknowledged, replayed or part of the event sequence. `skip` is a sign of life,
     `shown` and `step` are not. All count in the usual limit of a socket. After a `skip`
     the room may only let a bot answer sooner (ARCHITECTURE.md, Timers).
+  - `music {startsAt, late}`, from a television only, tells how many milliseconds its
+    music is behind everybody else's, or before it when negative: whole numbers, 15 s at
+    most either way. `startsAt` is when the piece started on the shared timeline, and
+    names it. A piece nothing was said about is on time, and so is the next one. The room
+    passes it on to phones only, never to another television or a computer, in the lobby
+    as in a match. When several televisions tell of the same piece, the first one counts
+    until that piece ends or it is gone. The room keeps the last word of each television
+    in the attachment of its socket, and a phone that says `step` later hears the latest.
+    Like `shown` it is not stored, acknowledged or replayed, is no sign of life and sets
+    no alarm. It is about one message for each piece, and none without a phone.
 - `return-to-lobby` discards the match
   (state, event log, commands, timers, requests) and keeps places, bots, settings and
   the frozen rules version; admitted members then take empty places, then bots'.

@@ -234,6 +234,149 @@ describe("a piece of music", () => {
     expect(media.volume).toBe(0.4);
   });
 
+  describe("beside a television", () => {
+    /** A piece that plays well, then what the television tells of its own. */
+    async function told(seconds: number, latency = 0) {
+      FakeAudio.latency = latency;
+      const piece = open();
+      await pass(10);
+      piece.track.play();
+      piece.track.fade(0.4, 300);
+      await pass(3_000);
+      expect(piece.media.volume).toBe(0.4);
+      const jumps = piece.media.jumps.length;
+      const { rates } = piece.media;
+      rates.length = 0;
+      piece.clock.startedAt += seconds * 1_000;
+      piece.track.correct();
+      return { ...piece, jumps, rates };
+    }
+
+    it.each([0.3, 0.8, 1.5, -0.4])(
+      "goes to its place in one short dip when it is %f s late",
+      async (seconds) => {
+        const { media, jumps, rates, late } = await told(seconds, 0.12);
+        let quiet = 0;
+        for (let time = 0; time < 5_000; time += 10) {
+          await pass(10);
+          if (media.volume < 0.2) quiet += 10;
+        }
+        expect(Math.abs(late())).toBeLessThan(0.02);
+        expect(media.volume).toBe(0.4);
+        // What the first start learned of this phone makes one jump enough.
+        expect(media.jumps).toHaveLength(jumps + 1);
+        expect(media.jumpVolumes.at(-1)).toBe(0);
+        expect(quiet).toBeLessThan(800);
+        // Nothing left to catch up on for half a minute.
+        expect(rates.filter((rate) => rate !== 1)).toEqual([]);
+      },
+    );
+
+    it("lands right on a browser that learns late where its sound is", async () => {
+      const { track, media, clock, late } = open();
+      // What Chromium says of its place is 35 ms ahead for a fifth of a second.
+      const own = Object.getOwnPropertyDescriptor(
+        FakeAudio.prototype,
+        "currentTime",
+      );
+      let jumped = 0;
+      Object.defineProperty(media, "currentTime", {
+        get: () =>
+          own?.get?.call(media) +
+          (performance.now() - jumped < 200 ? 0.035 : 0),
+        set: (place: number) => {
+          jumped = performance.now();
+          own?.set?.call(media, place);
+        },
+      });
+      await pass(10);
+      track.play();
+      track.fade(0.4, 300);
+      await pass(1_500);
+      const jumps = media.jumps.length;
+      media.rates.length = 0;
+      clock.startedAt += 800;
+      track.correct();
+      await pass(2_000);
+      expect(Math.abs(late())).toBeLessThan(0.02);
+      expect(media.rates.filter((rate) => rate !== 1)).toEqual([]);
+      expect(media.jumps).toHaveLength(jumps + 1);
+    });
+
+    it("does not cut the music for what nobody hears", async () => {
+      const { media, jumps, rates, late } = await told(0.04);
+      await pass(100);
+      expect(media.volume).toBe(0.4);
+      await pass(8_000);
+      expect(media.jumps).toHaveLength(jumps);
+      expect(Math.min(...rates)).toBeLessThan(1);
+      expect(Math.abs(late())).toBeLessThan(0.021);
+      expect(media.volume).toBe(0.4);
+    });
+
+    it("dips once when the news changes meanwhile", async () => {
+      const { track, media, clock, jumps, late } = await told(0.8);
+      await pass(200);
+      clock.startedAt += 300;
+      track.correct();
+      await pass(3_000);
+      expect(media.jumps.length).toBeLessThanOrEqual(jumps + 2);
+      expect(media.jumpVolumes.slice(jumps).every((gain) => gain === 0)).toBe(
+        true,
+      );
+      expect(Math.abs(late())).toBeLessThan(0.02);
+      expect(media.volume).toBe(0.4);
+    });
+
+    it("starts there when it hears of it before its first sound", async () => {
+      const { track, media, clock, late } = open();
+      await pass(10);
+      track.play();
+      track.fade(0.4, 300);
+      await pass(50);
+      clock.startedAt += 800;
+      track.correct();
+      await pass(1_000);
+      expect(Math.abs(late())).toBeLessThan(0.02);
+      expect(media.jumpVolumes).toEqual([0, 0]);
+      expect(media.volume).toBe(0.4);
+    });
+
+    it("stays paused, and comes back there", async () => {
+      const { track, media, clock, late } = open();
+      await pass(10);
+      track.play();
+      track.fade(0.4, 300);
+      await pass(1_000);
+      track.pause();
+      const jumps = media.jumps.length;
+      clock.startedAt += 800;
+      track.correct();
+      await pass(5_000);
+      expect(media.paused).toBe(true);
+      expect(media.jumps).toHaveLength(jumps);
+      track.play();
+      await pass(500);
+      expect(Math.abs(late())).toBeLessThan(0.02);
+    });
+
+    it("finds it on a phone that lets no page touch its volume", async () => {
+      const { track, media, clock, late } = open();
+      Object.defineProperty(media, "volume", { get: () => 1, set: () => {} });
+      await pass(10);
+      track.play();
+      track.fade(0.4, 300);
+      await pass(2_000);
+      clock.startedAt += 800;
+      track.correct();
+      await pass(2_000);
+      expect(media.jumps).toHaveLength(2);
+      expect(Math.abs(late())).toBeLessThan(0.02);
+      track.pause();
+      expect(media.paused).toBe(true);
+    });
+  });
+
   it("comes back from a mute where the others are", async () => {
     const { track, media, late } = open();
     await pass(10);
@@ -357,7 +500,7 @@ describe("a piece of music", () => {
           };
         },
       );
-      return { track, media: FakeAudio.last, on, order };
+      return { track, media: FakeAudio.last, on, order, startedAt };
     }
 
     it("has its file before it looks for its place", async () => {
@@ -382,6 +525,32 @@ describe("a piece of music", () => {
       expect(media.jumps).toHaveLength(1);
       expect(media.rates).toEqual([]);
       expect(on.stopped).not.toHaveBeenCalled();
+    });
+
+    it("tells how late it is, once it is heard, and does not move for it", async () => {
+      FakeAudio.latency = 0.9;
+      const { track, media, startedAt } = openOnTelevision();
+      await pass(10);
+      expect(track.late()).toBeNull();
+      track.play();
+      track.fade(0.4, 300);
+      expect(track.late()).toBeNull();
+      await pass(3_000);
+      const volume = vi.fn();
+      Object.defineProperty(media, "volume", { get: () => 0.4, set: volume });
+      const late = track.late() ?? 0;
+      expect(late).toBeCloseTo(
+        performance.now() - startedAt - media.currentTime * 1_000,
+        0,
+      );
+      track.correct();
+      await pass(10_000);
+      expect(track.late()).toBeCloseTo(late, 0);
+      expect(media.jumps).toHaveLength(1);
+      expect(media.rates).toEqual([]);
+      expect(volume).not.toHaveBeenCalled();
+      track.rest();
+      expect(track.late()).toBeNull();
     });
 
     it("waits for a gesture, and says that it does not play", async () => {

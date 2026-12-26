@@ -366,6 +366,7 @@ const envelope = z.discriminatedUnion("type", [
   z.object({ type: z.literal("considering"), seat, tile: tile.nullable() }),
   z.object({ type: z.literal("shown"), seq: integer.positive() }),
   z.object({ type: z.literal("skip"), seq: integer.positive() }),
+  z.object({ type: z.literal("music"), startsAt: integer, late: integer }),
   z.object({ type: z.literal("pong"), t: z.number(), serverNow: z.number() }),
   z.object({
     type: z.literal("room-diagnostics"),

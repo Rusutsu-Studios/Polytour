@@ -110,6 +110,8 @@ type Missed = {
   /** When the last of them ran out. */
   last: number;
 };
+/** How late a television plays the piece that started then. */
+type MusicPlace = { startsAt: number; late: number };
 type Attachment = {
   /** The device's own seat; null while its person waits for a place. */
   seat: Seat | null;
@@ -127,6 +129,8 @@ type Attachment = {
   step?: "tv" | "controller";
   /** The last event of this match it told, or heard, as shown; or told as skipped. */
   told?: { shown?: number; skip?: number };
+  /** On a television: how late its music is, for the phones that come after. */
+  music?: MusicPlace;
   synced: boolean;
   departing?: boolean;
   /** Who plays in the place this device had: its first message hears so. */
@@ -139,6 +143,11 @@ type Attachment = {
   /** The last sign of life, first the connection itself. Older sockets lack it. */
   presentAt?: number;
   workerDiagnostics?: WorkerDiagnostics;
+};
+type StepDevice = {
+  socket: WebSocket;
+  as: "tv" | "controller";
+  music?: MusicPlace;
 };
 type PendingDice = {
   commitment: DiceCommitment;
@@ -1840,15 +1849,20 @@ export class GameRoom extends DurableObject<Env> {
         this.send(socket, { type: "considering", seat, tile: message.tile });
     }
   }
+  private stepDevices(): StepDevice[] {
+    return this.openSockets().flatMap((socket) => {
+      const other = socket.deserializeAttachment() as Attachment | null;
+      return other?.synced && other.step
+        ? [{ socket, as: other.step, music: other.music }]
+        : [];
+    });
+  }
   /**
    * The devices that keep in step: televisions, and phones without a board in
    * front of them. None unless both are here, so that nothing is said to nobody.
    */
-  private stepSockets(): { socket: WebSocket; as: "tv" | "controller" }[] {
-    const devices = this.openSockets().flatMap((socket) => {
-      const other = socket.deserializeAttachment() as Attachment | null;
-      return other?.synced && other.step ? [{ socket, as: other.step }] : [];
-    });
+  private stepSockets(): StepDevice[] {
+    const devices = this.stepDevices();
     return (["tv", "controller"] as const).every((as) =>
       devices.some((device) => device.as === as),
     )
@@ -1901,6 +1915,32 @@ export class GameRoom extends DurableObject<Env> {
       shown: Math.max(seq, other.told?.shown ?? 0),
     };
     socket.serializeAttachment(other);
+  }
+  /**
+   * The phones play their music along with a television. When there are several,
+   * the first one that tells of a piece leads for that piece: phones that follow
+   * each in turn would jump back and forth. Only its attachment keeps the word,
+   * for the phones that come later.
+   */
+  private passMusic(
+    from: WebSocket,
+    attachment: Attachment,
+    { startsAt, late }: MusicPlace,
+  ): void {
+    const devices = this.stepDevices();
+    if (
+      devices.some(
+        ({ socket, music }) =>
+          music?.startsAt === startsAt &&
+          (socket !== from || music.late === late),
+      )
+    )
+      return;
+    attachment.music = { startsAt, late };
+    from.serializeAttachment(attachment);
+    for (const { socket, as } of devices)
+      if (as === "controller")
+        this.send(socket, { type: "music", startsAt, late });
   }
   /**
    * A bot waits until everybody has seen what opens its decision, so it answers
@@ -1965,11 +2005,20 @@ export class GameRoom extends DurableObject<Env> {
       return;
     const before = this.stepSockets().length > 0;
     attachment.step = as ?? undefined;
+    // It tells its place again: its music stopped while nobody looked at it.
+    attachment.music = undefined;
     socket.serializeAttachment(attachment);
     if (before !== this.stepSockets().length > 0) {
       attachment.tokens -= DISPLAY_COST;
       socket.serializeAttachment(attachment);
       this.broadcast({ type: "lobby", lobby: this.lobby() });
+    }
+    if (as === "controller") {
+      // The last piece any of them told of: the one before is over.
+      const music = this.stepDevices()
+        .flatMap((device) => device.music ?? [])
+        .sort((left, right) => right.startsAt - left.startsAt)[0];
+      if (music) this.send(socket, { type: "music", ...music });
     }
     // A phone that showed the board until now, or its only television: it would
     // wait in vain for what was told in the meantime.
@@ -2099,6 +2148,11 @@ export class GameRoom extends DurableObject<Env> {
     if (message.type === "shown") {
       if (attachment.synced && attachment.step === "tv")
         this.passOn(socket, attachment, message);
+      return;
+    }
+    if (message.type === "music") {
+      if (attachment.synced && attachment.step === "tv")
+        this.passMusic(socket, attachment, message);
       return;
     }
     let saved: { state: GameState; seq: number } | null;

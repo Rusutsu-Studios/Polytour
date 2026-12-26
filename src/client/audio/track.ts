@@ -16,6 +16,11 @@ const READINGS = 4;
 const TOGETHER = 0.02;
 /** Seconds. Further than this, a jump is better than minutes of catching up. */
 const LOST = 0.25;
+/**
+ * Seconds. Further than this, two screens in one room make an echo. A place that
+ * was just told is found with one jump then, not with half a minute of nudges.
+ */
+const ECHO = 0.05;
 /** A sixth of a semitone at most, for a few seconds: nobody hears it. */
 const LARGEST_NUDGE = 0.01;
 /** A browser takes a moment to start: each try starts that much further on. */
@@ -102,10 +107,20 @@ export function openTrack(
   let lead = 0;
   let tries = 0;
   let found = false;
+  /**
+   * Chromium only knows where its sound is a fifth of a second after it came. So
+   * the place is looked at again soon after it was found: what the first look was
+   * wrong by makes the next jump right at once.
+   */
+  let looks = 0;
+  let first = 0;
+  let early = 0;
   /** Where the last jump went: until the sound comes, the place stays there. */
   let landing = 0;
   /** What a computer too slow for a good start stays away by, in seconds. */
   let slack = 0;
+  /** The television has just told a phone where it plays. */
+  let told = false;
   let readings: number[] = [];
   /** `stopped`: by the television. Whoever holds this track starts it again. */
   let state: "resting" | "playing" | "stopped" = "resting";
@@ -193,28 +208,41 @@ export function openTrack(
     }
     readings.push(position() / 1000 - media.currentTime);
     if (readings.length < READINGS) return;
-    const late = Math.min(...readings);
+    const read = Math.min(...readings);
+    const late = found ? read : read + early;
     readings = [];
     if (!found) {
       if (Math.abs(late) <= TOGETHER || tries === 0) {
         found = true;
         slack = Math.abs(late);
+        first = read;
+        looks = 2;
       } else {
         tries -= 1;
         lead = clamp(lead + late, 1);
         jump();
       }
-    } else if (Math.abs(late) > LOST + slack) {
+    } else if (Math.abs(late) > (told ? ECHO : LOST + slack)) {
       // The shared clock was corrected, or the computer slept.
       if (goal === 0) return;
+      told = false;
       move(0, DIP, () => {
         tries = TRIES;
         jump();
         move(goal, RECOVERY);
+        // Looks for its place from now on, not at the next quiet look.
+        keepPlace();
       });
-    } else
+    } else if (looks > 0) {
+      looks -= 1;
+      if (looks > 0) return;
+      early = late - first;
+      lead = clamp(lead + late, 1);
+    } else {
+      told = false;
       media.playbackRate =
         Math.abs(late) <= TOGETHER ? 1 : 1 + clamp(late / 10, LARGEST_NUDGE);
+    }
   };
   const rest = () => {
     state = "resting";
@@ -270,7 +298,7 @@ export function openTrack(
         else align();
         if (state === "playing") keepPlace();
       },
-      found ? KEEPING_STEP : FINDING_STEP,
+      found && !told && looks === 0 ? KEEPING_STEP : FINDING_STEP,
     );
   };
 
@@ -315,6 +343,19 @@ export function openTrack(
     fade: (gain, duration) => {
       goal = gain;
       move(gain, duration);
+    },
+    late: () =>
+      state === "playing" && found && !media.paused && !media.ended
+        ? position() - media.currentTime * 1_000
+        : null,
+    correct: () => {
+      // A television stays where it is, and a start goes to the new place.
+      if (television || state !== "playing" || media.paused) return;
+      if (!found) return jump();
+      told = true;
+      looks = 0;
+      readings = [];
+      keepPlace();
     },
     unload: () => {
       wanted = false;

@@ -10,8 +10,12 @@ export type InStep = {
   readonly skipped: number;
   /** This page is a phone that follows a television, not a television itself. */
   readonly follows: boolean;
+  /** How late a television last played its music: the piece names itself. */
+  readonly music: MusicPlace | null;
 };
-type News = Extract<ClientMessage, { type: "shown" | "skip" }>;
+type News = Extract<ClientMessage, { type: "shown" | "skip" | "music" }>;
+/** A piece, by the time it started at for everybody, and how late it is. */
+export type MusicPlace = Omit<Extract<News, { type: "music" }>, "type">;
 
 /**
  * Keeps the television and the phones in step. Events are named by their number
@@ -19,7 +23,13 @@ type News = Extract<ClientMessage, { type: "shown" | "skip" }>;
  * said once is not said again: two televisions cost no more messages than one.
  */
 export function createInStep() {
-  let value: InStep = { kept: false, shown: 0, skipped: 0, follows: false };
+  let value: InStep = {
+    kept: false,
+    shown: 0,
+    skipped: 0,
+    follows: false,
+    music: null,
+  };
   let say: ((news: News) => void) | null = null;
   const listeners = new Set<() => void>();
   const update = (patch: Partial<InStep>) => {
@@ -27,7 +37,13 @@ export function createInStep() {
     for (const listener of listeners) listener();
   };
   /** Whether this was news. */
-  const hear = ({ type, seq }: News): boolean => {
+  const hear = (news: News): boolean => {
+    if (news.type === "music") {
+      const { startsAt, late } = news;
+      update({ music: { startsAt, late } });
+      return true;
+    }
+    const { type, seq } = news;
     if (seq <= (type === "shown" ? value.shown : value.skipped)) return false;
     // Nobody skips what no television has shown.
     const shown = Math.max(value.shown, seq);
@@ -42,7 +58,10 @@ export function createInStep() {
         listeners.delete(listener);
       };
     },
-    /** This device stands on the state after this event. */
+    /**
+     * This device stands on the state after this event. The music goes on, and
+     * so does what is known of it.
+     */
     reset: (seq: number) => update({ shown: seq, skipped: seq }),
     /** How to reach the others, or null once there is nobody to reach. */
     connect(send: ((news: News) => void) | null, phone = false) {

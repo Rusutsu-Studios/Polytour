@@ -261,6 +261,10 @@ own time (thirteen for the wheel, whose board may still load), then goes on by i
 does not wait again until that television speaks. A television that is hidden or gone
 sends it back to its own clock at once.
 
+The television also tells the phones how late its music is, and they play theirs at the
+same place: a television cannot be moved without a silence, a phone can. See
+[ANIMATION.md](ANIMATION.md#sound).
+
 In the same way anybody who plays passes on a card, a note or an announcement for the
 whole table, from a phone or with OK or Back on the remote. The television gives each one
 at least 0.7 seconds. The button of a phone goes with the event, whoever ends it, and the

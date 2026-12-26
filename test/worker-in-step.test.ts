@@ -15,7 +15,10 @@ import type {
   RoomCredentials,
   ServerMessage,
 } from "../src/shared/protocol/index.js";
-import { STEP_VERSION } from "../src/shared/protocol/index.js";
+import {
+  MUSIC_LATE_LIMIT,
+  STEP_VERSION,
+} from "../src/shared/protocol/index.js";
 import { ROOM_ADMISSION_KEY } from "../src/worker/room-admission.js";
 
 const origin = "https://example.test";
@@ -70,6 +73,12 @@ class Device {
   async news() {
     return (await this.heard()).filter(
       ({ type }) => type === "shown" || type === "skip",
+    );
+  }
+  /** How late the music of a television is, as often as it was told since. */
+  async music() {
+    return (await this.heard()).flatMap((message) =>
+      message.type === "music" ? [[message.startsAt, message.late]] : [],
     );
   }
   /** Whether both sides are there, as far as this device was told since. */
@@ -423,6 +432,154 @@ describe("A television and phones in step", () => {
     tv.send({ type: "shown", seq });
     await tv.heard();
     expect(await visitor.news()).toEqual([{ type: "shown", seq }]);
+  });
+
+  describe("the music of the television", () => {
+    const piece = 1_798_000_000_000;
+    const next = piece + 171_000;
+    const music = (startsAt: number, late: number) => ({
+      type: "music",
+      startsAt,
+      late,
+    });
+
+    it("reaches the phones, in order, and is kept nowhere", async () => {
+      const { code, alex, bo, tv } = await inStep();
+      const before = await stored(code);
+      tv.send(music(piece, 812));
+      // Again, as after a reconnection of the last phone: they know.
+      tv.send(music(piece, 812));
+      tv.send(music(piece, 1_430));
+      tv.send(music(next, -60));
+      expect(await tv.music()).toEqual([]);
+      for (const phone of [alex, bo])
+        expect(await phone.music()).toEqual([
+          [piece, 812],
+          [piece, 1_430],
+          [next, -60],
+        ]);
+      expect(await stored(code)).toBe(before);
+    });
+
+    it("reaches them before the match too", async () => {
+      const host = await enter("", { name: "Alex" });
+      const alex = (await connect(host)).device;
+      const screen = await enter(`/${host.roomCode}/screen`, {});
+      const tv = (await connect(screen)).device;
+      tv.send({ type: "step", as: "tv" });
+      await tv.heard();
+      alex.send({ type: "step", as: "controller" });
+      await alex.heard();
+      tv.send(music(piece, 640));
+      await tv.heard();
+      expect(await alex.music()).toEqual([[piece, 640]]);
+    });
+
+    it("is told to a phone that arrives, or comes back, later", async () => {
+      const { code, alex, bo, tv } = await inStep();
+      const phone = await enter(`/${code}/join`, { name: "Zed" });
+      tv.send(music(piece, 812));
+      tv.send(music(next, 700));
+      await tv.heard();
+      const late = (await connect(phone)).device;
+      expect(await late.music()).toEqual([]);
+      late.send({ type: "step", as: "controller" });
+      expect(await late.music()).toEqual([[next, 700]]);
+      // The others have heard it already.
+      for (const other of [alex, bo])
+        expect(await other.music()).toHaveLength(2);
+      bo.send({ type: "step", as: null });
+      bo.send({ type: "step", as: "controller" });
+      expect(await bo.music()).toEqual([[next, 700]]);
+    });
+
+    it("comes from one television for each piece", async () => {
+      const { code, alex, tv } = await inStep();
+      const second = (await connect(await enter(`/${code}/screen`, {}))).device;
+      second.send({ type: "step", as: "tv" });
+      await second.heard();
+      tv.send(music(piece, 812));
+      await tv.heard();
+      // Two that disagree would send the phones back and forth.
+      second.send(music(piece, 300));
+      await second.heard();
+      tv.send(music(piece, 900));
+      await tv.heard();
+      expect(await alex.music()).toEqual([
+        [piece, 812],
+        [piece, 900],
+      ]);
+      // Neither television moves for the other one.
+      expect(await second.music()).toEqual([]);
+      expect(await tv.music()).toEqual([]);
+      second.send(music(next, 300));
+      await second.heard();
+      tv.send(music(next, 850));
+      await tv.heard();
+      expect(await alex.music()).toEqual([[next, 300]]);
+      // Turned off, it leads no longer.
+      second.send({ type: "step", as: null });
+      await second.heard();
+      tv.send(music(next, 850));
+      await tv.heard();
+      expect(await alex.music()).toEqual([[next, 850]]);
+    });
+
+    it("comes from nobody else, and reaches no computer", async () => {
+      const { alex, bo, tv } = await table();
+      tv.send(music(piece, 812));
+      await tv.heard();
+      expect(await alex.music()).toEqual([]);
+      tv.send({ type: "step", as: "tv" });
+      await tv.heard();
+      alex.send({ type: "step", as: "controller" });
+      await alex.heard();
+      // Alex has a phone, and Bo a computer with a board of its own.
+      alex.send(music(piece, 100));
+      await alex.heard();
+      bo.send(music(piece, 100));
+      await bo.heard();
+      expect(await tv.music()).toEqual([]);
+      tv.send(music(piece, 812));
+      await tv.heard();
+      expect(await alex.music()).toEqual([[piece, 812]]);
+      expect(await bo.music()).toEqual([]);
+    });
+
+    it("does no harm when the last phone has just left", async () => {
+      const { code, alex, bo, tv } = await inStep();
+      for (const phone of [alex, bo]) {
+        phone.send({ type: "step", as: null });
+        await phone.heard();
+      }
+      const before = await stored(code);
+      tv.send(music(piece, 812));
+      await tv.heard();
+      for (const phone of [alex, bo]) expect(await phone.music()).toEqual([]);
+      expect(await stored(code)).toBe(before);
+      expect(tv.socket.readyState).toBe(WebSocket.OPEN);
+    });
+
+    it.each([
+      ["far too late", { late: MUSIC_LATE_LIMIT + 1 }],
+      ["far too early", { late: -MUSIC_LATE_LIMIT - 1 }],
+      ["not whole", { late: 1.5 }],
+      ["at no time", { startsAt: 0 }],
+      ["at a time that is no number", { startsAt: "now" }],
+      ["more than that", { volume: 1 }],
+    ])("is refused when it is %s", async (_, wrong) => {
+      const { alex, tv } = await inStep();
+      tv.send({ ...music(piece, 812), ...wrong });
+      await tv.heard();
+      expect(await alex.music()).toEqual([]);
+    });
+
+    it("shares the limit of every other message", async () => {
+      const { alex, tv } = await inStep();
+      for (let late = 0; late < 60; late += 1) tv.send(music(piece, late));
+      await tv.closed;
+      expect((await alex.music()).length).toBeLessThan(45);
+    });
   });
 
   describe("before a bot", () => {

@@ -9,6 +9,7 @@ import { audioUrl, SOUND_IDS, type SoundId } from "./catalogue.js";
 import { GameSounds } from "./game-sounds.js";
 import { AUDIO_TIMING, MIX, volumeGain } from "./mix.js";
 import { MusicPlayer } from "./music.js";
+import { tellPlace } from "./tell-place.js";
 import { openTrack } from "./track.js";
 
 function after(delay: number, callback: () => void) {
@@ -83,10 +84,11 @@ export function startAudio(
   };
   const follow = () =>
     music.setScene(director.getSnapshot().viewState ? "game" : "lobby");
-  // A phone keeps step with the television in front of it, and so do its sounds.
+  // A phone keeps step with the television in front of it, music and sounds.
   const keepStep = () => {
-    const { follows, shown } = inStep.getSnapshot();
+    const { follows, shown, music: place } = inStep.getSnapshot();
     sounds.pass(follows ? shown : 0);
+    if (follows && place) music.playBeside(place);
   };
   follow();
   sync();
@@ -96,6 +98,9 @@ export function startAudio(
     director.subscribe(follow),
     subscribeSettings(sync),
     inStep.subscribe(keepStep),
+    ...(openPlayer
+      ? [tellPlace({ place: () => music.place(), step: inStep, after })]
+      : []),
   ];
   document.addEventListener("visibilitychange", sync);
   return () => {
