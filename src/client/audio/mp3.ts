@@ -61,7 +61,8 @@ export function mp3Length(file: ArrayBuffer): Mp3Length | null {
 export function silenceBefore(decoded: number, file: Mp3Length | null): number {
   if (!file) return 0;
   const extra = decoded - file.sound;
-  if (extra < file.added / 2) return 0;
+  // Nearer to what the silence at the end alone would leave than to all of it.
+  if (extra < file.added - file.before / 2) return 0;
   return extra < file.added + file.frame / 2
     ? file.before
     : file.before + file.frame;

@@ -42,6 +42,16 @@ describe("the silence an MP3 adds", () => {
     expect(silenceBefore(seconds(kept + 1_152), length)).toBeCloseTo(0.0705, 4);
     expect(silenceBefore(12, null)).toBe(0);
   });
+
+  it("is not looked for in front when only the end was kept", () => {
+    // Bossa Antigua and Bassa Island: the silence at their end is the longer one.
+    const end = 1_680;
+    const length = mp3Length(mp3({ end }));
+    const sound = 5_000 * 1_152 - 576 - end;
+    expect(silenceBefore(seconds(sound + end - 529), length)).toBe(0);
+    const kept = seconds(sound + 576 + end);
+    expect(silenceBefore(kept, length)).toBeCloseTo(0.0345, 4);
+  });
 });
 
 describe("the file an iPhone plays", () => {
