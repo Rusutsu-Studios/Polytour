@@ -1,10 +1,12 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { director } from "../../director/director.js";
+import { inStep } from "../../net/in-step.js";
 import { createPace } from "./pace.js";
 
 const pace = createPace({
   standing: director.getSnapshot,
   revealStarter: () => director.revealStarter(),
+  step: inStep,
 });
 
 /** What the television is showing, for a phone that has no board. */

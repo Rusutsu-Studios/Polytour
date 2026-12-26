@@ -445,3 +445,68 @@ describe("a pause while something plays", () => {
     expect(director.getSnapshot().viewState?.pause).toBeNull();
   });
 });
+
+describe("what is on screen, for the phones in front of a television", () => {
+  const dice: GameEvent = {
+    type: "DiceRolled",
+    seat: state.activeSeat,
+    dice: [1, 2],
+    isDouble: false,
+    purpose: "move",
+  };
+  const closed: GameEvent = { type: "DecisionClosed" };
+
+  it("tells each event by its number, when it is shown or when it ends", async () => {
+    const director = await setup();
+    director.reset(state, 40);
+    const told: [string | undefined, number][] = [];
+    director.onReveal((event, seq) => told.push([event?.type, seq]));
+    let show = () => {};
+    let end = () => {};
+    director.registerPresenter(
+      presenter({
+        animate: (event, context) =>
+          event.type === "DiceRolled"
+            ? new Promise((resolve) => {
+                expect(context.seq).toBe(41);
+                show = context.reveal;
+                end = resolve;
+              })
+            : Promise.resolve(),
+      }),
+    );
+    director.receive([dice, closed]);
+    await settled();
+    expect(told).toEqual([]);
+    show();
+    expect(told).toEqual([["DiceRolled", 41]]);
+    end();
+    await settled();
+    expect(told).toEqual([
+      ["DiceRolled", 41],
+      ["DecisionClosed", 42],
+    ]);
+  });
+
+  it("tells that everything is shown when the view jumps to the end", async () => {
+    const director = await setup();
+    director.reset(state, 7);
+    const told: [string | undefined, number][] = [];
+    director.onReveal((event, seq) => told.push([event?.type, seq]));
+    let show = () => {};
+    director.registerPresenter(
+      presenter({
+        animate: (_event, context) =>
+          new Promise(() => {
+            show = context.reveal;
+          }),
+      }),
+    );
+    director.receive([dice, closed]);
+    await settled();
+    director.recoverToServer();
+    // A throw that was cut short has nothing more to say.
+    show();
+    expect(told).toEqual([[undefined, 9]]);
+  });
+});

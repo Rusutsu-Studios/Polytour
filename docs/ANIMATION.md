@@ -134,6 +134,10 @@ flowchart LR
   `shared/board/timing.ts` budgets. The server includes those motion budgets in
   decision deadlines, including the chance card's reading hold, so a decision
   clock never runs during an animation. Continue and Escape can end the card early.
+- Each event has its number in the match and a `reveal()` in its context: whoever shows
+  it calls that once the result is on screen (the dice lie still, the wheel stops, a card
+  is there), and the Director does so at the end otherwise. A television tells the phones
+  in front of it with that, and they wait for it (`ui/controller/pace.ts`).
 - A presenter plays beside the scene. When everyone must read something *before* the
   scene moves, its optional `announce` runs first and the event waits for it: the
   notice of three doubles closes, then the pawn drops onto the Island.
@@ -193,7 +197,7 @@ flowchart LR
 
 | Event | Animation | Budget |
 | --- | --- | --- |
-| `GameCreated` | The opening wheel places names on ribbons in their corners, spins onto the server-selected starter for 2 seconds, then stamps the starter in place of the question and holds it over the clockwise order for 2.5 seconds. Name badges show their colours while spinning and receive order numbers at the reveal. Reconnect snapshots snap without replaying it. Nobody can skip it, because the server waits for the whole wheel before the first move; the pointer turns on Potato PC and Toaster too, because the draw is the point. | 4.5 s |
+| `GameCreated` | The opening wheel places names on ribbons in their corners, spins onto the server-selected starter for 2 seconds, then stamps the starter in place of the question and holds it over the clockwise order for 2.5 seconds. Name badges show their colours while spinning and receive order numbers at the reveal. Reconnect snapshots snap without replaying it. Nobody can skip it, because the server waits for the whole wheel before the first move. A television waits up to 8 seconds for its board and then shows the whole wheel, and the phones in front of it name nobody before it does. The pointer turns on Potato PC and Toaster too, because the draw is the point. | 4.5 s |
 | `DiceRolled` | Dice thrown from the player's side, tumble, bounce, settle on the server's values; camera micro-shake on impact; values pop above dice. Doubles: gold flash + "DOUBLE!" stamp. | 1.2 s |
 | `PawnMoved` | Pawn hops tile-to-tile on an arc with squash & stretch (anticipation → hop → land squash). Each space goes down under it like a piano key, and a soft tick sound whose pitch climbs. On a phone or a tablet the board comes closer and goes after the pawn (see Close-ups). Teleports: pawn spins up into a light beam, lands with a ring shockwave. | 0.28 s / tile |
 | `SalaryPaid` | Start tile flares; coins arc into the player's corner HUD; counter rolls up. | 0.8 s |
@@ -547,7 +551,10 @@ Every piece leaves inside its event's reserved time, in 160 ms at most, so the q
 decision clock never wait for an exit.
 The starting order opens once the board is drawn, after 2.5 seconds at the latest, and
 always ends within the 4.5 seconds the engine reserves for it: a late board shortens
-the spin, never the time to read the answer.
+the spin, never the time to read the answer. A television is different: everybody looks at
+it and their phones wait, so its wheel opens after 8 seconds at the latest, one second
+after the board when that draws slowly, always turns for its 2 seconds, and stays 2 more
+from when it has stopped.
 Reduced motion keeps a static moment and its instructions, without confetti, turning
 rays or a reading clock. Card art is documented in [CARD_ART.md](CARD_ART.md).
 

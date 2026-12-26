@@ -30,6 +30,8 @@ const context = (patch: Partial<AnimationContext> = {}): AnimationContext => ({
   previous: state,
   next: state,
   upcoming: [],
+  seq: 1,
+  reveal: () => {},
   playbackRate: 1,
   reducedMotion: false,
   ...patch,

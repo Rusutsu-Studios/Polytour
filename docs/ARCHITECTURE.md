@@ -249,6 +249,18 @@ first connected one takes over its row in `seats`, and with it the local players
 seat with somebody else, or freeing it, deletes its devices and codes. A device or a
 screen that made way for a newer one, or was disconnected, hears why when it returns.
 
+**In step.** A phone has no board and used to count the time each event takes, from when
+it reached the phone. A television that still loads its board is seconds behind that, so
+the phone named the first player before the wheel had turned. Now the television says
+`shown` and the phone waits for it before it tells the first player, a throw or a card.
+`client/net/in-step.ts` holds what both have said and `use-in-step.ts` connects it to the
+room; the Director numbers the events and reports each one once its result is on screen,
+at its end at the latest. A phone that hears of a later event leaves the current one, so
+the two meet again at every roll. It is never stuck: it waits five seconds longer than its
+own time (thirteen for the wheel, whose board may still load), then goes on by itself, and
+does not wait again until that television speaks. A television that is hidden or gone
+sends it back to its own clock at once.
+
 **A television that stays on.** `useWakeLock` keeps the screen on with the browser's wake
 lock. A television's own browser may refuse it, and start its screen saver after a few
 minutes without a press on the remote: LG only holds it back for a video that
@@ -849,6 +861,7 @@ its own public URL. Previews do not inherit production bindings; they use the
 
 A match is ~20 minutes, 4 sockets, a few hundred messages. A television and each added
 device are one more socket, which receives what the others do and hardly sends anything.
+In front of phones a television sends one small message for each roll and each card.
 With hibernation the DO
 is billed for active wall-clock time handling messages and alarms, not the whole 20
 minutes. Static assets are free. Check current pricing at

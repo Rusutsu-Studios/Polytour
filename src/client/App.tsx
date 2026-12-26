@@ -216,13 +216,9 @@ function App() {
     setChosenDisplay(next);
   }
   const display: Display = credentials?.screen ? "tv" : chosenDisplay;
-  const room = useRoom(credentials, display === "tv");
+  const room = useRoom(credentials, display);
   useClosedDoor(room, streamer);
-  /** A television at the door of a locked room shows nothing of it yet. */
-  const atDoor =
-    room.you?.screen != null &&
-    room.lobby?.screens?.find((entry) => entry.id === room.you?.screen)
-      ?.asks === true;
+  const { atDoor } = room;
   const token = credentials?.token;
   const seated = room.you !== null && room.you.seat !== null;
   useEffect(() => {
@@ -561,7 +557,11 @@ function App() {
         data-reduced-motion={reducedMotion}
       >
         {/* On a controller, the wheel is on the television. */}
-        {display === "controller" ? <ControllerPace /> : <StartOrderMoment />}
+        {display === "controller" ? (
+          <ControllerPace />
+        ) : (
+          <StartOrderMoment tv={display === "tv"} />
+        )}
         {!isGame && (
           <AppHeader
             tv={

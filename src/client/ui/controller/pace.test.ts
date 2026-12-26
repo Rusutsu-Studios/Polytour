@@ -8,8 +8,16 @@ import {
   toPublic,
 } from "../../../shared/engine/index.js";
 import type { AnimationContext } from "../../director/director.js";
+import { createInStep } from "../../net/in-step.js";
 import { OPENING_MS } from "../start-order-timing.js";
-import { createPace, DICE_READ_MS, paceOf, salaryShare } from "./pace.js";
+import {
+  createPace,
+  DICE_READ_MS,
+  paceOf,
+  SILENCE_MS,
+  salaryShare,
+  WHEEL_SILENCE_MS,
+} from "./pace.js";
 
 const state: PublicState = toPublic(
   createGame(
@@ -24,6 +32,8 @@ const state: PublicState = toPublic(
   ).state,
 );
 const context = (more: Partial<AnimationContext> = {}): AnimationContext => ({
+  seq: 1,
+  reveal: () => {},
   previous: state,
   next: state,
   upcoming: [],
@@ -50,8 +60,9 @@ const walk = (from: number, steps: number) =>
 
 function setup(standing = { busy: false, history: [] as GameEvent[] }) {
   const revealStarter = vi.fn();
-  const pace = createPace({ standing: () => standing, revealStarter });
-  return { pace, revealStarter, now: () => pace.getSnapshot() };
+  const step = createInStep();
+  const pace = createPace({ standing: () => standing, revealStarter, step });
+  return { pace, step, revealStarter, now: () => pace.getSnapshot() };
 }
 
 describe("the pace of a phone beside the television", () => {
@@ -170,5 +181,159 @@ describe("the pace of a phone beside the television", () => {
     expect(salaryShare(walk(28, 4), at(28))).toBe(1);
     expect(salaryShare(walk(28, 4), null)).toBe(1);
     expect(salaryShare(dice, state)).toBe(1);
+  });
+
+  describe("with a television in step", () => {
+    const created = { type: "GameCreated", state } as GameEvent;
+    const card: GameEvent = {
+      type: "CardDrawn",
+      seat: 0,
+      card: "Windfall",
+      kept: false,
+    };
+    const doubles = {
+      type: "SentToIsland",
+      seat: 0,
+      reason: "triple-double",
+    } as GameEvent;
+    /** One event on the phone, while the television is there. */
+    function play(event: GameEvent, more: Partial<AnimationContext> = {}) {
+      const setUp = setup();
+      setUp.step.connect(() => {});
+      let done = false;
+      void setUp.pace.presenter.animate(event, context(more)).then(() => {
+        done = true;
+      });
+      return { ...setUp, done: () => done };
+    }
+    const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+    it("does not name the first player before a slow television has", async () => {
+      const { step, now, revealStarter, done } = play(created);
+      await wait(12_000);
+      expect(revealStarter).not.toHaveBeenCalled();
+      expect(now().beat?.revealed).toBe(false);
+      step.hear({ type: "shown", seq: 1 });
+      expect(revealStarter).toHaveBeenCalledOnce();
+      expect(now().beat?.revealed).toBe(true);
+      // Then it stays as long as on the television.
+      const rest =
+        paceOf(created, 1) - OPENING_MS - DECISION_TIMING.startSpinAnimation;
+      await wait(rest - 1);
+      expect(done()).toBe(false);
+      await wait(1);
+      expect(done()).toBe(true);
+      expect(revealStarter).toHaveBeenCalledOnce();
+    });
+
+    it("tells a throw when the television has, early or late", async () => {
+      const late = play(dice);
+      await wait(DICE_READ_MS + 2_000);
+      expect(late.now().beat?.revealed).toBe(false);
+      late.step.hear({ type: "shown", seq: 1 });
+      expect(late.now().beat?.revealed).toBe(true);
+      const early = play(dice);
+      await wait(300);
+      early.step.hear({ type: "shown", seq: 1 });
+      expect(early.now().beat?.revealed).toBe(true);
+    });
+
+    it("goes on without a television that says nothing, and waits only once", async () => {
+      const { pace, step, now, revealStarter } = play(created);
+      await wait(
+        OPENING_MS + DECISION_TIMING.startSpinAnimation + WHEEL_SILENCE_MS - 1,
+      );
+      expect(revealStarter).not.toHaveBeenCalled();
+      await wait(1);
+      expect(revealStarter).toHaveBeenCalledOnce();
+      void pace.presenter.animate(dice, context({ seq: 2 }));
+      await wait(DICE_READ_MS);
+      expect(now().beat?.revealed).toBe(true);
+      // It speaks again: the next throw is its own to tell.
+      step.hear({ type: "shown", seq: 2 });
+      void pace.presenter.animate(dice, context({ seq: 3 }));
+      await wait(DICE_READ_MS + SILENCE_MS - 1);
+      expect(now().beat).toMatchObject({
+        context: { seq: 3 },
+        revealed: false,
+      });
+      await wait(1);
+      expect(now().beat?.revealed).toBe(true);
+    });
+
+    it("goes on as soon as the television is gone", async () => {
+      const { step, now } = play(dice);
+      await wait(400);
+      step.connect(null);
+      expect(now().beat?.revealed).toBe(false);
+      await wait(DICE_READ_MS - 400);
+      expect(now().beat?.revealed).toBe(true);
+      const late = play(dice);
+      await wait(DICE_READ_MS + 1_000);
+      late.step.connect(null);
+      expect(late.now().beat?.revealed).toBe(true);
+    });
+
+    it("keeps a card for itself until it is on the television", async () => {
+      const { step, now, done } = play(card);
+      await wait(1_500);
+      expect(now().beat).toBeNull();
+      step.hear({ type: "shown", seq: 1 });
+      expect(now().beat).toMatchObject({ event: card, revealed: true });
+      await wait(paceOf(card, 1) - 1);
+      expect(done()).toBe(false);
+      await wait(1);
+      expect(done()).toBe(true);
+    });
+
+    it("closes what somebody has read, and never what comes after it", async () => {
+      const { pace, step, now, done } = play(card, { seq: 5 });
+      step.hear({ type: "shown", seq: 5 });
+      await wait(800);
+      expect(done()).toBe(false);
+      step.hear({ type: "skip", seq: 5 });
+      await wait(0);
+      expect(done()).toBe(true);
+      expect(now().told).toEqual([card]);
+      let next = false;
+      void pace.presenter.animate(card, context({ seq: 6 })).then(() => {
+        next = true;
+      });
+      step.hear({ type: "skip", seq: 5 });
+      step.hear({ type: "shown", seq: 6 });
+      await wait(3_000);
+      expect(next).toBe(false);
+    });
+
+    it("lets the pawn fly to the Island after its news was skipped", async () => {
+      const { step, done } = play(doubles);
+      step.hear({ type: "shown", seq: 1 });
+      await wait(1_000);
+      step.hear({ type: "skip", seq: 1 });
+      await wait(DECISION_TIMING.islandAnimation - 1);
+      expect(done()).toBe(false);
+      await wait(1);
+      expect(done()).toBe(true);
+    });
+
+    it("never cuts a throw or a walk short, whatever is skipped", async () => {
+      const { step, done } = play(dice);
+      step.hear({ type: "skip", seq: 1 });
+      await wait(100);
+      expect(done()).toBe(false);
+      const walking = play(walk(0, 7));
+      walking.step.hear({ type: "skip", seq: 1 });
+      await wait(100);
+      expect(walking.done()).toBe(false);
+    });
+
+    it("catches up with a television that is further on", async () => {
+      const { pace, step, now, done } = play(walk(0, 7));
+      step.hear({ type: "shown", seq: 3 });
+      await wait(0);
+      expect(done()).toBe(true);
+      await pace.presenter.animate(dice, context({ seq: 2 }));
+      expect(now().told).toEqual([walk(0, 7), dice]);
+    });
   });
 });

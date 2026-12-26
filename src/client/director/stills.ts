@@ -107,6 +107,8 @@ export function stillPlayer(show: (state: PublicState) => void) {
       new Promise<void>((done) => {
         stop();
         finish = done;
+        // Dice that do not roll show their faces from the first picture.
+        if (event.type === "DiceRolled") context.reveal();
         const pictures = stills(event, context);
         const turn = (index: number) => {
           const picture = pictures[index];

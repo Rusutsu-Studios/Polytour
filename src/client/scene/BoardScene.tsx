@@ -2436,7 +2436,10 @@ function SceneContent(props: BoardProps) {
               );
             if (sprite) {
               timeline.call(
-                () => showScore({ seat: event.seat, dice: event.dice }),
+                () => {
+                  showScore({ seat: event.seat, dice: event.dice });
+                  context.reveal();
+                },
                 [],
                 reveal,
               );

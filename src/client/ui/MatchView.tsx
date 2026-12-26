@@ -893,7 +893,7 @@ export default function MatchView({
         )}
       </AnimatePresence>
 
-      <CardMoment obscured={pauseOpen} seats={tv ? [] : mySeats} />
+      <CardMoment tv={tv} obscured={pauseOpen} seats={tv ? [] : mySeats} />
 
       {tv &&
         !ended &&
