@@ -531,6 +531,40 @@ describe("one main sound at a time", () => {
       vi.advanceTimersByTime(8_000);
       expect(log.length).toBeGreaterThan(3);
     });
+
+    it("lets the dice land with those of the television, whatever its own graphics", () => {
+      const { sounds, log } = setup();
+      sounds.pass(3);
+      void sounds.animate(roll, context({ seq: 4, reducedMotion: true }));
+      vi.advanceTimersByTime(1_340);
+      sounds.pass(4);
+      vi.advanceTimersByTime(2_000);
+      expect(log).toEqual(["720 dice"]);
+    });
+
+    it.each([
+      ["after", 40],
+      ["before", -40],
+    ])(
+      "hears still dice as soon as they lie there: word %s its own throw",
+      (_, delay) => {
+        const { sounds, log } = setup();
+        sounds.pass(3);
+        if (delay < 0) sounds.pass(4);
+        void sounds.animate(roll, context({ seq: 4 }));
+        vi.advanceTimersByTime(Math.max(0, delay));
+        if (delay > 0) sounds.pass(4);
+        vi.advanceTimersByTime(4_000);
+        expect(log).toEqual([`${Math.max(0, delay)} dice`]);
+      },
+    );
+
+    it("keeps the time of its own board without a television", () => {
+      const { sounds, log } = setup();
+      sounds.pass(null);
+      void sounds.animate(roll, context({ reducedMotion: true }));
+      expect(log).toEqual(["0 dice"]);
+    });
   });
 
   it("drops everything pending when the view recovers", () => {

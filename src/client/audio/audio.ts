@@ -87,7 +87,7 @@ export function startAudio(
   // A phone keeps step with the television in front of it, music and sounds.
   const keepStep = () => {
     const { follows, shown, music: place } = inStep.getSnapshot();
-    sounds.pass(follows ? shown : 0);
+    sounds.pass(follows ? shown : null);
     if (follows && place) music.playBeside(place);
   };
   follow();

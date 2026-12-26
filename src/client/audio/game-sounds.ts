@@ -33,9 +33,11 @@ export class GameSounds implements SceneAnimator {
   private lastStart = new Map<SoundId, number>();
   private lastStep = Number.NEGATIVE_INFINITY;
   private timers = new Set<() => void>();
-  /** The event that plays, and the last one the television has shown. */
+  /** The event that plays, and on a phone the last one its television has shown. */
   private seq = 0;
-  private shown = 0;
+  private shown: number | null = null;
+  /** Lets dice that are still in the air be heard now. */
+  private land = () => {};
   private output: SoundOutput;
   private localSeats: () => readonly Seat[];
 
@@ -46,10 +48,24 @@ export class GameSounds implements SceneAnimator {
 
   animate = (event: GameEvent, context: AnimationContext) => {
     this.seq = context.seq;
-    if (context.seq < this.shown) return Promise.resolve();
+    this.land = () => {};
+    if (this.shown !== null) {
+      if (context.seq < this.shown) return Promise.resolve();
+      // The graphics of a phone say nothing of the board in front of it.
+      context = { ...context, reducedMotion: false };
+    }
     const { main, steps } = cuesFor(event, context, this.localSeats());
     // First, so the knock that falls at the same moment gives way.
-    if (main) this.schedule(main.at, () => this.request(main));
+    if (main) {
+      let heard = false;
+      const play = () => {
+        if (!heard) this.request(main);
+        heard = true;
+      };
+      this.schedule(main.at, play);
+      if (event.type === "DiceRolled") this.land = play;
+      if (context.seq === this.shown) this.land();
+    }
     const [first = 0, second = Number.POSITIVE_INFINITY] = steps;
     const apart = Math.min(AUDIO_TIMING.lateStepGap, (second - first) / 2);
     steps.forEach((at, index) => {
@@ -62,11 +78,14 @@ export class GameSounds implements SceneAnimator {
 
   /**
    * The television in front of this phone has shown this event, and is past all
-   * those before it: the phone leaves them at once, and so do their sounds.
+   * those before it: the phone leaves them at once, and so do their sounds. In
+   * still pictures the dice lie there at once. Null without a television.
    */
-  pass = (seq: number) => {
+  pass = (seq: number | null) => {
     this.shown = seq;
+    if (seq === null) return;
     if (this.seq < seq) this.forget();
+    else if (this.seq === seq) this.land();
   };
 
   /** The view jumped to another state: whatever was coming no longer applies. */
@@ -80,6 +99,7 @@ export class GameSounds implements SceneAnimator {
   private forget() {
     for (const cancel of this.timers) cancel();
     this.timers.clear();
+    this.land = () => {};
     this.waiting?.cancel();
     this.waiting = null;
   }

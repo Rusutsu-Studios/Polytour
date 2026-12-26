@@ -682,7 +682,9 @@ Rules that keep it quiet:
 - Muting or hiding the tab stops the current sound and everything planned after it.
 - A phone in front of a television makes the same sounds as any other device, with its own
   volumes and mute. They follow what the phone tells, so none comes before the television
-  has shown what it is about; what the television is already past makes none.
+  has shown what it is about; what the television is already past makes none. Its dice
+  land when those of the television do, whatever the graphics of the phone, and at once
+  when the television shows still pictures.
 
 Music: one piece in the lobby, a playlist of five in a match, 3 s crossfades between
 pieces and 2 s between scenes (not on a television, see below). It steps back behind the
