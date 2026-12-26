@@ -291,7 +291,9 @@ debug socket has been removed; `/api/health` remains.
     one of each is connected. Everything below is dropped without it.
   - `shown {seq}`, from a television only, tells that this event is on screen: the dice
     lie still, the wheel has stopped, the card is there. It is about one message for
-    each roll and each card. With several televisions, the first one tells.
+    each roll and each card. With several televisions, the first one tells. A device that
+    says `step` hears the last one again, so a phone back from its board does not wait
+    for what was told in the meantime.
   - `skip {seq}`, from a player's phone or a television, ends the event with this number
     everywhere: what is read, so a card, a note or an announcement. A person who waits
     for a place cannot send it. It is dropped before a television has shown the event,

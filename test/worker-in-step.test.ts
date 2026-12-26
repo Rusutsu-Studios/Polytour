@@ -335,6 +335,24 @@ describe("A television and phones in step", () => {
     expect(await bo.news()).toEqual([{ type: "skip", seq }]);
   });
 
+  it("tells a phone that comes back from its board where the television is", async () => {
+    const { code, alex, bo, tv } = await inStep();
+    bo.send({ type: "step", as: null });
+    await bo.heard();
+    const seq = await play(code, 0, [card]);
+    tv.send({ type: "shown", seq });
+    await tv.heard();
+    expect(await bo.news()).toEqual([]);
+    bo.send({ type: "step", as: "controller" });
+    expect(await bo.news()).toEqual([{ type: "shown", seq }]);
+    // The same when it was the only phone: the television has told it already.
+    alex.socket.close(1000);
+    await alex.closed;
+    bo.send({ type: "step", as: null });
+    bo.send({ type: "step", as: "controller" });
+    expect(await bo.news()).toEqual([{ type: "shown", seq }]);
+  });
+
   it("never reaches a computer, nor a page from before", async () => {
     const { code, alex, bo, tv } = await table();
     tv.send({ type: "step", as: "tv" });

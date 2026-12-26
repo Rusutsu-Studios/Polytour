@@ -1971,6 +1971,18 @@ export class GameRoom extends DurableObject<Env> {
       socket.serializeAttachment(attachment);
       this.broadcast({ type: "lobby", lobby: this.lobby() });
     }
+    // A phone that showed the board until now, or its only television: it would
+    // wait in vain for what was told in the meantime.
+    const shown = Math.max(
+      0,
+      ...this.stepSockets().map(({ socket: each }) => {
+        const other = each.deserializeAttachment() as Attachment;
+        return other.told?.shown ?? 0;
+      }),
+    );
+    if (!as || !shown) return;
+    this.send(socket, { type: "shown", seq: shown });
+    this.noteShown(socket, shown);
   }
   private reject(
     socket: WebSocket,
