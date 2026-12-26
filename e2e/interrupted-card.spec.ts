@@ -354,7 +354,8 @@ function busyBoard(state: PublicState): PublicState {
 
 // In the order of a computer up to 2.7 percent of this picture is wrong: straps over the
 // notes, the stadium without its front, a grey veil over the spaces. In the order of a
-// television it is half a percent, most of it the see-through pieces of those who wait.
+// television it is less than half a percent: the pieces of those who wait are darker, and
+// the glow of the cup lies over it. The rest is a pixel here and there.
 // A depth that starts again from nothing costs a tenth of a percent, instead of 0.6.
 test.describe("a match on a television", () => {
   // High graphics, as a television starts: with the shadows, and all that lives.
@@ -436,15 +437,15 @@ test.describe("a match on a television", () => {
     const start: Cut = { at: 0, what: "no-test" };
     await expect
       .poll(async () => (await wrong([start])).shares[0], { timeout: 60_000 })
-      .toBeLessThan(0.6);
+      .toBeLessThan(0.5);
     // Without a cut, two pictures are the same.
     const { meshes, shares } = await wrong([{ ...start, at: 1_000 }]);
     expect(meshes).toBeGreaterThan(60);
     expect(shares).toEqual([0]);
     for (const [what, limit] of [
-      ["no-test", 0.6],
-      ["no-writes", 0.6],
-      ["lost", 0.25],
+      ["no-test", 0.5],
+      ["no-writes", 0.5],
+      ["lost", 0.2],
     ] as const) {
       const { shares } = await wrong(
         Array.from({ length: Math.ceil(meshes / 4) }, (_, cut) => ({

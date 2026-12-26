@@ -232,11 +232,11 @@ accents, not the full sound/particle specification in the signature-moment table
 ## Current models
 
 `client/scene/models.ts` builds every toy from a few coloured parts, and
-`client/scene/bake.ts` merges them into one vertex-coloured geometry, so a whole
-pawn, palm island or ride costs one draw call. `client/scene/ModelBatch.tsx`
-instances the buildings of the lots and of the town: each kind has a body in its own
-colours and a trim (roof, awning, flag) multiplied by the owner's colour, both in one
-mesh, drawn only while that kind stands on the board.
+`client/scene/bake.ts` merges them into one vertex-coloured geometry, so a whole pawn,
+palm island or ride costs one draw call. `client/scene/ModelBatch.tsx` instances the
+buildings of the lots and of the town: each kind has a body in its own colours and a trim
+(roof, awning, flag) multiplied by the owner's colour, both in one mesh, drawn only while
+that kind stands on the board.
 
 - **Drawn look:** the scenery is shaded like an illustration, in flat steps, not like
   plastic. `client/scene/toon.ts` holds the board's two lights and the three shades
@@ -793,15 +793,16 @@ allow commercial use and redistribution.
   an instanced mesh, and `BuildingBatch` its buildings. `Painter` has the triangles of
   each mesh put in order by a worker (`painter-worker.ts`), once, for the default side of
   the board; a mesh whose shape already is in order says so with `setSections`. A mesh
-  that turns on itself takes `SPINS`. The see-through piece of a player who waits mixes its
-  triangles with what is behind them: `onlyWhatShows` leaves out those that never show from
-  the default side, and `see-through-order.ts` puts the others in order, except where two
-  of them touch, because the picture would change there. The stadium and the airport are painted in two parts,
-  because the seats and the glass stand between them. To the eye the picture is that of a
-  computer, with as many draw calls and fewer corners to compute. **When you add something
-  that stands on the board**, give it its place in `STANDING`. The same test cuts the
-  picture of a match at one mesh in four, and says how much of it is wrong. Shadows can be
-  cut too, in their own picture: no order helps there.
+  that turns on itself takes `SPINS`. The see-through piece of a player who waits mixes
+  its triangles with what is behind them: `onlyWhatShows` leaves out those that never show
+  from the default side, and `see-through-order.ts` puts the others in order, except where
+  two of them touch, because the picture would change there. The stadium and the airport
+  are painted in two parts, because the seats and the glass stand between them. To the eye
+  the picture is that of a computer, with as many draw calls (one more on Low graphics)
+  and fewer corners to compute.
+  **When you add something that stands on the board**, give it its place in `STANDING`.
+  The same test cuts the picture of a match at one mesh in four, and says how much of it
+  is wrong. Shadows can be cut too, in their own picture: no order helps there.
 - On a television, a new texture is handed to the card before the picture (`uploads.ts`),
   and not when a mesh first needs it, in the middle of it.
 - Shadows are painted with the materials of `scene/shadow-depth.ts`, one for each kind of
