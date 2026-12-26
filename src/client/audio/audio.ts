@@ -22,7 +22,7 @@ function after(delay: number, callback: () => void) {
 export function startAudio(
   localSeats: () => readonly Seat[],
   /** What plays the music on a television, which needs a picture with it. */
-  openPlayer?: (failure: () => void) => MusicMedia,
+  openPlayer?: () => MusicMedia,
 ) {
   const effects = new Map<SoundId, Howl>();
   const loadEffects = () => {
@@ -34,6 +34,7 @@ export function startAudio(
     open: (id, position, on) => openTrack(id, position, on, openPlayer),
     after,
     now: () => serverClock.now(),
+    oneAtATime: openPlayer !== undefined,
   });
   let soundGain = 0;
   const playing = new Map<SoundId, number>();

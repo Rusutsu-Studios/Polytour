@@ -120,7 +120,7 @@ afterEach(() => {
 /** A piece that everybody else started `ago` seconds before. */
 function open(ago = 42) {
   const clock = { startedAt: performance.now() - ago * 1_000 };
-  const on = { ready: vi.fn(), failure: vi.fn() };
+  const on = { ready: vi.fn(), failure: vi.fn(), stopped: vi.fn() };
   const track = openTrack(
     "bossa-antigua",
     () => performance.now() - clock.startedAt,
@@ -321,18 +321,18 @@ describe("a piece of music", () => {
     expect(media.play).toHaveBeenCalledTimes(1);
   });
 
+  /** The rest of it is in television.test.ts, with a whole television. */
   describe("on the player of a television", () => {
     /** Has its file only while it plays: see screen-video.ts. */
     function openOnTelevision() {
       const order: string[] = [];
-      let tell = () => {};
-      const on = { ready: vi.fn(), failure: vi.fn() };
+      const on = { ready: vi.fn(), failure: vi.fn(), stopped: vi.fn() };
+      const startedAt = performance.now() - 42_000;
       const track = openTrack(
         "bossa-antigua",
-        () => 42_000,
+        () => performance.now() - startedAt,
         on,
-        (failure) => {
-          tell = failure;
+        () => {
           const media = new FakeAudio();
           return {
             media: media as unknown as HTMLMediaElement,
@@ -340,10 +340,14 @@ describe("a piece of music", () => {
             begin: () => order.push(`begin after ${media.jumps.length} jumps`),
             end: () => order.push("end"),
             unload: () => order.push("unload"),
+            television: {
+              steady: () => order.push("steady"),
+              broken: () => order.push("broken"),
+            },
           };
         },
       );
-      return { track, media: FakeAudio.last, on, order, fail: () => tell() };
+      return { track, media: FakeAudio.last, on, order };
     }
 
     it("has its file before it looks for its place", async () => {
@@ -355,32 +359,54 @@ describe("a piece of music", () => {
       expect(media.jumps[0]).toBeCloseTo(42, 1);
     });
 
-    it("gives the screen back when the browser wants a gesture first", async () => {
-      const { track, order } = openOnTelevision();
+    it("jumps once and never changes its speed, however late it starts", async () => {
+      FakeAudio.latency = 0.9;
+      const { track, media, on } = openOnTelevision();
+      await pass(10);
+      track.play();
+      track.fade(0.4, 300);
+      await pass(2_000);
+      expect(media.volume).toBe(0.4);
+      media.lose(1);
+      await pass(60_000);
+      expect(media.jumps).toHaveLength(1);
+      expect(media.rates).toEqual([]);
+      expect(on.stopped).not.toHaveBeenCalled();
+    });
+
+    it("waits for a gesture, and says that it does not play", async () => {
+      const { track, media, on, order } = openOnTelevision();
       await pass(10);
       FakeAudio.answers = [refuse("NotAllowedError")];
       track.play();
-      await pass(0);
+      await pass(1_000);
+      expect(on.stopped).toHaveBeenCalledTimes(1);
+      // Left to rest, it gives the screen back but still knows the gesture.
+      track.rest();
       expect(order).toEqual(["begin after 0 jumps", "end"]);
       window.dispatchEvent(new Event("click"));
       expect(order.at(-1)).toMatch(/^begin/);
+      await pass(500);
+      expect(media.paused).toBe(false);
     });
 
-    it("keeps it when a start is only overtaken by another", async () => {
-      const { track, order } = openOnTelevision();
-      await pass(10);
-      FakeAudio.answers = [refuse("AbortError")];
-      track.play();
-      await pass(0);
-      expect(order).toEqual(["begin after 0 jumps"]);
-    });
-
-    it("reports what the player says of a piece that cannot play", async () => {
-      const { track, on, fail } = openOnTelevision();
+    it("blames the player for a failure, unless it had played well", async () => {
+      const { track, media, on, order } = openOnTelevision();
       await pass(10);
       track.play();
-      fail();
-      expect(on.failure).toHaveBeenCalledTimes(1);
+      await pass(1_000);
+      media.dispatchEvent(new Event("error"));
+      media.dispatchEvent(new Event("error"));
+      expect(on.stopped).toHaveBeenCalledTimes(1);
+      expect(on.failure).not.toHaveBeenCalled();
+      expect(order).toEqual(["begin after 0 jumps", "broken"]);
+      track.play();
+      await pass(12_000);
+      media.dispatchEvent(new Event("error"));
+      expect(on.stopped).toHaveBeenCalledTimes(2);
+      expect(order.slice(2)).toEqual(["begin after 1 jumps", "steady"]);
+      track.unload();
+      expect(vi.getTimerCount()).toBe(0);
     });
   });
 

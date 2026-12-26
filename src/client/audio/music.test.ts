@@ -45,6 +45,9 @@ function setup({ skew = 0, download = DOWNLOAD, offline = false } = {}) {
         pause: () => {
           track.playing = false;
         },
+        rest: () => {
+          track.playing = false;
+        },
         fade: (gain, duration) => {
           track.gain = gain;
           track.fades.push(duration);
@@ -60,6 +63,8 @@ function setup({ skew = 0, download = DOWNLOAD, offline = false } = {}) {
       return () => clearTimeout(timer);
     },
     now,
+    // A television has its own tests: see television.test.ts.
+    oneAtATime: false,
   });
   player.setGain(0.2);
   return {

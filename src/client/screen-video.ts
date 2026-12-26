@@ -8,8 +8,10 @@ import picture from "./black-picture.webm";
  * or an opacity. So a black one plays behind the game, which covers it entirely.
  *
  * They also play one media at a time: a second one stops the first, and may do so
- * as soon as it is loaded. So the music plays inside such a video, which has its
- * file only while it plays, and a silent clip only stands in while there is none.
+ * as soon as it is loaded. So the music plays inside such a video, and at most one
+ * video of the page ever has a file: what starts takes it from what played. A
+ * silent clip only stands in while there is no music to play, and never while a
+ * piece that stopped by itself is about to start again.
  *
  * The clips have one small image a second, to cost nothing beside the board. LG
  * does not list WebM among the files its televisions play, but it is what can be
@@ -30,13 +32,11 @@ export const PICTURE_LENGTH = 360;
  * without a gesture, then stops it at its first sound.
  */
 const NOT_SILENT = 0.0001;
-/** A joined piece that has not even begun by then never will. */
-const START_WITHIN = 10_000;
 
 /** How many parts of the page want the screen on. */
 let wanted = 0;
-/** The pieces that play, the latest last. */
-const music = new Set<HTMLVideoElement>();
+/** Takes its file from the piece that has the player, while there is one. */
+let freePiece: (() => void) | null = null;
 let standIn: HTMLVideoElement | null = null;
 /**
  * A browser may accept the two files and only then fail to play them together: LG
@@ -45,8 +45,6 @@ let standIn: HTMLVideoElement | null = null;
  */
 const TRIES = 2;
 let tries = TRIES;
-/** HTMLMediaElement.HAVE_FUTURE_DATA: there is something to hear. */
-const CAN_PLAY = 3;
 
 function screenVideo(): HTMLVideoElement {
   const video = document.createElement("video");
@@ -70,7 +68,7 @@ function dispose(video: HTMLVideoElement) {
 
 function update() {
   document.documentElement.toggleAttribute("data-screen-on", wanted > 0);
-  if (wanted > 0 && music.size === 0 && !document.hidden) {
+  if (wanted > 0 && !freePiece && !document.hidden) {
     if (!standIn) {
       standIn = screenVideo();
       standIn.muted = true;
@@ -117,6 +115,13 @@ export type MusicMedia = {
   /** Just before it starts, and once it no longer plays. */
   begin: () => void;
   end: () => void;
+  /** Only there on a television, which can stop a piece by itself. */
+  television: {
+    /** It has played well for a while. */
+    steady: () => void;
+    /** It could not be played: not at all, or not for long. */
+    broken: () => void;
+  } | null;
   /** Frees the player and the file. */
   unload: () => void;
 };
@@ -151,41 +156,29 @@ const joins = () =>
   MediaSource.isTypeSupported(PICTURE_TYPE) &&
   MediaSource.isTypeSupported(MUSIC_TYPE);
 
-/**
- * A piece of music with the black picture, in one video behind the game. The
- * element's own errors reach whoever listens to them; `failure` hears the others.
- */
-export function openMusicVideo(failure: () => void): MusicMedia {
+/** A piece of music with the black picture, in one video behind the game. */
+export function openMusicVideo(): MusicMedia {
   const media = screenVideo();
   let file: Blob | null = null;
+  let sound: ArrayBuffer | null = null;
   let image: ArrayBuffer | null = null;
   /** What it plays: once this changes, whatever was being joined is dropped. */
   let source: string | null = null;
   let joined = false;
-  let late: ReturnType<typeof setTimeout> | undefined;
 
   const show = (from: Blob | MediaSource) => {
     source = URL.createObjectURL(from);
     media.src = source;
   };
-  const release = () => {
-    clearTimeout(late);
+  const free = () => {
+    if (freePiece === free) freePiece = null;
     if (source === null) return;
     dispose(media);
     URL.revokeObjectURL(source);
     source = null;
     joined = false;
   };
-  /** Only the latest piece tells: a television may stop the one before it. */
-  const blame = () => {
-    if (joined && [...music].at(-1) === media) tries -= 1;
-    joined = false;
-  };
-  const fail = () => {
-    blame();
-    failure();
-  };
-  const join = async (sound: Blob, black: ArrayBuffer) => {
+  const join = async (music: ArrayBuffer, black: ArrayBuffer) => {
     const both = new MediaSource();
     const open = new Promise((resolve) =>
       both.addEventListener("sourceopen", resolve, { once: true }),
@@ -193,64 +186,63 @@ export function openMusicVideo(failure: () => void): MusicMedia {
     show(both);
     const mine = source;
     try {
-      const [data] = await Promise.all([sound.arrayBuffer(), open]);
+      await open;
       if (source !== mine) return;
       const soundBuffer = both.addSourceBuffer(MUSIC_TYPE);
       const imageBuffer = both.addSourceBuffer(PICTURE_TYPE);
-      await appended(soundBuffer, data);
+      await appended(soundBuffer, music);
       if (source !== mine) return;
       // The picture ends with the piece, which keeps its own length.
       imageBuffer.appendWindowEnd = soundBuffer.buffered.end(0);
       await appended(imageBuffer, black);
       if (source === mine) both.endOfStream();
     } catch {
-      if (source === mine) fail();
+      // Whoever listens to the video hears of it like of any other failure.
+      if (source === mine) media.dispatchEvent(new Event("error"));
     }
   };
 
-  media.addEventListener("loadedmetadata", () => clearTimeout(late));
-  media.addEventListener("error", blame);
-  // A piece can also stop by itself: at its end when no other one could be
-  // downloaded, or when something else on the television took the player.
-  const follow = () => {
-    const plays = !media.paused && !media.ended;
-    if (source === null || plays === music.has(media)) return;
-    if (plays) music.add(media);
-    else music.delete(media);
-    update();
-  };
-  for (const type of ["play", "pause", "ended"])
-    media.addEventListener(type, follow);
-
   const end = () => {
-    if (joined && media.readyState >= CAN_PLAY) tries = TRIES;
-    release();
-    if (music.delete(media)) update();
+    const hadPlayer = freePiece === free;
+    free();
+    if (hadPlayer) update();
   };
   return {
     media,
     load: async (downloaded) => {
-      image = await blackPicture();
+      [image, sound] = await Promise.all([
+        blackPicture(),
+        downloaded.arrayBuffer(),
+      ]);
       file = downloaded;
     },
     begin: () => {
       if (!file) return;
-      release();
-      music.delete(media);
-      music.add(media);
+      // Its own file too: a piece that stopped starts again from nothing.
+      free();
+      freePiece?.();
+      freePiece = free;
       update();
       document.body.prepend(media);
       if (media.volume === 0) media.volume = NOT_SILENT;
-      if (image && joins()) {
+      if (sound && image && joins()) {
         joined = true;
-        late = setTimeout(fail, START_WITHIN);
-        void join(file, image);
+        void join(sound, image);
       } else show(file);
     },
     end,
+    television: {
+      steady: () => {
+        if (joined) tries = TRIES;
+      },
+      broken: () => {
+        if (joined) tries -= 1;
+      },
+    },
     unload: () => {
       end();
       file = null;
+      sound = null;
       image = null;
     },
   };

@@ -7,6 +7,8 @@ export type MusicTrack = {
   /** Plays, from the place everybody has reached. */
   play: () => void;
   pause: () => void;
+  /** Pauses it, but a press may still start it where the browser asked for one. */
+  rest: () => void;
   /** Moves the volume to this gain, from wherever it is. */
   fade: (gain: number, duration: number) => void;
   /** Stops it and frees its download. */
@@ -17,13 +19,24 @@ export type MusicOutput = {
     id: MusicId,
     /** Milliseconds into the piece at which everybody is now. */
     position: () => number,
-    on: { ready: () => void; failure: () => void },
+    on: {
+      ready: () => void;
+      failure: () => void;
+      /** On a television: it no longer plays, and nobody asked for that. */
+      stopped: () => void;
+    },
   ) => MusicTrack;
   after: (delay: number, callback: () => void) => () => void;
   /** The time every player shares: the server's. */
   now: () => number;
+  /** A television: a second piece would stop the first one. */
+  oneAtATime: boolean;
 };
-type Loaded = Airing & { handle: MusicTrack; ready: boolean };
+type Loaded = Airing & {
+  handle: MusicTrack;
+  ready: boolean;
+  started: boolean;
+};
 
 const CHECK_EVERY = 500;
 /** The next piece downloads this long before its start, so that it is on time. */
@@ -31,13 +44,24 @@ const LOAD_AHEAD = 30_000;
 const RETRY_AFTER = 5_000;
 /** Offline or blocked: stay silent until the scene changes or sound returns. */
 const MAX_FAILURES = 3;
+/** Nobody touches a television to get its music back, so it goes on asking. */
+const TELEVISION_RETRY = 60_000;
+/**
+ * A piece that a television stopped comes back almost at once. When that happens
+ * again and again it waits longer and longer: silence is better than a second of
+ * music now and then. After the last of these, the next piece gets its chance.
+ */
+const RESTART_AFTER = [250, 1_000, 2_000, 4_000, 8_000, 16_000];
+/** A piece that has played this long owes nothing for its earlier stops. */
+const STEADY = 20_000;
 
 const same = (a: Airing | null, b: Airing) =>
   a?.id === b.id && a.startsAt === b.startsAt;
 
 /**
  * The background music. The timeline says which piece plays; this follows it,
- * crossfading from one piece to the next and from one scene to the other.
+ * crossfading from one piece to the next and from one scene to the other. On a
+ * television, which plays one media at a time, one leaves before the next comes.
  */
 export class MusicPlayer {
   private output: MusicOutput;
@@ -50,6 +74,9 @@ export class MusicPlayer {
   private level = 1;
   private active = false;
   private failures = 0;
+  private stops = 0;
+  private cancelRestart: (() => void) | null = null;
+  private cancelSteady: (() => void) | null = null;
   private cancelCheck: (() => void) | null = null;
   private cancelRetry: (() => void) | null = null;
   private cancelPause: (() => void) | null = null;
@@ -92,10 +119,9 @@ export class MusicPlayer {
     }
     this.forgive();
     if (track && this.scene) {
-      if (same(track, airingAt(this.scene, this.output.now()).current)) {
-        track.handle.play();
-        track.handle.fade(this.gain * this.level, AUDIO_TIMING.pauseFade);
-      } else this.drop();
+      if (same(track, airingAt(this.scene, this.now()).current))
+        this.play(track, AUDIO_TIMING.pauseFade);
+      else this.drop();
     }
     this.follow();
   }
@@ -144,6 +170,16 @@ export class MusicPlayer {
     this.failures = 0;
     this.cancelRetry?.();
     this.cancelRetry = null;
+    this.stops = 0;
+    this.cancelRestart?.();
+    this.cancelRestart = null;
+    this.cancelSteady?.();
+    this.cancelSteady = null;
+  }
+
+  /** A television turns early, so that the next piece starts on its time. */
+  private now() {
+    return this.output.now() + (this.output.oneAtATime ? AUDIO_TIMING.turn : 0);
   }
 
   /** Brings the music to what the timeline says, now and at each change. */
@@ -151,7 +187,7 @@ export class MusicPlayer {
     this.cancelCheck?.();
     this.cancelCheck = null;
     if (!this.scene || !this.active) return;
-    const now = this.output.now();
+    const now = this.now();
     const { current, next } = airingAt(this.scene, now);
     // The piece before goes on until this one can be heard.
     if (!same(this.track, current)) {
@@ -173,6 +209,7 @@ export class MusicPlayer {
     const loaded: Loaded = {
       ...airing,
       ready: false,
+      started: false,
       handle: this.output.open(
         airing.id,
         () => this.output.now() - airing.startsAt,
@@ -182,6 +219,7 @@ export class MusicPlayer {
             if (this.coming === loaded) this.follow();
           },
           failure: () => this.failed(loaded),
+          stopped: () => this.stopped(loaded),
         },
       ),
     };
@@ -190,8 +228,9 @@ export class MusicPlayer {
 
   private enter(loaded: Loaded, now: number) {
     // On time, it starts over the end of the piece before.
-    const fade =
-      now - loaded.startsAt < AUDIO_TIMING.crossfade
+    const fade = this.output.oneAtATime
+      ? AUDIO_TIMING.turn
+      : now - loaded.startsAt < AUDIO_TIMING.crossfade
         ? AUDIO_TIMING.crossfade
         : AUDIO_TIMING.sceneFade;
     const previous = this.track?.handle;
@@ -201,6 +240,8 @@ export class MusicPlayer {
         previous,
         this.output.after(fade, () => {
           this.leaving.delete(previous);
+          // Before it goes, or the silent clip would take the player between them.
+          this.begin(fade);
           previous.unload();
         }),
       );
@@ -208,8 +249,43 @@ export class MusicPlayer {
     this.coming = null;
     this.track = loaded;
     this.failures = 0;
+    this.cancelRestart?.();
+    this.cancelRestart = null;
+    this.begin(fade);
+  }
+
+  /** Starts the piece that came in, if nothing has to leave before it. */
+  private begin(fade: number) {
+    if (!this.track || this.track.started) return;
+    if (this.output.oneAtATime && this.leaving.size > 0) return;
+    this.play(this.track, fade);
+  }
+
+  private play(loaded: Loaded, fade: number) {
+    loaded.started = true;
     loaded.handle.play();
     loaded.handle.fade(this.gain * this.level, fade);
+    this.cancelSteady?.();
+    this.cancelSteady = this.stops
+      ? this.output.after(STEADY, () => {
+          this.cancelSteady = null;
+          this.stops = 0;
+        })
+      : null;
+  }
+
+  private stopped(loaded: Loaded) {
+    if (loaded !== this.track || !this.active) return;
+    this.cancelSteady?.();
+    this.cancelSteady = null;
+    const delay = RESTART_AFTER[this.stops];
+    if (delay === undefined) return loaded.handle.rest();
+    this.stops += 1;
+    this.cancelRestart?.();
+    this.cancelRestart = this.output.after(delay, () => {
+      this.cancelRestart = null;
+      this.play(loaded, AUDIO_TIMING.pauseFade);
+    });
   }
 
   private failed(loaded: Loaded) {
@@ -219,9 +295,14 @@ export class MusicPlayer {
     loaded.handle.unload();
     this.failures += 1;
     this.cancelRetry?.();
-    this.cancelRetry = this.output.after(RETRY_AFTER, () => {
-      this.cancelRetry = null;
-      this.follow();
-    });
+    const later = this.output.oneAtATime && this.failures >= MAX_FAILURES;
+    this.cancelRetry = this.output.after(
+      later ? TELEVISION_RETRY : RETRY_AFTER,
+      () => {
+        this.cancelRetry = null;
+        if (later) this.failures = 0;
+        this.follow();
+      },
+    );
   }
 }

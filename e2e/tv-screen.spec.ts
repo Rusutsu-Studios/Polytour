@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { airingAt } from "../src/client/audio/timeline.js";
 import { test } from "./test.js";
 
 /** The browser of an LG television of 2025, as LG documents it. */
@@ -129,6 +130,136 @@ test.describe("on a television's own browser", () => {
         .poll(() => videos(page), { timeout: 45_000 })
         .toEqual([expect.objectContaining({ music: true, picture: false })]);
     });
+
+  /** What people in front of the television heard, one entry for each stretch. */
+  type Stretch = { from: number; to: number };
+  type OnePlayer = Window & {
+    polytourTelevision: { stretches: Stretch[]; most: number };
+  };
+  /**
+   * What LG says of its televisions, and what a film of one showed: a media that
+   * gets a file stops the one that plays, a jump takes a while, and so does a
+   * change of speed. The page is not told of the last two.
+   */
+  const onePlayer = () => {
+    const { prototype } = HTMLMediaElement;
+    const { play, pause } = prototype;
+    const native = Object.getOwnPropertyDescriptor(prototype, "paused");
+    const silent = (media: HTMLMediaElement) =>
+      native?.get?.call(media) as boolean;
+    /** What the page wants to hear, and until when each media has to wait. */
+    const wanted = new Set<HTMLMediaElement>();
+    const waits = new Map<HTMLMediaElement, number>();
+    let player: HTMLMediaElement | null = null;
+    let turn = 0;
+    const take = (media: HTMLMediaElement) => {
+      if (player && player !== media) player.pause();
+      player = media;
+    };
+    const wait = (media: HTMLMediaElement, delay: number) => {
+      pause.call(media);
+      turn += 1;
+      const until = performance.now() + delay + ((turn * 370) % 600);
+      waits.set(media, Math.max(waits.get(media) ?? 0, until));
+    };
+    prototype.play = function () {
+      take(this);
+      wanted.add(this);
+      return waits.has(this) ? Promise.resolve() : play.call(this);
+    };
+    prototype.pause = function () {
+      wanted.delete(this);
+      waits.delete(this);
+      pause.call(this);
+    };
+    Object.defineProperty(prototype, "paused", {
+      ...native,
+      get(this: HTMLMediaElement) {
+        return silent(this) && !(wanted.has(this) && waits.has(this));
+      },
+    });
+    for (const [name, then] of [
+      ["src", take],
+      ["currentTime", (media: HTMLMediaElement) => wait(media, 700)],
+      ["playbackRate", (media: HTMLMediaElement) => wait(media, 1_500)],
+    ] as const) {
+      const own = Object.getOwnPropertyDescriptor(prototype, name);
+      Object.defineProperty(prototype, name, {
+        ...own,
+        set(this: HTMLMediaElement, value: unknown) {
+          const before = own?.get?.call(this);
+          own?.set?.call(this, value);
+          if (before !== value) then(this);
+        },
+      });
+    }
+    const seen = { stretches: [] as Stretch[], most: 0 };
+    (window as unknown as OnePlayer).polytourTelevision = seen;
+    let heard = false;
+    setInterval(() => {
+      for (const [media, until] of waits)
+        if (performance.now() >= until) {
+          waits.delete(media);
+          if (wanted.has(media)) void play.call(media).catch(() => {});
+        }
+      const files = [...document.querySelectorAll("video")].filter(
+        (video) => video.networkState !== HTMLMediaElement.NETWORK_EMPTY,
+      );
+      seen.most = Math.max(seen.most, files.length);
+      const sound = files.some(
+        (video) =>
+          !silent(video) &&
+          !video.muted &&
+          video.volume > 0.01 &&
+          video.readyState > 2,
+      );
+      const last = seen.stretches.at(-1);
+      if (sound && heard && last) last.to = Date.now();
+      else if (sound) seen.stretches.push({ from: Date.now(), to: Date.now() });
+      heard = sound;
+    }, 50);
+  };
+
+  test("a television with one player hears each piece in one go", async ({
+    page,
+  }) => {
+    await lightBoard(page);
+    // Twenty seconds before the next piece, by the clock of this page.
+    const change = airingAt("lobby", Date.now()).next.startsAt;
+    await page.addInitScript(
+      (wrongBy) => {
+        const { now } = Date;
+        Date.now = () => now() + wrongBy;
+      },
+      change - 20_000 - Date.now(),
+    );
+    await page.addInitScript(onePlayer);
+    const heard = () =>
+      page.evaluate(() => {
+        const { stretches, most } = (window as unknown as OnePlayer)
+          .polytourTelevision;
+        return { stretches, most, now: Date.now() };
+      });
+    await page.goto("/tv");
+    await expect.poll(() => videos(page)).toEqual(SILENT);
+    await page.keyboard.press("ArrowDown");
+    await expect
+      .poll(async () => (await heard()).now, { timeout: 60_000 })
+      .toBeGreaterThan(change + 15_000);
+    const { stretches, most, now } = await heard();
+    expect(most).toBe(1);
+    expect(stretches).toHaveLength(2);
+    const [before, after] = stretches as [Stretch, Stretch];
+    expect(Math.abs(before.to - change)).toBeLessThan(500);
+    expect(after.from - before.to).toBeLessThan(3_000);
+    expect(now - after.to).toBeLessThan(500);
+    // Something else on the television stops it: it comes back by itself.
+    await page.evaluate(() => document.querySelector("video")?.pause());
+    await expect
+      .poll(async () => (await heard()).stretches.length)
+      .toBeGreaterThan(2);
+    await expect.poll(() => videos(page)).toEqual(MUSICAL);
+  });
 
   test("a page nobody touches lets the screen rest", async ({ page }) => {
     await lightBoard(page);

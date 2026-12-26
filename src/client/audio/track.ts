@@ -25,7 +25,20 @@ const STARTED = 0.01;
 const DIP = 150;
 const RECOVERY = 300;
 
-/** What plays a piece everywhere but on a television: see screen-video.ts. */
+/** Seconds. A television this far away finds its place again, once a piece. */
+const FAR = 3;
+/** Readings with a step forward that mean that it plays well: 10 s. */
+const STEADY = 40;
+/** Readings without one that mean that it stopped: 2 s, or 8 s for its start. */
+const STUCK = 8;
+const NEVER_BEGAN = 200;
+/**
+ * Seconds a television needs from its start to its sound, as the last piece
+ * measured it: the next one starts that much further on.
+ */
+let televisionLead = 0;
+
+/** What plays a piece everywhere but on a television, which has its own. */
 function openMusicPlayer(): MusicMedia {
   const media = new Audio();
   let source: string | null = null;
@@ -37,6 +50,7 @@ function openMusicPlayer(): MusicMedia {
     },
     begin: () => {},
     end: () => {},
+    television: null,
     unload: () => {
       // Dropping the source is what frees the file.
       media.removeAttribute("src");
@@ -56,15 +70,20 @@ const clamp = (value: number, limit: number) =>
  * ignores range requests, so Chromium can only move a streamed file to its
  * start. A bare media element rather than Howler, which would decode minutes of
  * audio into memory.
+ *
+ * A television starts a piece once and then leaves it alone. LG lists no speed
+ * but 1, and on a film of one the music only came back for the second before its
+ * first change of speed, every five seconds. So there a piece may stay a little
+ * late, and what matters is to notice that it stopped.
  */
 export function openTrack(
   id: MusicId,
   position: () => number,
-  on: { ready: () => void; failure: () => void },
-  openPlayer: (failure: () => void) => MusicMedia = openMusicPlayer,
+  on: { ready: () => void; failure: () => void; stopped: () => void },
+  openPlayer: () => MusicMedia = openMusicPlayer,
 ): MusicTrack {
-  const player = openPlayer(on.failure);
-  const { media } = player;
+  const player = openPlayer();
+  const { media, television } = player;
   media.volume = 0;
   const download = new AbortController();
   let wanted = false;
@@ -80,6 +99,13 @@ export function openTrack(
   /** What a computer too slow for a good start stays away by, in seconds. */
   let slack = 0;
   let readings: number[] = [];
+  /** `stopped`: by the television. Whoever holds this track starts it again. */
+  let state: "resting" | "playing" | "stopped" = "resting";
+  let moved = false;
+  /** On a television: the readings without a step forward, and those with one. */
+  let still = 0;
+  let steps = 0;
+  let lastPlace = 0;
 
   fetch(audioUrl(id), { signal: download.signal })
     .then((response) => {
@@ -94,13 +120,28 @@ export function openTrack(
     .catch(() => {
       if (!download.signal.aborted) on.failure();
     });
-  media.addEventListener("error", on.failure);
+  /** `broken`: it cannot play this, rather than something else took it over. */
+  const stop = (broken: boolean) => {
+    if (state !== "playing") return;
+    state = "stopped";
+    clearTimeout(watch);
+    if (broken && steps < STEADY) television?.broken();
+    on.stopped();
+  };
+  const fail = () => {
+    if (television) stop(true);
+    else on.failure();
+  };
+  media.addEventListener("error", fail);
 
   const jump = () => {
     readings = [];
     found = false;
-    media.playbackRate = 1;
-    landing = Math.max(0, position() / 1000 + lead);
+    if (!television) media.playbackRate = 1;
+    landing = Math.max(
+      0,
+      position() / 1000 + (television ? televisionLead : lead),
+    );
     media.currentTime = landing;
   };
   // Two overlapping pieces keep a constant power. A piece that comes in waits
@@ -163,12 +204,54 @@ export function openTrack(
       media.playbackRate =
         Math.abs(late) <= TOGETHER ? 1 : 1 + clamp(late / 10, LARGEST_NUDGE);
   };
+  const rest = () => {
+    state = "resting";
+    clearTimeout(watch);
+    media.pause();
+    player.end();
+  };
+  /** All a television needs once it plays: that somebody sees it stop. */
+  const watchOver = () => {
+    // Over, and the next piece is late: the player is free meanwhile.
+    if (media.ended) return rest();
+    if (media.paused) return stop(false);
+    const place = media.currentTime;
+    if (place === lastPlace) {
+      still += 1;
+      if (still >= (found ? STUCK : NEVER_BEGAN)) stop(!found);
+      return;
+    }
+    lastPlace = place;
+    still = 0;
+    steps += 1;
+    if (steps === STEADY) television?.steady();
+    // The first one can be the jump itself.
+    if (steps < 2) return;
+    found = true;
+    readings.push(position() / 1000 - place);
+    if (readings.length < READINGS) return;
+    const late = Math.min(...readings);
+    readings = [];
+    if (Math.abs(late) <= FAR) {
+      if (steps === READINGS + 1)
+        televisionLead = Math.min(FAR, Math.max(0, televisionLead + late));
+      return;
+    }
+    // The shared clock was corrected.
+    if (moved || goal === 0 || position() / 1000 >= media.duration) return;
+    move(0, DIP, () => {
+      moved = true;
+      start();
+      move(goal, RECOVERY);
+    });
+  };
   const keepPlace = () => {
     clearTimeout(watch);
     watch = setTimeout(
       () => {
-        align();
-        keepPlace();
+        if (television) watchOver();
+        else align();
+        if (state === "playing") keepPlace();
       },
       found ? KEEPING_STEP : FINDING_STEP,
     );
@@ -181,16 +264,20 @@ export function openTrack(
   const start = () => {
     forget();
     if (!wanted) return;
+    state = "playing";
+    still = 0;
+    steps = 0;
+    if (television) media.volume = 0;
     player.begin();
     tries = TRIES;
     jump();
+    lastPlace = landing;
     keepPlace();
     media.play().catch((error: unknown) => {
       // The browser still wants a gesture: start at the next one. A pause
       // before the start is no problem, and a broken file has its own event.
       if (!(error instanceof DOMException && error.name === "NotAllowedError"))
         return;
-      player.end();
       for (const gesture of GESTURES)
         window.addEventListener(gesture, start, true);
     });
@@ -199,15 +286,14 @@ export function openTrack(
   return {
     play: () => {
       wanted = true;
-      if (media.paused) start();
+      if (media.paused || state === "stopped") start();
     },
     pause: () => {
       wanted = false;
       forget();
-      clearTimeout(watch);
-      media.pause();
-      player.end();
+      rest();
     },
+    rest,
     fade: (gain, duration) => {
       goal = gain;
       move(gain, duration);
@@ -218,7 +304,7 @@ export function openTrack(
       forget();
       clearInterval(ramp);
       clearTimeout(watch);
-      media.removeEventListener("error", on.failure);
+      media.removeEventListener("error", fail);
       media.pause();
       player.unload();
     },

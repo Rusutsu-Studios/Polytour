@@ -1,0 +1,324 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MusicPlayer } from "./music.js";
+import { type Loss, type Manners, television } from "./television.fixture.js";
+import { airingAt } from "./timeline.js";
+
+const pass = (delay: number) => vi.advanceTimersByTimeAsync(delay);
+/** The longest silence between two pieces, or after an interruption. */
+const HOLE = 2_000;
+
+/** An evening of music in front of a television, early in the longest piece. */
+async function evening(given: Partial<Manners> = {}) {
+  const tv = television(given);
+  // Fresh ones, with nothing learned from another television.
+  const [{ MusicPlayer }, { openTrack }, { openMusicVideo, playScreenVideo }] =
+    await Promise.all([
+      import("./music.js"),
+      import("./track.js"),
+      import("../screen-video.js"),
+    ]);
+  let { current: first, next } = airingAt("game", Date.UTC(2026, 11, 25));
+  while (first.id !== "bossa-antigua")
+    ({ current: first, next } = airingAt("game", next.startsAt));
+  vi.setSystemTime(first.startsAt + 20_000);
+  const clock = { skew: 0 };
+  const letSleep = playScreenVideo();
+  const music = new MusicPlayer({
+    open: (id, position, on) => openTrack(id, position, on, openMusicVideo),
+    after: (delay, callback) => {
+      const timer = setTimeout(callback, delay);
+      return () => clearTimeout(timer);
+    },
+    now: () => Date.now() + clock.skew,
+    oneAtATime: true,
+  });
+  music.setGain(0.2);
+  music.setScene("game");
+  music.setActive(true);
+  return {
+    tv,
+    music,
+    clock,
+    airing: () => airingAt("game", Date.now()),
+    stop: () => {
+      music.dispose();
+      letSleep();
+    },
+  };
+}
+type Evening = Awaited<ReturnType<typeof evening>>;
+
+/** What was heard during this time, one entry for each stretch without a hole. */
+async function listen({ tv }: Evening, length: number) {
+  const stretches: { piece: string; length: number; hole: number }[] = [];
+  let silence = 0;
+  for (let time = 0; time < length; time += 50) {
+    await pass(50);
+    const piece = tv.heard();
+    const last = stretches.at(-1);
+    if (piece === null) silence += 50;
+    else if (last?.piece === piece && silence === 0) last.length += 50;
+    else {
+      stretches.push({ piece, length: 50, hole: silence });
+      silence = 0;
+    }
+  }
+  return { stretches, silence };
+}
+/** Until this piece is about to change, or that long after it did. */
+const untilChange = ({ airing }: Evening, after = 0) =>
+  airing().next.startsAt - Date.now() + after;
+const mute = (music: MusicPlayer, muted: boolean) => music.setActive(!muted);
+
+describe("the music of a television", () => {
+  let night: Evening;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.resetModules();
+  });
+  afterEach(() => {
+    night.stop();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("plays each piece in one go, and changes with a short silence", async () => {
+    night = await evening();
+    await pass(5_000);
+    const names = [night.airing().current.id];
+    const heard = [];
+    for (let change = 0; change < 12; change++) {
+      heard.push(await listen(night, untilChange(night, 30_000)));
+      names.push(night.airing().current.id);
+    }
+    for (const [index, { stretches }] of heard.entries()) {
+      expect(stretches.map(({ piece }) => piece)).toEqual(
+        names.slice(index, index + 2),
+      );
+      expect(stretches[1]?.hole).toBeLessThanOrEqual(HOLE);
+    }
+    // One jump for each piece, to where the others are, and never a speed.
+    expect(night.tv.asked).toMatchObject({ jumps: names.length, speeds: 0 });
+    expect(night.tv.most()).toBe(1);
+    // The silent clip only came before the first piece.
+    expect(night.tv.asked.clips).toBe(1);
+  });
+
+  it("is where the others are, from the second piece on", async () => {
+    night = await evening({ uneven: 0 });
+    const late = () =>
+      (Date.now() - night.airing().current.startsAt) / 1_000 - night.tv.place();
+    await pass(10_000);
+    expect(late()).toBeGreaterThan(0.5);
+    expect(late()).toBeLessThan(2);
+    await pass(untilChange(night, 10_000));
+    expect(Math.abs(late())).toBeLessThan(0.1);
+  });
+
+  it.each([
+    ["pause", 0],
+    ["error", 0],
+    ["freeze", 0],
+    ["pause", 5_000],
+    ["error", 5_000],
+  ] satisfies [Loss, number][])(
+    "comes back by itself after a %s, refused for %i ms",
+    async (loss, refuses) => {
+      night = await evening({ refuses });
+      await pass(20_000);
+      const { id } = night.airing().current;
+      const { clips } = night.tv.asked;
+      night.tv.interrupt(loss);
+      const { stretches } = await listen(night, 60_000);
+      expect(stretches).toHaveLength(1);
+      expect(stretches[0]?.piece).toBe(id);
+      // Frozen, it takes two seconds to be sure.
+      expect(stretches[0]?.hole).toBeLessThanOrEqual(
+        refuses * 2 + (loss === "freeze" ? 2_250 : 0) + HOLE,
+      );
+      // Meanwhile nothing else asked for the only player.
+      expect(night.tv.asked.clips).toBe(clips);
+      expect(night.tv.most()).toBe(1);
+    },
+  );
+
+  it("prefers silence to a second of music now and then", async () => {
+    night = await evening();
+    await pass(5_000);
+    const stretches: string[] = [];
+    // Whatever starts is stopped again a second later.
+    for (let time = 0, since = 0; time < 100_000; time += 100) {
+      await pass(100);
+      since = night.tv.heard() ? since + 100 : 0;
+      if (since < 1_000) continue;
+      stretches.push(night.tv.heard() ?? "");
+      night.tv.interrupt("pause");
+    }
+    expect(stretches).toHaveLength(7);
+    // The silent clip keeps the screen on instead, and the next piece plays.
+    expect(night.tv.playing()).toEqual(["clip"]);
+    await pass(untilChange(night, 5_000));
+    expect(night.tv.heard()).toBe(night.airing().current.id);
+    expect(night.tv.most()).toBe(1);
+  });
+
+  it("starts at the next press when the browser asks for one", async () => {
+    night = await evening({ asks: true });
+    await pass(60_000);
+    expect(night.tv.heard()).toBeNull();
+    // The screen stays on in the meantime.
+    expect(night.tv.playing()).toEqual(["clip"]);
+    night.tv.press();
+    await pass(HOLE);
+    expect(night.tv.heard()).toBe(night.airing().current.id);
+    expect(night.tv.most()).toBe(1);
+  });
+
+  it("gives the player back while it is muted or behind another page", async () => {
+    night = await evening();
+    const { tv, music } = night;
+    for (const [leave, comeBack, meanwhile] of [
+      [() => mute(music, true), () => mute(music, false), ["clip"]],
+      [
+        () => {
+          tv.setHidden(true);
+          mute(music, true);
+        },
+        () => {
+          tv.setHidden(false);
+          mute(music, false);
+        },
+        [],
+      ],
+    ] as const) {
+      await pass(10_000);
+      expect(tv.heard()).not.toBeNull();
+      leave();
+      await pass(3_000);
+      expect(tv.heard()).toBeNull();
+      expect(tv.playing()).toEqual(meanwhile);
+      comeBack();
+      const { stretches } = await listen(night, 10_000);
+      expect(stretches).toHaveLength(1);
+      expect(stretches[0]?.hole).toBeLessThanOrEqual(HOLE);
+    }
+    expect(tv.most()).toBe(1);
+  });
+
+  it("does not start again for a mute taken back at once", async () => {
+    night = await evening();
+    await pass(10_000);
+    mute(night.music, true);
+    await pass(100);
+    mute(night.music, false);
+    await pass(5_000);
+    expect(night.tv.asked.jumps).toBe(1);
+    expect(night.tv.heard()).not.toBeNull();
+  });
+
+  it("changes music with the match, and back", async () => {
+    night = await evening();
+    await pass(10_000);
+    night.music.setScene("lobby");
+    const lobby = await listen(night, 20_000);
+    night.music.setScene("game");
+    const game = await listen(night, 20_000);
+    for (const { stretches } of [lobby, game]) {
+      expect(stretches).toHaveLength(2);
+      expect(stretches[1]?.hole).toBeLessThanOrEqual(HOLE);
+    }
+    expect(lobby.stretches[1]?.piece).toBe("local-forecast-elevator");
+    expect(game.stretches[1]?.piece).toBe(night.airing().current.id);
+    // Two changes in a row leave one piece at the end of them.
+    night.music.setScene("lobby");
+    await pass(1_100);
+    night.music.setScene("game");
+    await pass(1_100);
+    night.music.setScene("lobby");
+    await pass(6_000);
+    expect(night.tv.playing()).toEqual(["local-forecast-elevator"]);
+    expect(night.tv.most()).toBe(1);
+  });
+
+  it("follows the volume without a new start", async () => {
+    night = await evening();
+    await pass(10_000);
+    for (const gain of [0.4, 0.05, 0.2]) {
+      night.music.setGain(gain);
+      const { stretches } = await listen(night, 2_000);
+      expect(stretches).toEqual([
+        { piece: night.airing().current.id, length: 2_000, hole: 0 },
+      ]);
+    }
+    night.music.duck(0.3, 4_000);
+    expect((await listen(night, 8_000)).stretches).toHaveLength(1);
+    expect(night.tv.asked.jumps).toBe(1);
+  });
+
+  it("finds its place again once when the shared time was corrected", async () => {
+    night = await evening();
+    night.clock.skew = -12_000;
+    await pass(10_000);
+    expect(night.tv.heard()).not.toBeNull();
+    night.clock.skew = 0;
+    const { stretches } = await listen(night, untilChange(night, 5_000));
+    // Twice this piece, then the next one, on time.
+    expect(stretches).toHaveLength(3);
+    for (const { hole } of stretches) expect(hole).toBeLessThanOrEqual(HOLE);
+  });
+
+  it("goes on without a download, and asks again until it comes", async () => {
+    night = await evening();
+    await pass(5_000);
+    night.tv.setOffline(true);
+    await pass(untilChange(night, 40_000));
+    // The piece before went on to its own end.
+    expect(night.tv.playing()).toEqual(["clip"]);
+    expect(night.tv.asked.downloads.length).toBeLessThan(8);
+    night.tv.setOffline(false);
+    await pass(65_000);
+    expect(night.tv.heard()).toBe(night.airing().current.id);
+  });
+
+  it("plays without the picture when the two do not go together", async () => {
+    night = await evening({ joins: false });
+    await pass(8_000);
+    expect(night.tv.heard()).toBe(night.airing().current.id);
+    const { jumps } = night.tv.asked;
+    await pass(untilChange(night, 10_000));
+    expect(night.tv.heard()).toBe(night.airing().current.id);
+    expect(night.tv.asked.jumps).toBe(jumps + 1);
+  });
+
+  it("holds through a long evening, and keeps nothing of it", async () => {
+    night = await evening();
+    const { tv, music } = night;
+    const losses: Loss[] = ["pause", "error", "freeze"];
+    let silent = 0;
+    let longest = 0;
+    let hole = 0;
+    const steps = (2 * 3_600_000) / 250;
+    for (let step = 0; step < steps; step++) {
+      if (step % 2_311 === 2_000) tv.interrupt(losses[step % 3] as Loss);
+      if (step % 5_003 === 3_000) mute(music, true);
+      if (step % 5_003 === 3_040) mute(music, false);
+      if (step % 7_919 === 5_000) music.setScene("lobby");
+      if (step % 7_919 === 6_000) music.setScene("game");
+      await pass(250);
+      if (step % 5_003 >= 3_000 && step % 5_003 < 3_060) continue;
+      hole = tv.heard() ? 0 : hole + 250;
+      longest = Math.max(longest, hole);
+      if (hole) silent += 250;
+    }
+    expect(longest).toBeLessThan(6_000);
+    expect(silent / (steps * 250)).toBeLessThan(0.03);
+    expect(tv.most()).toBe(1);
+    expect(tv.asked.speeds).toBe(0);
+    expect(tv.files.size).toBeLessThanOrEqual(1);
+    night.stop();
+    await pass(100);
+    expect(tv.playing()).toEqual([]);
+    expect(tv.files.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  }, 30_000);
+});

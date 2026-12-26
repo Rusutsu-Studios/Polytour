@@ -91,15 +91,13 @@ class FakeBuffer extends EventTarget {
 }
 class FakeSource extends EventTarget {
   static last: FakeSource;
-  static opens = true;
   static isTypeSupported = () => true;
   buffers: FakeBuffer[] = [];
   endOfStream = vi.fn();
   constructor() {
     super();
     FakeSource.last = this;
-    if (FakeSource.opens)
-      queueMicrotask(() => this.dispatchEvent(new Event("sourceopen")));
+    queueMicrotask(() => this.dispatchEvent(new Event("sourceopen")));
   }
   addSourceBuffer(type: string) {
     const buffer = new FakeBuffer(type);
@@ -120,7 +118,6 @@ describe("the music of a television", () => {
     vi.resetModules();
     FakeVideo.inPage = [];
     FakeVideo.starts = [];
-    FakeSource.opens = true;
     addresses.clear();
     joined.clear();
     answer.mockClear();
@@ -160,17 +157,15 @@ describe("the music of a television", () => {
     vi.unstubAllGlobals();
   });
 
-  /** A downloaded piece, and what its owner hears of it. */
+  /** A downloaded piece. */
   async function open() {
-    const failure = vi.fn();
-    const piece = screen.openMusicVideo(failure);
+    const piece = screen.openMusicVideo();
     const media = piece.media as unknown as FakeVideo;
     media.volume = 0;
     await piece.load(new Blob(["music"]));
     return {
       piece,
       media,
-      failure,
       play: async () => {
         piece.begin();
         void media.play();
@@ -212,22 +207,34 @@ describe("the music of a television", () => {
     expect(media.volume).toBeLessThan(0.001);
   });
 
-  it.each(["pause", "ended"] as const)(
-    "gives the screen back to the silent clip on %s",
-    async (type) => {
-      screen.playScreenVideo();
-      const { media, play } = await open();
-      await play();
-      if (type === "pause") media.paused = true;
-      else media.ended = true;
-      media.tell(type);
-      expect(playing().some((video) => video.muted)).toBe(true);
-      media.paused = false;
-      media.ended = false;
-      media.tell("play");
-      expect(playing()).toEqual([media]);
-    },
-  );
+  it("keeps the player when it stops by itself, until it gives it back", async () => {
+    screen.playScreenVideo();
+    const { media, play, piece } = await open();
+    await play();
+    // It is about to start again: the silent clip would stop it once more.
+    media.paused = true;
+    media.tell("pause");
+    expect(FakeVideo.inPage).toEqual([media]);
+    piece.end();
+    expect(playing().map(({ muted }) => muted)).toEqual([true]);
+  });
+
+  it("takes the player from the piece before, never beside it", async () => {
+    screen.playScreenVideo();
+    const first = await open();
+    await first.play();
+    const second = await open();
+    await second.play();
+    expect(FakeVideo.starts.at(-1)).toEqual({
+      video: second.media,
+      players: 1,
+    });
+    expect(first.media.holdsFile).toBe(false);
+    // The one that left has nothing more to say.
+    first.piece.unload();
+    expect(FakeVideo.inPage).toEqual([second.media]);
+    expect(addresses.size).toBe(1);
+  });
 
   it("keeps the music without the picture when the two do not play together", async () => {
     const outcomes: boolean[] = [];
@@ -236,7 +243,7 @@ describe("the music of a television", () => {
       await play();
       outcomes.push(joined.has(media.src));
       // LG: both files are accepted, and then the player gives up.
-      media.tell("error");
+      piece.television?.broken();
       piece.unload();
     }
     expect(outcomes).toEqual([true, true, false]);
@@ -247,39 +254,23 @@ describe("the music of a television", () => {
       const { piece, media, play } = await open();
       await play();
       expect(joined.has(media.src)).toBe(true);
-      if (time % 2 === 0) media.tell("error");
+      if (time % 2 === 0) piece.television?.broken();
+      else piece.television?.steady();
       piece.unload();
     }
   });
 
-  it("tells of a piece that never starts", async () => {
-    FakeSource.opens = false;
-    const { failure, play, piece } = await open();
+  it("tells of files that cannot be joined", async () => {
+    const error = vi.fn();
+    vi.spyOn(FakeSource.prototype, "addSourceBuffer").mockImplementation(() => {
+      throw new DOMException("No", "NotSupportedError");
+    });
+    const { media, play, piece } = await open();
+    media.addEventListener("error", error);
     await play();
-    await vi.advanceTimersByTimeAsync(9_000);
-    expect(failure).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(2_000);
-    expect(failure).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledTimes(1);
     piece.unload();
-    // One that began has all the time it wants.
-    const slow = await open();
-    await slow.play();
-    slow.media.tell("loadedmetadata");
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(slow.failure).not.toHaveBeenCalled();
-  });
-
-  it("does not blame the picture when the next piece takes the player", async () => {
-    for (let time = 0; time < 4; time++) {
-      const first = await open();
-      await first.play();
-      const second = await open();
-      await second.play();
-      first.media.tell("error");
-      first.piece.unload();
-      expect(joined.has(second.media.src)).toBe(true);
-      second.piece.unload();
-    }
+    vi.restoreAllMocks();
   });
 
   it("downloads the picture once, and again only after a failure", async () => {

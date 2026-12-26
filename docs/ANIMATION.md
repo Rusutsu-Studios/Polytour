@@ -669,8 +669,8 @@ Rules that keep it quiet:
 - Muting or hiding the tab stops the current sound and everything planned after it.
 
 Music: one piece in the lobby, a playlist of five in a match, 3 s crossfades between
-pieces and 2 s between scenes. It steps back behind the final crowd, and pauses when
-the tab is hidden or the sound is muted.
+pieces and 2 s between scenes (not on a television, see below). It steps back behind the
+final crowd, and pauses when the tab is hidden or the sound is muted.
 
 It works like a radio: everybody hears the same piece at the same moment, in one match
 and from one match to another. `timeline.ts` derives the piece and the place in it from
@@ -690,7 +690,27 @@ joins late lands where the others are. After changing a piece or its cut, update
   piece before goes on until the new one is there.
 - A piece starts silent, finds its place, then fades in. Up to 20 ms away it is left
   alone; up to 250 ms it plays at most 1% faster or slower until it is back; further, it
-  fades out for a moment and jumps.
+  fades out for a moment and jumps. A television does none of this.
+
+A television's own browser is left alone once a piece plays. LG lists
+[no speed but 1](https://webostv.developer.lge.com/develop/specifications/streaming-protocol-drm)
+and plays one media at a time. On the film of one, the music came back for one second
+every five: the second that `track.ts` waits before its first change of speed, then the
+time it needs to notice that the place is lost and to look for it again. So there:
+
+- a piece jumps once, to its place, and never changes its speed. The next one starts further
+  on by as much as this one was late. Only more than 3 s away, after the shared time was
+  corrected, does it start again, and once at most;
+- there is no crossfade: a piece leaves in 1 s, gives the player back, and the next one
+  starts. That leaves about a second of silence between two pieces;
+- four times a second something looks whether the piece moved on. Stopped, frozen for 2 s
+  or broken, it starts again from memory after a quarter of a second, then after 1, 2, 4, 8
+  and 16 s if that keeps happening, then it waits for the next piece. Twenty seconds of
+  music clear this count.
+
+`television.fixture.ts` is a television for the tests, with one player that loses its sound
+the way the filmed one did; `e2e/tv-screen.spec.ts` does the same to a real Chromium. Both
+only prove that the page asks nothing of a television that it is known to refuse.
 
 Levels: every file is built at the same loudness, so `mix.ts` is the only place
 that decides what stands out. Volumes (music, effects) and the mute are saved with
