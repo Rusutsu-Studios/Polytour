@@ -236,6 +236,11 @@ describe("the pace of a phone beside the television", () => {
       await wait(300);
       early.step.hear({ type: "shown", seq: 1 });
       expect(early.now().beat?.revealed).toBe(true);
+      // Dice in still pictures tell at once: the pawn leaves no sooner for it.
+      await wait(paceOf(dice, 1) - 301);
+      expect(early.done()).toBe(false);
+      await wait(1);
+      expect(early.done()).toBe(true);
     });
 
     it("goes on without a television that says nothing, and waits only once", async () => {

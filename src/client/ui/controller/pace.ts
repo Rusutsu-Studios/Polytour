@@ -159,6 +159,7 @@ export function createPace(options: {
       };
       played += 1;
       const beat = { id: played, event, context };
+      const startedAt = performance.now();
       return new Promise((resolve) => {
         const secretMs = secretFor(event, playbackRate);
         let revealed = false;
@@ -174,7 +175,9 @@ export function createPace(options: {
           revealed = true;
           update({ beat: { ...beat, revealed: true } });
           if (created) options.revealStarter();
-          endIn(ms - secretMs);
+          // Dice that do not roll tell their total at once, and still take the
+          // time of a throw.
+          endIn(Math.max(ms - secretMs, startedAt + ms - performance.now()));
         };
         const look = () => {
           if (seq < heard.shown) {
