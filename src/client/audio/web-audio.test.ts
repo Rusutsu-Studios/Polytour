@@ -64,6 +64,36 @@ describe("the one output of an iPhone", () => {
     expect(context.state).toBe("running");
   });
 
+  it("starts anew after a lock that left it no time to sleep", async () => {
+    engine.want(true);
+    await seconds(1);
+    // Not for a mute: there the phone has not touched the output.
+    engine.want(false);
+    engine.want(true);
+    await seconds(0.1);
+    expect(context.suspend).not.toHaveBeenCalled();
+
+    page.hidden = true;
+    engine.want(false);
+    // Nothing of the page runs until it is seen again, and the output is silent
+    // then, whatever it says.
+    context.resume.mockClear();
+    page.hidden = false;
+    engine.want(true);
+    expect(context.suspend).toHaveBeenCalledOnce();
+    expect(context.resume).toHaveBeenCalledOnce();
+    expect(context.suspend.mock.invocationCallOrder[0]).toBeLessThan(
+      context.resume.mock.invocationCallOrder[0] ?? 0,
+    );
+    await seconds(0.1);
+    expect(context.state).toBe("running");
+    // Once for each return.
+    window.dispatchEvent(new Event("pageshow"));
+    await seconds(5);
+    expect(context.suspend).toHaveBeenCalledOnce();
+    expect(context.state).toBe("running");
+  });
+
   it("comes back by itself after a call, told or not", async () => {
     engine.want(true);
     await seconds(1);

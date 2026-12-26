@@ -53,11 +53,19 @@ export function openWebAudio(beside: () => boolean): SoundEngine {
       retry = setTimeout(wake, RETRY_AFTER * tries);
     });
   };
+  /** The page was hidden, and the output has not started since. */
+  let away = false;
   /** The page is back, or the sound: whatever the state, it is worth asking. */
   const insist = () => {
     tries = 0;
-    if (wanted && !document.hidden)
-      context.resume().catch((error) => note("resume", error));
+    if (!wanted || document.hidden) return;
+    // A phone locked before the output slept can come back with one that says it
+    // runs, moves its clock, and is silent. Only a new start brings the sound
+    // back: https://bugs.webkit.org/show_bug.cgi?id=276687
+    if (away && context.state === "running")
+      context.suspend().catch((error) => note("suspend", error));
+    away = false;
+    context.resume().catch((error) => note("resume", error));
   };
   let heartbeat = -1;
   let still = 0;
@@ -132,6 +140,7 @@ export function openWebAudio(beside: () => boolean): SoundEngine {
     want: (now) => {
       appleSound.claim();
       wanted = now;
+      away ||= document.hidden;
       clearTimeout(sleep);
       if (now) insist();
       // Asleep, it leaves the phone to the player's own music.
