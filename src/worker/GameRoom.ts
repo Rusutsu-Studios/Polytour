@@ -1574,6 +1574,9 @@ export class GameRoom extends DurableObject<Env> {
         );
         const devices = new Set(playing.map(({ device }) => device ?? null))
           .size;
+        // A page that reloads can leave a connection behind that never asks for
+        // the room: nobody answers there.
+        const answering = playing.filter(({ synced }) => synced);
         return {
           seat,
           name: entry?.name ?? "Place libre",
@@ -1590,8 +1593,8 @@ export class GameRoom extends DurableObject<Env> {
           ...(absent ? { absent } : {}),
           ...(missed ? { missed } : {}),
           ...(controller === null && devices > 1 ? { devices } : {}),
-          ...(playing.some(({ tv }) => tv) &&
-          playing.every(({ tv, silent }) => tv || silent)
+          ...(answering.some(({ tv }) => tv) &&
+          answering.every(({ tv, silent }) => tv || silent)
             ? { tvOnly: true as const }
             : {}),
         };

@@ -448,7 +448,8 @@ export type LobbySeat = {
    * one to answer with, so the TV display takes their answers too. It leaves
    * them otherwise to the phone or computer they hold. A device that let a
    * decision run out does not count until somebody touches it: a phone whose
-   * battery died looks connected for a long time.
+   * battery died looks connected for a long time. Nor does a connection that
+   * has not sent its first `sync`.
    */
   tvOnly?: true;
 };

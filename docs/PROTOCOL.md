@@ -224,7 +224,8 @@ debug socket has been removed; `/api/health` remains.
   the player has no other device to answer with, so the television takes their answers:
   every other one is disconnected, or let the player's last decision run out and has
   given no sign of life since. A phone with a dead battery can look connected for a
-  long time. Both lobby fields are omitted when false.
+  long time. A connection counts from its first `sync`: a page that reloads can leave
+  one behind that never sends any. Both lobby fields are omitted when false.
 - An operation that asks for what the room already has (`settings`, `lock`,
   `choose-pawn`, `bot-difficulty`, `admit`, `claim-seat`, `decline-claim`) gets its
   `ack` and changes nothing: no write, no `lobby` for the others.

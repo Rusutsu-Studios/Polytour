@@ -1453,6 +1453,27 @@ describe("A computer shows the board while a phone answers", () => {
     );
   });
 
+  it("answers although one of its connections was given up before it opened", async () => {
+    const { code, guests } = await table(["Bo"]);
+    const phone = await addPhone(guests[0].inbox, code, 1);
+    // The computer reloads: its first connection never says a word.
+    await drop(guests[0].inbox);
+    await upgrade(guests[0].credentials);
+    const bo = (await connect(guests[0].credentials)).inbox;
+    bo.send({ type: "display", tv: true });
+    await bo.settled();
+    expect(await seatOf(code, 1)).not.toHaveProperty("tvOnly");
+    await drop(phone.inbox);
+    await vi.waitFor(async () =>
+      expect((await bo.news())?.seats[1].tvOnly).toBe(true),
+    );
+    // A phone on its way counts from the moment it asks for the room.
+    const back = await upgrade(phone.credentials);
+    expect(await seatOf(code, 1)).toMatchObject({ tvOnly: true });
+    await back.sync();
+    expect((await bo.news())?.seats[1]).not.toHaveProperty("tvOnly");
+  });
+
   it("tells the others when the table is no longer on a television", async () => {
     const { alex, guests } = await table(["Bo"]);
     const bo = guests[0].inbox;
