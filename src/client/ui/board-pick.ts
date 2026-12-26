@@ -1,6 +1,7 @@
 import {
   type Action,
   legalActions,
+  type PendingDecision,
   type PublicState,
   type Seat,
 } from "../../shared/engine/index.js";
@@ -36,4 +37,21 @@ export function boardPickKey(state: PublicState | null): string {
   return pending
     ? `${state?.gameId}:${pending.kind}:${pending.seat}:${pending.deadline}`
     : "";
+}
+
+/**
+ * What the others should now hear of the space a player looks at, or null when
+ * they know it already. `told` is what this gave for the last look they heard of.
+ * One choice can follow another at once, of the same player or of somebody else
+ * on the same screen: nobody has anything to hear before its first look.
+ */
+export function newLook(
+  told: string | null,
+  { kind, seat }: Pick<PendingDecision, "kind" | "seat">,
+  tile: number | null,
+): string | null {
+  const choice = `${kind}:${seat}:`;
+  const look = `${choice}${tile}`;
+  if (look === told) return null;
+  return tile === null && !told?.startsWith(choice) ? null : look;
 }

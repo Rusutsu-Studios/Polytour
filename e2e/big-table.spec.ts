@@ -633,18 +633,23 @@ for (const count of [4, 8]) {
     ]) {
       await page.setViewportSize(size);
       for (const seat of SEATS.slice(1, count)) {
-        // The longest note of all, by the name of the city.
-        table.events([
-          {
-            type: "PurchaseUnaffordable",
-            seat,
-            tile: 4,
-            purchase: "buy",
-            price: 9_000_000,
-          },
-        ]);
-        await expect(note).toBeVisible();
         await expect(async () => {
+          // It only stays the time to read it: a slow computer may need another.
+          if ((await note.count()) === 0) {
+            // The longest note of all, by the name of the city.
+            table.events([
+              {
+                type: "PurchaseUnaffordable",
+                seat,
+                tile: 4,
+                purchase: "buy",
+                price: 9_000_000,
+              },
+            ]);
+            await expect(note).toBeVisible();
+          }
+          // It springs in, and is wider than its place for an instant.
+          await expectAtRest(note, 3_000);
           const [box] = await boxes(".event-note");
           const [own] = await boxes(
             `.player-card[data-seat="${seat}"] .player-medallion`,
@@ -661,8 +666,8 @@ for (const count of [4, 8]) {
           // It hangs from the medallion of its own player, not of the neighbour.
           const gap = Math.max(box.top - own.bottom, own.top - box.bottom);
           expect(gap).toBeLessThan(size.height * 0.06);
-        }).toPass({ timeout: 5_000 });
-        await expectClearOfBoard(page, note, players);
+          await expectClearOfBoard(page, note, players);
+        }).toPass({ timeout: 30_000 });
         await page.keyboard.press("Escape");
         await expect(note).toHaveCount(0);
       }
@@ -833,6 +838,68 @@ test("a seller shares the city they look at before confirming", async ({
   expect(looked()).toEqual([1, 6, 1]);
   await quote(1).click();
   await expect.poll(looked).toEqual([1, 6, 1, null]);
+});
+
+test("players of one screen choose one after the other, each from a clear board", async ({
+  page,
+}) => {
+  const deadline = Date.now() + 60_000;
+  const table = await tableOfEight(page, (state) => ({
+    ...owning(state, 0),
+    pending: { kind: "host", seat: 0, targets: [1, 6], deadline },
+  }));
+  const lobby = lobbyOf(
+    EIGHT.map((name, seat) => ({ name, control: seat % 2 ? "bot" : "human" })),
+    "playing",
+  );
+  table.message({
+    type: "lobby",
+    lobby: {
+      ...lobby,
+      seats: lobby.seats.map((entry) =>
+        entry.seat === 2 ? { ...entry, controller: 0 } : entry,
+      ),
+    },
+  });
+  const strip = page.locator(".decision-pick:not([data-leaving])");
+  const looks = () =>
+    table.sent.flatMap(({ type, tile }) => (type === "consider" ? [tile] : []));
+  await strip.getByRole("combobox").selectOption("6");
+  await expect.poll(looks).toEqual([6]);
+  await page.locator('.game-tool-button[data-tool="journal"]').click();
+  const journal = page.locator("#game-tool-panel");
+  await expect(journal).toBeVisible();
+  const house = page.locator(".player-card[data-own] button.player-lots");
+  await house.click();
+  await expect(house).toHaveAttribute("aria-pressed", "true");
+  // Camille keeps the championship where it is, and Noa may leave at once.
+  table.events([
+    { type: "DecisionClosed" },
+    {
+      type: "TurnAdvanced",
+      activeSeat: 2,
+      round: 1,
+      roundSeatsRemaining: SEATS.slice(2),
+    },
+    {
+      type: "DecisionOpened",
+      pending: {
+        kind: "travel",
+        seat: 2,
+        fee: 50_000,
+        targets: [3, 5],
+        deadline,
+      },
+    },
+  ]);
+  await expect(strip).toHaveAttribute("data-kind", "travel");
+  await expect(journal).toHaveCount(0);
+  await expect(house).toHaveAttribute("aria-pressed", "false");
+  // Longer than a look takes to settle: Noa has looked at nothing yet.
+  await page.waitForTimeout(300);
+  expect(looks()).toEqual([6]);
+  await strip.getByRole("combobox").selectOption("5");
+  await expect.poll(looks).toEqual([6, 5]);
 });
 
 test("pawns leave the picture and the name of a space in sight on the simple board", async ({

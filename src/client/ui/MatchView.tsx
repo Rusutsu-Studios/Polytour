@@ -33,7 +33,12 @@ import {
   SeatRequests,
   TakeBotSeat,
 } from "./BotTakeover.js";
-import { boardPickActions, boardPickKey, isBoardPick } from "./board-pick.js";
+import {
+  boardPickActions,
+  boardPickKey,
+  isBoardPick,
+  newLook,
+} from "./board-pick.js";
 import CardMoment from "./CardMoment.js";
 import ChampionshipChip from "./Championship.js";
 import CityCard from "./CityCard.js";
@@ -41,7 +46,7 @@ import DecisionPanel from "./DecisionPanel.js";
 import DecisionWatch from "./DecisionWatch.js";
 import DevicesButton from "./DevicesPanel.js";
 import { atTheDoor } from "./door.js";
-import { eventText } from "./game-log.js";
+import { latestLines } from "./game-log.js";
 import Icon from "./Icon.js";
 import { hasOtherDevice } from "./leave-note.js";
 import MatchFallback from "./MatchFallback.js";
@@ -149,7 +154,7 @@ export default function MatchView({
   const { serverState, busy, starterHidden, history, reducedMotion } =
     useDirector();
   const phone = usePhoneScreen();
-  useWakeLock(game.status === "active");
+  useWakeLock(game.status === "active", game);
   // A television first has to know whether it answers for anybody.
   const [pauseOpen, setPauseOpen] = useState(
     game.pause?.kind === "paused" && display !== "tv",
@@ -504,27 +509,28 @@ export default function MatchView({
   const looking = salePending ? (saleSelected.at(-1) ?? null) : picked;
   const sentLook = useRef<string | null>(null);
   const { consider } = room;
+  const choosing = salePending ?? (picking ? decisionState.pending : null);
   useEffect(() => {
-    if (controlSeat === null || (!salePending && !picking)) {
+    if (!choosing) {
       sentLook.current = null;
       return;
     }
     // A pause only hides the sale: the choice is there again when it ends.
     if (pausedAt !== null) return;
-    const look = `${controlSeat}:${looking}`;
-    if (sentLook.current === look) return;
-    // Nothing to say before the first look of a decision.
-    if (sentLook.current === null && looking === null) return;
+    const look = newLook(sentLook.current, choosing, looking);
+    if (look === null) return;
     // Browsing the list with the keyboard only shares where it settles.
     const timer = setTimeout(() => {
       sentLook.current = look;
-      consider(looking, controlSeat);
+      consider(looking, choosing.seat);
     }, 90);
     return () => clearTimeout(timer);
   });
+  // Two players of one screen can choose one right after the other.
+  const chooser = choosing?.seat ?? null;
   const { spotlight, pinned, hover, pin } = useSpotlight(
     game,
-    salePending !== null || picking || ended,
+    ended ? "end" : chooser,
   );
   const pending = authoritative.pending;
   // Your own choice already has the place where the question goes.
@@ -587,11 +593,9 @@ export default function MatchView({
       : tool === "proof"
         ? diceToolLabel
         : t("Votre salle", "Your room");
-  const journalEntries = history
-    .map((event, index) => ({ content: eventText(event, game), key: index }))
-    .filter((item) => item.content !== null)
-    .slice(-40)
-    .reverse();
+  // Every event of the match draws this screen: a closed log is not written.
+  const journalEntries =
+    tool === "journal" ? latestLines(history, game, 40) : [];
   function showTool(
     next: Exclude<GameTool, null>,
     trigger?: HTMLButtonElement,
@@ -661,11 +665,11 @@ export default function MatchView({
     );
   }, [pickKey, decisionState.pending, room.connection, busy]);
   useEffect(() => {
-    if (salePending || picking) {
+    if (salePending || chooser !== null) {
       setInspectorOpen(false);
       setTool(null);
     }
-  }, [salePending, picking]);
+  }, [salePending, chooser]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a player may ask for the 3D board later.
   useEffect(() => {
     void loadBoardSpots();
@@ -889,7 +893,7 @@ export default function MatchView({
         )}
       </AnimatePresence>
 
-      <CardMoment obscured={pauseOpen} seats={tv ? [] : mySeats} />
+      <CardMoment tv={tv} obscured={pauseOpen} seats={tv ? [] : mySeats} />
 
       {tv &&
         !ended &&

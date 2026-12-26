@@ -432,8 +432,9 @@ describe("A friend takes the place of a player who is gone", () => {
   });
 
   it("does not hold a turn that ran out in an empty room against whoever returns", async () => {
-    const { code, credentials, inboxes } = await match(["Bo"]);
-    for (const inbox of inboxes) await drop(inbox);
+    const { code, credentials } = await match(["Bo"]);
+    // Only a restart leaves a match running without anybody in the room.
+    await evictDurableObject(roomOf(code), { webSockets: "close" });
     await turnOf(code, 1, Date.now() - 1);
     const { inbox } = await connect(credentials[1]);
     await runInDurableObject(roomOf(code), (_instance, durable) =>

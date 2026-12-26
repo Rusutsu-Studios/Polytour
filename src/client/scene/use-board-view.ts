@@ -20,9 +20,12 @@ import {
   rotateBoardOrientation,
   TOUCH_DRAG_THRESHOLD,
 } from "./board-framing.js";
+import { whenQuiet } from "./when-quiet.js";
 
 /** Above this, one finger moves a close view instead of turning the board. */
 const CLOSE_VIEW = 1.05;
+/** How long the wheel stands still before the zoom it chose is saved. */
+const ZOOM_CHOSEN_MS = 250;
 
 /**
  * User gestures change only framing; game animation remains with the Director.
@@ -124,6 +127,14 @@ export function useBoardView({
   const held = useRef(false);
   const previousResetKey = useRef(resetKey);
   const previousZoom = useRef(requestedZoom);
+  // A turn of the wheel is dozens of zooms. Each one shows at once, but to save it
+  // draws the whole match again: only the last one is.
+  const [chosenZoom] = useState(() =>
+    whenQuiet(ZOOM_CHOSEN_MS, (chosen: number) => {
+      previousZoom.current = chosen;
+      latest.current.onZoom?.(chosen);
+    }),
+  );
   const stopReset = useCallback(() => {
     resetTween.current?.kill();
     resetTween.current = null;
@@ -192,8 +203,8 @@ export function useBoardView({
     stopReset();
     stopSettle();
     stopFollow();
-    previousZoom.current = BOARD_ZOOM.default;
-    latest.current.onZoom?.(BOARD_ZOOM.default);
+    chosenZoom.set(BOARD_ZOOM.default);
+    chosenZoom.flush();
     if (latest.current.reducedMotion) {
       setPan(CENTERED_BOARD);
       latest.current.onOrientation(DEFAULT_BOARD_ORIENTATION);
@@ -222,7 +233,7 @@ export function useBoardView({
         resetTween.current = null;
       },
     });
-  }, [stopReset, stopSettle, stopFollow]);
+  }, [stopReset, stopSettle, stopFollow, chosenZoom]);
 
   // Menu reset works even while direct gestures are locked.
   useLayoutEffect(() => {
@@ -231,6 +242,7 @@ export function useBoardView({
       resetView();
     } else if (previousZoom.current !== requestedZoom) {
       previousZoom.current = requestedZoom;
+      chosenZoom.drop();
       stopReset();
       // The slider can interrupt a reset halfway through its turn.
       settleYaw();
@@ -246,6 +258,7 @@ export function useBoardView({
     settleYaw,
     phone,
     showCloser,
+    chosenZoom,
   ]);
   // Only a view brought closer hides part of the board, and loses the pawn.
   const followed = follow?.tile ?? null;
@@ -261,6 +274,13 @@ export function useBoardView({
     },
     [stopReset, stopSettle, stopFollow],
   );
+  useEffect(() => {
+    window.addEventListener("pagehide", chosenZoom.flush);
+    return () => {
+      window.removeEventListener("pagehide", chosenZoom.flush);
+      chosenZoom.flush();
+    };
+  }, [chosenZoom]);
   useEffect(() => {
     if (!reducedMotion) return;
     if (resetTween.current) resetView();
@@ -306,10 +326,9 @@ export function useBoardView({
     const changeZoom = (value: number) => {
       stopReset();
       const next = clampBoardZoom(value);
-      previousZoom.current = next;
       latest.current.onViewZoom(next);
-      latest.current.onZoom?.(next);
       latest.current.zoom = next;
+      chosenZoom.set(next);
       // A reset stopped halfway still ends on a diagonal; a held board waits.
       if (pointers.size === 0) settleYaw();
     };
@@ -462,9 +481,8 @@ export function useBoardView({
           // The other finger goes on with the view it now has. The preference
           // keeps steps of a tenth, the view stays as the fingers left it.
           panGesture = latest.current.zoom > CLOSE_VIEW;
-          const kept = clampBoardZoom(latest.current.zoom);
-          previousZoom.current = kept;
-          latest.current.onZoom?.(kept);
+          chosenZoom.set(clampBoardZoom(latest.current.zoom));
+          chosenZoom.flush();
         }
       }
       if (pointers.size === 0) {
@@ -557,6 +575,14 @@ export function useBoardView({
       window.removeEventListener("keyup", keyup);
       window.removeEventListener("blur", blur);
     };
-  }, [layer, resetView, stopReset, stopSettle, stopFollow, settleYaw]);
+  }, [
+    layer,
+    resetView,
+    stopReset,
+    stopSettle,
+    stopFollow,
+    settleYaw,
+    chosenZoom,
+  ]);
   return effectivePan;
 }

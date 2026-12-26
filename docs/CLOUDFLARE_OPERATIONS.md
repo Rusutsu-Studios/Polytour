@@ -22,20 +22,29 @@ the Cloudflare account's remote Durable Object quota.
 
 - Bot moves, decision timers and randomness retries stop when no OPEN player socket
   remains. A socket in CLOSING state does not keep the game running.
-- Disconnect grace runs once per disconnected seat. When the last one ends with nobody
-  connected, the room stores one pause and sleeps until a player returns or its seven days
-  are over, without a bot catch-up.
+- Disconnect grace runs once per disconnected seat. When the last player goes, the room
+  stores one pause at once and sleeps, apart from those graces, until a player returns or
+  its seven days are over, without a bot catch-up.
 - Lobby departure still broadcasts presence without adding move/grace alarms.
   Starting a match grants offline human seats 60 seconds of reconnect grace,
   so a guest who left before the start does not remain an unattended human forever.
-- Reconnect resumes the authoritative state and pending work without extending
-  decision or match deadlines. Legacy randomness commitments are retained.
-- Timer upserts change rows only when their deadline changes. Platform alarms are
-  only reset when the next wake changes. Secure dice resolve in the request without
-  an additional immediate alarm.
+- Reconnect resumes the authoritative state and pending work. Decision and match
+  deadlines only move by the time the match was paused because nobody was there. Legacy
+  randomness commitments are retained.
+- Timer upserts change rows only when their deadline changes. The platform alarm is
+  moved only when it would ring after the first timer, or for nothing within a second.
+  One that is early stays, finds nothing due and is set to the first timer then. It is
+  deleted when no timer is left. Secure dice resolve in the request without
+  an additional immediate alarm: the roll, its proof and its command are stored once and
+  sent in one message. A pending commitment and its five-second retry are stored only
+  when such a roll fails, and for saved drand rooms.
 - Ping/pong clock synchronization performs no SQL operations. A client that plays music
   sends five pings when it enters a room, then five more at most every five minutes and
   only just after a message of the room: they never wake a Durable Object that sleeps.
+- A phone without a board plays music too, and pings like the others. The television in
+  front of it says at most about once for each piece where its music is, which is around
+  20 messages an hour, and nothing without a phone. That one can wake a Durable Object, but
+  writes no row and sets no alarm; the room keeps it in the attachment of the socket.
 - Cleanup closes sockets and deletes room data. Later close callbacks do not write
   orphan grace timers, and subsequent fetch/join returns JSON404. The constructor
   checks for an existing schema; only `init()` creates it. Unknown lookups and
@@ -49,6 +58,49 @@ Focused local tests measure one unchanged timer refresh with
 rows, while the corrected refresh writes zero. This is a measured operation,
 not a claim of zero writes per game. State, event history, proof receipts and actual
 timer changes still require durable writes.
+
+## Rows written by a match - December 2026
+
+Each row written is billed, and the Free plan stops at 100,000 a day. A deleted row and
+a `setAlarm()` count too, and so does the index of a text key in a table with a rowid.
+Whole matches played by the real `GameRoom` in local workerd, with the same dice and the
+same timings before and after, `SqlStorageCursor.rowsWritten` and `setAlarm()` added up:
+
+| Match | Rows before | Rows after | Messages sent before | after |
+| --- | ---: | ---: | ---: | ---: |
+| 4 people, 87 minutes | 9,928 | 2,065 | 6,722 | 3,402 |
+| 1 person and 3 bots, 57 minutes | 7,718 | 2,345 | 1,384 | 730 |
+| 2 people and 2 bots, 29 minutes | 3,954 | 1,181 | 1,338 | 726 |
+| 6 people and 2 bots, 62 minutes | 7,300 | 1,906 | 7,116 | 3,624 |
+
+The events and the final states are the same. An answer now writes three rows: the
+state, the events with their command and dice receipt, and the next timer. One that hands
+the turn to a bot also deletes the timer of the person, and sets the alarm for the bot. A
+bot's move writes five: it deletes the timer that rang and sets the alarm.
+
+People answer long before their deadline, so their alarm would move at each answer. It
+stays instead, and rings early now and then: in the match of 4 people it is set 172 times
+instead of 606, and rings 146 times instead of 16. An alarm that rings is one request,
+which costs less than a written row, and on the Free plan the rows run out first. When
+everybody takes nearly all their time, there is one such ring per choice and no row less.
+There are never two in a row without a change between them, since each sets the alarm to
+the first timer.
+
+When the only player reloads the page, the match pauses and goes on: 12 rows, and the
+alarm changes up to three times. A reload while somebody else is connected writes two
+rows. After five reloads in a row without a move in between, the match stays paused and
+each further one writes only its timers, 4 rows.
+
+`test/worker-alarm.test.ts` holds the rows of each step to these numbers. To stay there:
+
+- Store a change once, with everything it means. Do not write what the same request
+  erases, such as the commitment of a roll that waits for nothing.
+- Add to a row that is written anyway before adding a row, and a row before a table.
+- Leave an alarm that comes early where it is. Nothing may happen when it rings.
+- Empty a large table with `DROP` and `CREATE` in one transaction. The cursor counts no
+  row for a `DROP TABLE`; Cloudflare's pricing page does not mention that case.
+- Tables with a text key are `WITHOUT ROWID`, except `meta`. A room created before
+  keeps its tables, and writes 1% to 16% more rows until it ends, most with bots.
 
 ## Room allocation controls
 
@@ -117,6 +169,29 @@ below still apply. On Workers Paid, usage beyond the included amounts is billed:
 owner can set an email alert, which stops nothing, or a spending limit, which pauses
 every match once reached, in the dashboard under **Billing** > **Spend Management**
 ([documentation](https://developers.cloudflare.com/billing/manage/spend-management/)).
+
+## Static files
+
+Files served without the Worker are free and unlimited, so how long a browser keeps them
+changes no bill: it spares the player the wait. `public/_headers` sets it:
+
+| Files | `Cache-Control` |
+| --- | --- |
+| `/assets/*`, named after their content by the build | `public, max-age=31536000, immutable` |
+| `/assets/audio/*` and `/assets/pawns/*`, copied from `public/` | `public, max-age=0, must-revalidate` |
+| Every other static file | Cloudflare's own value, the same as the line above |
+
+A file added under `public/assets` keeps its name when it changes, so it needs a rule like
+the one of the sounds. Without it a browser would keep the old file for a year, and no
+deploy could correct that. `pnpm check:bundle` compares the build with `public/` and fails
+on such a file.
+
+A file that a deploy removed answers 404 without that header, and pages come from the
+Worker, which never sends it: neither can stay in a browser. A rollback is safe, as a name
+always means the same content.
+
+Do not turn on Workers Cache (`cache.enabled`) for these files: Cloudflare then bills
+static requests that are free today.
 
 ## Free-tier budget and recovery
 

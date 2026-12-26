@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Seat } from "../../shared/engine/index.js";
+import { onTelevision } from "../display.js";
 import { getSettings, subscribeSettings } from "../settings/store.js";
 import { GESTURES } from "./gestures.js";
 
@@ -11,16 +12,14 @@ export function audioWanted() {
 
 /**
  * Brings in the audio once the browser allows sound (a first click or key) and
- * the player has not muted it. Until then no sound is downloaded. A phone used as
- * a controller stays silent: the television beside it plays the sounds.
+ * the player has not muted it. Until then no sound is downloaded.
  */
-export function useGameAudio(localSeats: readonly Seat[], silent = false) {
+export function useGameAudio(localSeats: readonly Seat[]) {
   const seats = useRef(localSeats);
   useEffect(() => {
     seats.current = localSeats;
   });
   useEffect(() => {
-    if (silent) return;
     let state: "idle" | "loading" | "started" | "disposed" = "idle";
     let stop: (() => void) | undefined;
     const start = () => {
@@ -28,12 +27,15 @@ export function useGameAudio(localSeats: readonly Seat[], silent = false) {
       if (navigator.userActivation && !navigator.userActivation.hasBeenActive)
         return;
       state = "loading";
-      import("./audio.js").then(
-        ({ startAudio }) => {
+      Promise.all([
+        import("./audio.js"),
+        onTelevision() ? import("../screen-video.js") : null,
+      ]).then(
+        ([{ startAudio }, screen]) => {
           if (state !== "loading") return;
           state = "started";
           forget();
-          stop = startAudio(() => seats.current);
+          stop = startAudio(() => seats.current, screen?.openMusicVideo);
         },
         () => {
           // The game plays on without sound. The next gesture tries again, in
@@ -55,5 +57,5 @@ export function useGameAudio(localSeats: readonly Seat[], silent = false) {
       forget();
       stop?.();
     };
-  }, [silent]);
+  }, []);
 }

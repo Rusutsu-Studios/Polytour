@@ -5,8 +5,11 @@ import Icon from "./Icon.js";
 /** Mutes or restores all sound in one click, from the lobby or a match. */
 export default function SoundToggle({
   compact = false,
+  className = compact ? "game-tool-button" : "text-button",
 }: {
   compact?: boolean;
+  /** The kind of button it is where it stands. */
+  className?: string;
 }) {
   const { t } = useLocale();
   const { muted } = useSettings();
@@ -14,7 +17,7 @@ export default function SoundToggle({
   return (
     <button
       type="button"
-      className={`sound-toggle ${compact ? "game-tool-button" : "text-button"}`}
+      className={`sound-toggle ${className}`}
       aria-label={label}
       aria-pressed={muted}
       data-help-title={label}

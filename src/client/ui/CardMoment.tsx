@@ -1,28 +1,25 @@
 import { AnimatePresence } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import {
-  DECISION_TIMING,
-  ECONOMY,
-  ruleEconomy,
-} from "../../shared/board/index.js";
+import { ECONOMY, ruleEconomy } from "../../shared/board/index.js";
 import {
   BAD_CHANCE_CARDS,
   economyRule,
-  type GameEvent,
   type PublicState,
   type Seat,
 } from "../../shared/engine/index.js";
+import { isRead, type ReadEvent } from "../../shared/protocol/read-events.js";
 import {
   type AnimationContext,
   director,
   useDirector,
 } from "../director/director.js";
+import { readingTime, SEEN_MS } from "../director/moments.js";
 import { translate, useLocale } from "../i18n.js";
+import { inStep } from "../net/in-step.js";
 import { money } from "./board-display.js";
 import ChoiceNotice from "./ChoiceNotice.js";
 import { cardReach, describeCardNews } from "./card-news.js";
-import { type CardDraw, describeCard } from "./chance-display.js";
-import type { CardAim, SaleNews } from "./choice-news.js";
+import { describeCard } from "./chance-display.js";
 import DrawnCard from "./DrawnCard.js";
 import EventNote from "./EventNote.js";
 import { BankruptcyNotice, DoublesNotice, PurchaseNote } from "./Notice.js";
@@ -33,64 +30,33 @@ import Show, {
   ShowPlayer,
   ShowTitle,
 } from "./Show.js";
+import { onRemoteSkip } from "./skip-key.js";
 import { LEAVE_MS } from "./useLeaving.js";
 import "./PriceLabel.css";
 
-type TaxPayment = Extract<GameEvent, { type: "MoneyTransferred" }>;
-type Unaffordable = Extract<GameEvent, { type: "PurchaseUnaffordable" }>;
-type Bankruptcy = Extract<GameEvent, { type: "PlayerBankrupt" }>;
-type IslandTrip = Extract<GameEvent, { type: "SentToIsland" }>;
-type MomentEvent =
-  | CardDraw
-  | TaxPayment
-  | Unaffordable
-  | Bankruptcy
-  | IslandTrip
-  | CardAim
-  | SaleNews;
 type Moment = {
   /** Two moments in a row are two pieces, even for the same card. */
   id: number;
-  event: MomentEvent;
+  event: ReadEvent;
   context: AnimationContext;
   readingMs: number;
 };
-
-/**
- * The engine reserves this reading time before the next decision. Catch-up
- * never compresses a card below six seconds, nor the shorter notices at all.
- */
-function readingTime(event: MomentEvent, playbackRate: number) {
-  switch (event.type) {
-    case "CardDrawn":
-      return Math.max(
-        DECISION_TIMING.taxAnimation,
-        DECISION_TIMING.cardAnimation / playbackRate,
-      );
-    case "PurchaseUnaffordable":
-      return DECISION_TIMING.noticeAnimation;
-    case "CardAimed":
-    case "SaleConfirmed":
-      return DECISION_TIMING.choiceAnimation;
-    case "PlayerBankrupt":
-      return DECISION_TIMING.bankruptcyAnimation;
-    case "SentToIsland":
-      return DECISION_TIMING.tripleDoubleAnimation;
-    case "MoneyTransferred":
-      return DECISION_TIMING.taxAnimation;
-  }
-}
 
 /**
  * One bounded reading moment in the Director queue, before what it announces.
  * Whatever changes the match takes the stage for the whole table: a card, what
  * its player chose, a sale for a debt, three doubles, a bankruptcy. A purchase
  * out of reach and somebody else's tax are a note beside their medallion.
+ *
+ * A computer closes it for itself. A television is read by everybody: whoever
+ * passes on, on a phone or with the remote, does so for all of them at once.
  */
 export default function CardMoment({
+  tv = false,
   obscured = false,
   seats,
 }: {
+  tv?: boolean;
   obscured?: boolean;
   /** The seats played on this screen; none for a spectator. */
   seats: readonly Seat[];
@@ -100,13 +66,23 @@ export default function CardMoment({
   const restoreFocus = useRef<HTMLElement | null>(null);
   const needsFocus = useRef(false);
   const { reducedMotion, busy } = useDirector();
+  const television = useRef(tv);
+  useEffect(() => {
+    television.current = tv;
+  }, [tv]);
+  const shown = useRef<(moment: Moment) => void>(() => {});
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let early: ReturnType<typeof setTimeout> | undefined;
     let resolve: (() => void) | undefined;
     let played = 0;
+    /** What is on screen, and since when. */
+    let open: { seq: number; since: number } | null = null;
     const complete = () => {
       clearTimeout(timer);
+      clearTimeout(early);
       timer = undefined;
+      open = null;
       if (resolve)
         needsFocus.current =
           document.activeElement === document.body ||
@@ -116,8 +92,30 @@ export default function CardMoment({
       resolve = undefined;
       done?.();
     };
-    finish.current = complete;
-    const show = (event: MomentEvent, context: AnimationContext) => {
+    // Skipped before it was seen here, on the slower of two televisions: it
+    // still shows for a moment.
+    const look = () => {
+      clearTimeout(early);
+      if (!television.current || !open) return;
+      if (inStep.getSnapshot().skipped < open.seq) return;
+      const left = open.since + SEEN_MS - performance.now();
+      if (left > 0) early = setTimeout(complete, left);
+      else complete();
+    };
+    shown.current = ({ id, context }) => {
+      if (id !== played || !resolve) return;
+      open = { seq: context.seq, since: performance.now() };
+      context.reveal();
+      look();
+    };
+    finish.current = () => {
+      if (!television.current) return complete();
+      // The second press of a hurry never passes on what just appeared.
+      if (open && performance.now() - open.since >= SEEN_MS)
+        inStep.tell({ type: "skip", seq: open.seq });
+    };
+    const unfollow = inStep.subscribe(look);
+    const show = (event: ReadEvent, context: AnimationContext) => {
       complete();
       restoreFocus.current =
         document.activeElement instanceof HTMLElement
@@ -138,27 +136,28 @@ export default function CardMoment({
         }, readingMs - leaveMs);
       });
     };
-    return director.registerPresenter({
+    const unregister = director.registerPresenter({
       // Read why first, then watch the pawn leave.
       announce: (event, context) =>
-        event.type === "SentToIsland" && event.reason === "triple-double"
+        event.type === "SentToIsland" && isRead(event)
           ? show(event, context)
           : null,
       animate: (event, context) =>
-        event.type === "CardDrawn" ||
-        event.type === "PurchaseUnaffordable" ||
-        event.type === "PlayerBankrupt" ||
-        event.type === "CardAimed" ||
-        event.type === "SaleConfirmed" ||
-        (event.type === "MoneyTransferred" &&
-          event.reason === "Tax" &&
-          event.from !== null)
+        event.type !== "SentToIsland" && isRead(event)
           ? show(event, context)
           : Promise.resolve(),
       cancel: complete,
       snap: complete,
     });
+    return () => {
+      unfollow();
+      unregister();
+    };
   }, []);
+  const reading = moment !== null;
+  useEffect(() => {
+    if (tv && reading && !obscured) return onRemoteSkip(() => finish.current());
+  }, [tv, reading, obscured]);
   useEffect(() => {
     if (moment || busy || obscured || !needsFocus.current) return;
     needsFocus.current = false;
@@ -185,6 +184,7 @@ export default function CardMoment({
             obscured={obscured}
             seats={seats}
             reducedMotion={reducedMotion}
+            onShown={shown.current}
             onDone={() => finish.current()}
           />
         )}
@@ -205,19 +205,23 @@ function taxReason(event: Moment["event"], state: PublicState) {
 }
 
 function MomentPiece({
-  moment: { event, context, readingMs },
+  moment,
   obscured,
   seats,
   reducedMotion,
+  onShown,
   onDone,
 }: {
   moment: Moment;
   obscured: boolean;
   seats: readonly Seat[];
   reducedMotion: boolean;
+  onShown: (moment: Moment) => void;
   onDone: () => void;
 }) {
   const { t } = useLocale();
+  const { event, context, readingMs } = moment;
+  useEffect(() => onShown(moment), [onShown, moment]);
   const state = context.next;
   const note = { readingMs, reducedMotion, onDone };
   // On a shared screen "you" is nobody.

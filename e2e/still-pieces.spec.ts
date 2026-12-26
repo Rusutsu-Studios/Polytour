@@ -101,6 +101,53 @@ for (const [name, motion, prepare] of [
     ).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
+// Nothing on it moves away, so nothing may stay beside what comes next.
+test("Toaster swaps an answered choice for the next one in a single picture", async ({
+  page,
+}) => {
+  await saved({ graphics: "toaster" })(page);
+  const deadline = Date.now() + 60_000;
+  const table = await tableOfEight(page, (state) => ({
+    ...state,
+    properties: state.properties.map((property) =>
+      property.tile === 3 ? { ...property, owner: 0, level: 1 } : property,
+    ),
+    players: state.players.map((player) =>
+      player.seat === 0 ? { ...player, properties: [3] } : player,
+    ),
+    pending: { kind: "host", seat: 0, targets: [3], deadline },
+  }));
+  await expect(page.locator(".decision-pick")).toBeVisible();
+  await page.evaluate(() => {
+    const pictures: string[] = [];
+    Object.assign(window, { polytourPictures: pictures });
+    const look = () => {
+      const shown = [".decision-pick", ".roll-button"]
+        .filter((piece) => document.querySelector(piece)?.checkVisibility())
+        .join(" and ");
+      if (pictures.at(-1) !== shown) pictures.push(shown);
+      requestAnimationFrame(look);
+    };
+    return new Promise((started) => {
+      requestAnimationFrame(() => started(look()));
+    });
+  });
+  // A double: Camille leaves the championship where it is, and rolls again.
+  table.events([
+    { type: "DecisionClosed" },
+    { type: "TurnPhaseChanged", phase: "roll" },
+    { type: "DecisionOpened", pending: { kind: "roll", seat: 0, deadline } },
+  ]);
+  await expect(page.locator(".roll-button")).toBeEnabled();
+  await expect(page.locator(".decision-pick")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { polytourPictures: string[] }).polytourPictures,
+    ),
+  ).toEqual([".decision-pick", ".roll-button"]);
+});
+
 // A computer without a graphics card may need most of a second for each image.
 test("a board drawn less than twice a second still follows the table", async ({
   page,

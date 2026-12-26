@@ -294,31 +294,47 @@ export function tilePosition(index: number): [number, number] {
 export function pawnOffset(seat: Seat): [number, number] {
   return [seat % 2 === 0 ? -0.19 : 0.19, seat < 2 ? -0.18 : 0.18];
 }
+const formatters = new Map<string, Intl.NumberFormat>();
+/**
+ * Making a formatter costs some fifty times more than using it, and every
+ * amount on screen is written again whenever the match is drawn: each is kept.
+ */
+function digits(
+  value: number,
+  locale: "fr-FR" | "fr-CH" | "en-GB",
+  limit: "maximumFractionDigits" | "maximumSignificantDigits",
+  count: number,
+) {
+  const key = `${locale} ${limit} ${count}`;
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, { [limit]: count });
+    formatters.set(key, formatter);
+  }
+  return formatter.format(value);
+}
 /** Exact amount with grouped digits (1 800 000), for balances players track. */
 export function fullMoney(value: number) {
-  return new Intl.NumberFormat(getLocale() === "fr" ? "fr-FR" : "en-GB", {
-    maximumFractionDigits: 0,
-  }).format(value);
+  const locale = getLocale() === "fr" ? "fr-FR" : "en-GB";
+  return digits(value, locale, "maximumFractionDigits", 0);
 }
 /** At most three digits (12,5 M, 891 k): a fortune on a phone's small pieces. */
 export function shortMoney(value: number) {
   const millions = Math.abs(value) >= 999_500;
   const scaled = value / (millions ? 1_000_000 : 1000);
   if (Math.abs(value) < 1000) return money(value);
-  const digits = new Intl.NumberFormat(
-    getLocale() === "fr" ? "fr-CH" : "en-GB",
-    { maximumSignificantDigits: 3 },
-  ).format(scaled);
-  return `${digits}\u00a0${millions ? "M" : "k"}`;
+  const locale = getLocale() === "fr" ? "fr-CH" : "en-GB";
+  return `${digits(scaled, locale, "maximumSignificantDigits", 3)}\u00a0${millions ? "M" : "k"}`;
 }
 /** Compact amount (1,2 M, 80 k). The unit never starts a line on its own. */
 export function money(value: number) {
   const locale = getLocale() === "fr" ? "fr-CH" : "en-GB";
+  const compact = (scaled: number, fraction: number) =>
+    digits(scaled, locale, "maximumFractionDigits", fraction);
   if (Math.abs(value) >= 1_000_000)
-    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value / 1_000_000)}\u00a0M`;
-  if (Math.abs(value) >= 1000)
-    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value / 1000)}\u00a0k`;
-  return new Intl.NumberFormat(locale).format(value);
+    return `${compact(value / 1_000_000, 2)}\u00a0M`;
+  if (Math.abs(value) >= 1000) return `${compact(value / 1000, 1)}\u00a0k`;
+  return compact(value, 3);
 }
 /** An amount to compare at a glance: 7,4 M, 645 k. */
 export function roundMoney(value: number) {

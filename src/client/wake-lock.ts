@@ -1,3 +1,5 @@
+import { onTelevision } from "./display.js";
+
 /** The parts of the browser used here: older televisions lack some of them. */
 type Lock = { release(): Promise<void> };
 export type WakePage = Pick<
@@ -44,5 +46,27 @@ export function keepAwake(
     page.removeEventListener("visibilitychange", seen);
     if (lock) release(lock);
     lock = null;
+  };
+}
+
+/**
+ * Keeps the screen on, whatever it is: a television's own browser ignores the
+ * lock and only stays on for a video.
+ */
+export function keepScreenOn(): () => void {
+  const release = keepAwake();
+  if (!onTelevision()) return release;
+  let wanted = true;
+  let stop: (() => void) | undefined;
+  import("./screen-video.js").then(
+    ({ playScreenVideo }) => {
+      if (wanted) stop = playScreenVideo();
+    },
+    () => {},
+  );
+  return () => {
+    wanted = false;
+    release();
+    stop?.();
   };
 }

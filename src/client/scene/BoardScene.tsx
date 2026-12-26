@@ -47,7 +47,7 @@ import { chargeLevel, diceCharge } from "../dice-charge.js";
 import type { AnimationContext, SceneAnimator } from "../director/director.js";
 import { director, useDirector } from "../director/director.js";
 import { stillPlayer } from "../director/stills.js";
-import { isHandheld } from "../display.js";
+import { isHandheld, onTelevision } from "../display.js";
 import { useLocale } from "../i18n.js";
 import type { ClientSettings } from "../settings/store.js";
 import {
@@ -92,6 +92,7 @@ import {
   facingPlayer,
   INNER_HALF,
   isCorner,
+  LAWN_HALF,
   LAWN_TOP,
   LOT_DEPTH,
   LOT_FLOOR,
@@ -150,6 +151,15 @@ import { DiceTrail } from "./dice-trail.js";
 import { GardenTrees } from "./GardenTrees.js";
 import { Landmarks } from "./Landmarks.js";
 import {
+  basePaint,
+  GROUND,
+  laid,
+  lotGeometry,
+  PAINT,
+  PRINT,
+  standing,
+} from "./layers.js";
+import {
   KEY_DEPTH,
   KEY_RISE_STEPS,
   type LotKeys,
@@ -159,6 +169,7 @@ import { parasolGeometry } from "./models.js";
 import { outlineGeometry } from "./outline.js";
 import { type NamePlace, Pawn, pawnFigure, pawnPosition } from "./Pawn.js";
 import PickPin from "./PickPin.js";
+import { Painter } from "./painter.js";
 import { hidesPrint } from "./pawn-cover.js";
 import { isSolid } from "./pawn-look.js";
 import {
@@ -169,6 +180,7 @@ import {
   pawnScale,
   pawnSpot,
 } from "./pawn-places.js";
+import { ShadowDepth } from "./shadow-depth.js";
 import {
   onSurprisePictures,
   type SurprisePictures,
@@ -176,10 +188,12 @@ import {
 } from "./surprise-pictures.js";
 import { AMBIENT, SHADES, SUN } from "./toon.js";
 import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./town-layout.js";
+import { sendFresh } from "./uploads.js";
 import { useAmbientLife } from "./use-ambient-life.js";
 import { type ShotSubject, useBoardShot } from "./use-board-shot.js";
 import { useBoardView } from "./use-board-view.js";
 import { useDisposable } from "./use-disposable.js";
+import { useRedraw } from "./use-redraw.js";
 
 // GSAP counts a frame of over half a second as a thirtieth: on a computer that
 // draws that slowly, a roll of the dice would take half a minute.
@@ -306,7 +320,11 @@ function keepDieOnBoard(die: THREE.Object3D) {
   die.position.y = Math.max(die.position.y, LAWN_TOP + reach);
 }
 
-/** The rim around the lots and the plate under the middle, with a hollow between. */
+/**
+ * The rim around the lots and the curb around the middle, with a hollow between.
+ * The lawn only lies on the edge of the curb: a plate under all of it would come
+ * through on a small board.
+ */
 function rimGeometry() {
   const height = BOARD_TOP - LOT_FLOOR;
   const square = (half: number) =>
@@ -318,8 +336,9 @@ function rimGeometry() {
     ].map(([x, y]) => new THREE.Vector2(x, y));
   const frame = new THREE.Shape(square(RIM_HALF));
   frame.holes.push(new THREE.Path(square(BOARD_HALF - LOT_GAP / 2)));
-  const plate = new THREE.Shape(square(INNER_HALF + LOT_GAP / 2));
-  return new THREE.ExtrudeGeometry([frame, plate], {
+  const curb = new THREE.Shape(square(INNER_HALF + LOT_GAP / 2));
+  curb.holes.push(new THREE.Path(square(LAWN_HALF - 0.1)));
+  return new THREE.ExtrudeGeometry([frame, curb], {
     depth: height,
     bevelEnabled: false,
   })
@@ -331,29 +350,50 @@ function BoardBase({
   onRendered,
   boardRule,
   center,
+  shadows,
 }: {
   onRendered: () => void;
   boardRule: BoardRule;
   center: BoardCenterId;
+  /** Whether the light casts any: without them, the clear layers have nothing to show. */
+  shadows: boolean;
 }) {
   const names = useDisposable(sideNamesTexture);
   const nameFaces = useDisposable(sideNamesGeometry);
   // A two-tone edge: a darker base under a lighter rim that frames the lots.
   const lower = BASE_HALF * 2;
   const rim = useDisposable(rimGeometry);
+  const [paint] = useState(basePaint);
   return (
     <group>
-      <mesh position={[0, BOARD_BOTTOM - 0.002, 0]} receiveShadow>
-        <boxGeometry args={[200, 0.002, 200]} />
-        <shadowMaterial opacity={0.13} />
+      {/* It has no size: painted without the depth test, it only turns it on again. */}
+      <mesh name="depth-test" renderOrder={PAINT.test} frustumCulled={false}>
+        <planeGeometry args={[0, 0]} />
+        <meshBasicMaterial depthTest={false} toneMapped={false} />
       </mesh>
+      {/* The table: only the shadows on it show, over the page behind the board. */}
+      {shadows && (
+        <mesh
+          position={[0, BOARD_BOTTOM - 0.002, 0]}
+          receiveShadow
+          renderOrder={onTelevision() ? PAINT.table : 0}
+        >
+          <boxGeometry args={[200, 0.002, 200]} />
+          <shadowMaterial opacity={0.13} {...laid()} />
+        </mesh>
+      )}
       <mesh
         position={[0, (BOARD_BOTTOM + BOARD_SEAM) / 2, 0]}
         receiveShadow
         castShadow
+        renderOrder={paint.order}
       >
         <boxGeometry args={[lower, BOARD_SEAM - BOARD_BOTTOM, lower]} />
-        <meshStandardMaterial color="#a597ad" roughness={1} />
+        <meshStandardMaterial
+          color="#a597ad"
+          roughness={1}
+          depthFunc={paint.depth}
+        />
       </mesh>
       {/* Unlit: the names read the same on the side in the shade. */}
       <mesh name="side-names" geometry={nameFaces}>
@@ -362,15 +402,25 @@ function BoardBase({
           transparent
           opacity={NAME_OPACITY}
           toneMapped={false}
+          {...PRINT}
         />
       </mesh>
-      <mesh geometry={rim} receiveShadow castShadow onAfterRender={onRendered}>
+      <mesh
+        geometry={rim}
+        receiveShadow
+        castShadow
+        renderOrder={PAINT.rim}
+        onAfterRender={onRendered}
+      >
         <meshStandardMaterial color="#e9e3ed" roughness={1} />
       </mesh>
-      <BoardCenter center={center} boardRule={boardRule} />
+      <BoardCenter center={center} boardRule={boardRule} shadows={shadows} />
     </group>
   );
 }
+
+/** The sides of a space end at its print: a gap would let the lawn through. */
+const PRINT_TOP = LOT_TOP + 0.0015;
 
 /** The print of a space that steps back: the finished board stays pleasant to read. */
 const DIMMED = { choice: "#9d98a4", win: "#c6c1cf" } as const;
@@ -426,9 +476,10 @@ function TileFace({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: R3F meshes are inspected with the accessible board controls.
     <mesh
-      position={[x, LOT_TOP + 0.0015, z]}
+      position={[x, PRINT_TOP, z]}
       rotation={[-Math.PI / 2, 0, faceRotation(index)]}
       receiveShadow
+      renderOrder={PAINT.prints}
       onClick={(event) => {
         if (preview || !pickable) return;
         event.stopPropagation();
@@ -450,6 +501,7 @@ function TileFace({
         map={texture}
         color={dimmed ? DIMMED[dimmed] : unpowered ? "#7f8bab" : "#ffffff"}
         toneMapped={false}
+        {...GROUND}
       />
     </mesh>
   );
@@ -474,7 +526,17 @@ function BoardTiles({
   const boardConfig = state?.config ?? config;
   const rule = boardConfig ? boardRule(boardConfig) : "country";
   const board = getBoard(rule);
+  /** The space of each piece of the mesh, the furthest first on a television. */
+  const pieces = useMemo(() => {
+    if (!onTelevision()) return board;
+    const near = ({ index }: (typeof board)[number]) => {
+      const [x, z] = tileCenter(index);
+      return x + z;
+    };
+    return [...board].sort((one, other) => near(one) - near(other));
+  }, [board]);
   const mesh = useRef<THREE.InstancedMesh>(null);
+  const body = useDisposable(lotGeometry);
   const transforms = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
   const neutral = useMemo(() => new THREE.Color("#ece6ef"), []);
@@ -489,18 +551,18 @@ function BoardTiles({
   );
   useLayoutEffect(() => {
     if (!mesh.current) return;
-    for (const tile of board) {
+    for (const [piece, tile] of pieces.entries()) {
       const [x, z] = tileCenter(tile.index);
       const [along, depth] = tileSize(tile.index);
-      transforms.position.set(x, (LOT_FLOOR + LOT_TOP) / 2, z);
+      transforms.position.set(x, (LOT_FLOOR + PRINT_TOP) / 2, z);
       transforms.rotation.set(0, tileRotation(tile.index), 0);
       transforms.scale.set(
         along - LOT_GAP,
-        LOT_TOP - LOT_FLOOR,
+        PRINT_TOP - LOT_FLOOR,
         depth - LOT_GAP,
       );
       transforms.updateMatrix();
-      mesh.current.setMatrixAt(tile.index, transforms.matrix);
+      mesh.current.setMatrixAt(piece, transforms.matrix);
       const owner = state ? getProperty(state, tile.index)?.owner : null;
       if (shown != null)
         color.set(
@@ -514,13 +576,13 @@ function BoardTiles({
       else if (owner != null)
         color.set(PLAYER_COLORS[owner]).lerp(neutral, 0.35);
       else color.copy(neutral);
-      mesh.current.setColorAt(tile.index, color);
+      mesh.current.setColorAt(piece, color);
     }
     mesh.current.instanceMatrix.needsUpdate = true;
     mesh.current.computeBoundingSphere();
     if (mesh.current.instanceColor)
       mesh.current.instanceColor.needsUpdate = true;
-  }, [state, selected, dim, shown, transforms, color, neutral, board]);
+  }, [state, selected, dim, shown, transforms, color, neutral, pieces]);
   const salary = boardConfig?.startSalary ?? ECONOMY.startSalary;
   const pictures = useSyncExternalStore(onSurprisePictures, surprisePictures);
   return (
@@ -528,22 +590,22 @@ function BoardTiles({
       {/* biome-ignore lint/a11y/noStaticElementInteractions: R3F meshes are inspected with the accessible board controls. */}
       <instancedMesh
         ref={mesh}
-        args={[undefined, undefined, board.length]}
+        args={[body, undefined, board.length]}
         receiveShadow
         castShadow
+        renderOrder={PAINT.lots}
         onClick={(event) => {
+          const tile = pieces[event.instanceId ?? -1]?.index;
           if (
             preview ||
-            event.instanceId === undefined ||
-            (targets != null &&
-              (saleBlocked || !targets.includes(event.instanceId)))
+            tile === undefined ||
+            (targets != null && (saleBlocked || !targets.includes(tile)))
           )
             return;
           event.stopPropagation();
-          onSelect(event.instanceId);
+          onSelect(tile);
         }}
       >
-        <boxGeometry />
         <meshStandardMaterial roughness={1} />
       </instancedMesh>
       {board.map((tile) => {
@@ -619,7 +681,7 @@ function TileFocus({
             geometry={isCorner(tile) ? outlines.corner : outlines.lot}
             position={[x, LOT_TOP + 0.004, z]}
             rotation={[-Math.PI / 2, 0, tileRotation(tile)]}
-            renderOrder={2}
+            renderOrder={standing("marks", 2)}
           >
             <meshBasicMaterial
               color={
@@ -834,6 +896,7 @@ function PickHighlights({
         opacity: 0.14,
         depthWrite: false,
         toneMapped: false,
+        ...laid(),
       }),
     [],
   );
@@ -885,7 +948,7 @@ function PickHighlights({
         ref={fills}
         args={[undefined, fillMaterial, BOARD_SIZE]}
         frustumCulled={false}
-        renderOrder={1}
+        renderOrder={standing("glow", 1)}
       >
         <planeGeometry />
       </instancedMesh>
@@ -893,9 +956,9 @@ function PickHighlights({
         ref={frames}
         args={[frame, undefined, BOARD_SIZE]}
         frustumCulled={false}
-        renderOrder={2}
+        renderOrder={standing("marks", 2)}
       >
-        <meshBasicMaterial toneMapped={false} />
+        <meshBasicMaterial toneMapped={false} {...PRINT} />
       </instancedMesh>
       {!tagged &&
         picked.map((tile) => (
@@ -1057,11 +1120,20 @@ function FestivalMarkers({ state }: { state: PublicState | null }) {
   }, [festivals, golden, transform, color]);
   return (
     <>
-      <instancedMesh ref={masts} args={[undefined, undefined, 48]} castShadow>
+      <instancedMesh
+        ref={masts}
+        args={[undefined, undefined, 48]}
+        castShadow
+        renderOrder={standing("masts")}
+      >
         <cylinderGeometry args={[0.012, 0.014, 1, 6]} />
         <meshToonMaterial gradientMap={SHADES} color="#b98a3e" />
       </instancedMesh>
-      <instancedMesh ref={cords} args={[undefined, undefined, 48]}>
+      <instancedMesh
+        ref={cords}
+        args={[undefined, undefined, 48]}
+        renderOrder={standing("cords")}
+      >
         <boxGeometry args={[1, 0.006, 0.006]} />
         <meshBasicMaterial color="#6d5a3c" />
       </instancedMesh>
@@ -1069,6 +1141,7 @@ function FestivalMarkers({ state }: { state: PublicState | null }) {
         ref={flags}
         args={[pennant, undefined, 24 * BUNTING_FLAGS]}
         castShadow
+        renderOrder={standing("flags")}
       >
         <meshBasicMaterial side={THREE.DoubleSide} toneMapped={false} />
       </instancedMesh>
@@ -1176,7 +1249,11 @@ function Die({
           shadowSide={THREE.FrontSide}
         />
       </mesh>
-      <instancedMesh ref={pips} args={[undefined, pipMaterial, 21]}>
+      <instancedMesh
+        ref={pips}
+        args={[undefined, pipMaterial, 21]}
+        renderOrder={PAINT.dots}
+      >
         <circleGeometry args={[0.05, 14]} />
       </instancedMesh>
     </group>
@@ -1231,6 +1308,7 @@ function HeldCards({ state, card }: { state: PublicState; card: KeepCard }) {
       ref={cards}
       args={[undefined, undefined, SEATS.length]}
       castShadow
+      renderOrder={standing("cards")}
     >
       <boxGeometry args={[0.36, 0.012, 0.5]} />
       <meshToonMaterial gradientMap={SHADES} map={texture} />
@@ -1339,6 +1417,7 @@ function SceneContent(props: BoardProps) {
         ? []
         : [props.picked];
   const { camera, scene, invalidate, size, gl, viewport } = useThree();
+  const redraw = useRedraw();
   const cameraRef = useRef(camera);
   cameraRef.current = camera;
   const departure = useRef(onDeparture);
@@ -1352,8 +1431,10 @@ function SceneContent(props: BoardProps) {
     useDisposable(() => new DiceTrail()),
   ];
   const trailsRef = useRef(trails);
+  const shadowDepth = useDisposable(() => new ShadowDepth());
+  const painter = useDisposable(() => new Painter());
   const pipMaterial = useDisposable(
-    () => new THREE.MeshBasicMaterial({ toneMapped: false }),
+    () => new THREE.MeshBasicMaterial({ toneMapped: false, ...PRINT }),
   );
   const score = useRef<THREE.Sprite>(null);
   const scoreTextures = useRef(new Map<string, THREE.Texture>());
@@ -1367,6 +1448,7 @@ function SceneContent(props: BoardProps) {
   /** The spaces while a pawn walks over them, and the last one coming back. */
   const keys = useRef<LotKeys | null>(null);
   useFrame(() => keys.current?.hold());
+  useFrame(({ gl }) => sendFresh(gl));
   const pulse = useRef<THREE.Mesh>(null);
   const destination = useRef<THREE.Mesh>(null);
   const destinationOutlines = useMemo(
@@ -1393,8 +1475,7 @@ function SceneContent(props: BoardProps) {
   const champion = useRef<THREE.Group>(null);
   const championFlight = useRef<THREE.Group>(null);
   const cashFlight = useRef<THREE.Group>(null);
-  const cashNotes = useRef<THREE.InstancedMesh>(null);
-  const cashStraps = useRef<THREE.InstancedMesh>(null);
+  const cashBundles = useRef<THREE.InstancedMesh>(null);
   const cashTransform = useMemo(() => new THREE.Object3D(), []);
   const cashProgress = useMemo(() => ({ value: 0 }), []);
   const cashColor = useMemo(() => new THREE.Color(), []);
@@ -1591,7 +1672,7 @@ function SceneContent(props: BoardProps) {
         die.quaternion.multiplyQuaternions(tremble, held.still[index]);
         keepDieOnBoard(die);
       }
-      invalidate();
+      redraw();
     }
     function takeDice(seat: Seat) {
       restDice();
@@ -1614,7 +1695,7 @@ function SceneContent(props: BoardProps) {
     function dropDice() {
       const before = held;
       if (!before || !letGoOfDice()) return;
-      const timeline = gsap.timeline({ onUpdate: invalidate });
+      const timeline = gsap.timeline({ onUpdate: redraw });
       for (const [index, die] of dice.current.entries()) {
         if (!die) continue;
         const [x, y, z] = DIE_REST[index];
@@ -1672,7 +1753,7 @@ function SceneContent(props: BoardProps) {
       if (seat === diceSeat) return;
       restDice();
       diceSeat = seat;
-      const timeline = gsap.timeline({ onUpdate: invalidate });
+      const timeline = gsap.timeline({ onUpdate: redraw });
       const { hop, apart, height } = DICE_PASS;
       const fade = { value: 0 };
       const inks = [
@@ -1825,7 +1906,7 @@ function SceneContent(props: BoardProps) {
       return new Promise<void>((resolve) => {
         const timeline = gsap.timeline({
           paused: true,
-          onUpdate: invalidate,
+          onUpdate: redraw,
           onComplete: () => {
             timelines.current.delete(timeline);
             resolve();
@@ -1924,7 +2005,7 @@ function SceneContent(props: BoardProps) {
         onUpdate: () => {
           keys.current?.move(tile, key.offset);
           pawn.position.y = height + key.offset;
-          invalidate();
+          redraw();
         },
       });
       settling.timeScale(rate);
@@ -2122,10 +2203,8 @@ function SceneContent(props: BoardProps) {
       context: AnimationContext,
     ) {
       const flight = cashFlight.current;
-      const notes = cashNotes.current;
-      const straps = cashStraps.current;
-      if (!transfer || transfer.amount <= 0 || !flight || !notes || !straps)
-        return true;
+      const bundles = cashBundles.current;
+      if (!transfer || transfer.amount <= 0 || !flight || !bundles) return true;
       const generation = ++cashEffectGeneration;
       const lot = transfer.tile;
       const seats = context.next.players.map((player) => player.seat);
@@ -2146,10 +2225,10 @@ function SceneContent(props: BoardProps) {
       );
       const identity = transfer.to ?? transfer.from;
       cashColor.set(identity === null ? "#ffcf59" : PLAYER_COLORS[identity]);
-      notes.count = straps.count = count;
+      bundles.count = count;
       for (let index = 0; index < count; index++)
-        straps.setColorAt(index, cashColor);
-      if (straps.instanceColor) straps.instanceColor.needsUpdate = true;
+        bundles.setColorAt(index, cashColor);
+      if (bundles.instanceColor) bundles.instanceColor.needsUpdate = true;
       const updateCash = () => {
         for (let index = 0; index < count; index++) {
           const progress = THREE.MathUtils.clamp(
@@ -2170,11 +2249,9 @@ function SceneContent(props: BoardProps) {
           );
           cashTransform.scale.setScalar(0.72 + arc * 0.28);
           cashTransform.updateMatrix();
-          notes.setMatrixAt(index, cashTransform.matrix);
-          straps.setMatrixAt(index, cashTransform.matrix);
+          bundles.setMatrixAt(index, cashTransform.matrix);
         }
-        notes.instanceMatrix.needsUpdate = true;
-        straps.instanceMatrix.needsUpdate = true;
+        bundles.instanceMatrix.needsUpdate = true;
         if (context.previous)
           reserves.current?.draw(context.previous, {
             next: context.next,
@@ -2391,7 +2468,10 @@ function SceneContent(props: BoardProps) {
               );
             if (sprite) {
               timeline.call(
-                () => showScore({ seat: event.seat, dice: event.dice }),
+                () => {
+                  showScore({ seat: event.seat, dice: event.dice });
+                  context.reveal();
+                },
                 [],
                 reveal,
               );
@@ -2883,6 +2963,7 @@ function SceneContent(props: BoardProps) {
   }, [
     preview,
     invalidate,
+    redraw,
     growth,
     sparkProgress,
     sparkTransform,
@@ -2900,6 +2981,12 @@ function SceneContent(props: BoardProps) {
     if (championFlight.current) championFlight.current.visible = false;
     if (state || preview) invalidate();
   }, [state, preview, invalidate]);
+  // At every render, after the pieces it adds have their colours.
+  useLayoutEffect(() => {
+    if (!lowGraphics) shadowDepth.give(scene);
+    const board = scene.getObjectByName("board-user-view");
+    if (board && onTelevision()) painter.look(board);
+  });
   useLayoutEffect(() => {
     // Every board is a new WebGL context, with some forty shaders to build. The
     // first frame would wait for them one after the other; asked for together
@@ -2927,6 +3014,7 @@ function SceneContent(props: BoardProps) {
         <BoardBase
           boardRule={rule}
           center={center}
+          shadows={!lowGraphics}
           onRendered={() => {
             if (rendered.current) return;
             rendered.current = true;
@@ -3119,8 +3207,7 @@ function SceneContent(props: BoardProps) {
         </instancedMesh>
         <group ref={cashFlight} visible={false}>
           <CashBundles
-            notes={cashNotes}
-            straps={cashStraps}
+            bundles={cashBundles}
             capacity={CASH_TRANSFER_BUNDLES}
             frustumCulled={false}
           />

@@ -259,6 +259,30 @@ async function startFour(): Promise<{
   await Promise.all(inboxes.slice(1).map((inbox) => inbox.next("events")));
   return { credentials, inboxes, state, seq: events.toSeq };
 }
+/** What a room keeps of a roll whose dice did not come yet. */
+function readRoll(stub: DurableObjectStub) {
+  return runInDurableObject(stub, async (_instance, durableState) => {
+    const { sql } = durableState.storage;
+    const pending = sql
+      .exec<{ v: string }>("SELECT v FROM meta WHERE k='pendingDice'")
+      .toArray()[0];
+    const timers = sql
+      .exec<{ kind: string; fire_at: number }>(
+        "SELECT kind,fire_at FROM timers",
+      )
+      .toArray();
+    return {
+      seq: sql
+        .exec<{ seq: number }>("SELECT seq FROM state WHERE id=1")
+        .toArray()[0].seq,
+      pending: pending ? (JSON.parse(pending.v) as unknown) : null,
+      retryAt:
+        timers.find((timer) => timer.kind === "randomness")?.fire_at ?? null,
+      timers: timers.map((timer) => timer.kind),
+      alarm: await durableState.storage.getAlarm(),
+    };
+  });
+}
 /** Rooms saved through rules version 16 carry neither of these markers. */
 function beforeVersion17(config: GameConfig): GameConfig {
   const { shieldRule: _shield, unusableCardPay: _pay, ...older } = config;
@@ -456,18 +480,24 @@ describe("Authoritative private rooms", () => {
       },
     );
     expect(dormant.sockets).toBe(0);
-    expect(dormant.state.seq).toBe(game.seq);
+    // One pause was stored, and no move.
+    const pausedSeq = game.seq + 1;
+    expect(dormant.state.seq).toBe(pausedSeq);
     expect(dormant.timers.map((timer) => timer.kind)).toEqual([
+      "abandoned",
       "grace:0",
       "grace:1",
       "grace:2",
       "grace:3",
-      "match-end",
     ]);
     await runInDurableObject(stub, (_instance, durableState) => {
       durableState.storage.sql.exec(
         "UPDATE timers SET fire_at=? WHERE kind LIKE 'grace:%'",
         Date.now() - 1,
+      );
+      durableState.storage.sql.exec(
+        "UPDATE state SET json=json_set(json,'$.pause.startedAt',?)",
+        Date.now() - 60_001,
       );
     });
     expect(await runDurableObjectAlarm(stub)).toBe(true);
@@ -485,8 +515,6 @@ describe("Authoritative private rooms", () => {
           .toArray()[0].seq,
       }),
     );
-    // One pause was stored, and no move.
-    const pausedSeq = game.seq + 1;
     expect(sleeping.timers.map((timer) => timer.kind)).toEqual(["abandoned"]);
     expect(sleeping.alarm).toBe(sleeping.timers[0].fire_at);
     expect(sleeping.seq).toBe(pausedSeq);
@@ -531,7 +559,8 @@ describe("Authoritative private rooms", () => {
   it("expires an abandoned match once without replaying two hours of bot moves", async () => {
     const game = await startFour();
     const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
-    await Promise.all(game.inboxes.map(closeInbox));
+    // A restart drops everybody without telling the room, so it did not pause.
+    await evictDurableObject(stub, { webSockets: "close" });
     await runInDurableObject(stub, (_instance, durableState) => {
       const sql = durableState.storage.sql;
       const row = sql
@@ -565,7 +594,10 @@ describe("Authoritative private rooms", () => {
             game.seq,
           )
           .toArray()
-          .map((event) => JSON.parse(event.json) as { type: string }),
+          .flatMap(
+            (row) =>
+              (JSON.parse(row.json) as { events: { type: string }[] }).events,
+          ),
         timers: sql
           .exec<{ kind: string }>("SELECT kind FROM timers ORDER BY kind")
           .toArray()
@@ -1876,20 +1908,27 @@ describe("Authoritative private rooms", () => {
         ) as GameState;
         if (!saved.pending || saved.matchDeadline === null)
           throw new Error("Timed human decision expected");
-        // Execute the exact previous timer write sequence against the same room.
+        // Execute the exact previous timer write sequence against the same timers,
+        // in a table with the rowid that rooms had then.
+        sql.exec(
+          "CREATE TABLE previous_timers (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL)",
+        );
+        sql.exec("INSERT INTO previous_timers SELECT kind,fire_at FROM timers");
         // Cursor counters include primary-key index writes, not just total_changes().
         const previous = [
-          sql.exec("DELETE FROM timers WHERE kind IN ('bot','decision')")
-            .rowsWritten,
           sql.exec(
-            "INSERT OR REPLACE INTO timers(kind,fire_at) VALUES('match-end',?)",
+            "DELETE FROM previous_timers WHERE kind IN ('bot','decision')",
+          ).rowsWritten,
+          sql.exec(
+            "INSERT OR REPLACE INTO previous_timers(kind,fire_at) VALUES('match-end',?)",
             saved.matchDeadline,
           ).rowsWritten,
           sql.exec(
-            "INSERT OR REPLACE INTO timers(kind,fire_at) VALUES('decision',?)",
+            "INSERT OR REPLACE INTO previous_timers(kind,fire_at) VALUES('decision',?)",
             saved.pending.deadline,
           ).rowsWritten,
         ].reduce((total, count) => total + count, 0);
+        sql.exec("DROP TABLE previous_timers");
         const originalExec = sql.exec.bind(sql);
         let current = 0;
         const spy = vi
@@ -2011,16 +2050,19 @@ describe("Authoritative private rooms", () => {
       atSeq: seq,
       action: { type: "Roll" },
     });
-    const committed = await current.next("randomness");
-    expect(committed.status).toBe("committed");
-    expect(committed.commitment).toMatchObject({
-      mode: "secure",
-      round: null,
-      chainHash: null,
-    });
-    expect(committed.commitment?.availableAt).toBe(
-      committed.commitment?.committedAt,
-    );
+    expect(await answer(current, "secure-default-roll")).toBe("ack");
+    // The roll comes in one message, proof included, and only then its ack.
+    expect(
+      current.received
+        .slice(-2)
+        .map((message) => [message.type, "id" in message ? message.id : null]),
+    ).toEqual([
+      ["events", null],
+      ["ack", "secure-default-roll"],
+    ]);
+    expect(
+      current.received.filter((message) => message.type === "randomness"),
+    ).toEqual([]);
     const events = await current.next("events");
     const rolled = events.events.find((event) => event.type === "DiceRolled");
     if (rolled?.type !== "DiceRolled") throw new Error("DiceRolled expected");
@@ -2035,20 +2077,356 @@ describe("Authoritative private rooms", () => {
       verified: false,
       source: "Web Crypto / server CSPRNG",
     });
-    const resolved = await current.next("randomness");
-    expect(resolved.status).toBe("resolved");
-    expect(resolved.proof).toEqual(events.proofs?.[0].proof);
+    expect(events.proofs?.[0].proof.availableAt).toBe(
+      events.proofs?.[0].proof.committedAt,
+    );
     expect(externalFetch).not.toHaveBeenCalled();
     const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    expect(await readRoll(stub)).toMatchObject({
+      pending: null,
+      retryAt: null,
+    });
+    // The command went in with the roll: the same id is refused even after a
+    // restart, and even with a fresh sequence.
+    await evictDurableObject(stub);
+    current.send({
+      type: "intent",
+      id: "secure-default-roll",
+      atSeq: events.toSeq,
+      action: { type: "Roll" },
+    });
+    expect(await answer(current, "secure-default-roll")).toBe("duplicate");
+  });
+
+  it("still plays a secure roll that the previous build left as a commitment", async () => {
+    const { credentials, inboxes, state, seq } = await startFour();
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    const now = Date.now();
+    const commitment = {
+      mode: "secure",
+      context: JSON.stringify([
+        "polytour/dice/v1",
+        credentials[0].roomCode,
+        seq,
+        state.activeSeat,
+      ]),
+      committedAt: now,
+      availableAt: now,
+      round: null,
+      chainHash: null,
+    };
+    await runInDurableObject(stub, (_instance, durableState) => {
+      const sql = durableState.storage.sql;
+      sql.exec(
+        "INSERT INTO meta(k,v) VALUES('pendingDice',?)",
+        JSON.stringify({
+          commitment,
+          seat: state.activeSeat,
+          action: { type: "Roll" },
+          intentId: "left-behind",
+          atSeq: seq,
+        }),
+      );
+      sql.exec(
+        "INSERT INTO commands(seat,id) VALUES(?,'left-behind')",
+        state.activeSeat,
+      );
+      sql.exec("DELETE FROM timers WHERE kind='decision'");
+      sql.exec("INSERT INTO timers(kind,fire_at) VALUES('randomness',?)", now);
+    });
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    const inbox = inboxes[state.activeSeat];
+    const events = await eventsWith(inbox, "DiceRolled");
+    expect(events.proofs).toHaveLength(1);
+    expect(events.proofs?.[0].proof).toMatchObject(commitment);
+    expect(await inbox.next("randomness")).toMatchObject({
+      status: "resolved",
+      proof: events.proofs?.[0].proof,
+    });
+    const after = await readRoll(stub);
+    expect(after).toMatchObject({ pending: null, retryAt: null });
+    expect(after.seq).toBe(events.toSeq);
+    // That build kept the command in its own table, which still counts.
+    inbox.send({
+      type: "intent",
+      id: "left-behind",
+      atSeq: after.seq,
+      action: { type: "Roll" },
+    });
+    expect(await answer(inbox, "left-behind")).toBe("duplicate");
+  });
+
+  it.each([
+    ["intent", "dice"],
+    ["decision", "dice"],
+    ["intent", "storage"],
+  ] as const)(
+    "tries a secure roll again after five seconds, without an alarm loop (%s, %s failed)",
+    async (cause, failure) => {
+      const { credentials, inboxes, state, seq } = await startFour();
+      const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+      const inbox = inboxes[state.activeSeat];
+      const getRandomValues = crypto.getRandomValues.bind(crypto);
+      const broken =
+        failure === "dice"
+          ? // Only the dice ask for sixteen bytes.
+            vi.spyOn(crypto, "getRandomValues").mockImplementation(((
+              view: Uint8Array,
+            ) => {
+              if (view.byteLength === 16) throw new Error("No entropy");
+              return getRandomValues(view);
+            }) as typeof crypto.getRandomValues)
+          : await runInDurableObject(stub, (_instance, { storage }) => {
+              // The state is stored just before its events: neither may stay.
+              const exec = storage.sql.exec.bind(storage.sql);
+              return vi
+                .spyOn(storage.sql, "exec")
+                .mockImplementation(
+                  <T extends Record<string, SqlStorageValue>>(
+                    query: string,
+                    ...bindings: SqlStorageValue[]
+                  ) => {
+                    if (query.startsWith("INSERT INTO events"))
+                      throw new Error("Storage failed");
+                    return exec<T>(query, ...bindings);
+                  },
+                );
+            });
+      const before = Date.now();
+      if (cause === "intent") {
+        inbox.send({
+          type: "intent",
+          id: "unlucky",
+          atSeq: seq,
+          action: { type: "Roll" },
+        });
+        expect(await answer(inbox, "unlucky")).toBe("ack");
+      } else {
+        await runInDurableObject(stub, (_instance, durableState) => {
+          const sql = durableState.storage.sql;
+          const row = sql
+            .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+            .toArray()[0];
+          const saved = JSON.parse(row.json) as GameState;
+          sql.exec(
+            "UPDATE state SET json=? WHERE id=1",
+            JSON.stringify({
+              ...saved,
+              pending: { ...saved.pending, deadline: before - 1 },
+            }),
+          );
+          sql.exec(
+            "UPDATE timers SET fire_at=? WHERE kind='decision'",
+            before - 1,
+          );
+        });
+        expect(await runDurableObjectAlarm(stub)).toBe(true);
+      }
+      const failed = await inbox.next("randomness");
+      expect(failed.status).toBe("error");
+      expect(failed.commitment?.mode).toBe("secure");
+      const waiting = await readRoll(stub);
+      expect(waiting.seq).toBe(seq);
+      expect(waiting.pending).toMatchObject({
+        commitment: failed.commitment,
+        intentId: cause === "intent" ? "unlucky" : null,
+        atSeq: seq,
+      });
+      expect(waiting.timers).not.toContain("decision");
+      expect(waiting.retryAt).toBeGreaterThanOrEqual(before + 5000);
+      // The next alarm is the retry: nothing overdue wakes the room before it.
+      expect(waiting.alarm).toBe(waiting.retryAt);
+      inbox.send({
+        type: "intent",
+        id: "impatient",
+        atSeq: seq,
+        action: { type: "Roll" },
+      });
+      expect(await answer(inbox, "impatient")).toBe("randomness-pending");
+
+      broken.mockRestore();
+      await evictDurableObject(stub);
+      await runInDurableObject(stub, (_instance, durableState) => {
+        durableState.storage.sql.exec(
+          "UPDATE timers SET fire_at=? WHERE kind='randomness'",
+          Date.now() - 1,
+        );
+      });
+      expect(await runDurableObjectAlarm(stub)).toBe(true);
+      const events = await eventsWith(inbox, "DiceRolled");
+      expect(events.fromSeq).toBe(seq + 1);
+      expect(events.proofs?.[0].proof).toMatchObject(failed.commitment ?? {});
+      const after = await readRoll(stub);
+      expect(after).toMatchObject({ pending: null, retryAt: null });
+      expect(after.alarm).toBeGreaterThan(Date.now());
+      if (cause === "decision") return;
+      inbox.send({
+        type: "intent",
+        id: "unlucky",
+        atSeq: after.seq,
+        action: { type: "Roll" },
+      });
+      expect(await answer(inbox, "unlucky")).toBe("duplicate");
+    },
+  );
+
+  it("refuses an answer that comes twice, however long ago the first one was", async () => {
+    const { credentials, inboxes, state, seq } = await startFour();
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    const inbox = inboxes[state.activeSeat];
+    const roll = {
+      type: "intent",
+      id: "once",
+      atSeq: seq,
+      action: { type: "Roll" },
+    };
+    inbox.send(roll);
+    expect(await answer(inbox, "once")).toBe("ack");
+    inbox.send(roll);
+    expect(await answer(inbox, "once")).toBe("stale");
+    // The first answers of a match are far behind; its last ones are known by id.
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    for (let action = 0; action < 20; action += 1) {
+      now = Math.max(now + 1, (await readRoll(stub)).alarm ?? 0);
+      expect(await runDurableObjectAlarm(stub)).toBe(true);
+      const current = await readRoll(stub);
+      expect(current.seq).toBeGreaterThan(seq);
+      inbox.send(action < 10 ? { ...roll, atSeq: current.seq } : roll);
+      expect(await answer(inbox, "once")).toBe(
+        action < 10 ? "duplicate" : "stale",
+      );
+    }
+    // An accepted answer without events has no row of the log to be kept in.
+    await runInDurableObject(stub, (instance, durableState) => {
+      const saved = JSON.parse(
+        durableState.storage.sql
+          .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+          .toArray()[0].json,
+      ) as GameState;
+      const room = instance as unknown as {
+        persist(
+          state: GameState,
+          events: GameEvent[],
+          command: { seat: Seat; id: string },
+        ): void;
+      };
+      room.persist(saved, [], { seat: state.activeSeat, id: "silent" });
+    });
+    inbox.send({
+      ...roll,
+      id: "silent",
+      atSeq: (await readRoll(stub)).seq,
+    });
+    expect(await answer(inbox, "silent")).toBe("duplicate");
+  }, 20_000);
+
+  it("goes on after a secure roll whose next alarm could not be set", async () => {
+    const { credentials, inboxes, state, seq } = await startFour();
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    const inbox = inboxes[state.activeSeat];
+    await runInDurableObject(stub, (instance) => {
+      const room = instance as unknown as { scheduleAlarm(): Promise<void> };
+      vi.spyOn(room, "scheduleAlarm").mockRejectedValueOnce(
+        new Error("Alarm failed"),
+      );
+    });
+    inbox.send({
+      type: "intent",
+      id: "roll",
+      atSeq: seq,
+      action: { type: "Roll" },
+    });
+    expect(await answer(inbox, "roll")).toBe("ack");
+    const rolled = await eventsWith(inbox, "DiceRolled");
+    // The roll is stored: rolling it again would block the match for good.
+    expect(await readRoll(stub)).toMatchObject({
+      seq: rolled.toSeq,
+      pending: null,
+      retryAt: null,
+    });
     expect(
-      await runInDurableObject(
-        stub,
-        (_instance, durableState) =>
-          durableState.storage.sql
-            .exec("SELECT v FROM meta WHERE k='pendingDice'")
-            .toArray().length,
-      ),
-    ).toBe(0);
+      inbox.received.filter((message) => message.type === "randomness"),
+    ).toEqual([]);
+    // The alarm of the decision before is still there, and sets the next one.
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect((await readRoll(stub)).alarm).toBeGreaterThan(Date.now());
+  });
+
+  it("forgets a failed secure roll when another answer rolls in its place", async () => {
+    const { credentials, inboxes, state, seq } = await startFour();
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    const getRandomValues = crypto.getRandomValues.bind(crypto);
+    let failures = 1;
+    vi.spyOn(crypto, "getRandomValues").mockImplementation(((
+      view: Uint8Array,
+    ) => {
+      // Only the dice ask for sixteen bytes.
+      if (view.byteLength === 16 && failures-- > 0)
+        throw new Error("No entropy");
+      return getRandomValues(view);
+    }) as typeof crypto.getRandomValues);
+    // Two devices of one player answer together, and the first has no dice.
+    await runInDurableObject(stub, async (instance) => {
+      const room = instance as unknown as {
+        beginDice(
+          seat: Seat,
+          action: { type: "Roll" },
+          intentId: string,
+          atSeq: number,
+        ): Promise<void>;
+      };
+      await Promise.all(
+        ["television", "phone"].map((id) =>
+          room.beginDice(state.activeSeat, { type: "Roll" }, id, seq),
+        ),
+      );
+    });
+    const rolled = await eventsWith(inboxes[0], "DiceRolled");
+    expect(rolled.fromSeq).toBe(seq + 1);
+    // Its commitment is for a sequence that is gone: kept, it would refuse every
+    // answer of the match for good.
+    const after = await readRoll(stub);
+    expect(after).toMatchObject({
+      seq: rolled.toSeq,
+      pending: null,
+      retryAt: null,
+    });
+    expect(after.alarm).toBeGreaterThan(Date.now());
+  });
+
+  it("ends a match whose time ran out before a secure roll could be stored", async () => {
+    const { credentials, inboxes, state, seq } = await startFour();
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    await runInDurableObject(stub, async (instance, durableState) => {
+      const sql = durableState.storage.sql;
+      const row = sql
+        .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+        .toArray()[0];
+      sql.exec(
+        "UPDATE state SET json=? WHERE id=1",
+        JSON.stringify({
+          ...(JSON.parse(row.json) as GameState),
+          matchDeadline: Date.now() - 1,
+        }),
+      );
+      const room = instance as unknown as {
+        beginDice(
+          seat: Seat,
+          action: { type: "Roll" },
+          intentId: null,
+          atSeq: number,
+        ): Promise<void>;
+      };
+      await room.beginDice(state.activeSeat, { type: "Roll" }, null, seq);
+    });
+    const { events, proofs } = await eventsWith(inboxes[0], "GameOver");
+    expect(events.some((event) => event.type === "DiceRolled")).toBe(false);
+    expect(proofs).toBeUndefined();
+    expect(await readRoll(stub)).toMatchObject({
+      pending: null,
+      retryAt: null,
+    });
   });
 
   it("keeps scaffold health checks and rejects the removed debug handshake", async () => {
@@ -2611,6 +2989,85 @@ describe("Authoritative private rooms", () => {
     expect(snapshot.snapshot?.lastRoll).not.toBeNull();
     expect(JSON.stringify(snapshot)).not.toMatch(/rngState|"deck"|token_hash/);
   });
+
+  it("replays from any sequence, whether rows hold a batch, one event or both", async () => {
+    const { inboxes, credentials } = await startFour();
+    const [inbox] = inboxes;
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const received = () =>
+      inbox.received.filter((message) => message.type === "events");
+    // The clock plays: every decision runs out until the dice rolled three times.
+    while (received().flatMap(({ proofs }) => proofs ?? []).length < 3) {
+      const count = received().length;
+      now = Math.max(now + 1, (await readRoll(stub)).alarm ?? 0);
+      expect(await runDurableObjectAlarm(stub)).toBe(true);
+      while (received().length === count) await inbox.next("events");
+    }
+    const batches = received();
+    const events = batches.flatMap((batch) => batch.events);
+    const proofs = batches.flatMap((batch) => batch.proofs ?? []);
+    expect(events.length).toBeGreaterThan(batches.length * 2);
+    const rows = () =>
+      runInDurableObject(
+        stub,
+        (_instance, durableState) =>
+          durableState.storage.sql.exec("SELECT seq FROM events").toArray()
+            .length,
+      );
+    expect(await rows()).toBe(batches.length);
+
+    for (const batched of [batches.length, 2, 0]) {
+      // The previous build stored each event of its actions in a row of its own.
+      const old = batches.slice(0, batches.length - batched);
+      await runInDurableObject(stub, (_instance, durableState) => {
+        const sql = durableState.storage.sql;
+        for (const batch of old) {
+          sql.exec(
+            "DELETE FROM events WHERE seq BETWEEN ? AND ?",
+            batch.fromSeq,
+            batch.toSeq,
+          );
+          batch.events.forEach((event, index) => {
+            const seq = batch.fromSeq + index;
+            const receipt = proofs.find((entry) => entry.seq === seq);
+            sql.exec(
+              "INSERT INTO events(seq,json,proof) VALUES(?,?,?)",
+              seq,
+              JSON.stringify(event),
+              receipt ? JSON.stringify(receipt.proof) : null,
+            );
+          });
+        }
+      });
+      expect(await rows()).toBe(
+        batched + old.reduce((sum, batch) => sum + batch.events.length, 0),
+      );
+      await evictDurableObject(stub);
+      for (let lastSeq = 0; lastSeq < events.length; lastSeq += 1) {
+        // One replay every five seconds for each person.
+        now += 5_000;
+        inbox.messages.length = 0;
+        inbox.send({ type: "sync", lastSeq });
+        const welcome = await inbox.next("welcome");
+        expect(welcome.snapshot).toBeNull();
+        expect(welcome.randomness).toEqual({
+          status: "resolved",
+          proof: proofs[proofs.length - 1].proof,
+        });
+        expect(await inbox.next("events")).toEqual({
+          type: "events",
+          fromSeq: lastSeq + 1,
+          toSeq: events.length,
+          events: events.slice(lastSeq),
+          proofs: proofs.filter((entry) => entry.seq > lastSeq),
+        });
+      }
+    }
+    for (const { seq } of proofs)
+      expect(events[seq - 1].type).toBe("DiceRolled");
+  }, 20_000);
 
   it("resumes every seat and its deadline after a deploy restarts a live match", async () => {
     const { credentials, inboxes, state, seq } = await startFour();
@@ -5810,6 +6267,161 @@ describe("Room leader, waiting room and shared screens", () => {
     });
     expect(await answer(hostSocket, "sam-rolls")).toBe("ack");
   });
+
+  it.each(["this", "the previous"])(
+    "plays a second match after the lobby in a room created by %s build",
+    async (build) => {
+      const host = await create();
+      const inbox = await connect(host);
+      await inbox.next("welcome");
+      const stub = env.GAME_ROOM.getByName(host.roomCode);
+      if (build === "the previous") {
+        await runInDurableObject(stub, (_instance, durableState) => {
+          const { sql } = durableState.storage;
+          const tables = sql
+            .exec<{ name: string; sql: string }>(
+              "SELECT name,sql FROM sqlite_master WHERE sql LIKE '%WITHOUT ROWID'",
+            )
+            .toArray();
+          expect(tables.map(({ name }) => name).sort()).toEqual([
+            "commands",
+            "devices",
+            "members",
+            "screens",
+            "timers",
+          ]);
+          for (const table of tables) {
+            const rows = sql.exec(`SELECT * FROM ${table.name}`).toArray();
+            sql.exec(`DROP TABLE ${table.name}`);
+            sql.exec(table.sql.replace(" WITHOUT ROWID", ""));
+            for (const row of rows) {
+              const values = Object.values(row);
+              sql.exec(
+                `INSERT INTO ${table.name} VALUES(${values.map(() => "?")})`,
+                ...values,
+              );
+            }
+          }
+        });
+        await evictDurableObject(stub);
+      }
+      const rows = (table: string) =>
+        runInDurableObject(stub, (_instance, durableState) =>
+          durableState.storage.sql.exec(`SELECT * FROM ${table}`).toArray(),
+        );
+      for (let match = 0; match < 2; match += 1) {
+        expect(
+          await roomOp(inbox, "start", { type: "start", fillBots: true }),
+        ).toBe("ack");
+        const started = await eventsWith(inbox, "GameCreated");
+        expect(started.fromSeq).toBe(1);
+        expect(started.events[0].type).toBe("GameCreated");
+        const opening = await runInDurableObject(
+          stub,
+          async (instance, durableState) => {
+            const state = JSON.parse(
+              durableState.storage.sql
+                .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+                .toArray()[0].json,
+            ) as GameState;
+            const room = instance as unknown as {
+              beginDice(
+                seat: Seat,
+                action: { type: "Roll" },
+                intentId: string,
+                atSeq: number,
+              ): Promise<void>;
+            };
+            await room.beginDice(
+              state.activeSeat,
+              { type: "Roll" },
+              "roll",
+              started.toSeq,
+            );
+            return state;
+          },
+        );
+        const rolled = await eventsWith(inbox, "DiceRolled");
+        expect(rolled.fromSeq).toBe(started.toSeq + 1);
+        // Nothing of the match before is left in what a device catches up on.
+        await evictDurableObject(stub);
+        inbox.send({ type: "sync", lastSeq: 0 });
+        const welcome = await inbox.next("welcome");
+        expect(welcome.seq).toBe(rolled.toSeq);
+        expect(welcome.randomness?.proof).toEqual(rolled.proofs?.[0].proof);
+        expect((await inbox.next("events")).events).toEqual([
+          ...started.events,
+          ...rolled.events,
+        ]);
+        expect(await rows("events")).toHaveLength(2);
+        // The answer is kept with its events, the leader's order has none.
+        expect((await rows("events"))[1].json).toMatch(
+          new RegExp(`^{"command":"${opening.activeSeat}:roll","events":`),
+        );
+        expect(await rows("commands")).toEqual(
+          [...(match ? ["return"] : []), "start"].map((id) => ({
+            seat: host.seat,
+            id,
+          })),
+        );
+        if (match === 1) break;
+
+        // A long match: going back costs the same handful of rows.
+        const written = await runInDurableObject(
+          stub,
+          async (instance, durableState) => {
+            const { sql } = durableState.storage;
+            for (let seq = 1_001; seq <= 1_300; seq += 1)
+              sql.exec("INSERT INTO events(seq,json) VALUES(?,'{}')", seq);
+            const exec = sql.exec.bind(sql);
+            const cursors: SqlStorageCursor<Record<string, SqlStorageValue>>[] =
+              [];
+            const spy = vi
+              .spyOn(sql, "exec")
+              .mockImplementation(
+                <T extends Record<string, SqlStorageValue>>(
+                  query: string,
+                  ...bindings: SqlStorageValue[]
+                ) => {
+                  const cursor = exec<T>(query, ...bindings);
+                  cursors.push(cursor);
+                  return cursor;
+                },
+              );
+            const room = instance as unknown as {
+              webSocketMessage(socket: WebSocket, frame: string): Promise<void>;
+            };
+            await room.webSocketMessage(
+              durableState.getWebSockets()[0],
+              JSON.stringify({
+                type: "lobby",
+                id: "return",
+                op: { type: "return-to-lobby" },
+              }),
+            );
+            spy.mockRestore();
+            return cursors.reduce(
+              (sum, { rowsWritten }) => sum + rowsWritten,
+              0,
+            );
+          },
+        );
+        expect(written).toBeLessThan(30);
+        expect(await answer(inbox, "return")).toBe("ack");
+        const lobby = await inbox.next("welcome");
+        expect(lobby).toMatchObject({
+          seq: 0,
+          snapshot: null,
+          randomness: null,
+        });
+        expect(await rows("events")).toEqual([]);
+        expect(await rows("commands")).toEqual([
+          { seat: host.seat, id: "return" },
+        ]);
+        await evictDurableObject(stub);
+      }
+    },
+  );
 
   it("gives a room saved before the waiting room its new tables when it wakes", async () => {
     const host = await create();

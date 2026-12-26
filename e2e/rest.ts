@@ -4,7 +4,7 @@ import { expect, type Locator } from "@playwright/test";
  * Waits until these pieces stand still. Measured while they come in, they say
  * nothing about the place where the player reads them.
  */
-export async function expectAtRest(pieces: Locator) {
+export async function expectAtRest(pieces: Locator, timeout?: number) {
   let before = "";
   await expect
     .poll(
@@ -36,7 +36,7 @@ export async function expectAtRest(pieces: Locator) {
         before = now;
         return still;
       },
-      { intervals: [100] },
+      { intervals: [100], timeout },
     )
     .toBe(true);
 }

@@ -31,7 +31,8 @@ debug socket has been removed; `/api/health` remains.
   A room saved with a longer match keeps it while its other settings change.
   `{screen: true, config?}` opens a room from a television instead: every place is
   empty, the answer is `{roomCode, seat: null, token, screen: true}`, and the first
-  person who joins leads the room.
+  person who joins leads the room. Without a `config` its choices last 60 seconds
+  instead of 30 (`TELEVISION_DECISION_SECONDS`), and `/tv` starts with the same value.
   No limit is shared by all players. One internet connection (an IPv4 address or an
   IPv6 /64) creates 100 rooms at once, then one more a minute, and at most 120 attempts
   a minute reach the server. A fixed edge key (1,200/minute per Cloudflare location)
@@ -279,6 +280,42 @@ debug socket has been removed; `/api/health` remains.
   of that seat. During a `sell` decision they keep it through a batch made only of
   `PauseChanged`, `GameResumed` and `PlayerControlChanged` for other seats, because
   the seller keeps their choice too and does not send it again.
+- **A television and phones in step.** A phone without a board follows what the
+  television shows, however slowly that one draws. Newer rooms say so with
+  `stepVersion: 1` in `welcome`: without it a client sends none of these messages, and
+  a room sends them only to a device that said `step`. Neither side ever gets a message
+  it does not know, so the protocol version stays the same.
+  - `step {as: "tv" | "controller" | null}` says what the device does for the others:
+    a television somebody looks at (`null` while its page is hidden), or a phone in front
+    of one. Only a screen that was let in, or a device that said `display {tv: true}`,
+    can be a television. `lobby.inStep: true`, omitted otherwise, means that at least
+    one of each is connected. Everything below is dropped without it.
+  - `shown {seq}`, from a television only, tells that this event is on screen: the dice
+    lie still, the wheel has stopped, the card is there. It is about one message for
+    each roll and each card. With several televisions, the first one tells. A device that
+    says `step` hears the last one again, so a phone back from its board does not wait
+    for what was told in the meantime.
+  - `skip {seq}`, from a player's phone or a television, ends the event with this number
+    everywhere: what is read, so a card, a note or an announcement. A person who waits
+    for a place cannot send it. It is dropped before a television has shown the event,
+    and still counts when that television has left since.
+  - The room passes both on as sent to the other devices in step, and to nobody else.
+    `seq` is the number of an event in the match, so late news never touches the event
+    after it; each connection tells a number once and only goes up. Neither is stored,
+    acknowledged, replayed or part of the event sequence. `skip` is a sign of life,
+    `shown` and `step` are not. All count in the usual limit of a socket. After a `skip`
+    the room may only let a bot answer sooner (ARCHITECTURE.md, Timers).
+  - `music {startsAt, late}`, from a television only, tells how many milliseconds its
+    music is behind everybody else's, or before it when negative: whole numbers, 15 s at
+    most either way. `startsAt` is when the piece started on the shared timeline, and
+    names it. A piece nothing was said about is on time, and so is the next one. The room
+    passes it on to phones only, never to another television or a computer, in the lobby
+    as in a match. When several televisions tell of the same piece, the first one counts
+    until that piece ends or it is gone; one that reconnects is still the same one. The
+    room keeps the last word, only one, in the attachment of the socket that told it, and
+    a phone that says `step` later hears it.
+    Like `shown` it is not stored, acknowledged or replayed, is no sign of life and sets
+    no alarm. It is about one message for each piece, and none without a phone.
 - `return-to-lobby` discards the match
   (state, event log, commands, timers, requests) and keeps places, bots, settings and
   the frozen rules version; admitted members then take empty places, then bots'.
@@ -406,7 +443,9 @@ debug socket has been removed; `/api/health` remains.
   room and the client alike. Bots and timeouts keep selling one property at a time.
   It only adds an accepted intent, so it needs no new protocol version.
 - Each intent has an id and `atSeq`; duplicates, stale state, wrong seats, malformed
-  actions, and actions during pending entropy are rejected. Pause actions keep
+  actions, and actions during pending entropy are rejected. An accepted intent moves the
+  sequence on, so the same message again is `stale`; its id with a fresh sequence is
+  `duplicate` during the next sixteen actions. Pause actions keep
   these checks and device/local-seat authorization, but may be sent off turn.
   A solo human pauses immediately; several humans require unanimous acceptance
   within 30 seconds while gameplay continues. Permanent bots, bankrupt players
@@ -420,10 +459,15 @@ debug socket has been removed; `/api/health` remains.
   `randomness-pending` for pause intents and defer vote expiry until that roll
   resolves, preserving the commitment sequence.
 - `randomness {status,commitment?,proof?,message?}` carries the persisted roll
-  context and resolved receipt. New-room defaults use immediate server Web Crypto:
-  no beacon fetch, null round/chain/signature, `verified: false`. Saved drand rooms
-  retain their future-round commitment, waiting/error status and verified proof;
-  their committed round is unchanged on retry. The wire shapes remain compatible.
+  context and resolved receipt of a roll that has to wait. New-room defaults use
+  immediate server Web Crypto: no beacon fetch, null round/chain/signature,
+  `verified: false`. Such a roll waits for nothing, so its only message is `events`,
+  with the receipt in `proofs`, then the `ack`. Until December 2026 it also sent
+  `committed` before and `resolved` after; clients of any build take the receipt from
+  `proofs`. If the roll fails, `randomness` says `error` and the room tries the same
+  commitment again every five seconds. Saved drand rooms retain their future-round
+  commitment, waiting/error status and verified proof; their committed round is
+  unchanged on retry. The wire shapes remain compatible.
 - `events {fromSeq,toSeq,events,proofs?}` drives the shared reducer and Director.
   `CardDrawn` records a uniform draw without replacement using fresh server
   `EngineContext.chanceEntropy`, independent of seeded setup. A Detour or
@@ -555,10 +599,13 @@ missing events follow immediately in an `events` message. Current `lobby` and
 `Snapshot` = `toPublic(GameState)` (no PRNG state, no deck order), including
 `turnOrder` and the current `pending` decision with its `deadline`. Protocol 5
 also includes `pause: null | {kind: "vote", requestedBy, requiredSeats,
-acceptedSeats, deadline} | {kind: "paused", requestedBy, startedAt, unattended?}` and the
+acceptedSeats, deadline} | {kind: "paused", requestedBy, startedAt, unattended?, vote?}` and the
 real-time `pauseCooldownUntil` timestamp. `unattended: true` marks a pause that nobody
 asked for, because every player was gone; `requestedBy` then names the first human still
-in the game. A paused snapshot keeps the stored deadlines;
+in the game, and `vote` keeps the vote that was open. The room ends such a pause itself,
+with `GameResumed` (and `PauseChanged` for that vote), when a player's first `sync` comes
+less than 60 s after `startedAt`; their `welcome` already shows the match going on. After
+that time it waits for `ResumeGame`, which ends the vote as well. A paused snapshot keeps the stored deadlines;
 remaining decision and match budgets are measured at `pause.startedAt` until resume.
 `PauseChanged {pause, pauseCooldownUntil}` replaces the pause status.
 `GameResumed {seat, pending, matchDeadline}` clears it and supplies the complete
@@ -671,13 +718,14 @@ type QueueServerMessage =
 
 ## Versioning
 
-`welcome` includes `protocolVersion`. On mismatch the client shows "Update
-available" and reloads (the service worker fetches the new build). Never deploy a
-protocol change that old clients can misread silently - bump the version.
+`welcome` includes `protocolVersion`. On mismatch the client stops, says that the
+game was updated and asks the player to refresh the page, which always loads the
+latest build. Never deploy a protocol change that old clients can misread silently -
+bump the version.
 
 Every deploy restarts the Durable Objects and drops their WebSockets, so every open
 client reconnects to the new code within seconds. That reconnect's `welcome` is
 where a mismatch is caught, which is why `welcome` is never skipped. A deploy also
-removes the previous build's hashed chunks: an old client that later lazy-loads the
-3D scene gets a failed import. The client listens for Vite's `vite:preloadError` and
-reloads (after restoring the room code from the URL).
+removes the previous build's hashed chunks: an old client that did not fetch the
+match yet gets a failed import. `useMatchView` in `App.tsx` then opens the page again
+once when a match starts, and the player keeps their seat.

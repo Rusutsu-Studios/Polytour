@@ -4,10 +4,13 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import type { Action, Seat } from "../../../shared/engine/index.js";
+import { isRead } from "../../../shared/protocol/read-events.js";
 import { useDirector } from "../../director/director.js";
 import { useLocale } from "../../i18n.js";
+import { inStep } from "../../net/in-step.js";
 import { useWakeLock } from "../../useWakeLock.js";
 import {
   GiveSeat,
@@ -23,6 +26,7 @@ import {
   TakeBotSeat,
 } from "../BotTakeover.js";
 import { playerStyle } from "../board-display.js";
+import { newLook } from "../board-pick.js";
 import CoinIcon from "../CoinIcon.js";
 import DevicesButton from "../DevicesPanel.js";
 import { atTheDoor } from "../door.js";
@@ -44,6 +48,7 @@ import { usePace } from "./ControllerPace.js";
 import ControllerPlayers from "./ControllerPlayers.js";
 import ControllerResults from "./ControllerResults.js";
 import ControllerRoom from "./ControllerRoom.js";
+import ControllerSkip from "./ControllerSkip.js";
 import ControllerStory from "./ControllerStory.js";
 import ControllerWatch, { Recent } from "./ControllerWatch.js";
 import { type Choice, choiceFor, type KeptChoice, lookedAt } from "./choice.js";
@@ -54,6 +59,11 @@ type Tab = "play" | "cities" | "players" | "room";
 
 /** How long the phone says that another device was faster. */
 const OUTRUN_MS = 3_200;
+/**
+ * What was read is gone, and an answer stands where the thumb was about to pass
+ * on: it takes no tap for a moment, whether somebody skipped or time ran out.
+ */
+const LIFT_MS = 400;
 /** A connection lost for less than this is nobody's business. */
 const LOST_MS = 900;
 
@@ -82,6 +92,7 @@ export default function ControllerView({
   const { serverState, busy, starterHidden, history, reducedMotion } =
     useDirector();
   const { beat, told } = usePace();
+  const step = useSyncExternalStore(inStep.subscribe, inStep.getSnapshot);
   const moves = useMoneyMoves();
   const pawns = useSeatPawns();
   const [tab, setTab] = useState<Tab>("play");
@@ -135,7 +146,7 @@ export default function ControllerView({
     const name = state.players.find((each) => each.seat === asked?.seat)?.name;
     return shared && name ? `${name} · ${text}` : text;
   };
-  useWakeLock(playing);
+  useWakeLock(playing, game);
   useBuzz(mine ? asked : null, reducedMotion);
   // One's own turn comes before whatever was being read.
   const [answered, setAnswered] = useState(asked);
@@ -244,6 +255,19 @@ export default function ControllerView({
 
   const lost = useLasting(offline, LOST_MS);
   const outrun = useNews(room.outrun, OUTRUN_MS);
+  // Whoever plays may pass on, not only the one it is about. A television that
+  // cannot hear it yet, during an update, keeps its own time and so do they.
+  const read =
+    own !== null &&
+    busy &&
+    !paused &&
+    beat !== null &&
+    isRead(beat.event) &&
+    beat.context.seq > step.skipped &&
+    (step.kept || !lobby?.tv)
+      ? beat
+      : null;
+  const lifting = useGone(read?.id ?? null, LIFT_MS);
   const status = finished
     ? t("Partie terminée", "Match over")
     : paused
@@ -301,7 +325,7 @@ export default function ControllerView({
       (state.pause?.unattended || (pause.solo && !pause.open));
     play = (
       <section className="ctl-stage ctl-paused" role="status">
-        {own !== null && <PlayerAvatar seat={face ?? own} mood="asleep" />}
+        {own !== null && <PlayerAvatar seat={face ?? own} />}
         <h2>{t("Partie en pause", "Game paused")}</h2>
         {state.pause?.unattended && (
           <p>
@@ -408,13 +432,14 @@ export default function ControllerView({
         className="ctl"
         data-tab={tab}
         data-turn={mine || undefined}
+        data-lifting={lifting || undefined}
         style={face === null ? undefined : playerStyle(face)}
       >
         <header className="ctl-head">
           {player ? (
             <PlayerAvatar
               seat={player.seat}
-              mood={player.bankrupt ? "dizzy" : paused ? "asleep" : "calm"}
+              mood={player.bankrupt ? "out" : "calm"}
             />
           ) : (
             <span className="ctl-visitor" aria-hidden="true">
@@ -516,12 +541,19 @@ export default function ControllerView({
               onCopy={() => void copyRoom()}
               onGive={give}
               onRules={() => pause.show("rules", false)}
-              onSettings={() => pause.show("game", false)}
+              onSettings={() => pause.show("audio", false)}
               onHelp={onHelp}
               onLeave={onLeave}
             />
           )}
         </main>
+        {tab === "play" && read && (
+          <ControllerSkip
+            key={read.id}
+            everybody={step.kept}
+            onSkip={() => inStep.tell({ type: "skip", seq: read.context.seq })}
+          />
+        )}
         <nav
           className="ctl-tabs"
           aria-label={t("Pages de la manette", "Controller pages")}
@@ -565,6 +597,7 @@ export default function ControllerView({
       </div>
       {pause.open && (
         <PauseMenu
+          controller
           initialSettingsTab={pause.open.tab}
           rules={{ config, disabled: true, onChange: () => {} }}
           requests={seatRequests || undefined}
@@ -667,22 +700,20 @@ function useLook(
 ) {
   const sent = useRef<string | null>(null);
   const tile = asked ? lookedAt(asked, choice) : null;
-  const seat = asked?.seat ?? null;
   useEffect(() => {
     if (paused) return;
-    if (seat === null) {
+    if (asked === null) {
       sent.current = null;
       return;
     }
-    const look = `${seat}:${tile}`;
-    if (sent.current === look || (sent.current === null && tile === null))
-      return;
+    const look = newLook(sent.current, asked, tile);
+    if (look === null) return;
     const timer = setTimeout(() => {
       sent.current = look;
-      consider(tile, seat);
+      consider(tile, asked.seat);
     }, 90);
     return () => clearTimeout(timer);
-  }, [seat, tile, paused, consider]);
+  }, [asked, tile, paused, consider]);
 }
 
 /** A tap in the hand when it is one's turn, on the phones that can. */
@@ -701,4 +732,16 @@ function useNews(count: number, ms: number): boolean {
     return () => clearTimeout(timer);
   }, [count, seen, ms]);
   return count !== seen;
+}
+
+/** True for a moment once what had this number is there no more. */
+function useGone(id: number | null, ms: number): boolean {
+  const [last, setLast] = useState(id);
+  useEffect(() => {
+    if (id === last) return;
+    if (last === null) return setLast(id);
+    const timer = setTimeout(() => setLast(id), ms);
+    return () => clearTimeout(timer);
+  }, [id, last, ms]);
+  return last !== null && id !== last;
 }

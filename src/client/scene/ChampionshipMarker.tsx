@@ -21,6 +21,8 @@ import {
 } from "./board-layout.js";
 import { championshipTagTexture } from "./board-textures.js";
 import { goldMatcap, haloTexture, trophyGeometry } from "./Landmarks.js";
+import { standing } from "./layers.js";
+import { SPINS } from "./painter.js";
 import { SHADES } from "./toon.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -122,7 +124,7 @@ export function ChampionshipCup({
           toneMapped={false}
         />
       </sprite>
-      <mesh ref={cup} geometry={geometry} castShadow>
+      <mesh ref={cup} geometry={geometry} castShadow userData={SPINS}>
         <meshMatcapMaterial matcap={gold} side={THREE.DoubleSide} />
       </mesh>
       {tag && (
@@ -162,7 +164,10 @@ export default function ChampionshipMarker({
   const pole = championshipPole(state, host.tile);
   return (
     <group ref={markerRef}>
-      <mesh position={[x, LOT_TOP + pole / 2, z]}>
+      <mesh
+        position={[x, LOT_TOP + pole / 2, z]}
+        renderOrder={standing("pole")}
+      >
         <cylinderGeometry args={[0.017, 0.02, pole, 8]} />
         <meshToonMaterial gradientMap={SHADES} color="#d99a1e" />
       </mesh>

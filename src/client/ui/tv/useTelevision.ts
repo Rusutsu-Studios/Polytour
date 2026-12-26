@@ -1,5 +1,4 @@
 import { useLayoutEffect } from "react";
-import { keepAwake } from "../../wake-lock.js";
 import { followRemote } from "./remote-navigation.js";
 import { setTvStage } from "./stage.js";
 import "./tv.css";
@@ -9,7 +8,7 @@ export function useTelevision(active: boolean) {
   // Before the paint, and before the board measures the pieces around it.
   useLayoutEffect(() => {
     if (!active) return;
-    const stops = [setTvStage(), followRemote(), keepAwake()];
+    const stops = [setTvStage(), followRemote()];
     return () => {
       for (const stop of stops) stop();
     };

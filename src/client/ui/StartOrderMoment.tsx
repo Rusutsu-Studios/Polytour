@@ -17,7 +17,7 @@ import PlayerAvatar from "./PlayerAvatar.js";
 import Show, { Confetti, ShowDialog, ShowTitle } from "./Show.js";
 import { useSeatPawns } from "./seat-pawns.js";
 import { somethingOpen } from "./skip-key.js";
-import { OPENING_MS } from "./start-order-timing.js";
+import { OPENING_MS, TV_BOARD_WAIT_MS } from "./start-order-timing.js";
 import { cardPlace } from "./table.js";
 import { LEAVE_MS } from "./useLeaving.js";
 import "./StartOrderMoment.css";
@@ -57,20 +57,35 @@ const BOARD_WAIT_MS = 2500;
 const RESULT_MS = 2000;
 /** A shorter spin would only be a flicker: the answer is simply there. */
 const SHORTEST_SPIN_MS = 900;
+/** A television may never draw smoothly: its board is enough after this. */
+const TV_CALM_MS = 1000;
+/** A television whose wheel does not even turn gives the match back after this. */
+const TV_STUCK_MS = 6000;
 
 type StartMoment = {
   state: PublicState;
   reducedMotion: boolean;
   /** 0 shows the answer at once. */
   spinMs: number;
+  /** The pointer has stopped, and everybody may know. */
+  onSettled: () => void;
 };
 
-/** The server's selected starter, presented once in the ordered event queue. */
-export default function StartOrderMoment() {
+/**
+ * The server's selected starter, presented once in the ordered event queue. On
+ * a computer it keeps to the time the room reserved for it. A television takes
+ * the whole wheel from when it can be seen, however long its board took: the
+ * phones in front of it wait until it says who starts.
+ */
+export default function StartOrderMoment({ tv }: { tv: boolean }) {
   const { busy } = useDirector();
   const [moment, setMoment] = useState<StartMoment | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const needsFocus = useRef(false);
+  const television = useRef(tv);
+  useEffect(() => {
+    television.current = tv;
+  }, [tv]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -99,7 +114,9 @@ export default function StartOrderMoment() {
             ? document.activeElement
             : null;
         needsFocus.current = false;
-        const { reducedMotion, playbackRate } = context;
+        const slow = television.current;
+        const { reducedMotion } = context;
+        const playbackRate = slow ? 1 : context.playbackRate;
         const totalMs = DECISION_TIMING.startAnimation / playbackRate;
         const startedAt = performance.now();
         return new Promise<void>((done) => {
@@ -107,7 +124,8 @@ export default function StartOrderMoment() {
           // Played over a loading scene, it would never be seen.
           const wait = {
             board: MATCH_BOARD,
-            limitMs: BOARD_WAIT_MS / playbackRate,
+            limitMs: slow ? TV_BOARD_WAIT_MS : BOARD_WAIT_MS / playbackRate,
+            ...(slow && { calmMs: TV_CALM_MS }),
           };
           stopWaiting = whenBoardReady(wait, () => {
             stopWaiting?.();
@@ -116,14 +134,20 @@ export default function StartOrderMoment() {
             if (somethingOpen()) return complete();
             // The reserved time ran while the board loaded. A slow computer may have
             // used it all: the answer still stays long enough to be read.
-            const leftMs = totalMs - (performance.now() - startedAt);
+            const leftMs = slow
+              ? totalMs
+              : totalMs - (performance.now() - startedAt);
             const leaveMs = reducedMotion ? 0 : LEAVE_MS;
-            timer = setTimeout(
-              () => {
+            const closeIn = (ms: number) => {
+              clearTimeout(timer);
+              timer = setTimeout(() => {
                 setMoment(null);
                 timer = setTimeout(complete, leaveMs);
-              },
-              Math.max(leftMs - leaveMs, RESULT_MS / playbackRate),
+              }, ms);
+            };
+            const readMs = RESULT_MS / playbackRate;
+            closeIn(
+              slow ? totalMs + TV_STUCK_MS : Math.max(leftMs - leaveMs, readMs),
             );
             const spinMs = Math.min(
               DECISION_TIMING.startSpinAnimation / playbackRate,
@@ -134,6 +158,12 @@ export default function StartOrderMoment() {
               reducedMotion,
               // The draw is the point: the wheel turns on the slowest computer too.
               spinMs: spinMs < SHORTEST_SPIN_MS ? 0 : spinMs,
+              onSettled() {
+                director.revealStarter();
+                context.reveal();
+                // Read from when it is there: a slow television is late.
+                if (slow && resolve === done) closeIn(readMs);
+              },
             });
           });
         });
@@ -167,7 +197,7 @@ export default function StartOrderMoment() {
 }
 
 function StartOrder({
-  moment: { state, reducedMotion, spinMs },
+  moment: { state, reducedMotion, spinMs, onSettled },
 }: {
   moment: StartMoment;
 }) {
@@ -175,8 +205,8 @@ function StartOrder({
   const pawns = useSeatPawns();
   const [settled, setSettled] = useState(spinMs === 0);
   useEffect(() => {
-    if (settled) director.revealStarter();
-  }, [settled]);
+    if (settled) onSettled();
+  }, [settled, onSettled]);
   const starterName =
     state.players.find((player) => player.seat === state.activeSeat)?.name ??
     t("Le premier joueur", "The first player");

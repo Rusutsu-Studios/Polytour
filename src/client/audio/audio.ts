@@ -1,12 +1,15 @@
 import { Howl, Howler } from "howler";
 import type { Seat } from "../../shared/engine/index.js";
 import { director } from "../director/director.js";
+import { inStep } from "../net/in-step.js";
 import { serverClock } from "../net/server-clock.js";
+import type { MusicMedia } from "../screen-video.js";
 import { getSettings, subscribeSettings } from "../settings/store.js";
 import { audioUrl, SOUND_IDS, type SoundId } from "./catalogue.js";
 import { GameSounds } from "./game-sounds.js";
 import { AUDIO_TIMING, MIX, volumeGain } from "./mix.js";
 import { MusicPlayer } from "./music.js";
+import { tellPlace } from "./tell-place.js";
 import { openTrack } from "./track.js";
 
 function after(delay: number, callback: () => void) {
@@ -18,7 +21,11 @@ function after(delay: number, callback: () => void) {
  * Starts the music and the game sounds. Loaded after the first interaction, so
  * neither this code nor any audio file weighs on the first screen.
  */
-export function startAudio(localSeats: () => readonly Seat[]) {
+export function startAudio(
+  localSeats: () => readonly Seat[],
+  /** What plays the music on a television, which needs a picture with it. */
+  openPlayer?: () => MusicMedia,
+) {
   const effects = new Map<SoundId, Howl>();
   const loadEffects = () => {
     if (effects.size) return;
@@ -26,9 +33,17 @@ export function startAudio(localSeats: () => readonly Seat[]) {
       effects.set(sound, new Howl({ src: [audioUrl(sound)] }));
   };
   const music = new MusicPlayer({
-    open: openTrack,
+    open: (id, position, on) =>
+      openTrack(
+        id,
+        position,
+        on,
+        openPlayer,
+        () => inStep.getSnapshot().follows,
+      ),
     after,
     now: () => serverClock.now(),
+    oneAtATime: openPlayer !== undefined,
   });
   let soundGain = 0;
   const playing = new Map<SoundId, number>();
@@ -76,12 +91,23 @@ export function startAudio(localSeats: () => readonly Seat[]) {
   };
   const follow = () =>
     music.setScene(director.getSnapshot().viewState ? "game" : "lobby");
+  // A phone keeps step with the television in front of it, music and sounds.
+  const keepStep = () => {
+    const { follows, shown, music: place } = inStep.getSnapshot();
+    sounds.pass(follows ? shown : null);
+    if (follows && place) music.playBeside(place);
+  };
   follow();
   sync();
+  keepStep();
   const stops = [
     director.registerPresenter(sounds),
     director.subscribe(follow),
     subscribeSettings(sync),
+    inStep.subscribe(keepStep),
+    ...(openPlayer
+      ? [tellPlace({ place: () => music.place(), step: inStep, after })]
+      : []),
   ];
   document.addEventListener("visibilitychange", sync);
   return () => {

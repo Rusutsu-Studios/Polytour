@@ -9,6 +9,7 @@ import {
 import type { RoomConfig, RoomCredentials } from "../shared/protocol/index.js";
 import {
   nameToSend,
+  newRoomConfig,
   RoomCodeSchema,
   RoomConfigSchema,
 } from "../shared/protocol/index.js";
@@ -37,7 +38,12 @@ import { RoomRequestError } from "./net/room-response.js";
 import { noteController, ownSeat } from "./net/saved-seats.js";
 import { useCloudflarePing } from "./net/use-cloudflare-ping.js";
 import { useSeatOffer } from "./net/use-seat-offer.js";
-import { loadMatchView, matchFilesLost, preloadMatch } from "./preload.js";
+import {
+  loadMatchView,
+  matchFilesLost,
+  preloadMatch,
+  preloadSounds,
+} from "./preload.js";
 import { updateSettings, useSettings } from "./settings/store.js";
 import { SeatGiven } from "./ui/AbsentPlayers.js";
 import AppFooter from "./ui/AppFooter.js";
@@ -64,9 +70,8 @@ import TvLink from "./ui/tv/TvLink.js";
 import TvLobby from "./ui/tv/TvLobby.js";
 import TvProblem from "./ui/tv/TvProblem.js";
 import { useTelevision } from "./ui/tv/useTelevision.js";
+import { useWakeLock } from "./useWakeLock.js";
 import "./ui/phone.css";
-
-const DEFAULT_CONFIG = RoomConfigSchema.parse({});
 
 /** What went wrong on the first page, and which of its two forms says so. */
 type FormError = { from: "play" | "join"; message: string };
@@ -183,7 +188,9 @@ function App() {
       `${url.pathname}${url.search}${url.hash}`,
     );
   }, [streamer]);
-  const [config, setConfig] = useState<RoomConfig>(DEFAULT_CONFIG);
+  const [config, setConfig] = useState<RoomConfig>(() =>
+    newRoomConfig(arrival.tv),
+  );
   const [loading, setLoading] = useState(false);
   const entering = useRef(false);
   const [formError, setFormError] = useState<FormError | null>(null);
@@ -215,26 +222,23 @@ function App() {
     setChosenDisplay(next);
   }
   const display: Display = credentials?.screen ? "tv" : chosenDisplay;
-  const room = useRoom(credentials, display === "tv");
+  const room = useRoom(credentials, display);
   useClosedDoor(room, streamer);
-  /** A television at the door of a locked room shows nothing of it yet. */
-  const atDoor =
-    room.you?.screen != null &&
-    room.lobby?.screens?.find((entry) => entry.id === room.you?.screen)
-      ?.asks === true;
+  const { atDoor } = room;
   const token = credentials?.token;
   const seated = room.you !== null && room.you.seat !== null;
   useEffect(() => {
     if (token && seated) noteController(token, chosenDisplay === "controller");
   }, [token, seated, chosenDisplay]);
   const tvEntry = !credentials && window.location.pathname === "/tv";
-  useTelevision(tvEntry || (credentials !== null && display === "tv"));
+  const television = tvEntry || (credentials !== null && display === "tv");
+  useTelevision(television);
+  useWakeLock(television, serverState ?? room.lobby);
   useGameAudio(
     // A television plays the sounds of the whole table around it.
     display === "tv"
       ? (room.lobby?.seats ?? []).map((entry) => entry.seat)
       : deviceSeats(room.lobby, room.you?.seat ?? null),
-    credentials !== null && display === "controller",
   );
   // Measuring costs requests, so it only runs while somebody can read it.
   const [debugOpen, setDebugOpen] = useState(false);
@@ -446,7 +450,18 @@ function App() {
     setInvitationCode(null);
     setJoinCode("");
     setFormError(null);
-    setConfig((current) => ({ ...current, randomnessMode: "secure" }));
+    setConfig((current) => {
+      const usual = newRoomConfig(false).decisionSeconds;
+      return {
+        ...current,
+        randomnessMode: "secure",
+        // A television that showed the room of a computer opens its own as ever.
+        ...(credentials?.screen &&
+          current.decisionSeconds === usual && {
+            decisionSeconds: newRoomConfig(true).decisionSeconds,
+          }),
+      };
+    });
     director.reset(null);
     setSelected(null);
     // A television goes back to the page that opens rooms on televisions.
@@ -488,7 +503,8 @@ function App() {
       isPhone());
   useEffect(() => {
     if (!light) preloadMatch();
-  }, [light]);
+    else if (display === "controller") preloadSounds();
+  }, [light, display]);
   useEffect(() => {
     if (isGame) setHomeSettingsTab(null);
   }, [isGame]);
@@ -558,7 +574,11 @@ function App() {
         data-reduced-motion={reducedMotion}
       >
         {/* On a controller, the wheel is on the television. */}
-        {display === "controller" ? <ControllerPace /> : <StartOrderMoment />}
+        {display === "controller" ? (
+          <ControllerPace />
+        ) : (
+          <StartOrderMoment tv={display === "tv"} />
+        )}
         {!isGame && (
           <AppHeader
             tv={

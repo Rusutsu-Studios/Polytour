@@ -55,14 +55,16 @@
   outline: none;
 }
 .pause-close,
-.pause-back {
+.pause-back,
+.pause-sound {
   position: absolute;
   top: 9px;
 }
 .pause-close {
   right: 11px;
 }
-.pause-back {
+.pause-back,
+.pause-sound {
   left: 11px;
 }
 .pause-back svg {

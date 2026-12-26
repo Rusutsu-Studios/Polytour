@@ -136,9 +136,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tv-seat[data-away] .player-avatar {
-  filter: grayscale(0.7);
-}
 .tv-seat-crown {
   position: absolute;
   top: -13px;

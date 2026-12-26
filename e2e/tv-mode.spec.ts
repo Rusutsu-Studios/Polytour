@@ -42,7 +42,13 @@ test("a television opens a table and follows the match without a seat", async ({
     tv.getByRole("button", { name: /Afficher une salle/ }),
   ).toBeFocused();
   await tv.keyboard.press("ArrowUp");
+  const opened = tv.waitForRequest("**/api/rooms");
   await tv.keyboard.press("Enter");
+  // A choice lasts longer there: players look up at the board, then down again.
+  expect((await opened).postDataJSON()).toMatchObject({
+    screen: true,
+    config: { decisionSeconds: 60 },
+  });
   const code = await codeOn(tv);
   const table = tv.locator(".tv-seats");
   await expect(table.getByText("Place libre")).toHaveCount(8);
@@ -80,6 +86,9 @@ test("a television opens a table and follows the match without a seat", async ({
   await expect(tv.locator(".decision-popup")).toHaveCount(0);
   await expect(tv.getByText(/liste d’attente|spectateur/i)).toHaveCount(0);
 
+  // Anna's computer does not wait for the television, which shows the whole wheel
+  // and may still hold its answer: the remote works on the page once it is gone.
+  await expect(tv.locator(".start-order-dialog[open]")).toHaveCount(0);
   // The way in stays one press away, for a phone or somebody who arrives late.
   await tv.keyboard.press("ArrowDown");
   await expect(tv.getByRole("button", { name: "Rejoindre" })).toBeFocused();

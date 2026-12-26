@@ -168,6 +168,24 @@ function room() {
   };
 }
 
+/** Nobody there, out of the game or neither: only the colour of a piece changes. */
+const LOOKS = {
+  coloured: "none",
+  dull: "saturate(0.4)",
+  grey: /^grayscale\(1\)/,
+};
+/** A piece always stands the same way. */
+async function expectPiece(page: Page, seat: Seat, look: keyof typeof LOOKS) {
+  const piece = page.locator(
+    `.player-card[data-seat="${seat}"] .player-medallion .avatar-pawn`,
+  );
+  await expect(piece).toHaveCSS("filter", LOOKS[look]);
+  for (const each of [piece, piece.locator("..")]) {
+    await expect(each).toHaveCSS("transform", "none");
+    await expect(each).toHaveCSS("animation-name", "none");
+  }
+}
+
 test("the leader gives the place of a player who is gone to a friend", async ({
   page: alice,
   browser,
@@ -201,10 +219,13 @@ test("the leader gives the place of a player who is gone to a friend", async ({
     await expect(banner).toContainText("Êtes-vous toujours là ?");
     await expect(card).not.toHaveAttribute("data-absent");
     await expect(replace).toHaveCount(0);
+    await expectPiece(alice, 1, "coloured");
     // Later the room believes Bo is gone: a key is still enough.
     table.bo({ absent: true, missed: 2 });
     await expect(banner).toContainText("On vous croit absent.");
     await expect(card).toHaveAttribute("data-absent");
+    await expect(card).toContainText("Absent");
+    await expectPiece(alice, 1, "dull");
     expect(former.count("here")).toBe(0);
     await bo.keyboard.press("Shift");
     await expect.poll(() => former.count("here")).toBe(1);
@@ -218,8 +239,11 @@ test("the leader gives the place of a player who is gone to a friend", async ({
     await expect(lead).toBeVisible();
     table.bo({ online: false });
     await expect(lead).toHaveCount(0);
+    await expect(card).toContainText("Hors ligne");
+    await expectPiece(alice, 1, "dull");
     table.bo({});
     await expect(lead).toBeVisible();
+    await expectPiece(alice, 1, "coloured");
     await alice.keyboard.press("Escape");
 
     // Nobody waits yet: the leader learns how to invite somebody.
@@ -327,6 +351,7 @@ test("the room only asks who is there while a place can still be lost", async ({
   // Zoé still plays on Bo's computer, so there is a place left to keep.
   table.bankrupt(1);
   await expect(bo.locator(".player-card.bankrupt")).toHaveCount(1);
+  await expectPiece(bo, 1, "grey");
   await expect(banner).toBeVisible();
   table.bankrupt(1, 2);
   await expect(banner).toHaveCount(0);

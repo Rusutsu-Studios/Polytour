@@ -26,10 +26,11 @@ import {
 } from "../../shared/protocol/index.js";
 import { DEBUG_PING_RESPONSE } from "../../shared/protocol/room-diagnostics.js";
 import { director } from "../director/director.js";
-import { isHandheld } from "../display.js";
+import { type Display, isHandheld } from "../display.js";
 import { translate } from "../i18n.js";
 import { watchReturns } from "./coming-back.js";
 import { sellerKeepsLooking } from "./considering.js";
+import { inStep } from "./in-step.js";
 import { RoomDebugController } from "./room-debug.js";
 import {
   parseRoomResponse,
@@ -46,6 +47,7 @@ import {
 import { serverClock } from "./server-clock.js";
 import { parseServerMessage } from "./server-message.js";
 import { answeredElsewhere } from "./shared-answers.js";
+import { useInStep } from "./use-in-step.js";
 
 const STORAGE_KEY = "polytour-room-v1";
 /** How long controls stay still after the room asked to slow down. */
@@ -138,8 +140,9 @@ export type RoomIdentity = Extract<ServerMessage, { type: "welcome" }>["you"];
 /** A code to show a player, who adds a device to that seat with it. */
 export type SeatLink = { seat: Seat; key: string; expiresAt: number };
 
-/** `tv`: this device shows the TV display, which the room tells the others. */
-export function useRoom(credentials: RoomCredentials | null, tv = false) {
+/** `display`: what this device shows, of which the others hear what they need. */
+export function useRoom(credentials: RoomCredentials | null, display: Display) {
+  const tv = display === "tv";
   const [lobby, setLobby] = useState<LobbyState | null>(null);
   const [you, setYou] = useState<RoomIdentity | null>(null);
   const [connection, setConnection] = useState<Connection>("offline");
@@ -162,6 +165,8 @@ export function useRoom(credentials: RoomCredentials | null, tv = false) {
   const pending = pendingOp !== null;
   /** The last code this device asked for, until it is used or replaced. */
   const [link, setLink] = useState<SeatLink | null>(null);
+  /** The room passes on what a television has shown: older ones do not. */
+  const [keepsStep, setKeepsStep] = useState(false);
   /** How often another device of this player answered before this one. */
   const [outrun, setOutrun] = useState(0);
   const present = useRef({ lobby, you });
@@ -407,7 +412,9 @@ export function useRoom(credentials: RoomCredentials | null, tv = false) {
                 ? null
                 : message.randomness,
             );
-            director.reset(message.snapshot);
+            inStep.reset(message.seq);
+            setKeepsStep(message.stepVersion !== undefined);
+            director.reset(message.snapshot, message.seq);
             setPendingOp(null);
             pendingId.current = null;
             if (requestTimer.current) clearTimeout(requestTimer.current);
@@ -647,6 +654,11 @@ export function useRoom(credentials: RoomCredentials | null, tv = false) {
           case "considering":
             setConsidering({ seat: message.seat, tile: message.tile });
             break;
+          case "shown":
+          case "skip":
+          case "music":
+            inStep.hear(message);
+            break;
           case "pong":
             serverClock.receive(ws, message);
             break;
@@ -800,6 +812,21 @@ export function useRoom(credentials: RoomCredentials | null, tv = false) {
     ws.send(JSON.stringify({ type: "display", tv } satisfies ClientMessage));
   }, [connection, seated, tv]);
 
+  // A television at the door of a locked room shows nothing of it yet.
+  const atDoor =
+    you?.screen !== undefined &&
+    lobby?.screens?.find((entry) => entry.id === you.screen)?.asks === true;
+  // The board of a visitor who waits for a place is no television to the room,
+  // until that place is theirs.
+  const visiting = tv && !seated && you?.screen === undefined;
+  // After the display, which the room has to know first.
+  useInStep({
+    socket,
+    online: connection === "online" && keepsStep,
+    display: you === null || atDoor || visiting ? null : display,
+    lobby,
+  });
+
   async function leave(): Promise<boolean> {
     if (leavingRequest.current) return false;
     if (!credentials) return true;
@@ -936,6 +963,7 @@ export function useRoom(credentials: RoomCredentials | null, tv = false) {
     dismissed,
     halted,
     considering,
+    atDoor,
     outrun,
     start: (fillBots = true) => lobbyOp({ type: "start", fillBots }),
     settings: (config: RoomConfig) => lobbyOp({ type: "settings", config }),

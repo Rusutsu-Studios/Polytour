@@ -19,6 +19,7 @@ import type {
   SeatInfo,
 } from "../shared/engine/index.js";
 import {
+  animationBudget,
   applyAction,
   applyTimeout,
   botAction,
@@ -30,6 +31,7 @@ import {
   isLegalAction,
   legalActions,
   pauseUnattended,
+  resumeUnattended,
   toPublic,
 } from "../shared/engine/index.js";
 import type {
@@ -52,8 +54,10 @@ import {
   REMOVED_REASON,
   RoomConfigSchema,
   SEAT_GIVEN_CODE,
+  STEP_VERSION,
   UNLINKED_REASON,
 } from "../shared/protocol/index.js";
+import { afterReading, isRead } from "../shared/protocol/read-events.js";
 import {
   DEBUG_PING_REQUEST,
   DEBUG_PING_RESPONSE,
@@ -106,6 +110,8 @@ type Missed = {
   /** When the last of them ran out. */
   last: number;
 };
+/** How late a television plays the piece that started then. */
+type MusicPlace = { startsAt: number; late: number };
 type Attachment = {
   /** The device's own seat; null while its person waits for a place. */
   seat: Seat | null;
@@ -119,6 +125,12 @@ type Attachment = {
   tv?: boolean;
   /** It let its player's last decision run out, and nobody has touched it since. */
   silent?: boolean;
+  /** A television that tells what it has shown, or a phone that waits for it. */
+  step?: "tv" | "controller";
+  /** The last event of this match it told, or heard, as shown; or told as skipped. */
+  told?: { shown?: number; skip?: number };
+  /** On a television: how late its music is, for the phones that come after. */
+  music?: MusicPlace;
   synced: boolean;
   departing?: boolean;
   /** Who plays in the place this device had: its first message hears so. */
@@ -132,6 +144,11 @@ type Attachment = {
   presentAt?: number;
   workerDiagnostics?: WorkerDiagnostics;
 };
+type StepDevice = {
+  socket: WebSocket;
+  as: "tv" | "controller";
+  music?: MusicPlace;
+};
 type PendingDice = {
   commitment: DiceCommitment;
   seat: Seat;
@@ -139,6 +156,11 @@ type PendingDice = {
   intentId: string | null;
   atSeq: number;
 };
+/**
+ * One row holds every event of one action, as `{command?,events}` under the
+ * sequence of the last one: the command comes first, for `commandUsed`. A match
+ * begun before that also holds rows of one bare event each.
+ */
 type EventRow = { seq: number; json: string; proof: string | null };
 /** Closes the devices of someone who left the room. */
 const LEFT_REASON = "Left room";
@@ -148,16 +170,33 @@ const MAX_WAITING = 8;
 const MAX_REMOVED = 32;
 /** A lobby, or a lobby the leader brought back, expires after two hours. */
 const LOBBY_LIFETIME = 7_200_000;
-/** How long a device may stay disconnected before the room plays without it. */
+/**
+ * How long a device may stay disconnected before the room plays without it. A
+ * match that everybody left waits paused, and goes on by itself within that time.
+ */
 const RECONNECT_GRACE = 60_000;
+/**
+ * A match goes on by itself this often without a move in between. Then it waits
+ * for a tap, so a page that reloads without end stops writing pauses.
+ */
+const SELF_RESUMES = 5;
 /** Someone who waits for a place has this long to open their connection. */
 const ARRIVAL_GRACE = 10_000;
 /** A change of display tells the whole room, so it counts as several messages. */
 const DISPLAY_COST = 5;
 /** A paused match, or one without an end in sight, waits this long for players. */
 const ABANDONED_LIFETIME = 7 * 86_400_000;
+/** An alarm closer than this moves to its timer rather than ring for nothing. */
+const ALARM_AT_HAND = 1_000;
 /** How often one connection, or one person, may have past events sent again. */
 const REPLAY_INTERVAL = 5_000;
+/** A television this many answers behind has more to show than one card. */
+const HURRY_ANSWERS = 4;
+/**
+ * The id of an answer is looked for in this many actions. An older answer is
+ * refused for its sequence, like any answer that comes twice.
+ */
+const COMMAND_LOOKBACK = 16;
 /** The last dice proof is looked for in this many events, not in all of them. */
 const PROOF_LOOKBACK = 200;
 /**
@@ -264,6 +303,26 @@ async function hashToken(token: string): Promise<string> {
   ).join("");
 }
 
+/** The events of one row, each under its own sequence, and the dice receipt. */
+function readEvents({ seq, json, proof }: EventRow) {
+  const saved = JSON.parse(renameChanceCardsInEvent(json)) as
+    | GameEvent
+    | { events: GameEvent[] };
+  const events = "events" in saved ? saved.events : [saved];
+  const first = seq - events.length + 1;
+  return {
+    events: events.map((event, index) => ({ seq: first + index, event })),
+    proofs: proof
+      ? [
+          {
+            seq: first + events.findIndex(({ type }) => type === "DiceRolled"),
+            proof: JSON.parse(proof) as DiceProof,
+          },
+        ]
+      : [],
+  };
+}
+
 export class GameRoom extends DurableObject<Env> {
   private deletingRoom = false;
   private schemaReady = false;
@@ -295,25 +354,30 @@ export class GameRoom extends DurableObject<Env> {
     // People waiting for a place: an approval, the next game, or the seat of a
     // bot or of a player who is gone.
     this.ctx.storage.sql.exec(
-      "CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL, approved INTEGER NOT NULL, joined_at INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL, approved INTEGER NOT NULL, joined_at INTEGER NOT NULL) WITHOUT ROWID",
     );
     // A local player shares the controller seat's device and token.
     this.ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS local_seats (seat INTEGER PRIMARY KEY, controller INTEGER NOT NULL)",
     );
     this.ctx.storage.sql.exec(
-      "CREATE TABLE IF NOT EXISTS screens (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, joined_at INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS screens (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, joined_at INTEGER NOT NULL) WITHOUT ROWID",
     );
     // The device a player came with keeps its token in `seats`; these are the
     // ones they added, and the last code each place asked for to add one.
     this.ctx.storage.sql.exec(
-      "CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, seat INTEGER NOT NULL, token_hash TEXT NOT NULL, joined_at INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, seat INTEGER NOT NULL, token_hash TEXT NOT NULL, joined_at INTEGER NOT NULL) WITHOUT ROWID",
     );
     this.ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS links (seat INTEGER PRIMARY KEY, key_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, device TEXT)",
     );
   }
 
+  /**
+   * A table with a text key keeps an index beside its rows, and every insertion is
+   * billed for both. WITHOUT ROWID makes them one; a room saved before keeps the
+   * tables it has. `meta` needs its rowid: it is the order of the last departures.
+   */
   private initializeSchema(): void {
     if (this.schemaReady) return;
     this.ctx.storage.sql.exec(
@@ -326,16 +390,20 @@ export class GameRoom extends DurableObject<Env> {
       "CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY CHECK(id=1), seq INTEGER NOT NULL, json TEXT NOT NULL)",
     );
     this.ctx.storage.sql.exec(
+      "CREATE TABLE IF NOT EXISTS timers (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL) WITHOUT ROWID",
+    );
+    this.createMatchTables();
+    this.createPeopleTables();
+    this.schemaReady = true;
+  }
+  /** The two tables that grow with a match: each match starts with empty ones. */
+  private createMatchTables(): void {
+    this.ctx.storage.sql.exec(
       "CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY, json TEXT NOT NULL, proof TEXT)",
     );
     this.ctx.storage.sql.exec(
-      "CREATE TABLE IF NOT EXISTS timers (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS commands (seat INTEGER NOT NULL, id TEXT NOT NULL, PRIMARY KEY(seat,id)) WITHOUT ROWID",
     );
-    this.ctx.storage.sql.exec(
-      "CREATE TABLE IF NOT EXISTS commands (seat INTEGER NOT NULL, id TEXT NOT NULL, PRIMARY KEY(seat,id))",
-    );
-    this.createPeopleTables();
-    this.schemaReady = true;
   }
 
   private openSockets(): WebSocket[] {
@@ -1480,6 +1548,7 @@ export class GameRoom extends DurableObject<Env> {
       screens.some(({ online, asks }) => online && !asks)
         ? { tv: true as const }
         : {}),
+      ...(this.stepSockets().length ? { inStep: true as const } : {}),
       status: !saved
         ? "lobby"
         : saved.state.status === "finished"
@@ -1674,8 +1743,9 @@ export class GameRoom extends DurableObject<Env> {
       this.markPresent(entry.seat);
       // They left the screen they shared, which shows a player less from now on.
       if (settled) this.broadcast({ type: "lobby", lobby: this.lobby() });
-      await this.updateTimers();
     }
+    // A screen or a spectator may be the first one back after a restart.
+    await this.updateTimers();
     return new Response(null, {
       status: 101,
       webSocket: pair[0],
@@ -1778,6 +1848,199 @@ export class GameRoom extends DurableObject<Env> {
       if (socket !== from && other?.synced)
         this.send(socket, { type: "considering", seat, tile: message.tile });
     }
+  }
+  private stepDevices(): StepDevice[] {
+    return this.openSockets().flatMap((socket) => {
+      const other = socket.deserializeAttachment() as Attachment | null;
+      return other?.synced && other.step
+        ? [{ socket, as: other.step, music: other.music }]
+        : [];
+    });
+  }
+  /**
+   * The devices that keep in step: televisions, and phones without a board in
+   * front of them. None unless both are here, so that nothing is said to nobody.
+   */
+  private stepSockets(): StepDevice[] {
+    const devices = this.stepDevices();
+    return (["tv", "controller"] as const).every((as) =>
+      devices.some((device) => device.as === as),
+    )
+      ? devices
+      : [];
+  }
+  /**
+   * Passes on what a television has shown, or what somebody has read there. It
+   * names an event of this match, and each connection tells an event only once.
+   * It is worth a moment: nothing is stored, and nobody answers. Returns whether
+   * the others heard it.
+   */
+  private passOn(
+    from: WebSocket,
+    attachment: Attachment,
+    { type, seq }: Extract<ClientMessage, { type: "shown" | "skip" }>,
+  ): boolean {
+    const devices = this.stepSockets();
+    if (!devices.length || seq <= (attachment.told?.[type] ?? 0)) return false;
+    if (type === "shown") {
+      const last = this.ctx.storage.sql
+        .exec<{ seq: number }>("SELECT seq FROM state WHERE id=1")
+        .toArray()[0];
+      if (!last || seq > last.seq) return false;
+    } else if (
+      // Nobody has read what no television has shown.
+      !devices.some(({ socket }) => {
+        const other = socket.deserializeAttachment() as Attachment | null;
+        return (other?.told?.shown ?? 0) >= seq;
+      })
+    )
+      return false;
+    attachment.told = { ...attachment.told, [type]: seq };
+    from.serializeAttachment(attachment);
+    for (const { socket } of devices) {
+      if (socket === from) continue;
+      this.send(socket, { type, seq });
+      if (type === "shown") this.noteShown(socket, seq);
+    }
+    return true;
+  }
+  /**
+   * Whoever heard that an event is on screen knows it as well as the television
+   * that told it, which may leave in the middle of it.
+   */
+  private noteShown(socket: WebSocket, seq: number): void {
+    const other = socket.deserializeAttachment() as Attachment;
+    other.told = {
+      ...other.told,
+      shown: Math.max(seq, other.told?.shown ?? 0),
+    };
+    socket.serializeAttachment(other);
+  }
+  /**
+   * The phones play their music along with a television. When there are several,
+   * the first one that tells of a piece leads for that piece: phones that follow
+   * each in turn would jump back and forth. Only its attachment keeps the word,
+   * for the phones that come later.
+   */
+  private passMusic(
+    from: WebSocket,
+    attachment: Attachment,
+    { startsAt, late }: MusicPlace,
+  ): void {
+    const devices = this.stepDevices();
+    const { music, screen, seat, device } = attachment;
+    if (music?.startsAt === startsAt && music.late === late) return;
+    const others = devices.flatMap(({ socket, music }) =>
+      music && socket !== from
+        ? [{ socket, its: socket.deserializeAttachment() as Attachment }]
+        : [],
+    );
+    // A connection that the network lost still counts as open for a while: what
+    // this same television told there is not the word of another one.
+    if (
+      others.some(
+        ({ its }) =>
+          its.music?.startsAt === startsAt &&
+          (its.screen !== screen || its.seat !== seat || its.device !== device),
+      )
+    )
+      return;
+    // One word at a time: what another one told of is over.
+    for (const { socket, its } of others)
+      socket.serializeAttachment({ ...its, music: undefined });
+    attachment.music = { startsAt, late };
+    from.serializeAttachment(attachment);
+    for (const { socket, as } of devices)
+      if (as === "controller")
+        this.send(socket, { type: "music", startsAt, late });
+  }
+  /**
+   * A bot waits until everybody has seen what opens its decision, so it answers
+   * as much sooner as they read faster. Only when nobody has a board of their
+   * own, on which the same card is still open. The engine decides nothing by it.
+   */
+  private async hurryBot(
+    saved: { state: GameState; seq: number },
+    seq: number,
+  ): Promise<void> {
+    const opensAt = decisionOpensAt(saved.state);
+    const answersAt = botDecisionAt(saved.state);
+    if (opensAt === null || answersAt === null) return;
+    const boards = this.openSockets().some((socket) => {
+      const other = socket.deserializeAttachment() as Attachment | null;
+      return other?.synced === true && other.step === undefined;
+    });
+    if (boards) return;
+    // A television further behind than that catches up by itself.
+    const events = this.eventsFrom(seq, HURRY_ANSWERS);
+    const [read, ...left] = events;
+    if (events.at(-1)?.seq !== saved.seq || !isRead(read.event)) return;
+    const at =
+      Date.now() +
+      afterReading(read.event) +
+      animationBudget(left.map(({ event }) => event)) +
+      (answersAt - opensAt);
+    // Only a bot that already waits has this timer.
+    const moved = this.ctx.storage.sql.exec(
+      "UPDATE timers SET fire_at=? WHERE kind='bot' AND fire_at>?",
+      at,
+      at,
+    ).rowsWritten;
+    if (moved) await this.scheduleAlarm();
+  }
+  /** The saved events from this one on, over this many answers of the room. */
+  private eventsFrom(seq: number, answers: number) {
+    return this.ctx.storage.sql
+      .exec<EventRow>(
+        "SELECT seq,json,NULL AS proof FROM events WHERE seq>=? ORDER BY seq LIMIT ?",
+        seq,
+        answers,
+      )
+      .toArray()
+      .flatMap((row) => readEvents(row).events)
+      .filter((entry) => entry.seq >= seq);
+  }
+  /** The others only hear it when the first one arrives, or the last one goes. */
+  private changeStep(
+    socket: WebSocket,
+    attachment: Attachment,
+    as: "tv" | "controller" | null,
+  ): void {
+    const television = attachment.screen
+      ? !this.asksToShow(attachment.screen)
+      : attachment.tv === true;
+    if (
+      (attachment.step ?? null) === as ||
+      (as === "tv" && !television) ||
+      (as === "controller" && (television || attachment.screen))
+    )
+      return;
+    const before = this.stepSockets().length > 0;
+    attachment.step = as ?? undefined;
+    // It tells its place again: its music stopped while nobody looked at it.
+    attachment.music = undefined;
+    socket.serializeAttachment(attachment);
+    if (before !== this.stepSockets().length > 0) {
+      attachment.tokens -= DISPLAY_COST;
+      socket.serializeAttachment(attachment);
+      this.broadcast({ type: "lobby", lobby: this.lobby() });
+    }
+    if (as === "controller") {
+      const music = this.stepDevices().find((device) => device.music)?.music;
+      if (music) this.send(socket, { type: "music", ...music });
+    }
+    // A phone that showed the board until now, or its only television: it would
+    // wait in vain for what was told in the meantime.
+    const shown = Math.max(
+      0,
+      ...this.stepSockets().map(({ socket: each }) => {
+        const other = each.deserializeAttachment() as Attachment;
+        return other.told?.shown ?? 0;
+      }),
+    );
+    if (!as || !shown) return;
+    this.send(socket, { type: "shown", seq: shown });
+    this.noteShown(socket, shown);
   }
   private reject(
     socket: WebSocket,
@@ -1889,6 +2152,18 @@ export class GameRoom extends DurableObject<Env> {
         });
       return;
     }
+    // A television says this by itself, about once a roll: it is no sign of
+    // life, and the state of the match has nothing to do with it.
+    if (message.type === "shown") {
+      if (attachment.synced && attachment.step === "tv")
+        this.passOn(socket, attachment, message);
+      return;
+    }
+    if (message.type === "music") {
+      if (attachment.synced && attachment.step === "tv")
+        this.passMusic(socket, attachment, message);
+      return;
+    }
     let saved: { state: GameState; seq: number } | null;
     try {
       // A lobby has frozen versions before its first game state is written.
@@ -1900,18 +2175,22 @@ export class GameRoom extends DurableObject<Env> {
         "incompatible-saved-match",
       );
     }
-    if (message.type === "sync") {
-      this.sync(socket, attachment, message.lastSeq);
-      return;
-    }
+    if (message.type === "sync")
+      return this.sync(socket, attachment, message.lastSeq);
     if (!attachment.synced) return;
     if (message.type === "display") {
       if (attachment.seat === null || (attachment.tv === true) === message.tv)
         return;
       attachment.tokens -= DISPLAY_COST;
       attachment.tv = message.tv;
+      // It says next what it does for the others in this display.
+      attachment.step = undefined;
       socket.serializeAttachment(attachment);
       this.broadcast({ type: "lobby", lobby: this.lobby() });
+      return;
+    }
+    if (message.type === "step") {
+      this.changeStep(socket, attachment, message.as);
       return;
     }
     // Whatever a person does here proves they are there, even a refused choice.
@@ -1932,6 +2211,17 @@ export class GameRoom extends DurableObject<Env> {
     if (message.type === "here") return;
     if (message.type === "consider")
       return this.consider(socket, attachment, message, saved?.state ?? null);
+    if (message.type === "skip") {
+      // Whoever only watches waits like everybody else.
+      if (
+        attachment.step &&
+        (attachment.seat !== null || attachment.screen) &&
+        this.passOn(socket, attachment, message) &&
+        saved
+      )
+        await this.hurryBot(saved, message.seq);
+      return;
+    }
     if (message.type === "lobby")
       return this.handleLobby(socket, attachment, message);
     if (attachment.seat === null)
@@ -2036,12 +2326,15 @@ export class GameRoom extends DurableObject<Env> {
     await this.scheduleAlarm();
   }
 
-  private sync(
+  private async sync(
     socket: WebSocket,
     attachment: Attachment,
     lastSeq: number | null,
-  ): void {
+  ): Promise<void> {
     const arriving = !attachment.synced;
+    // Before the welcome: their screen never shows a pause that ends with it.
+    const resumed =
+      arriving && attachment.seat !== null && this.resumeFor(attachment.seat);
     // An admitted person coming back to an open lobby place takes it now.
     let current = attachment;
     const seated = Boolean(current.member) && this.seatWaitingMembers();
@@ -2052,9 +2345,10 @@ export class GameRoom extends DurableObject<Env> {
     // Asking for the state again is no news for the others.
     if (arriving || seated || led)
       this.broadcast({ type: "lobby", lobby: this.lobby() });
-    if (current.seat === null || !(arriving || seated)) return;
-    for (const seat of this.controlledSeats(current.seat))
-      this.broadcast({ type: "presence", seat, status: "online" });
+    if (current.seat !== null && (arriving || seated))
+      for (const seat of this.controlledSeats(current.seat))
+        this.broadcast({ type: "presence", seat, status: "online" });
+    if (resumed) await this.scheduleAlarm();
   }
 
   private welcome(
@@ -2081,6 +2375,7 @@ export class GameRoom extends DurableObject<Env> {
       type: "welcome",
       protocolVersion: PROTOCOL_VERSION,
       roomDebugVersion: ROOM_DEBUG_VERSION,
+      stepVersion: STEP_VERSION,
       you: {
         seat: attachment.seat,
         member: attachment.member ?? null,
@@ -2100,6 +2395,8 @@ export class GameRoom extends DurableObject<Env> {
           : null,
     });
     attachment.synced = true;
+    // The events of the next match are counted from one again.
+    attachment.told = undefined;
     socket.serializeAttachment(attachment);
     if (replay && lastSeq !== null && lastSeq < seq) {
       const rows = this.ctx.storage.sql
@@ -2107,20 +2404,18 @@ export class GameRoom extends DurableObject<Env> {
           "SELECT seq,json,proof FROM events WHERE seq>? ORDER BY seq",
           lastSeq,
         )
-        .toArray();
+        .toArray()
+        .map(readEvents);
+      // The first row may begin with events this device already has.
+      const missed = (entry: { seq: number }) => entry.seq > lastSeq;
       this.send(socket, {
         type: "events",
         fromSeq: lastSeq + 1,
         toSeq: seq,
-        events: rows.map(
-          (row) => JSON.parse(renameChanceCardsInEvent(row.json)) as GameEvent,
+        events: rows.flatMap(({ events }) =>
+          events.filter(missed).map(({ event }) => event),
         ),
-        proofs: rows
-          .filter((row) => row.proof)
-          .map((row) => ({
-            seq: row.seq,
-            proof: JSON.parse(row.proof as string) as DiceProof,
-          })),
+        proofs: rows.flatMap(({ proofs }) => proofs.filter(missed)),
       });
     }
   }
@@ -2143,12 +2438,21 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   private commandUsed(seat: Seat, id: string): boolean {
+    const { sql } = this.ctx.storage;
     return (
-      this.ctx.storage.sql
+      sql
         .exec("SELECT id FROM commands WHERE seat=? AND id=?", seat, id)
+        .toArray().length > 0 ||
+      sql
+        .exec(
+          "SELECT seq FROM (SELECT seq,json FROM events ORDER BY seq DESC LIMIT ?) WHERE instr(json,?)=1",
+          COMMAND_LOOKBACK,
+          `{"command":${JSON.stringify(`${seat}:${id}`)},`,
+        )
         .toArray().length > 0
     );
   }
+  /** For what leaves no events, or no sequence that refuses it a second time. */
   private rememberCommand(seat: Seat, id: string): void {
     this.ctx.storage.sql.exec(
       "INSERT INTO commands(seat,id) VALUES(?,?)",
@@ -2630,10 +2934,13 @@ export class GameRoom extends DurableObject<Env> {
     this.persist(
       result.state,
       result.events,
-      { seat: this.hostSeat(), id: message.id },
+      undefined,
       undefined,
       false,
-      () => this.writeMeta("allowances", allowances),
+      () => {
+        this.writeMeta("allowances", allowances);
+        this.rememberCommand(this.hostSeat(), message.id);
+      },
     );
     this.send(socket, { type: "ack", id: message.id });
     await this.scheduleAlarm();
@@ -2756,9 +3063,10 @@ export class GameRoom extends DurableObject<Env> {
       former?.token_hash != null
         ? this.socketsWhere((attachment) => attachment.seat === op.seat)
         : [];
-    this.persist(state, events, { seat, id }, undefined, false, () => {
+    this.persist(state, events, undefined, undefined, false, () => {
       this.ensureSeatColumns();
       this.writeMeta("allowances", allowances);
+      this.rememberCommand(seat, id);
       for (const { seat: place, token_hash } of [
         former,
         ...this.devices(),
@@ -2837,8 +3145,10 @@ export class GameRoom extends DurableObject<Env> {
     this.ctx.storage.transactionSync(() => {
       this.writeMeta("allowances", allowances);
       this.ctx.storage.sql.exec("DELETE FROM state");
-      this.ctx.storage.sql.exec("DELETE FROM events");
-      this.ctx.storage.sql.exec("DELETE FROM commands");
+      // A DELETE is billed for each row it removes, a whole match here.
+      this.ctx.storage.sql.exec("DROP TABLE events");
+      this.ctx.storage.sql.exec("DROP TABLE commands");
+      this.createMatchTables();
       this.ctx.storage.sql.exec("DELETE FROM timers");
       this.ctx.storage.sql.exec(
         "DELETE FROM meta WHERE k='pendingDice' OR k LIKE 'takeover:%' OR k LIKE 'missed:%' OR k LIKE 'claim:%'",
@@ -2863,6 +3173,7 @@ export class GameRoom extends DurableObject<Env> {
   private persist(
     state: GameState,
     events: readonly GameEvent[],
+    /** The answer that caused this, kept with its events. */
     command?: { seat: Seat; id: string },
     proof?: DiceProof,
     clearDice = false,
@@ -2879,15 +3190,17 @@ export class GameRoom extends DurableObject<Env> {
         toSeq,
         JSON.stringify(state),
       );
-      events.forEach((event, index) => {
+      if (events.length)
         this.ctx.storage.sql.exec(
           "INSERT INTO events(seq,json,proof) VALUES(?,?,?)",
-          fromSeq + index,
-          JSON.stringify(event),
-          proof && index === proofIndex ? JSON.stringify(proof) : null,
+          toSeq,
+          JSON.stringify({
+            command: command && `${command.seat}:${command.id}`,
+            events,
+          }),
+          proof && proofIndex >= 0 ? JSON.stringify(proof) : null,
         );
-      });
-      if (command) this.rememberCommand(command.seat, command.id);
+      else if (command) this.rememberCommand(command.seat, command.id);
       if (clearDice) {
         this.ctx.storage.sql.exec("DELETE FROM meta WHERE k='pendingDice'");
         this.ctx.storage.sql.exec("DELETE FROM timers WHERE kind='randomness'");
@@ -2927,23 +3240,84 @@ export class GameRoom extends DurableObject<Env> {
       Date.now(),
     );
     const pending: PendingDice = { commitment, seat, action, intentId, atSeq };
+    if (commitment.mode === "secure") return this.rollNow(pending);
+    this.commitDice(pending);
+    this.broadcast({ type: "randomness", status: "committed", commitment });
+    await this.scheduleAlarm();
+  }
+
+  /** Stores a roll whose dice are still to come. */
+  private commitDice(pending: PendingDice): void {
     this.ctx.storage.transactionSync(() => {
       this.writeMeta("pendingDice", pending);
-      if (intentId) this.rememberCommand(seat, intentId);
+      if (pending.intentId)
+        this.rememberCommand(pending.seat, pending.intentId);
       this.ctx.storage.sql.exec(
         "DELETE FROM timers WHERE kind IN ('bot','decision','pause-vote')",
       );
       this.ctx.storage.sql.exec(
         "INSERT OR REPLACE INTO timers(kind,fire_at) VALUES('randomness',?)",
-        commitment.availableAt,
+        pending.commitment.availableAt,
       );
     });
-    this.broadcast({ type: "randomness", status: "committed", commitment });
-    // Secure dice resolve in this request. Do not wake an extra alarm at now+1
-    // for a commitment that finishDice is about to clear. The previous durable
-    // decision/match alarm remains a recovery path if this request is interrupted.
-    if (commitment.mode === "secure") await this.finishDice();
-    else await this.scheduleAlarm();
+  }
+
+  /**
+   * The server's own dice wait for nothing: the roll, its proof and its command
+   * are stored once, and sent once with the events. Only a roll that fails is
+   * stored as a commitment, which the alarm tries again.
+   */
+  private async rollNow(pending: PendingDice): Promise<void> {
+    try {
+      const result = await resolveDice(pending.commitment);
+      const saved = this.readState();
+      if (saved?.seq === pending.atSeq)
+        this.applyRoll(saved.state, pending, result, false);
+      await this.scheduleAlarm();
+    } catch {
+      const saved = this.readState();
+      // Whatever fails once the roll is stored must not roll a second time.
+      if (saved?.seq !== pending.atSeq || saved.state.status !== "active")
+        return;
+      this.commitDice(pending);
+      await this.retryDice(pending.commitment);
+    }
+  }
+
+  /** Plays a roll with its dice. False when the match was over before it. */
+  private applyRoll(
+    state: GameState,
+    { seat, action, intentId }: PendingDice,
+    { dice, proof }: Awaited<ReturnType<typeof resolveDice>>,
+    /** The command of a stored commitment is remembered already. */
+    committed: boolean,
+  ): boolean {
+    const command = intentId && !committed ? { seat, id: intentId } : undefined;
+    const now = Date.now();
+    if (state.matchDeadline !== null && now >= state.matchDeadline) {
+      const ended = applyTimeout(state, createEngineContext(now));
+      this.persist(ended.state, ended.events, command, undefined, true);
+      this.broadcast({ type: "lobby", lobby: this.lobby() });
+      return false;
+    }
+    const context = createEngineContext(now, dice);
+    const applied = action
+      ? applyAction(state, seat, action, context)
+      : { ok: true as const, ...applyTimeout(state, context) };
+    if (!applied.ok) throw new Error(applied.error.message);
+    // A vote may expire while a legacy beacon is pending. Keep its committed
+    // sequence stable until the roll resolves, then clear the vote in this batch.
+    const expiredVote = expirePauseVote(applied.state, now);
+    // No commitment may outlive the sequence it was made for: it could never be
+    // played, and every answer would wait for it.
+    this.persist(
+      expiredVote.state,
+      [...applied.events, ...expiredVote.events],
+      command,
+      proof,
+      true,
+    );
+    return true;
   }
 
   private async finishDice(): Promise<void> {
@@ -2966,75 +3340,44 @@ export class GameRoom extends DurableObject<Env> {
         saved.state.pause?.kind === "paused"
       )
         return;
-      if (
-        saved.state.matchDeadline !== null &&
-        Date.now() >= saved.state.matchDeadline
-      ) {
-        const ended = applyTimeout(
-          saved.state,
-          createEngineContext(Date.now()),
-        );
-        this.persist(ended.state, ended.events, undefined, undefined, true);
-        this.broadcast({ type: "lobby", lobby: this.lobby() });
-        await this.scheduleAlarm();
-        return;
-      }
-      const applied = pending.action
-        ? applyAction(
-            saved.state,
-            pending.seat,
-            pending.action,
-            createEngineContext(Date.now(), result.dice),
-          )
-        : {
-            ok: true as const,
-            ...applyTimeout(
-              saved.state,
-              createEngineContext(Date.now(), result.dice),
-            ),
-          };
-      if (!applied.ok) throw new Error(applied.error.message);
-      // A vote may expire while a legacy beacon is pending. Keep its committed
-      // sequence stable until the roll resolves, then clear the vote in this batch.
-      const expiredVote = expirePauseVote(applied.state, Date.now());
-      this.persist(
-        expiredVote.state,
-        [...applied.events, ...expiredVote.events],
-        undefined,
-        result.proof,
-        true,
-      );
-      this.broadcast({
-        type: "randomness",
-        status: "resolved",
-        proof: result.proof,
-      });
-      await this.scheduleAlarm();
+      if (this.applyRoll(saved.state, pending, result, true))
+        this.broadcast({
+          type: "randomness",
+          status: "resolved",
+          proof: result.proof,
+        });
+      // Everybody may have left while the beacon was on its way.
+      await this.updateTimers();
     } catch {
       if (
         !this.readMeta("pendingDice") ||
         this.readState()?.state.status !== "active"
       )
         return;
-      if (this.seatedSockets().length === 0) {
-        await this.updateTimers();
-        return;
-      }
-      this.ctx.storage.sql.exec(
-        "INSERT OR REPLACE INTO timers(kind,fire_at) VALUES('randomness',?)",
-        Date.now() + 5000,
-      );
-      this.broadcast({
-        type: "randomness",
-        status: "error",
-        commitment: pending.commitment,
-        message:
-          pending.commitment.mode === "drand"
-            ? "Le tirage vérifiable est indisponible. La même balise sera réessayée, sans modifier les dés."
-            : "Le tirage serveur est indisponible. Le serveur réessaie automatiquement.",
-      });
-      await this.scheduleAlarm();
+      await this.retryDice(pending.commitment);
     }
+  }
+
+  /** Tries a stored commitment again soon, or once somebody is back. */
+  private async retryDice(commitment: DiceCommitment): Promise<void> {
+    if (this.seatedSockets().length === 0) {
+      await this.updateTimers();
+      return;
+    }
+    this.ctx.storage.sql.exec(
+      "INSERT OR REPLACE INTO timers(kind,fire_at) VALUES('randomness',?)",
+      Date.now() + 5000,
+    );
+    this.broadcast({
+      type: "randomness",
+      status: "error",
+      commitment,
+      message:
+        commitment.mode === "drand"
+          ? "Le tirage vérifiable est indisponible. La même balise sera réessayée, sans modifier les dés."
+          : "Le tirage serveur est indisponible. Le serveur réessaie automatiquement.",
+    });
+    await this.scheduleAlarm();
   }
 
   private refreshTimers(
@@ -3134,40 +3477,100 @@ export class GameRoom extends DurableObject<Env> {
       );
     }
   }
-  private async updateTimers(): Promise<void> {
-    const state = this.readState()?.state ?? null;
+  /** What follows from who is here now: each grace, a pause, then the timers. */
+  private followPlayers(): void {
+    const state = this.readState()?.state;
     if (state) this.startMissingGrace(state);
-    this.refreshTimers(state);
+    this.pauseEmptyRoom();
+    this.refreshTimers();
+  }
+  private async updateTimers(): Promise<void> {
+    this.followPlayers();
     await this.scheduleAlarm();
   }
   /**
-   * Everybody left, on purpose or not, and nobody came back in time: the match
-   * waits for them, paused at the moment the last one went.
+   * No player is connected any more, on purpose or not: the match waits for
+   * them at once, paused at the moment the last one went.
    */
-  private pauseEmptyRoom(leftAt: number): void {
-    const awaited = this.ctx.storage.sql
-      .exec("SELECT kind FROM timers WHERE kind LIKE 'grace:%' LIMIT 1")
-      .toArray().length;
+  private pauseEmptyRoom(): void {
     // A committed roll keeps its place in the sequence of events.
     if (
-      awaited ||
       this.seatedSockets().length ||
       this.readMeta<PendingDice>("pendingDice")
     )
       return;
     const saved = this.readState();
-    if (!saved) return;
-    const paused = pauseUnattended(saved.state, leftAt);
+    if (!saved || saved.state.pause?.kind === "paused") return;
+    // Each departure starts a grace, so the last to end tells when it was. It is
+    // only long ago in a match saved before the room paused at once.
+    const row = this.ctx.storage.sql
+      .exec<{ last: number | null }>(
+        "SELECT MAX(fire_at) AS last FROM timers WHERE kind LIKE 'grace:%'",
+      )
+      .toArray()[0];
+    const paused = pauseUnattended(
+      saved.state,
+      row?.last ? row.last - RECONNECT_GRACE : Date.now(),
+    );
     if (paused.events.length) this.persist(paused.state, paused.events);
   }
+  /**
+   * A reload, a phone that locks, another network or a deploy takes seconds. The
+   * match that paused meanwhile goes on by itself for the first player back; one
+   * that waited longer asks them first.
+   */
+  private resumeFor(seat: Seat): boolean {
+    const saved = this.readState();
+    const pause = saved?.state.pause;
+    const now = Date.now();
+    if (
+      !saved ||
+      pause?.kind !== "paused" ||
+      !pause.unattended ||
+      now - pause.startedAt >= RECONNECT_GRACE ||
+      this.onlyPausedLately()
+    )
+      return false;
+    const resumed = resumeUnattended(saved.state, seat, now);
+    if (!resumed.events.length) return false;
+    this.persist(resumed.state, resumed.events);
+    return true;
+  }
+  /** Nothing but pauses and returns in the last rows of the match. */
+  private onlyPausedLately(): boolean {
+    const rows = 2 * SELF_RESUMES + 1;
+    return (
+      this.ctx.storage.sql
+        .exec(
+          `SELECT seq FROM (SELECT seq,json FROM events ORDER BY seq DESC LIMIT ?)
+           WHERE instr(json,'"type":"PauseChanged"') OR instr(json,'"type":"GameResumed"')`,
+          rows,
+        )
+        .toArray().length === rows
+    );
+  }
+  /**
+   * The room has one alarm for all its timers. It never rings after the first of
+   * them, but it may ring before: each move of an alarm is billed as a written
+   * row, and people answer long before their deadline. An alarm that comes early
+   * finds nothing due, changes nothing and is set to the first timer then.
+   */
   private async scheduleAlarm(): Promise<void> {
     if (!this.schemaReady) return;
     const row = this.ctx.storage.sql
       .exec<{ next: number | null }>("SELECT MIN(fire_at) AS next FROM timers")
       .toArray()[0];
     if (row?.next !== null && row?.next !== undefined) {
-      const next = Math.max(Date.now() + 1, row.next);
-      if ((await this.ctx.storage.getAlarm()) !== next)
+      const now = Date.now();
+      const next = Math.max(now + 1, row.next);
+      const alarm = await this.ctx.storage.getAlarm();
+      // Left alone, one set in the middle of alarm() for a timer that was still
+      // due would ring again at once. One in the past belongs to an alarm() that
+      // is late, or that failed and is tried again only a few times.
+      if (
+        alarm !== next &&
+        (alarm === null || alarm > next || alarm < now + ALARM_AT_HAND)
+      )
         await this.ctx.storage.setAlarm(next);
     } else if ((await this.ctx.storage.getAlarm()) !== null)
       await this.ctx.storage.deleteAlarm();
@@ -3175,11 +3578,9 @@ export class GameRoom extends DurableObject<Env> {
 
   async alarm(): Promise<void> {
     if (this.deletingRoom || !this.schemaReady) return;
-    // Old deployments can leave move/retry timers behind in rooms with no
-    // audience. Cancel them on their first wake rather than execute a move.
-    const current = this.readState()?.state ?? null;
-    if (current) this.startMissingGrace(current);
-    this.refreshTimers(current);
+    // Old deployments and restarts can leave move/retry timers behind in rooms
+    // with no audience. Cancel them on their first wake rather than execute a move.
+    this.followPlayers();
     const due = this.ctx.storage.sql
       .exec<{ kind: string; fire_at: number }>(
         "SELECT kind,fire_at FROM timers WHERE fire_at<=? ORDER BY CASE kind WHEN 'cleanup' THEN 0 WHEN 'abandoned' THEN 0 WHEN 'match-end' THEN 1 ELSE 2 END,fire_at",
@@ -3237,7 +3638,6 @@ export class GameRoom extends DurableObject<Env> {
           this.passLeadership();
           this.broadcast({ type: "lobby", lobby: this.lobby() });
         }
-        this.pauseEmptyRoom(timer.fire_at - RECONNECT_GRACE);
         await this.updateTimers();
         continue;
       }
@@ -3314,6 +3714,10 @@ export class GameRoom extends DurableObject<Env> {
       this.broadcast({ type: "lobby", lobby: this.lobby() });
       return;
     }
+    // The last television, or the last phone in front of it: nobody waits for
+    // the other any more.
+    const partsWays =
+      attachment.step !== undefined && this.stepSockets().length === 0;
     const others = this.socketsWhere(
       (candidate) => candidate.seat === own,
     ).filter((candidate) => candidate !== socket);
@@ -3323,6 +3727,7 @@ export class GameRoom extends DurableObject<Env> {
       const shown = ({ device, tv, silent }: Attachment) =>
         `${device ?? ""} ${tv === true} ${silent === true}`;
       if (
+        partsWays ||
         others.some(
           (candidate) =>
             shown(candidate.deserializeAttachment() as Attachment) !==
@@ -3337,7 +3742,8 @@ export class GameRoom extends DurableObject<Env> {
     for (const seat of seats)
       this.broadcast({ type: "presence", seat, status: "away" });
     // Nor is the table on a television any more, which presence does not say.
-    if (attachment.tv) this.broadcast({ type: "lobby", lobby: this.lobby() });
+    if (attachment.tv || partsWays)
+      this.broadcast({ type: "lobby", lobby: this.lobby() });
     if (!saved) return;
     // Local players leave with the device they share.
     this.startGrace(saved.state, seats);

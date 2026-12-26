@@ -6,7 +6,7 @@ import type {
 import { translate as t, useLocale } from "../../i18n.js";
 import type { useRoom } from "../../net/room.js";
 import { playerStyle, tileName } from "../board-display.js";
-import { eventText } from "../game-log.js";
+import { latestLines } from "../game-log.js";
 import PlayerAvatar from "../PlayerAvatar.js";
 import { turnLabel } from "../PlayerHud.js";
 
@@ -97,11 +97,7 @@ export function Recent({
   events: readonly GameEvent[];
 }) {
   useLocale();
-  const lines = events
-    .map((event, index) => ({ key: index, text: eventText(event, state) }))
-    .filter(({ text }) => text !== null)
-    .slice(-LINES)
-    .reverse();
+  const lines = latestLines(events, state, LINES);
   if (lines.length === 0) return null;
   return (
     <section className="ctl-recent" aria-labelledby="ctl-recent-title">
@@ -109,8 +105,8 @@ export function Recent({
         {t("Ce qui vient de se passer", "What just happened")}
       </h3>
       <ol>
-        {lines.map(({ key, text }) => (
-          <li key={key}>{text}</li>
+        {lines.map(({ key, content }) => (
+          <li key={key}>{content}</li>
         ))}
       </ol>
     </section>

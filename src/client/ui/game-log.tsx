@@ -10,6 +10,20 @@ import { levelName, money, PLAYER_TEXTS, tileName } from "./board-display.js";
 import { cardName } from "./chance-display.js";
 import Icon, { type IconName } from "./Icon.js";
 
+/** The last lines of the travel log, latest first; older events are not written. */
+export function latestLines(
+  events: readonly GameEvent[],
+  state: PublicState,
+  count: number,
+): { key: number; content: ReactNode }[] {
+  const lines: { key: number; content: ReactNode }[] = [];
+  for (let key = events.length - 1; key >= 0 && lines.length < count; key--) {
+    const content = eventText(events[key], state);
+    if (content !== null) lines.push({ key, content });
+  }
+  return lines;
+}
+
 /** One line of the travel log, or null for events that tell nothing new. */
 export function eventText(
   event: GameEvent,

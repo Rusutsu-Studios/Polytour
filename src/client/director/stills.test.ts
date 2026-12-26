@@ -36,6 +36,8 @@ const context = (
   previous: state,
   next: applyEvent(state, event),
   upcoming: [],
+  seq: 1,
+  reveal: () => {},
   playbackRate: 1,
   reducedMotion: true,
   ...patch,

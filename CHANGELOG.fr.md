@@ -8,6 +8,62 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-25
+
+### Changed
+
+- La musique fonctionne maintenant comme une radio : tout le monde entend le même morceau
+  au même moment, dans votre salle comme dans toutes les autres. Si vous arrivez en
+  retard, rechargez la page ou remettez le son, vous retombez là où en sont les autres.
+- Les dés, les pions et l’argent bougent de façon plus fluide sur un ordinateur : pendant
+  qu’ils bougent, le plateau est maintenant dessiné à chaque image de l’écran, au lieu
+  d’une sur deux.
+- Le plateau 3D demande moins de travail à la carte graphique pour la même image : un peu
+  moins en Élevé, et bien moins en Faible et en Potato PC.
+- Le jeu s’arrête moins longtemps quand le tour passe et quand une carte d’achat s’ouvre.
+- Le jeu se charge plus vite quand vous y revenez : votre navigateur garde ce qui n’a pas
+  changé.
+- Quand rien ne s’est passé à la table depuis 20 minutes, le jeu ne garde plus l’écran
+  allumé. Le prochain coup le garde de nouveau allumé.
+- Devant une télé, chaque joueur peut maintenant fermer une carte ou une annonce pour tout
+  le monde, dès qu’elle est restée un instant à l’écran, avec « Passer » sur son téléphone
+  ou avec OK sur la télécommande. Les dés, les déplacements et la roue du début se jouent
+  toujours en entier.
+- En mode TV, les téléphones jouent maintenant aussi la musique et les bruitages. Pour
+  couper le son, ouvrez le menu pause et touchez le haut-parleur en haut à gauche du menu.
+  Les volumes sont dans ses réglages.
+- La musique des téléphones rejoint celle de la télé en une ou deux secondes, même quand la
+  télé commence un morceau en retard.
+- Une salle créée en mode TV donne maintenant 60 secondes pour chaque choix au lieu de 30,
+  le temps de regarder le plateau puis votre téléphone. Le chef de salle peut toujours
+  changer cette durée.
+- Quand tout le monde joue avec une télé et des téléphones, les bots répondent aussi plus
+  vite après une carte passée.
+- Quand le dernier joueur connecté s’en va, la partie se met en pause tout de suite, sur la
+  télé aussi. Si quelqu’un revient dans la minute, elle reprend toute seule avec le temps
+  qui restait ; après, un appui suffit pour la reprendre.
+- Le pion d’un joueur hors ligne ou absent reste maintenant debout, avec des couleurs plus
+  éteintes, au lieu d’être couché sur le côté. Celui d’un joueur en faillite reste debout
+  aussi, en gris foncé.
+
+### Fixed
+
+- Sur une télé, les prix et les noms des cases ne pâlissent plus un instant, les dés
+  gardent leurs points quand ils changent de couleur, et les maisons ne s’enfoncent plus
+  dans le plateau.
+- Pendant une partie, l’économiseur d’écran d’une télé ne devrait plus se lancer tout seul.
+- Sur une télé au navigateur plus ancien, la coche d’une vente retrouve sa bonne taille.
+- Le jeu ne marque plus de pause au moment où le premier championnat commence.
+- Sur une télé, la musique ne devrait plus se couper et revenir par petits bouts. Les
+  morceaux se suivent maintenant avec un court silence, et si la télé arrête la musique,
+  elle reprend toute seule après quelques secondes.
+- Devant une télé, la roue du début tourne toujours en entier, même si le plateau met du
+  temps à charger, et les téléphones ne donnent plus le premier joueur avant qu’elle
+  s’arrête. Ils attendent aussi la télé pour annoncer un lancer ou une carte.
+- Sur une télé, le plateau ne devrait plus se défaire un instant : l’argent, le stade, les
+  maisons, les pions et les cases devraient rester en place. Une ombre peut encore
+  clignoter brièvement.
+
 ## [0.11.0] - 2026-12-25
 
 ### Added

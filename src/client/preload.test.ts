@@ -36,6 +36,11 @@ async function open(browser: object = {}) {
   vi.stubGlobal("navigator", browser);
   return (await import("./preload.js")).preloadMatch;
 }
+/** The same visit, on a phone in front of a television. */
+async function openBeside(browser: object = {}) {
+  await open(browser);
+  return (await import("./preload.js")).preloadSounds;
+}
 
 beforeEach(() => {
   vi.resetModules();
@@ -122,5 +127,24 @@ describe("what a match needs", () => {
   it("waits for its use when the browser asks to save data", async () => {
     (await open({ connection: { saveData: true } }))();
     expect(boardReady).toBeUndefined();
+  });
+
+  it("is only the sounds on a phone without a board", async () => {
+    (await openBeside())();
+    await vi.waitFor(() => expect(loaded).toEqual(["audio"]));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(loaded).toEqual(["audio"]);
+    expect(boardReady).toBeUndefined();
+    expect(images).toEqual([]);
+  });
+
+  it.each([
+    ["muted", {}, false],
+    ["asked to save data", { connection: { saveData: true } }, true],
+  ])("is nothing at all on such a phone when %s", async (_, browser, sound) => {
+    wantsSound = sound;
+    (await openBeside(browser))();
+    await new Promise((done) => setTimeout(done, 20));
+    expect(loaded).toEqual([]);
   });
 });

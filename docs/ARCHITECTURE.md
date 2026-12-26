@@ -107,8 +107,9 @@ When no player socket remains open, the room stops bot moves, decision alarms
 and entropy retries. It retains the real match deadline and each disconnect grace
 timer, then expires normally; reconnect restores the pending work without moving
 either deadline. Clock sync reads no SQL, unchanged timers are not rewritten and
-an unchanged platform alarm is not reset. See [CLOUDFLARE_OPERATIONS.md](CLOUDFLARE_OPERATIONS.md)
-for the write-quota incident and measured regressions.
+the platform alarm is moved only when it would ring too late. See
+[CLOUDFLARE_OPERATIONS.md](CLOUDFLARE_OPERATIONS.md) for the write-quota incident and
+measured regressions.
 State version 3 adds public pause and cooldown fields; the migration ladder gives
 older states `pause: null` and `pauseCooldownUntil: 0` without changing their frozen
 rules. Protocol version 5 makes older clients reload before interpreting pause events.
@@ -127,20 +128,33 @@ resume it emits the replacement decision and match deadlines shifted by the paus
 duration, the decision's also by the animation that plays again; any eligible human can resume, on or off turn. Grace alarms keep running.
 A reconnect or eviction restores the same pause.
 
-A match that everybody leaves pauses by itself. When the last running grace ends and no
-seated socket is open, `pauseUnattended` stores a pause marked `unattended`, dated from
-the departure that started that grace: the minute nobody played costs nothing. Closing a
-tab, losing the network and quitting all count the same, and a reload or a return within
-that minute pauses nothing. The `abandoned` timer keeps any paused room without players
+A match that everybody leaves pauses at once, in the step that takes the last seated
+socket away: `pauseUnattended` stores a pause marked `unattended`, dated from that
+departure, and every television and spectator hears it. Closing a tab, losing the network
+and quitting all count the same; a television without a seat and a spectator are nobody.
+While one player stays connected nothing pauses, and the others have their 60 s grace.
+A reload, a phone that locks, a change of network or a deploy lasts seconds, so the match
+goes on by itself (`resumeUnattended`) when a player's page asks for the room again less
+than 60 s after the pause began, with all the time given back as `ResumeGame` does. It
+does so before their `welcome`: they never see that pause. An open vote is stored in the
+pause and goes on with the time it had. Later than that, the match stays paused and shows
+its menu and button. A pause that players asked for never ends by itself.
+
+After five such returns in a row without a move in between, the sixth finds the pause
+too. A page that reloads without end then writes no more than its grace timers.
+
+The `abandoned` timer keeps any paused room without players
 for seven days, its clocks stopped; whoever comes back within that time finds the pause
 and all the remaining time, and can resume. A match whose humans are all bankrupt does
 not pause, since nobody could resume it, and neither does a room with a pending legacy
-dice commitment: those keep their original deadline.
+dice commitment: those keep their original deadline. When that roll lands in an empty
+room, the match pauses behind it.
 
-A pause with players connected schedules no alarm of its own: after a restart that
-dropped every socket, only a grace that was already running wakes the room. Otherwise it
-sleeps, still paused, until a seated player reconnects, which starts the grace of the
-others.
+A restart drops every socket without telling the room. A running match knows at the first
+sign it gets: a player's connection plays on, while a television, a spectator or an alarm
+that comes first pauses it. A pause with players connected schedules no alarm of its own:
+after a restart, only a grace that was already running wakes the room. Otherwise it
+sleeps, still paused, until somebody reconnects, which starts the grace of the others.
 
 Pending legacy dice block all pause intents. While a commitment is unresolved,
 vote expiry waits as well, keeping the committed event sequence unchanged. Dice
@@ -234,6 +248,54 @@ match again on both. In a lobby it is out for good. If it is the one they came w
 first connected one takes over its row in `seats`, and with it the local players. Filling a
 seat with somebody else, or freeing it, deletes its devices and codes. A device or a
 screen that made way for a newer one, or was disconnected, hears why when it returns.
+
+**In step.** A phone has no board and used to count the time each event takes, from when
+it reached the phone. A television that still loads its board is seconds behind that, so
+the phone named the first player before the wheel had turned. Now the television says
+`shown` and the phone waits for it before it tells the first player, a throw or a card.
+`client/net/in-step.ts` holds what both have said and `use-in-step.ts` connects it to the
+room; the Director numbers the events and reports each one once its result is on screen,
+at its end at the latest. A phone that hears of a later event leaves the current one, so
+the two meet again at every roll. It is never stuck: it waits five seconds longer than its
+own time (thirteen for the wheel, whose board may still load), then goes on by itself, and
+does not wait again until that television speaks. A television that is hidden or gone
+sends it back to its own clock at once.
+
+The television also tells the phones how late its music is, and they play theirs at the
+same place: a television cannot be moved without a silence, a phone can. See
+[ANIMATION.md](ANIMATION.md#sound).
+
+In the same way anybody who plays passes on a card, a note or an announcement for the
+whole table, from a phone or with OK or Back on the remote. The television gives each one
+at least 0.7 seconds. The button of a phone goes with the event, whoever ends it, and the
+phone takes no tap for a moment then: the thumb that was on its way would answer the
+choice that comes up in its place. A computer or a phone with a board is not part of this:
+it closes its own cards, and nobody closes them for it. Matches without a television send
+nothing of it.
+
+**A television that stays on.** `useWakeLock` keeps the screen on with the browser's wake
+lock. A television's own browser may refuse it, and start its screen saver after a few
+minutes without a press on the remote: LG only holds it back for a video that
+[fills the whole screen](https://webostv.developer.lge.com/develop/guides/screensaver).
+There, `client/screen-video.ts` plays a black one behind the game. LG draws it on a layer
+of its own, under the page, so the page needs an opaque background over all of it.
+
+These browsers also
+[play one media at a time](https://webostv.developer.lge.com/faq). The music is therefore
+joined to that picture in one player, and at most one video of the page ever has a file: a
+piece that waits for its turn has none, the one that leaves gives its own up before the next
+gets one, and a silent clip only stands in while no music is meant to play. How a piece is
+kept playing there is in [ANIMATION.md](ANIMATION.md#sound). A television can accept the two
+files and still fail to play them together: after two failures in a row the music plays
+without a picture, and the screen may then sleep. One that has already played them for 20 s
+gets six. The clips have one small image a second and, like their code, are only fetched on
+a television.
+
+After twenty minutes without any change at the table, both let the screen rest, on a
+phone and a computer too: an OLED panel keeps the mark of a picture left there for hours.
+LG promises nothing for a video covered by the page, and players report browsers whose
+screen saver starts during a film. Only a real television proves that this works, with the
+page in full screen: the browser's own bars leave the video less than the whole screen.
 
 **A room opened by a television** has no player at first. The first person who joins
 leads it, like the first arrival in a room everybody left. It expires two hours after it
@@ -495,20 +557,41 @@ with a fresh code.
 CREATE TABLE IF NOT EXISTS meta    (k TEXT PRIMARY KEY, v TEXT NOT NULL);         -- phase, roomCode, createdAt, config
 CREATE TABLE IF NOT EXISTS seats   (seat INTEGER PRIMARY KEY, user_id TEXT, is_bot INTEGER);
 CREATE TABLE IF NOT EXISTS state   (id INTEGER PRIMARY KEY CHECK (id = 1), seq INTEGER NOT NULL, json TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS events  (seq INTEGER PRIMARY KEY, json TEXT NOT NULL); -- append-only log
-CREATE TABLE IF NOT EXISTS timers  (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL, payload TEXT);
-CREATE TABLE IF NOT EXISTS screens (id TEXT PRIMARY KEY, token_hash TEXT, joined_at INTEGER);               -- televisions
-CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, seat INTEGER, token_hash TEXT, joined_at INTEGER); -- added by a player
+CREATE TABLE IF NOT EXISTS events  (seq INTEGER PRIMARY KEY, json TEXT NOT NULL, proof TEXT); -- append-only log
+CREATE TABLE IF NOT EXISTS commands (seat INTEGER, id TEXT, PRIMARY KEY(seat, id)) WITHOUT ROWID;           -- room operations
+CREATE TABLE IF NOT EXISTS timers  (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, name TEXT, token_hash TEXT, approved INTEGER, joined_at INTEGER) WITHOUT ROWID; -- waiting
+CREATE TABLE IF NOT EXISTS screens (id TEXT PRIMARY KEY, token_hash TEXT, joined_at INTEGER) WITHOUT ROWID;               -- televisions
+CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, seat INTEGER, token_hash TEXT, joined_at INTEGER) WITHOUT ROWID; -- added by a player
 CREATE TABLE IF NOT EXISTS links   (seat INTEGER PRIMARY KEY, key_hash TEXT, expires_at INTEGER, device TEXT);           -- code to add one
 ```
 
 - `state` holds the full engine state (including PRNG state) as of `seq`.
-- `events` is the append-only log. It powers reconnect catch-up and replays.
+- `events` is the append-only log. It powers reconnect catch-up and replays. Each row
+  written is billed, so one row holds the whole batch of an action:
+  `{"command":"<seat>:<id>","events":[...]}` under the sequence of its last event, with
+  the dice receipt of the batch in `proof`. `command` is the intent that caused it, if
+  any: `commandUsed()` looks for an id there, in the last sixteen rows.
+  A match begun before that also holds rows of one bare event each. Read rows through
+  `readEvents()` in `GameRoom.ts`, which gives every event its own sequence; a future
+  replay export has to do the same.
+- `commands` keeps the ids of room operations, which have no `atSeq`, of an accepted
+  intent without events, and of a roll that waits for its dice. An intent saved by an
+  earlier build is there too. A build from before December 2026 looks for ids only here:
+  after a rollback, `atSeq` alone refuses an intent that comes twice.
+- Going back to the lobby drops `events` and `commands` and creates them again in the
+  same transaction: a `DELETE` is billed for each row it removes, a whole match here.
+- A table with a text key and a rowid keeps an index beside its rows, and an insertion
+  is billed for both. `WITHOUT ROWID` stores one row; rooms created before December
+  2026 keep the tables they have. `meta` needs its rowid, the order of departures.
 - Presence is **not** stored: a seat is online iff `ctx.getWebSockets("seat:<n>")`
   returns an open socket. A persisted `connected` flag would go stale whenever the
   runtime drops sockets without a close handler running (e.g. a deploy restart).
-- `timers` works around "one alarm per DO": after any change, set the alarm to
-  `MIN(fire_at)`. The `alarm()` handler processes every due timer, then re-arms.
+- `timers` works around "one alarm per DO": after any change, `scheduleAlarm()` sees to
+  it that the alarm rings at `MIN(fire_at)` or before. Moving it is billed as a written
+  row, so an alarm that is early stays, unless it rings within a second. The `alarm()`
+  handler processes every due timer, none if it came early, then sets the alarm to
+  `MIN(fire_at)`. No code may take an alarm as proof that something is due.
 
 ### Handling an intent
 
@@ -531,8 +614,8 @@ sequenceDiagram
       DO-->>C: {type:"reject", id, reason}
     else legal
       E-->>DO: { state', events[] }
-      DO->>S: UPDATE state, INSERT events, UPSERT decision timer = state'.pending.deadline (no await between)
-      DO->>DO: setAlarm(min fire_at)
+      DO->>S: UPDATE state, INSERT one row of events, UPSERT decision timer = state'.pending.deadline (no await between)
+      DO->>DO: setAlarm(min fire_at), unless it rings before
       DO-->>C: {type:"ack", id}
       DO-->>All: {type:"events", fromSeq, toSeq, events}
     end
@@ -548,10 +631,10 @@ info is added later, redact per socket using the seat in the attachment.
 | Timer | Fires | Effect |
 | --- | --- | --- |
 | `pause-vote` | `state.pause.deadline` during voting | Clear an expired vote; gameplay continues. Deferred during a pending dice commitment. |
-| `match-end` | `state.matchDeadline` | Finish an active unpaused match, including one whose last player left less than a minute ago. |
+| `match-end` | `state.matchDeadline` | Finish an active unpaused match. |
 | `decision` | `state.pending.deadline` (computed by the engine) | `applyTimeout` applies the rule-defined default for a human seat (auto-roll, decline purchase, auto-sell cheapest to cover debt). A connected device that lets two or more in a row run out, over at least 60 s, without a sign of life counts as absent. |
-| `grace:<seat>` | 60 s after socket close, or after the room finds a human seat without a socket | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. With nobody left and no other grace running, the match pauses instead. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
-| `bot` | `botDecisionAt`: once the events that opened the decision have played at 1×, plus 0.7 s (roll) or 1.4 s (choice); 0.9 s after a wake-up | Bot picks an action via `botAction`; bot seats never hit the `decision` timeout. |
+| `grace:<seat>` | 60 s after socket close, or after the room finds a human seat without a socket | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. With nobody left the match is paused already, and the place counts as absent. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
+| `bot` | `botDecisionAt`: once the events that opened the decision have played at 1×, plus 0.7 s (roll) or 1.4 s (choice); 0.9 s after a wake-up. Sooner when somebody skips the card before it and every connected device is a television or a phone in front of it: what is left of those events from then on, plus the same pause. | Bot picks an action via `botAction`; bot seats never hit the `decision` timeout. |
 | `cleanup` | 10 min after `Finished` | `deleteAll()` storage. |
 | `abandoned` | 7 days after the last player left a paused match, one without a time limit, or one with more than 7 days to go | `deleteAll()` storage. The timer goes as soon as a player connects. |
 
@@ -574,7 +657,8 @@ the server and the client Director can't drift apart.
 The client keeps `lastSeq`. On connect it sends `{type:"sync", lastSeq}`. The DO
 always answers with `welcome` first (protocol version, seat, current `seq`), then:
 - If `lastSeq` is within the last 500 events → `welcome.snapshot = null`, followed by
-  `events WHERE seq > lastSeq`.
+  the events after it: the rows `WHERE seq > lastSeq`, without the first events of a
+  batch that the client already has.
 - Otherwise → `welcome` carries a full snapshot; the client snaps `viewState` to it
   (no animation).
 
@@ -590,8 +674,9 @@ game:
   protocol mismatch reloads the page ([PROTOCOL.md → Versioning](PROTOCOL.md#versioning)).
 - The 60 s `grace:<seat>` timer is far longer than a deploy reconnect, so a deploy
   never hands a seat to a bot. A restart can drop sockets without `webSocketClose`,
-  so each time a player reconnects and at the start of every alarm the room starts
-  the grace of every human seat that has no socket, no grace and no takeover yet.
+  so at each connection and at the start of every alarm the room starts
+  the grace of every human seat that has no socket, no grace and no takeover yet, and
+  pauses the match when no player is there.
 - **New code must load games saved by the previous version.** `meta` stores a
   `stateVersion`; on load the DO climbs the ladder in `worker/state-migrations.ts`
   one version at a time before handing the state to the engine, then persists the
@@ -788,6 +873,8 @@ its own public URL. Previews do not inherit production bindings; they use the
 
 A match is ~20 minutes, 4 sockets, a few hundred messages. A television and each added
 device are one more socket, which receives what the others do and hardly sends anything.
+In front of phones a television sends one small message for each roll and each card, and
+a player one for each card they pass on.
 With hibernation the DO
 is billed for active wall-clock time handling messages and alarms, not the whole 20
 minutes. Static assets are free. Check current pricing at

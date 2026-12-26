@@ -39,6 +39,11 @@ const welcome = (seq = 0, protocolVersion = PROTOCOL_VERSION) =>
 /** The music asks a room for its time whenever it likes: no part of these tests. */
 const asksTheTime = (message: string | Buffer) =>
   (JSON.parse(String(message)) as { type: string }).type === "ping";
+/** Welcoming again whoever asks the time would clear the page's own messages. */
+const welcomes = (ws: WebSocketRoute) =>
+  ws.onMessage((message) => {
+    if (!asksTheTime(message)) ws.send(welcome());
+  });
 
 async function pauseTimers(page: Page) {
   const time = new Date("2026-10-01T07:00:00Z");
@@ -408,7 +413,7 @@ for (const failure of ["http", "network", "invalid-response"] as const) {
     let sockets = 0;
     await page.routeWebSocket("**/ws/room/**", (ws) => {
       sockets += 1;
-      ws.onMessage(() => ws.send(welcome()));
+      welcomes(ws);
     });
     let requests = 0;
     await page.route("**/api/rooms/ABCD23/leave", async (route) => {
@@ -456,7 +461,7 @@ for (const status of [401, 404]) {
     const sockets: WebSocketRoute[] = [];
     await page.routeWebSocket("**/ws/room/**", (ws) => {
       sockets.push(ws);
-      ws.onMessage(() => ws.send(welcome()));
+      welcomes(ws);
     });
     await page.route("**/api/rooms/ABCD23/leave", (route) =>
       route.fulfill({ status, json: { error: "gone" } }),
@@ -489,7 +494,7 @@ test("explains a departure from another tab and does not reconnect it", async ({
   const sockets: WebSocketRoute[] = [];
   await page.routeWebSocket("**/ws/room/**", (ws) => {
     sockets.push(ws);
-    ws.onMessage(() => ws.send(welcome()));
+    welcomes(ws);
   });
   await enterMockRoom(page);
   await expect(page.locator(".connection-dot")).toHaveAttribute(
@@ -514,7 +519,7 @@ test("says that the game goes on in another window and comes back on request", a
   const sockets: WebSocketRoute[] = [];
   await page.routeWebSocket("**/ws/room/**", (ws) => {
     sockets.push(ws);
-    ws.onMessage(() => ws.send(welcome()));
+    welcomes(ws);
   });
   await enterMockRoom(page);
   const dot = page.locator(".connection-dot");

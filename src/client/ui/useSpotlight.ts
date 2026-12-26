@@ -11,7 +11,11 @@ export type Spotlight = {
  * The spaces of one player, shown from the house of their panel: for as long as
  * the pointer or the keyboard stays on it, or until it is pressed again.
  */
-export function useSpotlight(game: PublicState, choosing: boolean) {
+export function useSpotlight(
+  game: PublicState,
+  /** Who chooses a space on the board, or its winners at the end of the match. */
+  shown: Seat | "end" | null,
+) {
   const [hovered, setHovered] = useState<Seat | null>(null);
   const [pinned, setPinned] = useState<Seat | null>(null);
   const tilesOf = (seat: Seat | null) =>
@@ -28,8 +32,8 @@ export function useSpotlight(game: PublicState, choosing: boolean) {
   );
   // A choice on the board, or the end of the match, needs its own colours back.
   useEffect(() => {
-    if (choosing) setPinned(null);
-  }, [choosing]);
+    if (shown !== null) setPinned(null);
+  }, [shown]);
   useEffect(() => {
     const clear = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;

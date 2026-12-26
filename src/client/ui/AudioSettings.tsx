@@ -125,7 +125,7 @@ export default function AudioSettings() {
         <CreditList credits={SOUND_IDS.flatMap(recordingsOf)} />
       </details>
       <div className="settings-floor">
-        <PlayerCrew mood={() => (muted ? "asleep" : "joy")} />
+        <PlayerCrew mood={() => (muted ? "away" : "joy")} />
       </div>
     </>
   );

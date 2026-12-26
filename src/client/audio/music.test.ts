@@ -14,6 +14,8 @@ type Opened = {
   fades: number[];
   position: () => number;
   fail: () => void;
+  /** How often it was told that its place moved. */
+  corrected: number;
 };
 
 /** One player's screen. `skew` is how wrong the clock it goes by is. */
@@ -31,6 +33,7 @@ function setup({ skew = 0, download = DOWNLOAD, offline = false } = {}) {
         fades: [],
         position,
         fail: on.failure,
+        corrected: 0,
       };
       opened.push(track);
       setTimeout(() => {
@@ -45,9 +48,16 @@ function setup({ skew = 0, download = DOWNLOAD, offline = false } = {}) {
         pause: () => {
           track.playing = false;
         },
+        rest: () => {
+          track.playing = false;
+        },
         fade: (gain, duration) => {
           track.gain = gain;
           track.fades.push(duration);
+        },
+        late: () => (track.playing ? 512.4 : null),
+        correct: () => {
+          track.corrected += 1;
         },
         unload: () => {
           track.unloaded = true;
@@ -60,6 +70,8 @@ function setup({ skew = 0, download = DOWNLOAD, offline = false } = {}) {
       return () => clearTimeout(timer);
     },
     now,
+    // A television has its own tests: see television.test.ts.
+    oneAtATime: false,
   });
   player.setGain(0.2);
   return {
@@ -187,6 +199,76 @@ describe("background music", () => {
     expect(audible().map(({ id }) => id)).toEqual(["local-forecast-elevator"]);
     expect(opened).toHaveLength(2);
     expect(opened[0]?.unloaded).toBe(true);
+  });
+
+  describe("on a phone beside a television", () => {
+    /** Milliseconds behind everybody else. */
+    const late = (track: Opened | undefined, { startsAt }: Airing) =>
+      Date.now() - startsAt - (track?.position() ?? 0);
+
+    it("is as late as the television, for the piece it speaks of", () => {
+      const { player, opened, audible, airing } = setup();
+      player.setScene("game");
+      player.setActive(true);
+      vi.advanceTimersByTime(5_000);
+      const { current, next } = airing();
+      player.playBeside({ startsAt: current.startsAt, late: 812 });
+      expect(opened[0]?.corrected).toBe(1);
+      expect(late(opened[0], current)).toBe(812);
+      // The same thing again, as after a reconnection, is no news.
+      player.playBeside({ startsAt: current.startsAt, late: 812 });
+      expect(opened[0]?.corrected).toBe(1);
+      // The next piece is on time, until the television says otherwise.
+      vi.advanceTimersByTime(until(next) + 2_000);
+      expect(audible()).toEqual([opened[1]]);
+      expect(late(opened[1], next)).toBe(0);
+      expect(opened[1]?.corrected).toBe(0);
+      player.playBeside({ startsAt: next.startsAt, late: 640 });
+      expect(late(opened[1], next)).toBe(640);
+      expect(opened[1]?.corrected).toBe(1);
+    });
+
+    it("starts there when it was told before it had a piece", () => {
+      const { player, opened, airing } = setup();
+      const { current } = airing();
+      player.playBeside({ startsAt: current.startsAt, late: 700 });
+      player.setScene("game");
+      player.setActive(true);
+      vi.advanceTimersByTime(DOWNLOAD);
+      expect(late(opened[0], current)).toBe(700);
+      expect(opened[0]?.corrected).toBe(0);
+    });
+
+    it("stays there through a mute, and ignores news of another piece", () => {
+      const { player, opened, airing } = setup();
+      player.setScene("game");
+      player.setActive(true);
+      vi.advanceTimersByTime(5_000);
+      const { current } = airing();
+      player.playBeside({ startsAt: current.startsAt, late: 700 });
+      player.setActive(false);
+      vi.advanceTimersByTime(5_000);
+      player.playBeside({ startsAt: current.startsAt - 170_000, late: 90 });
+      player.setActive(true);
+      vi.advanceTimersByTime(5_000);
+      expect(late(opened[0], current)).toBe(700);
+      expect(opened[0]?.corrected).toBe(1);
+      expect(opened).toHaveLength(1);
+    });
+  });
+
+  it("says where its piece is, only while it is heard", () => {
+    const { player, airing } = setup();
+    player.setScene("game");
+    expect(player.place()).toBeNull();
+    player.setActive(true);
+    expect(player.place()).toBeNull();
+    vi.advanceTimersByTime(DOWNLOAD);
+    const { startsAt } = airing().current;
+    expect(player.place()).toEqual({ startsAt, late: 512 });
+    player.setActive(false);
+    // The volume still goes down, but nobody should follow that.
+    expect(player.place()).toBeNull();
   });
 
   it("changes piece when the server says that its clock was wrong", () => {

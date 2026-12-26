@@ -6,6 +6,56 @@ application updates, independently of GitHub tags or release publication.
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-25
+
+### Changed
+
+- The music now plays like a radio: everyone hears the same piece at the same moment, in
+  your room and in every other one. If you join late, reload the page or turn the sound
+  back on, you land where the others are.
+- The dice, the pawns and the money move more smoothly on a computer: the board is now
+  drawn at every refresh of the screen while they move, instead of every other one.
+- The 3D board asks less of the graphics card for the same picture, a little on High and
+  much less on Low and Potato PC.
+- The game stops for a shorter time when a turn passes and when a purchase card opens.
+- Coming back to the game loads faster: your browser keeps what has not changed.
+- When nothing has happened at the table for 20 minutes, the game no longer keeps the
+  screen on. The next move keeps it on again.
+- In front of a television, any player can now close a card or an announcement for
+  everybody, once it has been shown for a moment, with "Skip" on their phone or with OK on
+  the remote. Dice, moves and the opening wheel still play in full.
+- In TV mode, phones now play the music and the sound effects too. To mute them, open the
+  pause menu and tap the speaker at its top left. The volumes are in its settings.
+- The music of the phones joins that of the television within a second or two, even when
+  the television starts a piece late.
+- A room opened in TV mode now gives 60 seconds for each choice instead of 30, the time to
+  look up at the board, then down at your phone. The leader can still change it.
+- When everybody plays with a television and phones, bots also answer sooner after a card
+  is skipped.
+- When the last connected player leaves, the game pauses at once, on the television too.
+  If somebody is back within a minute, it goes on by itself with the time that was left;
+  after that, one tap resumes it.
+- The piece of a player who is offline or away now stays upright in duller colours,
+  instead of lying on its side. A bankrupt player's piece also stands upright, in dark grey.
+
+### Fixed
+
+- On a television, the prices and the names of the spaces no longer turn pale for an
+  instant, the dice keep their dots when they change colour, and the houses no longer sink
+  into the board.
+- During a game, the screen saver of a television should no longer start on its own.
+- On a television with an older browser, the check mark of a sale has its right size again.
+- The game no longer pauses for an instant when the first championship starts.
+- On a television, the music should no longer cut out and come back in short bursts.
+  Pieces now follow each other with a short silence, and if the television stops the
+  music, it starts again by itself after a few seconds.
+- In front of a television, the opening wheel always turns in full, even when the board is
+  slow to load, and the phones no longer name the first player before it stops. They also
+  wait for the television before giving the result of a throw or a card.
+- On a television, the board should no longer fall apart for an instant: money, the
+  stadium, houses, pawns and spaces should stay in place. A shadow may still flicker
+  briefly.
+
 ## [0.11.0] - 2026-12-25
 
 ### Added

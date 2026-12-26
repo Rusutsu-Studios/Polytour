@@ -50,7 +50,9 @@ verified behavior is recorded separately in [PLAYABLE_CHECKPOINT.md](PLAYABLE_CH
   touch and trackpad pinches cannot magnify the page while locked. The two reset
   buttons remain usable. Lobby previews use only Video controls.
   The accessible flat-board fallback keeps camera controls unavailable.
-  Gestures apply immediately. Orbit is free while the button is held. On
+  Gestures apply immediately; the zoom of a wheel is saved once, when it stops,
+  because a saved preference draws the whole match again (`when-quiet.ts`).
+  Orbit is free while the button is held. On
   release, yaw eases over 0.35 seconds to the nearest quarter turn, where the
   four sides look equally long, and the chosen tilt, zoom and pan stay. A new
   grab takes over from the settle; zooming does not stop it. Reduced motion
@@ -132,9 +134,20 @@ flowchart LR
   `shared/board/timing.ts` budgets. The server includes those motion budgets in
   decision deadlines, including the chance card's reading hold, so a decision
   clock never runs during an animation. Continue and Escape can end the card early.
+- Each event has its number in the match and a `reveal()` in its context: whoever shows
+  it calls that once the result is on screen (the dice lie still, the wheel stops, a card
+  is there), and the Director does so at the end otherwise. A television tells the phones
+  in front of it with that, and they wait for it (`ui/controller/pace.ts`).
 - A presenter plays beside the scene. When everyone must read something *before* the
   scene moves, its optional `announce` runs first and the event waits for it: the
   notice of three doubles closes, then the pawn drops onto the Island.
+- **Silent events:** a decision that opens or closes, a phase and a turn that passes play
+  nothing (`SILENT_EVENTS` in `director.ts`). Every handler still hears of them in order,
+  but the queue does not wait: the page draws the match once for all of them instead of
+  once each. A choice can therefore follow another one with no drawing in between, even
+  that of another player of the same screen: a component compares the seat or the
+  decision, it never waits to see none. An event that gains an animation leaves that
+  list and gets a time in `animationBudget()`.
 - **Bot pacing:** a bot acts only after the events that opened its decision have
   played at 1×, plus a short pause (`BOT_TIMING`: 0.7 s before a roll, 1.4 s
   before a choice). The engine's `botDecisionAt` derives that moment from the
@@ -184,7 +197,7 @@ flowchart LR
 
 | Event | Animation | Budget |
 | --- | --- | --- |
-| `GameCreated` | The opening wheel places names on ribbons in their corners, spins onto the server-selected starter for 2 seconds, then stamps the starter in place of the question and holds it over the clockwise order for 2.5 seconds. Name badges show their colours while spinning and receive order numbers at the reveal. Reconnect snapshots snap without replaying it. Nobody can skip it, because the server waits for the whole wheel before the first move; the pointer turns on Potato PC and Toaster too, because the draw is the point. | 4.5 s |
+| `GameCreated` | The opening wheel places names on ribbons in their corners, spins onto the server-selected starter for 2 seconds, then stamps the starter in place of the question and holds it over the clockwise order for 2.5 seconds. Name badges show their colours while spinning and receive order numbers at the reveal. Reconnect snapshots snap without replaying it. Nobody can skip it, because the server waits for the whole wheel before the first move. A television waits up to 8 seconds for its board and then shows the whole wheel, and the phones in front of it name nobody before it does. The pointer turns on Potato PC and Toaster too, because the draw is the point. | 4.5 s |
 | `DiceRolled` | Dice thrown from the player's side, tumble, bounce, settle on the server's values; camera micro-shake on impact; values pop above dice. Doubles: gold flash + "DOUBLE!" stamp. | 1.2 s |
 | `PawnMoved` | Pawn hops tile-to-tile on an arc with squash & stretch (anticipation → hop → land squash). Each space goes down under it like a piano key, and a soft tick sound whose pitch climbs. On a phone or a tablet the board comes closer and goes after the pawn (see Close-ups). Teleports: pawn spins up into a light beam, lands with a ring shockwave. | 0.28 s / tile |
 | `SalaryPaid` | Start tile flares; coins arc into the player's corner HUD; counter rolls up. | 0.8 s |
@@ -219,11 +232,11 @@ accents, not the full sound/particle specification in the signature-moment table
 ## Current models
 
 `client/scene/models.ts` builds every toy from a few coloured parts, and
-`client/scene/bake.ts` merges them into one vertex-coloured geometry, so a whole
-pawn, palm island or ride costs one draw call. `client/scene/ModelBatch.tsx`
-instances the buildings of the lots and of the town: each kind has a body in its own
-colours and a trim (roof, awning, flag) multiplied by the owner's colour, drawn
-only while that kind stands on the board.
+`client/scene/bake.ts` merges them into one vertex-coloured geometry, so a whole pawn,
+palm island or ride costs one draw call. `client/scene/ModelBatch.tsx` instances the
+buildings of the lots and of the town: each kind has a body in its own colours and a trim
+(roof, awning, flag) multiplied by the owner's colour, both in one mesh, drawn only while
+that kind stands on the board.
 
 - **Drawn look:** the scenery is shaded like an illustration, in flat steps, not like
   plastic. `client/scene/toon.ts` holds the board's two lights and the three shades
@@ -302,8 +315,10 @@ only while that kind stands on the board.
   build the pieces again.
 - **Moods:** `ui/PawnPortrait.tsx` shows a portrait in the HUD, the lobby, the moments
   and the podium. A piece has no face: it hops with joy, leans when sad, jolts back when
-  shocked, sways when dizzy and lies on its side when asleep. `PawnPortrait.css` gives
-  every mood a pose first, then a movement; reduced motion keeps the pose alone.
+  shocked and sways when dizzy, in the moment of its bankruptcy and on the podium.
+  `PawnPortrait.css` gives every mood a pose first, then a movement; reduced motion keeps
+  the pose alone. The piece of a player who is `away` stands as ever in its own colour
+  turned down; `out` of the game, it is dark grey. Neither moves.
 - **Waiting pawns:** `Pawn.tsx` draws the player in turn solid. The others are the
   same piece, evenly see-through from its top to its base and with no line around it:
   a solid base under a faint body looked like two objects. A waiting pawn is mostly
@@ -365,7 +380,7 @@ one, they follow the game's default, whatever their other settings wrote down.
 
 - `client/scene/BoardCenter.tsx` draws the ground inside the lots. A flat print is
   one 2048 px texture from `client/scene/center-prints.ts`, unlit like the lots,
-  under a clear layer that carries the shadows of the pawns and the dice.
+  under a clear layer that carries the shadows of the pawns and the dice, on High only.
   `Downtown` is only mounted for the town, and `GardenTrees` for the garden.
 - The garden is one print (`garden-print.ts`): grass mown in frames that follow the
   lots, a chalk ring round the dice, stepping stones to the four corners and
@@ -520,7 +535,10 @@ owner's colour. The game log names the city and its owner.
 `CardDrawn` waits for a bounded illustrated reading moment (eight seconds at
 normal speed, at least six during automatic catch-up) before the subsequent
 effects play. Continue and Escape resolve that moment; state recovery, snapshot
-replacement and reconnect cancel it. This reading hold uses the existing
+replacement and reconnect cancel it. On a television that moment belongs to the whole
+table: Skip on any player's phone, or OK or Back on the remote, closes it there and on every phone,
+once it has been on screen for 0.7 seconds. The same goes for the notes and announcements
+below (`isRead` in `shared/protocol/read-events.ts`), never for dice, a walk or the wheel. This reading hold uses the existing
 decision clock; the engine reserves its full budget before the next decision or
 bot action. A `MoneyTransferred` event with reason `Tax` opens a matching
 six-second payment moment for every observer: the exact amount is the title, above the
@@ -536,7 +554,10 @@ Every piece leaves inside its event's reserved time, in 160 ms at most, so the q
 decision clock never wait for an exit.
 The starting order opens once the board is drawn, after 2.5 seconds at the latest, and
 always ends within the 4.5 seconds the engine reserves for it: a late board shortens
-the spin, never the time to read the answer.
+the spin, never the time to read the answer. A television is different: everybody looks at
+it and their phones wait, so its wheel opens after 8 seconds at the latest, one second
+after the board when that draws slowly, always turns for its 2 seconds, and stays 2 more
+from when it has stopped.
 Reduced motion keeps a static moment and its instructions, without confetti, turning
 rays or a reading clock. Card art is documented in [CARD_ART.md](CARD_ART.md).
 
@@ -562,8 +583,9 @@ therefore always keeps six coins, four bundles and three silver bars, no piece e
 moves, and a pile never shows more than the exact cash, except one coin for the last
 few hundred; it is full at about 5.4 M. Seen from the default camera, coins lie in front of the silver and the taller
 gold stands behind it. The DOM HUD remains the exact cash display and its coin icon
-carries the coins' star. Notes, their straps in the owner's colour, coins and bars
-are four instanced meshes; both metals tint the same bar.
+carries the coins' star. Bundles of notes in the strap of their owner, coins and bars
+are three instanced meshes; both metals tint the same bar. A bundle is one shape with one
+material: a place in the picture of the note below zero (`NO_NOTE`) marks its strap.
 
 Salary, rent, transfers, purchases, building, buyouts and sales fly a few bundles
 along the actual payer/recipient path within `DECISION_TIMING.moneyAnimation`. The
@@ -658,10 +680,15 @@ Rules that keep it quiet:
 - Nothing plays while the view catches up, except the plane, and recovery cancels what
   was pending.
 - Muting or hiding the tab stops the current sound and everything planned after it.
+- A phone in front of a television makes the same sounds as any other device, with its own
+  volumes and mute. They follow what the phone tells, so none comes before the television
+  has shown what it is about; what the television is already past makes none. Its dice
+  land when those of the television do, whatever the graphics of the phone, and at once
+  when the television shows still pictures.
 
 Music: one piece in the lobby, a playlist of five in a match, 3 s crossfades between
-pieces and 2 s between scenes. It steps back behind the final crowd, and pauses when
-the tab is hidden or the sound is muted.
+pieces and 2 s between scenes (not on a television, see below). It steps back behind the
+final crowd, and pauses when the tab is hidden or the sound is muted.
 
 It works like a radio: everybody hears the same piece at the same moment, in one match
 and from one match to another. `timeline.ts` derives the piece and the place in it from
@@ -681,13 +708,69 @@ joins late lands where the others are. After changing a piece or its cut, update
   piece before goes on until the new one is there.
 - A piece starts silent, finds its place, then fades in. Up to 20 ms away it is left
   alone; up to 250 ms it plays at most 1% faster or slower until it is back; further, it
-  fades out for a moment and jumps.
+  fades out for a moment and jumps. A television does none of this.
+- Chromium only knows a fifth of a second after a start where its sound is, about 30 ms
+  behind what it said first. So a phone in front of a television looks at the place again
+  then, and the next jump of that piece takes it into account. Nothing else does: without a
+  television to follow, a computer or a phone keeps to the rule above.
+
+A television's own browser is left alone once a piece plays. LG lists
+[no speed but 1](https://webostv.developer.lge.com/develop/specifications/streaming-protocol-drm)
+and plays one media at a time. On the film of one, the music came back for one second
+every five: the second that `track.ts` waits before its first change of speed, then the
+time it needs to notice that the place is lost and to look for it again. So there:
+
+- a piece jumps once, to its place, and never changes its speed. The next one starts further
+  on by as much as this one was late, 3 s at most: a slower television stays that late. Only
+  when the shared time is corrected by more than 3 s does a piece start again, and once at
+  most;
+- there is no crossfade: a piece leaves in 1 s, gives the player back, and the next one
+  starts. That leaves about a second of silence between two pieces;
+- four times a second something looks whether the piece moved on. Stopped, frozen for 2 s
+  or broken, it gives its file up at once and starts again from memory after half a second,
+  then after 1, 2, 4, 8 and 16 s if that keeps happening, then it waits for the next piece.
+  Twenty seconds of music clear this count;
+- without a connection it asks for the next piece every 15 s, where a computer gives up.
+
+So a television is often late, by another amount for each piece, and is never moved for it.
+The phones in front of it go to its place instead:
+
+- `tell-place.ts` runs on the television, reads where its piece is and changes nothing. It
+  takes the least late of eight readings, since some browsers update the place in steps, and
+  believes it once two such measures in a row are within 25 ms. That takes about a second
+  from the first sound. Then it looks again every three seconds;
+- it only speaks when the phones expect something else, by more than 30 ms: a piece is on
+  time until the television says otherwise. So it is about one message for each piece
+  ([PROTOCOL.md](PROTOCOL.md), `music`), and nothing without a phone. After each new
+  connection it says its place once, even on time. For one piece, each word after the
+  second takes twice the difference: a television whose place cannot be read exactly does
+  not correct itself all evening;
+- the phone moves its own piece by that much. From 50 ms on it does so in one dip of about
+  a quarter of a second, not with nudges that would leave an echo for half a minute. The
+  next piece starts on time again, so there is one dip after a change of piece, and none on
+  a television that starts on time. The phone dips a second time only when its sound
+  stalled as it came back;
+- the same goes for whatever else puts that phone more than 80 ms away: its clock was a
+  little wrong, or its sound stalled. After two such dips it plays on with nudges, and only
+  ten seconds in the right place allow others;
+- when the television is muted, hidden or gone, the phone stays where it is until the piece
+  ends: music that goes on is better than a jump to be alone on time. One that starts again
+  after a stop or a mute says its new place;
+- a computer in TV mode finds its own place like any other, so it says nothing.
+
+What a page reads is the clock of the player. The time from there to the loudspeakers, or
+to a soundbar, is something it cannot know, so the two may still be heard apart by that.
+
+`television.fixture.ts` is a television for the tests, with one player that loses its sound
+the way the filmed one did; `e2e/tv-screen.spec.ts` does the same to a real Chromium. Both
+only prove that the page asks nothing of a television that it is known to refuse.
 
 Levels: every file is built at the same loudness, so `mix.ts` is the only place
 that decides what stands out. Volumes (music, effects) and the mute are saved with
 the other preferences. The audio files load after the first click or key, which
 browsers require before any sound anyway. The code alone may come before, with what
-`client/preload.ts` prepares for a match; muted, nothing is downloaded.
+`client/preload.ts` prepares for a match, or alone on a phone without a board; muted,
+nothing is downloaded.
 
 To add or replace a sound: declare it with its source and licence in
 `catalogue.ts` (a second recording mixed in front goes in `OPENINGS`), map it in
@@ -699,7 +782,12 @@ allow commercial use and redistribution.
 
 - Tiles, houses, coins, and particles are **instanced**. Target < 150 draw calls.
 - Never allocate in `useFrame`; keep temp `Vector3`/`Quaternion` objects module-level.
-- `frameloop="demand"`; call `invalidate()` from GSAP's `onUpdate`. The town's
+- `frameloop="demand"`: something that moves once calls `invalidate()`, and GSAP's
+  `onUpdate` calls `redraw()` from `scene/use-redraw.ts`. GSAP runs before React Three
+  Fiber in a refresh, so `invalidate()` from there draws only one refresh in two;
+  `redraw()` draws them all, then one more picture, and the board rests again. A
+  television keeps one refresh in two for now: `drawsEveryRefresh` in that file decides,
+  and `e2e/board-pace.spec.ts` counts. The town's
   ambient life adds a capped 30 fps `invalidate()` loop to every board;
   Low graphics and reduced motion skip it and render only on demand. It never asks for
   a frame while the last one is being drawn, and when frames take over 40 ms it rests
@@ -707,7 +795,9 @@ allow commercial use and redistribution.
   that advances a fake clock by minutes saves Low graphics, or each minute
   becomes thousands of software renders.
 - The prototype's optional **Low graphics** setting uses DPR 1 and disables live
-  shadows and pauses decorative town and selection motion. Game-event animations
+  shadows and pauses decorative town and selection motion. Without shadows, the clear
+  layers that carry them on the table and on a flat center are not mounted: they would
+  shade more than half of the screen for nothing. Game-event animations
   remain enabled. High keeps DPR ≤ 1.5 and a 2048² shadow map. Before joining,
   Settings > Video presents Toaster, **Potato PC**, Low and High side by side. During a
   match the same panel is under Pause > Settings > Video. Potato PC
@@ -720,6 +810,46 @@ allow commercial use and redistribution.
   place, and the scene is never fetched.
   All four use the same saved personal preference before joining and in a match. See
   [PERFORMANCE.md](PERFORMANCE.md) for the software-rendering comparison and limits.
+- A flat thing (a print, a frame, the dots of a die) lies less than a pixel over what
+  carries it. The graphics card of a television or a phone can be interrupted in the
+  middle of a picture. It then keeps one depth per pixel instead of four, and a flat
+  thing painted afterwards turns pale for one picture. So it takes `PRINT`, or lies on a
+  `GROUND`, from `scene/layers.ts`: both keep them a whole pixel of depth apart at any
+  zoom, and move nothing on screen. Leave nothing close under a `GROUND`. The board is
+  painted from the ground up (`PAINT`), after a mesh without size or depth test: the next
+  one then tells the card again to compare depths. A computer paints the base last instead
+  (`basePaint`): it then never computes what the lots and the lawn hide. It has to be
+  strictly nearer to show, or it would come over the seam of its rim. Televisions, phones
+  and tablets keep it first. `e2e/interrupted-card.spec.ts` plays such a card in both
+  orders.
+- The card of a television can also lose all the depth of a picture, between any two
+  triangles: the strap of a bundle then shows through the notes, or the shadows on the
+  table cover the board. No page is told, so on a television only, everything on the board
+  is painted from the back to the front, where the depth changes nothing. Three things
+  keep that order. `standing()` in `scene/layers.ts` gives the `renderOrder` of each mesh,
+  and `laid()` lets a see-through layer on the ground be painted with the ground, instead
+  of after all that is solid. `inPaintersOrder` in `scene/painter.ts` sorts the pieces of
+  an instanced mesh, and `BuildingBatch` its buildings. `Painter` has the triangles of
+  each mesh put in order by a worker (`painter-worker.ts`), once, for the default side of
+  the board; a mesh whose shape already is in order says so with `setSections`. A mesh
+  that turns on itself takes `SPINS`. The see-through piece of a player who waits mixes
+  its triangles with what is behind them: `onlyWhatShows` leaves out those that never show
+  from the default side, and `see-through-order.ts` puts the others in order, except where
+  two of them touch, because the picture would change there. The stadium and the airport
+  are painted in two parts, because the seats and the glass stand between them. To the eye
+  the picture is that of a computer, with as many draw calls (one more on Low graphics)
+  and fewer corners to compute.
+  **When you add something that stands on the board**, give it its place in `STANDING`.
+  The same test cuts the picture of a match at one mesh in four, and says how much of it
+  is wrong. Shadows can be cut too, in their own picture: no order helps there.
+- On a television, a new texture is handed to the card before the picture (`uploads.ts`),
+  and not when a mesh first needs it, in the middle of it.
+- Shadows are painted with the materials of `scene/shadow-depth.ts`, one for each kind of
+  mesh, which `SceneContent` gives to everything that casts one. With its single
+  material, three.js looks the same programs up again ten times and more per picture. A
+  shadow with holes in it (`alphaTest`), a displacement map or clipping planes needs a
+  material of its own. When three.js is upgraded, check that it still reads
+  `customDepthMaterial` the same way.
 - Particles: one pooled `InstancedMesh` per particle type, recycled.
 - Text in 3D (multiplier badges, floating numbers): drei `<Text>` with a pre-generated
   SDF font, or HTML overlays via drei `<Html>` sparingly (they're DOM nodes).

@@ -516,6 +516,10 @@ they are legal and relevant.
 | Choose host / card target | 15 s | Deterministic legal default (a paid championship: renew your own host, otherwise pass) |
 | Forced sell | 30 s | Sell cheapest properties until solvent, then decline |
 
+A room replaces these times with its own "Decision timer", from 10 to 60 seconds: 30 at
+first, or 60 in a room that a television opens (`TELEVISION_DECISION_SECONDS`), where
+players look up at the board, then down at their phone.
+
 Animation time is added on top of these. The engine computes each decision's
 `deadline` as `now + decision time + animationBudget(events)`, from timing config in
 `shared/board` (see [ARCHITECTURE.md](ARCHITECTURE.md#timers-and-disconnects)).
@@ -557,10 +561,14 @@ human can resume; the engine adds the paused duration to both deadlines so every
 remaining second is preserved. A pause that cuts a roll, a walk or a card short
 also gives back what was already shown of it, 8 seconds at most, because the screen
 plays it again from its beginning. Bots wait for it too. Closing the solo menu resumes; closing a multiplayer
-menu merely returns to the paused board. When every player is gone for a minute, whether
-they quit or only disconnected, the match pauses by itself at the moment the last one
-left. A paused match waits seven days for its players, with all the time that was left,
-and the first one back can resume it.
+menu merely returns to the paused board. When the last connected player goes, whether
+they quit or only disconnected, the match pauses by itself at once: alone against bots,
+that is as soon as the player is gone. If somebody is back in less than a minute, after a
+reload or with a phone that was locked, it goes on by itself with the time that was left,
+and so does an open vote. After that the match waits seven days for its players, with all
+that time, and the first one back resumes it. A pause that players asked for never ends
+by itself. While one player is still connected, those who are gone have a minute before a
+bot plays for them.
 
 ## Bot difficulty
 

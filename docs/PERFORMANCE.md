@@ -246,9 +246,9 @@ side by side.
 Once the first board is drawn, `client/preload.ts` fetches the rest of a match one item
 at a time, when the browser is idle: its code, the building pictures, the sound code
 unless muted, then every card, item and notice picture. It opens no audio context and
-fetches no sound file. A browser with `saveData` gets nothing ahead. The match code used
-to load with the page itself, beside the board; it now waits for the board, or for the
-player to join a room.
+fetches no sound file. A browser with `saveData` gets nothing ahead, and a phone
+without a board only the sound code. The match code used to load with the page itself,
+beside the board; it now waits for the board, or for the player to join a room.
 
 Two production builds measured in turn on one PC (RTX 3080 Ti, headless Chromium, 1440 x
 900, cold cache, 3D town in both, 4 seconds on the home page), before and after, three
@@ -312,6 +312,164 @@ lumpy for that little. An older or integrated GPU was not measured.
 page downloads 3.25 MB before its board instead of 2.78 MB. Its board shows after the same
 1.0 s from a local server, and after 3.4 s instead of 3.0 s at 10 Mbit/s and 40 ms, on a
 first visit.
+
+## Coming back to the game - 25 December 2026
+
+Every file of the build has a hash of its content in its name, and a browser now keeps
+these for a year (`public/_headers`). Before, it asked for each of them again on every
+visit, to be told that nothing had changed. The portraits and the sounds of `public/`
+keep their name when they change, so they are still asked for.
+
+React, Motion and Zod have a file of their own, and so do three.js with its renderer,
+react-three-fiber and gsap (`vite.config.ts`). They used to share files with the game's
+code, whose names change with every version. The core of three.js stays apart from the
+renderer: it is all that Toaster needs for the pictures of the lots.
+
+The two Latin fonts are asked for by the page itself, beside the code, instead of by the
+first text drawn with them.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Requests from the home page to a match, second visit | 110 | 27 |
+| JavaScript fetched again after a one-line change, gzip | 519 kB | 204 kB |
+| Same, on the home page before its board, over HTTP/2 with Brotli | 443 kB | 128 kB |
+| JavaScript of the first page, gzip | 240.2 kB | 244.2 kB |
+| JavaScript of the home page and the match on Toaster, Brotli | 449 kB | 449 kB |
+
+The requests were counted in Chromium against the production build and the local asset
+server of Cloudflare, with a profile that keeps its files between visits. No frame rate
+changes.
+
+The fonts were timed on first visits at 20 Mbit/s and 40 ms, from an HTTP/2 server that
+sends the files by the browser's priorities. Medians of 14 visits of each version in turn:
+
+| | Before | After | Asked for in the head |
+| --- | ---: | ---: | ---: |
+| First paint, the welcome text before any script | 188 ms | 182 ms | 310 ms |
+| Form drawn | 400 ms | 390 ms | 409 ms |
+| Both fonts there | 515 ms | 256 ms | 260 ms |
+
+They are asked for at the end of the body because Chromium holds the first paint for a
+font asked for in the head. The times of the form differ by less than the runs do.
+
+`pnpm check:bundle` refuses a build where a file without a hash would be kept, where
+anything Toaster can fetch leads to the renderer, react-three-fiber or gsap, or where the
+fonts asked for ahead are not the Latin ones of the styles, or hold the first paint.
+
+## Less work for the interface - 25 December 2026
+
+What the page does beside the 3D board: draw the panels, write the texts, prepare the
+pictures of the cards. The measures below come from a virtual machine without a graphics
+card, shared with other work: the drawings of the match vary by a few from run to run, and
+the times only compare two versions opened in turn on the same machine. The effect on the
+frame rate of a physical computer was not measured.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Drawings of the match over 20 decisions of the bots (104 events) | 124 | 64 |
+| - replaced by the next one before anybody could see them | 60 | 3 |
+| Number formatters made over 12 decisions, 250 events in the log | 9,419 | 4 |
+| Time in `MatchView` alone over those 12 decisions | 345 ms | 6 ms |
+| Page held when a turn passes, median, Low graphics | 76 ms | 21 ms |
+| Preferences saved for 24 turns of the wheel | 24 | 1 |
+| Processor time to draw a building of a card, median of 256 | 169 ms | 70 ms |
+
+- **Silent events.** The Director waited for events that play nothing, and each wait let
+  React draw the whole match. It no longer does (ANIMATION.md, Director).
+- **Game log.** Every drawing of the match wrote the whole log again, closed or not. It is
+  written while it is open, and only its last forty lines.
+- **Amounts.** Each amount on screen made a number formatter to use it once. The few that
+  the game needs are kept.
+- **Pictures of the buildings.** They are drawn by the processor when a card first shows
+  them. The pixels are the same, byte for byte, for every building in every colour.
+- **Zoom.** The board follows the wheel in the same number of frames as before; the
+  preference is saved when the wheel stops.
+
+A frame of the board costs what it did: draw calls, triangles and uploads are equal at
+rest, during a roll, a walk and the end of a turn, and so are its pixels. What goes away
+is work between the frames.
+
+Drawing ahead the pictures that all cards share (plants, sign, shadows) was tried on the
+home page and left out. Each of the 18 held the page for 15 to 45 ms at best on that
+machine, about the time between two frames of a living board (33 ms): the frames of the
+home page came every 250 to 400 ms while they were drawn, against 133 ms.
+
+## The ground and the shadows of the board - 25 December 2026
+
+Four changes of what the graphics card and three.js do for a picture that stays the same:
+
+- **No shadow layers without shadows.** Low and Potato PC painted the clear plane that
+  receives the shadows, 200 units wide, for nothing.
+- **A material for each kind of shadow** (`scene/shadow-depth.ts`). With its single
+  material, three.js looked the same programs up again in every picture.
+- **One pass for the light beams and the dice trails**, where their two sides were painted
+  one after the other. The shaders of the beams are also built with the others when the
+  match opens: 2 programs were linked in the middle of play when the first championship
+  started, and none are now.
+- **The base of the board painted last on a computer**, once the lots and the lawn have
+  hidden it (`basePaint` in `scene/layers.ts`). Televisions, phones and tablets keep it
+  first.
+
+What the card computes for one picture at rest, in screens: 1 is every pixel once. Counted
+with shaders that add one to each pixel they paint, so the machine does not matter.
+
+| Board | Ground, before | Ground, after | Shadow layers, before | after | All, before | All, after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 players, garden, High, 1440 x 900 | 0.558 | 0.236 | 0.624 | 0.624 | 1.580 | 1.257 |
+| 4 players, garden, High, 1920 x 1080 | 0.507 | 0.213 | 0.658 | 0.658 | 1.525 | 1.231 |
+| 8 players, 3D city, High, 1440 x 900 | 0.558 | 0.236 | 0.599 | 0.599 | 1.742 | 1.420 |
+| 4 players, garden, Low, 1440 x 900 | 0.558 | 0.236 | 0.624 | 0 | 1.578 | 0.634 |
+| 4 players, garden, Low, 1920 x 1080 | 0.507 | 0.213 | 0.658 | 0 | 1.523 | 0.574 |
+| 4 players, map, Low, 1440 x 900 | 0.424 | 0.102 | 0.748 | 0 | 1.697 | 0.630 |
+| 4 players, garden, Potato PC, 1920 x 1080 | 0.508 | 0.215 | 0.682 | 0 | 1.439 | 0.465 |
+
+Times three.js looks a program up again in one picture:
+
+| Board | At rest | During a roll | During a walk |
+| --- | ---: | ---: | ---: |
+| 4 players, garden, High, before | 12 | 14.8 | 12 |
+| 4 players, garden, High, after | 0 | 0 | 0 |
+| 8 players, 3D city, High, before | 18 | 20.8 | 18 |
+| 8 players, 3D city, High, after | 2 | 2 | 2 |
+| 4 players, garden, Low, before | 0 | 3 | 0 |
+| 4 players, garden, Low, after | 0 | 0 | 0 |
+
+The last two of the 3D city are the jets of its fountain: painted in one pass, they change
+by up to 52 levels out of 255. Draw calls go from 118 to 117 at rest on High with 4 players
+and from 177 to 176 with 8 in the 3D city.
+
+The pictures of a match were compared pixel for pixel in software rendering: at rest, in
+a roll, in a walk, with a choice and a sale open, and with the board turned and tilted.
+The beams of the stadium change by 1 or 2 levels out of 255, on up to 172 pixels at 1440
+x 900 and 244 at 1920 x 1080, and 813 with the board as close as it comes. Everything
+else is the same. For that, a base painted last only shows where it is strictly nearer:
+on the seam with its rim both are at the same depth, and one or two pixels of the edge
+changed by up to 20 levels with the usual comparison.
+
+No physical graphics card was measured, so this says nothing about frames per second. The
+number of pictures drawn is the same too: this makes each one cheaper.
+
+## Animations at every refresh - 25 December 2026
+
+The dice, the pawns and the money moved on one refresh of the screen in two: GSAP ran
+before React Three Fiber in a refresh, and the picture it asked for came at the next one.
+`scene/use-redraw.ts` asks for the next picture while one is being drawn. Pictures drawn
+per second of a 60 Hz screen, counted with a clock moved by hand, so on a computer that
+always keeps up:
+
+| | At rest | During a roll | During a walk | Next player |
+| --- | ---: | ---: | ---: | ---: |
+| High, before | 30.5 | 31 | 30.8 | 32 |
+| High, after | 30.5 | 60 | 60 | 60 |
+| Low, before | 0 | 31 | 30 | 30 |
+| Low, after | 0 | 60 | 60 | 60 |
+| Television, High, before and after | 30.5 | 31 | 30.8 | 32 |
+
+4 and 8 players give the same numbers. A computer has twice the pictures to draw while
+something moves; one that cannot follow draws between 30 and 60, less evenly than before.
+No physical graphics card was measured. A television keeps its rate until one is: the
+choice is `drawsEveryRefresh` in that file. `e2e/board-pace.spec.ts` counts both, and that
+the board rests again.
 
 ## Further work worth considering
 

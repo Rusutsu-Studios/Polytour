@@ -1,4 +1,10 @@
-import { expect, type Page, test } from "@playwright/test";
+import {
+  type BrowserContext,
+  type BrowserContextOptions,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
 import {
   audioUrl,
   MUSIC,
@@ -106,7 +112,8 @@ test("waits for a first click, changes music with the match and remembers the mu
   await page.locator("#player-name").fill("Ada");
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
   await addBots(page, 1);
-  expect(await audible()).toEqual([elevator]);
+  // The same piece goes on. It is silent for an instant when it finds its place again.
+  await expect.poll(audible).toEqual([elevator]);
 
   await page.getByRole("button", { name: "Démarrer la partie" }).click();
   const matchMusic = (Object.keys(MUSIC) as MusicId[])
@@ -189,10 +196,148 @@ test("plays the same music at the same moment in two matches", async ({
   for (const { context } of players) await context.close();
 });
 
+/** The browser of an LG television of 2025, as LG documents it. */
+const TELEVISION =
+  "Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.6099.270 Safari/537.36 WebAppManager";
+
+test("a phone plays along with a television that starts late", async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  const contexts: BrowserContext[] = [];
+  const open = async (options: BrowserContextOptions) => {
+    const context = await browser.newContext({
+      ...options,
+      baseURL,
+      locale: "fr-CH",
+    });
+    contexts.push(context);
+    await context.addInitScript(() => {
+      localStorage.setItem(
+        "polytour.settings.v1",
+        JSON.stringify({ version: 1, locale: "fr", graphics: "toaster" }),
+      );
+    });
+    return context.newPage();
+  };
+  const tv = await open({
+    viewport: { width: 1280, height: 720 },
+    userAgent: TELEVISION,
+  });
+  // Its sound comes 0.8 s after a jump, then 0.8 s later each time: it starts the
+  // next piece as much earlier as this one was late.
+  await tv.addInitScript(() => {
+    const { prototype } = HTMLMediaElement;
+    const { play, pause } = prototype;
+    const own = Object.getOwnPropertyDescriptor(prototype, "currentTime");
+    const stopped = Object.getOwnPropertyDescriptor(prototype, "paused");
+    const waits = new Set<HTMLMediaElement>();
+    let jumps = 0;
+    Object.defineProperty(prototype, "currentTime", {
+      ...own,
+      set(this: HTMLMediaElement, place: number) {
+        own?.set?.call(this, place);
+        pause.call(this);
+        waits.add(this);
+        jumps += 1;
+        setTimeout(() => {
+          waits.delete(this);
+          void play.call(this).catch(() => {});
+        }, jumps * 800);
+      },
+    });
+    Object.defineProperty(prototype, "paused", {
+      ...stopped,
+      get(this: HTMLMediaElement) {
+        return !waits.has(this) && stopped?.get?.call(this);
+      },
+    });
+    prototype.play = function () {
+      return waits.has(this) ? Promise.resolve() : play.call(this);
+    };
+  });
+  await tv.goto("/tv");
+  await tv.keyboard.press("ArrowDown");
+  await tv.getByRole("button", { name: /Nouvelle partie/ }).click();
+  const ticket = tv.locator(".join-ticket-room");
+  await expect(ticket).toHaveText(/^[A-Z0-9]{6}$/);
+  const code = await ticket.textContent();
+  const join = async (name: string) => {
+    const page = await open({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const music = await watchMusic(page);
+    await page.goto(`/?room=${code}&tv`);
+    await page.locator("input").first().fill(name);
+    await page.locator("input").first().press("Enter");
+    await expect(page.locator(".ctl-lobby")).toBeVisible();
+    return { page, music };
+  };
+  /** Three times in a row: late on the television, and there on each phone. */
+  const together = async (
+    scene: "lobby" | "game",
+    phones: Awaited<ReturnType<typeof join>>[],
+  ) => {
+    let times = 0;
+    await expect
+      .poll(
+        async () => {
+          const [shown, ...heard] = await Promise.all([
+            tv.evaluate(() => {
+              const video = document.querySelector("video");
+              return video && !video.muted && video.volume > 0.01
+                ? performance.timeOrigin +
+                    performance.now() -
+                    video.currentTime * 1_000
+                : null;
+            }),
+            ...phones.map(({ music }) => music.heard()),
+          ]);
+          const { current } = airingAt(scene, Date.now());
+          const right =
+            shown !== null &&
+            shown - current.startsAt > 500 &&
+            heard.every(
+              ([piece, ...others]) =>
+                piece?.path === audioUrl(current.id) &&
+                others.length === 0 &&
+                Math.abs(piece.startedAt - shown) < 100,
+            );
+          times = right ? times + 1 : 0;
+          return times;
+        },
+        { timeout: 45_000, intervals: [300] },
+      )
+      .toBeGreaterThanOrEqual(3);
+  };
+
+  const anna = await join("Anna");
+  await together("lobby", [anna]);
+  // The television has said it by now: the room tells whoever comes later.
+  const ben = await join("Ben");
+  await together("lobby", [anna, ben]);
+  await anna.page.getByRole("button", { name: /Démarrer/ }).click();
+  await together("game", [anna, ben]);
+  for (const context of contexts) await context.close();
+});
+
 test("comes back where the others are, however slowly it starts again", async ({
   page,
 }) => {
   const { pieces } = await watchMusic(page);
+  // The clock alone decides what plays: here a piece began a moment ago, so the
+  // next one, which starts at another time, stays far from this test.
+  const { startsAt } = airingAt("lobby", Date.now()).current;
+  await page.addInitScript(
+    (ahead) => {
+      const { now } = Date;
+      Date.now = () => now() + ahead;
+    },
+    startsAt + 5_000 - Date.now(),
+  );
   // The first start is normal. The next ones take longer than the fade-in.
   await page.addInitScript(() => {
     const { play } = HTMLMediaElement.prototype;

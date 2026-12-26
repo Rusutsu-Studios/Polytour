@@ -230,20 +230,23 @@ export type PendingDecision = DecisionBase &
         readonly creditor: Seat | null;
       }
   );
+type PauseVote = {
+  readonly kind: "vote";
+  readonly requestedBy: Seat;
+  readonly requiredSeats: readonly Seat[];
+  readonly acceptedSeats: readonly Seat[];
+  readonly deadline: number;
+};
 export type PauseState =
-  | {
-      readonly kind: "vote";
-      readonly requestedBy: Seat;
-      readonly requiredSeats: readonly Seat[];
-      readonly acceptedSeats: readonly Seat[];
-      readonly deadline: number;
-    }
+  | PauseVote
   | {
       readonly kind: "paused";
       readonly requestedBy: Seat;
       readonly startedAt: number;
       /** Nobody asked for it: every player was gone. */
       readonly unattended?: true;
+      /** The vote that was open then. It goes on if somebody is soon back. */
+      readonly vote?: PauseVote;
     };
 export type PublicState = {
   readonly gameId: string;

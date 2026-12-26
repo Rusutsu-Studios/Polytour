@@ -1805,6 +1805,67 @@ test("board zoom uses wheel and keys, respects fields and dialogs, and persists 
   ).toEqual(["sync", "sync"]);
 });
 
+test("a turn of the wheel shows at once and is saved once, when it stops", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const saved: number[] = [];
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "polytour.settings.v1")
+        saved.push((JSON.parse(value) as { boardZoom: number }).boardZoom);
+      setItem.call(this, key, value);
+    };
+    Object.assign(window, { savedZooms: saved });
+  });
+  await enterMatch(page);
+  await freezeClock(page);
+  const board = page.locator(".canvas-layer");
+  const savedZooms = () =>
+    page.evaluate(
+      () => (window as unknown as { savedZooms: number[] }).savedZooms,
+    );
+  const before = await savedZooms();
+  for (const zoom of [1.1, 1.2, 1.3]) await zoomBoard(page, -100, zoom);
+  expect(await savedZooms()).toEqual(before);
+  await page.clock.runFor(250);
+  expect(await savedZooms()).toEqual([...before, 1.3]);
+  // The default view wins over a wheel that has just stopped.
+  await zoomBoard(page, -100, 1.4);
+  await board.focus();
+  await page.keyboard.press("0");
+  await page.clock.runFor(1000);
+  await expect(board).toHaveAttribute("data-board-zoom", "1");
+  expect(await savedZooms()).toEqual([...before, 1.3, 1]);
+  // The settings follow the wheel, and the wheel goes on from the settings.
+  await page.clock.resume();
+  await zoomBoard(page, -100, 1.1);
+  await openSettings(page);
+  await page.getByRole("tab", { name: "Jeu", exact: true }).click();
+  await expect(
+    page.getByRole("slider", { name: "Zoom du plateau", exact: true }),
+  ).toHaveValue("1.1");
+  await page
+    .getByRole("button", { name: "Zoomer le plateau", exact: true })
+    .click();
+  await expect(board).toHaveAttribute("data-board-zoom", "1.2");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".pause-dialog")).toHaveCount(0);
+  // A page that closes takes the last zoom with it.
+  await Promise.all([
+    page.waitForEvent("load"),
+    board.locator("canvas").evaluate((canvas) => {
+      const turn = { deltaY: -100, bubbles: true, cancelable: true };
+      for (let step = 0; step < 3; step++)
+        canvas.dispatchEvent(new WheelEvent("wheel", turn));
+      location.reload();
+    }),
+  ]);
+  await expect(board).toHaveAttribute("data-scene-ready", "true");
+  await expect(board).toHaveAttribute("data-board-zoom", "1.5");
+});
+
 test("laptop trackpad pinch zooms the board without magnifying the page", async ({
   page,
 }) => {

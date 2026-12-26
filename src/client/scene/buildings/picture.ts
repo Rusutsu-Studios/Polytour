@@ -46,7 +46,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const EDGE = 1e-6;
 
 /** The renderer's neutral tone mapping, then sRGB. */
-function develop(color: THREE.Color) {
+export function develop(color: THREE.Color) {
   const low = Math.min(color.r, color.g, color.b);
   const offset = low < 0.08 ? low - 6.25 * low * low : 0.04;
   color.setRGB(color.r - offset, color.g - offset, color.b - offset);
@@ -67,7 +67,7 @@ function develop(color: THREE.Color) {
 }
 
 /** The three axes of a view: to its right, up, and toward the viewer. */
-function axes(direction: Vec3) {
+export function axes(direction: Vec3) {
   const toward = new THREE.Vector3(...direction).normalize();
   const right = new THREE.Vector3().crossVectors(UP, toward).normalize();
   return { toward, right, up: new THREE.Vector3().crossVectors(toward, right) };
@@ -90,14 +90,21 @@ type Mesh = {
   readonly index?: ArrayLike<number>;
 };
 
+/**
+ * Finds the triangle each pixel shows. Only a building being judged needs its holes
+ * `counted`: a picture leaves the faces turned away alone.
+ */
 export function look(
   { position, index }: Mesh,
   { direction, scale, width, height }: View,
+  counted = true,
 ): Seen {
   const { toward, right, up } = axes(direction);
   const size = width * height;
   const near = new Float32Array(size).fill(Number.NEGATIVE_INFINITY);
-  const back = new Float32Array(size).fill(Number.NEGATIVE_INFINITY);
+  const back = counted
+    ? new Float32Array(size).fill(Number.NEGATIVE_INFINITY)
+    : null;
   const first = new Int32Array(size).fill(-1);
   const second = new Float32Array(size);
   const third = new Float32Array(size);
@@ -114,9 +121,9 @@ export function look(
   }
   const corners = index?.length ?? position.length / 3;
   for (let corner = 0; corner + 2 < corners; corner += 3) {
-    const [a, b, c] = [0, 1, 2].map(
-      (next) => (index ? index[corner + next] : corner + next) * 3,
-    );
+    const a = (index ? index[corner] : corner) * 3;
+    const b = (index ? index[corner + 1] : corner + 1) * 3;
+    const c = (index ? index[corner + 2] : corner + 2) * 3;
     const [ax, ay, az] = [points[a], points[a + 1], points[a + 2]];
     const [bx, by, bz] = [points[b], points[b + 1], points[b + 2]];
     const [cx, cy, cz] = [points[c], points[c + 1], points[c + 2]];
@@ -124,14 +131,30 @@ export function look(
     if (Math.abs(area) < EDGE) continue;
     // Rows run down the screen, so a face turned to the viewer is clockwise.
     const facing = area < 0;
-    const left = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
-    const stop = Math.min(width, Math.ceil(Math.max(ax, bx, cx)));
+    if (!facing && !back) continue;
     const top = Math.max(0, Math.floor(Math.min(ay, by, cy)));
     const bottom = Math.min(height, Math.ceil(Math.max(ay, by, cy)));
-    for (let y = top; y < bottom; y++)
+    for (let y = top; y < bottom; y++) {
+      const py = y + 0.5;
+      // Most of the box around a thin triangle lies outside it. Only the part of the
+      // row between two sides is looked at, a little wide: the test below is exact.
+      let least = Number.POSITIVE_INFINITY;
+      let most = Number.NEGATIVE_INFINITY;
+      for (let side = 0; side < 3; side++) {
+        const from = side === 0 ? a : side === 1 ? b : c;
+        const to = side === 0 ? b : side === 1 ? c : a;
+        const start = points[from + 1];
+        const rise = points[to + 1] - start;
+        const share = rise === 0 ? 0 : (py - start) / rise;
+        if (share < 0 || share > 1 || (rise === 0 && py !== start)) continue;
+        const cross = points[from] + share * (points[to] - points[from]);
+        least = Math.min(least, cross);
+        most = Math.max(most, cross);
+      }
+      const left = Math.max(0, Math.floor(least - 0.5));
+      const stop = Math.min(width, Math.ceil(most + 0.5));
       for (let x = left; x < stop; x++) {
         const px = x + 0.5;
-        const py = y + 0.5;
         const v = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / area;
         const w = ((ax - px) * (by - py) - (ay - py) * (bx - px)) / area;
         const u = 1 - v - w;
@@ -139,7 +162,7 @@ export function look(
         const pixel = y * width + x;
         const depth = u * az + v * bz + w * cz;
         if (!facing) {
-          if (depth > back[pixel]) back[pixel] = depth;
+          if (back && depth > back[pixel]) back[pixel] = depth;
           continue;
         }
         if (depth <= near[pixel]) continue;
@@ -148,10 +171,12 @@ export function look(
         second[pixel] = v;
         third[pixel] = w;
       }
+    }
   }
   let holes = 0;
-  for (let pixel = 0; pixel < size; pixel++)
-    if (back[pixel] > near[pixel] + 0.002) holes++;
+  if (back)
+    for (let pixel = 0; pixel < size; pixel++)
+      if (back[pixel] > near[pixel] + 0.002) holes++;
   return { first, second, third, holes };
 }
 
@@ -172,7 +197,7 @@ function colored(
   ) => void,
 ): Picture {
   const { width, height } = view;
-  const { first, second, third } = look(mesh, view);
+  const { first, second, third } = look(mesh, view, false);
   const pixels = new Uint8ClampedArray(width * height * 4);
   const color = new THREE.Color();
   const { index } = mesh;
@@ -223,10 +248,15 @@ export function readLight(
   return { width, height, rgb };
 }
 
-/** `seen` of lacquer.ts: adds what one picture shows, `share` strong, to a colour. */
-function addSeen(
-  into: Float32Array,
-  { width, height, rgb }: Light,
+/** What each of the four points of `aim` counts for. */
+const weights = new Float64Array(4);
+
+/**
+ * Finds the four points of the light between which a face reads one of its pictures,
+ * `share` strong, and returns where the first one is.
+ */
+function aim(
+  { width, height }: Light,
   picture: number,
   right: number,
   up: number,
@@ -235,15 +265,24 @@ function addSeen(
   const x =
     ((picture + 0.5 + (right * ROUND) / 2) / REFLECTIONS.length) * width - 0.5;
   const y = (0.5 - (up * ROUND) / 2) * height - 0.5;
-  const [column, row] = [Math.floor(x), Math.floor(y)];
-  const [fx, fy] = [x - column, y - row];
-  for (let corner = 0; corner < 4; corner++) {
-    const [dx, dy] = [corner & 1, corner >> 1];
-    const weight = (dx ? fx : 1 - fx) * (dy ? fy : 1 - fy) * share;
-    const from = ((row + dy) * width + column + dx) * 3;
-    for (let channel = 0; channel < 3; channel++)
-      into[channel] += rgb[from + channel] * weight;
-  }
+  const column = Math.floor(x);
+  const row = Math.floor(y);
+  const fx = x - column;
+  const fy = y - row;
+  weights[0] = (1 - fx) * (1 - fy) * share;
+  weights[1] = fx * (1 - fy) * share;
+  weights[2] = (1 - fx) * fy * share;
+  weights[3] = fx * fy * share;
+  return (row * width + column) * 3;
+}
+
+/** `seen` of lacquer.ts for one channel, on top of the light already there. */
+function seen({ width, rgb }: Light, at: number, before: number) {
+  const below = at + width * 3;
+  const one = Math.fround(before + rgb[at] * weights[0]);
+  const two = Math.fround(one + rgb[at + 3] * weights[1]);
+  const three = Math.fround(two + rgb[below] * weights[2]);
+  return Math.fround(three + rgb[below + 3] * weights[3]);
 }
 
 const PAINT = REFLECTIONS.indexOf("paint");
@@ -300,33 +339,64 @@ export function drawBuilding(
     turns[first / 3] = Math.sqrt(sum);
     return turns[first / 3];
   };
-  const flat = new Float32Array(3);
-  const sent = new Float32Array(3);
-  return colored(building, view, (out, a, b, c, u, v, w, first) => {
-    const mix = (list: Float32Array, axis: number) =>
-      u * list[a * 3 + axis] + v * list[b * 3 + axis] + w * list[c * 3 + axis];
-    const [x, y, z] = [mix(facing, 0), mix(facing, 1), mix(facing, 2)];
-    const length = Math.hypot(x, y, z) || 1;
-    out.setRGB(mix(color, 0), mix(color, 1), mix(color, 2));
+  const { first, second, third } = look(building, view, false);
+  const pixels = new Uint8ClampedArray(view.width * view.height * 4);
+  const shown = new THREE.Color();
+  // One flat loop over up to a million pixels, on the page's own thread: a list or a
+  // closure for each of them took most of the time. What it computes is the finish of
+  // satin.ts, with the light of lacquer.ts: a change there is a change here.
+  for (let pixel = 0; pixel < first.length; pixel++) {
+    const at = first[pixel];
+    if (at < 0) continue;
+    const v = second[pixel];
+    const w = third[pixel];
+    const u = 1 - v - w;
+    const a = index[at] * 3;
+    const b = index[at + 1] * 3;
+    const c = index[at + 2] * 3;
+    const x = u * facing[a] + v * facing[b] + w * facing[c];
+    const y = u * facing[a + 1] + v * facing[b + 1] + w * facing[c + 1];
+    const z = u * facing[a + 2] + v * facing[b + 2] + w * facing[c + 2];
+    const length = Math.sqrt(x * x + y * y + z * z) || 1;
+    let red = u * color[a] + v * color[b] + w * color[c];
+    let green = u * color[a + 1] + v * color[b + 1] + w * color[c + 1];
+    let blue = u * color[a + 2] + v * color[b + 2] + w * color[c + 2];
     // A triangle has one paint: its corners agree on the first two.
-    if (looks[a * 3]) out.multiply(owner);
-    flat.fill(0);
-    sent.fill(0);
-    if (looks[a * 3 + 1]) {
-      out.multiply(metals);
-      addSeen(flat, light, mirror, x / length, y / length, METAL_SHARES.mirror);
-      addSeen(flat, light, PAINT, x / length, y / length, METAL_SHARES.paint);
-    } else {
-      addSeen(flat, light, PAINT, x / length, y / length, 1);
-      const gloss = mix(looks, 2) / (1 + CALM * turning(first, a, b, c));
-      addSeen(sent, light, SHINE, x / length, y / length, gloss);
+    if (looks[a]) {
+      red *= owner.r;
+      green *= owner.g;
+      blue *= owner.b;
     }
-    out.setRGB(
-      out.r * flat[0] + sent[0],
-      out.g * flat[1] + sent[1],
-      out.b * flat[2] + sent[2],
-    );
-  });
+    if (looks[a + 1]) {
+      const { mirror: polish, paint: matt } = METAL_SHARES;
+      let spot = aim(light, mirror, x / length, y / length, polish);
+      const sentRed = seen(light, spot, 0);
+      const sentGreen = seen(light, spot + 1, 0);
+      const sentBlue = seen(light, spot + 2, 0);
+      spot = aim(light, PAINT, x / length, y / length, matt);
+      red = red * metals.r * seen(light, spot, sentRed);
+      green = green * metals.g * seen(light, spot + 1, sentGreen);
+      blue = blue * metals.b * seen(light, spot + 2, sentBlue);
+    } else {
+      let spot = aim(light, PAINT, x / length, y / length, 1);
+      red *= seen(light, spot, 0);
+      green *= seen(light, spot + 1, 0);
+      blue *= seen(light, spot + 2, 0);
+      const gloss =
+        (u * looks[a + 2] + v * looks[b + 2] + w * looks[c + 2]) /
+        (1 + CALM * turning(at, a / 3, b / 3, c / 3));
+      spot = aim(light, SHINE, x / length, y / length, gloss);
+      red += seen(light, spot, 0);
+      green += seen(light, spot + 1, 0);
+      blue += seen(light, spot + 2, 0);
+    }
+    develop(shown.setRGB(red, green, blue));
+    pixels[pixel * 4] = shown.r * 255;
+    pixels[pixel * 4 + 1] = shown.g * 255;
+    pixels[pixel * 4 + 2] = shown.b * 255;
+    pixels[pixel * 4 + 3] = 255;
+  }
+  return { width: view.width, height: view.height, pixels };
 }
 
 const lamp = ({ color, intensity }: typeof AMBIENT | typeof SUN) =>

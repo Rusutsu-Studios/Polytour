@@ -2,8 +2,11 @@ import type { PawnId } from "../../shared/board/index.js";
 import type { Seat } from "../../shared/engine/index.js";
 import "./PawnPortrait.css";
 
-/** How the piece takes the news. */
-export type Mood = "calm" | "joy" | "sad" | "shock" | "asleep" | "dizzy";
+/**
+ * How the piece takes the news. It stands as ever, in duller colours when its
+ * player is "away" and in dark grey when they are "out" of the game.
+ */
+export type Mood = "calm" | "joy" | "sad" | "shock" | "dizzy" | "away" | "out";
 
 /**
  * A piece in the colour of a place, made by tools/pawns. Served by address, not

@@ -51,6 +51,7 @@ export {
   rentCardPayment,
   resortCount,
   resortFestivals,
+  resumeUnattended,
   shieldActive,
   shieldRule,
   taxDue,
