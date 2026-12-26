@@ -125,7 +125,7 @@ type Attachment = {
   silent?: boolean;
   /** A television that tells what it has shown, or a phone that waits for it. */
   step?: "tv" | "controller";
-  /** The last event of this match it told as shown, and as skipped. */
+  /** The last event of this match it told, or heard, as shown; or told as skipped. */
   told?: { shown?: number; skip?: number };
   synced: boolean;
   departing?: boolean;
@@ -1883,9 +1883,24 @@ export class GameRoom extends DurableObject<Env> {
       return false;
     attachment.told = { ...attachment.told, [type]: seq };
     from.serializeAttachment(attachment);
-    for (const { socket } of devices)
-      if (socket !== from) this.send(socket, { type, seq });
+    for (const { socket } of devices) {
+      if (socket === from) continue;
+      this.send(socket, { type, seq });
+      if (type === "shown") this.noteShown(socket, seq);
+    }
     return true;
+  }
+  /**
+   * Whoever heard that an event is on screen knows it as well as the television
+   * that told it, which may leave in the middle of it.
+   */
+  private noteShown(socket: WebSocket, seq: number): void {
+    const other = socket.deserializeAttachment() as Attachment;
+    other.told = {
+      ...other.told,
+      shown: Math.max(seq, other.told?.shown ?? 0),
+    };
+    socket.serializeAttachment(other);
   }
   /**
    * A bot waits until everybody has seen what opens its decision, so it answers

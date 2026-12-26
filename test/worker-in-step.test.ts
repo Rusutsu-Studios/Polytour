@@ -315,6 +315,26 @@ describe("A television and phones in step", () => {
     expect(await alex.news()).toEqual([{ type: "shown", seq }]);
   });
 
+  it("still passes on once the television that told it is gone", async () => {
+    const { code, alex, bo, tv } = await inStep();
+    const second = (await connect(await enter(`/${code}/screen`, {}))).device;
+    second.send({ type: "step", as: "tv" });
+    await second.heard();
+    const seq = await play(code, 0, [card]);
+    tv.send({ type: "shown", seq });
+    await tv.heard();
+    await bo.heard();
+    tv.socket.close(1000);
+    await tv.closed;
+    alex.send({ type: "skip", seq });
+    await alex.heard();
+    expect(await second.news()).toEqual([
+      { type: "shown", seq },
+      { type: "skip", seq },
+    ]);
+    expect(await bo.news()).toEqual([{ type: "skip", seq }]);
+  });
+
   it("never reaches a computer, nor a page from before", async () => {
     const { code, alex, bo, tv } = await table();
     tv.send({ type: "step", as: "tv" });

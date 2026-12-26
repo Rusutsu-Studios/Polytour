@@ -294,7 +294,8 @@ debug socket has been removed; `/api/health` remains.
     each roll and each card. With several televisions, the first one tells.
   - `skip {seq}`, from a player's phone or a television, ends the event with this number
     everywhere: what is read, so a card, a note or an announcement. A person who waits
-    for a place cannot send it. It is dropped before a television has shown the event.
+    for a place cannot send it. It is dropped before a television has shown the event,
+    and still counts when that television has left since.
   - The room passes both on as sent to the other devices in step, and to nobody else.
     `seq` is the number of an event in the match, so late news never touches the event
     after it; each connection tells a number once and only goes up. Neither is stored,
