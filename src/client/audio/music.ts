@@ -47,7 +47,7 @@ const RETRY_AFTER = 5_000;
 /** Offline or blocked: stay silent until the scene changes or sound returns. */
 const MAX_FAILURES = 3;
 /** Nobody touches a television to get its music back, so it goes on asking. */
-const TELEVISION_RETRY = 60_000;
+const TELEVISION_RETRY = 15_000;
 /**
  * A piece that a television stopped comes back almost at once: this leaves it the
  * time to be done with the last start. When that happens again and again it waits

@@ -286,9 +286,9 @@ describe("the music of a television", () => {
     await pass(untilChange(night, 40_000));
     // The piece before went on to its own end.
     expect(night.tv.playing()).toEqual(["clip"]);
-    expect(night.tv.asked.downloads.length).toBeLessThan(8);
+    expect(night.tv.asked.downloads.length).toBeLessThan(15);
     night.tv.setOffline(false);
-    await pass(65_000);
+    await pass(20_000);
     expect(night.tv.heard()).toBe(night.airing().current.id);
   });
 
