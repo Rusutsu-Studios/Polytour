@@ -525,9 +525,11 @@ export default function MatchView({
     }, 90);
     return () => clearTimeout(timer);
   });
+  // Two players of one screen can choose one right after the other.
+  const chooser = salePending || picking ? controlSeat : null;
   const { spotlight, pinned, hover, pin } = useSpotlight(
     game,
-    salePending !== null || picking || ended,
+    ended ? "end" : chooser,
   );
   const pending = authoritative.pending;
   // Your own choice already has the place where the question goes.
@@ -661,14 +663,12 @@ export default function MatchView({
         : previous,
     );
   }, [pickKey, decisionState.pending, room.connection, busy]);
-  // Two players of one screen can choose one right after the other.
-  const picker = picking ? controlSeat : null;
   useEffect(() => {
-    if (salePending || picker !== null) {
+    if (salePending || chooser !== null) {
       setInspectorOpen(false);
       setTool(null);
     }
-  }, [salePending, picker]);
+  }, [salePending, chooser]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a player may ask for the 3D board later.
   useEffect(() => {
     void loadBoardSpots();

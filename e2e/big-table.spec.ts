@@ -869,6 +869,9 @@ test("players of one screen choose one after the other, each from a clear board"
   await page.locator('.game-tool-button[data-tool="journal"]').click();
   const journal = page.locator("#game-tool-panel");
   await expect(journal).toBeVisible();
+  const house = page.locator(".player-card[data-own] button.player-lots");
+  await house.click();
+  await expect(house).toHaveAttribute("aria-pressed", "true");
   // Camille keeps the championship where it is, and Noa may leave at once.
   table.events([
     { type: "DecisionClosed" },
@@ -891,6 +894,7 @@ test("players of one screen choose one after the other, each from a clear board"
   ]);
   await expect(strip).toHaveAttribute("data-kind", "travel");
   await expect(journal).toHaveCount(0);
+  await expect(house).toHaveAttribute("aria-pressed", "false");
   // Longer than a look takes to settle: Noa has looked at nothing yet.
   await page.waitForTimeout(300);
   expect(looks()).toEqual([6]);
