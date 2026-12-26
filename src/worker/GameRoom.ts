@@ -1928,14 +1928,26 @@ export class GameRoom extends DurableObject<Env> {
     { startsAt, late }: MusicPlace,
   ): void {
     const devices = this.stepDevices();
+    const { music, screen, seat, device } = attachment;
+    if (music?.startsAt === startsAt && music.late === late) return;
+    const others = devices.flatMap(({ socket, music }) =>
+      music && socket !== from
+        ? [{ socket, its: socket.deserializeAttachment() as Attachment }]
+        : [],
+    );
+    // A connection that the network lost still counts as open for a while: what
+    // this same television told there is not the word of another one.
     if (
-      devices.some(
-        ({ socket, music }) =>
-          music?.startsAt === startsAt &&
-          (socket !== from || music.late === late),
+      others.some(
+        ({ its }) =>
+          its.music?.startsAt === startsAt &&
+          (its.screen !== screen || its.seat !== seat || its.device !== device),
       )
     )
       return;
+    // One word at a time: what another one told of is over.
+    for (const { socket, its } of others)
+      socket.serializeAttachment({ ...its, music: undefined });
     attachment.music = { startsAt, late };
     from.serializeAttachment(attachment);
     for (const { socket, as } of devices)
@@ -2014,10 +2026,7 @@ export class GameRoom extends DurableObject<Env> {
       this.broadcast({ type: "lobby", lobby: this.lobby() });
     }
     if (as === "controller") {
-      // The last piece any of them told of: the one before is over.
-      const music = this.stepDevices()
-        .flatMap((device) => device.music ?? [])
-        .sort((left, right) => right.startsAt - left.startsAt)[0];
+      const music = this.stepDevices().find((device) => device.music)?.music;
       if (music) this.send(socket, { type: "music", ...music });
     }
     // A phone that showed the board until now, or its only television: it would

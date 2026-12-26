@@ -311,8 +311,9 @@ debug socket has been removed; `/api/health` remains.
     names it. A piece nothing was said about is on time, and so is the next one. The room
     passes it on to phones only, never to another television or a computer, in the lobby
     as in a match. When several televisions tell of the same piece, the first one counts
-    until that piece ends or it is gone. The room keeps the last word of each television
-    in the attachment of its socket, and a phone that says `step` later hears the latest.
+    until that piece ends or it is gone; one that reconnects is still the same one. The
+    room keeps the last word, only one, in the attachment of the socket that told it, and
+    a phone that says `step` later hears it.
     Like `shown` it is not stored, acknowledged or replayed, is no sign of life and sets
     no alarm. It is about one message for each piece, and none without a phone.
 - `return-to-lobby` discards the match

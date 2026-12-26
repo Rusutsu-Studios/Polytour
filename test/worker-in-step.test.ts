@@ -525,6 +525,52 @@ describe("A television and phones in step", () => {
       expect(await alex.music()).toEqual([[next, 850]]);
     });
 
+    it("tells a phone that arrives of the piece that plays, not of an older word", async () => {
+      const { code, alex, bo, tv } = await inStep();
+      const second = (await connect(await enter(`/${code}/screen`, {}))).device;
+      second.send({ type: "step", as: "tv" });
+      await second.heard();
+      // Before the match, the second one led.
+      second.send(music(next, 300));
+      await second.heard();
+      // The piece of a match may have started for everybody long before that.
+      tv.send(music(piece, 812));
+      await tv.heard();
+      expect(await alex.music()).toEqual([
+        [next, 300],
+        [piece, 812],
+      ]);
+      bo.send({ type: "step", as: null });
+      await bo.heard();
+      bo.send({ type: "step", as: "controller" });
+      expect(await bo.music()).toEqual([[piece, 812]]);
+    });
+
+    it("still comes from a television whose lost connection lingers", async () => {
+      const { code, alex, bo } = await inStep();
+      const pass = await enter(`/${code}/screen`, {});
+      const lost = (await connect(pass)).device;
+      lost.send({ type: "step", as: "tv" });
+      await lost.heard();
+      lost.send(music(piece, 812));
+      await lost.heard();
+      // Its network dropped: the room has not noticed, and keeps both for now.
+      const back = (await connect(pass)).device;
+      expect(lost.socket.readyState).toBe(WebSocket.OPEN);
+      back.send({ type: "step", as: "tv" });
+      await back.heard();
+      back.send(music(piece, 1_460));
+      await back.heard();
+      expect(await alex.music()).toEqual([
+        [piece, 812],
+        [piece, 1_460],
+      ]);
+      bo.send({ type: "step", as: null });
+      await bo.heard();
+      bo.send({ type: "step", as: "controller" });
+      expect(await bo.music()).toEqual([[piece, 1_460]]);
+    });
+
     it("comes from nobody else, and reaches no computer", async () => {
       const { alex, bo, tv } = await table();
       tv.send(music(piece, 812));
