@@ -699,8 +699,9 @@ every five: the second that `track.ts` waits before its first change of speed, t
 time it needs to notice that the place is lost and to look for it again. So there:
 
 - a piece jumps once, to its place, and never changes its speed. The next one starts further
-  on by as much as this one was late. Only more than 3 s away, after the shared time was
-  corrected, does it start again, and once at most;
+  on by as much as this one was late, 3 s at most: a slower television stays that late. Only
+  when the shared time is corrected by more than 3 s does a piece start again, and once at
+  most;
 - there is no crossfade: a piece leaves in 1 s, gives the player back, and the next one
   starts. That leaves about a second of silence between two pieces;
 - four times a second something looks whether the piece moved on. Stopped, frozen for 2 s

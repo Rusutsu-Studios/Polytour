@@ -25,7 +25,10 @@ const STARTED = 0.01;
 const DIP = 150;
 const RECOVERY = 300;
 
-/** Seconds. A television this far away finds its place again, once a piece. */
+/**
+ * Seconds. A television whose place moves by more than this, against everybody
+ * else's, finds it again: once a piece, because each time costs a silence.
+ */
 const FAR = 3;
 /** Readings with a step forward that mean that it plays well: 10 s. */
 const STEADY = 40;
@@ -106,6 +109,10 @@ export function openTrack(
   let still = 0;
   let steps = 0;
   let lastPlace = 0;
+  /** Seconds that its start took too long. A slow one stays that late. */
+  let usual = 0;
+  /** The shared time at this start, against a clock that nobody corrects. */
+  let agreed = 0;
 
   fetch(audioUrl(id), { signal: download.signal })
     .then((response) => {
@@ -232,11 +239,13 @@ export function openTrack(
     if (readings.length < READINGS) return;
     const late = Math.min(...readings);
     readings = [];
-    if (Math.abs(late) <= FAR) {
-      if (steps === READINGS + 1)
-        televisionLead = Math.min(FAR, Math.max(0, televisionLead + late));
+    if (steps === READINGS + 1) {
+      const corrected = position() - performance.now() - agreed;
+      usual = late - corrected / 1000;
+      televisionLead = Math.min(FAR, Math.max(0, televisionLead + usual));
       return;
     }
+    if (Math.abs(late - usual) <= FAR) return;
     // The shared clock was corrected.
     if (moved || goal === 0 || position() / 1000 >= media.duration) return;
     move(0, DIP, () => {
@@ -267,6 +276,7 @@ export function openTrack(
     state = "playing";
     still = 0;
     steps = 0;
+    agreed = position() - performance.now();
     if (television) media.volume = 0;
     player.begin();
     tries = TRIES;

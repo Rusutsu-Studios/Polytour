@@ -267,6 +267,18 @@ describe("the music of a television", () => {
     for (const { hole } of stretches) expect(hole).toBeLessThanOrEqual(HOLE);
   });
 
+  it("finds its place even when the time is corrected while it starts", async () => {
+    night = await evening();
+    night.clock.skew = -12_000;
+    await pass(700);
+    expect(night.tv.asked.jumps).toBe(1);
+    night.clock.skew = 0;
+    await pass(10_000);
+    const late = Date.now() - night.airing().current.startsAt;
+    expect(Math.abs(late / 1_000 - night.tv.place())).toBeLessThan(3);
+    expect(night.tv.asked.jumps).toBe(2);
+  });
+
   it("goes on without a download, and asks again until it comes", async () => {
     night = await evening();
     await pass(5_000);
@@ -288,6 +300,17 @@ describe("the music of a television", () => {
     await pass(untilChange(night, 10_000));
     expect(night.tv.heard()).toBe(night.airing().current.id);
     expect(night.tv.asked.jumps).toBe(jumps + 1);
+  });
+
+  it("starts once and stays late on a television that is slow to start", async () => {
+    night = await evening({ jump: 4_000 });
+    await pass(20_000);
+    expect(night.tv.heard()).not.toBeNull();
+    for (let change = 0; change < 3; change++) {
+      const { stretches } = await listen(night, untilChange(night, 30_000));
+      expect(stretches).toHaveLength(2);
+    }
+    expect(night.tv.asked.jumps).toBe(4);
   });
 
   it("holds through a long evening, and keeps nothing of it", async () => {
