@@ -229,6 +229,18 @@ describe("a piece decoded into memory", () => {
     expect(other.context.sources.length).toBeLessThanOrEqual(3);
   });
 
+  it("does not stay seconds away after it has lost its place a few times", async () => {
+    const { context, clock, behind } = await play({ beside: true });
+    // A sound card that stood still while a match opened, three times running.
+    for (const lost of [400, 400, 3_000]) {
+      await seconds(3);
+      clock.startedAt -= lost;
+    }
+    await seconds(12);
+    expect(behind()).toBeCloseTo(0, 0);
+    expect(context.sources).toHaveLength(4);
+  });
+
   it("holds one decoded piece while it plays, and none afterwards", async () => {
     const { track, context, decode, asked, on, behind } = await play();
     expect(context.held()).toBe(1);

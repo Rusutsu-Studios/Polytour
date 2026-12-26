@@ -785,7 +785,7 @@ what follows. All the others keep the players above and never load this code.
   exact place, with its own level: fades, crossfades and sliders work as elsewhere. It keeps
   the rules of `track.ts` and of the television above: 20 ms are left alone, 1% faster or
   slower brings it back, further than 50 ms beside a television, or 250 ms alone, it starts
-  again in one short dip, twice in a row at most. The place is that of the loudspeaker as
+  again in one short dip, twice in ten seconds at most. The place is that of the loudspeaker as
   far as the phone tells it (`outputLatency`). After an interruption nothing goes on from
   where it was: it starts where the others are.
 - **Memory.** A piece downloads 30 s ahead like everywhere, is decoded 8 s before its

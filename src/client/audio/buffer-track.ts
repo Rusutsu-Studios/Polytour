@@ -200,10 +200,14 @@ export function openBufferTrack(
   const settle = (heard: Voice, late: number, told: boolean) => {
     const now = context.currentTime;
     const { nudge } = heard;
-    const coming = nudge.by * clamp(nudge.until - now, 0, nudge.until);
+    const lost = Math.abs(late) > LOST;
+    // What a nudge under way makes up for, unless that takes half a minute.
+    const coming = lost
+      ? 0
+      : nudge.by * clamp(nudge.until - now, 0, nudge.until);
     const near = told || fresh || beside() ? ECHO : LOST;
     fresh = false;
-    if (Math.abs(late) <= ECHO && now - dipped > QUIET) dips = DIPS;
+    if ((lost || Math.abs(late) <= ECHO) && now - dipped > QUIET) dips = DIPS;
     if (Math.abs(late - coming) <= TOGETHER) return;
     if (Math.abs(late - coming) > near && (told || dips > 0)) {
       dips = Math.max(0, dips - 1);
