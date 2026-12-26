@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { onTelevision } from "../display.js";
-import { CAMERA_OFFSET } from "./board-layout.js";
+import { CAMERA_OFFSET, LOT_TOP } from "./board-layout.js";
 import { PAINT } from "./layers.js";
 import type { PainterAnswer, PainterJob } from "./painter-worker.js";
 import type { Direction } from "./painters-order.js";
@@ -14,7 +14,10 @@ import type { Direction } from "./painters-order.js";
 // The order is the one of the default side of the board. Whoever turns it still gets the
 // right picture from any card that is not interrupted.
 
-const EYE = new THREE.Vector3(...CAMERA_OFFSET).normalize();
+/** The camera looks at the middle of the spaces: see `fitBoardCamera`. */
+const EYE = new THREE.Vector3(...CAMERA_OFFSET)
+  .sub(new THREE.Vector3(0, LOT_TOP, 0))
+  .normalize();
 
 /** How near a piece at this place is, from the default side of the board. */
 export const nearness = (matrix: ArrayLike<number>, at = 0) =>
@@ -81,6 +84,39 @@ export function forItsOwnOrder(geometry: THREE.BufferGeometry) {
   return own;
 }
 
+/** What never shows from the default side: as many corners, from the first one. */
+type Hidden = { readonly corners: number; readonly eye: THREE.Vector3 };
+const looked = new THREE.Vector3();
+const towardsEye = new THREE.Vector3();
+
+/**
+ * What a see-through mesh needs, on a television, to paint only the triangles that can
+ * show. Its inside is hidden by the depth alone: a card that lost it paints the seats over
+ * the car. From any other side than the default one, all of it is painted.
+ */
+export function onlyWhatShows(geometry: THREE.BufferGeometry) {
+  if (!onTelevision()) return {};
+  geometry.userData.seeThrough = true;
+  return {
+    onBeforeRender(
+      this: THREE.Object3D,
+      _renderer: THREE.WebGLRenderer,
+      _scene: THREE.Scene,
+      camera: THREE.Camera,
+    ) {
+      const hidden: Hidden | undefined = geometry.userData.hidden;
+      if (!hidden) return;
+      looked.copy(hidden.eye).transformDirection(this.matrixWorld);
+      towardsEye.setFromMatrixColumn(camera.matrixWorld, 2).normalize();
+      if (looked.dot(towardsEye) > SAME_SIDE)
+        geometry.setDrawRange(hidden.corners, Number.POSITIVE_INFINITY);
+    },
+    onAfterRender: () => geometry.setDrawRange(0, Number.POSITIVE_INFINITY),
+  };
+}
+/** Two looks that differ by less than a fifth of a degree see the same triangles. */
+const SAME_SIDE = Math.cos(0.003);
+
 /** Meshes that stand on the board, or lie on what is printed there, come after this. */
 const STANDS = PAINT.prints + 0.01;
 /** The corners of two triangles: a print has nothing to put in order. */
@@ -97,11 +133,12 @@ function eyesOf(world: THREE.Matrix4, board: THREE.Matrix4, count = 1) {
     const { x, y, z } = EYE.clone()
       .transformDirection(inside)
       .applyAxisAngle(THREE.Object3D.DEFAULT_UP, (side * Math.PI * 2) / count);
-    // Two pieces that lie the same way are looked at once.
-    return [round(x), round(y), round(z)];
+    return [x, y, z];
   });
 }
-const round = (figure: number) => Math.round(figure * 100) / 100;
+/** Two pieces that lie the same way are looked at once. */
+const sideOf = (eye: Direction) =>
+  eye.map((figure) => Math.round(figure * 100)).join();
 
 /** Triangles that wait for their order, and where it goes. */
 type Job = {
@@ -137,9 +174,10 @@ export class Painter {
     board.traverseVisible((mesh) => {
       // The ground is flat, and in order by itself.
       if (!(mesh instanceof THREE.Mesh) || mesh.renderOrder < STANDS) return;
-      // What is see-through mixes its triangles: another order is another picture.
+      // What is see-through mixes its triangles: another order can be another picture.
       const { depthWrite, colorWrite } = mesh.material;
-      if (!depthWrite || !colorWrite) return;
+      if ((!depthWrite || !colorWrite) && !mesh.geometry.userData.seeThrough)
+        return;
       if (mesh instanceof THREE.BatchedMesh) this.lookAtBatch(mesh, board);
       else this.lookAt(mesh, board);
     });
@@ -198,7 +236,7 @@ export class Painter {
     jobs.set(key, job);
     const seen = job.eyes.length;
     for (const eye of eyes)
-      if (!job.eyes.some((known) => known.join() === eye.join()))
+      if (!job.eyes.some((known) => sideOf(known) === sideOf(eye)))
         job.eyes.push(eye);
     if (job.eyes.length === seen) return;
     this.worker ??= this.hire();
@@ -209,6 +247,7 @@ export class Painter {
       eyes: job.eyes,
       doubleSided:
         !Array.isArray(material) && material.side === THREE.DoubleSide,
+      seeThrough: Boolean(geometry.userData.seeThrough),
     };
     this.worker.postMessage(message);
   }
@@ -221,7 +260,7 @@ export class Painter {
       "message",
       ({ data }: MessageEvent<PainterAnswer>) => {
         const job = this.sent[data.id];
-        if (job) arrange(job, data.corners);
+        if (job) arrange(job, data);
       },
     );
     return worker;
@@ -262,8 +301,8 @@ function jobFor(geometry: THREE.BufferGeometry, section: Section): Job {
 
 /** Puts the triangles of a section in their order. */
 function arrange(
-  { geometry, section, first }: Job,
-  corners: ArrayLike<number>,
+  { geometry, section, first, eyes: [eye] }: Job,
+  { corners, hidden }: PainterAnswer,
 ) {
   if (!geometry.index)
     geometry.setIndex(
@@ -278,4 +317,9 @@ function arrange(
     index.setX(section.start + at, first + corners[at]);
   index.addUpdateRange(section.start, corners.length);
   index.needsUpdate = true;
+  if (hidden)
+    geometry.userData.hidden = {
+      corners: hidden,
+      eye: new THREE.Vector3(...eye),
+    } satisfies Hidden;
 }

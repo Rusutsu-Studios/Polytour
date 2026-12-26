@@ -7,7 +7,7 @@ import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS } from "../ui/board-display.js";
 import { LOT_TOP, type Vec3 } from "./board-layout.js";
 import { pawnSignTexture } from "./board-textures.js";
-import { forItsOwnOrder } from "./painter.js";
+import { forItsOwnOrder, onlyWhatShows } from "./painter.js";
 import { type PawnPlace, pawnScale, pawnSpot } from "./pawn-places.js";
 import { pieceOf } from "./pawns/files.js";
 import { gloss } from "./pawns/gloss.js";
@@ -130,13 +130,15 @@ function SolidPiece({ geometry, metal }: Drawn) {
  * pass that draws no colour: without it, the seats would show inside the car. That
  * pass is transparent too: drawn with the opaque meshes, it would hide the space
  * behind the pawn. It comes before every colour of the pawns, so of two
- * overlapping ones only the nearer one shows.
+ * overlapping ones only the nearer one shows. A television can lose what it found: see
+ * `onlyWhatShows`.
  */
 function WaitingPiece({
   geometry,
   metal,
   hiding,
-}: Drawn & { hiding: boolean }) {
+  shown,
+}: Drawn & { hiding: boolean; shown: ReturnType<typeof onlyWhatShows> }) {
   return (
     <>
       <mesh geometry={geometry} castShadow renderOrder={SHAPE_ORDER}>
@@ -152,6 +154,7 @@ function WaitingPiece({
         geometry={geometry}
         material={gloss(metal, hiding ? READ_THROUGH : SEE_THROUGH)}
         renderOrder={SEE_THROUGH_ORDER}
+        {...shown}
       />
     </>
   );
@@ -188,9 +191,9 @@ export function Pawn({
   const { invalidate } = useThree();
   const color = PLAYER_COLORS[seat];
   const metal = metalFor(color);
-  const [geometry, solidGeometry] = useMemo(() => {
+  const [geometry, solidGeometry, shown] = useMemo(() => {
     const piece = pieceGeometry(pieceOf(pawn), color);
-    return [piece, forItsOwnOrder(piece)];
+    return [piece, forItsOwnOrder(piece), onlyWhatShows(piece)];
   }, [pawn, color]);
   useEffect(
     () => () => {
@@ -235,7 +238,12 @@ export function Pawn({
           {solid ? (
             <SolidPiece geometry={solidGeometry} metal={metal} />
           ) : (
-            <WaitingPiece geometry={geometry} metal={metal} hiding={hiding} />
+            <WaitingPiece
+              geometry={geometry}
+              metal={metal}
+              hiding={hiding}
+              shown={shown}
+            />
           )}
         </group>
       </group>

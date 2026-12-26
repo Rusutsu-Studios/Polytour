@@ -1,5 +1,6 @@
 // The order of the triangles of one mesh, for `painter.ts`. Nothing is imported here: a
-// worker runs it, so that the board never waits for it.
+// worker runs it, so that the board never waits for it. `see-through-order.ts` has the
+// order of what is see-through.
 
 export type Direction = readonly [x: number, y: number, z: number];
 
@@ -28,15 +29,10 @@ const unit = ([x, y, z]: Direction): Direction => {
 };
 
 /** Which triangle covers which cell, and how near it is there. */
-type Cover = { cell: number[]; triangle: number[]; depth: number[] };
+export type Cover = { cell: number[]; triangle: number[]; depth: number[] };
 
-/** Lays the cells of one look over the shape; returns how many there are. */
-function lay(
-  { position, corners, doubleSided }: Shape,
-  eye: Direction,
-  cover: Cover,
-  first: number,
-) {
+/** The corners as they are seen from one side, and the cells laid over them. */
+export function lookFrom({ position }: Shape, eye: Direction) {
   const [x, y, z] = unit(eye);
   const right = unit(Math.hypot(x, z) < 1e-6 ? [1, 0, 0] : [z, 0, -x]);
   const up: Direction = [
@@ -62,18 +58,33 @@ function lay(
     SMALLEST_CELL,
     Math.max(far - left, high - low) / CELLS,
   );
-  const columns = Math.floor((far - left) / side) + 1;
-  const rows = Math.floor((high - low) / side) + 1;
+  // From here on, places are counted in cells.
+  for (let at = 0; at < spots.length; at += 3) {
+    spots[at] = (spots[at] - left) / side;
+    spots[at + 1] = (spots[at + 1] - low) / side;
+  }
+  return {
+    spots,
+    columns: Math.floor((far - left) / side) + 1,
+    rows: Math.floor((high - low) / side) + 1,
+  };
+}
+type Look = ReturnType<typeof lookFrom>;
+
+/** Lays the cells of one look over the shape. */
+export function lay(
+  { corners, doubleSided }: Shape,
+  { spots, columns }: Look,
+  cover: Cover,
+  first: number,
+) {
   for (let triangle = 0; triangle * 3 < corners.length; triangle++) {
     const [a, b, c] = [0, 1, 2].map(
       (corner) => corners[triangle * 3 + corner] * 3,
     );
-    const ax = (spots[a] - left) / side;
-    const ay = (spots[a + 1] - low) / side;
-    const bx = (spots[b] - left) / side - ax;
-    const by = (spots[b + 1] - low) / side - ay;
-    const cx = (spots[c] - left) / side - ax;
-    const cy = (spots[c + 1] - low) / side - ay;
+    const [ax, ay] = [spots[a], spots[a + 1]];
+    const [bx, by] = [spots[b] - ax, spots[b + 1] - ay];
+    const [cx, cy] = [spots[c] - ax, spots[c + 1] - ay];
     const area = bx * cy - cx * by;
     if (area === 0 || (area < 0 && !doubleSided)) continue;
     const add = (column: number, row: number, b0: number, c0: number) => {
@@ -106,7 +117,6 @@ function lay(
         1 / 3,
       );
   }
-  return columns * rows;
 }
 
 /** The entries of `of` gathered by their value, and where each group starts. */
@@ -137,7 +147,11 @@ export function paintersOrder(shape: Shape): Uint32Array {
   const count = Math.floor(shape.corners.length / 3);
   const cover: Cover = { cell: [], triangle: [], depth: [] };
   let cells = 0;
-  for (const eye of shape.eyes) cells += lay(shape, eye, cover, cells);
+  for (const eye of shape.eyes) {
+    const look = lookFrom(shape, eye);
+    lay(shape, look, cover, cells);
+    cells += look.columns * look.rows;
+  }
   const { cell, triangle, depth } = cover;
 
   const nearest = new Int32Array(cells).fill(-1);

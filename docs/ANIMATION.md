@@ -793,7 +793,10 @@ allow commercial use and redistribution.
   an instanced mesh, and `BuildingBatch` its buildings. `Painter` has the triangles of
   each mesh put in order by a worker (`painter-worker.ts`), once, for the default side of
   the board; a mesh whose shape already is in order says so with `setSections`. A mesh
-  that turns on itself takes `SPINS`. The stadium and the airport are painted in two parts,
+  that turns on itself takes `SPINS`. The see-through piece of a player who waits mixes its
+  triangles with what is behind them: `onlyWhatShows` leaves out those that never show from
+  the default side, and `see-through-order.ts` puts the others in order, except where two
+  of them touch, because the picture would change there. The stadium and the airport are painted in two parts,
   because the seats and the glass stand between them. To the eye the picture is that of a
   computer, with as many draw calls and fewer corners to compute. **When you add something
   that stands on the board**, give it its place in `STANDING`. The same test cuts the

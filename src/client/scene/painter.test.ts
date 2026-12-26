@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CAMERA_OFFSET, LOT_TOP } from "./board-layout.js";
 import {
   forItsOwnOrder,
   inPaintersOrder,
+  onlyWhatShows,
   Painter,
   setSections,
 } from "./painter.js";
@@ -168,6 +170,42 @@ describe("the painter of a television", () => {
     expect(geometry.index).toBeNull();
     vi.stubGlobal("navigator", { userAgent: "Chrome/143.0.0.0" });
     expect(forItsOwnOrder(geometry)).toBe(geometry);
+  });
+
+  it("paints only what shows of a see-through mesh, from the default side", () => {
+    // Three of its six sides turn their back.
+    const geometry = new THREE.BoxGeometry();
+    const mesh = new THREE.Mesh(
+      geometry,
+      new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }),
+    );
+    Object.assign(mesh, onlyWhatShows(geometry));
+    const board = boardWith(mesh);
+    const camera = new THREE.OrthographicCamera();
+    camera.position.set(...CAMERA_OFFSET);
+    camera.lookAt(0, LOT_TOP, 0);
+    camera.updateMatrixWorld();
+    const paint = () => {
+      type Args = Parameters<THREE.Object3D["onBeforeRender"]>;
+      const args = [null, null, camera, geometry, null, null];
+      mesh.onBeforeRender(...(args as unknown as Args));
+      const { start } = geometry.drawRange;
+      mesh.onAfterRender(...(args as unknown as Args));
+      // The same corners make the shadow and the shape: they need them all.
+      expect(geometry.drawRange.start).toBe(0);
+      return start;
+    };
+    // Nothing is left out before the order is known.
+    expect(paint()).toBe(0);
+    new Painter().look(board);
+    expect(jobs).toHaveLength(1);
+    expect(paint()).toBe(18);
+    // Somebody turns the board: what was behind can show.
+    board.rotation.y = 0.1;
+    board.updateMatrixWorld(true);
+    expect(paint()).toBe(0);
+    vi.stubGlobal("navigator", { userAgent: "Chrome/143.0.0.0" });
+    expect(onlyWhatShows(plates())).toEqual({});
   });
 
   it("puts the pieces of one mesh in order with their colours", () => {
