@@ -438,12 +438,13 @@ The last two of the 3D city are the jets of its fountain: painted in one pass, t
 by up to 52 levels out of 255. Draw calls go from 118 to 117 at rest on High with 4 players
 and from 177 to 176 with 8 in the 3D city.
 
-The pictures of a match were compared pixel for pixel in software rendering: at rest, in a roll, in a
-walk, with a choice and a sale open, and with the board turned and tilted. The beams of the
-stadium change by 1 or 2 levels out of 255, on up to 172 pixels at 1440 x 900 and 244 at
-1920 x 1080. Everything else is the same. For that, a base painted last only shows where it
-is strictly nearer: on the seam with its rim both are at the same depth, and one or two
-pixels of the edge changed by up to 20 levels with the usual comparison.
+The pictures of a match were compared pixel for pixel in software rendering: at rest, in
+a roll, in a walk, with a choice and a sale open, and with the board turned and tilted.
+The beams of the stadium change by 1 or 2 levels out of 255, on up to 172 pixels at 1440
+x 900 and 244 at 1920 x 1080, and 813 with the board as close as it comes. Everything
+else is the same. For that, a base painted last only shows where it is strictly nearer:
+on the seam with its rim both are at the same depth, and one or two pixels of the edge
+changed by up to 20 levels with the usual comparison.
 
 No physical graphics card was measured, so this says nothing about frames per second. The
 number of pictures drawn is the same too: this makes each one cheaper.
