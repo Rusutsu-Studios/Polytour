@@ -164,12 +164,17 @@ export function createPace(options: {
         let revealed = false;
         let due = false;
         let over = false;
+        let endsAt = Number.POSITIVE_INFINITY;
+        const endIn = (left: number) => {
+          clear();
+          endsAt = performance.now() + left;
+          later(end, left);
+        };
         const reveal = () => {
           revealed = true;
-          clear();
           update({ beat: { ...beat, revealed: true } });
           if (created) options.revealStarter();
-          later(end, ms - secretMs);
+          endIn(ms - secretMs);
         };
         const look = () => {
           if (seq < heard.shown) {
@@ -187,8 +192,8 @@ export function createPace(options: {
           over = true;
           const flightMs = afterReading(event) / playbackRate;
           if (!flightMs) return end();
-          clear();
-          later(end, flightMs);
+          // Skipped while the pawn already flies: it does not fly again.
+          if (performance.now() + flightMs < endsAt) endIn(flightMs);
         };
         playing = { finish: resolve, look };
         if (!isTold(event)) {

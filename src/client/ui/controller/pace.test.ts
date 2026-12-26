@@ -326,6 +326,17 @@ describe("the pace of a phone beside the television", () => {
       expect(done()).toBe(true);
     });
 
+    it("does not let the pawn fly again when its news is skipped late", async () => {
+      const { step, done } = play(doubles);
+      step.hear({ type: "shown", seq: 1 });
+      await wait(paceOf(doubles, 1) - 100);
+      step.hear({ type: "skip", seq: 1 });
+      await wait(99);
+      expect(done()).toBe(false);
+      await wait(1);
+      expect(done()).toBe(true);
+    });
+
     it("never cuts a throw or a walk short, whatever is skipped", async () => {
       const { step, done } = play(dice);
       step.hear({ type: "skip", seq: 1 });
