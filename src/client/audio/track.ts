@@ -17,10 +17,20 @@ const TOGETHER = 0.02;
 /** Seconds. Further than this, a jump is better than minutes of catching up. */
 const LOST = 0.25;
 /**
- * Seconds. Further than this, two screens in one room make an echo. A place that
- * was just told is found with one jump then, not with half a minute of nudges.
+ * Seconds. Further than this, two screens in one room make an echo, and half a
+ * minute of nudges is too long for that: a phone beside a television jumps then.
+ * Once it plays it may be a little further, for what a first nudge costs Chromium.
  */
 const ECHO = 0.05;
+const ECHO_LATER = 0.08;
+/**
+ * How many such jumps in a row: a phone that never lands well plays on. Once it
+ * is there, ten quiet seconds forgive it.
+ */
+const DIPS = 2;
+const QUIET = 10_000;
+/** Seconds. What a browser can be wrong by; more is a sound that stalled once. */
+const HABIT = 0.1;
 /** A sixth of a semitone at most, for a few seconds: nobody hears it. */
 const LARGEST_NUDGE = 0.01;
 /** A browser takes a moment to start: each try starts that much further on. */
@@ -117,11 +127,13 @@ export function openTrack(
   let looks = 0;
   let first = 0;
   let early = 0;
+  let dips = DIPS;
+  let dipped = 0;
   /** Where the last jump went: until the sound comes, the place stays there. */
   let landing = 0;
   /** What a computer too slow for a good start stays away by, in seconds. */
   let slack = 0;
-  /** The television has just told a phone where it plays. */
+  /** The television has just told a phone where it plays, or it just went there. */
   let told = false;
   let readings: number[] = [];
   /** `stopped`: by the television. Whoever holds this track starts it again. */
@@ -133,7 +145,10 @@ export function openTrack(
   let lastPlace = 0;
   /** Seconds that its start took too long. A slow one stays that late. */
   let usual = 0;
-  /** The shared time at this start, against a clock that nobody corrects. */
+  /**
+   * The shared time at this start, against a clock that nobody corrects. On a
+   * phone it is that of the first look, and moves with what a television tells.
+   */
   let agreed = 0;
 
   fetch(audioUrl(id), { signal: download.signal })
@@ -166,7 +181,10 @@ export function openTrack(
   const jump = () => {
     readings = [];
     found = false;
-    if (!television) media.playbackRate = 1;
+    if (!television) {
+      media.playbackRate = 1;
+      told = beside();
+    }
     landing = Math.max(
       0,
       position() / 1000 + (television ? televisionLead : lead),
@@ -218,33 +236,48 @@ export function openTrack(
         found = true;
         slack = Math.abs(late);
         first = read;
+        agreed = position() - performance.now();
         looks = beside() ? 2 : 0;
       } else {
         tries -= 1;
         lead = clamp(lead + late, 1);
         jump();
       }
-    } else if (Math.abs(late) > (told ? ECHO : LOST + slack)) {
-      // The shared clock was corrected, or the computer slept.
+      return;
+    }
+    if (looks > 0) {
+      looks -= 1;
+      if (looks > 0) return;
+      // Where it landed, whatever the television has told since.
+      const landed = late - (position() - performance.now() - agreed) / 1_000;
+      if (Math.abs(landed - first) < HABIT) {
+        early = landed - first;
+        lead = clamp(lead + landed, 1);
+      }
+    }
+    const near =
+      beside() && dips > 0 ? (told ? ECHO : ECHO_LATER) : LOST + slack;
+    if (Math.abs(late) > near) {
+      // Told, or the shared clock was corrected, or the computer slept.
       if (goal === 0) return;
       told = false;
+      dips = Math.max(0, dips - 1);
+      dipped = performance.now();
       move(0, DIP, () => {
         tries = TRIES;
         jump();
         move(goal, RECOVERY);
+        if (!told) return;
         // Looks for its place from now on, not at the next quiet look.
-        if (beside()) keepPlace();
+        keepPlace();
       });
-    } else if (looks > 0) {
-      looks -= 1;
-      if (looks > 0) return;
-      early = late - first;
-      lead = clamp(lead + late, 1);
-    } else {
-      told = false;
-      media.playbackRate =
-        Math.abs(late) <= TOGETHER ? 1 : 1 + clamp(late / 10, LARGEST_NUDGE);
+      return;
     }
+    told = false;
+    if (Math.abs(late) <= ECHO && performance.now() - dipped > QUIET)
+      dips = DIPS;
+    media.playbackRate =
+      Math.abs(late) <= TOGETHER ? 1 : 1 + clamp(late / 10, LARGEST_NUDGE);
   };
   const rest = () => {
     state = "resting";
@@ -353,9 +386,9 @@ export function openTrack(
     correct: () => {
       // A television stays where it is, and a start goes to the new place.
       if (television || state !== "playing" || media.paused) return;
+      dips = DIPS;
       if (!found) return jump();
       told = true;
-      looks = 0;
       readings = [];
       keepPlace();
     },

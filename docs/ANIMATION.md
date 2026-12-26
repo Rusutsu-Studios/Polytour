@@ -745,8 +745,12 @@ The phones in front of it go to its place instead:
   connection it says its place once, even on time;
 - the phone moves its own piece by that much. From 50 ms on it does so in one dip of about
   a quarter of a second, not with nudges that would leave an echo for half a minute. The
-  next piece starts on time again, so there is one dip after a change of piece at most, and
-  none on a television that starts on time;
+  next piece starts on time again, so there is one dip after a change of piece, and none on
+  a television that starts on time. The phone dips a second time only when its sound
+  stalled as it came back;
+- the same goes for whatever else puts that phone more than 80 ms away: its clock was a
+  little wrong, or its sound stalled. After two such dips it plays on with nudges, and only
+  ten seconds in the right place allow others;
 - when the television is muted, hidden or gone, the phone stays where it is until the piece
   ends: music that goes on is better than a jump to be alone on time. One that starts again
   after a stop or a mute says its new place;

@@ -328,6 +328,71 @@ describe("a piece of music", () => {
       expect(media.jumps).toHaveLength(jumps + 1);
     });
 
+    it("learns that before it follows news that comes at once", async () => {
+      const { track, media, clock, late } = open(42, true);
+      learnLate(media);
+      await pass(10);
+      track.play();
+      track.fade(0.4, 300);
+      // Its place was just found for the first time.
+      await pass(400);
+      const jumps = media.jumps.length;
+      media.rates.length = 0;
+      clock.startedAt += 800;
+      track.correct();
+      await pass(3_000);
+      expect(Math.abs(late())).toBeLessThan(0.02);
+      expect(media.rates.filter((rate) => rate !== 1)).toEqual([]);
+      expect(media.jumps).toHaveLength(jumps + 1);
+    });
+
+    it("goes there although somebody moves the volume meanwhile", async () => {
+      const { track, media, late } = await told(0.2);
+      // It fades out by now.
+      await pass(200);
+      expect(media.volume).toBeLessThan(0.4);
+      track.fade(0.3, 60);
+      await pass(2_500);
+      expect(Math.abs(late())).toBeLessThan(0.02);
+      expect(media.volume).toBe(0.3);
+    });
+
+    it("tries once more when its sound stalled as it came back", async () => {
+      const { media, jumps, late } = await told(0.8);
+      await vi.waitUntil(() => media.jumps.length > jumps, { interval: 10 });
+      await pass(250);
+      media.lose(0.15);
+      await pass(2_000);
+      expect(media.jumps).toHaveLength(jumps + 2);
+      expect(Math.abs(late())).toBeLessThan(0.05);
+      expect(media.volume).toBe(0.4);
+    });
+
+    it("plays on when it never lands well", async () => {
+      const { media, track, jumps } = await told(0.8);
+      let starts = 0;
+      FakeAudio.latency = () => (++starts % 2 ? 0.5 : 0.1);
+      await pass(10_000);
+      expect(media.jumps.length - jumps).toBeLessThanOrEqual(10);
+      const before = media.jumps.length;
+      await pass(60_000);
+      expect(media.jumps).toHaveLength(before);
+      expect(media.volume).toBe(0.4);
+      track.unload();
+    });
+
+    it("does not nudge away the echo of a clock that was a little wrong", async () => {
+      const { media, clock, late } = await told(0);
+      await pass(15_000);
+      const jumps = media.jumps.length;
+      clock.startedAt += 150;
+      await pass(3_000);
+      expect(Math.abs(late())).toBeLessThan(0.02);
+      expect(media.jumps).toHaveLength(jumps + 1);
+      expect(media.jumpVolumes.at(-1)).toBe(0);
+      expect(media.volume).toBe(0.4);
+    });
+
     it("does not cut the music for what nobody hears", async () => {
       const { media, jumps, rates, late } = await told(0.04);
       await pass(100);
