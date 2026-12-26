@@ -1,6 +1,7 @@
 import type { MusicPlace } from "../net/in-step.js";
 import type { MusicId } from "./catalogue.js";
 import { AUDIO_TIMING } from "./mix.js";
+import type { MusicReport } from "./sound-report.js";
 import { type Airing, airingAt, type MusicScene } from "./timeline.js";
 
 /** One piece, which keeps itself where the timeline says. */
@@ -153,6 +154,18 @@ export class MusicPlayer {
     return this.track && typeof late === "number"
       ? { startsAt: this.track.startsAt, late: Math.round(late) }
       : null;
+  }
+
+  /** What this plays or waits for, for the debug tab of the settings. */
+  report(): MusicReport {
+    const piece = this.track ?? this.coming;
+    return {
+      piece: piece?.id ?? null,
+      ready: piece?.ready ?? false,
+      late: this.track?.handle.late() ?? null,
+      behind: this.track?.behind ?? 0,
+      lost: !piece && this.failures >= MAX_FAILURES,
+    };
   }
 
   /**

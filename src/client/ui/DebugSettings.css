@@ -73,9 +73,21 @@
   grid-row: 1;
 }
 
-.pause-debug-bank {
+.pause-debug-sound {
   grid-column: 1 / -1;
   grid-row: 3;
+  min-width: 0;
+}
+
+.pause-debug-sound dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 28px;
+  font-size: 14px;
+}
+
+.pause-debug-bank {
+  grid-column: 1 / -1;
+  grid-row: 4;
   min-width: 0;
 }
 
@@ -304,14 +316,21 @@
 
   .room-debug-route,
   .room-debug-latency,
-  .pause-debug-edge,
+  .pause-debug-grid[data-room] .pause-debug-edge,
+  .pause-debug-sound,
   .pause-debug-bank {
     grid-column: 1;
     grid-row: auto;
   }
 
-  .pause-debug-bank dl {
+  .pause-debug-bank dl,
+  .pause-debug-sound dl {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* On a phone without sound this is what the page was opened for. */
+  .pause-debug-sound {
+    order: -1;
   }
 }
 
@@ -323,5 +342,16 @@
 
   .pause-debug dd {
     text-align: left;
+  }
+
+  /* Two columns even here: all of it fits in one picture of the screen. */
+  .pause-debug .pause-debug-sound dl {
+    gap: 5px;
+    font-size: 13px;
+  }
+
+  .pause-debug .pause-debug-sound dl > div {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 8px;
   }
 }
