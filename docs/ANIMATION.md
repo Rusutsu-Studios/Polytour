@@ -796,8 +796,9 @@ allow commercial use and redistribution.
   that turns on itself takes `SPINS`. The stadium and the airport are painted in two parts,
   because the seats and the glass stand between them. To the eye the picture is that of a
   computer, with as many draw calls and fewer corners to compute. **When you add something
-  that stands on the board**, give it its place in `STANDING`. Shadows can be cut too, in
-  their own picture: no order helps there.
+  that stands on the board**, give it its place in `STANDING`. The same test cuts the
+  picture of a match at one mesh in four, and says how much of it is wrong. Shadows can be
+  cut too, in their own picture: no order helps there.
 - On a television, a new texture is handed to the card before the picture (`uploads.ts`),
   and not when a mesh first needs it, in the middle of it.
 - Shadows are painted with the materials of `scene/shadow-depth.ts`, one for each kind of

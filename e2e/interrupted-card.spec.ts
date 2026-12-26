@@ -1,5 +1,8 @@
 import { expect, type Page } from "@playwright/test";
+import { type BuildLevel, getBoard, SEATS } from "../src/shared/board/index.js";
+import type { PublicState } from "../src/shared/engine/index.js";
 import { countFrames } from "./frames.js";
+import { tableOfEight } from "./table-of-eight.js";
 import { test } from "./test.js";
 
 // Low graphics: the board stands still, so two pictures of it can be compared.
@@ -16,14 +19,34 @@ const VISIBLE = 32;
  * from the last time, when it paints: to turn the test off and on again tells it nothing.
  */
 type Card = "good" | "one-depth" | "no-test";
-type Television = Window & { polytourCard: Card };
+/**
+ * A picture that the card puts down before it paints this one of its meshes, counted
+ * from the first, and takes up again without its depth. "no-test": all that comes next is
+ * painted as if there was none. "no-writes": what comes next is hidden by what was there,
+ * but by nothing newer. "lost": the depth starts again from nothing.
+ */
+type Cut = { at: number; what: "no-test" | "no-writes" | "lost" };
+type Television = Window & {
+  polytourCard: Card;
+  polytourCut: Cut | null;
+  /** How many meshes the picture has so far. */
+  polytourMeshes: number;
+};
 
 function interruptedCard(page: Page) {
   return page.addInitScript(() => {
     const surface = window as unknown as Television;
     surface.polytourCard = "good";
+    surface.polytourCut = null;
+    surface.polytourMeshes = 0;
     const GL = WebGL2RenderingContext.prototype;
-    const { drawArrays: paint, useProgram: choose, enable, disable } = GL;
+    const {
+      drawArrays: paint,
+      useProgram: choose,
+      enable,
+      disable,
+      clear,
+    } = GL;
     type Copy = {
       program: WebGLProgram;
       texture: WebGLTexture;
@@ -162,6 +185,23 @@ function interruptedCard(page: Page) {
     };
     const onScreen = (gl: WebGL2RenderingContext) =>
       gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING) === null;
+    /** Paints one mesh, with the depth that the cut has left. */
+    const paintMesh = (gl: WebGL2RenderingContext, paintIt: () => void) => {
+      const cut = surface.polytourCut;
+      const mesh = surface.polytourMeshes++;
+      if (!cut || mesh < cut.at) return paintIt();
+      const writes = gl.getParameter(gl.DEPTH_WRITEMASK) as boolean;
+      if (cut.what === "lost" && mesh === cut.at) {
+        gl.depthMask(true);
+        clear.call(gl, gl.DEPTH_BUFFER_BIT);
+        gl.depthMask(writes);
+      }
+      if (cut.what === "no-writes") gl.depthMask(false);
+      if (cut.what === "no-test") disable.call(gl, gl.DEPTH_TEST);
+      paintIt();
+      gl.depthMask(writes);
+      if (testOf(gl).told) enable.call(gl, gl.DEPTH_TEST);
+    };
     const interrupted = <Args extends unknown[]>(
       target: object,
       name: string,
@@ -174,7 +214,8 @@ function interruptedCard(page: Page) {
         tellTheCard(gl);
         if (surface.polytourCard === "one-depth" && onScreen(gl))
           keepOneDepth(gl);
-        call.apply(this, args);
+        if (!onScreen(gl)) return call.apply(this, args);
+        paintMesh(gl, () => call.apply(this, args));
       };
     };
     for (const name of [
@@ -184,12 +225,13 @@ function interruptedCard(page: Page) {
       "drawElementsInstanced",
     ])
       interrupted(GL, name);
-    const { clear } = GL;
     const getExtension = GL.getExtension as (name: string) => object | null;
     GL.clear = function (mask) {
       tellTheCard(this);
       clear.call(this, mask);
-      if (surface.polytourCard === "no-test" && onScreen(this))
+      if (!onScreen(this)) return;
+      surface.polytourMeshes = 0;
+      if (surface.polytourCard === "no-test")
         disable.call(this, this.DEPTH_TEST);
     };
     // The buildings are painted several at a time.
@@ -282,3 +324,135 @@ for (const [device, userAgent, limit] of [
       expect(await changed(page, good, await picture("good"))).toBe(0);
     });
   });
+
+/** A match with something on every side of the board: cities, money, cards, a host. */
+function busyBoard(state: PublicState): PublicState {
+  const board = getBoard(state.config.boardRule);
+  const levels: readonly BuildLevel[] = [1, 2, 3, 4, 0, 3, 4];
+  let built = 0;
+  const properties = state.properties.map((property) => {
+    if (board[property.tile].kind !== "city") return property;
+    const owner = SEATS[built % 4];
+    return { ...property, owner, level: levels[built++ % 7] };
+  });
+  return {
+    ...state,
+    round: 5,
+    properties,
+    championshipHost: { tile: 21, multiplier: 3 },
+    players: state.players.map((player) => ({
+      ...player,
+      position: [3, 0, 8, 13, 16, 19, 24, 29][player.seat],
+      laps: 3,
+      properties: properties
+        .filter(({ owner }) => owner === player.seat)
+        .map(({ tile }) => tile),
+      heldCards: player.seat % 3 === 1 ? ["Escape"] : [],
+    })),
+  };
+}
+
+// In the order of a computer up to 2.7 percent of this picture is wrong: straps over the
+// notes, the stadium without its front, a grey veil over the spaces. In the order of a
+// television it is half a percent, most of it the see-through pieces of those who wait.
+// A depth that starts again from nothing costs a tenth of a percent, instead of 0.6.
+test.describe("a match on a television", () => {
+  // High graphics, as a television starts: with the shadows, and all that lives.
+  test.use({ userAgent: TELEVISION, lowGraphics: false });
+
+  test("a picture cut anywhere still has everything in its place", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await interruptedCard(page);
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        "polytour.settings.v1",
+        '{"version":1,"graphics":"high","locale":"fr"}',
+      ),
+    );
+    await tableOfEight(page, busyBoard);
+    await expect(
+      page.locator('.canvas-layer[data-scene-ready="true"]'),
+    ).toBeVisible({ timeout: 60_000 });
+    /**
+     * How much of the board is clearly wrong with each of these cuts, in percent. The
+     * pictures are painted one after the other in one go: nothing moves in between.
+     */
+    const wrong = (cuts: Cut[]) =>
+      page.evaluate(
+        async ({ cuts, visible }) => {
+          const modulePath = performance
+            .getEntriesByType("resource")
+            .find((entry) =>
+              entry.name.includes("/@react-three_fiber.js"),
+            )?.name;
+          if (!modulePath) throw new Error("Expected the loaded R3F module");
+          const { _roots } = (await import(
+            modulePath
+          )) as typeof import("@react-three/fiber");
+          const canvas = document.querySelector<HTMLCanvasElement>(
+            ".canvas-layer canvas",
+          );
+          const board = canvas && _roots.get(canvas)?.store.getState();
+          if (!board) throw new Error("Expected the mounted board");
+          const surface = window as unknown as Television;
+          const { width, height } = canvas;
+          const context = new OffscreenCanvas(width, height).getContext("2d", {
+            willReadFrequently: true,
+          });
+          if (!context) throw new Error("Expected a canvas to read from");
+          const paint = (cut: Cut | null) => {
+            surface.polytourCut = cut;
+            board.gl.render(board.scene, board.camera);
+            surface.polytourCut = null;
+            // On the blue of the page: the shadows on the table are see-through.
+            context.fillStyle = "#5cc4f5";
+            context.fillRect(0, 0, width, height);
+            context.drawImage(canvas, 0, 0);
+            return context.getImageData(0, 0, width, height).data;
+          };
+          const good = paint(null);
+          const meshes = surface.polytourMeshes;
+          const shares = cuts.map((cut) => {
+            const picture = paint(cut);
+            let count = 0;
+            for (let at = 0; at < picture.length; at += 4)
+              if (
+                [0, 1, 2].some(
+                  (channel) =>
+                    Math.abs(good[at + channel] - picture[at + channel]) >
+                    visible,
+                )
+              )
+                count++;
+            return (count * 400) / picture.length;
+          });
+          return { meshes, shares };
+        },
+        { cuts, visible: VISIBLE },
+      );
+    // Another thread puts the triangles in order, a moment after the board is there.
+    const start: Cut = { at: 0, what: "no-test" };
+    await expect
+      .poll(async () => (await wrong([start])).shares[0], { timeout: 60_000 })
+      .toBeLessThan(0.6);
+    // Without a cut, two pictures are the same.
+    const { meshes, shares } = await wrong([{ ...start, at: 1_000 }]);
+    expect(meshes).toBeGreaterThan(60);
+    expect(shares).toEqual([0]);
+    for (const [what, limit] of [
+      ["no-test", 0.6],
+      ["no-writes", 0.6],
+      ["lost", 0.25],
+    ] as const) {
+      const { shares } = await wrong(
+        Array.from({ length: Math.ceil(meshes / 4) }, (_, cut) => ({
+          at: cut * 4,
+          what,
+        })),
+      );
+      expect(Math.max(...shares), what).toBeLessThan(limit);
+    }
+  });
+});
