@@ -45,6 +45,7 @@ import {
   TURNING_CIRCLE_PAVED,
   townPlots,
 } from "./town-layout.js";
+import { sendEarly } from "./uploads.js";
 
 // Printed board art, painted once per change into canvas textures. Every
 // canvas keeps one density on both axes so letters are never stretched.
@@ -75,6 +76,7 @@ export function canvasTexture(
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
+  sendEarly(texture);
   return texture;
 }
 

@@ -5,6 +5,7 @@ import { onTelevision } from "../../display.js";
 import { standing } from "../layers.js";
 import { nearness } from "../painter.js";
 import { metalFor } from "../pawns/paint.js";
+import { sendBatch } from "../uploads.js";
 import type { Building } from "./buildings.js";
 import { BUILDING_NAMES, type BuildingName } from "./cities.js";
 import { buildingOf } from "./files.js";
@@ -190,6 +191,7 @@ export function BuildingBatch({
   handle: { current: BuildingBatchHandle | null };
 }) {
   const invalidate = useThree((state) => state.invalidate);
+  const get = useThree((state) => state.get);
   const size = useMemo(() => batchSize(), []);
   // What a mesh already holds belongs to that mesh: React may detach and attach
   // the same one again, while a new mount brings an empty one.
@@ -199,14 +201,23 @@ export function BuildingBatch({
   } | null>(null);
   const attach = useCallback(
     (mesh: THREE.BatchedMesh | null) => {
-      if (mesh && batch.current?.mesh !== mesh)
+      if (mesh && batch.current?.mesh !== mesh) {
+        const built = buildingBatch(mesh, () => invalidate());
         batch.current = {
           mesh,
-          handle: buildingBatch(mesh, () => invalidate()),
+          handle: {
+            ...built,
+            commit: () => {
+              built.commit();
+              const { gl, scene, camera } = get();
+              sendBatch(gl, mesh, scene, camera);
+            },
+          },
         };
+      }
       handle.current = mesh && batch.current ? batch.current.handle : null;
     },
-    [handle, invalidate],
+    [handle, invalidate, get],
   );
   return (
     <group name="buildings">

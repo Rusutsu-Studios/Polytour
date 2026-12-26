@@ -798,6 +798,8 @@ allow commercial use and redistribution.
   computer, with as many draw calls and fewer corners to compute. **When you add something
   that stands on the board**, give it its place in `STANDING`. Shadows can be cut too, in
   their own picture: no order helps there.
+- On a television, a new texture is handed to the card before the picture (`uploads.ts`),
+  and not when a mesh first needs it, in the middle of it.
 - Shadows are painted with the materials of `scene/shadow-depth.ts`, one for each kind of
   mesh, which `SceneContent` gives to everything that casts one. With its single
   material, three.js looks the same programs up again ten times and more per picture. A

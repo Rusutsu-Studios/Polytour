@@ -188,6 +188,7 @@ import {
 } from "./surprise-pictures.js";
 import { AMBIENT, SHADES, SUN } from "./toon.js";
 import { DICE_REST, DIE_WIDTH, TOTAL_SIZE } from "./town-layout.js";
+import { sendFresh } from "./uploads.js";
 import { useAmbientLife } from "./use-ambient-life.js";
 import { type ShotSubject, useBoardShot } from "./use-board-shot.js";
 import { useBoardView } from "./use-board-view.js";
@@ -1447,6 +1448,7 @@ function SceneContent(props: BoardProps) {
   /** The spaces while a pawn walks over them, and the last one coming back. */
   const keys = useRef<LotKeys | null>(null);
   useFrame(() => keys.current?.hold());
+  useFrame(({ gl }) => sendFresh(gl));
   const pulse = useRef<THREE.Mesh>(null);
   const destination = useRef<THREE.Mesh>(null);
   const destinationOutlines = useMemo(
