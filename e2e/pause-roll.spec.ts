@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { PLAYER_COLORS } from "../src/client/ui/board-display.js";
-import { SEATS } from "../src/shared/board/index.js";
+import { DECISION_TIMING, SEATS } from "../src/shared/board/index.js";
 import type { GameEvent } from "../src/shared/engine/index.js";
 import { drawnObject } from "./board-interactions.js";
 import { countFrames } from "./frames.js";
@@ -108,6 +108,23 @@ test("a pause during a roll on the Island plays the roll again afterwards", asyn
   const request = asked();
   if (request && "id" in request)
     table.message({ type: "ack", id: String(request.id) });
+  // The page itself times the end of the turn: on a slow machine, one look at
+  // the dice from here can take as long as the whole roll.
+  const turn = await page.evaluateHandle(() => {
+    const player = () =>
+      document.querySelector(".player-card.active")?.getAttribute("data-seat");
+    const first = player();
+    const start = performance.now();
+    const passes = new Promise<number>((resolve) => {
+      const look = () =>
+        player() === first
+          ? requestAnimationFrame(look)
+          : resolve(performance.now() - start);
+      look();
+    });
+    return { first, passes };
+  });
+  expect(await turn.evaluate(({ first }) => first)).toBe("0");
   table.events([
     {
       type: "GameResumed",
@@ -117,8 +134,11 @@ test("a pause during a roll on the Island plays the roll again afterwards", asyn
     },
   ]);
   await expect.poll(moved, { intervals: [30] }).toBe(true);
-  await expect(playing).toContainText("Camille");
   await expect(playing).toContainText("Atlas", { timeout: 15_000 });
+  // The dice took their whole throw again before the turn passed.
+  expect(await turn.evaluate(({ passes }) => passes)).toBeGreaterThan(
+    DECISION_TIMING.diceAnimation,
+  );
 });
 
 for (const potato of [false, true]) {
