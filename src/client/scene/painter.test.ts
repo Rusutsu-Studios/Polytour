@@ -92,6 +92,20 @@ describe("the painter of a television", () => {
     expect(new Set(order).size).toBe(8);
   });
 
+  it("leaves the board as it came when the browser refuses the other thread", () => {
+    vi.stubGlobal(
+      "Worker",
+      class {
+        constructor() {
+          throw new TypeError("Module scripts are not supported");
+        }
+      },
+    );
+    const geometry = plates();
+    new Painter().look(boardWith(new THREE.Mesh(geometry)));
+    expect(geometry.index).toBeNull();
+  });
+
   it("does not take what each piece has for something of the corners", () => {
     const geometry = plates();
     geometry.setAttribute(

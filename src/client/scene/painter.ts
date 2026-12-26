@@ -266,13 +266,19 @@ export class Painter {
         !Array.isArray(material) && material.side === THREE.DoubleSide,
       seeThrough: Boolean(geometry.userData.seeThrough),
     };
-    this.worker.postMessage(message);
+    this.worker?.postMessage(message);
   }
 
   private hire() {
-    const worker = new Worker(new URL("./painter-worker.ts", import.meta.url), {
-      type: "module",
-    });
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL("./painter-worker.ts", import.meta.url), {
+        type: "module",
+      });
+    } catch {
+      // A browser that refuses it: the triangles stay as they came, and the board plays.
+      return null;
+    }
     worker.addEventListener(
       "message",
       ({ data }: MessageEvent<PainterAnswer>) => {
