@@ -223,6 +223,9 @@ test.describe("an iPhone", () => {
 
   test("tries the file of the others when it cannot read its own", async () => {
     const { page, files } = await openPhone(context);
+    // Far from a change of piece: there the next one asks for its file as well.
+    const { next } = airingAt("lobby", Date.now());
+    await setAhead(page, next.startsAt - 100_000 - Date.now());
     const piece = audioUrl("local-forecast-elevator");
     await page.route(`**${mp3Url(piece)}`, (route) =>
       route.fulfill({ contentType: "audio/mpeg", body: "not a sound" }),
