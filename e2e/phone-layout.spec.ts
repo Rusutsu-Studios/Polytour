@@ -290,6 +290,34 @@ test("a match of eight keeps the board clear on a phone, and answers a finger", 
   }
 });
 
+test("a phone mutes the match in two touches, held either way", async ({
+  page,
+}) => {
+  await tableOfEight(page, settled);
+  const more = page.locator(".game-tool-more");
+  const mute = page
+    .locator(".game-tools")
+    .getByRole("button", { name: "Couper le son" });
+  for (const [index, size] of [
+    ...PHONES,
+    // A tablet upright keeps the same bar.
+    { width: 768, height: 1024 },
+  ].entries()) {
+    await page.setViewportSize(size);
+    await expect(mute).toBeHidden();
+    await more.tap();
+    await expect(mute).toBeInViewport({ ratio: 1 });
+    await expectPhoneScreen(page, "Tools");
+    await page.screenshot({
+      path: `.local/verification/phone-tools-${size.width}x${size.height}.png`,
+    });
+    const muted = index % 2 === 0;
+    await mute.tap();
+    await expect(mute).toHaveAttribute("aria-pressed", String(muted));
+    await more.tap();
+  }
+});
+
 test("a finger chooses a space of the board on a phone", async ({ page }) => {
   test.setTimeout(150_000);
   const targets = [1, 6, 13, 22, 29];

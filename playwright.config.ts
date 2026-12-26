@@ -82,6 +82,7 @@ export default defineConfig({
         "seo.spec.ts",
         "not-found.spec.ts",
         "audio-flow.spec.ts",
+        "iphone-sound.spec.ts",
         "settings-flow.spec.ts",
         "home-board.spec.ts",
       ],

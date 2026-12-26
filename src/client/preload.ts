@@ -1,3 +1,4 @@
+import { isAppleTouch } from "./audio/apple-sound.js";
 import { audioWanted } from "./audio/useGameAudio.js";
 import { getSettings } from "./settings/store.js";
 import { whenBoardReady } from "./ui/board-ready.js";
@@ -39,7 +40,12 @@ const online = () =>
   });
 
 /** The code alone: no sound is fetched or started before a first click. */
-const loadSounds = async () => audioWanted() && import("./audio/audio.js");
+const loadSounds = async () =>
+  audioWanted() &&
+  Promise.all([
+    import("./audio/audio.js"),
+    isAppleTouch(navigator) && import("./audio/web-audio.js"),
+  ]);
 
 /** The code of a match, the most awaited first. */
 const CODE: readonly (() => Promise<unknown>)[] = [

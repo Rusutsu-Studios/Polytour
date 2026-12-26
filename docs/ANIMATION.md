@@ -702,7 +702,7 @@ joins late lands where the others are. After changing a piece or its cut, update
   on a message of the room, so they never wake one that sleeps. The quickest answer
   counts. On the home page, before any room, it is the computer's own time.
 - `track.ts` downloads a piece whole (1 to 3 MB) and plays it from memory with a bare
-  media element. Workers Static Assets ignore range requests, so Chromium can only move
+  media element, except on an iPhone (see below). Workers Static Assets ignore range requests, so Chromium can only move
   a streamed piece to its start. The Vite dev server accepts them and hides the problem;
   check music changes on the production build. The next piece comes 30 s ahead, and the
   piece before goes on until the new one is there.
@@ -765,6 +765,68 @@ to a soundbar, is something it cannot know, so the two may still be heard apart 
 the way the filmed one did; `e2e/tv-screen.spec.ts` does the same to a real Chromium. Both
 only prove that the page asks nothing of a television that it is known to refuse.
 
+### iPhones and iPads
+
+There every browser is Apple's own engine. It starts a media element only inside a
+gesture, one element and one gesture at a time, and ignores its volume, so neither the
+next piece, nor a crossfade, nor a slider can work with `track.ts`. `isAppleTouch()` in
+`apple-sound.ts` tells these devices (made by Apple, with a touch screen), and only they do
+what follows. All the others keep the players above and never load this code.
+
+- **One output.** `apple-sound.ts` opens a single `AudioContext` inside the very first
+  gesture, before the rest of the audio code has come, in the two ways WebKit accepts:
+  `resume()`, and a silent sound that starts there. Every later gesture, `touchend`
+  included, does it again for as long as the page lives. `web-audio.ts` wakes it by
+  itself after a call or another application, also one that was there before the game, when
+  the page is seen again, and when it says that it runs while its clock stands still. After
+  a lock or another tab, an output that says it runs is put to sleep and started again: it
+  can be silent all the same (WebKit bug 276687).
+- **The music** (`buffer-track.ts`) is decoded into memory and starts by itself, at its
+  exact place, with its own level: fades, crossfades and sliders work as elsewhere. It keeps
+  the rules of `track.ts` and of the television above: 20 ms are left alone, 1% faster or
+  slower brings it back, further than 50 ms beside a television, or 250 ms alone, it starts
+  again in one short dip, twice in ten seconds at most. The place is that of the loudspeaker as
+  far as the phone tells it (`outputLatency`). After an interruption nothing goes on from
+  where it was: it starts where the others are.
+- **Memory.** A piece downloads 30 s ahead like everywhere, is decoded 8 s before its
+  start, and is let go when it stops or pauses; the file itself is kept, so a pause costs a
+  decoding, not a download. Decoded at 32 kHz the pieces take 22 to 72 MB, two of them
+  overlap for 11 s, and all the effects take 7 MB.
+- **The effects** go through the same output with a few lines of `web-audio.ts` instead of
+  Howler: with one output there is one thing to unlock, to wake and to diagnose.
+- **Files.** Beside each `.webm` is an `.mp3` made from it by `tools/audio/mp3.ts`, which
+  these browsers have always decoded. The `.webm` is asked for only if the MP3 cannot be
+  decoded. An MP3 has 35 ms of silence in front of the sound: Chromium takes it out, and
+  `mp3.ts` finds out by the length of the result whether the browser did.
+- **Silent mode.** With music, the page asks for the `playback` audio session, which is
+  heard whatever the ring switch says. With effects alone it asks for `ambient`, which lets
+  the player's own music go on and obeys the switch. Muted or hidden, it gives the session
+  back and puts the output to sleep. WebKit ignores all this without a word when a
+  `Permissions-Policy` header takes the microphone away from the page: never send
+  `microphone=()`, or silent mode silences the game again.
+
+Settings, Debug has a Sound part for every device. On an iPhone it is there for a
+picture sent by a player who hears nothing:
+
+| Line | What it tells |
+| --- | --- |
+| Player | the way this device plays, and the version of Safari its browser is made of (its "iOS 18_7" is the same on every newer iPhone) |
+| Output | `running` is right; `suspended` waits for a touch; `interrupted`: a call or another application has it |
+| Music | the piece, and whether it plays, loads or waits; "not loaded yet" after a touch: the code that plays did not come, see the last error |
+| Late by | milliseconds from the place it should have, 20 at most a few seconds after a start; then how far behind the shared clock is the television it goes with |
+| Effects | loaded files: all of them a few seconds after the first touch |
+| Level sent | with music, -60 to -20 dB: the game does send a sound, look for the fault after it (volume, Bluetooth, silent mode); -100: it sends nothing; `-`: its output does not run, or its clock stands still |
+| File | `MP3` or, after a failure, `WebM`, and the silence passed over |
+| Audio session | `playback` with music; "unknown here" on an old iPhone, or "playback refused": silent mode silences the game |
+| Touches | those that reached the unlock, up to four for each: at 0 after a touch, the page does not get them |
+| Last error | what failed last, with the name the browser gave it: `load`, code that did not come; `AudioContext`, no Web Audio (Lockdown Mode); `resume`, the phone does not give its output; `clock`, an output that ran and stood still; a sound, its file |
+
+`e2e/iphone-sound.spec.ts` plays with an imitated iPhone (`e2e/iphone.ts`): it refuses what
+WebKit refuses and listens to what reaches the loudspeaker. It is Chromium all the same, so
+only a real iPhone proves that one is heard.
+
+### Levels and files
+
 Levels: every file is built at the same loudness, so `mix.ts` is the only place
 that decides what stands out. Volumes (music, effects) and the mute are saved with
 the other preferences. The audio files load after the first click or key, which
@@ -775,7 +837,8 @@ nothing is downloaded.
 To add or replace a sound: declare it with its source and licence in
 `catalogue.ts` (a second recording mixed in front goes in `OPENINGS`), map it in
 `cues.ts`, give its cut in `tools/audio/build.ts`, then run
-`node tools/audio/build.ts <folder of originals> <id>`. Accept only licences that
+`node tools/audio/build.ts <folder of originals> <id>` and `node tools/audio/mp3.ts <id>`.
+Accept only licences that
 allow commercial use and redistribution.
 
 ## Performance rules for the scene
