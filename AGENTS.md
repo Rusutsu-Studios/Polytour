@@ -109,7 +109,7 @@ src/
   client/     # React app: ui/ (DOM HUD, menus), scene/ (R3F), director/ (animation queue), audio/, net/
 public/assets # Compressed glTF, KTX2 textures, audio, fonts
 tools/sim/    # Headless bot-vs-bot simulator for balancing
-tools/audio/  # Builds public/assets/audio: same loudness, Opus, credits
+tools/audio/  # Builds public/assets/audio: same loudness, Opus, credits, and an MP3 of each for iPhones
 tools/buildings/ # Sculpts houses and Hotels for the board, and draws them into .local/buildings
 tools/pawns/  # Sculpts the players' pieces: board meshes, reflections and portraits
 tools/ci/     # CI checks: bundle budgets, wrangler.jsonc guard (run with Node, no build step)
