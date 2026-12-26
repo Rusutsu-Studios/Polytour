@@ -140,8 +140,10 @@ flowchart LR
 - **Silent events:** a decision that opens or closes, a phase and a turn that passes play
   nothing (`SILENT_EVENTS` in `director.ts`). Every handler still hears of them in order,
   but the queue does not wait: the page draws the match once for all of them instead of
-  once each. One that gains an animation leaves that list and gets a time in
-  `animationBudget()`.
+  once each. A choice can therefore follow another one with no drawing in between, even
+  that of another player of the same screen: a component compares the seat or the
+  decision, it never waits to see none. An event that gains an animation leaves that
+  list and gets a time in `animationBudget()`.
 - **Bot pacing:** a bot acts only after the events that opened its decision have
   played at 1×, plus a short pause (`BOT_TIMING`: 0.7 s before a roll, 1.4 s
   before a choice). The engine's `botDecisionAt` derives that moment from the
