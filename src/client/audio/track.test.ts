@@ -118,7 +118,7 @@ afterEach(() => {
 });
 
 /** A piece that everybody else started `ago` seconds before. */
-function open(ago = 42) {
+function open(ago = 42, beside = false) {
   const clock = { startedAt: performance.now() - ago * 1_000 };
   const on = {
     ready: vi.fn(),
@@ -130,6 +130,8 @@ function open(ago = 42) {
     "bossa-antigua",
     () => performance.now() - clock.startedAt,
     on,
+    undefined,
+    () => beside,
   );
   const media = FakeAudio.last;
   return {
@@ -143,6 +145,22 @@ function open(ago = 42) {
   };
 }
 const pass = (delay: number) => vi.advanceTimersByTimeAsync(delay);
+/** What Chromium says of its place is 35 ms ahead for a fifth of a second. */
+function learnLate(media: FakeAudio) {
+  const own = Object.getOwnPropertyDescriptor(
+    FakeAudio.prototype,
+    "currentTime",
+  );
+  let jumped = 0;
+  Object.defineProperty(media, "currentTime", {
+    get: () =>
+      own?.get?.call(media) + (performance.now() - jumped < 200 ? 0.035 : 0),
+    set: (place: number) => {
+      jumped = performance.now();
+      own?.set?.call(media, place);
+    },
+  });
+}
 
 describe("a piece of music", () => {
   it("is downloaded whole before it is ready", async () => {
@@ -234,11 +252,32 @@ describe("a piece of music", () => {
     expect(media.volume).toBe(0.4);
   });
 
+  it("takes its time where no television is near", async () => {
+    const { track, media, clock } = open();
+    learnLate(media);
+    await pass(10);
+    track.play();
+    track.fade(0.4, 300);
+    // Found after a third of a second, then left alone for a whole one.
+    await pass(1_250);
+    expect(media.jumps).toHaveLength(2);
+    expect(media.rates.filter((rate) => rate !== 1)).toEqual([]);
+    await pass(150);
+    expect(media.rates.at(-1)).toBeCloseTo(1.0035, 4);
+    // It starts again as far on as its first look had asked for.
+    track.pause();
+    track.play();
+    expect(media.jumps.at(-1)).toBeCloseTo(
+      (performance.now() - clock.startedAt) / 1_000 - 0.035,
+      3,
+    );
+  });
+
   describe("beside a television", () => {
     /** A piece that plays well, then what the television tells of its own. */
     async function told(seconds: number, latency = 0) {
       FakeAudio.latency = latency;
-      const piece = open();
+      const piece = open(42, true);
       await pass(10);
       piece.track.play();
       piece.track.fade(0.4, 300);
@@ -273,22 +312,8 @@ describe("a piece of music", () => {
     );
 
     it("lands right on a browser that learns late where its sound is", async () => {
-      const { track, media, clock, late } = open();
-      // What Chromium says of its place is 35 ms ahead for a fifth of a second.
-      const own = Object.getOwnPropertyDescriptor(
-        FakeAudio.prototype,
-        "currentTime",
-      );
-      let jumped = 0;
-      Object.defineProperty(media, "currentTime", {
-        get: () =>
-          own?.get?.call(media) +
-          (performance.now() - jumped < 200 ? 0.035 : 0),
-        set: (place: number) => {
-          jumped = performance.now();
-          own?.set?.call(media, place);
-        },
-      });
+      const { track, media, clock, late } = open(42, true);
+      learnLate(media);
       await pass(10);
       track.play();
       track.fade(0.4, 300);
@@ -329,7 +354,7 @@ describe("a piece of music", () => {
     });
 
     it("starts there when it hears of it before its first sound", async () => {
-      const { track, media, clock, late } = open();
+      const { track, media, clock, late } = open(42, true);
       await pass(10);
       track.play();
       track.fade(0.4, 300);
@@ -343,7 +368,7 @@ describe("a piece of music", () => {
     });
 
     it("stays paused, and comes back there", async () => {
-      const { track, media, clock, late } = open();
+      const { track, media, clock, late } = open(42, true);
       await pass(10);
       track.play();
       track.fade(0.4, 300);
@@ -361,7 +386,7 @@ describe("a piece of music", () => {
     });
 
     it("finds it on a phone that lets no page touch its volume", async () => {
-      const { track, media, clock, late } = open();
+      const { track, media, clock, late } = open(42, true);
       Object.defineProperty(media, "volume", { get: () => 1, set: () => {} });
       await pass(10);
       track.play();

@@ -94,6 +94,8 @@ export function openTrack(
     stopped: () => void;
   },
   openPlayer: () => MusicMedia = openMusicPlayer,
+  /** This is a phone in front of a television, which plays the same piece. */
+  beside: () => boolean = () => false,
 ): MusicTrack {
   const player = openPlayer();
   const { media, television } = player;
@@ -109,8 +111,8 @@ export function openTrack(
   let found = false;
   /**
    * Chromium only knows where its sound is a fifth of a second after it came. So
-   * the place is looked at again soon after it was found: what the first look was
-   * wrong by makes the next jump right at once.
+   * beside a television the place is looked at again soon after it was found:
+   * what the first look was wrong by makes the next jump right at once.
    */
   let looks = 0;
   let first = 0;
@@ -216,7 +218,7 @@ export function openTrack(
         found = true;
         slack = Math.abs(late);
         first = read;
-        looks = 2;
+        looks = beside() ? 2 : 0;
       } else {
         tries -= 1;
         lead = clamp(lead + late, 1);
@@ -231,7 +233,7 @@ export function openTrack(
         jump();
         move(goal, RECOVERY);
         // Looks for its place from now on, not at the next quiet look.
-        keepPlace();
+        if (beside()) keepPlace();
       });
     } else if (looks > 0) {
       looks -= 1;

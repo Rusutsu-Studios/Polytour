@@ -710,8 +710,9 @@ joins late lands where the others are. After changing a piece or its cut, update
   alone; up to 250 ms it plays at most 1% faster or slower until it is back; further, it
   fades out for a moment and jumps. A television does none of this.
 - Chromium only knows a fifth of a second after a start where its sound is, about 30 ms
-  behind what it said first. So the place is looked at again then, and the next jump of that
-  piece takes it into account.
+  behind what it said first. So a phone in front of a television looks at the place again
+  then, and the next jump of that piece takes it into account. Nothing else does: without a
+  television to follow, a computer or a phone keeps to the rule above.
 
 A television's own browser is left alone once a piece plays. LG lists
 [no speed but 1](https://webostv.developer.lge.com/develop/specifications/streaming-protocol-drm)

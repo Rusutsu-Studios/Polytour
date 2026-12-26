@@ -33,7 +33,14 @@ export function startAudio(
       effects.set(sound, new Howl({ src: [audioUrl(sound)] }));
   };
   const music = new MusicPlayer({
-    open: (id, position, on) => openTrack(id, position, on, openPlayer),
+    open: (id, position, on) =>
+      openTrack(
+        id,
+        position,
+        on,
+        openPlayer,
+        () => inStep.getSnapshot().follows,
+      ),
     after,
     now: () => serverClock.now(),
     oneAtATime: openPlayer !== undefined,
