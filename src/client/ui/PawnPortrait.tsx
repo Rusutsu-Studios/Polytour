@@ -3,8 +3,8 @@ import type { Seat } from "../../shared/engine/index.js";
 import "./PawnPortrait.css";
 
 /**
- * How the piece takes the news. Of a player who is "away", or "out" of the
- * game, it stands as ever, without its colour.
+ * How the piece takes the news. It stands as ever, in duller colours when its
+ * player is "away" and in dark grey when they are "out" of the game.
  */
 export type Mood = "calm" | "joy" | "sad" | "shock" | "dizzy" | "away" | "out";
 

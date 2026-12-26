@@ -168,15 +168,18 @@ function room() {
   };
 }
 
-/** A piece always stands the same way: it only loses its colour. */
-async function expectPiece(page: Page, seat: Seat, look: "coloured" | "grey") {
+/** Nobody there, out of the game or neither: only the colour of a piece changes. */
+const LOOKS = {
+  coloured: "none",
+  dull: "saturate(0.4)",
+  grey: /^grayscale\(1\)/,
+};
+/** A piece always stands the same way. */
+async function expectPiece(page: Page, seat: Seat, look: keyof typeof LOOKS) {
   const piece = page.locator(
     `.player-card[data-seat="${seat}"] .player-medallion .avatar-pawn`,
   );
-  await expect(piece).toHaveCSS(
-    "filter",
-    look === "grey" ? /^grayscale\(1\)/ : "none",
-  );
+  await expect(piece).toHaveCSS("filter", LOOKS[look]);
   for (const each of [piece, piece.locator("..")]) {
     await expect(each).toHaveCSS("transform", "none");
     await expect(each).toHaveCSS("animation-name", "none");
@@ -222,7 +225,7 @@ test("the leader gives the place of a player who is gone to a friend", async ({
     await expect(banner).toContainText("On vous croit absent.");
     await expect(card).toHaveAttribute("data-absent");
     await expect(card).toContainText("Absent");
-    await expectPiece(alice, 1, "grey");
+    await expectPiece(alice, 1, "dull");
     expect(former.count("here")).toBe(0);
     await bo.keyboard.press("Shift");
     await expect.poll(() => former.count("here")).toBe(1);
@@ -237,7 +240,7 @@ test("the leader gives the place of a player who is gone to a friend", async ({
     table.bo({ online: false });
     await expect(lead).toHaveCount(0);
     await expect(card).toContainText("Hors ligne");
-    await expectPiece(alice, 1, "grey");
+    await expectPiece(alice, 1, "dull");
     table.bo({});
     await expect(lead).toBeVisible();
     await expectPiece(alice, 1, "coloured");

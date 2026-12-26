@@ -25,6 +25,18 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
   changé.
 - Quand rien ne s’est passé à la table depuis 20 minutes, le jeu ne garde plus l’écran
   allumé. Le prochain coup le garde de nouveau allumé.
+- Devant une télé, chaque joueur peut maintenant fermer une carte ou une annonce pour tout
+  le monde, dès qu’elle est restée un instant à l’écran, avec « Passer » sur son téléphone
+  ou avec OK sur la télécommande. Les dés, les déplacements et la roue du début se jouent
+  toujours en entier.
+- Quand tout le monde joue avec une télé et des téléphones, les bots répondent aussi plus
+  vite après une carte passée.
+- Quand le dernier joueur connecté s’en va, la partie se met en pause tout de suite, sur la
+  télé aussi. Si quelqu’un revient dans la minute, elle reprend toute seule avec le temps
+  qui restait ; après, un appui suffit pour la reprendre.
+- Le pion d’un joueur hors ligne ou absent reste maintenant debout, avec des couleurs plus
+  éteintes, au lieu d’être couché sur le côté. Celui d’un joueur en faillite reste debout
+  aussi, en gris foncé.
 
 ### Fixed
 
@@ -34,6 +46,15 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
 - Pendant une partie, l’économiseur d’écran d’une télé ne devrait plus se lancer tout seul.
 - Sur une télé au navigateur plus ancien, la coche d’une vente retrouve sa bonne taille.
 - Le jeu ne marque plus de pause au moment où le premier championnat commence.
+- Sur une télé, la musique ne devrait plus se couper et revenir par petits bouts. Les
+  morceaux se suivent maintenant avec un court silence, et si la télé arrête la musique,
+  elle reprend toute seule après quelques secondes.
+- Devant une télé, la roue du début tourne toujours en entier, même si le plateau met du
+  temps à charger, et les téléphones ne donnent plus le premier joueur avant qu’elle
+  s’arrête. Ils attendent aussi la télé pour annoncer un lancer ou une carte.
+- Sur une télé, le plateau ne devrait plus se défaire un instant : l’argent, le stade, les
+  maisons, les pions et les cases devraient rester en place. Une ombre peut encore
+  clignoter brièvement.
 
 ## [0.11.0] - 2026-12-25
 

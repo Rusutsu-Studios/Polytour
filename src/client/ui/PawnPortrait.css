@@ -21,13 +21,13 @@
   filter: saturate(0.6);
   transform: rotate(15deg) scale(0.94);
 }
-/* Nobody there: the piece stands where it was, only its colour is gone. Without
-   its colour alone, a red or blue piece is nearly black, like the piece of the
-   black place: less contrast makes each of them grey. */
+/* Nobody there: the piece stands where it was, in its own colour turned down. */
 .avatar-pawn[data-mood="away"] {
-  filter: grayscale(1) contrast(0.55);
+  filter: saturate(0.4);
 }
-/* Out of the game: the same, and darker. */
+/* Out of the game: a dark grey, whatever its colour. Without its colour alone, a
+   red or blue piece is nearly black, like the piece of the black place: less
+   contrast makes each of them grey. */
 .avatar-pawn[data-mood="out"] {
   filter: grayscale(1) contrast(0.55) brightness(0.7);
 }

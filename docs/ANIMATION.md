@@ -317,8 +317,8 @@ that kind stands on the board.
   and the podium. A piece has no face: it hops with joy, leans when sad, jolts back when
   shocked and sways when dizzy, in the moment of its bankruptcy and on the podium.
   `PawnPortrait.css` gives every mood a pose first, then a movement; reduced motion keeps
-  the pose alone. The piece of a player who is `away`, or `out` of the game, stands as
-  ever without its colour, darker when it is out, and never moves.
+  the pose alone. The piece of a player who is `away` stands as ever in its own colour
+  turned down; `out` of the game, it is dark grey. Neither moves.
 - **Waiting pawns:** `Pawn.tsx` draws the player in turn solid. The others are the
   same piece, evenly see-through from its top to its base and with no line around it:
   a solid base under a faint body looked like two objects. A waiting pawn is mostly
