@@ -266,6 +266,13 @@ test("a card passed on from a phone closes everywhere and opens the choice", asy
   expect(box?.height).toBeGreaterThanOrEqual(44);
   // Under the thumb: in the lower part of the phone, whole.
   expect(box?.y).toBeGreaterThan(852 / 2);
+  // Sideways too, what the card does is read above the button.
+  await other.setViewportSize({ width: 740, height: 340 });
+  const words = await other.locator(".ctl-story > p").boundingBox();
+  const low = await skip.boundingBox();
+  if (!words || !low) throw new Error("Nothing to read");
+  expect(words.y + words.height).toBeLessThanOrEqual(low.y);
+  await other.setViewportSize({ width: 393, height: 852 });
   await expect(skip).toBeEnabled();
   const sent = steps(other).length;
   const passedAt = Date.now();
