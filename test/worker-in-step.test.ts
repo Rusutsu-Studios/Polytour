@@ -1,6 +1,7 @@
 import { runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BOT_TIMING } from "../src/shared/board/index.js";
 import {
   animationBudget,
   decisionWindow,
@@ -147,6 +148,22 @@ const card: GameEvent = {
   card: "Shield",
   kept: false,
 };
+const dice: GameEvent = {
+  type: "DiceRolled",
+  seat: 0,
+  dice: [1, 2],
+  isDouble: false,
+  purpose: "move",
+};
+const botTimer = (code: string) =>
+  runInDurableObject(roomOf(code), async (_instance, durable) => ({
+    at: Number(
+      durable.storage.sql
+        .exec("SELECT fire_at FROM timers WHERE kind='bot'")
+        .toArray()[0]?.fire_at,
+    ),
+    alarm: await durable.storage.getAlarm(),
+  }));
 const seqOf = (code: string) =>
   runInDurableObject(roomOf(code), (_instance, durable) =>
     Number(
@@ -368,6 +385,88 @@ describe("A television and phones in step", () => {
     tv.send({ type: "shown", seq });
     await tv.heard();
     expect(await visitor.news()).toEqual([{ type: "shown", seq }]);
+  });
+
+  describe("before a bot", () => {
+    /** Anna with a phone and a television, against a bot that plays next. */
+    async function solo() {
+      const host = await enter("", { name: "Anna", bots: 1 });
+      const code = host.roomCode;
+      const anna = (await connect(host)).device;
+      const tv = (await connect(await enter(`/${code}/screen`, {}))).device;
+      await anna.op({ type: "start", fillBots: false });
+      anna.send({ type: "step", as: "controller" });
+      tv.send({ type: "step", as: "tv" });
+      await tv.heard();
+      await anna.heard();
+      const lot: GameEvent = {
+        type: "MoneyTransferred",
+        from: 1,
+        to: null,
+        amount: 10_000,
+        reason: "Card",
+      } as GameEvent;
+      const seq = await play(code, 1, [dice, card, lot]);
+      return { code, anna, tv, seq: seq + 1, left: animationBudget([lot]) };
+    }
+
+    it("lets it answer sooner once its card has been read", async () => {
+      const { code, anna, tv, seq, left } = await solo();
+      const planned = await botTimer(code);
+      expect(planned.at - Date.now()).toBeGreaterThan(8_000);
+      tv.send({ type: "shown", seq });
+      await tv.heard();
+      expect(await botTimer(code)).toEqual(planned);
+      const before = Date.now();
+      anna.send({ type: "skip", seq });
+      await anna.heard();
+      const { at, alarm } = await botTimer(code);
+      // What follows the card still plays, and the bot still thinks.
+      expect(at).toBeGreaterThanOrEqual(before + left + BOT_TIMING.roll);
+      expect(at).toBeLessThanOrEqual(Date.now() + left + BOT_TIMING.roll);
+      expect(alarm).toBe(at);
+    });
+
+    it("keeps its time while somebody has a board of their own", async () => {
+      const { code, anna, tv, seq } = await solo();
+      const friend = (
+        await connect(await enter(`/${code}/join`, { name: "Bo" }))
+      ).device;
+      await friend.heard();
+      const planned = await botTimer(code);
+      tv.send({ type: "shown", seq });
+      await tv.heard();
+      anna.send({ type: "skip", seq });
+      await anna.heard();
+      expect(await tv.news()).toEqual([{ type: "skip", seq }]);
+      expect(await botTimer(code)).toEqual(planned);
+    });
+
+    it("keeps its time for a throw, which nobody passes on", async () => {
+      const { code, anna, tv, seq } = await solo();
+      const planned = await botTimer(code);
+      tv.send({ type: "shown", seq: seq - 1 });
+      await tv.heard();
+      anna.send({ type: "skip", seq: seq - 1 });
+      await anna.heard();
+      expect(await botTimer(code)).toEqual(planned);
+    });
+
+    it("never answers later than planned", async () => {
+      const { code, anna, tv, seq } = await solo();
+      await runInDurableObject(roomOf(code), (_instance, durable) => {
+        durable.storage.sql.exec(
+          "UPDATE timers SET fire_at=? WHERE kind='bot'",
+          Date.now() + 900,
+        );
+      });
+      const { at } = await botTimer(code);
+      tv.send({ type: "shown", seq });
+      await tv.heard();
+      anna.send({ type: "skip", seq });
+      await anna.heard();
+      expect((await botTimer(code)).at).toBe(at);
+    });
   });
 
   it("shares the limit of every other message", async () => {

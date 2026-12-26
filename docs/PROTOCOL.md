@@ -299,7 +299,8 @@ debug socket has been removed; `/api/health` remains.
     `seq` is the number of an event in the match, so late news never touches the event
     after it; each connection tells a number once and only goes up. Neither is stored,
     acknowledged, replayed or part of the event sequence. `skip` is a sign of life,
-    `shown` and `step` are not. All count in the usual limit of a socket.
+    `shown` and `step` are not. All count in the usual limit of a socket. After a `skip`
+    the room may only let a bot answer sooner (ARCHITECTURE.md, Timers).
 - `return-to-lobby` discards the match
   (state, event log, commands, timers, requests) and keeps places, bots, settings and
   the frozen rules version; admitted members then take empty places, then bots'.

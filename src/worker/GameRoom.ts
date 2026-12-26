@@ -19,6 +19,7 @@ import type {
   SeatInfo,
 } from "../shared/engine/index.js";
 import {
+  animationBudget,
   applyAction,
   applyTimeout,
   botAction,
@@ -56,6 +57,7 @@ import {
   STEP_VERSION,
   UNLINKED_REASON,
 } from "../shared/protocol/index.js";
+import { afterReading, isRead } from "../shared/protocol/read-events.js";
 import {
   DEBUG_PING_REQUEST,
   DEBUG_PING_RESPONSE,
@@ -179,6 +181,8 @@ const ABANDONED_LIFETIME = 7 * 86_400_000;
 const ALARM_AT_HAND = 1_000;
 /** How often one connection, or one person, may have past events sent again. */
 const REPLAY_INTERVAL = 5_000;
+/** A television this many answers behind has more to show than one card. */
+const HURRY_ANSWERS = 4;
 /**
  * The id of an answer is looked for in this many actions. An older answer is
  * refused for its sequence, like any answer that comes twice.
@@ -1854,7 +1858,8 @@ export class GameRoom extends DurableObject<Env> {
   /**
    * Passes on what a television has shown, or what somebody has read there. It
    * names an event of this match, and each connection tells an event only once.
-   * It is worth a moment: nothing is stored, and nobody answers.
+   * It is worth a moment: nothing is stored, and nobody answers. Returns whether
+   * the others heard it.
    */
   private passOn(
     from: WebSocket,
@@ -1881,6 +1886,52 @@ export class GameRoom extends DurableObject<Env> {
     for (const { socket } of devices)
       if (socket !== from) this.send(socket, { type, seq });
     return true;
+  }
+  /**
+   * A bot waits until everybody has seen what opens its decision, so it answers
+   * as much sooner as they read faster. Only when nobody has a board of their
+   * own, on which the same card is still open. The engine decides nothing by it.
+   */
+  private async hurryBot(
+    saved: { state: GameState; seq: number },
+    seq: number,
+  ): Promise<void> {
+    const opensAt = decisionOpensAt(saved.state);
+    const answersAt = botDecisionAt(saved.state);
+    if (opensAt === null || answersAt === null) return;
+    const boards = this.openSockets().some((socket) => {
+      const other = socket.deserializeAttachment() as Attachment | null;
+      return other?.synced === true && other.step === undefined;
+    });
+    if (boards) return;
+    // A television further behind than that catches up by itself.
+    const events = this.eventsFrom(seq, HURRY_ANSWERS);
+    const [read, ...left] = events;
+    if (events.at(-1)?.seq !== saved.seq || !isRead(read.event)) return;
+    const at =
+      Date.now() +
+      afterReading(read.event) +
+      animationBudget(left.map(({ event }) => event)) +
+      (answersAt - opensAt);
+    // Only a bot that already waits has this timer.
+    const moved = this.ctx.storage.sql.exec(
+      "UPDATE timers SET fire_at=? WHERE kind='bot' AND fire_at>?",
+      at,
+      at,
+    ).rowsWritten;
+    if (moved) await this.scheduleAlarm();
+  }
+  /** The saved events from this one on, over this many answers of the room. */
+  private eventsFrom(seq: number, answers: number) {
+    return this.ctx.storage.sql
+      .exec<EventRow>(
+        "SELECT seq,json,NULL AS proof FROM events WHERE seq>=? ORDER BY seq LIMIT ?",
+        seq,
+        answers,
+      )
+      .toArray()
+      .flatMap((row) => readEvents(row).events)
+      .filter((entry) => entry.seq >= seq);
   }
   /** The others only hear it when the first one arrives, or the last one goes. */
   private changeStep(
@@ -2072,8 +2123,13 @@ export class GameRoom extends DurableObject<Env> {
       return this.consider(socket, attachment, message, saved?.state ?? null);
     if (message.type === "skip") {
       // Whoever only watches waits like everybody else.
-      if (attachment.step && (attachment.seat !== null || attachment.screen))
-        this.passOn(socket, attachment, message);
+      if (
+        attachment.step &&
+        (attachment.seat !== null || attachment.screen) &&
+        this.passOn(socket, attachment, message) &&
+        saved
+      )
+        await this.hurryBot(saved, message.seq);
       return;
     }
     if (message.type === "lobby")
