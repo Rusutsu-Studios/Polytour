@@ -402,21 +402,13 @@
   font-weight: 400;
   font-size: 15px;
 }
-/* Somebody away sleeps in a paler medallion until they are back. */
-.player-card[data-absent] .player-medallion {
-  filter: saturate(0.45);
-}
 
-/* Out of the game: the colour is gone and the medallion lies dark. */
+/* Out of the game: the colour is gone, from the ring to the name. */
 .player-card.bankrupt {
   --tone: #8a83a6;
 }
 .player-card.bankrupt .player-timer-disc {
   fill: #bdb6d3;
-}
-.player-card.bankrupt .player-avatar {
-  filter: grayscale(1) brightness(0.92);
-  transform: translateY(13%) rotate(-9deg);
 }
 .player-card.bankrupt .player-cash {
   background: var(--off);

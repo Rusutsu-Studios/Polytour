@@ -41,7 +41,7 @@ export default function TvTurn({
       style={playerStyle(seat)}
       aria-live="polite"
     >
-      <PlayerAvatar seat={seat} />
+      <PlayerAvatar seat={seat} mood={human && !online ? "away" : "calm"} />
       <div className="tv-turn-text">
         <strong>{turnTitle(state, seat, pending)}</strong>
         <span>

@@ -174,11 +174,13 @@ export default function TvLobby({
                 key={entry.seat}
                 className="tv-seat"
                 style={playerStyle(entry.seat)}
-                data-away={
-                  (entry.control === "human" && !entry.online) || undefined
-                }
               >
-                <PlayerAvatar seat={entry.seat} />
+                <PlayerAvatar
+                  seat={entry.seat}
+                  mood={
+                    entry.control === "human" && !entry.online ? "away" : "calm"
+                  }
+                />
                 <span>
                   <strong data-long={longWord(entry.name) || undefined}>
                     {entry.name}

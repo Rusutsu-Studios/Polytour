@@ -302,7 +302,7 @@ export default function ControllerView({
       (state.pause?.unattended || (pause.solo && !pause.open));
     play = (
       <section className="ctl-stage ctl-paused" role="status">
-        {own !== null && <PlayerAvatar seat={face ?? own} mood="asleep" />}
+        {own !== null && <PlayerAvatar seat={face ?? own} />}
         <h2>{t("Partie en pause", "Game paused")}</h2>
         {state.pause?.unattended && (
           <p>
@@ -415,7 +415,7 @@ export default function ControllerView({
           {player ? (
             <PlayerAvatar
               seat={player.seat}
-              mood={player.bankrupt ? "dizzy" : paused ? "asleep" : "calm"}
+              mood={player.bankrupt ? "out" : "calm"}
             />
           ) : (
             <span className="ctl-visitor" aria-hidden="true">

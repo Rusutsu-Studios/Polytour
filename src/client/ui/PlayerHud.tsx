@@ -24,6 +24,7 @@ import { cardName } from "./chance-display.js";
 import Digits from "./Digits.js";
 import HeldCardHand from "./HeldCardHand.js";
 import Icon from "./Icon.js";
+import type { Mood } from "./PawnPortrait.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import PlayerSheet from "./PlayerSheet.js";
 import TurnRing from "./TurnRing.js";
@@ -221,6 +222,7 @@ export default function PlayerHud({
   const [sheet, setSheet] = useState(false);
   // Turned into a tablet's or a desktop's window, the whole set is back.
   if (sheet && !phone) setSheet(false);
+  const offline = player.control === "human" && !onDevice && !online;
   const status = you
     ? t("Vous", "You")
     : player.bankrupt
@@ -233,9 +235,16 @@ export default function PlayerHud({
             : botLabel
           : gone
             ? t("Absent", "Away")
-            : online
-              ? null
-              : t("Hors ligne", "Offline");
+            : offline
+              ? t("Hors ligne", "Offline")
+              : null;
+  const mood: Mood = player.bankrupt
+    ? "out"
+    : gone || offline
+      ? "away"
+      : player.cash < 0
+        ? "sad"
+        : "calm";
   const worth = netWorth(game, player.seat);
   const owned = player.properties.length;
   const lots = t(
@@ -277,18 +286,7 @@ export default function PlayerHud({
           config={game.config}
           pausedAt={pausedAt}
         />
-        <PlayerAvatar
-          seat={player.seat}
-          mood={
-            player.bankrupt
-              ? "dizzy"
-              : gone
-                ? "asleep"
-                : player.cash < 0
-                  ? "sad"
-                  : "calm"
-          }
-        />
+        <PlayerAvatar seat={player.seat} mood={mood} />
         {!player.bankrupt && (
           <span
             className="player-worth"
@@ -472,6 +470,7 @@ export default function PlayerHud({
             player={player}
             game={game}
             status={status}
+            mood={mood}
             onShow={
               spotlit
                 ? undefined

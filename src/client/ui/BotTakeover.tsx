@@ -165,7 +165,11 @@ export function TakeBotSeat({
   if (wants !== null)
     return (
       <div className="take-seat-bar" role="status">
-        <PlayerAvatar seat={wants} pawn={pawns[wants]} />
+        <PlayerAvatar
+          seat={wants}
+          pawn={pawns[wants]}
+          mood={isAbsent(lobby, wants) ? "away" : "calm"}
+        />
         <p>
           <strong>
             {t(
@@ -290,7 +294,6 @@ export function TakeBotSeat({
               <ActionButton
                 type="button"
                 className="take-seat-choice"
-                data-absent={player.control === "human" || undefined}
                 style={playerStyle(player.seat)}
                 disabled={disabled}
                 waiting={pending}
@@ -307,7 +310,11 @@ export function TakeBotSeat({
                   onClaim(player.seat);
                 }}
               >
-                <PlayerAvatar seat={player.seat} pawn={pawns[player.seat]} />
+                <PlayerAvatar
+                  seat={player.seat}
+                  pawn={pawns[player.seat]}
+                  mood={player.control === "human" ? "away" : "calm"}
+                />
                 <span className="take-seat-facts">
                   <strong>{player.name}</strong>
                   <b>{cash}</b>
@@ -375,7 +382,11 @@ export function SeatRequests({
           lobby.seats.find((seat) => seat.seat === wants)?.name ?? "";
         return (
           <li key={id}>
-            <PlayerAvatar seat={wants} pawn={pawns[wants]} />
+            <PlayerAvatar
+              seat={wants}
+              pawn={pawns[wants]}
+              mood={isAbsent(lobby, wants) ? "away" : "calm"}
+            />
             <p>
               {t(
                 `${name} veut remplacer ${player}.`,
@@ -424,6 +435,7 @@ export function SeatRequests({
           <PlayerAvatar
             seat={offer.absent[0].seat}
             pawn={pawns[offer.absent[0].seat]}
+            mood="away"
           />
           <p>
             {offer.waiting.length > 1
@@ -532,7 +544,11 @@ export function ReplacePlayers({
               key={player.seat}
               data-absent={player.control === "human" || undefined}
             >
-              <PlayerAvatar seat={player.seat} pawn={pawns[player.seat]} />
+              <PlayerAvatar
+                seat={player.seat}
+                pawn={pawns[player.seat]}
+                mood={player.control === "human" ? "away" : "calm"}
+              />
               {naming === player.seat ? (
                 <form onSubmit={(event) => submit(event, player.seat)}>
                   <label htmlFor={`${id}-name`}>

@@ -18,6 +18,7 @@ import {
 import CardArt from "./CardArt.js";
 import { describeChanceCard } from "./chance-display.js";
 import Icon from "./Icon.js";
+import type { Mood } from "./PawnPortrait.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import { useModal } from "./useLeaving.js";
 import "./PlayerSheet.css";
@@ -30,6 +31,7 @@ export default function PlayerSheet({
   player,
   game,
   status,
+  mood,
   children,
   onShow,
   onClose,
@@ -38,6 +40,7 @@ export default function PlayerSheet({
   game: PublicState;
   /** "You", "Bot", "Away"... */
   status: string | null;
+  mood: Mood;
   /** What the leader can do about this player. */
   children?: ReactNode;
   /** Lights their spaces on the board; absent during a choice. */
@@ -65,10 +68,7 @@ export default function PlayerSheet({
     >
       <div className="player-sheet-page">
         <header className="player-sheet-head">
-          <PlayerAvatar
-            seat={player.seat}
-            mood={player.bankrupt ? "dizzy" : "calm"}
-          />
+          <PlayerAvatar seat={player.seat} mood={mood} />
           <h2 id="player-sheet-title">{player.name}</h2>
           {status && <span className="toy-tag">{status}</span>}
           <button

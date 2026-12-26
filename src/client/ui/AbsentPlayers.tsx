@@ -80,7 +80,7 @@ export function StillHere({
     );
   return (
     <div className="still-here" role="alert">
-      <PlayerAvatar seat={seat} mood="asleep" />
+      <PlayerAvatar seat={seat} mood={absent ? "away" : "calm"} />
       <p>
         <strong>{question}</strong>
         <span>
@@ -272,7 +272,11 @@ export function GiveSeat({
       onCancel={onCancel}
     >
       <div className="seat-question-text">
-        <PlayerAvatar seat={seat} pawn={pawns[seat]} />
+        <PlayerAvatar
+          seat={seat}
+          pawn={pawns[seat]}
+          mood={gone ? "away" : "calm"}
+        />
         <p>
           {key === "confirm"
             ? t(

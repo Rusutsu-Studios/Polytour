@@ -99,7 +99,13 @@ export default function ControllerPlayers({
               >
                 <PlayerAvatar
                   seat={player.seat}
-                  mood={player.bankrupt ? "dizzy" : "calm"}
+                  mood={
+                    player.bankrupt
+                      ? "out"
+                      : isAbsent(lobby, player.seat)
+                        ? "away"
+                        : "calm"
+                  }
                 />
                 <span className="ctl-player-text">
                   <strong>{player.name}</strong>

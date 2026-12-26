@@ -267,7 +267,16 @@ export default function LobbySeats({
               data-seat={seat}
               style={style}
             >
-              <PlayerAvatar seat={seat} />
+              <PlayerAvatar
+                seat={seat}
+                mood={
+                  player.control === "human" &&
+                  !player.online &&
+                  !mine.includes(seat)
+                    ? "away"
+                    : "calm"
+                }
+              />
               <strong className="seat-name" title={player.name}>
                 <span>{player.name}</span>
               </strong>

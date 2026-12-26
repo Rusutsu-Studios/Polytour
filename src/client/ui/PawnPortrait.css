@@ -21,11 +21,13 @@
   filter: saturate(0.6);
   transform: rotate(15deg) scale(0.94);
 }
-/* Asleep, the piece lies on its side. */
-.avatar-pawn[data-mood="asleep"] {
-  filter: saturate(0.7) brightness(0.94);
-  transform-origin: 50% 50%;
-  transform: translateY(17%) rotate(-82deg) scale(0.92);
+/* Nobody there: the piece stands where it was, only its colour is gone. */
+.avatar-pawn[data-mood="away"] {
+  filter: grayscale(1);
+}
+/* Out of the game: the same, and darker. */
+.avatar-pawn[data-mood="out"] {
+  filter: grayscale(1) brightness(0.72);
 }
 :root:not([data-reduced-motion="true"]) .avatar-pawn[data-mood="joy"] {
   animation: pawn-joy 0.9s ease-in-out infinite;
@@ -35,9 +37,6 @@
 }
 :root:not([data-reduced-motion="true"]) .avatar-pawn[data-mood="dizzy"] {
   animation: pawn-dizzy 2.6s ease-in-out infinite;
-}
-:root:not([data-reduced-motion="true"]) .avatar-pawn[data-mood="asleep"] {
-  animation: pawn-breathe 3.6s ease-in-out infinite;
 }
 @keyframes pawn-joy {
   0%,
@@ -78,14 +77,5 @@
   }
   50% {
     transform: rotate(15deg) scale(0.94);
-  }
-}
-@keyframes pawn-breathe {
-  0%,
-  100% {
-    transform: translateY(17%) rotate(-82deg) scale(0.92);
-  }
-  50% {
-    transform: translateY(16%) rotate(-82deg) scale(0.96, 0.93);
   }
 }
