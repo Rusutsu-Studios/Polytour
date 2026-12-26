@@ -6,6 +6,15 @@ application updates, independently of GitHub tags or release publication.
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-26
+
+### Fixed
+
+- iPhones and iPads now play the music and the sound effects, with the board as
+  well as in TV mode.
+- The loudspeaker that mutes the game is now among the tools of a match on a
+  phone, behind the three dots.
+
 ## [0.11.1] - 2026-12-25
 
 ### Changed
