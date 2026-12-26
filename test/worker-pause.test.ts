@@ -360,11 +360,11 @@ describe("Authoritative game pause", () => {
     );
     game.inboxes[2].send({
       type: "intent",
-      id: "stale-vote",
-      atSeq: voting.seq - 1,
+      id: "future-vote",
+      atSeq: voting.seq + 1,
       action: { type: "VotePause", accept: true },
     });
-    expect((await game.inboxes[2].next("reject", "stale-vote")).reason).toBe(
+    expect((await game.inboxes[2].next("reject", "future-vote")).reason).toBe(
       "stale",
     );
     const rolled = await intent(game.code, game.inboxes[0], "roll-voting", {
@@ -656,6 +656,45 @@ describe("Authoritative game pause", () => {
       "decision",
       "match-end",
     ]);
+  });
+
+  it("takes a pause request and its answers from people who missed the last move", async () => {
+    const game = await start(3);
+    const { seq } = await readRoom(game.code);
+    const send = (seat: number, id: string, action: Action) =>
+      game.inboxes[seat].send({ type: "intent", id, atSeq: seq, action });
+    const rolled = await intent(game.code, game.inboxes[0], "roll", {
+      type: "Roll",
+    });
+    expect(rolled.seq).toBeGreaterThan(seq);
+    // A move still needs the state it was chosen in.
+    send(0, "late-move", { type: "Roll" });
+    expect((await game.inboxes[0].next("reject", "late-move")).reason).toBe(
+      "stale",
+    );
+    send(1, "late-request", { type: "RequestPause" });
+    await game.inboxes[1].next("ack", "late-request");
+    expect((await readRoom(game.code)).state.pause).toMatchObject({
+      kind: "vote",
+      acceptedSeats: [1],
+    });
+    // Two people who accept at the same moment both count.
+    send(0, "late-yes", { type: "VotePause", accept: true });
+    send(2, "late-yes", { type: "VotePause", accept: true });
+    await game.inboxes[0].next("ack", "late-yes");
+    await game.inboxes[2].next("ack", "late-yes");
+    const paused = await readRoom(game.code);
+    expect(paused.state.pause?.kind).toBe("paused");
+    // The same request again changes nothing.
+    send(1, "late-request", { type: "RequestPause" });
+    expect((await game.inboxes[1].next("reject", "late-request")).reason).toBe(
+      "duplicate",
+    );
+    send(1, "late-resume", { type: "ResumeGame" });
+    expect((await game.inboxes[1].next("reject", "late-resume")).reason).toBe(
+      "stale",
+    );
+    expect(await readRoom(game.code)).toEqual(paused);
   });
 
   it("applies an already expired decision before a pause and refuses an expired match", async () => {

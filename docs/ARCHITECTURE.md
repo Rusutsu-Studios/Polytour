@@ -641,8 +641,10 @@ info is added later, redact per socket using the seat in the attachment.
 During an accepted pause, only disconnect grace and existing cleanup work remain
 scheduled. Starting a pause after an already expired decision applies that decision's
 usual automatic default and rejects the now stale request. Starting a pause after
-match expiry is refused. All pause actions retain device/local-seat authorization,
-sequence checks and duplicate-command protection, while bypassing turn-only choices.
+match expiry is refused. All pause actions retain device/local-seat authorization
+and duplicate-command protection, while bypassing turn-only choices. Play goes on
+while people vote, so a request and its votes may name an older sequence; resuming
+keeps the usual check.
 
 The DO never computes deadlines itself: the engine sets
 `deadline = now + decisionSeconds + animationBudget(events)` and puts it in the
