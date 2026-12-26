@@ -42,7 +42,13 @@ test("a television opens a table and follows the match without a seat", async ({
     tv.getByRole("button", { name: /Afficher une salle/ }),
   ).toBeFocused();
   await tv.keyboard.press("ArrowUp");
+  const opened = tv.waitForRequest("**/api/rooms");
   await tv.keyboard.press("Enter");
+  // A choice lasts longer there: players look up at the board, then down again.
+  expect((await opened).postDataJSON()).toMatchObject({
+    screen: true,
+    config: { decisionSeconds: 60 },
+  });
   const code = await codeOn(tv);
   const table = tv.locator(".tv-seats");
   await expect(table.getByText("Place libre")).toHaveCount(8);

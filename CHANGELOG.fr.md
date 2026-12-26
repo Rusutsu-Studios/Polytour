@@ -29,6 +29,9 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
   le monde, dès qu’elle est restée un instant à l’écran, avec « Passer » sur son téléphone
   ou avec OK sur la télécommande. Les dés, les déplacements et la roue du début se jouent
   toujours en entier.
+- Une salle créée en mode TV donne maintenant 60 secondes pour chaque choix au lieu de 30,
+  le temps de regarder le plateau puis votre téléphone. Le chef de salle peut toujours
+  changer cette durée.
 - Quand tout le monde joue avec une télé et des téléphones, les bots répondent aussi plus
   vite après une carte passée.
 - Quand le dernier joueur connecté s’en va, la partie se met en pause tout de suite, sur la

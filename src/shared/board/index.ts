@@ -51,6 +51,7 @@ export {
   CHANCE_DECK_COPIES,
   DECISION_TIMING,
   PAUSE_TIMING,
+  TELEVISION_DECISION_SECONDS,
 } from "./timing.js";
 export type {
   BoardRule,

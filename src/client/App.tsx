@@ -9,6 +9,7 @@ import {
 import type { RoomConfig, RoomCredentials } from "../shared/protocol/index.js";
 import {
   nameToSend,
+  newRoomConfig,
   RoomCodeSchema,
   RoomConfigSchema,
 } from "../shared/protocol/index.js";
@@ -66,8 +67,6 @@ import TvProblem from "./ui/tv/TvProblem.js";
 import { useTelevision } from "./ui/tv/useTelevision.js";
 import { useWakeLock } from "./useWakeLock.js";
 import "./ui/phone.css";
-
-const DEFAULT_CONFIG = RoomConfigSchema.parse({});
 
 /** What went wrong on the first page, and which of its two forms says so. */
 type FormError = { from: "play" | "join"; message: string };
@@ -184,7 +183,9 @@ function App() {
       `${url.pathname}${url.search}${url.hash}`,
     );
   }, [streamer]);
-  const [config, setConfig] = useState<RoomConfig>(DEFAULT_CONFIG);
+  const [config, setConfig] = useState<RoomConfig>(() =>
+    newRoomConfig(arrival.tv),
+  );
   const [loading, setLoading] = useState(false);
   const entering = useRef(false);
   const [formError, setFormError] = useState<FormError | null>(null);
@@ -445,7 +446,18 @@ function App() {
     setInvitationCode(null);
     setJoinCode("");
     setFormError(null);
-    setConfig((current) => ({ ...current, randomnessMode: "secure" }));
+    setConfig((current) => {
+      const usual = newRoomConfig(false).decisionSeconds;
+      return {
+        ...current,
+        randomnessMode: "secure",
+        // A television that showed the room of a computer opens its own as ever.
+        ...(credentials?.screen &&
+          current.decisionSeconds === usual && {
+            decisionSeconds: newRoomConfig(true).decisionSeconds,
+          }),
+      };
+    });
     director.reset(null);
     setSelected(null);
     // A television goes back to the page that opens rooms on televisions.

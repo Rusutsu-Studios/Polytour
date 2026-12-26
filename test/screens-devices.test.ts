@@ -388,6 +388,13 @@ describe("A television shows a room", () => {
     expect((await lobbyOf(roomCode)).config).toMatchObject({
       timeLimitMinutes: 60,
     });
+    // Its players look up at the board, then down at their phone.
+    const seconds = async (options: Record<string, unknown>) =>
+      (await lobbyOf((await enter("", options)).roomCode)).config
+        .decisionSeconds;
+    expect(await seconds({ screen: true })).toBe(60);
+    expect(await seconds({ name: "Alex" })).toBe(30);
+    expect(await seconds({ screen: true, config })).toBe(30);
     for (const body of [
       { screen: true, name: "Alex" },
       { screen: true, bots: 2 },

@@ -4,8 +4,8 @@ import {
   CreateRoomSchema,
   JoinRoomSchema,
   LinkDeviceSchema,
+  newRoomConfig,
   RoomCodeSchema,
-  RoomConfigSchema,
   ShowRoomSchema,
 } from "../shared/protocol/index.js";
 import { APP_VERSION } from "../shared/version.js";
@@ -169,7 +169,7 @@ app.post("/api/rooms", async (context) => {
         "Cache-Control": "no-store",
       });
   }
-  const config = parsed.data.config ?? RoomConfigSchema.parse({});
+  const config = parsed.data.config ?? newRoomConfig("screen" in parsed.data);
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const code = roomCode();
     const created = await context.env.GAME_ROOM.getByName(code).init(

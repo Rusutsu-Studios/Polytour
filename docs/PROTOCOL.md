@@ -31,7 +31,8 @@ debug socket has been removed; `/api/health` remains.
   A room saved with a longer match keeps it while its other settings change.
   `{screen: true, config?}` opens a room from a television instead: every place is
   empty, the answer is `{roomCode, seat: null, token, screen: true}`, and the first
-  person who joins leads the room.
+  person who joins leads the room. Without a `config` its choices last 60 seconds
+  instead of 30 (`TELEVISION_DECISION_SECONDS`), and `/tv` starts with the same value.
   No limit is shared by all players. One internet connection (an IPv4 address or an
   IPv6 /64) creates 100 rooms at once, then one more a minute, and at most 120 attempts
   a minute reach the server. A fixed edge key (1,200/minute per Cloudflare location)

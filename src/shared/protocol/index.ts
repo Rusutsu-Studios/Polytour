@@ -8,6 +8,7 @@ import {
   type PawnId,
   SEATS,
   type ShieldRule,
+  TELEVISION_DECISION_SECONDS,
   type WorldTourRule,
 } from "../board/index.js";
 import type {
@@ -112,6 +113,11 @@ export const RoomConfigSchema = z.preprocess((value) => {
   return rest;
 }, RoomRulesSchema);
 export type RoomConfig = z.infer<typeof RoomConfigSchema>;
+/** The settings a new room starts with, before anybody changes them. */
+export const newRoomConfig = (television: boolean): RoomConfig =>
+  RoomConfigSchema.parse(
+    television ? { decisionSeconds: TELEVISION_DECISION_SECONDS } : {},
+  );
 const NewRoomSchema = z
   .object({
     name: NameSchema,

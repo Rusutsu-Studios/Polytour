@@ -516,6 +516,10 @@ they are legal and relevant.
 | Choose host / card target | 15 s | Deterministic legal default (a paid championship: renew your own host, otherwise pass) |
 | Forced sell | 30 s | Sell cheapest properties until solvent, then decline |
 
+A room replaces these times with its own "Decision timer", from 10 to 60 seconds: 30 at
+first, or 60 in a room that a television opens (`TELEVISION_DECISION_SECONDS`), where
+players look up at the board, then down at their phone.
+
 Animation time is added on top of these. The engine computes each decision's
 `deadline` as `now + decision time + animationBudget(events)`, from timing config in
 `shared/board` (see [ARCHITECTURE.md](ARCHITECTURE.md#timers-and-disconnects)).
