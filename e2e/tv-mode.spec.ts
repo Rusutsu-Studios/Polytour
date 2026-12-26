@@ -80,6 +80,9 @@ test("a television opens a table and follows the match without a seat", async ({
   await expect(tv.locator(".decision-popup")).toHaveCount(0);
   await expect(tv.getByText(/liste d’attente|spectateur/i)).toHaveCount(0);
 
+  // Anna's computer does not wait for the television, which shows the whole wheel
+  // and may still hold its answer: the remote works on the page once it is gone.
+  await expect(tv.locator(".start-order-dialog[open]")).toHaveCount(0);
   // The way in stays one press away, for a phone or somebody who arrives late.
   await tv.keyboard.press("ArrowDown");
   await expect(tv.getByRole("button", { name: "Rejoindre" })).toBeFocused();
