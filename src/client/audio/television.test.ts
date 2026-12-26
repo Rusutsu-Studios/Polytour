@@ -539,6 +539,33 @@ describe("what a television tells the phones of its music", () => {
     expect(told).toEqual([700, 745]);
   });
 
+  it("does not go on and on where the place cannot be read exactly", async () => {
+    let late = 900;
+    const step = createInStep();
+    const told: number[] = [];
+    step.connect((news) => {
+      if (news.type === "music") told.push(news.late);
+    });
+    night = await evening();
+    stop = tellPlace({
+      place: () => ({ startsAt: 1_000, late }),
+      step,
+      after: (delay, callback) => {
+        const timer = setTimeout(callback, delay);
+        return () => clearTimeout(timer);
+      },
+    });
+    for (let time = 0; time < 180_000; time += 5_000) {
+      await pass(5_000);
+      late = late === 900 ? 935 : 900;
+    }
+    expect(told).toEqual([900, 935]);
+    // It still says when that changed for good.
+    late = 1_400;
+    await pass(8_000);
+    expect(told).toEqual([900, 935, 1_400]);
+  });
+
   it("is right on a television that updates its place in steps", async () => {
     let since = Date.now();
     const step = createInStep();

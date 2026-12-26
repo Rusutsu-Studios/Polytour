@@ -9,7 +9,11 @@ const READINGS = 8;
 const READ_EVERY = 40;
 /** A piece that has just started, or stalls, moves: two measures have to agree. */
 const AGREE = 25;
-/** Milliseconds. Two sounds this close are heard as one: that is not news. */
+/**
+ * Milliseconds. Two sounds this close are heard as one: that is not news. After
+ * a first correction of the same piece it takes twice as much each time, or a
+ * television whose place cannot be read exactly would move the phones all along.
+ */
 const NEWS = 30;
 /** How often a new piece is looked for, and how many looks a measure is good for. */
 const LOOK_EVERY = 500;
@@ -39,6 +43,7 @@ export function tellPlace({
   let readings: number[] = [];
   let before: number | null = null;
   let rest = 0;
+  let news = NEWS;
   /** What the phones know. A new one, or a new connection, knows nothing. */
   let told: MusicPlace | null = null;
 
@@ -50,6 +55,7 @@ export function tellPlace({
       readings = [];
       before = null;
       rest = 0;
+      news = NEWS;
     }
     if (now === null) return LOOK_EVERY;
     if (rest > 0) {
@@ -66,9 +72,10 @@ export function tellPlace({
     const late = Math.min(least, last);
     const known = told && (told.startsAt === now.startsAt ? told.late : 0);
     if (
-      (known === null || Math.abs(late - known) > NEWS) &&
+      (known === null || Math.abs(late - known) > news) &&
       Math.abs(late) <= MUSIC_LATE_LIMIT
     ) {
+      if (told?.startsAt === now.startsAt) news *= 2;
       told = { startsAt: now.startsAt, late };
       step.tell({ type: "music", ...told });
     }

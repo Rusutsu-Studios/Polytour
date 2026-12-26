@@ -742,7 +742,9 @@ The phones in front of it go to its place instead:
 - it only speaks when the phones expect something else, by more than 30 ms: a piece is on
   time until the television says otherwise. So it is about one message for each piece
   ([PROTOCOL.md](PROTOCOL.md), `music`), and nothing without a phone. After each new
-  connection it says its place once, even on time;
+  connection it says its place once, even on time. For one piece, each word after the
+  second takes twice the difference: a television whose place cannot be read exactly does
+  not correct itself all evening;
 - the phone moves its own piece by that much. From 50 ms on it does so in one dip of about
   a quarter of a second, not with nudges that would leave an echo for half a minute. The
   next piece starts on time again, so there is one dip after a change of piece, and none on
