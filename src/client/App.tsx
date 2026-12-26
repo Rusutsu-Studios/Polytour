@@ -38,7 +38,12 @@ import { RoomRequestError } from "./net/room-response.js";
 import { noteController, ownSeat } from "./net/saved-seats.js";
 import { useCloudflarePing } from "./net/use-cloudflare-ping.js";
 import { useSeatOffer } from "./net/use-seat-offer.js";
-import { loadMatchView, matchFilesLost, preloadMatch } from "./preload.js";
+import {
+  loadMatchView,
+  matchFilesLost,
+  preloadMatch,
+  preloadSounds,
+} from "./preload.js";
 import { updateSettings, useSettings } from "./settings/store.js";
 import { SeatGiven } from "./ui/AbsentPlayers.js";
 import AppFooter from "./ui/AppFooter.js";
@@ -234,7 +239,6 @@ function App() {
     display === "tv"
       ? (room.lobby?.seats ?? []).map((entry) => entry.seat)
       : deviceSeats(room.lobby, room.you?.seat ?? null),
-    credentials !== null && display === "controller",
   );
   // Measuring costs requests, so it only runs while somebody can read it.
   const [debugOpen, setDebugOpen] = useState(false);
@@ -499,7 +503,8 @@ function App() {
       isPhone());
   useEffect(() => {
     if (!light) preloadMatch();
-  }, [light]);
+    else if (display === "controller") preloadSounds();
+  }, [light, display]);
   useEffect(() => {
     if (isGame) setHomeSettingsTab(null);
   }, [isGame]);

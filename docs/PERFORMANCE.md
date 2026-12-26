@@ -246,9 +246,9 @@ side by side.
 Once the first board is drawn, `client/preload.ts` fetches the rest of a match one item
 at a time, when the browser is idle: its code, the building pictures, the sound code
 unless muted, then every card, item and notice picture. It opens no audio context and
-fetches no sound file. A browser with `saveData` gets nothing ahead. The match code used
-to load with the page itself, beside the board; it now waits for the board, or for the
-player to join a room.
+fetches no sound file. A browser with `saveData` gets nothing ahead, and a phone
+without a board only the sound code. The match code used to load with the page itself,
+beside the board; it now waits for the board, or for the player to join a room.
 
 Two production builds measured in turn on one PC (RTX 3080 Ti, headless Chromium, 1440 x
 900, cold cache, 3D town in both, 4 seconds on the home page), before and after, three

@@ -1,6 +1,7 @@
 import { Howl, Howler } from "howler";
 import type { Seat } from "../../shared/engine/index.js";
 import { director } from "../director/director.js";
+import { inStep } from "../net/in-step.js";
 import { serverClock } from "../net/server-clock.js";
 import type { MusicMedia } from "../screen-video.js";
 import { getSettings, subscribeSettings } from "../settings/store.js";
@@ -82,12 +83,19 @@ export function startAudio(
   };
   const follow = () =>
     music.setScene(director.getSnapshot().viewState ? "game" : "lobby");
+  // A phone keeps step with the television in front of it, and so do its sounds.
+  const keepStep = () => {
+    const { follows, shown } = inStep.getSnapshot();
+    sounds.pass(follows ? shown : 0);
+  };
   follow();
   sync();
+  keepStep();
   const stops = [
     director.registerPresenter(sounds),
     director.subscribe(follow),
     subscribeSettings(sync),
+    inStep.subscribe(keepStep),
   ];
   document.addEventListener("visibilitychange", sync);
   return () => {

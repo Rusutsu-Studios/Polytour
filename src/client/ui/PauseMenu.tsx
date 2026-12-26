@@ -20,6 +20,7 @@ import PlayerAvatar from "./PlayerAvatar.js";
 import PlayerCrew from "./PlayerCrew.js";
 import type { RoomSettingsProps } from "./RoomSettings.js";
 import SettingsPanel, { type SettingsTab } from "./SettingsPanel.js";
+import SoundToggle from "./SoundToggle.js";
 import "./PauseMenu.css";
 
 type Page = "menu" | "settings" | "confirm-leave";
@@ -29,6 +30,11 @@ export type { SettingsTab } from "./SettingsPanel.js";
 export type PauseMenuProps = {
   game: PublicState | null;
   initialSettingsTab?: SettingsTab;
+  /**
+   * A phone without a board has no other place for its sound: the menu mutes it,
+   * and its settings open on the volumes.
+   */
+  controller?: boolean;
   mySeats: readonly Seat[];
   /** This player has another device in the room, which keeps their place. */
   otherDevice?: boolean;
@@ -67,6 +73,7 @@ export type PauseMenuProps = {
 export default function PauseMenu({
   game,
   initialSettingsTab,
+  controller = false,
   mySeats,
   otherDevice = false,
   blocked,
@@ -301,6 +308,9 @@ export default function PauseMenu({
               <Icon name="arrow" size={21} />
             </button>
           )}
+          {controller && page === "menu" && (
+            <SoundToggle className="icon-button pause-sound" />
+          )}
           <h2
             ref={headingRef}
             id={`${id}-title`}
@@ -501,7 +511,9 @@ export default function PauseMenu({
           )}
           {page === "settings" && (
             <SettingsPanel
-              initialTab={initialSettingsTab}
+              initialTab={
+                initialSettingsTab ?? (controller ? "audio" : undefined)
+              }
               rules={rules}
               onViewReset={onViewReset}
               zoomAvailable={zoomAvailable}

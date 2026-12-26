@@ -65,7 +65,7 @@ export function useInStep({
       if (socket.current?.readyState === WebSocket.OPEN)
         socket.current.send(JSON.stringify(news));
     };
-    inStep.connect(say);
+    inStep.connect(say, role === "controller");
     // One that comes back stands on the last state: the phones that were
     // waiting for what it missed need not.
     const { shown } = inStep.getSnapshot();

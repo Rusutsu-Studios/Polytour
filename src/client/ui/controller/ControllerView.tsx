@@ -541,7 +541,7 @@ export default function ControllerView({
               onCopy={() => void copyRoom()}
               onGive={give}
               onRules={() => pause.show("rules", false)}
-              onSettings={() => pause.show("game", false)}
+              onSettings={() => pause.show("audio", false)}
               onHelp={onHelp}
               onLeave={onLeave}
             />
@@ -597,6 +597,7 @@ export default function ControllerView({
       </div>
       {pause.open && (
         <PauseMenu
+          controller
           initialSettingsTab={pause.open.tab}
           rules={{ config, disabled: true, onChange: () => {} }}
           requests={seatRequests || undefined}

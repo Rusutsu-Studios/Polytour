@@ -138,95 +138,109 @@ export function createPace(options: {
     playing = undefined;
     done?.finish();
   };
+  /**
+   * Holds the queue on this event for this long. A `secret` one starts to count
+   * once the television has shown it.
+   */
+  const hold = (
+    event: GameEvent,
+    context: AnimationContext,
+    ms: number,
+    secret: boolean,
+    over: () => void,
+  ): Promise<void> => {
+    const { seq, playbackRate } = context;
+    const created = event.type === "GameCreated";
+    const end = () => {
+      over();
+      stop();
+    };
+    // What was read stays on the phone while its pawn leaves.
+    if (value.beat?.context !== context) played += 1;
+    const beat = { id: played, event, context };
+    const startedAt = performance.now();
+    return new Promise((resolve) => {
+      const secretMs = secretFor(event, playbackRate);
+      let revealed = false;
+      let due = false;
+      const reveal = () => {
+        revealed = true;
+        update({ beat: { ...beat, revealed: true } });
+        if (created) options.revealStarter();
+        clear();
+        // Dice that do not roll tell their total at once, and still take the
+        // time of a throw.
+        later(end, Math.max(ms - secretMs, startedAt + ms - performance.now()));
+      };
+      const look = () => {
+        if (seq < heard.shown) {
+          if (created) options.revealStarter();
+          return end();
+        }
+        if (!secret) return;
+        if (
+          !revealed &&
+          (heard.shown >= seq || (due && !(heard.kept && trusted)))
+        )
+          reveal();
+        // Whoever read it has read it for the whole table.
+        if (isRead(event) && heard.skipped >= seq) end();
+      };
+      playing = { finish: resolve, look };
+      if (!secret) {
+        update({ beat: { ...beat, revealed: true } });
+        later(end, ms);
+        if (context.salary)
+          later(
+            () => context.salary?.settle(),
+            ms * salaryShare(event, context.previous),
+          );
+        return;
+      }
+      // A card that is not on the television yet is not announced either.
+      if (secretMs) update({ beat: { ...beat, revealed: false } });
+      later(
+        () => {
+          trusted = false;
+          look();
+        },
+        secretMs + (created ? WHEEL_SILENCE_MS : SILENCE_MS),
+      );
+      const dueNow = () => {
+        due = true;
+        look();
+      };
+      if (secretMs) {
+        later(dueNow, secretMs);
+        look();
+      } else dueNow();
+    });
+  };
   const presenter: SceneAnimator = {
+    // As on the board: read why first, then see the pawn leave, and hear it.
+    announce(event, context) {
+      if (!isRead(event) || !afterReading(event) || context.seq < heard.shown)
+        return null;
+      stop();
+      const ms = readingTime(event, context.playbackRate);
+      return hold(event, context, ms, true, () => {});
+    },
     animate(event, context) {
       stop();
       const { seq, playbackRate } = context;
       const events = context.salary ? [event, context.salary.event] : [event];
       const tell = () =>
         update({ told: [...value.told, ...events].slice(-TOLD) });
-      const ms = paceOf(event, playbackRate);
-      const created = event.type === "GameCreated";
+      const flightMs = afterReading(event) / playbackRate;
+      const read = isRead(event) && flightMs > 0;
+      const ms = read ? flightMs : paceOf(event, playbackRate);
       // The television is already past it: so is this phone.
       if (ms === 0 || seq < heard.shown) {
-        if (created) options.revealStarter();
+        if (event.type === "GameCreated") options.revealStarter();
         tell();
         return Promise.resolve();
       }
-      const end = () => {
-        tell();
-        stop();
-      };
-      played += 1;
-      const beat = { id: played, event, context };
-      const startedAt = performance.now();
-      return new Promise((resolve) => {
-        const secretMs = secretFor(event, playbackRate);
-        let revealed = false;
-        let due = false;
-        let over = false;
-        let endsAt = Number.POSITIVE_INFINITY;
-        const endIn = (left: number) => {
-          clear();
-          endsAt = performance.now() + left;
-          later(end, left);
-        };
-        const reveal = () => {
-          revealed = true;
-          update({ beat: { ...beat, revealed: true } });
-          if (created) options.revealStarter();
-          // Dice that do not roll tell their total at once, and still take the
-          // time of a throw.
-          endIn(Math.max(ms - secretMs, startedAt + ms - performance.now()));
-        };
-        const look = () => {
-          if (seq < heard.shown) {
-            if (created) options.revealStarter();
-            return end();
-          }
-          if (!isTold(event)) return;
-          if (
-            !revealed &&
-            (heard.shown >= seq || (due && !(heard.kept && trusted)))
-          )
-            reveal();
-          if (over || !isRead(event) || heard.skipped < seq) return;
-          // Whoever read it has read it for the whole table.
-          over = true;
-          const flightMs = afterReading(event) / playbackRate;
-          if (!flightMs) return end();
-          // Skipped while the pawn already flies: it does not fly again.
-          if (performance.now() + flightMs < endsAt) endIn(flightMs);
-        };
-        playing = { finish: resolve, look };
-        if (!isTold(event)) {
-          update({ beat: { ...beat, revealed: true } });
-          later(end, ms);
-          if (context.salary)
-            later(
-              () => context.salary?.settle(),
-              ms * salaryShare(event, context.previous),
-            );
-          return;
-        }
-        // A card that is not on the television yet is not announced either.
-        if (secretMs) update({ beat: { ...beat, revealed: false } });
-        later(
-          () => {
-            trusted = false;
-            look();
-          },
-          secretMs + (created ? WHEEL_SILENCE_MS : SILENCE_MS),
-        );
-        const dueNow = () => {
-          due = true;
-          look();
-        };
-        if (secretMs) {
-          later(dueNow, secretMs);
-          look();
-        } else dueNow();
-      });
+      return hold(event, context, ms, isTold(event) && !read, tell);
     },
     cancel: stop,
     snap() {

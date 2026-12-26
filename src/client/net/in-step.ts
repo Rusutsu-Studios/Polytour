@@ -8,6 +8,8 @@ export type InStep = {
   readonly shown: number;
   /** The last event somebody skipped: everything up to it has been read. */
   readonly skipped: number;
+  /** This page is a phone that follows a television, not a television itself. */
+  readonly follows: boolean;
 };
 type News = Extract<ClientMessage, { type: "shown" | "skip" }>;
 
@@ -17,7 +19,7 @@ type News = Extract<ClientMessage, { type: "shown" | "skip" }>;
  * said once is not said again: two televisions cost no more messages than one.
  */
 export function createInStep() {
-  let value: InStep = { kept: false, shown: 0, skipped: 0 };
+  let value: InStep = { kept: false, shown: 0, skipped: 0, follows: false };
   let say: ((news: News) => void) | null = null;
   const listeners = new Set<() => void>();
   const update = (patch: Partial<InStep>) => {
@@ -43,9 +45,12 @@ export function createInStep() {
     /** This device stands on the state after this event. */
     reset: (seq: number) => update({ shown: seq, skipped: seq }),
     /** How to reach the others, or null once there is nobody to reach. */
-    connect(send: ((news: News) => void) | null) {
+    connect(send: ((news: News) => void) | null, phone = false) {
       say = send;
-      if (value.kept !== (send !== null)) update({ kept: send !== null });
+      const kept = send !== null;
+      const follows = kept && phone;
+      if (value.kept !== kept || value.follows !== follows)
+        update({ kept, follows });
     },
     hear,
     /** Notes it here, and tells the others when it is news. */

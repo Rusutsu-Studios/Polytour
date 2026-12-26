@@ -12,16 +12,14 @@ export function audioWanted() {
 
 /**
  * Brings in the audio once the browser allows sound (a first click or key) and
- * the player has not muted it. Until then no sound is downloaded. A phone used as
- * a controller stays silent: the television beside it plays the sounds.
+ * the player has not muted it. Until then no sound is downloaded.
  */
-export function useGameAudio(localSeats: readonly Seat[], silent = false) {
+export function useGameAudio(localSeats: readonly Seat[]) {
   const seats = useRef(localSeats);
   useEffect(() => {
     seats.current = localSeats;
   });
   useEffect(() => {
-    if (silent) return;
     let state: "idle" | "loading" | "started" | "disposed" = "idle";
     let stop: (() => void) | undefined;
     const start = () => {
@@ -59,5 +57,5 @@ export function useGameAudio(localSeats: readonly Seat[], silent = false) {
       forget();
       stop?.();
     };
-  }, [silent]);
+  }, []);
 }

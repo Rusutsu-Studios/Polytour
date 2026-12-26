@@ -492,6 +492,47 @@ describe("one main sound at a time", () => {
     expect(gains).toEqual([MIX.others, 1]);
   });
 
+  describe("on a phone, once the television has shown more", () => {
+    it("stops the knocks of a walk that is over there", () => {
+      const { sounds, log } = setup();
+      void sounds.animate(walk(), context({ seq: 4 }));
+      vi.advanceTimersByTime(700);
+      const knocks = log.length;
+      expect(knocks).toBeGreaterThan(0);
+      sounds.pass(6);
+      vi.advanceTimersByTime(8_000);
+      expect(log).toHaveLength(knocks);
+    });
+
+    it("leaves out what it passes at once, then plays on", () => {
+      const { sounds, log } = setup();
+      sounds.pass(6);
+      void sounds.animate(buy(1), context({ seq: 4 }));
+      void sounds.animate(walk(), context({ seq: 5 }));
+      vi.advanceTimersByTime(8_000);
+      expect(log).toEqual([]);
+      void sounds.animate(buy(ME), context({ seq: 6 }));
+      expect(log.map((line) => line.split(" ")[1])).toEqual(["buy"]);
+    });
+
+    it("lets a sound that is being heard end", () => {
+      const { sounds, log } = setup();
+      void sounds.animate(buy(ME), context({ seq: 4 }));
+      vi.advanceTimersByTime(100);
+      sounds.pass(6);
+      vi.advanceTimersByTime(8_000);
+      expect(log).toEqual(["0 buy"]);
+    });
+
+    it("keeps the sounds of the event it has just shown", () => {
+      const { sounds, log } = setup();
+      void sounds.animate(walk(), context({ seq: 4 }));
+      sounds.pass(4);
+      vi.advanceTimersByTime(8_000);
+      expect(log.length).toBeGreaterThan(3);
+    });
+  });
+
   it("drops everything pending when the view recovers", () => {
     const { sounds, log } = setup();
     void sounds.animate(buy(1), context());

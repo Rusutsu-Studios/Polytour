@@ -33,6 +33,9 @@ export class GameSounds implements SceneAnimator {
   private lastStart = new Map<SoundId, number>();
   private lastStep = Number.NEGATIVE_INFINITY;
   private timers = new Set<() => void>();
+  /** The event that plays, and the last one the television has shown. */
+  private seq = 0;
+  private shown = 0;
   private output: SoundOutput;
   private localSeats: () => readonly Seat[];
 
@@ -42,6 +45,8 @@ export class GameSounds implements SceneAnimator {
   }
 
   animate = (event: GameEvent, context: AnimationContext) => {
+    this.seq = context.seq;
+    if (context.seq < this.shown) return Promise.resolve();
     const { main, steps } = cuesFor(event, context, this.localSeats());
     // First, so the knock that falls at the same moment gives way.
     if (main) this.schedule(main.at, () => this.request(main));
@@ -55,16 +60,29 @@ export class GameSounds implements SceneAnimator {
 
   snap = () => {};
 
+  /**
+   * The television in front of this phone has shown this event, and is past all
+   * those before it: the phone leaves them at once, and so do their sounds.
+   */
+  pass = (seq: number) => {
+    this.shown = seq;
+    if (this.seq < seq) this.forget();
+  };
+
   /** The view jumped to another state: whatever was coming no longer applies. */
   cancel = () => {
-    for (const cancel of this.timers) cancel();
-    this.timers.clear();
-    this.waiting?.cancel();
-    this.waiting = null;
+    this.forget();
     if (this.current && this.current.end > this.output.now())
       this.output.stop(this.current.cue.sound);
     this.current = null;
   };
+
+  private forget() {
+    for (const cancel of this.timers) cancel();
+    this.timers.clear();
+    this.waiting?.cancel();
+    this.waiting = null;
+  }
 
   private schedule(delay: number, callback: () => void) {
     if (delay <= 0) {

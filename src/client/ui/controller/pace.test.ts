@@ -196,15 +196,28 @@ describe("the pace of a phone beside the television", () => {
       seat: 0,
       reason: "triple-double",
     } as GameEvent;
-    /** One event on the phone, while the television is there. */
+    /** One event on the phone, as the Director plays it, beside a television. */
     function play(event: GameEvent, more: Partial<AnimationContext> = {}) {
       const setUp = setup();
-      setUp.step.connect(() => {});
+      setUp.step.connect(() => {}, true);
+      const { presenter } = setUp.pace;
+      const its = context(more);
+      let left = false;
       let done = false;
-      void setUp.pace.presenter.animate(event, context(more)).then(() => {
+      const announcement = presenter.announce?.(event, its) ?? null;
+      const animate = () => {
+        left = true;
+        return presenter.animate(event, its);
+      };
+      void (announcement ? announcement.then(animate) : animate()).then(() => {
         done = true;
       });
-      return { ...setUp, done: () => done };
+      return {
+        ...setUp,
+        /** Its news has been read, if it has any: the other presenters play it. */
+        left: () => left,
+        done: () => done,
+      };
     }
     const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
@@ -321,14 +334,49 @@ describe("the pace of a phone beside the television", () => {
     });
 
     it("lets the pawn fly to the Island after its news was skipped", async () => {
-      const { step, done } = play(doubles);
+      const { step, left, done } = play(doubles);
       step.hear({ type: "shown", seq: 1 });
       await wait(1_000);
+      // Not heard yet either: nothing splashes before the news is read.
+      expect(left()).toBe(false);
       step.hear({ type: "skip", seq: 1 });
+      await wait(0);
+      expect(left()).toBe(true);
       await wait(DECISION_TIMING.islandAnimation - 1);
       expect(done()).toBe(false);
       await wait(1);
       expect(done()).toBe(true);
+    });
+
+    it("keeps one story from the news of three doubles to the Island", async () => {
+      const { step, now, left, done } = play(doubles);
+      await wait(1_500);
+      expect(now().beat).toBeNull();
+      expect(left()).toBe(false);
+      step.hear({ type: "shown", seq: 1 });
+      const id = now().beat?.id;
+      await wait(paceOf(doubles, 1) - DECISION_TIMING.islandAnimation - 1);
+      expect(left()).toBe(false);
+      await wait(1);
+      expect(left()).toBe(true);
+      expect(now()).toMatchObject({ beat: { id, revealed: true }, told: [] });
+      await wait(DECISION_TIMING.islandAnimation - 1);
+      expect(done()).toBe(false);
+      await wait(1);
+      expect(done()).toBe(true);
+      expect(now().told).toEqual([doubles]);
+    });
+
+    it("takes no time for the news of a television that is past it", async () => {
+      const { step, now, done } = play(doubles);
+      await wait(200);
+      step.hear({ type: "shown", seq: 2 });
+      await wait(0);
+      expect(done()).toBe(true);
+      expect(now().told).toEqual([doubles]);
+      const { pace, step: ahead } = setup();
+      ahead.hear({ type: "shown", seq: 2 });
+      expect(pace.presenter.announce?.(doubles, context())).toBeNull();
     });
 
     it("does not let the pawn fly again when its news is skipped late", async () => {

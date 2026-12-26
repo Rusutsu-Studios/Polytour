@@ -7,7 +7,12 @@ describe("what a television and its phones tell each other", () => {
     const say = vi.fn();
     step.tell({ type: "shown", seq: 1 });
     step.connect(say);
-    expect(step.getSnapshot()).toEqual({ kept: true, shown: 1, skipped: 0 });
+    expect(step.getSnapshot()).toEqual({
+      kept: true,
+      shown: 1,
+      skipped: 0,
+      follows: false,
+    });
     step.tell({ type: "shown", seq: 1 });
     expect(say).not.toHaveBeenCalled();
     step.tell({ type: "shown", seq: 4 });
@@ -22,7 +27,23 @@ describe("what a television and its phones tell each other", () => {
     step.connect(null);
     step.tell({ type: "skip", seq: 9 });
     expect(say).toHaveBeenCalledTimes(2);
-    expect(step.getSnapshot()).toEqual({ kept: false, shown: 9, skipped: 9 });
+    expect(step.getSnapshot()).toEqual({
+      kept: false,
+      shown: 9,
+      skipped: 9,
+      follows: false,
+    });
+  });
+
+  it("knows a phone, which follows, from a television", () => {
+    const step = createInStep();
+    step.connect(() => {}, true);
+    expect(step.getSnapshot()).toMatchObject({ kept: true, follows: true });
+    // It shows the table itself now.
+    step.connect(() => {});
+    expect(step.getSnapshot()).toMatchObject({ kept: true, follows: false });
+    step.connect(null, true);
+    expect(step.getSnapshot()).toMatchObject({ kept: false, follows: false });
   });
 
   it("does not repeat what another television told", () => {

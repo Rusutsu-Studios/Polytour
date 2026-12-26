@@ -680,6 +680,9 @@ Rules that keep it quiet:
 - Nothing plays while the view catches up, except the plane, and recovery cancels what
   was pending.
 - Muting or hiding the tab stops the current sound and everything planned after it.
+- A phone in front of a television makes the same sounds as any other device, with its own
+  volumes and mute. They follow what the phone tells, so none comes before the television
+  has shown what it is about; what the television is already past makes none.
 
 Music: one piece in the lobby, a playlist of five in a match, 3 s crossfades between
 pieces and 2 s between scenes (not on a television, see below). It steps back behind the
@@ -731,7 +734,8 @@ Levels: every file is built at the same loudness, so `mix.ts` is the only place
 that decides what stands out. Volumes (music, effects) and the mute are saved with
 the other preferences. The audio files load after the first click or key, which
 browsers require before any sound anyway. The code alone may come before, with what
-`client/preload.ts` prepares for a match; muted, nothing is downloaded.
+`client/preload.ts` prepares for a match, or alone on a phone without a board; muted,
+nothing is downloaded.
 
 To add or replace a sound: declare it with its source and licence in
 `catalogue.ts` (a second recording mixed in front goes in `OPENINGS`), map it in
