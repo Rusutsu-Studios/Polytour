@@ -535,7 +535,10 @@ owner's colour. The game log names the city and its owner.
 `CardDrawn` waits for a bounded illustrated reading moment (eight seconds at
 normal speed, at least six during automatic catch-up) before the subsequent
 effects play. Continue and Escape resolve that moment; state recovery, snapshot
-replacement and reconnect cancel it. This reading hold uses the existing
+replacement and reconnect cancel it. On a television that moment belongs to the whole
+table: Skip on any player's phone, or OK or Back on the remote, closes it there and on every phone,
+once it has been on screen for 0.7 seconds. The same goes for the notes and announcements
+below (`isRead` in `shared/protocol/read-events.ts`), never for dice, a walk or the wheel. This reading hold uses the existing
 decision clock; the engine reserves its full budget before the next decision or
 bot action. A `MoneyTransferred` event with reason `Tax` opens a matching
 six-second payment moment for every observer: the exact amount is the title, above the

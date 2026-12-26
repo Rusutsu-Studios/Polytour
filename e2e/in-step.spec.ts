@@ -5,6 +5,7 @@ import {
   expect,
   type Page,
 } from "@playwright/test";
+import type { GameEvent, Seat } from "../src/shared/engine/index.js";
 import type { ServerMessage } from "../src/shared/protocol/index.js";
 import { test } from "./test.js";
 
@@ -134,6 +135,26 @@ async function table(
 const start = (page: Page) =>
   page.getByRole("button", { name: /Démarrer/ }).click();
 
+/** Whoever starts throws the dice. Returns the phone they hold. */
+async function firstRoll(phones: readonly Page[]): Promise<Page> {
+  const rolls = phones.map((page) =>
+    page.getByRole("button", { name: /^Lancer/ }),
+  );
+  let starter = -1;
+  await expect
+    .poll(
+      async () => {
+        const mine = await Promise.all(rolls.map((roll) => roll.isVisible()));
+        starter = mine.indexOf(true);
+        return starter;
+      },
+      { timeout: 40_000 },
+    )
+    .toBeGreaterThanOrEqual(0);
+  await rolls[starter].click();
+  return phones[starter];
+}
+
 const WHEEL = ".start-order-dialog[open]";
 const WHEEL_STOPPED = '.start-order-dialog[data-revealed="true"]';
 const NAMED = '.ctl-story[data-event="GameCreated"][data-revealed="true"]';
@@ -179,3 +200,139 @@ test("no phone names the first player before a slow television has turned its wh
   expect(steps(tv)).toEqual(["step", "shown"]);
   expect(steps(anna)).toEqual(["step"]);
 });
+
+/**
+ * Something to read for whoever has just rolled, after their walk. It takes the
+ * number of another event of the same roll, so the room and the pages still
+ * count alike.
+ */
+const reading =
+  (news: (seat: Seat) => GameEvent) =>
+  (message: ServerMessage): ServerMessage => {
+    if (message.type !== "events") return message;
+    const events = [...message.events];
+    const roll = events.find((event) => event.type === "DiceRolled");
+    const phase = events.findIndex(
+      (event) => event.type === "TurnPhaseChanged" && event.phase === "resolve",
+    );
+    const asked = events.findLastIndex(
+      (event) => event.type === "DecisionOpened",
+    );
+    if (!roll || phase < 0 || asked < 0) return message;
+    events.splice(asked, 0, news(roll.seat));
+    events.splice(phase, 1);
+    return { ...message, events };
+  };
+const drawACard = reading((seat) => ({
+  type: "CardDrawn",
+  seat,
+  card: "Escape",
+  kept: false,
+}));
+const payTaxes = reading((seat) => ({
+  type: "MoneyTransferred",
+  from: seat,
+  to: null,
+  amount: 50_000,
+  reason: "Tax",
+}));
+
+test("a card passed on from a phone closes everywhere and opens the choice", async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(150_000);
+  const { tv, anna, ben } = await table(browser, baseURL, {
+    receive: drawACard,
+  });
+  await start(anna);
+  await expect(tv.locator(".player-card")).toHaveCount(2);
+  const roller = await firstRoll([anna, ben]);
+  const other = roller === anna ? ben : anna;
+
+  // The card stands on the television and on both phones.
+  const card = tv.locator('.chance-dialog[open][data-moment="card"]');
+  const title = "Carte d’évasion";
+  const told = (page: Page) =>
+    page.locator('.ctl-story[data-event="CardDrawn"]', { hasText: title });
+  await expect(told(other)).toBeVisible({ timeout: 40_000 });
+  await expect(told(roller)).toBeVisible();
+  await expect(card).toBeVisible();
+  // Whoever plays may pass on, not only the one it is about.
+  const skip = other.getByRole("button", {
+    name: "Passer pour toute la table",
+  });
+  const box = await skip.boundingBox();
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+  // Under the thumb: in the lower part of the phone, whole.
+  expect(box?.y).toBeGreaterThan(852 / 2);
+  await expect(skip).toBeEnabled();
+  const sent = steps(other).length;
+  const passedAt = Date.now();
+  await skip.tap();
+  await expect(card).toBeHidden({ timeout: 2_000 });
+  await expect(told(roller)).toBeHidden({ timeout: 2_000 });
+  await expect(told(other)).toBeHidden({ timeout: 2_000 });
+  // Whoever has to answer can, long before the eight seconds of the card.
+  await expect
+    .poll(async () => {
+      const turns = await Promise.all(
+        [roller, other].map((page) => page.locator(".ctl[data-turn]").count()),
+      );
+      return turns[0] + turns[1];
+    })
+    .toBe(1);
+  expect(Date.now() - passedAt).toBeLessThan(4_000);
+  expect(steps(other).slice(sent)).toEqual(["skip"]);
+});
+
+for (const { what, receive, read, key } of [
+  {
+    what: "OK, a card",
+    receive: drawACard,
+    read: '.chance-dialog[open][data-moment="card"]',
+    key: { key: "Enter", keyCode: 13 },
+  },
+  {
+    // A note beside a medallion never takes the focus.
+    what: "OK, a note",
+    receive: payTaxes,
+    read: '.event-note[data-moment="tax"]:not([data-leaving])',
+    key: { key: "Enter", keyCode: 13 },
+  },
+  {
+    what: "Back, a card",
+    receive: drawACard,
+    read: '.chance-dialog[open][data-moment="card"]',
+    key: { key: "Unidentified", keyCode: 461 },
+  },
+])
+  test(`the remote passes on for the phones: ${what}`, async ({
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(150_000);
+    const { tv, anna, ben } = await table(browser, baseURL, { receive });
+    const press = () =>
+      key.key === "Enter"
+        ? tv.keyboard.press("Enter")
+        : tv.evaluate((init) => {
+            document.body.dispatchEvent(
+              new KeyboardEvent("keydown", { ...init, bubbles: true }),
+            );
+          }, key);
+    await start(anna);
+    await firstRoll([anna, ben]);
+    const told = (page: Page) =>
+      page.locator(
+        '.ctl-story:is([data-event="CardDrawn"], [data-event="MoneyTransferred"])',
+      );
+    await expect(tv.locator(read)).toBeVisible({ timeout: 40_000 });
+    for (const phone of [anna, ben]) await expect(told(phone)).toBeVisible();
+    await tv.waitForTimeout(800);
+    await press();
+    await expect(tv.locator(read)).toBeHidden({ timeout: 2_000 });
+    for (const phone of [anna, ben])
+      await expect(told(phone)).toBeHidden({ timeout: 2_000 });
+    expect(steps(tv).at(-1)).toBe("skip");
+  });

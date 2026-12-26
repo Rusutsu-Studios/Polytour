@@ -261,6 +261,11 @@ own time (thirteen for the wheel, whose board may still load), then goes on by i
 does not wait again until that television speaks. A television that is hidden or gone
 sends it back to its own clock at once.
 
+In the same way anybody who plays passes on a card, a note or an announcement for the
+whole table, from a phone or with OK or Back on the remote. The television gives each one
+at least 0.7 seconds. A computer or a phone with a board is not part of this: it closes its own
+cards, and nobody closes them for it. Matches without a television send nothing of it.
+
 **A television that stays on.** `useWakeLock` keeps the screen on with the browser's wake
 lock. A television's own browser may refuse it, and start its screen saver after a few
 minutes without a press on the remote: LG only holds it back for a video that
@@ -861,7 +866,8 @@ its own public URL. Previews do not inherit production bindings; they use the
 
 A match is ~20 minutes, 4 sockets, a few hundred messages. A television and each added
 device are one more socket, which receives what the others do and hardly sends anything.
-In front of phones a television sends one small message for each roll and each card.
+In front of phones a television sends one small message for each roll and each card, and
+a player one for each card they pass on.
 With hibernation the DO
 is billed for active wall-clock time handling messages and alarms, not the whole 20
 minutes. Static assets are free. Check current pricing at

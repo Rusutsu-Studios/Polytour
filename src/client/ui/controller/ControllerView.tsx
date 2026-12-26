@@ -4,10 +4,13 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import type { Action, Seat } from "../../../shared/engine/index.js";
+import { isRead } from "../../../shared/protocol/read-events.js";
 import { useDirector } from "../../director/director.js";
 import { useLocale } from "../../i18n.js";
+import { inStep } from "../../net/in-step.js";
 import { useWakeLock } from "../../useWakeLock.js";
 import {
   GiveSeat,
@@ -45,6 +48,7 @@ import { usePace } from "./ControllerPace.js";
 import ControllerPlayers from "./ControllerPlayers.js";
 import ControllerResults from "./ControllerResults.js";
 import ControllerRoom from "./ControllerRoom.js";
+import ControllerSkip from "./ControllerSkip.js";
 import ControllerStory from "./ControllerStory.js";
 import ControllerWatch, { Recent } from "./ControllerWatch.js";
 import { type Choice, choiceFor, type KeptChoice, lookedAt } from "./choice.js";
@@ -55,6 +59,11 @@ type Tab = "play" | "cities" | "players" | "room";
 
 /** How long the phone says that another device was faster. */
 const OUTRUN_MS = 3_200;
+/**
+ * What was read is gone, and an answer stands where the thumb still is: it takes
+ * no tap for a moment, whoever at the table passed on.
+ */
+const LIFT_MS = 400;
 /** A connection lost for less than this is nobody's business. */
 const LOST_MS = 900;
 
@@ -83,6 +92,7 @@ export default function ControllerView({
   const { serverState, busy, starterHidden, history, reducedMotion } =
     useDirector();
   const { beat, told } = usePace();
+  const step = useSyncExternalStore(inStep.subscribe, inStep.getSnapshot);
   const moves = useMoneyMoves();
   const pawns = useSeatPawns();
   const [tab, setTab] = useState<Tab>("play");
@@ -245,6 +255,20 @@ export default function ControllerView({
 
   const lost = useLasting(offline, LOST_MS);
   const outrun = useNews(room.outrun, OUTRUN_MS);
+  const lifting = useNews(step.skipped, LIFT_MS);
+  // Whoever plays may pass on, not only the one it is about. A television that
+  // cannot hear it yet, during an update, keeps its own time and so do they.
+  const passing =
+    own !== null &&
+    tab === "play" &&
+    busy &&
+    !paused &&
+    beat !== null &&
+    isRead(beat.event) &&
+    beat.context.seq > step.skipped &&
+    (step.kept || !lobby?.tv)
+      ? beat
+      : null;
   const status = finished
     ? t("Partie terminée", "Match over")
     : paused
@@ -409,6 +433,7 @@ export default function ControllerView({
         className="ctl"
         data-tab={tab}
         data-turn={mine || undefined}
+        data-lifting={lifting || undefined}
         style={face === null ? undefined : playerStyle(face)}
       >
         <header className="ctl-head">
@@ -523,6 +548,15 @@ export default function ControllerView({
             />
           )}
         </main>
+        {passing && (
+          <ControllerSkip
+            key={passing.id}
+            everybody={step.kept}
+            onSkip={() =>
+              inStep.tell({ type: "skip", seq: passing.context.seq })
+            }
+          />
+        )}
         <nav
           className="ctl-tabs"
           aria-label={t("Pages de la manette", "Controller pages")}

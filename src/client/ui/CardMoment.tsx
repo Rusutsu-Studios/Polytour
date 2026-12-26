@@ -30,6 +30,7 @@ import Show, {
   ShowPlayer,
   ShowTitle,
 } from "./Show.js";
+import { onRemoteSkip } from "./skip-key.js";
 import { LEAVE_MS } from "./useLeaving.js";
 import "./PriceLabel.css";
 
@@ -153,6 +154,10 @@ export default function CardMoment({
       unregister();
     };
   }, []);
+  const reading = moment !== null;
+  useEffect(() => {
+    if (tv && reading && !obscured) return onRemoteSkip(() => finish.current());
+  }, [tv, reading, obscured]);
   useEffect(() => {
     if (moment || busy || obscured || !needsFocus.current) return;
     needsFocus.current = false;
