@@ -29,6 +29,11 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
   le monde, dès qu’elle est restée un instant à l’écran, avec « Passer » sur son téléphone
   ou avec OK sur la télécommande. Les dés, les déplacements et la roue du début se jouent
   toujours en entier.
+- En mode TV, les téléphones jouent maintenant aussi la musique et les bruitages. Pour
+  couper le son, ouvrez le menu pause et touchez le haut-parleur en haut à gauche du menu.
+  Les volumes sont dans ses réglages.
+- La musique des téléphones rejoint celle de la télé en une ou deux secondes, même quand la
+  télé commence un morceau en retard.
 - Une salle créée en mode TV donne maintenant 60 secondes pour chaque choix au lieu de 30,
   le temps de regarder le plateau puis votre téléphone. Le chef de salle peut toujours
   changer cette durée.

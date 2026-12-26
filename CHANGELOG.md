@@ -24,6 +24,10 @@ application updates, independently of GitHub tags or release publication.
 - In front of a television, any player can now close a card or an announcement for
   everybody, once it has been shown for a moment, with "Skip" on their phone or with OK on
   the remote. Dice, moves and the opening wheel still play in full.
+- In TV mode, phones now play the music and the sound effects too. To mute them, open the
+  pause menu and tap the speaker at its top left. The volumes are in its settings.
+- The music of the phones joins that of the television within a second or two, even when
+  the television starts a piece late.
 - A room opened in TV mode now gives 60 seconds for each choice instead of 30, the time to
   look up at the board, then down at your phone. The leader can still change it.
 - When everybody plays with a television and phones, bots also answer sooner after a card
