@@ -1,8 +1,11 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { onTelevision } from "../display.js";
 import { bake, type Part } from "./bake.js";
 import { STAR, type Vec3 } from "./board-layout.js";
 import type { Model } from "./model.js";
+import { setSections } from "./painter.js";
 import { blossoms, FLOWER_BEDS, FLOWER_HEIGHT } from "./town-layout.js";
 
 // The board's toys: buildings, plants and town rides (the pieces of the players are
@@ -731,6 +734,59 @@ export function strapGeometry() {
       }),
     ),
   ]);
+}
+
+/** The place in the picture of a note that marks the strap, which has no picture. */
+export const NO_NOTE = -1;
+
+/**
+ * A bundle with its strap. `notes` are the corners of the notes alone, which cast the
+ * shadow. On a television it goes from the back to the front: the ends of the strap,
+ * which the notes hide, the notes from the lowest up, then the strap over them. Painted
+ * in this order it is right even without the depth of the picture.
+ */
+export function bundleGeometry() {
+  const strap = strapGeometry();
+  const normal = strap.getAttribute("normal");
+  const flat = strap.getAttribute("position").count;
+  strap.setAttribute(
+    "uv",
+    new THREE.Float32BufferAttribute(
+      new Float32Array(flat * 2).fill(NO_NOTE),
+      2,
+    ),
+  );
+  /** The triangles of the strap whose sides look along x, or the others. */
+  const sides = (ends: boolean) => {
+    const part = new THREE.BufferGeometry();
+    for (const [name, { array, itemSize }] of Object.entries(strap.attributes))
+      part.setAttribute(
+        name,
+        new THREE.Float32BufferAttribute(
+          Array.from(array as Float32Array).filter(
+            (_, at) =>
+              Math.abs(normal.getX(Math.floor(at / itemSize))) > 0.5 === ends,
+          ),
+          itemSize,
+        ),
+      );
+    return part;
+  };
+  const paper = notesGeometry();
+  const count = paper.getAttribute("position").count;
+  paper.setAttribute(
+    "color",
+    new THREE.Float32BufferAttribute(new Float32Array(count * 3).fill(1), 3),
+  );
+  const ends = sides(true);
+  // Any other card paints them after the notes, which hide them.
+  const start = onTelevision() ? ends.getAttribute("position").count : 0;
+  const parts = [...(start ? [ends, paper] : [paper, ends]), sides(false)];
+  const geometry = mergeGeometries(parts);
+  for (const part of [strap, ...parts]) part.dispose();
+  if (!geometry) throw new Error("A bundle could not be put together.");
+  setSections(geometry, []);
+  return { geometry, notes: { start, count } };
 }
 
 /** A thick coin with a raised rim, stamped with a star. */

@@ -7,6 +7,7 @@ import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS } from "../ui/board-display.js";
 import { LOT_TOP, type Vec3 } from "./board-layout.js";
 import { pawnSignTexture } from "./board-textures.js";
+import { forItsOwnOrder } from "./painter.js";
 import { type PawnPlace, pawnScale, pawnSpot } from "./pawn-places.js";
 import { pieceOf } from "./pawns/files.js";
 import { gloss } from "./pawns/gloss.js";
@@ -187,11 +188,18 @@ export function Pawn({
   const { invalidate } = useThree();
   const color = PLAYER_COLORS[seat];
   const metal = metalFor(color);
-  const geometry = useMemo(
-    () => pieceGeometry(pieceOf(pawn), color),
-    [pawn, color],
+  const [geometry, solidGeometry] = useMemo(() => {
+    const piece = pieceGeometry(pieceOf(pawn), color);
+    return [piece, forItsOwnOrder(piece)];
+  }, [pawn, color]);
+  useEffect(
+    () => () => {
+      // Together: they share what the card holds.
+      geometry.dispose();
+      solidGeometry.dispose();
+    },
+    [geometry, solidGeometry],
   );
-  useEffect(() => () => geometry.dispose(), [geometry]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another look needs a new frame.
   useEffect(() => {
     invalidate();
@@ -225,7 +233,7 @@ export function Pawn({
         {/* The piece faces the camera. */}
         <group position={[0, PAWN_BASE, 0]} rotation={[0, Math.PI / 4, 0]}>
           {solid ? (
-            <SolidPiece geometry={geometry} metal={metal} />
+            <SolidPiece geometry={solidGeometry} metal={metal} />
           ) : (
             <WaitingPiece geometry={geometry} metal={metal} hiding={hiding} />
           )}

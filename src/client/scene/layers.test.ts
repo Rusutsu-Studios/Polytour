@@ -1,6 +1,14 @@
 import * as THREE from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { basePaint, GROUND, lotGeometry, PAINT, PRINT } from "./layers.js";
+import {
+  basePaint,
+  GROUND,
+  laid,
+  lotGeometry,
+  PAINT,
+  PRINT,
+  standing,
+} from "./layers.js";
 
 /** Where a card looks inside a pixel, in sixteenths of it. */
 const FOUR = [
@@ -104,6 +112,55 @@ describe("the layers of the board", () => {
       openOn(device, "fine");
       expect(basePaint().depth).toBe(depth);
     }
+  });
+
+  it("paints from the back to the front on a television, and only there", () => {
+    openOn(TELEVISION, "fine");
+    // The shadows on the table and on a flat middle, each right after its ground.
+    const ground = [
+      basePaint().order,
+      PAINT.table,
+      PAINT.lots,
+      PAINT.rim,
+      PAINT.middle,
+      PAINT.middleShadows,
+      PAINT.prints,
+    ];
+    const lists = [
+      ["glow", "marks", "cards", "coins", "bars", "notes", "masts", "flags"],
+      ["flags", "cords", "pole", "buildings"],
+      ["stadiumFloor", "stands", "pitch", "stadiumGlass", "accents", "stadium"],
+      ["stadium", "lights", "pennants", "trophy"],
+      ["airport", "airportGlass", "airportFrame", "jet", "puffs"],
+    ] as const;
+    for (const list of lists) {
+      const order = [...ground, ...list.map((thing) => standing(thing))];
+      expect(order).toEqual([...new Set(order)].sort((a, b) => a - b));
+    }
+    // three.js paints what is see-through last, whatever its order.
+    expect(laid()).toMatchObject({ transparent: false, depthWrite: false });
+
+    for (const [device, pointer] of [
+      [COMPUTER, "fine"],
+      [PHONE, "coarse"],
+    ] as const) {
+      openOn(device, pointer);
+      expect(standing("buildings")).toBe(0);
+      expect(standing("marks", 2)).toBe(2);
+      expect(laid()).toEqual({});
+    }
+  });
+
+  it("mixes a layer that lies on the ground as three.js would", () => {
+    openOn(TELEVISION, "fine");
+    // The factors of its normal blending, which `transparent` turns on.
+    expect(laid()).toMatchObject({
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.SrcAlphaFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.OneFactor,
+      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    });
   });
 
   it("leaves the top of a space to its print, and keeps its four sides", () => {

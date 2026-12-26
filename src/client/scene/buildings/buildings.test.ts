@@ -429,6 +429,44 @@ describe("building batch", () => {
     ]);
   });
 
+  it("puts the furthest building first on a television, and only there", () => {
+    const shown = () => {
+      const { mesh, batch } = batched();
+      warmUp(mesh);
+      batch.begin();
+      for (const x of [3, -2, 1]) batch.place("paris", at(x), BLUE);
+      batch.commit();
+      return visible(mesh).map((place) => {
+        const spot = new THREE.Matrix4();
+        mesh.getMatrixAt(place, spot);
+        return spot.elements[12];
+      });
+    };
+    expect(shown()).toEqual([3, -2, 1]);
+    vi.stubGlobal("navigator", { userAgent: "Web0S; Linux/SmartTV" });
+    expect(shown()).toEqual([-2, 1, 3]);
+
+    // The bungalows of the beaches are seen from two sides: one shape for each.
+    const { mesh, batch } = batched();
+    warmUp(mesh);
+    batch.begin();
+    for (const turn of [0, 1, 2, 3])
+      batch.place(
+        "hut",
+        at(turn).multiply(
+          new THREE.Matrix4().makeRotationY((turn * Math.PI) / 2),
+        ),
+        BLUE,
+      );
+    batch.commit();
+    const [south, east, north, west] = visible(mesh).map((place) =>
+      mesh.getGeometryIdAt(place),
+    );
+    expect([north, west]).toEqual([south, east]);
+    expect(east).not.toBe(south);
+    vi.unstubAllGlobals();
+  });
+
   it("moves, recolours and changes a building without making it again", () => {
     const { mesh, batch } = batched();
     warmUp(mesh);

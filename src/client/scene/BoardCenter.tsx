@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo } from "react";
 import type * as THREE from "three";
 import type { BoardRule } from "../../shared/board/index.js";
 import type { BoardCenter as Center } from "../board-center.js";
+import { onTelevision } from "../display.js";
 import { LAWN_HALF, LAWN_TOP } from "./board-layout.js";
 import { lawnTexture } from "./board-textures.js";
 import { centerPrint, type FlatCenter } from "./center-prints.js";
 import { gardenTexture } from "./garden-print.js";
-import { PAINT, PRINT } from "./layers.js";
+import { laid, PAINT, PRINT } from "./layers.js";
 
 type Props = { boardRule: BoardRule };
 
@@ -55,9 +56,15 @@ function FlatPrint({
           position={[0, LAWN_TOP + 0.002, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
           receiveShadow
+          renderOrder={onTelevision() ? PAINT.middleShadows : 0}
         >
           <planeGeometry args={[LAWN_HALF * 2, LAWN_HALF * 2]} />
-          <shadowMaterial color="#1d2f36" opacity={0.16} {...PRINT} />
+          <shadowMaterial
+            color="#1d2f36"
+            opacity={0.16}
+            {...PRINT}
+            {...laid()}
+          />
         </mesh>
       )}
     </>

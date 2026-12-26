@@ -18,49 +18,76 @@ import {
 } from "./board-layout.js";
 import { noteTexture } from "./board-textures.js";
 import { PILE, PILE_CAPACITY, pieceShown, pileSize } from "./cash-pile.js";
-import {
-  barGeometry,
-  coinGeometry,
-  notesGeometry,
-  strapGeometry,
-} from "./models.js";
+import { standing } from "./layers.js";
+import { barGeometry, bundleGeometry, coinGeometry } from "./models.js";
+import { inPaintersOrder } from "./painter.js";
 import { SHADES } from "./toon.js";
 import { useDisposable } from "./use-disposable.js";
 
-/** Bundles of notes and their straps, instanced in step with each other. */
+/**
+ * The paper of a bundle and the strap around it in one material: only the notes have a
+ * picture and take shadows, and only the strap takes its owner's colour.
+ */
+export function bundleMaterial(map: THREE.Texture) {
+  const material = new THREE.MeshToonMaterial({
+    gradientMap: SHADES,
+    map,
+    vertexColors: true,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <color_vertex>",
+      `vColor = vec4(color, 1.0);
+      #ifdef USE_INSTANCING_COLOR
+        if (uv.x < -0.5) vColor.rgb *= instanceColor;
+      #endif`,
+    );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <map_fragment>",
+        `bool isNote = vMapUv.x > -0.5;
+        vec4 note = texture2D(map, vMapUv);
+        if (isNote) diffuseColor *= note;`,
+      )
+      .replace(
+        "#include <lights_fragment_begin>",
+        THREE.ShaderChunk.lights_fragment_begin.replaceAll(
+          "&& receiveShadow",
+          "&& receiveShadow && isNote",
+        ),
+      );
+  };
+  return material;
+}
+
+/** Bundles of notes in their straps. */
 export function CashBundles({
-  notes,
-  straps,
+  bundles,
   capacity,
   frustumCulled = true,
 }: {
-  notes: RefObject<THREE.InstancedMesh | null>;
-  straps: RefObject<THREE.InstancedMesh | null>;
+  bundles: RefObject<THREE.InstancedMesh | null>;
   capacity: number;
   frustumCulled?: boolean;
 }) {
   const texture = useDisposable(noteTexture);
-  const bundle = useDisposable(notesGeometry);
-  const strap = useDisposable(strapGeometry);
+  const { geometry, notes } = useDisposable(() => {
+    const bundle = bundleGeometry();
+    return { ...bundle, dispose: () => bundle.geometry.dispose() };
+  });
+  const material = useDisposable(() => bundleMaterial(texture));
   return (
-    <>
-      <instancedMesh
-        ref={notes}
-        args={[bundle, undefined, capacity]}
-        frustumCulled={frustumCulled}
-        castShadow
-        receiveShadow
-      >
-        <meshToonMaterial gradientMap={SHADES} map={texture} />
-      </instancedMesh>
-      <instancedMesh
-        ref={straps}
-        args={[strap, undefined, capacity]}
-        frustumCulled={frustumCulled}
-      >
-        <meshToonMaterial gradientMap={SHADES} vertexColors />
-      </instancedMesh>
-    </>
+    <instancedMesh
+      ref={bundles}
+      args={[geometry, material, capacity]}
+      frustumCulled={frustumCulled}
+      castShadow
+      receiveShadow
+      // The strap lies flat on the notes: they cast the shadow for both.
+      onBeforeShadow={() => geometry.setDrawRange(notes.start, notes.count)}
+      onAfterShadow={() => geometry.setDrawRange(0, Number.POSITIVE_INFINITY)}
+      renderOrder={standing("notes")}
+    />
   );
 }
 
@@ -87,8 +114,7 @@ export function CashReserves({
   state: PublicState;
   handle: { current: CashReservesHandle | null };
 }) {
-  const notes = useRef<THREE.InstancedMesh>(null);
-  const straps = useRef<THREE.InstancedMesh>(null);
+  const bundles = useRef<THREE.InstancedMesh>(null);
   const coins = useRef<THREE.InstancedMesh>(null);
   const bars = useRef<THREE.InstancedMesh>(null);
   const transform = useMemo(() => new THREE.Object3D(), []);
@@ -101,11 +127,10 @@ export function CashReserves({
   const flowing = useRef(false);
   const draw = useCallback(
     (view: PublicState | null, flow: CashFlow | null) => {
-      const bundleMesh = notes.current;
-      const strapMesh = straps.current;
+      const bundleMesh = bundles.current;
       const coinMesh = coins.current;
       const barMesh = bars.current;
-      if (!bundleMesh || !strapMesh || !coinMesh || !barMesh) return;
+      if (!bundleMesh || !coinMesh || !barMesh) return;
       flowing.current = flow !== null && flow.progress < 1;
       let bundleCount = 0;
       let coinCount = 0;
@@ -154,16 +179,16 @@ export function CashReserves({
             coinMesh.setMatrixAt(coinCount++, transform.matrix);
           else {
             bundleMesh.setMatrixAt(bundleCount, transform.matrix);
-            strapMesh.setMatrixAt(bundleCount, transform.matrix);
-            strapMesh.setColorAt(bundleCount++, color);
+            bundleMesh.setColorAt(bundleCount++, color);
           }
         }
       }
-      bundleMesh.count = strapMesh.count = bundleCount;
+      bundleMesh.count = bundleCount;
       coinMesh.count = coinCount;
       barMesh.count = barCount;
-      for (const mesh of [bundleMesh, strapMesh, coinMesh, barMesh]) {
+      for (const mesh of [bundleMesh, coinMesh, barMesh]) {
         mesh.visible = mesh.count > 0;
+        inPaintersOrder(mesh);
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         mesh.computeBoundingSphere();
@@ -184,14 +209,14 @@ export function CashReserves({
   return (
     <group>
       <CashBundles
-        notes={notes}
-        straps={straps}
+        bundles={bundles}
         capacity={PILE_CAPACITY.notes * SEATS.length}
       />
       <instancedMesh
         ref={coins}
         args={[coin, undefined, PILE_CAPACITY.coin * SEATS.length]}
         castShadow
+        renderOrder={standing("coins")}
       >
         <meshToonMaterial gradientMap={SHADES} vertexColors />
       </instancedMesh>
@@ -203,6 +228,7 @@ export function CashReserves({
           (PILE_CAPACITY.silver + PILE_CAPACITY.gold) * SEATS.length,
         ]}
         castShadow
+        renderOrder={standing("bars")}
       >
         <meshToonMaterial gradientMap={SHADES} vertexColors />
       </instancedMesh>

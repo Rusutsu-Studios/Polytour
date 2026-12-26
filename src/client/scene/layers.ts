@@ -47,9 +47,13 @@ export const PAINT = {
    */
   test: -7,
   base: -6,
+  /** The shadows on the table around the board, on a television: see `laid`. */
+  table: -5.5,
   lots: -5,
   rim: -4,
   middle: -3,
+  /** The shadows on a middle that is a print, on a television. */
+  middleShadows: -2.5,
   prints: -2,
   /** The dots of a die, painted right after the things that stand on the board. */
   dots: 1,
@@ -73,6 +77,69 @@ export const basePaint = () =>
   onTelevision() || isHandheld()
     ? { order: PAINT.base, depth: THREE.LessEqualDepth }
     : { order: PAINT.baseLast, depth: THREE.LessDepth };
+
+/**
+ * What a television paints after the ground and before the rest, from the back to the
+ * front. Its card can lose the depth of a picture at any moment, even between two
+ * triangles: whatever comes next is painted over all that is there, as if it stood in
+ * front. So the last one painted has to be the one in front. In a good picture this
+ * changes nothing, and on a computer or a phone nothing is asked: a card that is not
+ * interrupted would only paint more, to hide it again.
+ *
+ * Each place on the board has its own list below: only what can hide each other from the
+ * default side of the board has to be in order. painter.ts puts the pieces of one mesh in
+ * order, and their triangles.
+ */
+const STANDING = {
+  /** The marks that lie on a space, with what is printed there. */
+  glow: -1.95,
+  marks: -1.9,
+  cards: -1.8,
+  coins: -1.7,
+  bars: -1.6,
+  notes: -1.5,
+  /** A garland hangs behind the buildings of its city. */
+  masts: -1.4,
+  flags: -1.3,
+  cords: -1.2,
+  pole: -1.1,
+  buildings: -1,
+  stadiumFloor: 0.1,
+  stands: 0.2,
+  pitch: 0.25,
+  stadiumGlass: 0.3,
+  accents: 0.4,
+  stadium: 0.5,
+  lights: 0.6,
+  pennants: 0.7,
+  trophy: 0.8,
+  airport: 0.1,
+  airportGlass: 0.2,
+  airportFrame: 0.3,
+  jet: 0.4,
+  puffs: 0.5,
+} as const;
+export const standing = (
+  thing: keyof typeof STANDING,
+  otherwise = 0,
+): number => (onTelevision() ? STANDING[thing] : otherwise);
+
+/**
+ * A see-through layer that lies on the ground, on a television. three.js paints what is
+ * see-through after all that is solid: with its depth lost, a shadow on the table would
+ * then cover the whole board. Told that it is solid, but mixed with what is there in the
+ * same way, it gets its place in the order above.
+ */
+export const LAID = {
+  transparent: false,
+  depthWrite: false,
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.SrcAlphaFactor,
+  blendDst: THREE.OneMinusSrcAlphaFactor,
+  blendSrcAlpha: THREE.OneFactor,
+  blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+} as const;
+export const laid = () => (onTelevision() ? LAID : {});
 
 /**
  * The body of a space, one unit wide. Its print is its top: another one under it

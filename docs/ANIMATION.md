@@ -583,8 +583,9 @@ therefore always keeps six coins, four bundles and three silver bars, no piece e
 moves, and a pile never shows more than the exact cash, except one coin for the last
 few hundred; it is full at about 5.4 M. Seen from the default camera, coins lie in front of the silver and the taller
 gold stands behind it. The DOM HUD remains the exact cash display and its coin icon
-carries the coins' star. Notes, their straps in the owner's colour, coins and bars
-are four instanced meshes; both metals tint the same bar.
+carries the coins' star. Bundles of notes in the strap of their owner, coins and bars
+are three instanced meshes; both metals tint the same bar. A bundle is one shape with one
+material: a place in the picture of the note below zero (`NO_NOTE`) marks its strap.
 
 Salary, rent, transfers, purchases, building, buyouts and sales fly a few bundles
 along the actual payer/recipient path within `DECISION_TIMING.moneyAnimation`. The
@@ -782,6 +783,21 @@ allow commercial use and redistribution.
   strictly nearer to show, or it would come over the seam of its rim. Televisions, phones
   and tablets keep it first. `e2e/interrupted-card.spec.ts` plays such a card in both
   orders.
+- The card of a television can also lose all the depth of a picture, between any two
+  triangles: the strap of a bundle then shows through the notes, or the shadows on the
+  table cover the board. No page is told, so on a television only, everything on the board
+  is painted from the back to the front, where the depth changes nothing. Three things
+  keep that order. `standing()` in `scene/layers.ts` gives the `renderOrder` of each mesh,
+  and `laid()` lets a see-through layer on the ground be painted with the ground, instead
+  of after all that is solid. `inPaintersOrder` in `scene/painter.ts` sorts the pieces of
+  an instanced mesh, and `BuildingBatch` its buildings. `Painter` has the triangles of
+  each mesh put in order by a worker (`painter-worker.ts`), once, for the default side of
+  the board; a mesh whose shape already is in order says so with `setSections`. A mesh
+  that turns on itself takes `SPINS`. The stadium and the airport are painted in two parts,
+  because the seats and the glass stand between them. To the eye the picture is that of a
+  computer, with as many draw calls and fewer corners to compute. **When you add something
+  that stands on the board**, give it its place in `STANDING`. Shadows can be cut too, in
+  their own picture: no order helps there.
 - Shadows are painted with the materials of `scene/shadow-depth.ts`, one for each kind of
   mesh, which `SceneContent` gives to everything that casts one. With its single
   material, three.js looks the same programs up again ten times and more per picture. A
