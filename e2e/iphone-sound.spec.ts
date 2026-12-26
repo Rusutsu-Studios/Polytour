@@ -210,7 +210,10 @@ test.describe("an iPhone", () => {
       .poll(
         async () => {
           loudest = Math.max(loudest, (await levelOf(page)) ?? loudest);
-          if (await roll.isVisible()) await roll.tap().catch(() => {});
+          // A button on its way out must not hold up the listening: on the island
+          // no other one comes.
+          if (await roll.isVisible())
+            await roll.tap({ timeout: 500 }).catch(() => {});
           return loudest;
         },
         { timeout: 60_000, intervals: [150] },
