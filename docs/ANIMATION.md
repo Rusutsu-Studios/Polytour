@@ -777,8 +777,10 @@ what follows. All the others keep the players above and never load this code.
   gesture, before the rest of the audio code has come, in the two ways WebKit accepts:
   `resume()`, and a silent sound that starts there. Every later gesture, `touchend`
   included, does it again for as long as the page lives. `web-audio.ts` wakes it by
-  itself after a call or another application, when the page is seen again, and when it says
-  that it runs while its clock stands still.
+  itself after a call or another application, also one that was there before the game, when
+  the page is seen again, and when it says that it runs while its clock stands still. After
+  a lock or another tab, an output that says it runs is put to sleep and started again: it
+  can be silent all the same (WebKit bug 276687).
 - **The music** (`buffer-track.ts`) is decoded into memory and starts by itself, at its
   exact place, with its own level: fades, crossfades and sliders work as elsewhere. It keeps
   the rules of `track.ts` and of the television above: 20 ms are left alone, 1% faster or
@@ -808,15 +810,16 @@ picture sent by a player who hears nothing:
 
 | Line | What it tells |
 | --- | --- |
+| Player | the way this device plays, and the version of Safari its browser is made of (its "iOS 18_7" is the same on every newer iPhone) |
 | Output | `running` is right; `suspended` waits for a touch; `interrupted`: a call or another application has it |
-| Music | the piece, and whether it plays, loads or waits |
+| Music | the piece, and whether it plays, loads or waits; "not loaded yet" after a touch: the code that plays did not come, see the last error |
 | Late by | milliseconds from the place it should have, 20 at most a few seconds after a start; then how far behind the shared clock is the television it goes with |
 | Effects | loaded files: all of them a few seconds after the first touch |
-| Level sent | with music, -60 to -20 dB: the game does send a sound, look for the fault after it (volume, Bluetooth, silent mode); `-` or -100: it sends nothing |
+| Level sent | with music, -60 to -20 dB: the game does send a sound, look for the fault after it (volume, Bluetooth, silent mode); -100: it sends nothing; `-`: its output does not run, or its clock stands still |
 | File | `MP3` or, after a failure, `WebM`, and the silence passed over |
-| Audio session | `playback` with music; "unknown here" on an old iPhone: silent mode silences the game |
+| Audio session | `playback` with music; "unknown here" on an old iPhone, or "playback refused": silent mode silences the game |
 | Touches | those that reached the unlock, up to four for each: at 0 after a touch, the page does not get them |
-| Last error | what failed last, with the name the browser gave it |
+| Last error | what failed last, with the name the browser gave it: `load`, code that did not come; `AudioContext`, no Web Audio (Lockdown Mode); `resume`, the phone does not give its output; `clock`, an output that ran and stood still; a sound, its file |
 
 `e2e/iphone-sound.spec.ts` plays with an imitated iPhone (`e2e/iphone.ts`): it refuses what
 WebKit refuses and listens to what reaches the loudspeaker. It is Chromium all the same, so

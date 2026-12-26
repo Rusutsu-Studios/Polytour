@@ -229,6 +229,11 @@ describe("the one output of an iPhone", () => {
     });
     await seconds(0.5);
     expect(engine.report().level).toBe(-20);
+    // An output that stands still would show its last sound for ever.
+    context.interrupt();
+    expect(engine.report().level).toBeNull();
+    context.run();
+    expect(engine.report().level).toBe(-20);
     await seconds(60);
     expect(engine.report().level).toBeNull();
     expect(analyser).toHaveBeenCalledTimes(2);

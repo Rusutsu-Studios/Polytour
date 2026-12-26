@@ -232,6 +232,40 @@ test.describe("an iPhone", () => {
     await expect.poll(() => levelOf(page), { timeout: 30_000 }).not.toBeNull();
     expect(files.filter((file) => file.endsWith(".webm"))).toEqual([piece]);
   });
+
+  test("says in one picture what keeps it silent", async () => {
+    const { page } = await openPhone(context);
+    // A phone that ignores what we ask of its silent mode, without a word.
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, "audioSession", {
+        value: Object.freeze({ type: "auto" }),
+      });
+    });
+    const code = /\/web-audio-[^/]*\.js$/;
+    const piece = `**${mp3Url(audioUrl("local-forecast-elevator"))}`;
+    await page.route(code, (route) => route.abort());
+    await page.route(piece, (route) => route.abort());
+    await page.goto("/");
+    const report = page.locator(".pause-debug-sound");
+    const openReport = async () => {
+      await page.locator(".personal-settings-trigger").tap();
+      await page.getByRole("tab", { name: "Débogage" }).tap();
+    };
+    await openReport();
+    await expect(report).toContainText("Web Audio (iPhone) · 26.6");
+    await expect(report).toContainText("running");
+    await expect(report).toContainText("Pas encore chargée");
+    await expect(report).toContainText("load: TypeError");
+    await expect(report).toContainText("auto, playback refusé");
+
+    // The next touch fetches the code again, but the music does not come.
+    await page.unroute(code);
+    await page.keyboard.press("Escape");
+    await openReport();
+    await expect(report).toContainText("14 / 14");
+    await expect(report).toContainText("local-forecast-elevator: TypeError");
+    await expect(report).toBeInViewport({ ratio: 1 });
+  });
 });
 
 /** The browser of an LG television of 2025, as LG documents it. */

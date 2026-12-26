@@ -124,6 +124,8 @@ export function openWebAudio(beside: () => boolean): SoundEngine {
   let meterEnds: ReturnType<typeof setTimeout> | undefined;
   /** Nothing is measured, and nothing costs, while nobody asks. */
   const level = () => {
+    // It would tell for ever what it heard last.
+    if (context.state !== "running" || still > 0) return null;
     clearTimeout(meterEnds);
     meterEnds = setTimeout(() => {
       if (meter) output.disconnect(meter);

@@ -48,13 +48,19 @@ export function useGameAudio(localSeats: readonly Seat[]) {
           if (state !== "loading") return;
           state = "started";
           if (!apple) forget();
-          stop = startAudio(
-            () => seats.current,
-            screen?.openMusicVideo,
-            phone?.openWebAudio,
-          );
+          try {
+            stop = startAudio(
+              () => seats.current,
+              screen?.openMusicVideo,
+              phone?.openWebAudio,
+            );
+          } catch (error) {
+            appleSound.note("start", error);
+            throw error;
+          }
         },
-        () => {
+        (error) => {
+          appleSound.note("load", error);
           // The game plays on without sound. The next gesture tries again, in
           // the browsers that ask twice for a file they could not fetch.
           if (state === "loading") state = "idle";
