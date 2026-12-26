@@ -259,17 +259,17 @@ test("a pause the room refuses is asked again while the menu is open", async ({
   await expect(ticket).toHaveText(/[A-Z0-9]{6}/);
   const code = ((await ticket.textContent()) ?? "").trim();
   const phone = await (await newPhone(browser, baseURL)).newPage();
-  const asked: number[] = [];
+  let asked = 0;
   await phone.routeWebSocket(/\/ws\/room\//, (socket) => {
     const server = socket.connectToServer();
     socket.onMessage((message) => {
       const text = String(message);
-      if (!text.includes("RequestPause")) return server.send(message);
-      const intent = JSON.parse(text) as { atSeq: number };
-      asked.push(intent.atSeq);
-      // The match had just moved on, as far as the room can tell.
-      if (asked.length === 1) intent.atSeq -= 1;
-      server.send(JSON.stringify(intent));
+      if (text.includes("RequestPause")) asked += 1;
+      if (!text.includes("RequestPause") || asked > 1)
+        return server.send(message);
+      // The time to decide had just run out, as far as the room can tell.
+      const { id } = JSON.parse(text) as { id: string };
+      socket.send(JSON.stringify({ type: "reject", id, reason: "stale" }));
     });
   });
   await phone.goto(`/?room=${code}&tv`);
@@ -288,5 +288,5 @@ test("a pause the room refuses is asked again while the menu is open", async ({
     timeout: 30_000,
   });
   await expect(tv.locator(".tv-pause-sign")).toBeVisible();
-  expect(asked.length).toBeGreaterThan(1);
+  expect(asked).toBeGreaterThan(1);
 });
