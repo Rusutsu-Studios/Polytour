@@ -203,11 +203,8 @@ function openEffects(
           .then((file) => file.decode())
           .then(
             (decoded) => files.set(id, decoded),
-            (error) => {
-              // Asked for again when the settings change or the page returns.
-              files.delete(id);
-              note(id, error);
-            },
+            // Asked for again when the settings change or the page returns.
+            () => files.delete(id),
           );
       }
     },

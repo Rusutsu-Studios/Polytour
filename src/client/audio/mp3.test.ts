@@ -77,6 +77,31 @@ describe("the file an iPhone plays", () => {
     expect(note).not.toHaveBeenCalled();
   });
 
+  it("says why it did not come, unless nobody waits for it", async () => {
+    const context = new FakeContext().asContext();
+    answer.mockRejectedValue(new TypeError("Load failed"));
+    await expect(
+      openSoundFile("bossa-antigua", context, note),
+    ).rejects.toThrow();
+    expect(note).toHaveBeenLastCalledWith(
+      "bossa-antigua",
+      expect.objectContaining({ message: "Load failed" }),
+    );
+    answer.mockResolvedValue(new Response(null, { status: 404 }));
+    await expect(
+      openSoundFile("bossa-antigua", context, note),
+    ).rejects.toThrow();
+    expect(note).toHaveBeenLastCalledWith(
+      "bossa-antigua",
+      expect.objectContaining({ message: "No sound: 404" }),
+    );
+    note.mockReset();
+    await expect(
+      openSoundFile("bossa-antigua", context, note, AbortSignal.abort()),
+    ).rejects.toThrow();
+    expect(note).not.toHaveBeenCalled();
+  });
+
   it("is the file of the others when the MP3 cannot be decoded", async () => {
     const context = new FakeContext();
     const file = await open(context);

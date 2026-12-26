@@ -11,12 +11,6 @@ export type Decoded = {
 /** A file kept as it came, a few megabytes where its sound takes tens. */
 export type SoundFile = { decode: () => Promise<Decoded> };
 
-async function download(url: string, signal?: AbortSignal) {
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error(`No sound: ${response.status}`);
-  return response.arrayBuffer();
-}
-
 /**
  * Fetches a file for an iPhone. It plays the MP3, and asks for the .webm of the
  * others only when it cannot decode that.
@@ -27,9 +21,19 @@ export async function openSoundFile(
   note: (what: string, error: unknown) => void,
   signal?: AbortSignal,
 ): Promise<SoundFile> {
+  const download = async (url: string) => {
+    try {
+      const response = await fetch(url, { signal });
+      if (!response.ok) throw new Error(`No sound: ${response.status}`);
+      return await response.arrayBuffer();
+    } catch (error) {
+      if (!signal?.aborted) note(id, error);
+      throw error;
+    }
+  };
   const webm = audioUrl(id);
   let file: Decoded["file"] = "MP3";
-  let bytes = await download(mp3Url(webm), signal);
+  let bytes = await download(mp3Url(webm));
   const decode = async (): Promise<Decoded> => {
     try {
       const length = file === "MP3" ? mp3Length(bytes) : null;
@@ -40,7 +44,7 @@ export async function openSoundFile(
     } catch (error) {
       note(`${id} ${file}`, error);
       if (file === "WebM") throw error;
-      bytes = await download(webm, signal);
+      bytes = await download(webm);
       file = "WebM";
       return decode();
     }
