@@ -22,14 +22,15 @@ the Cloudflare account's remote Durable Object quota.
 
 - Bot moves, decision timers and randomness retries stop when no OPEN player socket
   remains. A socket in CLOSING state does not keep the game running.
-- Disconnect grace runs once per disconnected seat. When the last one ends with nobody
-  connected, the room stores one pause and sleeps until a player returns or its seven days
-  are over, without a bot catch-up.
+- Disconnect grace runs once per disconnected seat. When the last player goes, the room
+  stores one pause at once and sleeps, apart from those graces, until a player returns or
+  its seven days are over, without a bot catch-up.
 - Lobby departure still broadcasts presence without adding move/grace alarms.
   Starting a match grants offline human seats 60 seconds of reconnect grace,
   so a guest who left before the start does not remain an unattended human forever.
-- Reconnect resumes the authoritative state and pending work without extending
-  decision or match deadlines. Legacy randomness commitments are retained.
+- Reconnect resumes the authoritative state and pending work. Decision and match
+  deadlines only move by the time the match was paused because nobody was there. Legacy
+  randomness commitments are retained.
 - Timer upserts change rows only when their deadline changes. The platform alarm is
   moved only when it would ring after the first timer, or for nothing within a second.
   One that is early stays, finds nothing due and is set to the first timer then. It is
@@ -80,6 +81,11 @@ which costs less than a written row, and on the Free plan the rows run out first
 everybody takes nearly all their time, there is one such ring per choice and no row less.
 There are never two in a row without a change between them, since each sets the alarm to
 the first timer.
+
+When the only player reloads the page, the match pauses and goes on: 12 rows, and the
+alarm changes up to three times. A reload while somebody else is connected writes two
+rows. After five reloads in a row without a move in between, the match stays paused and
+each further one writes only its timers, 4 rows.
 
 `test/worker-alarm.test.ts` holds the rows of each step to these numbers. To stay there:
 

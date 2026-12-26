@@ -480,18 +480,24 @@ describe("Authoritative private rooms", () => {
       },
     );
     expect(dormant.sockets).toBe(0);
-    expect(dormant.state.seq).toBe(game.seq);
+    // One pause was stored, and no move.
+    const pausedSeq = game.seq + 1;
+    expect(dormant.state.seq).toBe(pausedSeq);
     expect(dormant.timers.map((timer) => timer.kind)).toEqual([
+      "abandoned",
       "grace:0",
       "grace:1",
       "grace:2",
       "grace:3",
-      "match-end",
     ]);
     await runInDurableObject(stub, (_instance, durableState) => {
       durableState.storage.sql.exec(
         "UPDATE timers SET fire_at=? WHERE kind LIKE 'grace:%'",
         Date.now() - 1,
+      );
+      durableState.storage.sql.exec(
+        "UPDATE state SET json=json_set(json,'$.pause.startedAt',?)",
+        Date.now() - 60_001,
       );
     });
     expect(await runDurableObjectAlarm(stub)).toBe(true);
@@ -509,8 +515,6 @@ describe("Authoritative private rooms", () => {
           .toArray()[0].seq,
       }),
     );
-    // One pause was stored, and no move.
-    const pausedSeq = game.seq + 1;
     expect(sleeping.timers.map((timer) => timer.kind)).toEqual(["abandoned"]);
     expect(sleeping.alarm).toBe(sleeping.timers[0].fire_at);
     expect(sleeping.seq).toBe(pausedSeq);
@@ -555,7 +559,8 @@ describe("Authoritative private rooms", () => {
   it("expires an abandoned match once without replaying two hours of bot moves", async () => {
     const game = await startFour();
     const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
-    await Promise.all(game.inboxes.map(closeInbox));
+    // A restart drops everybody without telling the room, so it did not pause.
+    await evictDurableObject(stub, { webSockets: "close" });
     await runInDurableObject(stub, (_instance, durableState) => {
       const sql = durableState.storage.sql;
       const row = sql

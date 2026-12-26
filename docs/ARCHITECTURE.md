@@ -128,20 +128,33 @@ resume it emits the replacement decision and match deadlines shifted by the paus
 duration, the decision's also by the animation that plays again; any eligible human can resume, on or off turn. Grace alarms keep running.
 A reconnect or eviction restores the same pause.
 
-A match that everybody leaves pauses by itself. When the last running grace ends and no
-seated socket is open, `pauseUnattended` stores a pause marked `unattended`, dated from
-the departure that started that grace: the minute nobody played costs nothing. Closing a
-tab, losing the network and quitting all count the same, and a reload or a return within
-that minute pauses nothing. The `abandoned` timer keeps any paused room without players
+A match that everybody leaves pauses at once, in the step that takes the last seated
+socket away: `pauseUnattended` stores a pause marked `unattended`, dated from that
+departure, and every television and spectator hears it. Closing a tab, losing the network
+and quitting all count the same; a television without a seat and a spectator are nobody.
+While one player stays connected nothing pauses, and the others have their 60 s grace.
+A reload, a phone that locks, a change of network or a deploy lasts seconds, so the match
+goes on by itself (`resumeUnattended`) when a player's page asks for the room again less
+than 60 s after the pause began, with all the time given back as `ResumeGame` does. It
+does so before their `welcome`: they never see that pause. An open vote is stored in the
+pause and goes on with the time it had. Later than that, the match stays paused and shows
+its menu and button. A pause that players asked for never ends by itself.
+
+After five such returns in a row without a move in between, the sixth finds the pause
+too. A page that reloads without end then writes no more than its grace timers.
+
+The `abandoned` timer keeps any paused room without players
 for seven days, its clocks stopped; whoever comes back within that time finds the pause
 and all the remaining time, and can resume. A match whose humans are all bankrupt does
 not pause, since nobody could resume it, and neither does a room with a pending legacy
-dice commitment: those keep their original deadline.
+dice commitment: those keep their original deadline. When that roll lands in an empty
+room, the match pauses behind it.
 
-A pause with players connected schedules no alarm of its own: after a restart that
-dropped every socket, only a grace that was already running wakes the room. Otherwise it
-sleeps, still paused, until a seated player reconnects, which starts the grace of the
-others.
+A restart drops every socket without telling the room. A running match knows at the first
+sign it gets: a player's connection plays on, while a television, a spectator or an alarm
+that comes first pauses it. A pause with players connected schedules no alarm of its own:
+after a restart, only a grace that was already running wakes the room. Otherwise it
+sleeps, still paused, until somebody reconnects, which starts the grace of the others.
 
 Pending legacy dice block all pause intents. While a commitment is unresolved,
 vote expiry waits as well, keeping the committed event sequence unchanged. Dice
@@ -594,9 +607,9 @@ info is added later, redact per socket using the seat in the attachment.
 | Timer | Fires | Effect |
 | --- | --- | --- |
 | `pause-vote` | `state.pause.deadline` during voting | Clear an expired vote; gameplay continues. Deferred during a pending dice commitment. |
-| `match-end` | `state.matchDeadline` | Finish an active unpaused match, including one whose last player left less than a minute ago. |
+| `match-end` | `state.matchDeadline` | Finish an active unpaused match. |
 | `decision` | `state.pending.deadline` (computed by the engine) | `applyTimeout` applies the rule-defined default for a human seat (auto-roll, decline purchase, auto-sell cheapest to cover debt). A connected device that lets two or more in a row run out, over at least 60 s, without a sign of life counts as absent. |
-| `grace:<seat>` | 60 s after socket close, or after the room finds a human seat without a socket | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. With nobody left and no other grace running, the match pauses instead. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
+| `grace:<seat>` | 60 s after socket close, or after the room finds a human seat without a socket | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. With nobody left the match is paused already, and the place counts as absent. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
 | `bot` | `botDecisionAt`: once the events that opened the decision have played at 1×, plus 0.7 s (roll) or 1.4 s (choice); 0.9 s after a wake-up | Bot picks an action via `botAction`; bot seats never hit the `decision` timeout. |
 | `cleanup` | 10 min after `Finished` | `deleteAll()` storage. |
 | `abandoned` | 7 days after the last player left a paused match, one without a time limit, or one with more than 7 days to go | `deleteAll()` storage. The timer goes as soon as a player connects. |
@@ -637,8 +650,9 @@ game:
   protocol mismatch reloads the page ([PROTOCOL.md → Versioning](PROTOCOL.md#versioning)).
 - The 60 s `grace:<seat>` timer is far longer than a deploy reconnect, so a deploy
   never hands a seat to a bot. A restart can drop sockets without `webSocketClose`,
-  so each time a player reconnects and at the start of every alarm the room starts
-  the grace of every human seat that has no socket, no grace and no takeover yet.
+  so at each connection and at the start of every alarm the room starts
+  the grace of every human seat that has no socket, no grace and no takeover yet, and
+  pauses the match when no player is there.
 - **New code must load games saved by the previous version.** `meta` stores a
   `stateVersion`; on load the DO climbs the ladder in `worker/state-migrations.ts`
   one version at a time before handing the state to the engine, then persists the

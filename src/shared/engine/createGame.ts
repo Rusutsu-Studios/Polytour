@@ -2032,15 +2032,94 @@ export function pauseUnattended(
   const player = state.players.find(
     (candidate) => candidate.control === "human" && !candidate.bankrupt,
   );
-  if (state.status !== "active" || state.pause?.kind === "paused" || !player)
+  // Whatever happened after that departure was played before the pause.
+  const startedAt = Math.max(leftAt, state.presentedSince ?? 0);
+  if (
+    state.status !== "active" ||
+    state.pause?.kind === "paused" ||
+    !player ||
+    // Its time was up before: such a match ends, it does not wait.
+    (state.matchDeadline !== null && startedAt >= state.matchDeadline)
+  )
     return { state, events: [] };
+  const vote = state.pause;
   return pauseChanged(state, {
     kind: "paused",
     requestedBy: player.seat,
-    // Whatever happened after that departure was played before the pause.
-    startedAt: Math.max(leftAt, state.presentedSince ?? 0),
+    startedAt,
     unattended: true,
+    ...(vote && startedAt < vote.deadline ? { vote } : {}),
   });
+}
+/**
+ * One of them is back before anybody could miss them: the match goes on by
+ * itself, and so does the vote that their departure interrupted. A pause that
+ * players asked for stays.
+ */
+export function resumeUnattended(
+  state: GameState,
+  seat: Seat,
+  now: number,
+): CreateGameResult {
+  const { pause } = state;
+  if (
+    state.status !== "active" ||
+    pause?.kind !== "paused" ||
+    !pause.unattended ||
+    now < pause.startedAt
+  )
+    return { state, events: [] };
+  const resumed = resumeAt(state, pause.startedAt, seat, now);
+  if (!pause.vote) return resumed;
+  const voting = pauseChanged(resumed.state, {
+    ...pause.vote,
+    deadline: pause.vote.deadline + now - pause.startedAt,
+  });
+  return {
+    state: voting.state,
+    events: [...resumed.events, ...voting.events],
+  };
+}
+/** Ends a pause, and gives back all the time that it took. */
+function resumeAt(
+  state: GameState,
+  pausedAt: number,
+  seat: Seat,
+  now: number,
+): CreateGameResult {
+  const duration = now - pausedAt;
+  const { pending } = state;
+  // The screens play again, from its beginning, the event a pause cut short:
+  // at most all they had shown, or the longest event. That time comes back, so
+  // no choice opens on a clock already running. A bot waits for it like a
+  // player, or the next human's choice would start late.
+  const cutShort =
+    pending !== null &&
+    pausedAt < pending.deadline - decisionWindow(state.config, pending.kind);
+  const replay = cutShort
+    ? Math.min(
+        pausedAt - (state.presentedSince ?? 0),
+        DECISION_TIMING.cardAnimation,
+      )
+    : 0;
+  const event: GameEvent = {
+    type: "GameResumed",
+    seat,
+    pending: pending && {
+      ...pending,
+      deadline: pending.deadline + duration + replay,
+    },
+    matchDeadline:
+      state.matchDeadline === null ? null : state.matchDeadline + duration,
+  };
+  return {
+    state: {
+      ...state,
+      ...applyEvent(toPublic(state), event),
+      presentedSince: now,
+    },
+    events: [event],
+  };
 }
 function applyPauseAction(
   state: GameState,
@@ -2068,42 +2147,9 @@ function applyPauseAction(
     return reject("Only a human player still in the game can pause or resume");
   if (action.type === "ResumeGame") {
     if (state.pause?.kind !== "paused") return reject("The game is not paused");
-    const duration = context.now - state.pause.startedAt;
-    if (duration < 0) return reject("Invalid resume time");
-    const { pending } = state;
-    // The screens play again, from its beginning, the event a pause cut short:
-    // at most all they had shown, or the longest event. That time comes back, so
-    // no choice opens on a clock already running. A bot waits for it like a
-    // player, or the next human's choice would start late.
-    const cutShort =
-      pending !== null &&
-      state.pause.startedAt <
-        pending.deadline - decisionWindow(state.config, pending.kind);
-    const replay = cutShort
-      ? Math.min(
-          state.pause.startedAt - (state.presentedSince ?? 0),
-          DECISION_TIMING.cardAnimation,
-        )
-      : 0;
-    const event: GameEvent = {
-      type: "GameResumed",
-      seat,
-      pending: pending && {
-        ...pending,
-        deadline: pending.deadline + duration + replay,
-      },
-      matchDeadline:
-        state.matchDeadline === null ? null : state.matchDeadline + duration,
-    };
-    return {
-      ok: true,
-      state: {
-        ...state,
-        ...applyEvent(toPublic(state), event),
-        presentedSince: context.now,
-      },
-      events: [event],
-    };
+    const { startedAt } = state.pause;
+    if (context.now < startedAt) return reject("Invalid resume time");
+    return { ok: true, ...resumeAt(state, startedAt, seat, context.now) };
   }
   if (state.pause?.kind === "paused")
     return {

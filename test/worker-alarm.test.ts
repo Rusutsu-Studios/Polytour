@@ -18,6 +18,7 @@ type Room = {
   alarm(): Promise<void>;
   scheduleAlarm(): Promise<void>;
   send(socket: WebSocket, message: unknown): void;
+  fetch(request: Request): Promise<Response>;
   webSocketMessage(socket: WebSocket, frame: string): Promise<void>;
   webSocketClose(socket: WebSocket): Promise<void>;
 };
@@ -175,16 +176,23 @@ class Match {
         ? "bot"
         : "expired";
   }
-  /** What one step of the match wrote, its alarm apart. */
-  async measured() {
+  /** What this wrote, its alarm apart. */
+  async written(play: () => Promise<unknown>) {
     this.cursors = [];
     const moves = this.moves;
-    const step = await this.step();
+    await play();
     return {
-      step,
       rows: this.cursors.reduce((sum, cursor) => sum + cursor.rowsWritten, 0),
       moves: this.moves - moves,
     };
+  }
+  /** One step of the match, and what it wrote. */
+  async measured() {
+    let step: Step = "early";
+    const cost = await this.written(async () => {
+      step = await this.step();
+    });
+    return { step: step as Step, ...cost };
   }
 }
 
@@ -197,16 +205,16 @@ function post(path: string, body: unknown): Promise<Response> {
     }),
   );
 }
-async function connect({ roomCode, token }: RoomCredentials): Promise<void> {
-  const { webSocket } = await exports.default.fetch(
-    new Request(`${origin}/ws/room/${roomCode}`, {
-      headers: {
-        Upgrade: "websocket",
-        Origin: origin,
-        "Sec-WebSocket-Protocol": `polytour, seat.${token}`,
-      },
-    }),
-  );
+const opening = ({ roomCode, token }: RoomCredentials) =>
+  new Request(`${origin}/ws/room/${roomCode}`, {
+    headers: {
+      Upgrade: "websocket",
+      Origin: origin,
+      "Sec-WebSocket-Protocol": `polytour, seat.${token}`,
+    },
+  });
+async function connect(credentials: RoomCredentials): Promise<void> {
+  const { webSocket } = await exports.default.fetch(opening(credentials));
   if (!webSocket) throw new Error("Socket expected");
   webSocket.accept();
   clients.push(webSocket);
@@ -215,7 +223,7 @@ async function connect({ roomCode, token }: RoomCredentials): Promise<void> {
 async function inMatch(
   people: number,
   bots: number,
-  test: (match: Match) => Promise<void>,
+  test: (match: Match, host: RoomCredentials) => Promise<void>,
   config: Record<string, unknown> = {},
 ): Promise<void> {
   const created = await post("", { name: "Alex", bots, config });
@@ -246,7 +254,7 @@ async function inMatch(
         }),
       );
       expect(match.saved.state.players).toHaveLength(people + bots);
-      await test(match);
+      await test(match, host);
     },
   );
 }
@@ -337,21 +345,29 @@ describe("The alarm of a room", () => {
       0,
       async (match) => {
         const first = match.alarm;
-        for (const socket of match.sockets())
-          await match.room.webSocketClose(socket);
+        const { seq } = match.saved;
+        const [alex, bo] = match.sockets();
+        await match.room.webSocketClose(alex);
+        expect(match.saved.state.pause).toBeNull();
+        await match.room.webSocketClose(bo);
         const grace = match.clock + 60_000;
         expect(match.timers).toMatchObject({
           "grace:0": grace,
           "grace:1": grace,
         });
-        // The choice waits for the players now, but its alarm still rings.
+        // The match is paused at once, but the alarm of its choice still rings.
+        const { pause } = match.saved.state;
+        expect(pause).toMatchObject({
+          startedAt: match.clock,
+          unattended: true,
+        });
+        expect(match.saved.seq).toBe(seq + 1);
         expect(match.alarm).toBe(first);
-        const { seq } = match.saved;
         await match.ring();
-        expect(match.saved.seq).toBe(seq);
         expect(match.alarm).toBe(grace);
         await match.ring();
-        expect(match.saved.state.pause).toMatchObject({ unattended: true });
+        expect(match.saved.state.pause).toEqual(pause);
+        expect(match.saved.seq).toBe(seq + 1);
         expect(Object.keys(match.timers)).toEqual(["abandoned"]);
         expect(match.alarm).toBe(match.timers.abandoned);
         await match.ring();
@@ -414,4 +430,60 @@ describe("The rows a match writes", () => {
       });
     },
   );
+
+  /**
+   * The page of the first player goes, and is back two seconds later. Its lines
+   * stay open to the end: one that closes meanwhile would be one more departure.
+   */
+  async function reload(
+    match: Match,
+    host: RoomCredentials,
+    pages: WebSocket[],
+  ) {
+    const open = () =>
+      match.sockets(0).filter(({ readyState }) => readyState === 1)[0];
+    const leaving = await match.written(() =>
+      match.room.webSocketClose(open()),
+    );
+    match.clock += 2_000;
+    const coming = await match.written(async () => {
+      const { webSocket } = await match.room.fetch(opening(host));
+      if (!webSocket) throw new Error("Socket expected");
+      webSocket.accept();
+      pages.push(webSocket);
+      await match.room.webSocketMessage(
+        open(),
+        JSON.stringify({ type: "sync", lastSeq: null }),
+      );
+    });
+    return { leaving, coming };
+  }
+  it("stay few when the only player reloads the page, and fewer if it never ends", async () => {
+    await inMatch(1, 1, async (match, host) => {
+      const pages: WebSocket[] = [];
+      for (let count = 1; count <= 9; count += 1) {
+        const { leaving, coming } = await reload(match, host, pages);
+        const { pause } = match.saved.state;
+        // The pause and its end, then only the timers of who is there.
+        if (count <= 5) expect(pause, `reload ${count}`).toBeNull();
+        else expect(pause).toMatchObject({ unattended: true });
+        expect(leaving.rows).toBeLessThanOrEqual(count <= 6 ? 6 : 2);
+        expect(coming.rows).toBeLessThanOrEqual(count <= 5 ? 6 : 2);
+        expect(leaving.moves + coming.moves).toBeLessThanOrEqual(3);
+      }
+      for (const page of pages) page.close(1000);
+    });
+  });
+  it("are two when a player reloads the page beside somebody who plays", async () => {
+    await inMatch(2, 0, async (match, host) => {
+      const { seq } = match.saved;
+      const pages: WebSocket[] = [];
+      for (let count = 1; count <= 3; count += 1) {
+        const { leaving, coming } = await reload(match, host, pages);
+        expect(leaving.rows + coming.rows).toBe(2);
+      }
+      expect(match.saved.seq).toBe(seq);
+      for (const page of pages) page.close(1000);
+    });
+  });
 });

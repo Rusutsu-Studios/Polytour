@@ -76,10 +76,15 @@ const tokenOf = (page: Page) =>
   );
 
 /** The same person, on the same seat, in front of the same screen. */
-async function expectBack(phone: Page, token: string | undefined, host: Page) {
+async function expectBack(
+  phone: Page,
+  token: string | undefined,
+  host: Page,
+  players = 3,
+) {
   await expect(phone.locator(".ctl-who")).toContainText("Zoé");
   expect(await tokenOf(phone)).toBe(token);
-  await expect(host.locator(".player-card")).toHaveCount(3);
+  await expect(host.locator(".player-card")).toHaveCount(players);
   await expect(
     host.locator(".player-card").filter({ hasText: "Zoé" }),
   ).toHaveCount(1);
@@ -200,6 +205,47 @@ test("a phone comes back by itself from a dead line, a cut and a reload", async 
   await expectBack(phone, token, page);
 });
 
+test("the television pauses as soon as the only phone goes, and goes on when it is back", async ({
+  page: tv,
+  browser,
+  baseURL,
+}) => {
+  await tv.addInitScript(light);
+  await tv.goto("/");
+  await tv.getByRole("link", { name: "Mode TV" }).click();
+  await tv.getByRole("button", { name: /Nouvelle partie/ }).click();
+  const code = tv.locator(".join-ticket-room");
+  await expect(code).toHaveText(/^[A-Z0-9]{6}$/);
+  const context = await newPhone(browser, baseURL);
+  const phone = await context.newPage();
+  await phone.goto(`/?room=${await code.textContent()}&tv`);
+  await phone.locator("input").first().fill("Zoé");
+  await phone.locator("input").first().press("Enter");
+  await expect(phone.locator(".ctl-lobby-you")).toContainText("Zoé");
+  await phone
+    .getByRole("button", { name: /^Ajouter un bot/ })
+    .first()
+    .tap();
+  await phone.getByRole("button", { name: /Démarrer|Lancer la partie/ }).tap();
+  await expect(tv.locator(".player-card")).toHaveCount(2);
+  await expect(phone.locator(".ctl-who")).toContainText("Zoé");
+  const token = await tokenOf(phone);
+  const paused = tv.locator(".tv-pause");
+  await expect(paused).toHaveCount(0);
+
+  // No minute to wait for: nobody else plays.
+  await phone.goto("about:blank");
+  await expect(paused).toContainText("Partie en pause", { timeout: 5_000 });
+  await expect(paused).toContainText("Il n’y avait plus personne");
+  await tv.screenshot({ path: ".local/verification/tv-nobody-left.png" });
+
+  // Back in time, without a tap on anything.
+  await phone.goto("/");
+  await expectBack(phone, token, tv, 2);
+  await expect(paused).toHaveCount(0);
+  await expect(phone.locator(".ctl-paused")).toHaveCount(0);
+});
+
 test("a match everybody left waits, and one tap on the phone resumes it", async ({
   page,
   browser,
@@ -219,8 +265,9 @@ test("a match everybody left waits, and one tap on the phone resumes it", async 
   await expect(page.locator(".welcome-play")).toBeVisible();
   await phone.close();
 
-  // The room itself pauses a minute after the last one went (see
-  // test/screens-devices.test.ts): here its pause only says why.
+  // A pause of the room itself ends when somebody is back within a minute (see
+  // test/worker-steady-room.test.ts): this one was asked for, and here it says
+  // what the room would say later.
   const back = await context.newPage();
   await back.routeWebSocket(/\/ws\/room\//, (socket) => {
     const server = socket.connectToServer();

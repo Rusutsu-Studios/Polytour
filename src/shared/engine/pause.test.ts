@@ -17,6 +17,7 @@ import {
   expirePauseVote,
   legalActions,
   pauseUnattended,
+  resumeUnattended,
   toPublic,
 } from "./index.js";
 
@@ -396,11 +397,20 @@ describe("authoritative pause", () => {
   });
 
   it("takes the place of an open vote, but not of a pause or a finished match", () => {
-    const vote = act(game(2), 0, { type: "RequestPause" }, 1_000).state;
-    expect(pauseUnattended(vote, 2_000).state.pause).toMatchObject({
+    const voting = act(game(2), 0, { type: "RequestPause" }, 1_000).state;
+    const { pause: vote } = voting;
+    if (vote?.kind !== "vote") throw new Error("Vote expected");
+    expect(pauseUnattended(voting, 2_000).state.pause).toEqual({
       kind: "paused",
+      requestedBy: 0,
       startedAt: 2_000,
+      unattended: true,
+      vote,
     });
+    // One that nobody answered in time was over before.
+    expect(
+      pauseUnattended(voting, vote.deadline).state.pause,
+    ).not.toHaveProperty("vote");
     const paused = act(game(1), 0, { type: "RequestPause" }, 1_000).state;
     expect(pauseUnattended(paused, 2_000)).toEqual({
       state: paused,
@@ -408,6 +418,63 @@ describe("authoritative pause", () => {
     });
     const over = { ...game(1), status: "finished" as const };
     expect(pauseUnattended(over, 2_000).events).toEqual([]);
+    // Nor is a match whose time is up worth a pause: it ends.
+    const { matchDeadline } = game(1);
+    if (matchDeadline === null) throw new Error("Expected a clock");
+    expect(pauseUnattended(game(1), matchDeadline).events).toEqual([]);
+  });
+
+  it("goes on as if nobody had left, for a player who is soon back", () => {
+    const initial = game(2);
+    const { pending, matchDeadline } = initial;
+    if (!pending || matchDeadline === null) throw new Error("Expected clocks");
+    const leftAt = pending.deadline - 5_000;
+    const paused = pauseUnattended(initial, leftAt).state;
+    const { state, events } = resumeUnattended(paused, 1, leftAt + 9_000);
+    expect(events.reduce(applyEvent, toPublic(paused))).toEqual(
+      toPublic(state),
+    );
+    expect(state).toEqual({
+      ...initial,
+      pending: { ...pending, deadline: pending.deadline + 9_000 },
+      matchDeadline: matchDeadline + 9_000,
+      presentedSince: leftAt + 9_000,
+    });
+    // The same as if that player had resumed it.
+    expect(state).toEqual(
+      act(paused, 1, { type: "ResumeGame" }, leftAt + 9_000).state,
+    );
+  });
+
+  it("goes on with an open vote, unless somebody resumed by hand", () => {
+    const voting = act(game(2), 0, { type: "RequestPause" }, 1_000).state;
+    const { pause: vote } = voting;
+    if (vote?.kind !== "vote") throw new Error("Vote expected");
+    const paused = pauseUnattended(voting, 2_000).state;
+    const { state, events } = resumeUnattended(paused, 0, 52_000);
+    expect(events.map(({ type }) => type)).toEqual([
+      "GameResumed",
+      "PauseChanged",
+    ]);
+    expect(events.reduce(applyEvent, toPublic(paused))).toEqual(
+      toPublic(state),
+    );
+    expect(state.pause).toEqual({ ...vote, deadline: vote.deadline + 50_000 });
+    expect(state.pauseCooldownUntil).toBe(voting.pauseCooldownUntil);
+    expect(
+      act(state, 1, { type: "VotePause", accept: true }, 53_000).state.pause,
+    ).toMatchObject({ kind: "paused", requestedBy: 0 });
+    expect(
+      act(paused, 0, { type: "ResumeGame" }, 52_000).state.pause,
+    ).toBeNull();
+  });
+
+  it("never ends by itself a pause that a player asked for", () => {
+    const asked = act(game(1), 0, { type: "RequestPause" }, 1_000).state;
+    for (const state of [asked, game(1)])
+      expect(resumeUnattended(state, 0, 2_000)).toEqual({ state, events: [] });
+    const paused = pauseUnattended(game(1), 5_000).state;
+    expect(resumeUnattended(paused, 0, 4_999).events).toEqual([]);
   });
 
   it("never hides what was played after the last departure, nor waits for nobody", () => {

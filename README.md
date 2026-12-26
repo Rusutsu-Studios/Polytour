@@ -93,8 +93,10 @@ add bots or send the room code to friends. Friends must use the same reachable
 server. Each browser tab keeps its own seat, so several tabs can play several people.
 Refreshing resumes your seat. After closing the tab or quitting a running match, the
 home screen offers to resume it while the room still exists, for seven days at most.
-A disconnected human is temporarily controlled by a bot after 60 seconds and regains
-control on return.
+While others play on, a disconnected human is temporarily controlled by a bot after 60
+seconds and regains control on return. When the last connected player goes, the match
+pauses at once; it goes on by itself if somebody is back within a minute, and otherwise
+waits for a tap.
 
 Invitation links open a nickname-only join screen. Enter joins that room; it does
 not create a bot game. The room code stays off the invitation screen. Leave returns

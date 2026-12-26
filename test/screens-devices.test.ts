@@ -672,17 +672,17 @@ describe("A television shows a room", () => {
       expect(all["grace:1"]).toBeDefined();
       expect(all.decision).toBeUndefined();
     });
-    await ring(code, "grace:0");
-    expect((await game(code)).state.pause ?? null).toBeNull();
-    await ring(code, "grace:1");
-    // The match waits for them, and the television says so to the empty room.
+    // The match waits for them at once, and the television says so to the empty
+    // room.
     expect((await game(code)).state.pause).toMatchObject({
       kind: "paused",
       unattended: true,
     });
-    expect(Object.keys(await timers(code))).toEqual(["abandoned"]);
     const told = (await tv.settled()).filter(({ type }) => type === "events");
     expect(JSON.stringify(told)).toContain("unattended");
+    await ring(code, "grace:0");
+    await ring(code, "grace:1");
+    expect(Object.keys(await timers(code))).toEqual(["abandoned"]);
     expect(tv.socket.readyState).toBe(WebSocket.OPEN);
   });
 });
@@ -695,9 +695,17 @@ describe("A player comes back", () => {
     await drop(guests[0].inbox);
     await drop(inbox);
     await drop(alex);
-    await ring(code, "grace:0");
-    await ring(code, "grace:1");
-    expect((await game(code)).state.pause).toMatchObject({ unattended: true });
+    await vi.waitFor(async () =>
+      expect((await game(code)).state.pause).toMatchObject({
+        unattended: true,
+      }),
+    );
+    // They come back later than the minute in which it goes on by itself.
+    await run(
+      code,
+      "UPDATE state SET json=json_set(json,'$.pause.startedAt',?)",
+      Date.now() - 60_000,
+    );
 
     const back = await connect(phone);
     expect(back.welcome.you.seat).toBe(0);

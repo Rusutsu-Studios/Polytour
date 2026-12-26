@@ -562,10 +562,13 @@ missing events follow immediately in an `events` message. Current `lobby` and
 `Snapshot` = `toPublic(GameState)` (no PRNG state, no deck order), including
 `turnOrder` and the current `pending` decision with its `deadline`. Protocol 5
 also includes `pause: null | {kind: "vote", requestedBy, requiredSeats,
-acceptedSeats, deadline} | {kind: "paused", requestedBy, startedAt, unattended?}` and the
+acceptedSeats, deadline} | {kind: "paused", requestedBy, startedAt, unattended?, vote?}` and the
 real-time `pauseCooldownUntil` timestamp. `unattended: true` marks a pause that nobody
 asked for, because every player was gone; `requestedBy` then names the first human still
-in the game. A paused snapshot keeps the stored deadlines;
+in the game, and `vote` keeps the vote that was open. The room ends such a pause itself,
+with `GameResumed` (and `PauseChanged` for that vote), when a player's first `sync` comes
+less than 60 s after `startedAt`; their `welcome` already shows the match going on. After
+that time it waits for `ResumeGame`, which ends the vote as well. A paused snapshot keeps the stored deadlines;
 remaining decision and match budgets are measured at `pause.startedAt` until resume.
 `PauseChanged {pause, pauseCooldownUntil}` replaces the pause status.
 `GameResumed {seat, pending, matchDeadline}` clears it and supplies the complete

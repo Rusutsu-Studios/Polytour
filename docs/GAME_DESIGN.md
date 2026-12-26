@@ -557,10 +557,14 @@ human can resume; the engine adds the paused duration to both deadlines so every
 remaining second is preserved. A pause that cuts a roll, a walk or a card short
 also gives back what was already shown of it, 8 seconds at most, because the screen
 plays it again from its beginning. Bots wait for it too. Closing the solo menu resumes; closing a multiplayer
-menu merely returns to the paused board. When every player is gone for a minute, whether
-they quit or only disconnected, the match pauses by itself at the moment the last one
-left. A paused match waits seven days for its players, with all the time that was left,
-and the first one back can resume it.
+menu merely returns to the paused board. When the last connected player goes, whether
+they quit or only disconnected, the match pauses by itself at once: alone against bots,
+that is as soon as the player is gone. If somebody is back in less than a minute, after a
+reload or with a phone that was locked, it goes on by itself with the time that was left,
+and so does an open vote. After that the match waits seven days for its players, with all
+that time, and the first one back resumes it. A pause that players asked for never ends
+by itself. While one player is still connected, those who are gone have a minute before a
+bot plays for them.
 
 ## Bot difficulty
 

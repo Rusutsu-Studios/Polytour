@@ -30,6 +30,7 @@ import {
   isLegalAction,
   legalActions,
   pauseUnattended,
+  resumeUnattended,
   toPublic,
 } from "../shared/engine/index.js";
 import type {
@@ -153,8 +154,16 @@ const MAX_WAITING = 8;
 const MAX_REMOVED = 32;
 /** A lobby, or a lobby the leader brought back, expires after two hours. */
 const LOBBY_LIFETIME = 7_200_000;
-/** How long a device may stay disconnected before the room plays without it. */
+/**
+ * How long a device may stay disconnected before the room plays without it. A
+ * match that everybody left waits paused, and goes on by itself within that time.
+ */
 const RECONNECT_GRACE = 60_000;
+/**
+ * A match goes on by itself this often without a move in between. Then it waits
+ * for a tap, so a page that reloads without end stops writing pauses.
+ */
+const SELF_RESUMES = 5;
 /** Someone who waits for a place has this long to open their connection. */
 const ARRIVAL_GRACE = 10_000;
 /** A change of display tells the whole room, so it counts as several messages. */
@@ -1715,8 +1724,9 @@ export class GameRoom extends DurableObject<Env> {
       this.markPresent(entry.seat);
       // They left the screen they shared, which shows a player less from now on.
       if (settled) this.broadcast({ type: "lobby", lobby: this.lobby() });
-      await this.updateTimers();
     }
+    // A screen or a spectator may be the first one back after a restart.
+    await this.updateTimers();
     return new Response(null, {
       status: 101,
       webSocket: pair[0],
@@ -1941,10 +1951,8 @@ export class GameRoom extends DurableObject<Env> {
         "incompatible-saved-match",
       );
     }
-    if (message.type === "sync") {
-      this.sync(socket, attachment, message.lastSeq);
-      return;
-    }
+    if (message.type === "sync")
+      return this.sync(socket, attachment, message.lastSeq);
     if (!attachment.synced) return;
     if (message.type === "display") {
       if (attachment.seat === null || (attachment.tv === true) === message.tv)
@@ -2077,12 +2085,15 @@ export class GameRoom extends DurableObject<Env> {
     await this.scheduleAlarm();
   }
 
-  private sync(
+  private async sync(
     socket: WebSocket,
     attachment: Attachment,
     lastSeq: number | null,
-  ): void {
+  ): Promise<void> {
     const arriving = !attachment.synced;
+    // Before the welcome: their screen never shows a pause that ends with it.
+    const resumed =
+      arriving && attachment.seat !== null && this.resumeFor(attachment.seat);
     // An admitted person coming back to an open lobby place takes it now.
     let current = attachment;
     const seated = Boolean(current.member) && this.seatWaitingMembers();
@@ -2093,9 +2104,10 @@ export class GameRoom extends DurableObject<Env> {
     // Asking for the state again is no news for the others.
     if (arriving || seated || led)
       this.broadcast({ type: "lobby", lobby: this.lobby() });
-    if (current.seat === null || !(arriving || seated)) return;
-    for (const seat of this.controlledSeats(current.seat))
-      this.broadcast({ type: "presence", seat, status: "online" });
+    if (current.seat !== null && (arriving || seated))
+      for (const seat of this.controlledSeats(current.seat))
+        this.broadcast({ type: "presence", seat, status: "online" });
+    if (resumed) await this.scheduleAlarm();
   }
 
   private welcome(
@@ -3090,7 +3102,8 @@ export class GameRoom extends DurableObject<Env> {
           status: "resolved",
           proof: result.proof,
         });
-      await this.scheduleAlarm();
+      // Everybody may have left while the beacon was on its way.
+      await this.updateTimers();
     } catch {
       if (
         !this.readMeta("pendingDice") ||
@@ -3220,31 +3233,77 @@ export class GameRoom extends DurableObject<Env> {
       );
     }
   }
-  private async updateTimers(): Promise<void> {
-    const state = this.readState()?.state ?? null;
+  /** What follows from who is here now: each grace, a pause, then the timers. */
+  private followPlayers(): void {
+    const state = this.readState()?.state;
     if (state) this.startMissingGrace(state);
-    this.refreshTimers(state);
+    this.pauseEmptyRoom();
+    this.refreshTimers();
+  }
+  private async updateTimers(): Promise<void> {
+    this.followPlayers();
     await this.scheduleAlarm();
   }
   /**
-   * Everybody left, on purpose or not, and nobody came back in time: the match
-   * waits for them, paused at the moment the last one went.
+   * No player is connected any more, on purpose or not: the match waits for
+   * them at once, paused at the moment the last one went.
    */
-  private pauseEmptyRoom(leftAt: number): void {
-    const awaited = this.ctx.storage.sql
-      .exec("SELECT kind FROM timers WHERE kind LIKE 'grace:%' LIMIT 1")
-      .toArray().length;
+  private pauseEmptyRoom(): void {
     // A committed roll keeps its place in the sequence of events.
     if (
-      awaited ||
       this.seatedSockets().length ||
       this.readMeta<PendingDice>("pendingDice")
     )
       return;
     const saved = this.readState();
-    if (!saved) return;
-    const paused = pauseUnattended(saved.state, leftAt);
+    if (!saved || saved.state.pause?.kind === "paused") return;
+    // Each departure starts a grace, so the last to end tells when it was. It is
+    // only long ago in a match saved before the room paused at once.
+    const row = this.ctx.storage.sql
+      .exec<{ last: number | null }>(
+        "SELECT MAX(fire_at) AS last FROM timers WHERE kind LIKE 'grace:%'",
+      )
+      .toArray()[0];
+    const paused = pauseUnattended(
+      saved.state,
+      row?.last ? row.last - RECONNECT_GRACE : Date.now(),
+    );
     if (paused.events.length) this.persist(paused.state, paused.events);
+  }
+  /**
+   * A reload, a phone that locks, another network or a deploy takes seconds. The
+   * match that paused meanwhile goes on by itself for the first player back; one
+   * that waited longer asks them first.
+   */
+  private resumeFor(seat: Seat): boolean {
+    const saved = this.readState();
+    const pause = saved?.state.pause;
+    const now = Date.now();
+    if (
+      !saved ||
+      pause?.kind !== "paused" ||
+      !pause.unattended ||
+      now - pause.startedAt >= RECONNECT_GRACE ||
+      this.onlyPausedLately()
+    )
+      return false;
+    const resumed = resumeUnattended(saved.state, seat, now);
+    if (!resumed.events.length) return false;
+    this.persist(resumed.state, resumed.events);
+    return true;
+  }
+  /** Nothing but pauses and returns in the last rows of the match. */
+  private onlyPausedLately(): boolean {
+    const rows = 2 * SELF_RESUMES + 1;
+    return (
+      this.ctx.storage.sql
+        .exec(
+          `SELECT seq FROM (SELECT seq,json FROM events ORDER BY seq DESC LIMIT ?)
+           WHERE instr(json,'"type":"PauseChanged"') OR instr(json,'"type":"GameResumed"')`,
+          rows,
+        )
+        .toArray().length === rows
+    );
   }
   /**
    * The room has one alarm for all its timers. It never rings after the first of
@@ -3275,11 +3334,9 @@ export class GameRoom extends DurableObject<Env> {
 
   async alarm(): Promise<void> {
     if (this.deletingRoom || !this.schemaReady) return;
-    // Old deployments can leave move/retry timers behind in rooms with no
-    // audience. Cancel them on their first wake rather than execute a move.
-    const current = this.readState()?.state ?? null;
-    if (current) this.startMissingGrace(current);
-    this.refreshTimers(current);
+    // Old deployments and restarts can leave move/retry timers behind in rooms
+    // with no audience. Cancel them on their first wake rather than execute a move.
+    this.followPlayers();
     const due = this.ctx.storage.sql
       .exec<{ kind: string; fire_at: number }>(
         "SELECT kind,fire_at FROM timers WHERE fire_at<=? ORDER BY CASE kind WHEN 'cleanup' THEN 0 WHEN 'abandoned' THEN 0 WHEN 'match-end' THEN 1 ELSE 2 END,fire_at",
@@ -3337,7 +3394,6 @@ export class GameRoom extends DurableObject<Env> {
           this.passLeadership();
           this.broadcast({ type: "lobby", lobby: this.lobby() });
         }
-        this.pauseEmptyRoom(timer.fire_at - RECONNECT_GRACE);
         await this.updateTimers();
         continue;
       }
