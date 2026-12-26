@@ -328,6 +328,16 @@ test("comes back where the others are, however slowly it starts again", async ({
   page,
 }) => {
   const { pieces } = await watchMusic(page);
+  // The clock alone decides what plays: here a piece began a moment ago, so the
+  // next one, which starts at another time, stays far from this test.
+  const { startsAt } = airingAt("lobby", Date.now()).current;
+  await page.addInitScript(
+    (ahead) => {
+      const { now } = Date;
+      Date.now = () => now() + ahead;
+    },
+    startsAt + 5_000 - Date.now(),
+  );
   // The first start is normal. The next ones take longer than the fade-in.
   await page.addInitScript(() => {
     const { play } = HTMLMediaElement.prototype;
