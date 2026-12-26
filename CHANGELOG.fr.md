@@ -8,15 +8,6 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
 
 ## [Unreleased]
 
-## [0.11.2] - 2026-12-26
-
-### Fixed
-
-- Les iPhone et les iPad jouent maintenant la musique et les bruitages, avec le
-  plateau comme en mode TV.
-- Le haut-parleur qui coupe le son est maintenant parmi les outils d'une partie
-  sur téléphone, derrière les trois points.
-
 ## [0.11.1] - 2026-12-25
 
 ### Changed
