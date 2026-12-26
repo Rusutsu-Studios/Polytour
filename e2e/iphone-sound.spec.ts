@@ -264,9 +264,11 @@ test.describe("an iPhone", () => {
     await expect(report).toContainText("load: TypeError");
     await expect(report).toContainText("auto, playback refusé");
 
-    // The next touch fetches the code again, but the music does not come.
+    // The code comes with the next page, but the music does not. Some browsers ask
+    // for a missing file again at the next touch; iPhones only do since 2026:
+    // https://bugs.webkit.org/show_bug.cgi?id=319492
     await page.unroute(code);
-    await page.keyboard.press("Escape");
+    await page.reload();
     await openReport();
     await expect(report).toContainText("14 / 14");
     await expect(report).toContainText("local-forecast-elevator: TypeError");
