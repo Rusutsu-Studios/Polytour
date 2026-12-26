@@ -668,21 +668,20 @@ function useLook(
 ) {
   const sent = useRef<string | null>(null);
   const tile = asked ? lookedAt(asked, choice) : null;
-  const seat = asked?.seat ?? null;
   useEffect(() => {
     if (paused) return;
-    if (seat === null) {
+    if (asked === null) {
       sent.current = null;
       return;
     }
-    const look = newLook(sent.current, seat, tile);
+    const look = newLook(sent.current, asked, tile);
     if (look === null) return;
     const timer = setTimeout(() => {
       sent.current = look;
-      consider(tile, seat);
+      consider(tile, asked.seat);
     }, 90);
     return () => clearTimeout(timer);
-  }, [seat, tile, paused, consider]);
+  }, [asked, tile, paused, consider]);
 }
 
 /** A tap in the hand when it is one's turn, on the phones that can. */

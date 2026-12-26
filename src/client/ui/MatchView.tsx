@@ -509,24 +509,25 @@ export default function MatchView({
   const looking = salePending ? (saleSelected.at(-1) ?? null) : picked;
   const sentLook = useRef<string | null>(null);
   const { consider } = room;
+  const choosing = salePending ?? (picking ? decisionState.pending : null);
   useEffect(() => {
-    if (controlSeat === null || (!salePending && !picking)) {
+    if (!choosing) {
       sentLook.current = null;
       return;
     }
     // A pause only hides the sale: the choice is there again when it ends.
     if (pausedAt !== null) return;
-    const look = newLook(sentLook.current, controlSeat, looking);
+    const look = newLook(sentLook.current, choosing, looking);
     if (look === null) return;
     // Browsing the list with the keyboard only shares where it settles.
     const timer = setTimeout(() => {
       sentLook.current = look;
-      consider(looking, controlSeat);
+      consider(looking, choosing.seat);
     }, 90);
     return () => clearTimeout(timer);
   });
   // Two players of one screen can choose one right after the other.
-  const chooser = salePending || picking ? controlSeat : null;
+  const chooser = choosing?.seat ?? null;
   const { spotlight, pinned, hover, pin } = useSpotlight(
     game,
     ended ? "end" : chooser,

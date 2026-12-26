@@ -43,26 +43,36 @@ describe("Championship board choices", () => {
 });
 
 describe("the space the others hear of", () => {
-  it("is said once, from the first look of each player on a screen", () => {
+  it("is said once, from the first look of each choice on a screen", () => {
+    const sale = { kind: "sell", seat: 0 } as const;
+    const buyout = { kind: "buyout", seat: 0 } as const;
+    const travel = { kind: "travel", seat: 2 } as const;
     let told: string | null = null;
-    const heard: string[] = [];
-    for (const [seat, tile] of [
-      [0, null],
-      [0, 6],
-      [0, 6],
-      [0, null],
-      [0, 1],
-      // The next choice is somebody else's, who has looked at nothing yet.
-      [2, null],
-      [2, 1],
-      [2, null],
-      [2, null],
+    const heard: (readonly [string, number | null])[] = [];
+    for (const [choice, tile] of [
+      [sale, null],
+      [sale, 6],
+      [sale, 6],
+      [sale, null],
+      [sale, 1],
+      // The same player goes on with another choice, then it is somebody else's.
+      [buyout, null],
+      [travel, null],
+      [travel, 1],
+      [travel, null],
+      [travel, null],
     ] as const) {
-      const look = newLook(told, seat, tile);
+      const look = newLook(told, choice, tile);
       if (look === null) continue;
       told = look;
-      heard.push(look);
+      heard.push([choice.kind, tile]);
     }
-    expect(heard).toEqual(["0:6", "0:null", "0:1", "2:1", "2:null"]);
+    expect(heard).toEqual([
+      ["sell", 6],
+      ["sell", null],
+      ["sell", 1],
+      ["travel", 1],
+      ["travel", null],
+    ]);
   });
 });
