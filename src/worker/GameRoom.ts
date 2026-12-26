@@ -53,6 +53,7 @@ import {
   REMOVED_REASON,
   RoomConfigSchema,
   SEAT_GIVEN_CODE,
+  STEP_VERSION,
   UNLINKED_REASON,
 } from "../shared/protocol/index.js";
 import {
@@ -120,6 +121,10 @@ type Attachment = {
   tv?: boolean;
   /** It let its player's last decision run out, and nobody has touched it since. */
   silent?: boolean;
+  /** A television that tells what it has shown, or a phone that waits for it. */
+  step?: "tv" | "controller";
+  /** The last event of this match it told as shown, and as skipped. */
+  told?: { shown?: number; skip?: number };
   synced: boolean;
   departing?: boolean;
   /** Who plays in the place this device had: its first message hears so. */
@@ -1530,6 +1535,7 @@ export class GameRoom extends DurableObject<Env> {
       screens.some(({ online, asks }) => online && !asks)
         ? { tv: true as const }
         : {}),
+      ...(this.stepSockets().length ? { inStep: true as const } : {}),
       status: !saved
         ? "lobby"
         : saved.state.status === "finished"
@@ -1830,6 +1836,76 @@ export class GameRoom extends DurableObject<Env> {
         this.send(socket, { type: "considering", seat, tile: message.tile });
     }
   }
+  /**
+   * The devices that keep in step: televisions, and phones without a board in
+   * front of them. None unless both are here, so that nothing is said to nobody.
+   */
+  private stepSockets(): { socket: WebSocket; as: "tv" | "controller" }[] {
+    const devices = this.openSockets().flatMap((socket) => {
+      const other = socket.deserializeAttachment() as Attachment | null;
+      return other?.synced && other.step ? [{ socket, as: other.step }] : [];
+    });
+    return (["tv", "controller"] as const).every((as) =>
+      devices.some((device) => device.as === as),
+    )
+      ? devices
+      : [];
+  }
+  /**
+   * Passes on what a television has shown, or what somebody has read there. It
+   * names an event of this match, and each connection tells an event only once.
+   * It is worth a moment: nothing is stored, and nobody answers.
+   */
+  private passOn(
+    from: WebSocket,
+    attachment: Attachment,
+    { type, seq }: Extract<ClientMessage, { type: "shown" | "skip" }>,
+  ): boolean {
+    const devices = this.stepSockets();
+    if (!devices.length || seq <= (attachment.told?.[type] ?? 0)) return false;
+    if (type === "shown") {
+      const last = this.ctx.storage.sql
+        .exec<{ seq: number }>("SELECT seq FROM state WHERE id=1")
+        .toArray()[0];
+      if (!last || seq > last.seq) return false;
+    } else if (
+      // Nobody has read what no television has shown.
+      !devices.some(({ socket }) => {
+        const other = socket.deserializeAttachment() as Attachment | null;
+        return (other?.told?.shown ?? 0) >= seq;
+      })
+    )
+      return false;
+    attachment.told = { ...attachment.told, [type]: seq };
+    from.serializeAttachment(attachment);
+    for (const { socket } of devices)
+      if (socket !== from) this.send(socket, { type, seq });
+    return true;
+  }
+  /** The others only hear it when the first one arrives, or the last one goes. */
+  private changeStep(
+    socket: WebSocket,
+    attachment: Attachment,
+    as: "tv" | "controller" | null,
+  ): void {
+    const television = attachment.screen
+      ? !this.asksToShow(attachment.screen)
+      : attachment.tv === true;
+    if (
+      (attachment.step ?? null) === as ||
+      (as === "tv" && !television) ||
+      (as === "controller" && (television || attachment.screen))
+    )
+      return;
+    const before = this.stepSockets().length > 0;
+    attachment.step = as ?? undefined;
+    socket.serializeAttachment(attachment);
+    if (before !== this.stepSockets().length > 0) {
+      attachment.tokens -= DISPLAY_COST;
+      socket.serializeAttachment(attachment);
+      this.broadcast({ type: "lobby", lobby: this.lobby() });
+    }
+  }
   private reject(
     socket: WebSocket,
     id: string,
@@ -1940,6 +2016,13 @@ export class GameRoom extends DurableObject<Env> {
         });
       return;
     }
+    // A television says this by itself, about once a roll: it is no sign of
+    // life, and the state of the match has nothing to do with it.
+    if (message.type === "shown") {
+      if (attachment.synced && attachment.step === "tv")
+        this.passOn(socket, attachment, message);
+      return;
+    }
     let saved: { state: GameState; seq: number } | null;
     try {
       // A lobby has frozen versions before its first game state is written.
@@ -1959,8 +2042,14 @@ export class GameRoom extends DurableObject<Env> {
         return;
       attachment.tokens -= DISPLAY_COST;
       attachment.tv = message.tv;
+      // It says next what it does for the others in this display.
+      attachment.step = undefined;
       socket.serializeAttachment(attachment);
       this.broadcast({ type: "lobby", lobby: this.lobby() });
+      return;
+    }
+    if (message.type === "step") {
+      this.changeStep(socket, attachment, message.as);
       return;
     }
     // Whatever a person does here proves they are there, even a refused choice.
@@ -1981,6 +2070,12 @@ export class GameRoom extends DurableObject<Env> {
     if (message.type === "here") return;
     if (message.type === "consider")
       return this.consider(socket, attachment, message, saved?.state ?? null);
+    if (message.type === "skip") {
+      // Whoever only watches waits like everybody else.
+      if (attachment.step && (attachment.seat !== null || attachment.screen))
+        this.passOn(socket, attachment, message);
+      return;
+    }
     if (message.type === "lobby")
       return this.handleLobby(socket, attachment, message);
     if (attachment.seat === null)
@@ -2134,6 +2229,7 @@ export class GameRoom extends DurableObject<Env> {
       type: "welcome",
       protocolVersion: PROTOCOL_VERSION,
       roomDebugVersion: ROOM_DEBUG_VERSION,
+      stepVersion: STEP_VERSION,
       you: {
         seat: attachment.seat,
         member: attachment.member ?? null,
@@ -2153,6 +2249,8 @@ export class GameRoom extends DurableObject<Env> {
           : null,
     });
     attachment.synced = true;
+    // The events of the next match are counted from one again.
+    attachment.told = undefined;
     socket.serializeAttachment(attachment);
     if (replay && lastSeq !== null && lastSeq < seq) {
       const rows = this.ctx.storage.sql
@@ -3470,6 +3568,10 @@ export class GameRoom extends DurableObject<Env> {
       this.broadcast({ type: "lobby", lobby: this.lobby() });
       return;
     }
+    // The last television, or the last phone in front of it: nobody waits for
+    // the other any more.
+    const partsWays =
+      attachment.step !== undefined && this.stepSockets().length === 0;
     const others = this.socketsWhere(
       (candidate) => candidate.seat === own,
     ).filter((candidate) => candidate !== socket);
@@ -3479,6 +3581,7 @@ export class GameRoom extends DurableObject<Env> {
       const shown = ({ device, tv, silent }: Attachment) =>
         `${device ?? ""} ${tv === true} ${silent === true}`;
       if (
+        partsWays ||
         others.some(
           (candidate) =>
             shown(candidate.deserializeAttachment() as Attachment) !==
@@ -3493,7 +3596,8 @@ export class GameRoom extends DurableObject<Env> {
     for (const seat of seats)
       this.broadcast({ type: "presence", seat, status: "away" });
     // Nor is the table on a television any more, which presence does not say.
-    if (attachment.tv) this.broadcast({ type: "lobby", lobby: this.lobby() });
+    if (attachment.tv || partsWays)
+      this.broadcast({ type: "lobby", lobby: this.lobby() });
     if (!saved) return;
     // Local players leave with the device they share.
     this.startGrace(saved.state, seats);

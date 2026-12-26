@@ -279,6 +279,27 @@ debug socket has been removed; `/api/health` remains.
   of that seat. During a `sell` decision they keep it through a batch made only of
   `PauseChanged`, `GameResumed` and `PlayerControlChanged` for other seats, because
   the seller keeps their choice too and does not send it again.
+- **A television and phones in step.** A phone without a board follows what the
+  television shows, however slowly that one draws. Newer rooms say so with
+  `stepVersion: 1` in `welcome`: without it a client sends none of these messages, and
+  a room sends them only to a device that said `step`. Neither side ever gets a message
+  it does not know, so the protocol version stays the same.
+  - `step {as: "tv" | "controller" | null}` says what the device does for the others:
+    a television somebody looks at (`null` while its page is hidden), or a phone in front
+    of one. Only a screen that was let in, or a device that said `display {tv: true}`,
+    can be a television. `lobby.inStep: true`, omitted otherwise, means that at least
+    one of each is connected. Everything below is dropped without it.
+  - `shown {seq}`, from a television only, tells that this event is on screen: the dice
+    lie still, the wheel has stopped, the card is there. It is about one message for
+    each roll and each card. With several televisions, the first one tells.
+  - `skip {seq}`, from a player's phone or a television, ends the event with this number
+    everywhere: what is read, so a card, a note or an announcement. A person who waits
+    for a place cannot send it. It is dropped before a television has shown the event.
+  - The room passes both on as sent to the other devices in step, and to nobody else.
+    `seq` is the number of an event in the match, so late news never touches the event
+    after it; each connection tells a number once and only goes up. Neither is stored,
+    acknowledged, replayed or part of the event sequence. `skip` is a sign of life,
+    `shown` and `step` are not. All count in the usual limit of a socket.
 - `return-to-lobby` discards the match
   (state, event log, commands, timers, requests) and keeps places, bots, settings and
   the frozen rules version; admitted members then take empty places, then bots'.

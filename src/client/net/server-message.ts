@@ -254,6 +254,7 @@ const lobby = z.object({
     )
     .optional(),
   tv: z.literal(true).optional(),
+  inStep: z.literal(true).optional(),
   status: z.enum(["lobby", "playing", "finished"]),
   config: RoomConfigSchema,
   boardRule: z.enum(["country", "legacy"]).default("country"),
@@ -332,6 +333,7 @@ const envelope = z.discriminatedUnion("type", [
     lobby,
     randomness: randomness.nullable(),
     roomDebugVersion: z.number().int().positive().optional(),
+    stepVersion: integer.positive().optional(),
   }),
   z.object({
     type: z.literal("events"),
@@ -362,6 +364,8 @@ const envelope = z.discriminatedUnion("type", [
   }),
   randomness.extend({ type: z.literal("randomness") }),
   z.object({ type: z.literal("considering"), seat, tile: tile.nullable() }),
+  z.object({ type: z.literal("shown"), seq: integer.positive() }),
+  z.object({ type: z.literal("skip"), seq: integer.positive() }),
   z.object({ type: z.literal("pong"), t: z.number(), serverNow: z.number() }),
   z.object({
     type: z.literal("room-diagnostics"),

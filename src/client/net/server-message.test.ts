@@ -455,6 +455,30 @@ describe("room debug server envelopes", () => {
     ).toMatchObject({ type: "welcome", roomDebugVersion: 1 });
   });
 
+  it("knows a room that keeps a television and phones in step", () => {
+    const older = parseServerMessage(JSON.stringify(welcome));
+    expect(older).not.toHaveProperty("stepVersion");
+    expect(
+      parseServerMessage(
+        JSON.stringify({
+          ...welcome,
+          stepVersion: 1,
+          lobby: { ...welcome.lobby, inStep: true },
+        }),
+      ),
+    ).toMatchObject({ stepVersion: 1, lobby: { inStep: true } });
+    for (const type of ["shown", "skip"]) {
+      expect(parseServerMessage(JSON.stringify({ type, seq: 4 }))).toEqual({
+        type,
+        seq: 4,
+      });
+      for (const seq of [0, 1.5, "4"])
+        expect(() =>
+          parseServerMessage(JSON.stringify({ type, seq })),
+        ).toThrow();
+    }
+  });
+
   it("validates room metadata independently of game events", () => {
     expect(
       parseServerMessage(
