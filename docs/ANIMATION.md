@@ -235,8 +235,8 @@ accents, not the full sound/particle specification in the signature-moment table
 `client/scene/bake.ts` merges them into one vertex-coloured geometry, so a whole
 pawn, palm island or ride costs one draw call. `client/scene/ModelBatch.tsx`
 instances the buildings of the lots and of the town: each kind has a body in its own
-colours and a trim (roof, awning, flag) multiplied by the owner's colour, drawn
-only while that kind stands on the board.
+colours and a trim (roof, awning, flag) multiplied by the owner's colour, both in one
+mesh, drawn only while that kind stands on the board.
 
 - **Drawn look:** the scenery is shaded like an illustration, in flat steps, not like
   plastic. `client/scene/toon.ts` holds the board's two lights and the three shades

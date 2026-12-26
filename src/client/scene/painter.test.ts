@@ -92,6 +92,18 @@ describe("the painter of a television", () => {
     expect(new Set(order).size).toBe(8);
   });
 
+  it("does not take what each piece has for something of the corners", () => {
+    const geometry = plates();
+    geometry.setAttribute(
+      "trimColor",
+      new THREE.InstancedBufferAttribute(new Float32Array(6), 3),
+    );
+    const mesh = new THREE.InstancedMesh(geometry, undefined, 2);
+    new Painter().look(boardWith(mesh));
+    // The place, the normal and the picture of each corner.
+    expect(jobs.map(({ figures }) => figures.length)).toEqual([3]);
+  });
+
   it("orders each part of a mesh that is painted in several times on its own", () => {
     const geometry = setSections(plates(), [
       { start: 0, count: 0 },
@@ -218,19 +230,23 @@ describe("the painter of a television", () => {
         );
         mesh.setColorAt(piece, new THREE.Color(near, 0, 0));
       }
-      inPaintersOrder(mesh);
+      const own = new THREE.InstancedBufferAttribute(
+        new Float32Array([2, 0, 1]),
+        1,
+      );
+      inPaintersOrder(mesh, own);
       return [0, 1, 2].map((piece) => {
         const matrix = new THREE.Matrix4();
         const color = new THREE.Color();
         mesh.getMatrixAt(piece, matrix);
         mesh.getColorAt(piece, color);
-        return [matrix.elements[12], color.r];
+        return [matrix.elements[12], color.r, own.getX(piece)];
       });
     };
     expect(pieces()).toEqual([
-      [0, 0],
-      [1, 1],
-      [2, 2],
+      [0, 0, 0],
+      [1, 1, 1],
+      [2, 2, 2],
     ]);
     // Any other card would only paint more, to hide it again.
     vi.stubGlobal("navigator", { userAgent: "Chrome/143.0.0.0" });

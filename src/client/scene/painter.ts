@@ -37,10 +37,17 @@ function swap(
   }
 }
 
-/** On a television, puts the pieces of a mesh in order, the nearest one last. */
-export function inPaintersOrder(mesh: THREE.InstancedMesh) {
+/**
+ * On a television, puts the pieces of a mesh in order, the nearest one last. `own` is
+ * what else each of them has, besides its place and its colour.
+ */
+export function inPaintersOrder(
+  mesh: THREE.InstancedMesh,
+  ...own: readonly THREE.InstancedBufferAttribute[]
+) {
   if (!onTelevision()) return;
   const { array } = mesh.instanceMatrix;
+  const lists = mesh.instanceColor ? [mesh.instanceColor, ...own] : own;
   for (let piece = 1; piece < mesh.count; piece++)
     for (
       let at = piece;
@@ -48,7 +55,7 @@ export function inPaintersOrder(mesh: THREE.InstancedMesh) {
       at--
     ) {
       swap(array, 16, at, at - 1);
-      if (mesh.instanceColor) swap(mesh.instanceColor.array, 3, at, at - 1);
+      for (const list of lists) swap(list.array, list.itemSize, at, at - 1);
     }
 }
 
@@ -288,14 +295,15 @@ function jobFor(geometry: THREE.BufferGeometry, section: Section): Job {
   }
   // With a list of corners, only their place matters.
   const { position, ...others } = attributes;
-  const figures = [position, ...(index ? [] : Object.values(others))].map(
-    ({ array, itemSize }) => ({
-      array: Float32Array.from(
-        array.subarray(first * itemSize, (last + 1) * itemSize),
-      ),
-      itemSize,
-    }),
+  const alike = Object.values(index ? {} : others).filter(
+    (attribute) => !(attribute instanceof THREE.InstancedBufferAttribute),
   );
+  const figures = [position, ...alike].map(({ array, itemSize }) => ({
+    array: Float32Array.from(
+      array.subarray(first * itemSize, (last + 1) * itemSize),
+    ),
+    itemSize,
+  }));
   return { geometry, section, corners, first, figures, eyes: [] };
 }
 
