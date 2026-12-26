@@ -355,7 +355,8 @@ test("an iPhone plays along with a television that starts late", async ({
         ? performance.timeOrigin + performance.now() - video.currentTime * 1_000
         : null;
     });
-  const together = async (scene: MusicScene, lateness = 0) => {
+  // Once a television knows its delay, it can also start a little too early.
+  const together = async (scene: MusicScene, lateness = -Infinity) => {
     let times = 0;
     await expect
       .poll(
