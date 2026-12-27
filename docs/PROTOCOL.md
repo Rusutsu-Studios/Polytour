@@ -229,7 +229,8 @@ debug socket has been removed; `/api/health` remains.
   the player has no other device to answer with, so the television takes their answers:
   every other one is disconnected, or let the player's last decision run out and has
   given no sign of life since. A phone with a dead battery can look connected for a
-  long time. Both lobby fields are omitted when false.
+  long time. A connection counts from its first `sync`: a page that reloads can leave
+  one behind that never sends any. Both lobby fields are omitted when false.
 - An operation that asks for what the room already has (`settings`, `lock`,
   `choose-pawn`, `bot-difficulty`, `admit`, `claim-seat`, `decline-claim`) gets its
   `ack` and changes nothing: no write, no `lobby` for the others.
@@ -452,6 +453,8 @@ debug socket has been removed; `/api/health` remains.
   sequence on, so the same message again is `stale`; its id with a fresh sequence is
   `duplicate` during the next sixteen actions. Pause actions keep
   these checks and device/local-seat authorization, but may be sent off turn.
+  Play goes on during a vote, so `RequestPause` and `VotePause` also accept an older
+  `atSeq`: a move the player had not seen yet does not refuse them.
   A solo human pauses immediately; several humans require unanimous acceptance
   within 30 seconds while gameplay continues. Permanent bots, bankrupt players
   and waiting members have no vote; disconnected humans still do. A multiplayer
@@ -543,7 +546,8 @@ resistance nor a bounded bill.
 - **Stale intents are rejected, so retries are safe.** Each intent carries a
   client-generated `id` and `atSeq`, the latest event `seq` the client had received
   from the server (its `serverState`, not the lagging `viewState`) when the player
-  acted. The server rejects it with `stale` unless `atSeq` equals its current `seq`.
+  acted. The server rejects it with `stale` unless `atSeq` equals its current `seq`
+  (a pause request and its votes may be older: they depend on no move).
   A double-tap, a retry, or an intent that arrives after the situation moved on
   (timeout, bot takeover) therefore never applies twice or to the wrong decision.
   The server answers each `id` with `ack` or `reject`.

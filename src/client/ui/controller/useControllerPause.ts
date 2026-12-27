@@ -52,7 +52,7 @@ export function useControllerPause(
       mine.current = "none";
       setOpen(null);
     } else if (
-      // Also after a refusal: the match had just moved on.
+      // Also after a refusal: the time to decide had just run out.
       wanted &&
       !state.pause &&
       state.pending &&

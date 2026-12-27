@@ -1578,6 +1578,9 @@ export class GameRoom extends DurableObject<Env> {
         );
         const devices = new Set(playing.map(({ device }) => device ?? null))
           .size;
+        // A page that reloads can leave a connection behind that never asks for
+        // the room: nobody answers there.
+        const answering = playing.filter(({ synced }) => synced);
         return {
           seat,
           name: entry?.name ?? "Place libre",
@@ -1594,8 +1597,8 @@ export class GameRoom extends DurableObject<Env> {
           ...(absent ? { absent } : {}),
           ...(missed ? { missed } : {}),
           ...(controller === null && devices > 1 ? { devices } : {}),
-          ...(playing.some(({ tv }) => tv) &&
-          playing.every(({ tv, silent }) => tv || silent)
+          ...(answering.some(({ tv }) => tv) &&
+          answering.every(({ tv, silent }) => tv || silent)
             ? { tvOnly: true as const }
             : {}),
         };
@@ -2235,7 +2238,12 @@ export class GameRoom extends DurableObject<Env> {
     if (!this.controlledSeats(attachment.seat).includes(seat))
       return this.reject(socket, message.id, "not-your-seat");
     if (!saved) return this.reject(socket, message.id, "game-not-started");
-    if (message.atSeq !== saved.seq)
+    // Play goes on while people agree on a pause: a move they had not seen yet
+    // changes nothing about what they ask or answer.
+    const outOfPlay =
+      message.action.type === "RequestPause" ||
+      message.action.type === "VotePause";
+    if (outOfPlay ? message.atSeq > saved.seq : message.atSeq !== saved.seq)
       return this.reject(socket, message.id, "stale");
     if (
       saved.state.status === "active" &&
@@ -2252,10 +2260,7 @@ export class GameRoom extends DurableObject<Env> {
       return this.reject(socket, message.id, "randomness-pending");
     if (this.commandUsed(seat, message.id))
       return this.reject(socket, message.id, "duplicate");
-    const pauseAction =
-      message.action.type === "RequestPause" ||
-      message.action.type === "VotePause" ||
-      message.action.type === "ResumeGame";
+    const pauseAction = outOfPlay || message.action.type === "ResumeGame";
     if (!pauseAction && saved.state.pause?.kind === "paused")
       return this.reject(socket, message.id, "game-paused");
     // Input handling can precede a delayed alarm. Starting a pause cannot freeze
