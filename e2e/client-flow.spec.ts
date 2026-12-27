@@ -54,6 +54,8 @@ async function openLobby(page: Page, bots = 3) {
   await expect(page.locator(".lobby-seat.filled")).toHaveCount(1);
   await addBots(page, bots);
 }
+/** Three bots can play first, with doubles, cards and the island. */
+const FIRST_TURN = { timeout: 150_000 };
 async function playWithBots(page: Page) {
   await openLobby(page);
   await page.getByRole("button", { name: "Démarrer la partie" }).click();
@@ -164,6 +166,7 @@ test.describe("low graphics", () => {
   test("persists, changes render cost in place and supports a real roll and reconnect", async ({
     page,
   }) => {
+    test.setTimeout(240_000);
     const roomCommand = observeRoomCommands(page);
     const board = await countFrames(page);
     const errors: string[] = [];
@@ -304,7 +307,7 @@ test.describe("low graphics", () => {
       name: "Lancer les dés",
       exact: true,
     });
-    await expect(roll).toBeEnabled({ timeout: 60_000 });
+    await expect(roll).toBeEnabled(FIRST_TURN);
     const low = await rendering();
     expect(low).toMatchObject({ dpr: 1, shadows: false, shadowLights: 0 });
     await expect.poll(() => rendering(true)).toMatchObject({ idleFrames: 0 });
@@ -999,7 +1002,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
     name: "Lancer les dés",
     exact: true,
   });
-  await expect(roll).toBeEnabled({ timeout: 60_000 });
+  await expect(roll).toBeEnabled(FIRST_TURN);
   await page
     .getByRole("button", { name: "À propos des dés", exact: true })
     .click();
@@ -1534,12 +1537,13 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
 test("returning to a visible tab synchronously recovers an unfinished presentation queue", async ({
   page,
 }) => {
+  test.setTimeout(240_000);
   await page.goto("/");
   await page.getByLabel("Votre nom de joueur").fill("Recovery QA");
   await playWithBots(page);
   await expect(
     page.getByRole("button", { name: "Lancer les dés", exact: true }),
-  ).toBeEnabled({ timeout: 60_000 });
+  ).toBeEnabled(FIRST_TURN);
   await expect(page.locator(".canvas-layer")).toHaveAttribute(
     "data-scene-ready",
     "true",
@@ -1985,6 +1989,7 @@ test("illustrated cards play in order and cancel safely on recovery and reconnec
 test("travel, rent protections and exchanges show the complete legal choice", async ({
   page,
 }) => {
+  test.setTimeout(240_000);
   let intents = 0;
   page.on("websocket", (socket) =>
     socket.on("framesent", (frame) => {
@@ -2003,7 +2008,7 @@ test("travel, rent protections and exchanges show the complete legal choice", as
   await page.getByRole("button", { name: "Démarrer la partie" }).click();
   await expect(
     page.getByRole("button", { name: "Lancer les dés", exact: true }),
-  ).toBeEnabled({ timeout: 60_000 });
+  ).toBeEnabled(FIRST_TURN);
   const original = await page.evaluate(async () => {
     const modulePath =
       performance
@@ -2641,14 +2646,13 @@ for (const startLandingBonus of [undefined, true]) {
   test(`match card help uses the active salary and saved economy with landing bonus ${startLandingBonus ?? "omitted"}`, async ({
     page,
   }) => {
-    // Three bots can play first, with doubles.
     test.setTimeout(240_000);
     await page.goto("/");
     await page.getByLabel("Votre nom de joueur").fill("Card help match");
     await playWithBots(page);
     await expect(
       page.getByRole("button", { name: "Lancer les dés", exact: true }),
-    ).toBeEnabled({ timeout: 150_000 });
+    ).toBeEnabled(FIRST_TURN);
     // A legacy presentation fixture differs deliberately from welcome settings.
     // It does not modify the authoritative room or send a game action.
     await page.evaluate(async (startLandingBonus) => {
