@@ -1465,6 +1465,7 @@ export class GameRoom extends DurableObject<Env> {
         // A locked room cannot wait for approval from a leader who has left.
         if (!nextHost) {
           this.writeMeta("locked", false);
+          this.writeMeta("streamer", false);
           this.admitEveryone();
         }
       });
@@ -1536,6 +1537,9 @@ export class GameRoom extends DurableObject<Env> {
       roomCode: room.roomCode,
       hostSeat: this.hostSeat(),
       locked: this.readMeta<boolean>("locked") === true,
+      ...(this.readMeta<boolean>("streamer") === true
+        ? { streamer: true as const }
+        : {}),
       waiting: this.members().map((member) => ({
         id: member.id,
         name: member.name,
@@ -2484,6 +2488,7 @@ export class GameRoom extends DurableObject<Env> {
       attachment.screen == null ||
       message.op.type !== "lock" ||
       !message.op.locked ||
+      message.op.streamer !== undefined ||
       this.asksToShow(attachment.screen)
     )
       return false;
@@ -2699,16 +2704,24 @@ export class GameRoom extends DurableObject<Env> {
         this.seatWaitingMembers();
         return finish();
       }
-      case "lock":
-        if (op.locked === (this.readMeta<boolean>("locked") === true))
+      case "lock": {
+        const filmed = this.readMeta<boolean>("streamer") === true;
+        // An open door means that nobody films: the code is no secret there.
+        const streamer = op.locked && (op.streamer ?? filmed);
+        if (
+          op.locked === (this.readMeta<boolean>("locked") === true) &&
+          streamer === filmed
+        )
           return unchanged();
         done(() => {
           this.writeMeta("locked", op.locked);
+          this.writeMeta("streamer", streamer);
           // Opening the door admits everyone who was waiting at it.
           if (!op.locked) this.admitEveryone();
         });
         this.seatWaitingMembers();
         return finish();
+      }
       case "admit":
       case "deny": {
         const member = this.members().find((entry) => entry.id === op.member);

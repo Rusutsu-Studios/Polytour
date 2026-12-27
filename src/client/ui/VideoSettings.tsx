@@ -80,13 +80,41 @@ export type VideoSettingsProps = {
   zoomAvailable: boolean;
 };
 
+const BROWSER_FULLSCREEN = "(display-mode: fullscreen)";
+
+/**
+ * Whether the browser itself fills the screen, as F11 makes it. A page can
+ * neither end that nor add anything to it. A Mac window in full screen may keep
+ * its toolbar: the page then lacks the shape of the screen, and can still grow.
+ */
+function filledByBrowser(): boolean {
+  return (
+    !document.fullscreenElement &&
+    window.matchMedia(BROWSER_FULLSCREEN).matches &&
+    // The zoom of the browser changes the size of the page, never its shape.
+    (innerHeight / innerWidth) * screen.width >= screen.height - 4
+  );
+}
+
 export function useFullscreen() {
+  const { t } = useLocale();
   const [active, setActive] = useState(Boolean(document.fullscreenElement));
+  const [byBrowser, setByBrowser] = useState(filledByBrowser);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    const changed = () => setActive(Boolean(document.fullscreenElement));
+    const changed = () => {
+      setActive(Boolean(document.fullscreenElement));
+      setByBrowser(filledByBrowser());
+    };
+    const mode = window.matchMedia(BROWSER_FULLSCREEN);
     document.addEventListener("fullscreenchange", changed);
-    return () => document.removeEventListener("fullscreenchange", changed);
+    mode.addEventListener("change", changed);
+    window.addEventListener("resize", changed);
+    return () => {
+      document.removeEventListener("fullscreenchange", changed);
+      mode.removeEventListener("change", changed);
+      window.removeEventListener("resize", changed);
+    };
   }, []);
   async function toggle() {
     setFailed(false);
@@ -97,7 +125,25 @@ export function useFullscreen() {
       setFailed(true);
     }
   }
-  return { active, failed, supported: document.fullscreenEnabled, toggle };
+  const supported = document.fullscreenEnabled;
+  return {
+    active: active || byBrowser,
+    failed,
+    supported,
+    /** Why the button can do nothing now, if so. */
+    blocked: !supported
+      ? t(
+          "Le plein écran est indisponible dans ce navigateur.",
+          "Fullscreen is unavailable in this browser.",
+        )
+      : byBrowser
+        ? t(
+            "Ce plein écran vient du navigateur. Appuyez sur F11 pour en sortir (Ctrl + Cmd + F sur Mac).",
+            "This fullscreen comes from the browser. Press F11 to leave it (Ctrl + Cmd + F on a Mac).",
+          )
+        : undefined,
+    toggle,
+  };
 }
 
 /** How the game looks on this screen. */
@@ -139,11 +185,8 @@ export default function VideoSettings({ zoomAvailable }: VideoSettingsProps) {
           type="button"
           className="button secondary pause-action"
           aria-pressed={fullscreen.active}
-          disabled={!fullscreen.supported}
-          disabledReason={t(
-            "Le plein écran est indisponible dans ce navigateur.",
-            "Fullscreen is unavailable in this browser.",
-          )}
+          disabled={Boolean(fullscreen.blocked)}
+          disabledReason={fullscreen.blocked}
           onClick={() => void fullscreen.toggle()}
         >
           <Icon name="fullscreen" size={18} />

@@ -145,7 +145,7 @@ debug socket has been removed; `/api/health` remains.
   Leader operations are `start {fillBots}`, `settings {config}`, `add-bot {seat}`,
   `remove-bot {seat}`, `remove-player {seat}` (these five in the lobby only),
   `transfer-host {seat}`,
-  `lock {locked}`, `admit {member}`, `deny {member}`, `remove-screen {screen}`,
+  `lock {locked, streamer?}`, `admit {member}`, `deny {member}`, `remove-screen {screen}`,
   `replace-bot {member, seat}`,
   `replace-bot-local {seat, name}`, `decline-claim {member}` (these three during a match) and `return-to-lobby` (during or after a match). Anyone else
   gets `host-only`; a waiting member gets `not-seated` for any operation except
@@ -168,7 +168,12 @@ debug socket has been removed; `/api/health` remains.
   for the leader's seat, a bot, an empty place, a local player or, once the match
   started and until everyone is back in the lobby, a player who is gone or not
   connected). `lock` holds
-  newcomers as `approved: false` members; unlocking admits them all. `admit` seats
+  newcomers as `approved: false` members; unlocking admits them all. With
+  `streamer: true` or `false` in a `lock {locked: true}`, the leader says whether their
+  screen is filmed. While it is, `lobby.streamer: true` (omitted otherwise) asks every
+  device of the room to hide the code. A `lock {locked: true}` without it changes nothing
+  there, unlocking ends it, and it outlives a disconnection or a new leader, who can end
+  it. `admit` seats
   an admitted member at once in a lobby (in an empty place, else instead of a bot,
   while they are connected); `deny` removes a member and closes their sockets with code 4003
   (`Not admitted`), so their capability stops working. A later connection with it is
@@ -193,7 +198,7 @@ debug socket has been removed; `/api/health` remains.
   the door of a locked room: it shows that it waits, it does not count for `lobby.tv`, and
   the leader lets it in with `admit {member: <screen id>}` or unlocks the room. It hears
   the same messages as a person who waits, all of them public. A screen can send
-  one operation, `lock {locked: true}`: with Streamer on, a television closes the door of a
+  one operation, `lock {locked: true}` without `streamer`: with Streamer on, a television closes the door of a
   room nobody leads yet. It cannot open it (`not-seated`). The leader's
   `remove-screen {screen}` closes one with code 4003 (`Removed`), in every phase
   (`screen-not-found` when it is gone). It does not lock the room, so whoever holds

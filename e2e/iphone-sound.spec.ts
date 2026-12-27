@@ -355,8 +355,11 @@ test("an iPhone plays along with a television that starts late", async ({
         ? performance.timeOrigin + performance.now() - video.currentTime * 1_000
         : null;
     });
-  // Once a television knows its delay, it can also start a little too early.
-  const together = async (scene: MusicScene, lateness = -Infinity) => {
+  const together = async (
+    scene: MusicScene,
+    /** Whether the television is that many milliseconds behind the radio. */
+    expected: (lateness: number) => boolean,
+  ) => {
     let times = 0;
     await expect
       .poll(
@@ -366,7 +369,7 @@ test("an iPhone plays along with a television that starts late", async ({
           if (startsAt === null) return 0;
           const { late, alike } = await heard(page, { id, startsAt });
           const right =
-            startsAt - airing.startsAt > lateness &&
+            expected(startsAt - airing.startsAt) &&
             alike > 0.6 &&
             Math.abs(late) < TOGETHER;
           times = right ? times + 1 : 0;
@@ -376,11 +379,15 @@ test("an iPhone plays along with a television that starts late", async ({
       )
       .toBeGreaterThanOrEqual(3);
   };
-  await together("lobby", TELEVISION_DELAY / 2);
+  await together("lobby", (lateness) => lateness > TELEVISION_DELAY / 2);
   await addBots(page, 1);
   await page.getByRole("button", { name: /Démarrer/ }).tap();
-  // It knows its delay by now, and starts that much earlier.
-  await together("game");
+  // It knows its delay by now, and starts that much earlier: on time, or a few
+  // milliseconds before it, and it stays there.
+  await together(
+    "game",
+    (lateness) => Math.abs(lateness) < TELEVISION_DELAY / 2,
+  );
 
   // One picture of this page tells a developer what the sound does.
   await page.getByRole("button", { name: "Menu pause", exact: true }).tap();

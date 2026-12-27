@@ -233,6 +233,7 @@ const lobby = z.object({
   roomCode: z.string(),
   hostSeat: seat,
   locked: z.boolean().default(false),
+  streamer: z.literal(true).optional(),
   waiting: z
     .array(
       z.object({

@@ -501,6 +501,38 @@ describe("A television shows a room", () => {
     ).toBe(false);
   });
 
+  it("hides the code on every screen while its leader is filmed", async () => {
+    const { code, alex, guests } = await table(["Bo"], false);
+    const filmed = async () => (await lobbyOf(code)).streamer;
+    const film = { type: "lock", locked: true, streamer: true };
+    expect(await guests[0].inbox.op(film)).toBe("host-only");
+    expect(await lobbyOf(code)).not.toHaveProperty("streamer");
+    // The room can be closed already: the code is still to hide.
+    expect(await alex.op({ type: "lock", locked: true })).toBe("ack");
+    expect(await alex.op(film)).toBe("ack");
+    expect(await lobbyOf(code)).toMatchObject({ locked: true, streamer: true });
+    // Whoever arrives knows it with the first message, even at the door.
+    const cam = await connect(await join(code, "Cam"));
+    expect(cam.welcome.lobby.streamer).toBe(true);
+    const tv = await connect(await addScreen(code));
+    expect(tv.welcome.lobby.streamer).toBe(true);
+    // A lock that says nothing about it changes nothing.
+    expect(await alex.op({ type: "lock", locked: true })).toBe("ack");
+    expect(await filmed()).toBe(true);
+    // Streamer off leaves the door closed; an open door hides nothing.
+    expect(await alex.op({ type: "lock", locked: true, streamer: false })).toBe(
+      "ack",
+    );
+    expect(await lobbyOf(code)).toMatchObject({ locked: true });
+    expect(await filmed()).toBeUndefined();
+    expect(await alex.op(film)).toBe("ack");
+    expect(await alex.op({ type: "lock", locked: false })).toBe("ack");
+    expect(await lobbyOf(code)).toMatchObject({ locked: false });
+    expect(await filmed()).toBeUndefined();
+    // Only the leader speaks for the room, never a screen that shows it.
+    expect(await tv.inbox.op(film)).toBe("not-seated");
+  });
+
   it("closes the door behind a filmed television, without a dead end", async () => {
     const created = await enter("", { screen: true });
     const code = created.roomCode;

@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { useLocale } from "../../i18n.js";
 import { updateSettings, useSettings } from "../../settings/store.js";
 import { Question } from "../AbsentPlayers.js";
+import ActionButton from "../ActionButton.js";
 import Icon, { type IconName } from "../Icon.js";
 import { useFullscreen } from "../VideoSettings.js";
 import { useAwake } from "./useAwake.js";
@@ -17,16 +18,20 @@ function BarButton({
   pressed?: boolean;
   expanded?: boolean;
   first?: boolean;
+  /** Why it can do nothing now, if so. */
+  blocked?: string;
   onClick: () => void;
 }) {
-  const { pressed, expanded, first, onClick } = props;
+  const { pressed, expanded, first, blocked, onClick } = props;
   return (
-    <button
+    <ActionButton
       type="button"
       className="toy-button"
       aria-pressed={pressed}
       aria-expanded={expanded}
       data-tv-first={first || undefined}
+      disabled={Boolean(blocked)}
+      disabledReason={blocked}
       onClick={onClick}
     >
       {typeof icon === "string" ? (
@@ -35,7 +40,7 @@ function BarButton({
         icon
       )}
       <span>{label}</span>
-    </button>
+    </ActionButton>
   );
 }
 
@@ -91,6 +96,7 @@ export default function TvBar({
           icon="fullscreen"
           label={t("Plein écran", "Full screen")}
           pressed={fullscreen.active}
+          blocked={fullscreen.blocked}
           onClick={() => void fullscreen.toggle()}
         />
       )}

@@ -10,7 +10,8 @@ import StreamerToggle from "./StreamerToggle.js";
 
 export type GameSettingsProps = {
   streamer: boolean;
-  onStreamerChange: (enabled: boolean) => void;
+  /** Null while the room leader decides for everybody. */
+  onStreamerChange: ((enabled: boolean) => void) | null;
   /** Recentres the 3D board; the control is disabled without it. */
   onViewReset: () => void;
   /** False while the flat fallback board is on screen. */
