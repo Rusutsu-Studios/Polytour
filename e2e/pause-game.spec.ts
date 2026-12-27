@@ -191,14 +191,14 @@ async function startGame(host: Actor, actors: Actor[], playerCount: number) {
   }
 }
 
-async function openPause(actor: Actor, keyboard = false) {
+async function openPause(actor: Actor, keyboard = false, timeout = 15_000) {
   const trigger = actor.page.getByRole("button", {
     name: label(actor, "Menu pause", "Pause menu"),
     exact: true,
   });
   if (keyboard) await trigger.press("Enter");
   else await trigger.click();
-  await expect(actor.page.locator(".pause-dialog")).toBeVisible();
+  await expect(actor.page.locator(".pause-dialog")).toBeVisible({ timeout });
 }
 
 function pausedNote(actor: Actor) {
@@ -273,10 +273,16 @@ for (const viewport of desktopSizes) {
     );
     try {
       await startGame(actor, [actor], 2);
-      const scheduledBotAt = await findBotTimer(actor);
-      // Native keyboard activation avoids waiting for a moving pointer target
-      // while the real bot alarm approaches. This still opens the normal UI.
-      await openPause(actor, true);
+      let scheduledBotAt = 0;
+      // The setup plays faster than the board shows it: a card can open over the
+      // tools just before the key and take it, until it closes by itself.
+      await expect(async () => {
+        if (await actor.page.locator(".pause-dialog").isVisible()) return;
+        scheduledBotAt = await findBotTimer(actor);
+        // Native keyboard activation avoids waiting for a moving pointer target
+        // while the real bot alarm approaches. This still opens the normal UI.
+        await openPause(actor, true, 5_000);
+      }).toPass({ timeout: 60_000 });
       await expect.poll(() => actor.state?.pause?.kind).toBe("paused");
       expect(
         actor.state?.players.find(
