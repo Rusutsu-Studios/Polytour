@@ -8,6 +8,27 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
 
 ## [Unreleased]
 
+## [0.11.3] - 2026-12-27
+
+### Changed
+
+- Quand le chef de salle active Streamer, le code de la salle est maintenant masqué sur
+  l'écran de tous les joueurs, plus seulement sur le sien. Chacun peut toujours maintenir
+  le bouton en forme d'œil pour le voir, et votre propre choix Streamer ne change pas pour
+  vos autres salles.
+
+### Fixed
+
+- Demander une pause, ou l’accepter, n’échoue plus quand quelqu’un joue au même
+  moment.
+- Sur une télé dont la page a été rechargée pendant une pause, le bouton pour
+  reprendre la partie s’affiche désormais toujours quand le dernier téléphone s’en va.
+- Dans un navigateur mis en plein écran avec F11, le bouton « Plein écran » des réglages
+  vidéo et du mode TV semblait ne rien faire. Il vous indique maintenant la touche pour en
+  sortir, car une page ne peut pas le faire elle-même.
+- Sur iPhone et iPad, le titre « Centre du plateau » de la page d'accueil ne dépasse plus
+  du bord droit de l'écran.
+
 ## [0.11.2] - 2026-12-26
 
 ### Fixed
