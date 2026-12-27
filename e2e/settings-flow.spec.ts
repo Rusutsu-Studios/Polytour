@@ -597,6 +597,47 @@ test("Video enters and exits the browser fullscreen mode", async ({ page }) => {
   await expect(fullscreen).toHaveAttribute("aria-pressed", "false");
 });
 
+test("Video says which key leaves the fullscreen of the browser itself", async ({
+  page,
+}) => {
+  // What F11 looks like to a page: the whole screen, and nothing to exit.
+  await page.addInitScript(() => {
+    const real = window.matchMedia.bind(window);
+    const filled = { on: true };
+    Object.assign(window, { filled });
+    window.matchMedia = (query) =>
+      query === "(display-mode: fullscreen)"
+        ? ({
+            matches: filled.on,
+            addEventListener() {},
+            removeEventListener() {},
+          } as unknown as MediaQueryList)
+        : real(query);
+    for (const [name, size] of [
+      ["width", 1440],
+      ["height", 900],
+    ] as const)
+      Object.defineProperty(screen, name, { get: () => size });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.locator(".personal-settings-trigger").click();
+  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
+  if (!(await page.evaluate(() => document.fullscreenEnabled))) return;
+  const exit = page.getByRole("button", {
+    name: "Quitter le plein écran",
+    exact: true,
+  });
+  await expect(exit).toHaveAttribute("aria-disabled", "true");
+  await exit.hover();
+  await expect(page.locator("#disabled-action-hint")).toContainText("F11");
+  // A window that keeps its toolbar can still be filled by the page.
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await expect(
+    page.getByRole("button", { name: "Plein écran", exact: true }),
+  ).not.toHaveAttribute("aria-disabled");
+});
+
 test("production measures the connection only while Debug is open, and shows badges only with the debug flag", async ({
   page,
 }, testInfo) => {

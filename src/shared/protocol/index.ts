@@ -257,7 +257,13 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
           .strict(),
         z.object({ type: z.literal("remove-player"), seat }).strict(),
         z.object({ type: z.literal("transfer-host"), seat }).strict(),
-        z.object({ type: z.literal("lock"), locked: z.boolean() }).strict(),
+        z
+          .object({
+            type: z.literal("lock"),
+            locked: z.boolean(),
+            streamer: z.boolean().optional(),
+          })
+          .strict(),
         z.object({ type: z.literal("admit"), member: MemberIdSchema }).strict(),
         z.object({ type: z.literal("deny"), member: MemberIdSchema }).strict(),
         z
@@ -338,6 +344,10 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
  * `remove-screen` is the leader's, and so is `admit` with the id of a screen
  * that `asks`. A screen itself may send one operation, `lock` with `true`: the
  * one that is being filmed closes the door, and only the leader opens it.
+ *
+ * With `streamer`, the leader's `lock` also says whether their screen is filmed:
+ * the code then stays hidden on every device of the room, until they say
+ * otherwise or open the door. Without it, a closed door leaves that as it was.
  */
 export type LobbyOp =
   | { type: "start"; fillBots: boolean }
@@ -350,7 +360,7 @@ export type LobbyOp =
   | { type: "choose-pawn"; seat: Seat; pawn: PawnId }
   | { type: "remove-player"; seat: Seat }
   | { type: "transfer-host"; seat: Seat }
-  | { type: "lock"; locked: boolean }
+  | { type: "lock"; locked: boolean; streamer?: boolean }
   | { type: "admit"; member: string }
   | { type: "deny"; member: string }
   | { type: "replace-bot"; member: string; seat: Seat }
@@ -477,6 +487,11 @@ export type LobbyState = {
   hostSeat: Seat;
   /** A locked room holds new arrivals until the leader admits them. */
   locked: boolean;
+  /**
+   * Only sent while true, in a locked room: its leader is filmed with Streamer
+   * on, so nobody's screen shows the code unasked.
+   */
+  streamer?: true;
   waiting: LobbyMember[];
   /** Only sent when the room has some. */
   screens?: LobbyScreen[];

@@ -594,6 +594,7 @@ describe("room people at the client boundary", () => {
       ...lobby(),
       hostSeat: 2,
       locked: true,
+      streamer: true,
       waiting: [
         { id: "0123456789abcdef", name: "Bo", approved: false, online: true },
       ],
@@ -612,6 +613,7 @@ describe("room people at the client boundary", () => {
     expect(message.lobby).toMatchObject({
       hostSeat: 2,
       locked: true,
+      streamer: true,
       waiting: people.waiting,
     });
     expect(message.lobby.seats.map((seat) => seat.controller)).toEqual([

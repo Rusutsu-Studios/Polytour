@@ -131,7 +131,8 @@ export default function MatchView({
   viewResetKey: number;
   onViewReset: () => void;
   streamer: boolean;
-  onStreamerChange: (enabled: boolean) => void;
+  /** Null while the room leader decides for everybody. */
+  onStreamerChange: ((enabled: boolean) => void) | null;
   copied: boolean;
   copyRoom: () => Promise<void>;
   onLeave: () => void;

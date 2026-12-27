@@ -38,8 +38,16 @@ test("a filmed leader always closes the door, another player never does", () => 
   for (const fresh of [true, false]) {
     expect(closesDoor(room(), { seat: 0 }, fresh)).toBe(true);
     expect(closesDoor(room(), { seat: 1 }, fresh)).toBe(false);
-    expect(closesDoor(room({ locked: true }), { seat: 0 }, fresh)).toBe(false);
+    const hidden = room({ locked: true, streamer: true });
+    expect(closesDoor(hidden, { seat: 0 }, fresh)).toBe(false);
   }
+});
+
+test("a filmed leader still has the code to hide in a room already closed", () => {
+  const closed = room({ locked: true });
+  expect(closesDoor(closed, { seat: 0 }, false)).toBe(true);
+  expect(closesDoor(closed, { seat: 1 }, true)).toBe(false);
+  expect(closesDoor(closed, { seat: null, screen: "salon" }, true)).toBe(false);
 });
 
 test("a filmed television closes the door once and leaves it to the leader", () => {

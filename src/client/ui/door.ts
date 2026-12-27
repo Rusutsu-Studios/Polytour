@@ -26,14 +26,18 @@ type Room = Pick<
 
 /** Whether this device has to close the door of the room it is filmed in. */
 export function closesDoor(
-  lobby: Pick<LobbyState, "locked" | "hostSeat" | "seats" | "screens">,
+  lobby: Pick<
+    LobbyState,
+    "locked" | "streamer" | "hostSeat" | "seats" | "screens"
+  >,
   you: { readonly seat: number | null; readonly screen?: string | null },
   /** Streamer has just been turned on, or this device has just arrived. */
   fresh: boolean,
 ): boolean {
-  if (lobby.locked) return false;
-  if (you.seat !== null) return you.seat === lobby.hostSeat;
-  if (!you.screen) return false;
+  // The leader also has the code hidden on everybody else's screen.
+  if (you.seat !== null)
+    return you.seat === lobby.hostSeat && !(lobby.locked && lobby.streamer);
+  if (lobby.locked || !you.screen) return false;
   const led = lobby.seats.some(
     (entry) => entry.seat === lobby.hostSeat && entry.control === "human",
   );
@@ -43,7 +47,8 @@ export function closesDoor(
 
 /**
  * With Streamer on, a code seen by thousands is not enough to come in: the room
- * stays locked, and its leader accepts each newcomer.
+ * stays locked, and its leader accepts each newcomer. The code of a filmed leader
+ * is hidden for the whole room: a friend's screen can be in the picture too.
  */
 export function useClosedDoor(room: Room, streamer: boolean): void {
   const { lobby, you, connection, pending, lock } = room;
@@ -61,6 +66,7 @@ export function useClosedDoor(room: Room, streamer: boolean): void {
     fresh.current = false;
     if (!closing) return;
     tried.current = lobby;
-    lock(true);
+    if (you.seat === null) lock(true);
+    else lock(true, true);
   }, [streamer, lobby, you, connection, pending, lock]);
 }

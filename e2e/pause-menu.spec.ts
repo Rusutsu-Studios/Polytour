@@ -2657,7 +2657,8 @@ test("locked board freezes every gesture and zoom preference but toolbar reset r
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await zoomBoard(page, -100, 1.1);
-  // The view is nobody else's business. Streamer closes the door of the room.
+  // The view is nobody else's business. Streamer closes the door of the room, and
+  // has the others hide its code.
   expect(
     match.messages
       .filter((raw) => raw.startsWith("{"))
@@ -2666,7 +2667,7 @@ test("locked board freezes every gesture and zoom preference but toolbar reset r
   ).toEqual([
     "sync",
     "sync",
-    { type: "lobby", op: { type: "lock", locked: true } },
+    { type: "lobby", op: { type: "lock", locked: true, streamer: true } },
   ]);
 });
 

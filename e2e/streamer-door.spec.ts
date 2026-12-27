@@ -105,6 +105,65 @@ test("a filmed computer shows its code only while a button is held, and lets in 
   await expect(guest.locator(".lobby-seat.filled")).toHaveCount(2);
 });
 
+test("a filmed leader hides the code on the screens of their friends too", async ({
+  browser,
+  baseURL,
+}) => {
+  const host = await device(browser, baseURL, COMPUTER);
+  await sitDown(host, "/", "Anna");
+  const written = host.locator(".room-code-block .room-code-text");
+  await expect(written).toHaveText(/^[A-Z0-9]{6}$/);
+  const code = (await written.textContent()) ?? "";
+  const guest = await device(browser, baseURL, COMPUTER);
+  await sitDown(guest, `/?room=${code}`, "Nino");
+  const seen = guest.locator(".room-code-block .room-code-text");
+  await expect(seen).toHaveText(code);
+
+  const settings = async (page: Page) => {
+    await page.locator(".personal-settings-trigger").click();
+    return page.locator(".pause-dialog").getByRole("button", {
+      name: "Streamer",
+      exact: true,
+    });
+  };
+  const hosts = await settings(host);
+  await hosts.click();
+  await expect(seen).toContainText("Code masqué");
+  await expect(guest.locator("body")).not.toContainText(code);
+  await expect(guest).not.toHaveURL(new RegExp(code));
+  // Their own hand still shows it, and only the leader ends it.
+  await guest
+    .locator(".room-code-block")
+    .getByRole("button", { name: HOLD })
+    .hover();
+  await guest.mouse.down();
+  await expect(seen).toHaveText(code);
+  await guest.mouse.up();
+  await expect(seen).toContainText("Code masqué");
+  const guests = await settings(guest);
+  await expect(guests).toHaveAttribute("aria-pressed", "true");
+  await expect(guests).toHaveAttribute("aria-disabled", "true");
+  // Never on the screen of somebody who comes back, not even for a moment.
+  await guest.addInitScript((secret) => {
+    new MutationObserver(() => {
+      if (document.body?.textContent?.includes(secret))
+        document.documentElement.dataset.leaked = "true";
+    }).observe(document, { subtree: true, childList: true });
+  }, code);
+  await guest.reload();
+  await expect(guest.locator(".lobby-seat.filled")).toHaveCount(2);
+  await expect(seen).toContainText("Code masqué");
+  await expect(guest.locator("html")).not.toHaveAttribute("data-leaked");
+
+  await hosts.click();
+  await expect(hosts).toHaveAttribute("aria-pressed", "false");
+  await expect(seen).toHaveText(code);
+  // It was the room's choice, not theirs.
+  expect(
+    await guest.evaluate(() => localStorage.getItem("polytour.streamer")),
+  ).toBeNull();
+});
+
 test("a filmed television shows its code while a button is held, and another one waits at the door", async ({
   browser,
   baseURL,
