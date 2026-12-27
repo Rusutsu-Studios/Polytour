@@ -176,6 +176,12 @@ test("the pages before a match fit a phone held either way", async ({
     await page.setViewportSize(size);
     await expect(name).toBeVisible();
     await expectPhoneScreen(page, "Home");
+    // Safari, which does not run here, places a legend by this alone: anything
+    // else sends this one off the right edge.
+    await expect(page.locator(".board-center-picker legend")).toHaveCSS(
+      "text-align",
+      "center",
+    );
   }
   await page.locator(".personal-settings-trigger").tap();
   await expect(page.locator(".pause-dialog")).toBeVisible();

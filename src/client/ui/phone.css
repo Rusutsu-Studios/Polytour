@@ -154,6 +154,7 @@
       position: static;
       width: auto;
       margin-inline: auto;
+      text-align: center;
     }
     .center-tiles {
       justify-content: safe center;
