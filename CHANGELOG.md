@@ -6,6 +6,26 @@ application updates, independently of GitHub tags or release publication.
 
 ## [Unreleased]
 
+## [0.11.3] - 2026-12-27
+
+### Changed
+
+- When the room leader turns Streamer on, the room code is now hidden on every player's
+  screen, not only on theirs. Everyone can still hold the eye button to see it, and your
+  own Streamer choice stays as it was for your other rooms.
+
+### Fixed
+
+- Asking for a pause, or accepting one, no longer fails when somebody plays at the
+  same moment.
+- On a television whose page was reloaded during a pause, the button that resumes the
+  match now always appears when the last phone leaves.
+- In a browser put in full screen with F11, the "Full screen" button of the video settings
+  and of TV mode seemed to do nothing. It now tells you which key leaves it, because a
+  page cannot do that itself.
+- On iPhone and iPad, the "Board center" title of the home page no longer runs off the
+  right edge of the screen.
+
 ## [0.11.2] - 2026-12-26
 
 ### Fixed
