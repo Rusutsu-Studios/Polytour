@@ -105,8 +105,6 @@ export default function MatchView({
   credentials,
   room,
   config,
-  selected,
-  onSelect,
   viewResetKey,
   onViewReset,
   streamer,
@@ -125,8 +123,6 @@ export default function MatchView({
   credentials: RoomCredentials;
   room: ReturnType<typeof useRoom>;
   config: RoomConfig;
-  selected: number | null;
-  onSelect: (tile: number) => void;
   /** Bumped to put the board back to its default framing. */
   viewResetKey: number;
   onViewReset: () => void;
@@ -167,7 +163,8 @@ export default function MatchView({
   const [menuPauses, setMenuPauses] = useState(true);
   const soloObservedPause = useRef(pauseOpen);
   const [tool, setTool] = useState<GameTool>(null);
-  const [inspectorOpen, setInspectorOpen] = useState(false);
+  /** The space whose card is open: its frame on the board closes with it. */
+  const [inspected, setInspected] = useState<number | null>(null);
   // The finished board stays one click away behind the podium.
   const [boardOf, setBoardOf] = useState<string | null>(null);
   const boardShown = boardOf === game.gameId;
@@ -291,7 +288,7 @@ export default function MatchView({
     if (solo && !unattended && (!tv || soloMenuPause.current)) return;
     if (solo) soloMenuPause.current = true;
     setTool(null);
-    setInspectorOpen(false);
+    setInspected(null);
     setPauseSettingsTab(undefined);
     setPauseOpen(true);
   }, [pauseAnnouncement, solo, unattended, tv, quietTv]);
@@ -306,7 +303,7 @@ export default function MatchView({
     soloMenuPause.current = solo && pauseGame;
     setPauseSettingsTab(settingsTab);
     setTool(null);
-    setInspectorOpen(false);
+    setInspected(null);
     setPauseOpen(true);
   };
   const authoritativeSeat =
@@ -468,9 +465,12 @@ export default function MatchView({
     saleSelection.pending === salePending
       ? saleSelection.tiles.filter((tile) => saleTargets.includes(tile))
       : [];
-  // On the finished board only a space being read is framed.
-  const decisionSelected =
-    salePending || (ended && !inspectorOpen) ? null : selected;
+  // The space being read is framed, otherwise the one of the player in turn. On
+  // the finished board nobody is in turn.
+  const activePosition = ended
+    ? undefined
+    : game.players.find((player) => player.seat === game.activeSeat)?.position;
+  const framed = salePending ? null : (inspected ?? activePosition ?? null);
   // Travel, festival and card choices are answered by clicking the board.
   const decisionState = serverState ?? game;
   const picking =
@@ -603,11 +603,11 @@ export default function MatchView({
   ) {
     overlayTrigger.current = trigger ?? null;
     setTool((current) => (current === next ? null : next));
-    setInspectorOpen(false);
+    setInspected(null);
   }
   function closeTools() {
     setTool(null);
-    setInspectorOpen(false);
+    setInspected(null);
     overlayTrigger.current?.focus();
   }
   function inspectTile(tile: number) {
@@ -618,13 +618,12 @@ export default function MatchView({
         pending: salePending,
         tiles: toggleSale(saleSelected, tile, sellsTogether(authoritative)),
       });
-      setInspectorOpen(false);
+      setInspected(null);
       setTool(null);
       return;
     }
     overlayTrigger.current = null;
-    onSelect(tile);
-    setInspectorOpen(true);
+    setInspected(tile);
     setTool(null);
   }
   function choosePick(tile: number) {
@@ -667,7 +666,7 @@ export default function MatchView({
   }, [pickKey, decisionState.pending, room.connection, busy]);
   useEffect(() => {
     if (salePending || chooser !== null) {
-      setInspectorOpen(false);
+      setInspected(null);
       setTool(null);
     }
   }, [salePending, chooser]);
@@ -686,7 +685,7 @@ export default function MatchView({
     const closeOverlays = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setTool(null);
-        setInspectorOpen(false);
+        setInspected(null);
         overlayTrigger.current?.focus();
       }
     };
@@ -729,7 +728,7 @@ export default function MatchView({
                 pawns={pawns}
                 seatsHere={mySeats}
                 forRoom={tv}
-                selected={decisionSelected}
+                selected={framed}
                 onSelect={selectOnBoard}
                 targets={pickTargets}
                 picked={picked}
@@ -844,7 +843,7 @@ export default function MatchView({
                   pawns={pawns}
                   disabled={room.connection !== "online" || room.leaving}
                   pending={room.pending}
-                  obscured={tool !== null || inspectorOpen}
+                  obscured={tool !== null || inspected !== null}
                   onClaim={room.claimSeat}
                 />
               ) : (
@@ -884,9 +883,7 @@ export default function MatchView({
               blocked={saleBlocked}
               randomness={room.randomness}
               obscured={pauseOpen || pausedAt !== null}
-              selected={decisionSelected}
               saleTiles={saleSelected}
-              onSelect={salePending ? inspectTile : onSelect}
               picked={picked}
               onPick={choosePick}
             />
@@ -1161,12 +1158,12 @@ export default function MatchView({
       </section>
 
       <AnimatePresence>
-        {inspectorOpen && (
+        {inspected !== null && (
           <CityCard
             key="city-card"
             state={game}
             seat={controlSeat}
-            selected={selected}
+            selected={inspected}
             onClose={closeTools}
           />
         )}

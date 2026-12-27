@@ -48,10 +48,8 @@ export type DecisionPanelProps = {
   act: (action: Action) => void;
   blocked: boolean;
   randomness: RandomnessStatus | null;
-  selected: number | null;
   /** The properties chosen so far in a forced sale, in the order of the clicks. */
   saleTiles: readonly number[];
-  onSelect: (tile: number) => void;
   obscured?: boolean;
   picked: number | null;
   onPick: (tile: number) => void;
@@ -73,7 +71,6 @@ export default function DecisionPanel({
   blocked,
   randomness,
   saleTiles,
-  onSelect,
   obscured = false,
   picked,
   onPick,
@@ -352,13 +349,12 @@ export default function DecisionPanel({
             decisionKey={decisionKey}
             obscured={obscuredRef}
             question={question}
-            onChoose={(action) => {
+            onChoose={(action) =>
               setSelection({
                 decision: decisionKey,
                 action: actionKey(action),
-              });
-              if ("tile" in action) onSelect(action.tile);
-            }}
+              })
+            }
             onConfirm={() => confirm(selectedAction)}
             onDecline={act}
             onDismiss={() => setDismissed(decisionKey)}

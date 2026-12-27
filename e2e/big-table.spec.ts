@@ -6,7 +6,11 @@ import {
   PROTOCOL_VERSION,
   type ServerMessage,
 } from "../src/shared/protocol/index.js";
-import { expectClearOfBoard } from "./board-interactions.js";
+import {
+  clickBoardSpace,
+  expectClearOfBoard,
+  framedSpaces,
+} from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { onToaster } from "./graphics.js";
 import { addBots, seatName } from "./lobby.js";
@@ -563,6 +567,36 @@ test("the house of a player lights their spaces on the board", async ({
   await expect(board).toHaveAttribute("data-spotlight", "1 6");
   await page.keyboard.press("Escape");
   await expect(lots).toHaveAttribute("aria-pressed", "false");
+});
+
+test("the frame of a space leaves the board with its card", async ({
+  page,
+}) => {
+  await tableOfEight(page, (state) => state);
+  await expect(page.locator(".canvas-layer")).toHaveAttribute(
+    "data-scene-ready",
+    "true",
+  );
+  const framed = () => framedSpaces(page, "focused-spaces");
+  const card = page.locator(".city-card");
+  // With nothing to read, the frame is under the player in turn, on Start.
+  await expect.poll(framed).toEqual([0]);
+  for (const [tile, close] of [
+    [19, () => page.keyboard.press("Escape")],
+    [
+      13,
+      () => page.getByRole("button", { name: "Fermer l’inspection" }).click(),
+    ],
+    // Beside the card.
+    [21, () => page.mouse.click(10, 450)],
+  ] as const) {
+    await clickBoardSpace(page, tile);
+    await expect(card).toHaveAttribute("data-space", String(tile));
+    await expect.poll(framed).toEqual([tile]);
+    await close();
+    await expect(card).toBeHidden();
+    await expect.poll(framed).toEqual([0]);
+  }
 });
 
 for (const count of [5, 6, 8]) {
