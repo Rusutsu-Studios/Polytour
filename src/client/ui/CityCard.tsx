@@ -63,7 +63,7 @@ export default function CityCard({
   state: PublicState;
   /** Null for someone watching the match without a seat. */
   seat: Seat | null;
-  selected: number | null;
+  selected: number;
   onClose: () => void;
 }) {
   // Subscribing here re-renders the whole card when the language changes.
@@ -73,11 +73,7 @@ export default function CityCard({
   // The browser gives the focus back to what had it when the dialog closes.
   useModal(dialogRef);
 
-  const index =
-    selected ??
-    state.players.find((player) => player.seat === state.activeSeat)
-      ?.position ??
-    0;
+  const index = selected;
   const tile = getBoard(state.config)[index];
   const property = getProperty(state, index);
   const owner =

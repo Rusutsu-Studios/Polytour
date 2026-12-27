@@ -671,7 +671,7 @@ function TileFocus({
   const decisionTile = pending && "tile" in pending ? pending.tile : null;
   const focused = targets != null || spotlight ? [] : [decisionTile, selected];
   return (
-    <>
+    <group name="focused-spaces">
       {focused.map((tile, index) => {
         if (tile == null || (index === 1 && tile === decisionTile)) return null;
         const [x, z] = tileCenter(tile);
@@ -692,7 +692,7 @@ function TileFocus({
           </mesh>
         );
       })}
-    </>
+    </group>
   );
 }
 

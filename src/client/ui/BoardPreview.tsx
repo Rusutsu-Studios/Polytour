@@ -62,19 +62,20 @@ export function SceneLost() {
   );
 }
 
+/** No space has a card to open before the match. */
+function ignoreSpace() {}
+
 /** The empty board of the home page and the lobby. */
 export default function BoardPreview({
   config,
   pawns,
   viewResetKey,
-  onSelect,
   onAvailable,
 }: {
   config: GameConfig;
   /** The pieces standing on Start: everyone at the lobby's table. */
   pawns?: Readonly<Partial<Record<Seat, PawnId>>>;
   viewResetKey: number;
-  onSelect: (tile: number) => void;
   onAvailable: (available: boolean) => void;
 }) {
   const { boardViewLocked, graphics, boardCenter } = useSettings();
@@ -83,7 +84,7 @@ export default function BoardPreview({
       state={null}
       waiting={SEATS.filter((seat) => pawns?.[seat])}
       config={config}
-      onSelect={onSelect}
+      onSelect={ignoreSpace}
     />
   );
   if (graphics === "toaster") return flat;
@@ -95,7 +96,7 @@ export default function BoardPreview({
           config={config}
           pawns={pawns}
           selected={null}
-          onSelect={onSelect}
+          onSelect={ignoreSpace}
           preview
           viewResetKey={viewResetKey}
           viewLocked={boardViewLocked}

@@ -182,13 +182,14 @@ export async function framedSpaces(page: Page, name: string) {
       ".canvas-layer canvas",
     );
     const state = canvas && _roots.get(canvas)?.store.getState();
-    const frames = state?.scene.getObjectByName(name)?.children.at(-1) as
-      | import("three").InstancedMesh
-      | undefined;
-    return Array.from({ length: frames?.count ?? 0 }, (_, index) => {
+    const pieces = state?.scene.getObjectByName(name)?.children ?? [];
+    const frames = pieces.at(-1) as import("three").InstancedMesh | undefined;
+    // A frame that is a mesh of its own stands where its space is.
+    if (!frames?.isInstancedMesh)
+      return pieces.map(({ position }) => [position.x, position.z]);
+    return Array.from({ length: frames.count }, (_, index) => {
       const at = index * 16;
-      const { array } = (frames as import("three").InstancedMesh)
-        .instanceMatrix;
+      const { array } = frames.instanceMatrix;
       return [array[at + 12], array[at + 14]];
     });
   }, name);

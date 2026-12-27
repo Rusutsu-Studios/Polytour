@@ -183,8 +183,6 @@ function App() {
   const [loading, setLoading] = useState(false);
   const entering = useRef(false);
   const [formError, setFormError] = useState<FormError | null>(null);
-  // Null follows the active pawn; an explicit inspection stays pinned.
-  const [selected, setSelected] = useState<number | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [homeSettingsTab, setHomeSettingsTab] = useState<SettingsTab | null>(
     null,
@@ -273,9 +271,6 @@ function App() {
   const pawns = useMemo(() => seatPawns(room.lobby), [room.lobby]);
   const tablePawns = useMemo(() => seatedPawns(room.lobby), [room.lobby]);
   const serverConfigKey = room.lobby ? JSON.stringify(room.lobby.config) : null;
-  const activePosition = viewState?.players.find(
-    (player) => player.seat === viewState.activeSeat,
-  )?.position;
   useEffect(() => {
     if (serverConfigKey)
       setConfig(RoomConfigSchema.parse(JSON.parse(serverConfigKey) as unknown));
@@ -481,7 +476,6 @@ function App() {
       };
     });
     director.reset(null);
-    setSelected(null);
     // A television goes back to the page that opens rooms on televisions.
     window.history.replaceState(null, "", credentials?.screen ? "/tv" : "/");
     return true;
@@ -569,7 +563,6 @@ function App() {
       config={previewConfig}
       pawns={credentials ? tablePawns : undefined}
       viewResetKey={viewResetKey}
-      onSelect={setSelected}
       onAvailable={setPreviewDraws3D}
     />
   );
@@ -724,8 +717,6 @@ function App() {
             credentials={credentials}
             room={room}
             config={config}
-            selected={selected ?? activePosition ?? null}
-            onSelect={setSelected}
             viewResetKey={viewResetKey}
             onViewReset={resetBoardView}
             streamer={codeHidden}
