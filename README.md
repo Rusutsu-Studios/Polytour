@@ -77,7 +77,8 @@ a controller or the television), a code for one more phone and the address for o
 television. It is at the top of the home screen, of the room and of the match.
 
 "Streamer" is for a screen that is filmed. The room code and its QR codes show only while
-a button is held down, and the room leader accepts everyone who comes in.
+a button is held down, and the room leader accepts everyone who comes in. When the room
+leader turns it on, the code is hidden on the screens of all the other players too.
 
 ## Play locally
 

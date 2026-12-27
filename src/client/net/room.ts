@@ -979,7 +979,13 @@ export function useRoom(credentials: RoomCredentials | null, display: Display) {
     /** Frees the place of someone with their own device and locks the room. */
     removePlayer: (seat: Seat) => lobbyOp({ type: "remove-player", seat }),
     transferHost: (seat: Seat) => lobbyOp({ type: "transfer-host", seat }),
-    lock: (locked: boolean) => lobbyOp({ type: "lock", locked }),
+    /** The leader also says whether their screen is filmed, for all the others. */
+    lock: (locked: boolean, streamer?: boolean) =>
+      lobbyOp({
+        type: "lock",
+        locked,
+        ...(streamer === undefined ? {} : { streamer }),
+      }),
     admit: (member: string) => lobbyOp({ type: "admit", member }),
     /** Turns away somebody who asks, or a television. */
     deny: (id: string) =>

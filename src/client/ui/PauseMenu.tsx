@@ -51,7 +51,8 @@ export type PauseMenuProps = {
   /** False while the flat fallback board is on screen. */
   zoomAvailable: boolean;
   streamer: boolean;
-  onStreamerChange: (enabled: boolean) => void;
+  /** Null while the room leader decides for everybody. */
+  onStreamerChange: ((enabled: boolean) => void) | null;
   connection: string;
   ping: PingState;
   roomDebug: RoomDebugState | null;

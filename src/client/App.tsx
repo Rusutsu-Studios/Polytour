@@ -168,7 +168,7 @@ function App() {
     }
   });
   const streamerRef = useRef(streamer);
-  function changeStreamer(enabled: boolean) {
+  function keepStreamer(enabled: boolean) {
     streamerRef.current = enabled;
     setStreamer(enabled);
     try {
@@ -177,17 +177,6 @@ function App() {
       // Keep the preference working for this session without browser storage.
     }
   }
-  useEffect(() => {
-    if (!streamer) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete("room");
-    if (/^\/rooms\//.test(url.pathname)) url.pathname = "/";
-    window.history.replaceState(
-      null,
-      "",
-      `${url.pathname}${url.search}${url.hash}`,
-    );
-  }, [streamer]);
   const [config, setConfig] = useState<RoomConfig>(() =>
     newRoomConfig(arrival.tv),
   );
@@ -224,6 +213,29 @@ function App() {
   const display: Display = credentials?.screen ? "tv" : chosenDisplay;
   const room = useRoom(credentials, display);
   useClosedDoor(room, streamer);
+  const leads =
+    room.you?.seat != null && room.you.seat === room.lobby?.hostSeat;
+  // A leader who is filmed hides the code on every screen of the room. The
+  // choice of each player for their other rooms stays as it was.
+  const filmed = streamer || room.lobby?.streamer === true;
+  // Until the room has said so, its code waits: one image of it is enough.
+  const codeHidden = filmed || (credentials !== null && !room.lobby);
+  function changeStreamer(enabled: boolean) {
+    keepStreamer(enabled);
+    if (!enabled && leads && room.lobby?.streamer) room.lock(true, false);
+  }
+  const streamerChange = room.lobby?.streamer && !leads ? null : changeStreamer;
+  useEffect(() => {
+    if (!filmed) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("room");
+    if (/^\/rooms\//.test(url.pathname)) url.pathname = "/";
+    window.history.replaceState(
+      null,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }, [filmed]);
   const { atDoor } = room;
   const token = credentials?.token;
   const seated = room.you !== null && room.you.seat !== null;
@@ -285,7 +297,7 @@ function App() {
     window.history.replaceState(
       null,
       "",
-      `${seat.screen ? "/tv" : "/"}${streamerRef.current ? "" : `?room=${seat.roomCode}`}`,
+      `${seat.screen ? "/tv" : "/"}${streamerRef.current || filmed ? "" : `?room=${seat.roomCode}`}`,
     );
   }
   async function resume() {
@@ -587,7 +599,7 @@ function App() {
                   className="text-button"
                   room={room}
                   code={credentials.roomCode}
-                  streamer={streamer}
+                  streamer={codeHidden}
                   display={display}
                   onDisplay={changeDisplay}
                 />
@@ -597,7 +609,7 @@ function App() {
                 !tvEntry && <TvLink />
               )
             }
-            streamer={streamer}
+            streamer={codeHidden}
             onStreamerChange={credentials ? undefined : changeStreamer}
             settingsOpen={homeSettingsTab !== null}
             onSettings={() => setHomeSettingsTab("game")}
@@ -621,7 +633,7 @@ function App() {
               loading={loading}
               newError={formError?.from === "play" ? formError.message : null}
               showError={formError?.from === "join" ? formError.message : null}
-              streamer={streamer}
+              streamer={codeHidden}
             >
               {preview}
             </TvEntry>
@@ -659,7 +671,7 @@ function App() {
               loading={loading}
               playError={formError?.from === "play" ? formError.message : null}
               joinError={formError?.from === "join" ? formError.message : null}
-              streamer={streamer}
+              streamer={codeHidden}
               resume={resumeOffer}
               picker={previewZoomAvailable && <BoardCenterPicker />}
             >
@@ -675,7 +687,7 @@ function App() {
             room={room}
             config={config}
             code={credentials.roomCode}
-            streamer={streamer}
+            streamer={codeHidden}
           >
             {preview}
           </TvLobby>
@@ -684,7 +696,7 @@ function App() {
             room={room}
             config={config}
             code={credentials.roomCode}
-            streamer={streamer}
+            streamer={codeHidden}
             copied={copied}
             onCopy={() => void copyRoom()}
             settingsDirty={settingsDirty}
@@ -710,8 +722,8 @@ function App() {
             onSelect={setSelected}
             viewResetKey={viewResetKey}
             onViewReset={resetBoardView}
-            streamer={streamer}
-            onStreamerChange={changeStreamer}
+            streamer={codeHidden}
+            onStreamerChange={streamerChange}
             copied={copied}
             copyRoom={copyRoom}
             onLeave={() => void leave()}
@@ -788,8 +800,8 @@ function App() {
             onLeave={() => {}}
             onViewReset={resetBoardView}
             zoomAvailable={previewZoomAvailable}
-            streamer={streamer}
-            onStreamerChange={changeStreamer}
+            streamer={codeHidden}
+            onStreamerChange={streamerChange}
             connection={room.connection}
             ping={cloudflarePing}
             roomDebug={credentials ? room.roomDebug : null}
