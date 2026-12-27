@@ -232,7 +232,8 @@ Streamer is on, `client/ui/door.ts` keeps the room locked from the leader's devi
 the television, and `HoldToShow` shows the code only while it is held. The Streamer of a
 leader counts for the whole room (`lobby.streamer`): a friend's screen can be in the
 picture too, so everybody's hides the code, and their own preference stays as it was. A
-device hides it as well until its first `lobby` has arrived. In a locked room the
+device that joins or reloads hides it as well until its first `lobby` has arrived. In a
+locked room the
 leader accepts each person and each television (`asking:<screen>`). The lock stops nobody
 while no person leads, or a table opened on a television could never start.
 

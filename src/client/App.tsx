@@ -218,8 +218,12 @@ function App() {
   // A leader who is filmed hides the code on every screen of the room. The
   // choice of each player for their other rooms stays as it was.
   const filmed = streamer || room.lobby?.streamer === true;
-  // Until the room has said so, its code waits: one image of it is enough.
-  const codeHidden = filmed || (credentials !== null && !room.lobby);
+  // Until the room has said so, its code waits: one image of it is enough. Whoever
+  // has just opened it has nothing to wait for: nobody else is in there yet.
+  const [opened, setOpened] = useState<string | null>(null);
+  const codeHidden =
+    filmed ||
+    (credentials !== null && !room.lobby && credentials.roomCode !== opened);
   function changeStreamer(enabled: boolean) {
     keepStreamer(enabled);
     if (!enabled && leads && room.lobby?.streamer) room.lock(true, false);
@@ -414,7 +418,9 @@ function App() {
     setLoading(true);
     setFormError(null);
     try {
-      sitDown(await open());
+      const seat = await open();
+      if (from === "play") setOpened(seat.roomCode);
+      sitDown(seat);
     } catch (error) {
       setFormError({
         from,
