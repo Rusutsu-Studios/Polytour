@@ -10,8 +10,6 @@ import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { tableOfEight } from "./table-of-eight.js";
 import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
-
 const CORNERS = [0, 8, 16, 24] as const;
 
 test("the whole board shows between the top bar, the portraits and the roll button", async ({

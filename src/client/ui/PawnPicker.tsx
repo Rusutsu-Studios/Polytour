@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { PAWNS, type PawnId } from "../../shared/board/index.js";
 import type { Seat } from "../../shared/engine/index.js";
-import { ofName, useLocale } from "../i18n.js";
+import { en, ofName, useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import { pawnName, playerStyle } from "./board-display.js";
 import Icon from "./Icon.js";
@@ -20,7 +20,7 @@ export default function PawnPicker({
   onClose,
 }: {
   seat: Seat;
-  /** Set for a player sharing this screen, so nobody dresses the wrong one. */
+  /** Set for a player sharing this screen or a bot, so nobody dresses the wrong one. */
   name?: string;
   pawn: PawnId;
   /** Figurines other people hold, and who. Bots give theirs up. */
@@ -34,11 +34,15 @@ export default function PawnPicker({
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
+    const before = document.activeElement;
     element?.showModal();
     element
       ?.querySelector<HTMLElement>('.pawn-choice[aria-pressed="true"]')
       ?.focus();
-    return () => element?.close();
+    return () => {
+      element?.close();
+      if (before instanceof HTMLElement && before.isConnected) before.focus();
+    };
   }, []);
   return (
     <dialog
@@ -62,7 +66,7 @@ export default function PawnPicker({
         <header>
           <h2 id="pawn-picker-title">
             {name
-              ? t(`Le pion ${ofName(name)}`, `${name}’s pawn`)
+              ? t(`Le pion ${ofName(name)}`, en`${name}’s pawn`)
               : t("Choisissez votre pion", "Choose your pawn")}
           </h2>
           <button
@@ -89,7 +93,7 @@ export default function PawnPicker({
                     holder !== undefined
                       ? t(
                           `${holder} a déjà ce pion.`,
-                          `${holder} already has this pawn.`,
+                          en`${holder} already has this pawn.`,
                         )
                       : t(
                           "En attente de la connexion au serveur.",

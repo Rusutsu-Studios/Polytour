@@ -36,7 +36,7 @@ import type {
   ServerMessage,
 } from "../src/shared/protocol/index.js";
 import { ClientMessageSchema } from "../src/shared/protocol/index.js";
-import { ROOM_ADMISSION_KEY } from "../src/worker/room-admission.js";
+import { BOT_NAMES } from "../src/worker/bot-names.js";
 
 const origin = "https://example.test";
 const activeSockets: WebSocket[] = [];
@@ -105,6 +105,8 @@ function lobbyOf(code: string): Promise<LobbyState> {
 /** The empty end of an eight-place lobby, as [name, control or controller]. */
 const openPlaces = (count: number) =>
   Array.from({ length: count }, () => ["Place libre", null]);
+/** Bots sit down with a name drawn at random. */
+const botName = expect.stringMatching(new RegExp(`^(${BOT_NAMES.join("|")})$`));
 /** Resolves with "ack" or the rejection reason for one room message. */
 async function answer(inbox: Inbox, id: string): Promise<string> {
   for (;;) {
@@ -173,21 +175,41 @@ function waitForClose(inbox: Inbox): Promise<{ code: number; reason: string }> {
     ),
   );
 }
-async function expectRevoked(credentials: RoomCredentials): Promise<void> {
-  const repeated = await leave(credentials);
-  expect(repeated.status).toBe(401);
-  expect(await repeated.json()).toEqual({ error: "unauthorized" });
-  const reconnect = await exports.default.fetch(
-    new Request(`${origin}/ws/room/${credentials.roomCode}`, {
+const reach = ({ roomCode, token }: RoomCredentials) =>
+  exports.default.fetch(
+    new Request(`${origin}/ws/room/${roomCode}`, {
       headers: {
         Upgrade: "websocket",
         Origin: origin,
-        "Sec-WebSocket-Protocol": `polytour, seat.${credentials.token}`,
+        "Sec-WebSocket-Protocol": `polytour, seat.${token}`,
       },
     }),
   );
+async function expectNoLeave(credentials: RoomCredentials): Promise<void> {
+  const repeated = await leave(credentials);
+  expect(repeated.status).toBe(401);
+  expect(await repeated.json()).toEqual({ error: "unauthorized" });
+}
+async function expectRevoked(credentials: RoomCredentials): Promise<void> {
+  await expectNoLeave(credentials);
+  const reconnect = await reach(credentials);
   expect(reconnect.status).toBe(401);
   expect(await reconnect.json()).toEqual({ error: "unauthorized" });
+}
+/**
+ * A browser cannot read a refused upgrade: a device that sleeps while its player
+ * leaves hears why it is out, and nothing else of the room.
+ */
+async function expectLeft(credentials: RoomCredentials): Promise<void> {
+  await expectNoLeave(credentials);
+  const { webSocket } = await reach(credentials);
+  if (!webSocket) throw new Error("Socket expected");
+  const inbox = new Inbox(webSocket);
+  const closed = waitForClose(inbox);
+  // Like for anyone sent away, the answer comes with the device's first message.
+  inbox.send({ type: "sync", lastSeq: null });
+  expect(await closed).toEqual({ code: 4003, reason: "Left room" });
+  expect(inbox.messages).toEqual([]);
 }
 async function connect(
   credentials: RoomCredentials,
@@ -237,9 +259,38 @@ async function startFour(): Promise<{
   await Promise.all(inboxes.slice(1).map((inbox) => inbox.next("events")));
   return { credentials, inboxes, state, seq: events.toSeq };
 }
+/** What a room keeps of a roll whose dice did not come yet. */
+function readRoll(stub: DurableObjectStub) {
+  return runInDurableObject(stub, async (_instance, durableState) => {
+    const { sql } = durableState.storage;
+    const pending = sql
+      .exec<{ v: string }>("SELECT v FROM meta WHERE k='pendingDice'")
+      .toArray()[0];
+    const timers = sql
+      .exec<{ kind: string; fire_at: number }>(
+        "SELECT kind,fire_at FROM timers",
+      )
+      .toArray();
+    return {
+      seq: sql
+        .exec<{ seq: number }>("SELECT seq FROM state WHERE id=1")
+        .toArray()[0].seq,
+      pending: pending ? (JSON.parse(pending.v) as unknown) : null,
+      retryAt:
+        timers.find((timer) => timer.kind === "randomness")?.fire_at ?? null,
+      timers: timers.map((timer) => timer.kind),
+      alarm: await durableState.storage.getAlarm(),
+    };
+  });
+}
+/** Rooms saved through rules version 16 carry neither of these markers. */
+function beforeVersion17(config: GameConfig): GameConfig {
+  const { shieldRule: _shield, unusableCardPay: _pay, ...older } = config;
+  return older;
+}
 /** Rooms saved through rules version 15 carry no marker for a limited debt. */
 function beforeVersion16(config: GameConfig): GameConfig {
-  const { debtLimitedToAssets: _debt, ...older } = config;
+  const { debtLimitedToAssets: _debt, ...older } = beforeVersion17(config);
   return older;
 }
 /** Rooms saved through rules version 14 carry neither of these markers. */
@@ -304,16 +355,11 @@ async function closeInbox(inbox: Inbox): Promise<void> {
   inbox.socket.close(1000);
   await closed;
 }
-beforeEach(async () => {
+beforeEach(() => {
   // Edge throttling is covered in worker-api.test.ts; room fixtures share no quota.
   vi.spyOn(env.ROOM_CREATION_RATE_LIMIT, "limit").mockResolvedValue({
     success: true,
   });
-  // Each test shares the real creation gate only among its own room fixtures.
-  await runInDurableObject(
-    env.MATCHMAKER.getByName("room-admission"),
-    (_instance, state) => state.storage.delete(ROOM_ADMISSION_KEY),
-  );
 });
 afterEach(() => {
   for (const socket of activeSockets.splice(0)) socket.close(1000);
@@ -410,7 +456,7 @@ describe("Authoritative private rooms", () => {
       false,
     );
   });
-  it("sleeps abandoned matches, retains their deadline and resumes after eviction", async () => {
+  it("pauses abandoned matches with their deadlines intact, and keeps them so after eviction", async () => {
     const game = await startFour();
     const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
     await Promise.all(game.inboxes.map(closeInbox));
@@ -434,18 +480,24 @@ describe("Authoritative private rooms", () => {
       },
     );
     expect(dormant.sockets).toBe(0);
-    expect(dormant.state.seq).toBe(game.seq);
+    // One pause was stored, and no move.
+    const pausedSeq = game.seq + 1;
+    expect(dormant.state.seq).toBe(pausedSeq);
     expect(dormant.timers.map((timer) => timer.kind)).toEqual([
+      "abandoned",
       "grace:0",
       "grace:1",
       "grace:2",
       "grace:3",
-      "match-end",
     ]);
     await runInDurableObject(stub, (_instance, durableState) => {
       durableState.storage.sql.exec(
         "UPDATE timers SET fire_at=? WHERE kind LIKE 'grace:%'",
         Date.now() - 1,
+      );
+      durableState.storage.sql.exec(
+        "UPDATE state SET json=json_set(json,'$.pause.startedAt',?)",
+        Date.now() - 60_001,
       );
     });
     expect(await runDurableObjectAlarm(stub)).toBe(true);
@@ -463,11 +515,9 @@ describe("Authoritative private rooms", () => {
           .toArray()[0].seq,
       }),
     );
-    expect(sleeping.timers).toEqual([
-      { kind: "match-end", fire_at: game.state.matchDeadline },
-    ]);
-    expect(sleeping.alarm).toBe(game.state.matchDeadline);
-    expect(sleeping.seq).toBe(game.seq);
+    expect(sleeping.timers.map((timer) => timer.kind)).toEqual(["abandoned"]);
+    expect(sleeping.alarm).toBe(sleeping.timers[0].fire_at);
+    expect(sleeping.seq).toBe(pausedSeq);
     // An old deployment may leave a due bot timer in an already abandoned room.
     await runInDurableObject(stub, (_instance, durableState) => {
       durableState.storage.sql.exec(
@@ -484,11 +534,12 @@ describe("Authoritative private rooms", () => {
             .exec<{ seq: number }>("SELECT seq FROM state WHERE id=1")
             .toArray()[0].seq,
       ),
-    ).toBe(game.seq);
+    ).toBe(pausedSeq);
     await evictDurableObject(stub);
     const resumed = await connect(game.credentials[0]);
     const welcome = await resumed.next("welcome");
-    expect(welcome.seq).toBe(game.seq);
+    expect(welcome.seq).toBe(pausedSeq);
+    expect(welcome.snapshot?.pause).toMatchObject({ unattended: true });
     expect(welcome.snapshot?.matchDeadline).toBe(game.state.matchDeadline);
     expect(welcome.snapshot?.pending?.deadline).toBe(
       game.state.pending?.deadline,
@@ -502,13 +553,14 @@ describe("Authoritative private rooms", () => {
           .exec("SELECT v FROM meta WHERE k='takeover:0'")
           .toArray().length,
       })),
-    ).toEqual({ turnTimers: 1, takeover: 0 });
+    ).toEqual({ turnTimers: 0, takeover: 0 });
   });
 
   it("expires an abandoned match once without replaying two hours of bot moves", async () => {
     const game = await startFour();
     const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
-    await Promise.all(game.inboxes.map(closeInbox));
+    // A restart drops everybody without telling the room, so it did not pause.
+    await evictDurableObject(stub, { webSockets: "close" });
     await runInDurableObject(stub, (_instance, durableState) => {
       const sql = durableState.storage.sql;
       const row = sql
@@ -542,7 +594,10 @@ describe("Authoritative private rooms", () => {
             game.seq,
           )
           .toArray()
-          .map((event) => JSON.parse(event.json) as { type: string }),
+          .flatMap(
+            (row) =>
+              (JSON.parse(row.json) as { events: { type: string }[] }).events,
+          ),
         timers: sql
           .exec<{ kind: string }>("SELECT kind FROM timers ORDER BY kind")
           .toArray()
@@ -692,7 +747,7 @@ describe("Authoritative private rooms", () => {
     const closed = waitForClose(hostInbox);
     const response = await leave(host);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true });
+    expect(await response.json()).toEqual({ ok: true, seatKept: false });
     expect(await closed).toEqual({ code: 1008, reason: "Left room" });
     // The others keep their places; the leader's stays open.
     const left = await lobbyOf(host.roomCode);
@@ -703,17 +758,7 @@ describe("Authoritative private rooms", () => {
       ["Cam", "human"],
       ...openPlaces(5),
     ]);
-    const rejectedReconnect = await exports.default.fetch(
-      new Request(`${origin}/ws/room/${host.roomCode}`, {
-        headers: {
-          Upgrade: "websocket",
-          Origin: origin,
-          "Sec-WebSocket-Protocol": `polytour, seat.${host.token}`,
-        },
-      }),
-    );
-    expect(rejectedReconnect.status).toBe(401);
-    expect(await rejectedReconnect.json()).toEqual({ error: "unauthorized" });
+    await expectLeft(host);
     const stub = env.GAME_ROOM.getByName(host.roomCode);
     await closeInbox(nextHostInbox);
     await evictDurableObject(stub);
@@ -1863,20 +1908,27 @@ describe("Authoritative private rooms", () => {
         ) as GameState;
         if (!saved.pending || saved.matchDeadline === null)
           throw new Error("Timed human decision expected");
-        // Execute the exact previous timer write sequence against the same room.
+        // Execute the exact previous timer write sequence against the same timers,
+        // in a table with the rowid that rooms had then.
+        sql.exec(
+          "CREATE TABLE previous_timers (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL)",
+        );
+        sql.exec("INSERT INTO previous_timers SELECT kind,fire_at FROM timers");
         // Cursor counters include primary-key index writes, not just total_changes().
         const previous = [
-          sql.exec("DELETE FROM timers WHERE kind IN ('bot','decision')")
-            .rowsWritten,
           sql.exec(
-            "INSERT OR REPLACE INTO timers(kind,fire_at) VALUES('match-end',?)",
+            "DELETE FROM previous_timers WHERE kind IN ('bot','decision')",
+          ).rowsWritten,
+          sql.exec(
+            "INSERT OR REPLACE INTO previous_timers(kind,fire_at) VALUES('match-end',?)",
             saved.matchDeadline,
           ).rowsWritten,
           sql.exec(
-            "INSERT OR REPLACE INTO timers(kind,fire_at) VALUES('decision',?)",
+            "INSERT OR REPLACE INTO previous_timers(kind,fire_at) VALUES('decision',?)",
             saved.pending.deadline,
           ).rowsWritten,
         ].reduce((total, count) => total + count, 0);
+        sql.exec("DROP TABLE previous_timers");
         const originalExec = sql.exec.bind(sql);
         let current = 0;
         const spy = vi
@@ -1998,16 +2050,19 @@ describe("Authoritative private rooms", () => {
       atSeq: seq,
       action: { type: "Roll" },
     });
-    const committed = await current.next("randomness");
-    expect(committed.status).toBe("committed");
-    expect(committed.commitment).toMatchObject({
-      mode: "secure",
-      round: null,
-      chainHash: null,
-    });
-    expect(committed.commitment?.availableAt).toBe(
-      committed.commitment?.committedAt,
-    );
+    expect(await answer(current, "secure-default-roll")).toBe("ack");
+    // The roll comes in one message, proof included, and only then its ack.
+    expect(
+      current.received
+        .slice(-2)
+        .map((message) => [message.type, "id" in message ? message.id : null]),
+    ).toEqual([
+      ["events", null],
+      ["ack", "secure-default-roll"],
+    ]);
+    expect(
+      current.received.filter((message) => message.type === "randomness"),
+    ).toEqual([]);
     const events = await current.next("events");
     const rolled = events.events.find((event) => event.type === "DiceRolled");
     if (rolled?.type !== "DiceRolled") throw new Error("DiceRolled expected");
@@ -2022,20 +2077,356 @@ describe("Authoritative private rooms", () => {
       verified: false,
       source: "Web Crypto / server CSPRNG",
     });
-    const resolved = await current.next("randomness");
-    expect(resolved.status).toBe("resolved");
-    expect(resolved.proof).toEqual(events.proofs?.[0].proof);
+    expect(events.proofs?.[0].proof.availableAt).toBe(
+      events.proofs?.[0].proof.committedAt,
+    );
     expect(externalFetch).not.toHaveBeenCalled();
     const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    expect(await readRoll(stub)).toMatchObject({
+      pending: null,
+      retryAt: null,
+    });
+    // The command went in with the roll: the same id is refused even after a
+    // restart, and even with a fresh sequence.
+    await evictDurableObject(stub);
+    current.send({
+      type: "intent",
+      id: "secure-default-roll",
+      atSeq: events.toSeq,
+      action: { type: "Roll" },
+    });
+    expect(await answer(current, "secure-default-roll")).toBe("duplicate");
+  });
+
+  it("still plays a secure roll that the previous build left as a commitment", async () => {
+    const { credentials, inboxes, state, seq } = await startFour();
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    const now = Date.now();
+    const commitment = {
+      mode: "secure",
+      context: JSON.stringify([
+        "polytour/dice/v1",
+        credentials[0].roomCode,
+        seq,
+        state.activeSeat,
+      ]),
+      committedAt: now,
+      availableAt: now,
+      round: null,
+      chainHash: null,
+    };
+    await runInDurableObject(stub, (_instance, durableState) => {
+      const sql = durableState.storage.sql;
+      sql.exec(
+        "INSERT INTO meta(k,v) VALUES('pendingDice',?)",
+        JSON.stringify({
+          commitment,
+          seat: state.activeSeat,
+          action: { type: "Roll" },
+          intentId: "left-behind",
+          atSeq: seq,
+        }),
+      );
+      sql.exec(
+        "INSERT INTO commands(seat,id) VALUES(?,'left-behind')",
+        state.activeSeat,
+      );
+      sql.exec("DELETE FROM timers WHERE kind='decision'");
+      sql.exec("INSERT INTO timers(kind,fire_at) VALUES('randomness',?)", now);
+    });
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    const inbox = inboxes[state.activeSeat];
+    const events = await eventsWith(inbox, "DiceRolled");
+    expect(events.proofs).toHaveLength(1);
+    expect(events.proofs?.[0].proof).toMatchObject(commitment);
+    expect(await inbox.next("randomness")).toMatchObject({
+      status: "resolved",
+      proof: events.proofs?.[0].proof,
+    });
+    const after = await readRoll(stub);
+    expect(after).toMatchObject({ pending: null, retryAt: null });
+    expect(after.seq).toBe(events.toSeq);
+    // That build kept the command in its own table, which still counts.
+    inbox.send({
+      type: "intent",
+      id: "left-behind",
+      atSeq: after.seq,
+      action: { type: "Roll" },
+    });
+    expect(await answer(inbox, "left-behind")).toBe("duplicate");
+  });
+
+  it.each([
+    ["intent", "dice"],
+    ["decision", "dice"],
+    ["intent", "storage"],
+  ] as const)(
+    "tries a secure roll again after five seconds, without an alarm loop (%s, %s failed)",
+    async (cause, failure) => {
+      const { credentials, inboxes, state, seq } = await startFour();
+      const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+      const inbox = inboxes[state.activeSeat];
+      const getRandomValues = crypto.getRandomValues.bind(crypto);
+      const broken =
+        failure === "dice"
+          ? // Only the dice ask for sixteen bytes.
+            vi.spyOn(crypto, "getRandomValues").mockImplementation(((
+              view: Uint8Array,
+            ) => {
+              if (view.byteLength === 16) throw new Error("No entropy");
+              return getRandomValues(view);
+            }) as typeof crypto.getRandomValues)
+          : await runInDurableObject(stub, (_instance, { storage }) => {
+              // The state is stored just before its events: neither may stay.
+              const exec = storage.sql.exec.bind(storage.sql);
+              return vi
+                .spyOn(storage.sql, "exec")
+                .mockImplementation(
+                  <T extends Record<string, SqlStorageValue>>(
+                    query: string,
+                    ...bindings: SqlStorageValue[]
+                  ) => {
+                    if (query.startsWith("INSERT INTO events"))
+                      throw new Error("Storage failed");
+                    return exec<T>(query, ...bindings);
+                  },
+                );
+            });
+      const before = Date.now();
+      if (cause === "intent") {
+        inbox.send({
+          type: "intent",
+          id: "unlucky",
+          atSeq: seq,
+          action: { type: "Roll" },
+        });
+        expect(await answer(inbox, "unlucky")).toBe("ack");
+      } else {
+        await runInDurableObject(stub, (_instance, durableState) => {
+          const sql = durableState.storage.sql;
+          const row = sql
+            .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+            .toArray()[0];
+          const saved = JSON.parse(row.json) as GameState;
+          sql.exec(
+            "UPDATE state SET json=? WHERE id=1",
+            JSON.stringify({
+              ...saved,
+              pending: { ...saved.pending, deadline: before - 1 },
+            }),
+          );
+          sql.exec(
+            "UPDATE timers SET fire_at=? WHERE kind='decision'",
+            before - 1,
+          );
+        });
+        expect(await runDurableObjectAlarm(stub)).toBe(true);
+      }
+      const failed = await inbox.next("randomness");
+      expect(failed.status).toBe("error");
+      expect(failed.commitment?.mode).toBe("secure");
+      const waiting = await readRoll(stub);
+      expect(waiting.seq).toBe(seq);
+      expect(waiting.pending).toMatchObject({
+        commitment: failed.commitment,
+        intentId: cause === "intent" ? "unlucky" : null,
+        atSeq: seq,
+      });
+      expect(waiting.timers).not.toContain("decision");
+      expect(waiting.retryAt).toBeGreaterThanOrEqual(before + 5000);
+      // The next alarm is the retry: nothing overdue wakes the room before it.
+      expect(waiting.alarm).toBe(waiting.retryAt);
+      inbox.send({
+        type: "intent",
+        id: "impatient",
+        atSeq: seq,
+        action: { type: "Roll" },
+      });
+      expect(await answer(inbox, "impatient")).toBe("randomness-pending");
+
+      broken.mockRestore();
+      await evictDurableObject(stub);
+      await runInDurableObject(stub, (_instance, durableState) => {
+        durableState.storage.sql.exec(
+          "UPDATE timers SET fire_at=? WHERE kind='randomness'",
+          Date.now() - 1,
+        );
+      });
+      expect(await runDurableObjectAlarm(stub)).toBe(true);
+      const events = await eventsWith(inbox, "DiceRolled");
+      expect(events.fromSeq).toBe(seq + 1);
+      expect(events.proofs?.[0].proof).toMatchObject(failed.commitment ?? {});
+      const after = await readRoll(stub);
+      expect(after).toMatchObject({ pending: null, retryAt: null });
+      expect(after.alarm).toBeGreaterThan(Date.now());
+      if (cause === "decision") return;
+      inbox.send({
+        type: "intent",
+        id: "unlucky",
+        atSeq: after.seq,
+        action: { type: "Roll" },
+      });
+      expect(await answer(inbox, "unlucky")).toBe("duplicate");
+    },
+  );
+
+  it("refuses an answer that comes twice, however long ago the first one was", async () => {
+    const { credentials, inboxes, state, seq } = await startFour();
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    const inbox = inboxes[state.activeSeat];
+    const roll = {
+      type: "intent",
+      id: "once",
+      atSeq: seq,
+      action: { type: "Roll" },
+    };
+    inbox.send(roll);
+    expect(await answer(inbox, "once")).toBe("ack");
+    inbox.send(roll);
+    expect(await answer(inbox, "once")).toBe("stale");
+    // The first answers of a match are far behind; its last ones are known by id.
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    for (let action = 0; action < 20; action += 1) {
+      now = Math.max(now + 1, (await readRoll(stub)).alarm ?? 0);
+      expect(await runDurableObjectAlarm(stub)).toBe(true);
+      const current = await readRoll(stub);
+      expect(current.seq).toBeGreaterThan(seq);
+      inbox.send(action < 10 ? { ...roll, atSeq: current.seq } : roll);
+      expect(await answer(inbox, "once")).toBe(
+        action < 10 ? "duplicate" : "stale",
+      );
+    }
+    // An accepted answer without events has no row of the log to be kept in.
+    await runInDurableObject(stub, (instance, durableState) => {
+      const saved = JSON.parse(
+        durableState.storage.sql
+          .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+          .toArray()[0].json,
+      ) as GameState;
+      const room = instance as unknown as {
+        persist(
+          state: GameState,
+          events: GameEvent[],
+          command: { seat: Seat; id: string },
+        ): void;
+      };
+      room.persist(saved, [], { seat: state.activeSeat, id: "silent" });
+    });
+    inbox.send({
+      ...roll,
+      id: "silent",
+      atSeq: (await readRoll(stub)).seq,
+    });
+    expect(await answer(inbox, "silent")).toBe("duplicate");
+  }, 20_000);
+
+  it("goes on after a secure roll whose next alarm could not be set", async () => {
+    const { credentials, inboxes, state, seq } = await startFour();
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    const inbox = inboxes[state.activeSeat];
+    await runInDurableObject(stub, (instance) => {
+      const room = instance as unknown as { scheduleAlarm(): Promise<void> };
+      vi.spyOn(room, "scheduleAlarm").mockRejectedValueOnce(
+        new Error("Alarm failed"),
+      );
+    });
+    inbox.send({
+      type: "intent",
+      id: "roll",
+      atSeq: seq,
+      action: { type: "Roll" },
+    });
+    expect(await answer(inbox, "roll")).toBe("ack");
+    const rolled = await eventsWith(inbox, "DiceRolled");
+    // The roll is stored: rolling it again would block the match for good.
+    expect(await readRoll(stub)).toMatchObject({
+      seq: rolled.toSeq,
+      pending: null,
+      retryAt: null,
+    });
     expect(
-      await runInDurableObject(
-        stub,
-        (_instance, durableState) =>
-          durableState.storage.sql
-            .exec("SELECT v FROM meta WHERE k='pendingDice'")
-            .toArray().length,
-      ),
-    ).toBe(0);
+      inbox.received.filter((message) => message.type === "randomness"),
+    ).toEqual([]);
+    // The alarm of the decision before is still there, and sets the next one.
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect((await readRoll(stub)).alarm).toBeGreaterThan(Date.now());
+  });
+
+  it("forgets a failed secure roll when another answer rolls in its place", async () => {
+    const { credentials, inboxes, state, seq } = await startFour();
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    const getRandomValues = crypto.getRandomValues.bind(crypto);
+    let failures = 1;
+    vi.spyOn(crypto, "getRandomValues").mockImplementation(((
+      view: Uint8Array,
+    ) => {
+      // Only the dice ask for sixteen bytes.
+      if (view.byteLength === 16 && failures-- > 0)
+        throw new Error("No entropy");
+      return getRandomValues(view);
+    }) as typeof crypto.getRandomValues);
+    // Two devices of one player answer together, and the first has no dice.
+    await runInDurableObject(stub, async (instance) => {
+      const room = instance as unknown as {
+        beginDice(
+          seat: Seat,
+          action: { type: "Roll" },
+          intentId: string,
+          atSeq: number,
+        ): Promise<void>;
+      };
+      await Promise.all(
+        ["television", "phone"].map((id) =>
+          room.beginDice(state.activeSeat, { type: "Roll" }, id, seq),
+        ),
+      );
+    });
+    const rolled = await eventsWith(inboxes[0], "DiceRolled");
+    expect(rolled.fromSeq).toBe(seq + 1);
+    // Its commitment is for a sequence that is gone: kept, it would refuse every
+    // answer of the match for good.
+    const after = await readRoll(stub);
+    expect(after).toMatchObject({
+      seq: rolled.toSeq,
+      pending: null,
+      retryAt: null,
+    });
+    expect(after.alarm).toBeGreaterThan(Date.now());
+  });
+
+  it("ends a match whose time ran out before a secure roll could be stored", async () => {
+    const { credentials, inboxes, state, seq } = await startFour();
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    await runInDurableObject(stub, async (instance, durableState) => {
+      const sql = durableState.storage.sql;
+      const row = sql
+        .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+        .toArray()[0];
+      sql.exec(
+        "UPDATE state SET json=? WHERE id=1",
+        JSON.stringify({
+          ...(JSON.parse(row.json) as GameState),
+          matchDeadline: Date.now() - 1,
+        }),
+      );
+      const room = instance as unknown as {
+        beginDice(
+          seat: Seat,
+          action: { type: "Roll" },
+          intentId: null,
+          atSeq: number,
+        ): Promise<void>;
+      };
+      await room.beginDice(state.activeSeat, { type: "Roll" }, null, seq);
+    });
+    const { events, proofs } = await eventsWith(inboxes[0], "GameOver");
+    expect(events.some((event) => event.type === "DiceRolled")).toBe(false);
+    expect(proofs).toBeUndefined();
+    expect(await readRoll(stub)).toMatchObject({
+      pending: null,
+      retryAt: null,
+    });
   });
 
   it("keeps scaffold health checks and rejects the removed debug handshake", async () => {
@@ -2161,7 +2552,7 @@ describe("Authoritative private rooms", () => {
     expect(await seats()).toEqual([
       ["Alex", "human"],
       ...openPlaces(6),
-      ["Hugo", "bot"],
+      [botName, "bot"],
     ]);
     expect(await lobbyOp("drop-last", { type: "remove-bot", seat: 7 })).toBe(
       "ack",
@@ -2170,7 +2561,7 @@ describe("Authoritative private rooms", () => {
     expect(await lobbyOp("bot-1", { type: "add-bot", seat: 1 })).toBe("ack");
     expect(await seats()).toEqual([
       ["Alex", "human"],
-      ["Milo", "bot"],
+      [botName, "bot"],
       ...openPlaces(6),
     ]);
     expect(await lobbyOp("again", { type: "add-bot", seat: 1 })).toBe(
@@ -2188,15 +2579,15 @@ describe("Authoritative private rooms", () => {
     expect(await lobbyOp("bot-2", { type: "add-bot", seat: 2 })).toBe("ack");
     await hostSocket.next("lobby");
     expect(await lobbyOp("bot-3", { type: "add-bot", seat: 3 })).toBe("ack");
-    await hostSocket.next("lobby");
+    const kept = (await hostSocket.next("lobby")).lobby.seats[3].name;
     expect(await lobbyOp("drop-2", { type: "remove-bot", seat: 2 })).toBe(
       "ack",
     );
     expect(await seats()).toEqual([
       ["Alex", "human"],
-      ["Milo", "bot"],
+      [botName, "bot"],
       ...openPlaces(1),
-      ["Atlas", "bot"],
+      [kept, "bot"],
       ...openPlaces(4),
     ]);
     expect(await lobbyOp("drop-1", { type: "remove-bot", seat: 1 })).toBe(
@@ -2205,7 +2596,7 @@ describe("Authoritative private rooms", () => {
     expect(await seats()).toEqual([
       ["Alex", "human"],
       ...openPlaces(2),
-      ["Atlas", "bot"],
+      [kept, "bot"],
       ...openPlaces(4),
     ]);
     // A friend takes the first open place; only the host manages bots.
@@ -2217,7 +2608,7 @@ describe("Authoritative private rooms", () => {
     expect(
       await lobbyOp("guest", { type: "add-bot", seat: 2 }, friendSocket),
     ).toBe("host-only");
-    // Atlas already has a corner of the board, so nobody moves for the gap.
+    // The bot already has a corner of the board, so nobody moves for the gap.
     expect(await lobbyOp("start", { type: "start", fillBots: false })).toBe(
       "ack",
     );
@@ -2234,7 +2625,7 @@ describe("Authoritative private rooms", () => {
     ).toEqual([
       [0, "Alex", "human"],
       [1, "Bo", "human"],
-      [3, "Atlas", "bot"],
+      [3, kept, "bot"],
     ]);
     expect([...created.state.turnOrder].sort()).toEqual([0, 1, 3]);
     let started = (await hostSocket.next("lobby")).lobby;
@@ -2598,6 +2989,85 @@ describe("Authoritative private rooms", () => {
     expect(snapshot.snapshot?.lastRoll).not.toBeNull();
     expect(JSON.stringify(snapshot)).not.toMatch(/rngState|"deck"|token_hash/);
   });
+
+  it("replays from any sequence, whether rows hold a batch, one event or both", async () => {
+    const { inboxes, credentials } = await startFour();
+    const [inbox] = inboxes;
+    const stub = env.GAME_ROOM.getByName(credentials[0].roomCode);
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const received = () =>
+      inbox.received.filter((message) => message.type === "events");
+    // The clock plays: every decision runs out until the dice rolled three times.
+    while (received().flatMap(({ proofs }) => proofs ?? []).length < 3) {
+      const count = received().length;
+      now = Math.max(now + 1, (await readRoll(stub)).alarm ?? 0);
+      expect(await runDurableObjectAlarm(stub)).toBe(true);
+      while (received().length === count) await inbox.next("events");
+    }
+    const batches = received();
+    const events = batches.flatMap((batch) => batch.events);
+    const proofs = batches.flatMap((batch) => batch.proofs ?? []);
+    expect(events.length).toBeGreaterThan(batches.length * 2);
+    const rows = () =>
+      runInDurableObject(
+        stub,
+        (_instance, durableState) =>
+          durableState.storage.sql.exec("SELECT seq FROM events").toArray()
+            .length,
+      );
+    expect(await rows()).toBe(batches.length);
+
+    for (const batched of [batches.length, 2, 0]) {
+      // The previous build stored each event of its actions in a row of its own.
+      const old = batches.slice(0, batches.length - batched);
+      await runInDurableObject(stub, (_instance, durableState) => {
+        const sql = durableState.storage.sql;
+        for (const batch of old) {
+          sql.exec(
+            "DELETE FROM events WHERE seq BETWEEN ? AND ?",
+            batch.fromSeq,
+            batch.toSeq,
+          );
+          batch.events.forEach((event, index) => {
+            const seq = batch.fromSeq + index;
+            const receipt = proofs.find((entry) => entry.seq === seq);
+            sql.exec(
+              "INSERT INTO events(seq,json,proof) VALUES(?,?,?)",
+              seq,
+              JSON.stringify(event),
+              receipt ? JSON.stringify(receipt.proof) : null,
+            );
+          });
+        }
+      });
+      expect(await rows()).toBe(
+        batched + old.reduce((sum, batch) => sum + batch.events.length, 0),
+      );
+      await evictDurableObject(stub);
+      for (let lastSeq = 0; lastSeq < events.length; lastSeq += 1) {
+        // One replay every five seconds for each person.
+        now += 5_000;
+        inbox.messages.length = 0;
+        inbox.send({ type: "sync", lastSeq });
+        const welcome = await inbox.next("welcome");
+        expect(welcome.snapshot).toBeNull();
+        expect(welcome.randomness).toEqual({
+          status: "resolved",
+          proof: proofs[proofs.length - 1].proof,
+        });
+        expect(await inbox.next("events")).toEqual({
+          type: "events",
+          fromSeq: lastSeq + 1,
+          toSeq: events.length,
+          events: events.slice(lastSeq),
+          proofs: proofs.filter((entry) => entry.seq > lastSeq),
+        });
+      }
+    }
+    for (const { seq } of proofs)
+      expect(events[seq - 1].type).toBe("DiceRolled");
+  }, 20_000);
 
   it("resumes every seat and its deadline after a deploy restarts a live match", async () => {
     const { credentials, inboxes, state, seq } = await startFour();
@@ -3261,7 +3731,7 @@ describe("Authoritative private rooms", () => {
     expect(settled.pending?.kind).not.toBe("sell");
   });
 
-  it("freezes new rooms on rules version 15 with eight places, open-ended sales, both Start rewards, the one-lap Power Cut and the current economy", async () => {
+  it("freezes new rooms on rules version 17 with eight places, open-ended sales, both Start rewards, the one-lap Power Cut, the three-lap Shield and the current economy", async () => {
     const game = await startFour();
     const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
     expect(game.state.config.hotelPurchaseRule).toBe("staged-hotels");
@@ -3281,6 +3751,8 @@ describe("Authoritative private rooms", () => {
     expect(game.state.config.startLandingBonus).toBe(true);
     expect(game.state.config.startExtraRoll).toBe(true);
     expect(game.state.config.powerCutLaps).toBe(1);
+    expect(game.state.config.shieldRule).toBe("laps");
+    expect(game.state.config.unusableCardPay).toBe(true);
     expect(game.state.config.hotelsAllowed).toBe(true);
     const cities = getBoard(game.state.config)
       .filter(isCityTile)
@@ -3300,7 +3772,7 @@ describe("Authoritative private rooms", () => {
           .exec<{ v: string }>("SELECT v FROM meta WHERE k='rulesVersion'")
           .toArray()[0]?.v,
     );
-    expect(rules).toBe("16");
+    expect(rules).toBe("17");
     await evictDurableObject(stub);
     const resumed = await connect(game.credentials[0]);
     const welcome = await resumed.next("welcome");
@@ -3318,6 +3790,10 @@ describe("Authoritative private rooms", () => {
     expect(welcome.snapshot?.config.startLandingBonus).toBe(true);
     expect(welcome.lobby.startExtraRoll).toBe(true);
     expect(welcome.lobby.powerCutLaps).toBe(1);
+    expect(welcome.lobby.shieldRule).toBe("laps");
+    expect(welcome.lobby.unusableCardPay).toBe(true);
+    expect(welcome.snapshot?.config.shieldRule).toBe("laps");
+    expect(welcome.snapshot?.config.unusableCardPay).toBe(true);
     expect(welcome.snapshot?.config.startExtraRoll).toBe(true);
     expect(welcome.snapshot?.config.powerCutLaps).toBe(1);
     expect(welcome.snapshot?.festivalTiles).toEqual(game.state.festivalTiles);
@@ -3599,6 +4075,8 @@ describe("Authoritative private rooms", () => {
     expect((await inbox.next("welcome")).lobby).toMatchObject({
       startExtraRoll: false,
       powerCutLaps: 3,
+      shieldRule: "one-attack",
+      unusableCardPay: false,
     });
     expect(
       await roomOp(inbox, "version-14-start", {
@@ -3614,6 +4092,8 @@ describe("Authoritative private rooms", () => {
     expect(created.state.config).toMatchObject({
       startExtraRoll: false,
       powerCutLaps: 3,
+      shieldRule: "one-attack",
+      unusableCardPay: false,
     });
     // Hotels stay possible there.
     expect(created.state.config).not.toHaveProperty("hotelsAllowed");
@@ -3867,6 +4347,8 @@ describe("Authoritative private rooms", () => {
       { chanceRule: "original" },
       { festivalDistribution: "spread" },
       { festivalDistribution: "random" },
+      { shieldRule: "laps" },
+      { unusableCardPay: true },
     ]) {
       const response = await exports.default.fetch(
         new Request(`${origin}/api/rooms`, {
@@ -4317,7 +4799,7 @@ describe("Authoritative private rooms", () => {
     const game = await startFour();
     const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
     for (const rulesVersion of [
-      2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 999,
+      2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 999,
     ]) {
       // Versions 2 and 3 cannot use this new match's reference markers, version 5
       // cannot carry its World Tour marker, version 6 cannot exclude resort
@@ -4325,7 +4807,8 @@ describe("Authoritative private rooms", () => {
       // version 9 the reworked Chance deck, versions 10-12 the Start landing
       // bonus, version 11 the spread marker, version 13 the open-ended
       // sale marker, version 14 the extra roll on Start and the one-lap Power
-      // Cut, version 15 the limited debt, and 999 is unknown.
+      // Cut, version 15 the limited debt, version 16 the lap Shield, and 999 is
+      // unknown.
       await runInDurableObject(stub, (_instance, durableState) =>
         durableState.storage.sql.exec(
           "UPDATE meta SET v=? WHERE k='rulesVersion'",
@@ -4343,10 +4826,85 @@ describe("Authoritative private rooms", () => {
     // Restore to let normal socket close callbacks finish under the supported rules.
     await runInDurableObject(stub, (_instance, durableState) =>
       durableState.storage.sql.exec(
-        "UPDATE meta SET v='16' WHERE k='rulesVersion'",
+        "UPDATE meta SET v='17' WHERE k='rulesVersion'",
       ),
     );
   });
+
+  it.each([16, 17])(
+    "raises the Shield a version-%s match started with, and keeps it after eviction",
+    async (version) => {
+      const game = await startFour();
+      const active = game.state.activeSeat;
+      const stub = env.GAME_ROOM.getByName(game.credentials[0].roomCode);
+      const read = (sql: SqlStorage) =>
+        JSON.parse(
+          sql
+            .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+            .toArray()[0].json,
+        ) as GameState;
+      await runInDurableObject(stub, (_instance, durableState) => {
+        const sql = durableState.storage.sql;
+        const saved = read(sql);
+        sql.exec("UPDATE meta SET v=? WHERE k='rulesVersion'", String(version));
+        sql.exec(
+          "UPDATE state SET json=? WHERE id=1",
+          JSON.stringify({
+            ...saved,
+            config:
+              version === 16 ? beforeVersion17(saved.config) : saved.config,
+            players: saved.players.map((player) =>
+              player.seat === active
+                ? { ...player, laps: 1, position: 12, properties: [1] }
+                : player,
+            ),
+            properties: saved.properties.map((property) =>
+              property.tile === 1 ? { ...property, owner: active } : property,
+            ),
+            pending: {
+              kind: "card-target",
+              card: "Shield",
+              seat: active,
+              targets: [1],
+              deadline: Date.now() + 30_000,
+            },
+            resolutionQueue: [{ kind: "finish" }],
+          }),
+        );
+      });
+      await evictDurableObject(stub);
+      const inbox = await connect(game.credentials[active]);
+      const welcome = await inbox.next("welcome");
+      expect(welcome.lobby.shieldRule).toBe(
+        version === 17 ? "laps" : "one-attack",
+      );
+      expect(welcome.lobby.unusableCardPay).toBe(version === 17);
+      inbox.send({
+        type: "intent",
+        id: "shield",
+        atSeq: welcome.seq,
+        action: { type: "ChooseTarget", tile: 1 },
+      });
+      const { events } = await eventsWith(inbox, "ShieldRaised");
+      expect(events).toContainEqual({
+        type: "ShieldRaised",
+        seat: active,
+        tile: 1,
+        ...(version === 17 ? { untilLap: 4 } : {}),
+      });
+      await evictDurableObject(stub);
+      const persisted = await runInDurableObject(
+        stub,
+        (_instance, durableState) => read(durableState.storage.sql),
+      );
+      expect(persisted.properties.find(({ tile }) => tile === 1)).toEqual({
+        tile: 1,
+        owner: active,
+        level: 0,
+        ...(version === 17 ? { shieldUntilLap: 4 } : { shielded: true }),
+      });
+    },
+  );
 
   it.each([15, 16])(
     "settles a bankruptcy by the rules a version-%s match started with",
@@ -4369,7 +4927,9 @@ describe("Authoritative private rooms", () => {
           JSON.stringify({
             ...saved,
             config:
-              version === 15 ? beforeVersion16(saved.config) : saved.config,
+              version === 15
+                ? beforeVersion16(saved.config)
+                : beforeVersion17(saved.config),
             players: saved.players.map((player) =>
               player.seat === active
                 ? { ...player, cash: 30_000, position: 3 }
@@ -4733,14 +5293,14 @@ describe("Room leader, waiting room and shared screens", () => {
       controller: 2,
       online: true,
     });
-    await expectRevoked(host);
+    await expectLeft(host);
     const guestClosed = waitForClose(resumed);
     expect((await leave(guest)).status).toBe(200);
     await guestClosed;
     expect(
       (await lobbyOf(host.roomCode)).seats.every((seat) => !seat.control),
     ).toBe(true);
-    await expectRevoked(guest);
+    await expectLeft(guest);
   });
 
   it("keeps lobby places where they are, then fills the empty corners when the match starts", async () => {
@@ -4770,14 +5330,15 @@ describe("Room leader, waiting room and shared screens", () => {
       await roomOp(hostSocket, "hand-over", { type: "transfer-host", seat: 4 }),
     ).toBe("ack");
     const lobby = await lobbyOf(host.roomCode);
+    const [corner, beside] = [lobby.seats[3].name, lobby.seats[7].name];
     expect(lobby.seats.map((seat) => [seat.name, seat.controller])).toEqual([
       ["Alex", null],
       ...openPlaces(2),
-      ["Atlas", null],
+      [botName, null],
       ["Bo", null],
       ...openPlaces(1),
       ["Kim", 4],
-      ["Hugo", null],
+      [botName, null],
     ]);
     const pawns = lobby.seats.map((seat) => seat.pawn);
     expect(
@@ -4789,16 +5350,16 @@ describe("Room leader, waiting room and shared screens", () => {
     const moved = await guestSocket.next("welcome");
     expect(moved.you).toEqual({ seat: 1, member: null });
     expect(moved.lobby.hostSeat).toBe(1);
-    // Hugo stays: four corners are enough.
+    // The last bot stays: four corners are enough.
     expect(
       moved.lobby.seats.map((seat) => [seat.name, seat.controller]),
     ).toEqual([
       ["Alex", null],
       ["Bo", null],
       ["Kim", 1],
-      ["Atlas", null],
+      [corner, null],
       ...openPlaces(3),
-      ["Hugo", null],
+      [beside, null],
     ]);
     // Nobody's figurine changes on the way, even one nobody chose.
     expect(
@@ -4838,6 +5399,53 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(await answer(guestSocket, "moved-local-roll")).toBe(
       state.activeSeat === 2 ? "ack" : "not-your-turn",
     );
+  });
+
+  it("shows who sits where before the first events of a match", async () => {
+    const host = await create();
+    const hostSocket = await connect(host);
+    await hostSocket.next("welcome");
+    const guest = await joinSeated(host.roomCode, "Bo");
+    const guestSocket = await connect(guest);
+    await guestSocket.next("welcome");
+    expect(
+      await roomOp(hostSocket, "local", {
+        type: "add-local",
+        seat: 6,
+        name: "Kim",
+      }),
+    ).toBe("ack");
+    const before = (await lobbyOf(host.roomCode)).seats;
+    const inboxes = [hostSocket, guestSocket];
+    for (const inbox of inboxes) inbox.received.length = 0;
+    // Kim takes a corner, and a bot nobody has seen yet completes the table.
+    expect(
+      await roomOp(hostSocket, "start", { type: "start", fillBots: true }),
+    ).toBe("ack");
+    for (const inbox of inboxes) {
+      const started = await inbox.next("events");
+      const created = started.events.find(
+        (event) => event.type === "GameCreated",
+      );
+      if (created?.type !== "GameCreated")
+        throw new Error("GameCreated expected");
+      const at = inbox.received.indexOf(started);
+      const seated = inbox.received[at - 1];
+      if (seated?.type !== "lobby") throw new Error("Lobby expected first");
+      expect(seated.lobby.status).toBe("playing");
+      const taken = seated.lobby.seats.filter((seat) => seat.control !== null);
+      expect(taken.map(({ seat, name }) => ({ seat, name }))).toEqual(
+        created.state.players.map(({ seat, name }) => ({ seat, name })),
+      );
+      expect(taken.every((seat) => seat.pawn !== null)).toBe(true);
+      expect(taken.find((seat) => seat.name === "Kim")?.pawn).toBe(
+        before[6].pawn,
+      );
+      // Said once: nothing about the seats changes with the events.
+      expect(
+        inbox.received.filter((message) => message.type === "lobby"),
+      ).toHaveLength(1);
+    }
   });
 
   it("removes a departing waiting member and closes both of their connections", async () => {
@@ -4926,7 +5534,7 @@ describe("Room leader, waiting room and shared screens", () => {
       online: false,
       controller: null,
     });
-    await expectRevoked(waiter);
+    await expectLeft(waiter);
   });
 
   it.each([false, true])(
@@ -4988,7 +5596,7 @@ describe("Room leader, waiting room and shared screens", () => {
           config: promoted.lobby.config,
         }),
       ).toBe("ack");
-      await expectRevoked(host);
+      await expectLeft(host);
       const resumed = await connect(waiter);
       expect((await resumed.next("welcome")).you).toEqual({
         seat: 0,
@@ -5003,9 +5611,9 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(lobby).toMatchObject({ hostSeat: 0, locked: false, waiting: [] });
     expect(lobby.seats.map((seat) => [seat.name, seat.control])).toEqual([
       ["Alex", "human"],
-      ["Milo", "bot"],
-      ["Nova", "bot"],
-      ["Atlas", "bot"],
+      [botName, "bot"],
+      [botName, "bot"],
+      [botName, "bot"],
       ...openPlaces(4),
     ]);
     for (const [name, seat] of [
@@ -5193,6 +5801,89 @@ describe("Room leader, waiting room and shared screens", () => {
     ).toEqual(["human", "bot", "bot", "bot", null, null, null, null]);
   });
 
+  it("gives each bot a random name that nobody at the table has", async () => {
+    const host = await create();
+    const hostSocket = await connect(host);
+    await hostSocket.next("welcome");
+    const drawn = new Set<string>();
+    for (let round = 0; round < 6; round++) {
+      expect(
+        await roomOp(hostSocket, `add-${round}`, { type: "add-bot", seat: 1 }),
+      ).toBe("ack");
+      const { name } = (await lobbyOf(host.roomCode)).seats[1];
+      expect(BOT_NAMES).toContain(name);
+      drawn.add(name);
+      expect(
+        await roomOp(hostSocket, `drop-${round}`, {
+          type: "remove-bot",
+          seat: 1,
+        }),
+      ).toBe("ack");
+    }
+    // Six times the same name out of 48: less than once in 200 million.
+    expect(drawn.size).toBeGreaterThan(1);
+
+    const full = await create(undefined, 7);
+    const names = (await lobbyOf(full.roomCode)).seats.map((seat) => seat.name);
+    expect(new Set(names).size).toBe(8);
+  });
+
+  it("lets only the leader choose the bots' figurines, before the match", async () => {
+    const host = await create(undefined, 3);
+    const bo = await join(host.roomCode, "Bo");
+    expect(bo.seat).toBe(4);
+    const hostSocket = await connect(host);
+    const boSocket = await connect(bo);
+    await hostSocket.next("welcome");
+    await boSocket.next("welcome");
+    const pawns = async () =>
+      (await lobbyOf(host.roomCode)).seats.slice(0, 5).map((seat) => seat.pawn);
+    const choose = (inbox: Inbox, id: string, seat: number, pawn: string) =>
+      roomOp(inbox, id, { type: "choose-pawn", seat, pawn });
+    expect(await pawns()).toEqual([
+      "car",
+      "balloon",
+      "duck",
+      "top-hat",
+      "ship",
+    ]);
+    expect(await choose(boSocket, "guest", 1, "dino")).toBe("not-your-seat");
+    expect(await choose(hostSocket, "empty", 5, "dino")).toBe("not-your-seat");
+    expect(await choose(hostSocket, "of-bo", 1, "ship")).toBe("pawn-taken");
+    expect(await choose(hostSocket, "dino", 1, "dino")).toBe("ack");
+    expect(await pawns()).toEqual(["car", "dino", "duck", "top-hat", "ship"]);
+    // Two bots swap, chosen or not, and nobody else changes.
+    expect(await choose(hostSocket, "swap", 3, "dino")).toBe("ack");
+    expect(await pawns()).toEqual(["car", "top-hat", "duck", "dino", "ship"]);
+    expect(await choose(hostSocket, "swap-back", 2, "top-hat")).toBe("ack");
+    const chosen = ["car", "duck", "top-hat", "dino", "ship"];
+    expect(await pawns()).toEqual(chosen);
+    // A person still comes first.
+    expect(await choose(boSocket, "bo-dino", 4, "dino")).toBe("ack");
+    const people = await pawns();
+    expect(people[4]).toBe("dino");
+    expect(people.slice(0, 3)).toEqual(chosen.slice(0, 3));
+    expect(new Set(people).size).toBe(5);
+    expect(await choose(hostSocket, "bot-dino", 3, "dino")).toBe("pawn-taken");
+    // The leader's choice for the bots goes with the role.
+    expect(
+      await roomOp(hostSocket, "hand-over", { type: "transfer-host", seat: 4 }),
+    ).toBe("ack");
+    expect(await choose(hostSocket, "former", 1, "globe")).toBe(
+      "not-your-seat",
+    );
+    expect(await choose(boSocket, "new", 1, "globe")).toBe("ack");
+    expect(
+      await roomOp(boSocket, "start", { type: "start", fillBots: false }),
+    ).toBe("ack");
+    const started = await pawns();
+    // Bo moves to no corner: bots hold them all.
+    expect(started).toEqual(["car", "globe", "top-hat", people[3], "dino"]);
+    expect(await choose(boSocket, "late", 1, "cat")).toBe(
+      "game-already-started",
+    );
+  });
+
   it("lets each device choose different figurines and keeps them for the match", async () => {
     const host = await create();
     const bo = await join(host.roomCode, "Bo");
@@ -5221,7 +5912,7 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(await choose(hostSocket, "dog", 0, "dog")).toBe("ack");
     expect(await choose(boSocket, "same-dog", 1, "dog")).toBe("pawn-taken");
     expect(await choose(boSocket, "not-mine", 0, "car")).toBe("not-your-seat");
-    // Even the leader leaves other people's and bots' figurines alone.
+    // Even the leader leaves other people's figurines alone.
     expect(await choose(hostSocket, "for-bo", 1, "car")).toBe("not-your-seat");
     expect(
       ClientMessageSchema.safeParse({
@@ -5500,7 +6191,7 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(lobby.waiting).toEqual([]);
     expect(lobby.seats.map((seat) => [seat.name, seat.control])).toEqual([
       ["Alex", "human"],
-      ["Milo", "bot"],
+      [botName, "bot"],
       ["Bo", "human"],
       ...openPlaces(5),
     ]);
@@ -5576,6 +6267,161 @@ describe("Room leader, waiting room and shared screens", () => {
     });
     expect(await answer(hostSocket, "sam-rolls")).toBe("ack");
   });
+
+  it.each(["this", "the previous"])(
+    "plays a second match after the lobby in a room created by %s build",
+    async (build) => {
+      const host = await create();
+      const inbox = await connect(host);
+      await inbox.next("welcome");
+      const stub = env.GAME_ROOM.getByName(host.roomCode);
+      if (build === "the previous") {
+        await runInDurableObject(stub, (_instance, durableState) => {
+          const { sql } = durableState.storage;
+          const tables = sql
+            .exec<{ name: string; sql: string }>(
+              "SELECT name,sql FROM sqlite_master WHERE sql LIKE '%WITHOUT ROWID'",
+            )
+            .toArray();
+          expect(tables.map(({ name }) => name).sort()).toEqual([
+            "commands",
+            "devices",
+            "members",
+            "screens",
+            "timers",
+          ]);
+          for (const table of tables) {
+            const rows = sql.exec(`SELECT * FROM ${table.name}`).toArray();
+            sql.exec(`DROP TABLE ${table.name}`);
+            sql.exec(table.sql.replace(" WITHOUT ROWID", ""));
+            for (const row of rows) {
+              const values = Object.values(row);
+              sql.exec(
+                `INSERT INTO ${table.name} VALUES(${values.map(() => "?")})`,
+                ...values,
+              );
+            }
+          }
+        });
+        await evictDurableObject(stub);
+      }
+      const rows = (table: string) =>
+        runInDurableObject(stub, (_instance, durableState) =>
+          durableState.storage.sql.exec(`SELECT * FROM ${table}`).toArray(),
+        );
+      for (let match = 0; match < 2; match += 1) {
+        expect(
+          await roomOp(inbox, "start", { type: "start", fillBots: true }),
+        ).toBe("ack");
+        const started = await eventsWith(inbox, "GameCreated");
+        expect(started.fromSeq).toBe(1);
+        expect(started.events[0].type).toBe("GameCreated");
+        const opening = await runInDurableObject(
+          stub,
+          async (instance, durableState) => {
+            const state = JSON.parse(
+              durableState.storage.sql
+                .exec<{ json: string }>("SELECT json FROM state WHERE id=1")
+                .toArray()[0].json,
+            ) as GameState;
+            const room = instance as unknown as {
+              beginDice(
+                seat: Seat,
+                action: { type: "Roll" },
+                intentId: string,
+                atSeq: number,
+              ): Promise<void>;
+            };
+            await room.beginDice(
+              state.activeSeat,
+              { type: "Roll" },
+              "roll",
+              started.toSeq,
+            );
+            return state;
+          },
+        );
+        const rolled = await eventsWith(inbox, "DiceRolled");
+        expect(rolled.fromSeq).toBe(started.toSeq + 1);
+        // Nothing of the match before is left in what a device catches up on.
+        await evictDurableObject(stub);
+        inbox.send({ type: "sync", lastSeq: 0 });
+        const welcome = await inbox.next("welcome");
+        expect(welcome.seq).toBe(rolled.toSeq);
+        expect(welcome.randomness?.proof).toEqual(rolled.proofs?.[0].proof);
+        expect((await inbox.next("events")).events).toEqual([
+          ...started.events,
+          ...rolled.events,
+        ]);
+        expect(await rows("events")).toHaveLength(2);
+        // The answer is kept with its events, the leader's order has none.
+        expect((await rows("events"))[1].json).toMatch(
+          new RegExp(`^{"command":"${opening.activeSeat}:roll","events":`),
+        );
+        expect(await rows("commands")).toEqual(
+          [...(match ? ["return"] : []), "start"].map((id) => ({
+            seat: host.seat,
+            id,
+          })),
+        );
+        if (match === 1) break;
+
+        // A long match: going back costs the same handful of rows.
+        const written = await runInDurableObject(
+          stub,
+          async (instance, durableState) => {
+            const { sql } = durableState.storage;
+            for (let seq = 1_001; seq <= 1_300; seq += 1)
+              sql.exec("INSERT INTO events(seq,json) VALUES(?,'{}')", seq);
+            const exec = sql.exec.bind(sql);
+            const cursors: SqlStorageCursor<Record<string, SqlStorageValue>>[] =
+              [];
+            const spy = vi
+              .spyOn(sql, "exec")
+              .mockImplementation(
+                <T extends Record<string, SqlStorageValue>>(
+                  query: string,
+                  ...bindings: SqlStorageValue[]
+                ) => {
+                  const cursor = exec<T>(query, ...bindings);
+                  cursors.push(cursor);
+                  return cursor;
+                },
+              );
+            const room = instance as unknown as {
+              webSocketMessage(socket: WebSocket, frame: string): Promise<void>;
+            };
+            await room.webSocketMessage(
+              durableState.getWebSockets()[0],
+              JSON.stringify({
+                type: "lobby",
+                id: "return",
+                op: { type: "return-to-lobby" },
+              }),
+            );
+            spy.mockRestore();
+            return cursors.reduce(
+              (sum, { rowsWritten }) => sum + rowsWritten,
+              0,
+            );
+          },
+        );
+        expect(written).toBeLessThan(30);
+        expect(await answer(inbox, "return")).toBe("ack");
+        const lobby = await inbox.next("welcome");
+        expect(lobby).toMatchObject({
+          seq: 0,
+          snapshot: null,
+          randomness: null,
+        });
+        expect(await rows("events")).toEqual([]);
+        expect(await rows("commands")).toEqual([
+          { seat: host.seat, id: "return" },
+        ]);
+        await evictDurableObject(stub);
+      }
+    },
+  );
 
   it("gives a room saved before the waiting room its new tables when it wakes", async () => {
     const host = await create();
@@ -5741,8 +6587,8 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(lobby.locked).toBe(false);
     expect(lobby.seats.map((seat) => [seat.name, seat.control])).toEqual([
       ["Alex", "human"],
-      ["Milo", "bot"],
-      ["Nova", "bot"],
+      [botName, "bot"],
+      [botName, "bot"],
       ["Bo", "human"],
       ["Dee", "human"],
       ...openPlaces(3),
@@ -5853,7 +6699,7 @@ describe("Room leader, waiting room and shared screens", () => {
       ["Alex", "human"],
       ["Bo", "human"],
       ["Late", "human"],
-      ["Atlas", "bot"],
+      [botName, "bot"],
       ["Next", "human"],
       ...openPlaces(3),
     ]);
@@ -5881,7 +6727,7 @@ describe("Room leader, waiting room and shared screens", () => {
     expect(
       created?.type === "GameCreated" &&
         created.state.players.map((player) => player.name),
-    ).toEqual(["Alex", "Bo", "Late", "Atlas", "Next"]);
+    ).toEqual(["Alex", "Bo", "Late", lobby.seats[3].name, "Next"]);
   });
 
   it("seats a player who shares a device and lets only that device act for them", async () => {

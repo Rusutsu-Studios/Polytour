@@ -30,6 +30,8 @@ const context = (patch: Partial<AnimationContext> = {}): AnimationContext => ({
   previous: state,
   next: state,
   upcoming: [],
+  seq: 1,
+  reveal: () => {},
   playbackRate: 1,
   reducedMotion: false,
   ...patch,
@@ -203,9 +205,10 @@ describe("the sound of an event", () => {
     expect(long).toHaveLength(31);
     expect(long.at(-1)).toBeCloseTo(DECISION_TIMING.walkAnimation);
     expect(long[1] - long[0]).toBeCloseTo(DECISION_TIMING.walkAnimation / 31);
-    expect(
-      cuesFor(walk(), context({ reducedMotion: true }), [ME]).steps,
-    ).toEqual([]);
+    // The pawn that stands on each space in turn is heard at the same moments.
+    expect(cuesFor(walk(), context({ reducedMotion: true }), [ME])).toEqual(
+      cuesFor(walk(), context(), [ME]),
+    );
   });
 
   it("stays silent while the view catches up", () => {
@@ -405,14 +408,10 @@ describe("one main sound at a time", () => {
   describe("a World Tour departure", () => {
     const PLANE = 3_100;
     const plane = (sound: SoundId) => (sound === "travel" ? PLANE : 1_000);
-    const fly = (
-      sounds: GameSounds,
-      seat: Seat,
-      patch: Partial<AnimationContext> = {},
-    ) => {
+    const fly = (sounds: GameSounds, seat: Seat) => {
       const { leave, move, leaving, crossing } = flight(seat);
-      void sounds.animate(leave, context({ ...leaving, ...patch }));
-      void sounds.animate(move, context({ ...crossing, ...patch }));
+      void sounds.animate(leave, context(leaving));
+      void sounds.animate(move, context(crossing));
     };
     const main = (log: string[]) => log.filter((line) => !/step/.test(line));
 
@@ -435,7 +434,11 @@ describe("one main sound at a time", () => {
 
     it("leaves out a salary that would come long after its moment", () => {
       const { sounds, log } = setup(plane);
-      fly(sounds, ME, { reducedMotion: true });
+      const { leave, salary, crossing } = flight(ME);
+      // One hop away from Start: it is paid long before the plane has passed.
+      const move = walk({ seat: ME, from: 31, steps: 4, position: 3 });
+      void sounds.animate(leave, context({ upcoming: [move, salary] }));
+      void sounds.animate(move, context(crossing));
       vi.advanceTimersByTime(8_000);
       expect(main(log)).toEqual(["0 travel"]);
     });
@@ -444,7 +447,7 @@ describe("one main sound at a time", () => {
       const { sounds, log } = setup(plane);
       void sounds.animate(turn(ME), context());
       vi.advanceTimersByTime(100);
-      fly(sounds, ME, { reducedMotion: true });
+      fly(sounds, ME);
       vi.advanceTimersByTime(8_000);
       expect(main(log)).toEqual(["0 turn", "600 stop turn", "600 travel"]);
     });
@@ -487,6 +490,81 @@ describe("one main sound at a time", () => {
     vi.advanceTimersByTime(5_000);
     void sounds.animate(buy(ME), context());
     expect(gains).toEqual([MIX.others, 1]);
+  });
+
+  describe("on a phone, once the television has shown more", () => {
+    it("stops the knocks of a walk that is over there", () => {
+      const { sounds, log } = setup();
+      void sounds.animate(walk(), context({ seq: 4 }));
+      vi.advanceTimersByTime(700);
+      const knocks = log.length;
+      expect(knocks).toBeGreaterThan(0);
+      sounds.pass(6);
+      vi.advanceTimersByTime(8_000);
+      expect(log).toHaveLength(knocks);
+    });
+
+    it("leaves out what it passes at once, then plays on", () => {
+      const { sounds, log } = setup();
+      sounds.pass(6);
+      void sounds.animate(buy(1), context({ seq: 4 }));
+      void sounds.animate(walk(), context({ seq: 5 }));
+      vi.advanceTimersByTime(8_000);
+      expect(log).toEqual([]);
+      void sounds.animate(buy(ME), context({ seq: 6 }));
+      expect(log.map((line) => line.split(" ")[1])).toEqual(["buy"]);
+    });
+
+    it("lets a sound that is being heard end", () => {
+      const { sounds, log } = setup();
+      void sounds.animate(buy(ME), context({ seq: 4 }));
+      vi.advanceTimersByTime(100);
+      sounds.pass(6);
+      vi.advanceTimersByTime(8_000);
+      expect(log).toEqual(["0 buy"]);
+    });
+
+    it("keeps the sounds of the event it has just shown", () => {
+      const { sounds, log } = setup();
+      void sounds.animate(walk(), context({ seq: 4 }));
+      sounds.pass(4);
+      vi.advanceTimersByTime(8_000);
+      expect(log.length).toBeGreaterThan(3);
+    });
+
+    it("lets the dice land with those of the television, whatever its own graphics", () => {
+      const { sounds, log } = setup();
+      sounds.pass(3);
+      void sounds.animate(roll, context({ seq: 4, reducedMotion: true }));
+      vi.advanceTimersByTime(1_340);
+      sounds.pass(4);
+      vi.advanceTimersByTime(2_000);
+      expect(log).toEqual(["720 dice"]);
+    });
+
+    it.each([
+      ["after", 40],
+      ["before", -40],
+    ])(
+      "hears still dice as soon as they lie there: word %s its own throw",
+      (_, delay) => {
+        const { sounds, log } = setup();
+        sounds.pass(3);
+        if (delay < 0) sounds.pass(4);
+        void sounds.animate(roll, context({ seq: 4 }));
+        vi.advanceTimersByTime(Math.max(0, delay));
+        if (delay > 0) sounds.pass(4);
+        vi.advanceTimersByTime(4_000);
+        expect(log).toEqual([`${Math.max(0, delay)} dice`]);
+      },
+    );
+
+    it("keeps the time of its own board without a television", () => {
+      const { sounds, log } = setup();
+      sounds.pass(null);
+      void sounds.animate(roll, context({ reducedMotion: true }));
+      expect(log).toEqual(["0 dice"]);
+    });
   });
 
   it("drops everything pending when the view recovers", () => {
@@ -600,7 +678,15 @@ describe("with the Director", () => {
       snap: () => {},
       cancel: () => {},
     });
-    director.receive([{ type: "DecisionClosed" }]);
+    director.receive([
+      {
+        type: "MoneyTransferred",
+        from: ME,
+        to: null,
+        amount: 1,
+        reason: "Tax",
+      },
+    ]);
     director.receive([turn(ME)]);
     director.receive([turn(1)]);
     director.receive([{ type: "DecisionClosed" }]);

@@ -34,6 +34,13 @@ export const DECISION_TIMING = {
   championshipAnimation: 1_600,
 } as const;
 
+/**
+ * Seconds for each choice in a room that a television opens: its players look up
+ * at the board, then down at their phone. Other rooms start with the usual time of
+ * `RoomConfigSchema`, and the leader changes both.
+ */
+export const TELEVISION_DECISION_SECONDS = 60;
+
 /** Server bots act only after the 1× presentation, then pause like a player. */
 export const BOT_TIMING = {
   roll: 700,
@@ -60,6 +67,10 @@ export const CHANCE_AMOUNTS = {
   powerCutLaps: 1,
   /** The same count in rooms opened before rules version 15. */
   originalPowerCutLaps: 3,
+  /** Start passes the owner makes before a Shield fades. */
+  shieldLaps: 3,
+  /** The bank pays this when a helpful card has nothing to act on. */
+  unusableCard: 100_000,
   /** A full country, a festival and a newly hosted championship each double rent. */
   countryMultiplier: 2,
   initialHostMultiplier: 2,

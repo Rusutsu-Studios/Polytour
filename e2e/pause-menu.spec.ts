@@ -46,7 +46,7 @@ import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { chooseLanguage } from "./language.js";
 import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
 
 type ProbeResponse = NonNullable<Parameters<Route["fulfill"]>[0]>;
 const PROBE_BODY = "polytour-connection-probe-v1";
@@ -99,6 +99,8 @@ type MatchFixtureOptions = {
   flatBoard?: boolean;
   realClock?: boolean;
   lastRoll?: PublicState["lastRoll"];
+  /** One human against three bots. */
+  solo?: boolean;
 };
 
 const workerHealthRequests = new WeakMap<Page, string[]>();
@@ -142,6 +144,16 @@ async function expectSharedPing(
     .toBe(true);
 }
 
+/**
+ * The music asks a room for its time whenever it likes, counted from the opening of
+ * the page. The proof of life of a page that returns carries the time of day.
+ */
+function isMusicPing(raw: string) {
+  if (!raw.startsWith("{")) return false;
+  const { type, t = 0 } = JSON.parse(raw) as { type: string; t?: number };
+  return type === "ping" && t < Date.UTC(2020, 0);
+}
+
 /** Deterministic authoritative frames; no room or gameplay action is sent to the Worker. */
 async function enterMatch(page: Page, options: MatchFixtureOptions = {}) {
   const now = Date.now();
@@ -155,13 +167,15 @@ async function enterMatch(page: Page, options: MatchFixtureOptions = {}) {
       [0, 1, 2, 3].map((seat) => ({
         playerId: `fixture-player-${seat}`,
         name: ["Camille", "Milo", "Sora", "Atlas"][seat],
-        control: seat < 2 ? ("human" as const) : ("bot" as const),
+        control:
+          seat < (options.solo ? 1 : 2) ? ("human" as const) : ("bot" as const),
         seat: seat as Seat,
       })),
       35,
       { now },
     ).state,
   );
+  let pause: PublicState["pause"] = null;
   const snapshot: PublicState = {
     ...initial,
     activeSeat: 0,
@@ -188,12 +202,22 @@ async function enterMatch(page: Page, options: MatchFixtureOptions = {}) {
     socket = ws;
     connections += 1;
     ws.onMessage((raw) => {
+      if (isMusicPing(String(raw))) return;
       messages.push(String(raw));
       if (String(raw) === DEBUG_PING_REQUEST) {
         debugPings.push(ws);
         return;
       }
-      const message = JSON.parse(String(raw)) as { type: string };
+      const message = JSON.parse(String(raw)) as { type: string; t?: number };
+      // A page back from a sleep or a new network checks that the room answers.
+      if (message.type === "ping")
+        ws.send(
+          JSON.stringify({
+            type: "pong",
+            t: message.t ?? 0,
+            serverNow: Date.now(),
+          } satisfies ServerMessage),
+        );
       if (message.type === "debug-info") {
         metadataRequests += 1;
         if (options.roomDiagnostics) {
@@ -211,7 +235,7 @@ async function enterMatch(page: Page, options: MatchFixtureOptions = {}) {
           protocolVersion: PROTOCOL_VERSION,
           you: { seat: 0, member: null },
           seq: sequence,
-          snapshot,
+          snapshot: { ...snapshot, pause },
           randomness: null,
           ...(options.roomDiagnostics ? { roomDebugVersion: 1 } : {}),
           lobby: {
@@ -289,6 +313,15 @@ async function enterMatch(page: Page, options: MatchFixtureOptions = {}) {
       if (!pingSocket) throw new Error(`No fixture ping at index ${index}`);
       pingSocket.send(DEBUG_PING_RESPONSE);
     },
+    /** What the next connection finds: a match that waited for its players. */
+    pauseWhileAway() {
+      pause = {
+        kind: "paused",
+        requestedBy: 0,
+        startedAt: now + 1_000,
+        unattended: true,
+      };
+    },
     async disconnect() {
       if (!socket) throw new Error("Expected an open match socket");
       await socket.close({ code: 1011, reason: "Fixture reconnect" });
@@ -308,7 +341,7 @@ async function openSettings(page: Page) {
   await page.getByRole("button", { name: "Menu pause", exact: true }).click();
   await page.getByRole("button", { name: "Réglages", exact: true }).click();
   await expect(
-    page.getByRole("tab", { name: "Vidéo", exact: true }),
+    page.getByRole("tab", { name: "Jeu", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
 }
 
@@ -554,6 +587,33 @@ test("opening a multiplayer pause menu keeps clocks and authoritative updates ru
   expect(errors).toEqual([]);
 });
 
+test("a solo player whose connection dropped finds the match paused, and closing the menu resumes it", async ({
+  page,
+}) => {
+  const match = await enterMatch(page, { solo: true });
+  const resumes = () =>
+    match.messages.filter((raw) => raw.includes("ResumeGame")).length;
+  match.pauseWhileAway();
+  await match.disconnect();
+  await expect.poll(() => match.connections()).toBe(2);
+  const menu = page.locator(".pause-dialog");
+  await expect(menu).toContainText(
+    "La partie s’est mise en pause, car il n’y avait plus personne.",
+  );
+  await expect(
+    menu.getByRole("button", { name: "Reprendre la partie" }),
+  ).toBeFocused();
+  expect(resumes()).toBe(0);
+  await menu.getByRole("button", { name: "Quitter", exact: true }).click();
+  await expect(menu).toContainText(
+    "La partie vous attendra en pause pendant 7 jours.",
+  );
+  await menu.getByRole("button", { name: "Rester dans la partie" }).click();
+  await menu.getByRole("button", { name: "Revenir au plateau" }).click();
+  await expect(menu).toHaveCount(0);
+  await expect.poll(resumes).toBe(1);
+});
+
 test("settings tabs stay local, keyboard navigation and desktop layouts remain usable", async ({
   page,
 }) => {
@@ -567,16 +627,12 @@ test("settings tabs stay local, keyboard navigation and desktop layouts remain u
     sessionStorage.getItem("polytour-room-v1"),
   );
   await openSettings(page);
+  const game = page.getByRole("tab", { name: "Jeu", exact: true });
   const video = page.getByRole("tab", { name: "Vidéo", exact: true });
-  await video.focus();
-  await video.press("ArrowRight");
-  await expect(
-    page.getByRole("tab", { name: "Accessibilité", exact: true }),
-  ).toBeFocused();
-  await expect(
-    page.getByRole("tab", { name: "Accessibilité", exact: true }),
-  ).toHaveAttribute("aria-selected", "true");
-  await video.click();
+  await game.focus();
+  await game.press("ArrowRight");
+  await expect(video).toBeFocused();
+  await expect(video).toHaveAttribute("aria-selected", "true");
   const graphics = page.locator(".pause-dialog .graphics-quality");
   await expect(graphics).toHaveAccessibleName("Graphismes");
   const highGraphics = graphics.getByRole("radio", {
@@ -587,9 +643,15 @@ test("settings tabs stay local, keyboard navigation and desktop layouts remain u
     name: "Faible",
     exact: true,
   });
-  await expect(graphics.getByRole("radio")).toHaveCount(3);
+  await expect(graphics.getByRole("radio")).toHaveCount(4);
+  await expect(lowGraphics).toBeChecked();
+  await highGraphics.press("Space");
   await expect(highGraphics).toBeChecked();
   await expect(lowGraphics).not.toBeChecked();
+  await expect(page.locator(".canvas-layer")).toHaveAttribute(
+    "data-low-graphics",
+    "false",
+  );
   await lowGraphics.press("Space");
   await expect(lowGraphics).toBeChecked();
   await expect(highGraphics).not.toBeChecked();
@@ -602,30 +664,30 @@ test("settings tabs stay local, keyboard navigation and desktop layouts remain u
       JSON.parse(localStorage.getItem("polytour.settings.v1") ?? "null"),
     ),
   ).toMatchObject({ graphics: "low" });
+  // Only Potato PC and the 2D board go without animations.
+  await expect(page.locator("main")).toHaveAttribute(
+    "data-reduced-motion",
+    "false",
+  );
+  await graphics
+    .getByRole("radio", { name: "Potato PC", exact: true })
+    .press("Space");
+  await expect(page.locator("main")).toHaveAttribute(
+    "data-reduced-motion",
+    "true",
+  );
+  await lowGraphics.press("Space");
+  await expect(page.locator("main")).toHaveAttribute(
+    "data-reduced-motion",
+    "false",
+  );
+  await game.click();
   await page
     .getByRole("button", { name: "Zoomer le plateau", exact: true })
     .click();
   await page
     .getByRole("button", { name: "Vue par défaut", exact: true })
     .click();
-  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
-  const motion = page.getByRole("group", {
-    name: "Réduire les animations",
-    exact: true,
-  });
-  await expect(
-    motion.getByRole("radio", { name: "Système", exact: true }),
-  ).toBeChecked();
-  await motion.getByRole("radio", { name: "Désactivé", exact: true }).check();
-  await expect(page.locator("main")).toHaveAttribute(
-    "data-reduced-motion",
-    "false",
-  );
-  await motion.getByRole("radio", { name: "Activé", exact: true }).check();
-  await expect(page.locator("main")).toHaveAttribute(
-    "data-reduced-motion",
-    "true",
-  );
   await expect(page.getByLabel("Vitesse des animations")).toHaveCount(0);
   await expect(
     page.getByRole("button", {
@@ -752,7 +814,7 @@ test("Cloudflare HTTP ping refreshes every five seconds throughout a visible onl
   await completeProbe(page, () => page.clock.runFor(5000));
   await expect.poll(() => requests).toBe(initialRequests + 2);
   await expect(badge).toHaveText(/^FRA · \d+ ms$/);
-  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
+  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   await completeProbe(page, () => page.clock.runFor(5000));
   await expect.poll(() => requests).toBe(initialRequests + 3);
   await expect(badge).toHaveText(/^FRA · \d+ ms$/);
@@ -823,7 +885,7 @@ test("Cloudflare HTTP ping refreshes every five seconds throughout a visible onl
         Number((element as HTMLElement).dataset.debugPingAborts ?? "0"),
       );
   const beforeClosing = await aborts();
-  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
+  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   await page
     .getByRole("button", { name: "Revenir au plateau", exact: true })
     .click();
@@ -866,11 +928,12 @@ test("Cloudflare HTTP ping refreshes every five seconds throughout a visible onl
   await expect.poll(() => requests).toBe(afterLeaving + 1);
   await expect(page.locator(".lobby-network")).toHaveText(/^FRA · \d+ ms$/);
   expect(match.connections()).toBe(1);
+  // One proof of life for each return: visible again, then the network twice.
   expect(
     match.messages.map((raw) =>
       raw.startsWith("{") ? (JSON.parse(raw) as { type: string }).type : raw,
     ),
-  ).toEqual(["sync"]);
+  ).toEqual(["sync", "ping", "ping", "ping"]);
 });
 
 test("the shared probe refreshes after network and room connection changes and pauses while hidden or offline", async ({
@@ -1050,7 +1113,7 @@ test("an abort-ignoring request cannot latch match polling or replace a newer en
     String(nextRequest + 2),
   );
   await expect(entry).toContainText("ZRH");
-  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
+  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   const outsideDebug = pending.length;
   await page.clock.runFor(5000);
   await expect.poll(() => pending.length).toBe(outsideDebug + 1);
@@ -1096,7 +1159,7 @@ test("Cloudflare probe details translate and distinguish local or unmapped entry
   );
   await expect(diagnosticValue(panel, "Region")).toHaveText("Europe");
   await expect(diagnosticValue(panel, "Game service")).toHaveText("polytour");
-  await expect(diagnosticValue(panel, "Host")).toHaveText("127.0.0.1");
+  await expect(diagnosticValue(panel, "Hostname")).toHaveText("127.0.0.1");
   probeResponse = {
     status: 200,
     contentType: "text/plain",
@@ -1111,7 +1174,7 @@ test("Cloudflare probe details translate and distinguish local or unmapped entry
     "Local",
   );
   await expect(diagnosticValue(panel, "Region")).toHaveText("Unavailable");
-  await expect(diagnosticValue(panel, "Host")).toHaveText("127.0.0.1");
+  await expect(diagnosticValue(panel, "Hostname")).toHaveText("127.0.0.1");
   await expectSharedPing(panel, "Local");
   await expect(panel).not.toContainText("FRA");
   await expect(panel).not.toContainText("Frankfurt");
@@ -1129,7 +1192,7 @@ test("Cloudflare probe details translate and distinguish local or unmapped entry
   );
   await expect(diagnosticValue(panel, "Region")).toHaveText("Unavailable");
   await expect(diagnosticValue(panel, "Game service")).toHaveText("polytour");
-  await expect(diagnosticValue(panel, "Host")).toHaveText("127.0.0.1");
+  await expect(diagnosticValue(panel, "Hostname")).toHaveText("127.0.0.1");
   await expectSharedPing(panel, "ZZZ");
   await expect(panel).not.toContainText("FRA");
   expect(requests.length).toBeGreaterThanOrEqual(3);
@@ -1374,7 +1437,7 @@ test("room diagnostics use the game socket only while Debug is visible and refre
   await freezeClock(page);
   await openSettings(page);
   await page.clock.runFor(10_000);
-  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
+  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   await page.clock.runFor(10_000);
   expect(match.metadataRequests()).toBe(0);
   expect(match.pingRequests()).toBe(0);
@@ -1482,9 +1545,15 @@ test("room diagnostics use the game socket only while Debug is visible and refre
     (raw) =>
       raw !== DEBUG_PING_REQUEST && JSON.parse(raw).type !== "debug-info",
   );
+  // One proof of life for each return: visible again, then each new network.
   expect(ordinaryMessages.map((raw) => JSON.parse(raw).type)).toEqual([
     "sync",
+    "ping",
+    "ping",
+    "ping",
+    "ping",
     "sync",
+    "ping",
   ]);
 });
 
@@ -1625,40 +1694,24 @@ test("the rules icon is read only, invitations stay separate, and leaving needs 
   ).toEqual(["sync"]);
 });
 
-test("a reduced-motion answer outlasts a reload and outranks the system setting", async ({
+test("an answer saved by the old Accessibility page no longer quiets the match", async ({
   page,
 }) => {
-  await enterMatch(page);
-  await openSettings(page);
-  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
-  const motion = page.getByRole("group", {
-    name: "Réduire les animations",
-    exact: true,
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    localStorage.setItem("polytour.reducedMotion", "true");
+    localStorage.setItem(
+      "polytour.settings.v1",
+      JSON.stringify({ version: 1, locale: "fr", reducedMotion: "on" }),
+    );
   });
-  // The system preference applies until a personal override is selected.
-  await expect(
-    motion.getByRole("radio", { name: "Système", exact: true }),
-  ).toBeChecked();
-  await expect(page.locator("main")).toHaveAttribute(
-    "data-reduced-motion",
-    "true",
-  );
-  await motion.getByRole("radio", { name: "Désactivé", exact: true }).check();
+  await enterMatch(page);
   await expect(page.locator("main")).toHaveAttribute(
     "data-reduced-motion",
     "false",
   );
-  expect(
-    await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("polytour.settings.v1") ?? "null"),
-    ),
-  ).toMatchObject({ reducedMotion: "off" });
-  await page.reload();
-  // The stored answer wins. The system no longer turns the animations off.
-  await expect(page.locator("main")).toHaveAttribute(
-    "data-reduced-motion",
-    "false",
-  );
+  await openSettings(page);
+  await expect(page.locator(".pause-dialog")).not.toContainText("animations");
 });
 
 async function zoomBoard(page: Page, deltaY: number, expected: number) {
@@ -1709,7 +1762,7 @@ test("board zoom uses wheel and keys, respects fields and dialogs, and persists 
   await page.keyboard.press("Control++");
   await expect(board).toHaveAttribute("data-board-zoom", "1.1");
   await openSettings(page);
-  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
+  await page.getByRole("tab", { name: "Jeu", exact: true }).click();
   await page.keyboard.press("+");
   await board.dispatchEvent("wheel", { deltaY: -100 });
   await expect(board).toHaveAttribute("data-board-zoom", "1.1");
@@ -1737,7 +1790,7 @@ test("board zoom uses wheel and keys, respects fields and dialogs, and persists 
   await zoomBoard(page, 100, 0.8);
   await zoomBoard(page, 100, 0.8);
   await openSettings(page);
-  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
+  await page.getByRole("tab", { name: "Jeu", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Dézoomer le plateau", exact: true }),
   ).toBeDisabled();
@@ -1750,6 +1803,67 @@ test("board zoom uses wheel and keys, respects fields and dialogs, and persists 
       .filter((raw) => raw.startsWith("{"))
       .map((raw) => (JSON.parse(raw) as { type: string }).type),
   ).toEqual(["sync", "sync"]);
+});
+
+test("a turn of the wheel shows at once and is saved once, when it stops", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const saved: number[] = [];
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "polytour.settings.v1")
+        saved.push((JSON.parse(value) as { boardZoom: number }).boardZoom);
+      setItem.call(this, key, value);
+    };
+    Object.assign(window, { savedZooms: saved });
+  });
+  await enterMatch(page);
+  await freezeClock(page);
+  const board = page.locator(".canvas-layer");
+  const savedZooms = () =>
+    page.evaluate(
+      () => (window as unknown as { savedZooms: number[] }).savedZooms,
+    );
+  const before = await savedZooms();
+  for (const zoom of [1.1, 1.2, 1.3]) await zoomBoard(page, -100, zoom);
+  expect(await savedZooms()).toEqual(before);
+  await page.clock.runFor(250);
+  expect(await savedZooms()).toEqual([...before, 1.3]);
+  // The default view wins over a wheel that has just stopped.
+  await zoomBoard(page, -100, 1.4);
+  await board.focus();
+  await page.keyboard.press("0");
+  await page.clock.runFor(1000);
+  await expect(board).toHaveAttribute("data-board-zoom", "1");
+  expect(await savedZooms()).toEqual([...before, 1.3, 1]);
+  // The settings follow the wheel, and the wheel goes on from the settings.
+  await page.clock.resume();
+  await zoomBoard(page, -100, 1.1);
+  await openSettings(page);
+  await page.getByRole("tab", { name: "Jeu", exact: true }).click();
+  await expect(
+    page.getByRole("slider", { name: "Zoom du plateau", exact: true }),
+  ).toHaveValue("1.1");
+  await page
+    .getByRole("button", { name: "Zoomer le plateau", exact: true })
+    .click();
+  await expect(board).toHaveAttribute("data-board-zoom", "1.2");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".pause-dialog")).toHaveCount(0);
+  // A page that closes takes the last zoom with it.
+  await Promise.all([
+    page.waitForEvent("load"),
+    board.locator("canvas").evaluate((canvas) => {
+      const turn = { deltaY: -100, bubbles: true, cancelable: true };
+      for (let step = 0; step < 3; step++)
+        canvas.dispatchEvent(new WheelEvent("wheel", turn));
+      location.reload();
+    }),
+  ]);
+  await expect(board).toHaveAttribute("data-scene-ready", "true");
+  await expect(board).toHaveAttribute("data-board-zoom", "1.5");
 });
 
 test("laptop trackpad pinch zooms the board without magnifying the page", async ({
@@ -1874,7 +1988,7 @@ test("board pinch and rotation preserve click inspection and Default view resets
   await expectQuarterTurn(page);
   await expect(page.locator(".city-card-dialog[open]")).toHaveCount(0);
   await openSettings(page);
-  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
+  await page.getByRole("tab", { name: "Jeu", exact: true }).click();
   await page
     .getByRole("button", { name: "Vue par défaut", exact: true })
     .click();
@@ -1904,14 +2018,11 @@ for (const viewport of DESKTOP_SIZES) {
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.addInitScript(() =>
-      localStorage.setItem("polytour.lowGraphics", "true"),
-    );
     await enterMatch(page);
     const board = page.locator(".canvas-layer");
     for (const zoom of [0.8, 2]) {
       await openSettings(page);
-      await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
+      await page.getByRole("tab", { name: "Jeu", exact: true }).click();
       await page
         .getByRole("slider", { name: "Zoom du plateau", exact: true })
         .press(zoom === 2 ? "End" : "Home");
@@ -2157,7 +2268,7 @@ test("the accessible flat board keeps camera controls inert", async ({
   ).toBeVisible();
   await expect(page.locator(".match-clock")).toHaveCount(1);
   await openSettings(page);
-  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
+  await page.getByRole("tab", { name: "Jeu", exact: true }).click();
   for (const name of [
     "Dézoomer le plateau",
     "Zoomer le plateau",
@@ -2242,24 +2353,21 @@ test("home preview fills its stage and personal settings mirror the welcome stre
   }
   const shortcut = page
     .locator(".topbar")
-    .getByRole("button", { name: "Mode streamer", exact: true });
+    .getByRole("button", { name: "Streamer", exact: true });
   await shortcut.click();
   await page.getByRole("button", { name: "Réglages", exact: true }).click();
   await expect(
-    page.getByRole("tab", { name: "Vidéo", exact: true }),
+    page.getByRole("tab", { name: "Jeu", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
   await expect(
     page.getByRole("button", { name: "Vue par défaut", exact: true }),
   ).toBeVisible();
   const setting = page
     .locator(".pause-dialog")
-    .getByRole("button", { name: "Mode streamer", exact: true });
-  await expect(setting).not.toBeVisible();
-  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
+    .getByRole("button", { name: "Streamer", exact: true });
   await expect(setting).toHaveAttribute("aria-pressed", "true");
   await setting.click();
   await expect(shortcut).toHaveAttribute("aria-pressed", "false");
-  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   await page
     .getByLabel("Verrouiller la vue du plateau", { exact: true })
     .check();
@@ -2358,9 +2466,6 @@ test("grabbing tiles, the center and edges rotates gently while clicks and float
 test("vertical grabs orbit from low to overhead without zooming at desktop sizes", async ({
   page,
 }) => {
-  await page.addInitScript(() =>
-    localStorage.setItem("polytour.lowGraphics", "true"),
-  );
   const match = await enterMatch(page, { realClock: true });
   const board = page.locator(".canvas-layer");
   const reset = page.getByRole("button", {
@@ -2457,7 +2562,7 @@ test("locked board freezes every gesture and zoom preference but toolbar reset r
   );
   await expectQuarterTurn(page);
   await openSettings(page);
-  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
+  await page.getByRole("tab", { name: "Jeu", exact: true }).click();
   await page
     .getByLabel("Verrouiller la vue du plateau", { exact: true })
     .check();
@@ -2536,15 +2641,13 @@ test("locked board freezes every gesture and zoom preference but toolbar reset r
   await expect(
     page
       .locator(".game-tools")
-      .getByRole("button", { name: "Mode streamer", exact: true }),
+      .getByRole("button", { name: "Streamer", exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
   const streamer = page
     .locator(".pause-dialog")
-    .getByRole("button", { name: "Mode streamer", exact: true });
+    .getByRole("button", { name: "Streamer", exact: true });
   await streamer.click();
   await expect(streamer).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
   await expect(
     page.getByLabel("Verrouiller la vue du plateau", { exact: true }),
   ).toBeChecked();
@@ -2554,11 +2657,18 @@ test("locked board freezes every gesture and zoom preference but toolbar reset r
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await zoomBoard(page, -100, 1.1);
+  // The view is nobody else's business. Streamer closes the door of the room, and
+  // has the others hide its code.
   expect(
     match.messages
       .filter((raw) => raw.startsWith("{"))
-      .map((raw) => (JSON.parse(raw) as { type: string }).type),
-  ).toEqual(["sync", "sync"]);
+      .map((raw) => JSON.parse(raw) as { type: string; op?: unknown })
+      .map(({ type, op }) => (op ? { type, op } : type)),
+  ).toEqual([
+    "sync",
+    "sync",
+    { type: "lobby", op: { type: "lock", locked: true, streamer: true } },
+  ]);
 });
 
 test("the center map toolbar button explains itself without pinning help", async ({
@@ -2603,10 +2713,6 @@ test("the center map toolbar button explains itself without pinning help", async
 });
 
 test("center map eases the whole view home", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.addInitScript(() =>
-    localStorage.setItem("polytour.lowGraphics", "true"),
-  );
   const match = await enterMatch(page, { realClock: true });
   const board = page.locator(".canvas-layer");
   const reset = page.getByRole("button", {
@@ -2712,10 +2818,6 @@ test("center map eases the whole view home", async ({ page }) => {
 test("new zoom input interrupts an active center map transition", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.addInitScript(() =>
-    localStorage.setItem("polytour.lowGraphics", "true"),
-  );
   const match = await enterMatch(page);
   const board = page.locator(".canvas-layer");
   const reset = page.getByRole("button", {
@@ -2766,10 +2868,6 @@ test("new zoom input interrupts an active center map transition", async ({
 test("a released board settles on its diagonal and a new grab takes over", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.addInitScript(() =>
-    localStorage.setItem("polytour.lowGraphics", "true"),
-  );
   const match = await enterMatch(page);
   const board = page.locator(".canvas-layer");
   const yaw = async () => Number(await board.getAttribute("data-board-yaw"));
@@ -2812,8 +2910,12 @@ test("a released board settles on its diagonal and a new grab takes over", async
   await expectQuarterTurn(page);
   await expect(board).toHaveAttribute("data-board-zoom", "1.1");
 
-  // Reduced motion needs no animation frame.
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  // Potato PC needs no animation frame.
+  await openSettings(page);
+  await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
+  await page.getByRole("radio", { name: "Potato PC", exact: true }).check();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
   await expect(page.locator("main")).toHaveAttribute(
     "data-reduced-motion",
     "true",

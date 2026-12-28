@@ -1,0 +1,5 @@
+# The sample key of a "Phone and TV" link in unit tests: the digits of base 16, twice.
+# It never opened anything; the tests now build it with repeat().
+08e47690eecf7e43a36df366d112ca147d7f0cc5:src/client/display.test.ts:generic-api-key:15
+08e47690eecf7e43a36df366d112ca147d7f0cc5:src/client/net/room.test.ts:generic-api-key:20
+08e47690eecf7e43a36df366d112ca147d7f0cc5:src/client/net/server-message.test.ts:generic-api-key:676

@@ -135,6 +135,8 @@ const CONFIG: GameConfig = {
   chanceRule: "original",
   startExtraRoll: false,
   powerCutLaps: 3,
+  shieldRule: "one-attack",
+  unusableCardPay: false,
   debtLimitedToAssets: false,
   roundLimit: 20,
   timeLimitMinutes: undefined,
@@ -1872,33 +1874,158 @@ describe("the reworked Chance deck (rules version 10)", () => {
     );
     expect(getPlayer(hotel, rival).cash).toBeGreaterThan(cash);
   });
-  it("a Shield floats over one of your properties and absorbs the next attack", () => {
+  // Rooms through rules version 16, marked or not.
+  it.each(["one-attack", undefined] as const)(
+    "a Shield absorbs the next attack and lets buyouts through with marker %s",
+    (shieldRule) => {
+      let state = newGame(4, REWORKED);
+      state = { ...state, config: { ...state.config, shieldRule } };
+      const seat = state.activeSeat;
+      const rival = other(state);
+      state = grant(grant(state, 1, seat, 2), 4, seat);
+      const offered = draw(state, "Shield").state;
+      expect(offered.pending).toMatchObject({
+        card: "Shield",
+        targets: [1, 4],
+      });
+      const shielded = act(offered, { type: "ChooseTarget", tile: 1 }).state;
+      expect(getProperty(shielded, 1)?.shielded).toBe(true);
+      expect(getProperty(shielded, 1)).not.toHaveProperty("shieldUntilLap");
+      expect(land(withActive(shielded, rival), 1).state.pending).toMatchObject({
+        kind: "buyout",
+        tile: 1,
+      });
+      // A rival's Earthquake breaks the shield instead of a house.
+      const attack = draw(withActive(shielded, rival), "Earthquake").state;
+      expect(attack.pending).toMatchObject({ targets: [1] });
+      const blocked = act(attack, { type: "ChooseTarget", tile: 1 });
+      expect(blocked.events).toContainEqual({
+        type: "ShieldBroken",
+        seat: rival,
+        tile: 1,
+      });
+      expect(getProperty(blocked.state, 1)?.level).toBe(2);
+      expect(getProperty(blocked.state, 1)).not.toHaveProperty("shielded");
+      // Attack decisions prefer a city without a shield.
+      const exposed = grant(shielded, 2, seat, 1);
+      const choice = draw(withActive(exposed, rival), "Earthquake").state;
+      expect(botAction(choice, rival)).toEqual({
+        type: "ChooseTarget",
+        tile: 2,
+      });
+    },
+  );
+  it("a Shield keeps attacks and buyouts away for three laps of the owner (rules version 17)", () => {
     let state = newGame(4, REWORKED);
     const seat = state.activeSeat;
     const rival = other(state);
-    state = grant(grant(state, 1, seat, 2), 4, seat);
+    // The owner's laps count from the card, not from the start of the match.
+    state = setPlayer(grant(grant(state, 1, seat, 2), 4, seat), seat, {
+      laps: 2,
+    });
+    state = grant(state, 6, rival, 1);
     const offered = draw(state, "Shield").state;
-    expect(offered.pending).toMatchObject({ card: "Shield", targets: [1, 4] });
-    const shielded = act(offered, { type: "ChooseTarget", tile: 1 }).state;
-    expect(getProperty(shielded, 1)?.shielded).toBe(true);
-    // A rival's Earthquake breaks the shield instead of a house.
-    const attack = draw(withActive(shielded, rival), "Earthquake").state;
-    expect(attack.pending).toMatchObject({ targets: [1] });
-    const blocked = act(attack, { type: "ChooseTarget", tile: 1 });
-    expect(blocked.events).toContainEqual({
-      type: "ShieldBroken",
-      seat: rival,
+    const raised = act(offered, { type: "ChooseTarget", tile: 1 });
+    expect(raised.events).toContainEqual({
+      type: "ShieldRaised",
+      seat,
+      tile: 1,
+      untilLap: 5,
+    });
+    const shielded = raised.state;
+    expect(getProperty(shielded, 1)).toMatchObject({ shieldUntilLap: 5 });
+    expect(getProperty(shielded, 1)).not.toHaveProperty("shielded");
+    const attackers = withActive(shielded, rival);
+    const targets = (from: GameState, card: ChanceCard) => {
+      const { pending } = draw(from, card).state;
+      return pending?.kind === "card-target" ? pending.targets : [];
+    };
+    // Attack after attack: the shield is not a target and never breaks.
+    for (const laps of [2, 3, 4]) {
+      const now = setPlayer(attackers, seat, { laps });
+      expect(targets(now, "Earthquake")).toEqual([]);
+      expect(targets(now, "Power Cut")).toEqual([]);
+      expect(targets(now, "Forced Sale")).toEqual([4]);
+      expect(targets(now, "Land Swap")).toEqual([]);
+      expect(buyoutPrice(now, 1)).toBeNull();
+      const visit = land(now, 1);
+      expect(visit.events).toContainEqual(
+        expect.objectContaining({ type: "RentPaid", tile: 1, owner: seat }),
+      );
+      expect(visit.state.pending?.kind).toBe("roll");
+      expect(
+        visit.events.some((event) => event.type === "PurchaseUnaffordable"),
+      ).toBe(false);
+    }
+    const over = setPlayer(attackers, seat, { laps: 5 });
+    expect(targets(over, "Earthquake")).toEqual([1]);
+    expect(targets(over, "Power Cut")).toEqual([1]);
+    expect(targets(over, "Forced Sale")).toEqual([1, 4]);
+    expect(targets(over, "Land Swap")).toEqual([1]);
+    expect(land(over, 1).state.pending).toMatchObject({
+      kind: "buyout",
       tile: 1,
     });
-    expect(getProperty(blocked.state, 1)?.level).toBe(2);
-    expect(getProperty(blocked.state, 1)).not.toHaveProperty("shielded");
-    // Attack decisions prefer a city without a shield.
-    const exposed = grant(shielded, 2, seat, 1);
-    const choice = draw(withActive(exposed, rival), "Earthquake").state;
-    expect(botAction(choice, rival)).toEqual({
-      type: "ChooseTarget",
-      tile: 2,
+    // It can be raised again once it is over, not before.
+    expect(targets(withActive(shielded, seat), "Shield")).toEqual([4]);
+    expect(
+      targets(
+        setPlayer(withActive(shielded, seat), seat, { laps: 5 }),
+        "Shield",
+      ),
+    ).toEqual([1, 4]);
+    // The owner may still part with it: the shield does not follow.
+    const sold = applyEvent(toPublic(shielded), {
+      type: "PropertyGiven",
+      seat,
+      to: rival,
+      tile: 1,
     });
+    expect(getProperty(sold, 1)).not.toHaveProperty("shieldUntilLap");
+  });
+  it("pays 100 k for a helpful card without a target (rules version 17)", () => {
+    const state = newGame(4, REWORKED);
+    const seat = state.activeSeat;
+    const paid = {
+      type: "MoneyTransferred",
+      from: null,
+      to: seat,
+      amount: 100_000,
+      reason: "Unusable card",
+    };
+    const saved = (unusableCardPay: false | undefined): GameState => ({
+      ...state,
+      config: { ...state.config, unusableCardPay },
+    });
+    for (const card of [
+      "Contractor",
+      "Patron",
+      "Shield",
+      "Earthquake",
+      "Power Cut",
+      "Forced Sale",
+      "Land Swap",
+    ] as const) {
+      const drawn = draw(state, card);
+      expect(drawn.events, card).toContainEqual(paid);
+      expect(getPlayer(drawn.state, seat).cash).toBe(2_100_000);
+      expect(drawn.state.bankPaidOut).toBe(100_000);
+      expect(drawn.state.pending?.kind).toBe("roll");
+      // Rooms opened before keep a card without effect.
+      for (const older of [saved(false), saved(undefined)])
+        expect(getPlayer(draw(older, card).state, seat).cash).toBe(2_000_000);
+    }
+    // A bad card without a target pays nothing, and neither does a real choice.
+    for (const drawn of [
+      draw(state, "Gift"),
+      draw(state, "Fan Trip"),
+      draw(state, "Rescue Boat"),
+      draw(grant(state, 1, seat), "Contractor"),
+    ])
+      expect(drawn.events).not.toContainEqual(paid);
+    // Cities already at the top have nothing left to build.
+    const top = draw(grant(state, 1, seat, 4), "Contractor");
+    expect(top.events).toContainEqual(paid);
   });
   it("Patron upgrades your city and bills the richest opponent", () => {
     let state = newGame(4, REWORKED);

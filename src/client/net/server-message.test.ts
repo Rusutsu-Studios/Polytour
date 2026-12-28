@@ -274,11 +274,13 @@ describe("room debug server envelopes", () => {
       ),
     ).toThrow();
   });
-  it("carries the Start roll, Power Cut, debt and Hotel rules of a room", () => {
+  it("carries the Start roll, Power Cut, Shield, debt and Hotel rules of a room", () => {
     const rules = {
       startExtraRoll: true,
       powerCutLaps: 1,
       debtLimitedToAssets: true,
+      shieldRule: "laps",
+      unusableCardPay: true,
     };
     const created = createGame(
       { ...DEFAULT_GAME_CONFIG, hotelsAllowed: false },
@@ -308,6 +310,8 @@ describe("room debug server envelopes", () => {
       { startExtraRoll: "yes" },
       { powerCutLaps: 2 },
       { debtLimitedToAssets: 1 },
+      { shieldRule: "forever" },
+      { unusableCardPay: 100_000 },
     ])
       expect(() =>
         parseServerMessage(
@@ -349,6 +353,7 @@ describe("room debug server envelopes", () => {
       { type: "CardDrawn", seat: 1, card: "Tailwind", kept: false, roll: 4 },
       { type: "PowerCut", seat: 1, tile: 13, untilLap: 3 },
       { type: "ShieldRaised", seat: 0, tile: 1 },
+      { type: "ShieldRaised", seat: 0, tile: 1, untilLap: 3 },
       { type: "ShieldBroken", seat: 1, tile: 1 },
       { type: "PropertyGiven", seat: 0, to: 2, tile: 3 },
     ];
@@ -448,6 +453,30 @@ describe("room debug server envelopes", () => {
     expect(
       parseServerMessage(JSON.stringify({ ...welcome, roomDebugVersion: 1 })),
     ).toMatchObject({ type: "welcome", roomDebugVersion: 1 });
+  });
+
+  it("knows a room that keeps a television and phones in step", () => {
+    const older = parseServerMessage(JSON.stringify(welcome));
+    expect(older).not.toHaveProperty("stepVersion");
+    expect(
+      parseServerMessage(
+        JSON.stringify({
+          ...welcome,
+          stepVersion: 1,
+          lobby: { ...welcome.lobby, inStep: true },
+        }),
+      ),
+    ).toMatchObject({ stepVersion: 1, lobby: { inStep: true } });
+    for (const type of ["shown", "skip"]) {
+      expect(parseServerMessage(JSON.stringify({ type, seq: 4 }))).toEqual({
+        type,
+        seq: 4,
+      });
+      for (const seq of [0, 1.5, "4"])
+        expect(() =>
+          parseServerMessage(JSON.stringify({ type, seq })),
+        ).toThrow();
+    }
   });
 
   it("validates room metadata independently of game events", () => {
@@ -565,6 +594,7 @@ describe("room people at the client boundary", () => {
       ...lobby(),
       hostSeat: 2,
       locked: true,
+      streamer: true,
       waiting: [
         { id: "0123456789abcdef", name: "Bo", approved: false, online: true },
       ],
@@ -583,6 +613,7 @@ describe("room people at the client boundary", () => {
     expect(message.lobby).toMatchObject({
       hostSeat: 2,
       locked: true,
+      streamer: true,
       waiting: people.waiting,
     });
     expect(message.lobby.seats.map((seat) => seat.controller)).toEqual([
@@ -609,5 +640,80 @@ describe("room people at the client boundary", () => {
     // Fields a lobby fixture leaves out read as an open room without guests.
     expect(message.lobby).toMatchObject({ locked: false, waiting: [] });
     expect(message.lobby.seats[0].controller).toBeNull();
+  });
+});
+
+describe("screens and devices at the client boundary", () => {
+  const read = (message: unknown) =>
+    parseServerMessage(JSON.stringify(message));
+  const id = "0123456789abcdef";
+  const lobby = (seat: Record<string, unknown>, more = {}) => ({
+    type: "lobby",
+    lobby: {
+      ...welcome.lobby,
+      ...more,
+      seats: welcome.lobby.seats.map((entry) =>
+        entry.seat === 0 ? { ...entry, ...seat } : entry,
+      ),
+    },
+  });
+
+  it("knows a television and an added device from their welcome", () => {
+    expect(
+      read({ ...welcome, you: { seat: null, member: null, screen: id } }),
+    ).toMatchObject({ you: { seat: null, member: null, screen: id } });
+    const phone = read({
+      ...welcome,
+      you: { seat: 2, member: null, linked: true },
+    });
+    expect(phone).toMatchObject({ you: { seat: 2, linked: true } });
+    expect(phone).not.toHaveProperty("you.screen");
+    expect(read(welcome)).not.toHaveProperty("you.linked");
+    expect(() =>
+      read({ ...welcome, you: { seat: 2, linked: false } }),
+    ).toThrow();
+  });
+
+  it("reads who shows the table, and who still has to answer from there", () => {
+    const shown = lobby(
+      { devices: 3, tvOnly: true },
+      { tv: true, screens: [{ id, online: false }] },
+    );
+    expect(read(shown)).toMatchObject({
+      lobby: {
+        tv: true,
+        screens: [{ id, online: false }],
+        seats: { 0: { devices: 3, tvOnly: true } },
+      },
+    });
+    // An older room says nothing of all this.
+    const plain = read(lobby({}));
+    for (const key of ["tv", "screens", "seats[0].devices", "seats[0].tvOnly"])
+      expect(plain).not.toHaveProperty(`lobby.${key}`);
+    for (const wrong of [
+      lobby({ devices: 1 }),
+      lobby({ tvOnly: false }),
+      lobby({}, { tv: false }),
+      lobby({}, { screens: [{ id }] }),
+    ])
+      expect(() => read(wrong)).toThrow();
+  });
+
+  it("takes a code to add a device only when it is a whole one", () => {
+    const link = {
+      type: "link",
+      id: "ask",
+      seat: 1,
+      key: "0f".repeat(16),
+      expiresAt: 1_800_000_000_000,
+    };
+    expect(read(link)).toEqual(link);
+    for (const wrong of [
+      { key: "0123" },
+      { key: `${link.key}0` },
+      { seat: null },
+      { expiresAt: undefined },
+    ])
+      expect(() => read({ ...link, ...wrong })).toThrow();
   });
 });

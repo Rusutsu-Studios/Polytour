@@ -16,7 +16,7 @@
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: repeat(4, 44px) var(--clock) repeat(4, 44px);
+  grid-template-columns: repeat(5, 44px) var(--clock) repeat(5, 44px);
   align-items: center;
   gap: 6px;
   height: 60px;
@@ -26,8 +26,22 @@
   background: var(--violet);
   box-shadow: inset 0 -6px 0 var(--violet-deep);
 }
-.game-tools > :nth-child(5) {
-  grid-column: 6;
+.game-tools > :nth-child(6) {
+  grid-column: 7;
+}
+/* The way to everything else says its name, and evens out both sides. */
+.game-tool-button.game-tool-pause {
+  grid-column: span 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: auto;
+  padding-inline: 4px;
+  border-radius: 22px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 1;
 }
 .game-tool-button {
   --moves: 1px;
@@ -132,16 +146,17 @@
   box-shadow: inset 0 -7px 0 var(--yellow-lip);
 }
 /* Tucked under the bar, clear of the board's back corner. */
+/* Clear of the tags and the cards under the two top players. */
 .match-notes {
   position: absolute;
   top: calc(100% - 5px);
-  left: 16px;
+  left: max(66px, 700px - 50vw);
   display: grid;
   justify-items: start;
   gap: 3px;
 }
 .match-notes[data-end="right"] {
-  right: 16px;
+  right: max(66px, 700px - 50vw);
   left: auto;
   justify-items: end;
 }
@@ -178,22 +193,38 @@
   }
 }
 
-@media (max-width: 1000px) {
+/* A tablet held sideways: the tools stay as large as a finger, so the sound is
+   only in the settings and the pause button does without its word. */
+@media (max-width: 1240px) {
   .scoreboard {
     --clock: 96px;
   }
   .game-tools {
-    grid-template-columns: repeat(4, 38px) var(--clock) repeat(4, 38px);
+    grid-template-columns: repeat(4, 44px) var(--clock) repeat(4, 44px);
     gap: 4px;
     padding-inline: 8px;
   }
-  .game-tool-button {
-    width: 38px;
-    height: 38px;
-    border-width: var(--line-w-s);
+  .game-tools > :nth-child(6) {
+    grid-column: 6;
+  }
+  .game-tools .sound-toggle,
+  .game-tool-pause > span {
+    display: none;
+  }
+  .game-tool-button.game-tool-pause {
+    grid-column: auto;
+    width: 44px;
+    padding-inline: 0;
+    border-radius: 50%;
   }
   .match-clock {
     font-size: 24px;
+  }
+  .match-notes {
+    left: clamp(40px, 617px - 50vw, 110px);
+  }
+  .match-notes[data-end="right"] {
+    right: clamp(40px, 617px - 50vw, 110px);
   }
 }
 @media (max-width: 640px) {
@@ -207,7 +238,7 @@
     justify-items: center;
     height: 54px;
   }
-  .game-tools > :nth-child(5) {
+  .game-tools > :nth-child(6) {
     grid-column: auto;
   }
   .match-topbar {

@@ -180,7 +180,10 @@ describe("what a card is aimed at", () => {
       fact: "Pas de loyer pour Bea pendant 1 tour de plateau.",
     });
     const own: Lot[] = [{ tile: PARIS, owner: 0 }];
-    expect(aim("Shield", PARIS, own)(2).title).toBe("Un bouclier pour Paris");
+    expect(aim("Shield", PARIS, own)(2)).toMatchObject({
+      title: "Un bouclier pour Paris",
+      fact: "Ni attaque ni rachat pendant 3 tours de plateau.",
+    });
     expect(aim("Contractor", PARIS, own)(0)).toEqual({
       title: "Une maison de plus à Paris",
       fact: "C’est gratuit.",

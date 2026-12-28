@@ -1,4 +1,4 @@
-import type { BuildLevel } from "../../shared/board/index.js";
+import { type BuildLevel, CHANCE_AMOUNTS } from "../../shared/board/index.js";
 import {
   type GameEvent,
   getProperty,
@@ -6,8 +6,9 @@ import {
   powerCutLaps,
   propertyRefund,
   type Seat,
+  shieldRule,
 } from "../../shared/engine/index.js";
-import { ofName, translate as t } from "../i18n.js";
+import { en, ofName, translate as t } from "../i18n.js";
 import { money, tileName } from "./board-display.js";
 import type { ShowTone } from "./Show.js";
 
@@ -39,15 +40,15 @@ const isEffect = (event: GameEvent): event is Effect =>
 function built(level: BuildLevel, city: string): string {
   switch (level) {
     case 0:
-      return t(`Travaux à ${city}`, `Works in ${city}`);
+      return t(`Travaux à ${city}`, en`Works in ${city}`);
     case 1:
     case 2:
     case 3:
-      return t(`Une maison de plus à ${city}`, `One more house in ${city}`);
+      return t(`Une maison de plus à ${city}`, en`One more house in ${city}`);
     case 4:
-      return t(`Un hôtel à ${city}`, `A Hotel in ${city}`);
+      return t(`Un hôtel à ${city}`, en`A Hotel in ${city}`);
     case 5:
-      return t(`Un monument à ${city}`, `A Landmark in ${city}`);
+      return t(`Un monument à ${city}`, en`A Landmark in ${city}`);
   }
 }
 
@@ -83,8 +84,8 @@ export function describeAim(
   if (effect?.type === "ShieldBroken")
     return {
       title: hit
-        ? t(`Votre bouclier protège ${city}`, `Your shield protects ${city}`)
-        : t(`Un bouclier protège ${city}`, `A shield protects ${city}`),
+        ? t(`Votre bouclier protège ${city}`, en`Your shield protects ${city}`)
+        : t(`Un bouclier protège ${city}`, en`A shield protects ${city}`),
       fact: t(
         "L’attaque échoue et le bouclier se brise.",
         "The attack fails and the shield breaks.",
@@ -95,25 +96,25 @@ export function describeAim(
   switch (event.card) {
     case "Earthquake":
       return {
-        title: t(`${city} tremble`, `${city} shakes`),
+        title: t(`${city} tremble`, en`${city} shakes`),
         fact: hit
           ? t("Vous perdez un bâtiment.", "You lose a building.")
-          : t(`${victim} perd un bâtiment.`, `${victim} loses a building.`),
+          : t(`${victim} perd un bâtiment.`, en`${victim} loses a building.`),
         tone: attack,
       };
     case "Power Cut": {
       const laps = powerCutLaps(state.config);
-      const time = t(
-        `pendant ${laps} ${laps === 1 ? "tour" : "tours"} de plateau`,
-        `for ${laps} ${laps === 1 ? "lap" : "laps"}`,
-      );
+      const time =
+        laps === 1
+          ? t("pendant 1 tour de plateau", "for 1 lap")
+          : t(`pendant ${laps} tours de plateau`, en`for ${laps} laps`);
       return {
-        title: t(`${city} sans courant`, `No power in ${city}`),
+        title: t(`${city} sans courant`, en`No power in ${city}`),
         fact: hit
-          ? t(`Pas de loyer pour vous ${time}.`, `No rent for you ${time}.`)
+          ? t(`Pas de loyer pour vous ${time}.`, en`No rent for you ${time}.`)
           : t(
               `Pas de loyer pour ${victim} ${time}.`,
-              `No rent for ${victim} ${time}.`,
+              en`No rent for ${victim} ${time}.`,
             ),
         tone: attack,
       };
@@ -121,18 +122,18 @@ export function describeAim(
     case "Forced Sale": {
       const sold =
         effect?.type === "PropertyDowngraded"
-          ? t(`l’hôtel ${ofName(city)}`, `the Hotel in ${city}`)
+          ? t(`l’hôtel ${ofName(city)}`, en`the Hotel in ${city}`)
           : city;
       const amount = money(refundOf(event.tile, state, upcoming));
       return {
         title: hit
-          ? t(`Vous vendez ${sold}`, `You sell ${sold}`)
-          : t(`${victim} vend ${sold}`, `${victim} sells ${sold}`),
+          ? t(`Vous vendez ${sold}`, en`You sell ${sold}`)
+          : t(`${victim} vend ${sold}`, en`${victim} sells ${sold}`),
         fact: hit
-          ? t(`Vous récupérez ${amount}.`, `You get ${amount} back.`)
+          ? t(`Vous récupérez ${amount}.`, en`You get ${amount} back.`)
           : t(
               `${victim} récupère ${amount}.`,
-              `${victim} gets ${amount} back.`,
+              en`${victim} gets ${amount} back.`,
             ),
         tone: attack,
       };
@@ -143,27 +144,33 @@ export function describeAim(
       const given = tileName(effect.tile, state.config);
       const taken = tileName(effect.otherTile, state.config);
       const first = mine
-        ? t(`Vous recevez ${taken}`, `You get ${taken}`)
+        ? t(`Vous recevez ${taken}`, en`You get ${taken}`)
         : t(
             `${name(event.seat)} reçoit ${taken}`,
-            `${name(event.seat)} gets ${taken}`,
+            en`${name(event.seat)} gets ${taken}`,
           );
       const second = hit
-        ? t(`vous recevez ${given}`, `you get ${given}`)
-        : t(`${victim} reçoit ${given}`, `${victim} gets ${given}`);
+        ? t(`vous recevez ${given}`, en`you get ${given}`)
+        : t(`${victim} reçoit ${given}`, en`${victim} gets ${given}`);
       return {
-        title: t(`${given} contre ${taken}`, `${given} for ${taken}`),
+        title: t(`${given} contre ${taken}`, en`${given} for ${taken}`),
         fact: `${first}, ${second}.`,
         tone: attack,
       };
     }
     case "Shield":
       return {
-        title: t(`Un bouclier pour ${city}`, `A shield for ${city}`),
-        fact: t(
-          "Il arrêtera la prochaine attaque.",
-          "It will stop the next attack.",
-        ),
+        title: t(`Un bouclier pour ${city}`, en`A shield for ${city}`),
+        fact:
+          shieldRule(state.config) === "laps"
+            ? t(
+                `Ni attaque ni rachat pendant ${CHANCE_AMOUNTS.shieldLaps} tours de plateau.`,
+                en`No attack or buyout for ${CHANCE_AMOUNTS.shieldLaps} laps.`,
+              )
+            : t(
+                "Il arrêtera la prochaine attaque.",
+                "It will stop the next attack.",
+              ),
         tone: gift,
       };
     case "Gift": {
@@ -175,13 +182,13 @@ export function describeAim(
       return {
         title:
           me !== null && me === to
-            ? t(`${city} pour vous`, `${city} for you`)
-            : t(`${city} pour ${name(to)}`, `${city} for ${name(to)}`),
+            ? t(`${city} pour vous`, en`${city} for you`)
+            : t(`${city} pour ${name(to)}`, en`${city} for ${name(to)}`),
         fact: mine
-          ? t(`Vous offrez ${what}.`, `You give ${what}.`)
+          ? t(`Vous offrez ${what}.`, en`You give ${what}.`)
           : t(
               `${name(event.seat)} offre ${what}.`,
-              `${name(event.seat)} gives ${what}.`,
+              en`${name(event.seat)} gives ${what}.`,
             ),
         tone: here(to) ? "good" : here(event.seat) ? "bad" : "plain",
       };
@@ -211,10 +218,10 @@ export function describeAim(
         title,
         fact:
           me !== null && me === bill.from
-            ? t(`Vous payez ${paid}.`, `You pay ${paid}.`)
+            ? t(`Vous payez ${paid}.`, en`You pay ${paid}.`)
             : t(
                 `${name(bill.from)} paie ${paid}.`,
-                `${name(bill.from)} pays ${paid}.`,
+                en`${name(bill.from)} pays ${paid}.`,
               ),
         tone: here(bill.from) ? "bad" : gift,
       };
@@ -249,30 +256,48 @@ export function describeSale(
   const cities = tiles.map((tile) => tileName(tile, state.config));
   const what =
     cities.length > 2
-      ? t(`${cities.length} propriétés`, `${cities.length} properties`)
+      ? t(`${cities.length} propriétés`, en`${cities.length} properties`)
       : cities.join(t(" et ", " and "));
   const total = money(amount);
   const mine = me === seat;
   const debt = (seller?.cash ?? 0) < 0;
-  const owed =
-    creditor === null
-      ? { fr: "à la banque", en: "the bank" }
-      : me === creditor
-        ? { fr: "envers vous", en: "you" }
-        : {
-            fr: `envers ${state.players.find((player) => player.seat === creditor)?.name}`,
-            en: `${state.players.find((player) => player.seat === creditor)?.name}`,
-          };
+  /** Whose debt this pays, and to whom. */
+  const settled = () => {
+    if (creditor === null)
+      return mine
+        ? t(
+            `${total} pour régler votre dette à la banque.`,
+            en`${total} toward your debt to the bank.`,
+          )
+        : t(
+            `${total} pour régler sa dette à la banque.`,
+            en`${total} toward the debt to the bank.`,
+          );
+    if (me === creditor)
+      return t(
+        `${total} pour régler sa dette envers vous.`,
+        en`${total} toward the debt to you.`,
+      );
+    const other = state.players.find(
+      (player) => player.seat === creditor,
+    )?.name;
+    return mine
+      ? t(
+          `${total} pour régler votre dette envers ${other}.`,
+          en`${total} toward your debt to ${other}.`,
+        )
+      : t(
+          `${total} pour régler sa dette envers ${other}.`,
+          en`${total} toward the debt to ${other}.`,
+        );
+  };
   return {
     title: mine
-      ? t(`Vous vendez ${what}`, `You sell ${what}`)
-      : t(`${name} vend ${what}`, `${name} sells ${what}`),
+      ? t(`Vous vendez ${what}`, en`You sell ${what}`)
+      : t(`${name} vend ${what}`, en`${name} sells ${what}`),
     fact: debt
-      ? t(
-          `${total} pour régler ${mine ? "votre" : "sa"} dette ${owed.fr}.`,
-          `${total} toward ${mine ? "your" : "the"} debt to ${owed.en}.`,
-        )
-      : t(`La vente rapporte ${total}.`, `The sale brings in ${total}.`),
+      ? settled()
+      : t(`La vente rapporte ${total}.`, en`The sale brings in ${total}.`),
     tone: seats.includes(seat) ? "bad" : "plain",
   };
 }

@@ -2,7 +2,11 @@ import { useFrame } from "@react-three/fiber";
 import { type Ref, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { BOARD_SIZE } from "../../shared/board/index.js";
-import { getProperty, type PublicState } from "../../shared/engine/index.js";
+import {
+  getProperty,
+  type PublicState,
+  shieldActive,
+} from "../../shared/engine/index.js";
 import { type AmbientLife, lifeTime } from "./ambient.js";
 import { bake } from "./bake.js";
 import {
@@ -17,6 +21,8 @@ import {
 } from "./board-layout.js";
 import { championshipTagTexture } from "./board-textures.js";
 import { goldMatcap, haloTexture, trophyGeometry } from "./Landmarks.js";
+import { standing } from "./layers.js";
+import { SPINS } from "./painter.js";
 import { SHADES } from "./toon.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -39,7 +45,8 @@ export function championshipPole(state: PublicState | null, tile: number) {
     return screenTop(tile) < 0 && (tile % 8 === 1 || tile % 8 === 7)
       ? CORNER_POLE
       : POLE;
-  return state && getProperty(state, tile)?.shielded ? SHIELD_POLE : POLE;
+  const property = state && getProperty(state, tile);
+  return property && shieldActive(state, property) ? SHIELD_POLE : POLE;
 }
 
 /**
@@ -117,7 +124,7 @@ export function ChampionshipCup({
           toneMapped={false}
         />
       </sprite>
-      <mesh ref={cup} geometry={geometry} castShadow>
+      <mesh ref={cup} geometry={geometry} castShadow userData={SPINS}>
         <meshMatcapMaterial matcap={gold} side={THREE.DoubleSide} />
       </mesh>
       {tag && (
@@ -157,7 +164,10 @@ export default function ChampionshipMarker({
   const pole = championshipPole(state, host.tile);
   return (
     <group ref={markerRef}>
-      <mesh position={[x, LOT_TOP + pole / 2, z]}>
+      <mesh
+        position={[x, LOT_TOP + pole / 2, z]}
+        renderOrder={standing("pole")}
+      >
         <cylinderGeometry args={[0.017, 0.02, pole, 8]} />
         <meshToonMaterial gradientMap={SHADES} color="#d99a1e" />
       </mesh>

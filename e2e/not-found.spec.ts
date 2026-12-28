@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-test.use({ reducedMotion: "reduce" });
-
 for (const size of [
   { width: 1280, height: 720 },
   { width: 1440, height: 900 },
@@ -33,6 +31,14 @@ for (const size of [
         () => document.documentElement.scrollHeight > innerHeight,
       ),
     ).toBe(false);
+    // The page can be read before it is drawn, when the 3D board of the test
+    // before still keeps the browser busy. Chromium then refuses the picture.
+    await page.evaluate(
+      () =>
+        new Promise((drawn) =>
+          requestAnimationFrame(() => requestAnimationFrame(drawn)),
+        ),
+    );
     await page.screenshot({ path: `.local/not-found-${size.width}.png` });
     await home.press("Enter");
     await expect(

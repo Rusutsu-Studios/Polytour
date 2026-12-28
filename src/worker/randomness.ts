@@ -1,9 +1,4 @@
-import {
-  type Chain,
-  type ChainClient,
-  type ChainInfo,
-  fetchBeacon,
-} from "drand-client";
+import type { Chain, ChainClient, ChainInfo } from "drand-client";
 import { z } from "zod";
 import type {
   DiceCommitment,
@@ -119,6 +114,9 @@ export async function resolveDice(commitment: DiceCommitment): Promise<{
   ) {
     throw new Error("Invalid future-round commitment");
   }
+  // Setting up its curves takes longer than the rest of the Worker's start, and
+  // only a saved drand room needs them.
+  const { fetchBeacon } = await import("drand-client");
   let lastError: unknown;
   for (const relay of RELAYS) {
     try {

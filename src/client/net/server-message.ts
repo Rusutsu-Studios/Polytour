@@ -2,6 +2,7 @@ import { SEATS } from "../../shared/board/index.js";
 import type { GameEvent, PublicState } from "../../shared/engine/index.js";
 import type { ServerMessage } from "../../shared/protocol/index.js";
 import {
+  LinkKeySchema,
   PawnSchema,
   RoomConfigSchema,
   SeatSchema,
@@ -14,6 +15,7 @@ const botDifficulty = z.enum(["easy", "medium", "hard"]);
 const tile = z.number().int().min(0).max(31);
 const integer = z.number().int();
 const powerCutLaps = z.union([z.literal(1), z.literal(3)]);
+const shieldRule = z.enum(["laps", "one-attack"]);
 const pause = z
   .discriminatedUnion("kind", [
     z.object({
@@ -27,6 +29,7 @@ const pause = z
       kind: z.literal("paused"),
       requestedBy: seat,
       startedAt: integer.nonnegative(),
+      unattended: z.literal(true).optional(),
     }),
   ])
   .nullable();
@@ -63,6 +66,8 @@ const publicState = z.object({
       startExtraRoll: z.boolean().optional(),
       debtLimitedToAssets: z.boolean().optional(),
       powerCutLaps: powerCutLaps.optional(),
+      shieldRule: shieldRule.optional(),
+      unusableCardPay: z.boolean().optional(),
       hotelsAllowed: z.boolean().optional(),
       botDifficulty: botDifficulty.optional(),
       turnOrderRule: z.enum(["clockwise", "shuffled"]).optional(),
@@ -94,6 +99,7 @@ const publicState = z.object({
       level: integer.min(0).max(5),
       powerCutUntilLap: integer.optional(),
       shielded: z.literal(true).optional(),
+      shieldUntilLap: integer.optional(),
     }),
   ),
   turnOrder: z.array(seat),
@@ -198,6 +204,8 @@ const event = z.custom<GameEvent>((value) => {
         power: integer.min(1).max(100).optional(),
       })
       .safeParse(value).success;
+  if (value.type === "ShieldRaised")
+    return z.object({ untilLap: integer.optional() }).safeParse(value).success;
   if (value.type === "SaleConfirmed")
     return z
       .object({
@@ -225,6 +233,7 @@ const lobby = z.object({
   roomCode: z.string(),
   hostSeat: seat,
   locked: z.boolean().default(false),
+  streamer: z.literal(true).optional(),
   waiting: z
     .array(
       z.object({
@@ -236,6 +245,17 @@ const lobby = z.object({
       }),
     )
     .default([]),
+  screens: z
+    .array(
+      z.object({
+        id: z.string(),
+        online: z.boolean(),
+        asks: z.literal(true).optional(),
+      }),
+    )
+    .optional(),
+  tv: z.literal(true).optional(),
+  inStep: z.literal(true).optional(),
   status: z.enum(["lobby", "playing", "finished"]),
   config: RoomConfigSchema,
   boardRule: z.enum(["country", "legacy"]).default("country"),
@@ -254,6 +274,8 @@ const lobby = z.object({
   startExtraRoll: z.boolean().optional(),
   chanceRule: z.enum(["reworked", "original"]).default("reworked"),
   powerCutLaps: powerCutLaps.optional(),
+  shieldRule: shieldRule.optional(),
+  unusableCardPay: z.boolean().optional(),
   turnOrderRule: z.enum(["clockwise", "shuffled"]).optional(),
   festivalDistribution: z.enum(["spread", "random"]).optional(),
   resortFestivals: z.boolean().optional(),
@@ -269,6 +291,8 @@ const lobby = z.object({
         controller: seat.nullable().default(null),
         absent: z.boolean().optional(),
         missed: integer.nonnegative().optional(),
+        devices: integer.min(2).optional(),
+        tvOnly: z.literal(true).optional(),
       }),
     )
     // Rooms opened before the table grew to eight places keep their four.
@@ -302,12 +326,15 @@ const envelope = z.discriminatedUnion("type", [
     you: z.object({
       seat: seat.nullable(),
       member: z.string().nullable().default(null),
+      screen: z.string().optional(),
+      linked: z.literal(true).optional(),
     }),
     seq: integer.nonnegative(),
     snapshot: state.nullable(),
     lobby,
     randomness: randomness.nullable(),
     roomDebugVersion: z.number().int().positive().optional(),
+    stepVersion: integer.positive().optional(),
   }),
   z.object({
     type: z.literal("events"),
@@ -318,6 +345,13 @@ const envelope = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("lobby"), lobby }),
   z.object({ type: z.literal("ack"), id: z.string() }),
+  z.object({
+    type: z.literal("link"),
+    id: z.string(),
+    seat,
+    key: LinkKeySchema,
+    expiresAt: z.number(),
+  }),
   z.object({
     type: z.literal("reject"),
     id: z.string(),
@@ -331,6 +365,9 @@ const envelope = z.discriminatedUnion("type", [
   }),
   randomness.extend({ type: z.literal("randomness") }),
   z.object({ type: z.literal("considering"), seat, tile: tile.nullable() }),
+  z.object({ type: z.literal("shown"), seq: integer.positive() }),
+  z.object({ type: z.literal("skip"), seq: integer.positive() }),
+  z.object({ type: z.literal("music"), startsAt: integer, late: integer }),
   z.object({ type: z.literal("pong"), t: z.number(), serverNow: z.number() }),
   z.object({
     type: z.literal("room-diagnostics"),

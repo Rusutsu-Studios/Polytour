@@ -348,29 +348,26 @@
     width: calc(100 * var(--uvw) - 20px);
   }
 }
-@media (max-width: 640px) {
-  .strip-head {
-    left: 12px;
-  }
-  .strip-ribbon {
-    padding-inline: 12px;
-    font-size: 18px;
-  }
-  .strip-piece {
-    padding-top: 15px;
-  }
-  .strip-side:empty + .strip-confirm {
-    grid-column: 1 / -1;
-    width: 100%;
-    min-height: 60px;
-  }
+/* A tablet lying down leaves little between the corners: the buttons go under
+   the words. */
+@media (max-width: 1180px) {
   .decision-strip {
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
+    flex-wrap: wrap;
   }
   .strip-piece {
-    grid-column: 1 / -1;
+    flex: 1 1 100%;
   }
-  .strip-side {
-    grid-column: 1;
+  .strip-side:not(:empty) {
+    display: flex;
+    flex: 1 1 auto;
+  }
+  .strip-side .button {
+    flex: 1 1 auto;
+  }
+  .decision-strip .strip-confirm {
+    flex: 1 1 130px;
+    width: auto;
+    min-height: 48px;
   }
 }

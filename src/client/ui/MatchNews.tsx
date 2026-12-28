@@ -9,7 +9,7 @@ import {
   type Seat,
 } from "../../shared/engine/index.js";
 import { director, useDirector } from "../director/director.js";
-import { useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 import { money, tileName } from "./board-display.js";
 import { cardSubject } from "./CardArt.js";
 import PlayerAvatar from "./PlayerAvatar.js";
@@ -127,11 +127,11 @@ export default function MatchNews({
                   {news.seat === own
                     ? t(
                         `Vous jouez à la place de ${news.before}.`,
-                        `You now play in ${news.before}’s seat.`,
+                        en`You now play in ${news.before}’s seat.`,
                       )
                     : t(
                         `${news.name} remplace ${news.before}.`,
-                        `${news.name} replaces ${news.before}.`,
+                        en`${news.name} replaces ${news.before}.`,
                       )}
                 </p>
               </>
@@ -150,17 +150,17 @@ export default function MatchNews({
                       {news.renewed
                         ? t(
                             `Le championnat continue à ${news.city}`,
-                            `The championship stays in ${news.city}`,
+                            en`The championship stays in ${news.city}`,
                           )
                         : t(
                             `Le championnat est à ${news.city}`,
-                            `The championship is in ${news.city}`,
+                            en`The championship is in ${news.city}`,
                           )}
                       {news.name && (
                         <small>
                           {t(
                             `Loyer chez ${news.name} : ${money(news.rent)}`,
-                            `Rent at ${news.name}’s: ${money(news.rent)}`,
+                            en`Rent at ${news.name}’s: ${money(news.rent)}`,
                           )}
                         </small>
                       )}

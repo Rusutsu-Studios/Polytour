@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { translate as t } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import Brand from "./Brand.js";
@@ -8,6 +9,7 @@ import "./AppHeader.css";
 
 /** Header of every page outside a match. */
 export default function AppHeader({
+  tv,
   streamer,
   onStreamerChange,
   settingsOpen,
@@ -17,6 +19,8 @@ export default function AppHeader({
   leaving,
   leaveDisabled,
 }: {
+  /** The way to the television mode, always the first piece. */
+  tv: ReactNode;
   streamer: boolean;
   /** Absent once inside a room, where the choice moves to the settings. */
   onStreamerChange?: (enabled: boolean) => void;
@@ -32,6 +36,7 @@ export default function AppHeader({
     <header className="topbar">
       <Brand />
       <div className="topbar-right">
+        {tv}
         {onStreamerChange && (
           <StreamerToggle enabled={streamer} onChange={onStreamerChange} />
         )}
@@ -50,7 +55,7 @@ export default function AppHeader({
         </button>
         <button type="button" className="text-button" onClick={onHelp}>
           <Icon name="book" size={21} />
-          <span>{t("Comment jouer", "How to play")}</span>
+          <span>{t("Manuel", "Manual")}</span>
         </button>
         {onLeave && (
           <ActionButton

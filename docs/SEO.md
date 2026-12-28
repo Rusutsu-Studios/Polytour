@@ -21,8 +21,8 @@ players, city purchases, construction, private games and server bots.
 
 ## Language
 
-French is the default. English remains a local display preference stored in
-`polytour.locale`; both languages use the same URL. `src/client/seo.ts` updates
+French is the default. English, German, Spanish and Italian are local display
+preferences; every language uses the same URL. `src/client/seo.ts` updates
 the document language, title, description and localized social metadata with
 the language choice, including on a later visit or a browser storage change.
 Canonical and share URLs stay fixed. There are no separate indexed language
@@ -42,14 +42,15 @@ On every other origin, including Worker Previews and local development,
 `X-Robots-Tag: noindex, nofollow` header on Worker responses. It excludes API and
 WebSocket paths and advertises no sitemap; `/sitemap.xml` responds with 404.
 On production, private
-room and invitation HTML (`/rooms/:roomCode` and `/?room=…`) carries the same
+room and invitation HTML (`/rooms/:roomCode` and `/?room=…`), and the short address to
+type on a television (`/tv`), carry the same
 directive and `Cache-Control: no-store`. API and WebSocket routes stay excluded
 from indexing. These directives control crawler behavior; room access continues
 to use the existing room protocol and seat capabilities. HTTP noindex remains
 effective when the common app HTML contains an index directive: crawlers apply
 the more restrictive rule. See Google's [robots directive documentation](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag).
 
-The Worker serves the homepage and legacy room routes as app HTML, redirects
+The Worker serves the homepage, `/tv` and legacy room routes as app HTML, redirects
 `/index.html` to `/` with 308 while preserving its query, and returns 404 for
 unknown pages. Static assets use Cloudflare's asset handler directly. The
 `not_found_handling: "none"` setting prevents a missing image, icon or arbitrary

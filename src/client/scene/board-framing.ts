@@ -8,6 +8,8 @@ import {
   isCorner,
   LOT_TOP,
   tileCenter,
+  tileSide,
+  tileSize,
 } from "./board-layout.js";
 import { CUP_PEAKS } from "./ChampionshipMarker.js";
 import { LANDMARK_PEAKS } from "./Landmarks.js";
@@ -15,6 +17,8 @@ import { LANDMARK_PEAKS } from "./Landmarks.js";
 export type BoardOrientation = { yaw: number; pitch: number };
 export const DEFAULT_BOARD_ORIENTATION: BoardOrientation = { yaw: 0, pitch: 0 };
 export const BOARD_DRAG_THRESHOLD = 8;
+/** A finger that taps always slides a little. */
+export const TOUCH_DRAG_THRESHOLD = 13;
 const YAW_PER_PIXEL = 0.0025;
 const PITCH_PER_PIXEL = 0.0015;
 const QUARTER_TURN = Math.PI / 2;
@@ -28,12 +32,17 @@ export const BOARD_ELEVATION = {
 } as const;
 const SCREEN_RIGHT = new THREE.Vector3(1, 0, -1).normalize();
 
-/** A downward drag climbs the viewing dome; yaw allows a full turn. */
+/**
+ * A downward drag climbs the viewing dome; yaw allows a full turn. The pitch is
+ * counted from the resting view, which leans on a phone.
+ */
 export function rotateBoardOrientation(
   orientation: BoardOrientation,
   dx: number,
   dy: number,
+  lean = 0,
 ): BoardOrientation {
+  const rest = BOARD_ELEVATION.default + lean;
   const fullTurn = Math.PI * 2;
   return {
     yaw:
@@ -43,8 +52,8 @@ export function rotateBoardOrientation(
       Math.PI,
     pitch: THREE.MathUtils.clamp(
       orientation.pitch + dy * PITCH_PER_PIXEL,
-      BOARD_ELEVATION.min - BOARD_ELEVATION.default,
-      BOARD_ELEVATION.max - BOARD_ELEVATION.default,
+      BOARD_ELEVATION.min - rest,
+      BOARD_ELEVATION.max - rest,
     ),
   };
 }
@@ -72,6 +81,63 @@ export function boardViewRotation(
     .multiply(yaw);
 }
 
+/** A point of the window, as a ray in the board's own space. */
+function boardRay(
+  camera: THREE.Camera,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  rotation: THREE.Quaternion,
+): THREE.Ray {
+  const raycaster = new THREE.Raycaster();
+  raycaster.setFromCamera(
+    new THREE.Vector2((x / width) * 2 - 1, 1 - (y / height) * 2),
+    camera,
+  );
+  return raycaster.ray.applyMatrix4(
+    new THREE.Matrix4().makeRotationFromQuaternion(rotation).invert(),
+  );
+}
+
+/**
+ * The space a finger means: a whole lot is narrower than a fingertip on a
+ * phone, so the nearest of `tiles` counts, up to `reach` pixels away.
+ */
+export function nearestLot(
+  camera: THREE.OrthographicCamera,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  rotation: THREE.Quaternion,
+  tiles: readonly number[],
+  reach: number,
+): number | null {
+  if (!width || !height) return null;
+  const spot = boardRay(camera, width, height, x, y, rotation).intersectPlane(
+    new THREE.Plane(new THREE.Vector3(0, 1, 0), -LOT_TOP),
+    new THREE.Vector3(),
+  );
+  if (!spot) return null;
+  let nearest: number | null = null;
+  let best = (reach * (camera.right - camera.left)) / (camera.zoom * width);
+  for (const tile of tiles) {
+    const [centerX, centerZ] = tileCenter(tile);
+    const [along, depth] = tileSize(tile);
+    const turned = tileSide(tile) % 2 === 1;
+    const away = Math.hypot(
+      Math.max(0, Math.abs(spot.x - centerX) - (turned ? depth : along) / 2),
+      Math.max(0, Math.abs(spot.z - centerZ) - (turned ? along : depth) / 2),
+    );
+    if (away < best) {
+      best = away;
+      nearest = tile;
+    }
+  }
+  return nearest;
+}
+
 export function boardScreenHit(
   camera: THREE.Camera,
   width: number,
@@ -81,15 +147,7 @@ export function boardScreenHit(
   rotation: THREE.Quaternion,
 ): boolean {
   if (!width || !height) return false;
-  const raycaster = new THREE.Raycaster();
-  raycaster.setFromCamera(
-    new THREE.Vector2((x / width) * 2 - 1, 1 - (y / height) * 2),
-    camera,
-  );
-  const inverse = new THREE.Matrix4()
-    .makeRotationFromQuaternion(rotation)
-    .invert();
-  const localRay = raycaster.ray.clone().applyMatrix4(inverse);
+  const localRay = boardRay(camera, width, height, x, y, rotation);
   const edge = BOARD_HALF + 0.08;
   const box = new THREE.Box3(
     new THREE.Vector3(-edge, BOARD_BOTTOM, -edge),
@@ -137,6 +195,93 @@ export function rollButtonTop(height: number, ui: number) {
   );
 }
 
+/**
+ * What the page itself leaves to the board, in window pixels from each side of
+ * its layer: on a phone, where the pieces around it are not those of a desktop.
+ */
+export type BoardRoom = {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+};
+/** The highest a phone looks from by itself: above it, buildings lose their walls. */
+const LEANING_ELEVATION = (56 * Math.PI) / 180;
+
+/**
+ * How much more from above the board is seen at rest. An upright phone gives it
+ * all its width and more height than it needs: seen from higher, the same board
+ * fills that height, and its lots and their words grow with it.
+ */
+export function boardLean(
+  width: number,
+  height: number,
+  room: BoardRoom | null,
+): number {
+  if (!room) return 0;
+  const across = Math.max(1, width - room.left - room.right);
+  const high = Math.max(1, height - room.top - room.bottom);
+  // What stands on the board takes the last tenth.
+  const elevation = Math.asin(Math.min(1, (0.9 * high) / across));
+  return (
+    THREE.MathUtils.clamp(
+      elevation,
+      BOARD_ELEVATION.default,
+      LEANING_ELEVATION,
+    ) - BOARD_ELEVATION.default
+  );
+}
+
+/** A board in its layer, before any zoom and any pan. */
+export type BoardFrame = {
+  readonly width: number;
+  readonly height: number;
+  readonly unitsPerPixel: number;
+  /** What the board fills, seen by the camera. */
+  readonly bounds: THREE.Box3;
+  /** The size and the middle of what the board may fill, in pixels. */
+  readonly available: BoardPan;
+  readonly middle: BoardPan;
+};
+
+/** At a close view, either edge can be brought into the HUD's free band. */
+export const boardPanLimit = (
+  { bounds, available, unitsPerPixel }: BoardFrame,
+  axis: "x" | "y",
+  zoom: number,
+) =>
+  Math.max(
+    0,
+    (bounds.max[axis] -
+      bounds.min[axis] -
+      (available[axis] * unitsPerPixel) / zoom) /
+      2,
+  );
+
+/** The one projection of the board. It runs at every frame of a close-up. */
+export function aimBoardCamera(
+  camera: THREE.OrthographicCamera,
+  { width, height, unitsPerPixel, bounds, middle }: BoardFrame,
+  zoom: number,
+  panX: number,
+  panY: number,
+) {
+  const centerX =
+    (bounds.min.x + bounds.max.x) / 2 -
+    ((middle.x - width / 2) * unitsPerPixel) / zoom -
+    panX;
+  const centerY =
+    (bounds.min.y + bounds.max.y) / 2 +
+    ((middle.y - height / 2) * unitsPerPixel) / zoom -
+    panY;
+  camera.left = centerX - (width * unitsPerPixel) / 2;
+  camera.right = centerX + (width * unitsPerPixel) / 2;
+  camera.top = centerY + (height * unitsPerPixel) / 2;
+  camera.bottom = centerY - (height * unitsPerPixel) / 2;
+  camera.zoom = zoom;
+  camera.updateProjectionMatrix();
+}
+
 /** The scene and its DOM lot labels use exactly the same projection. */
 export function frameBoard(
   camera: THREE.OrthographicCamera,
@@ -147,6 +292,7 @@ export function frameBoard(
   requestedPan: BoardPan = CENTERED_BOARD,
   ui = 1,
   rotation = new THREE.Quaternion(),
+  room: BoardRoom | null = null,
 ) {
   const zoom = Number.isFinite(requestedZoom)
     ? THREE.MathUtils.clamp(requestedZoom, BOARD_ZOOM.min, BOARD_ZOOM.max)
@@ -158,13 +304,23 @@ export function frameBoard(
         top: (MATCH_FRAME.clock + MATCH_FRAME.air) * ui,
         bottom: rollButtonTop(height, ui) + MATCH_FRAME.air * ui,
         side: width * 0.04,
+        ...room,
       };
+  const left = room?.left ?? insets.side;
+  const right = room?.right ?? insets.side;
+  const rest = boardViewRotation({
+    yaw: 0,
+    pitch: boardLean(width, height, room),
+  });
   const bounds = new THREE.Box3();
   const referenceBounds = new THREE.Box3();
   const point = new THREE.Vector3();
   const add = (x: number, y: number, z: number) => {
     referenceBounds.expandByPoint(
-      point.set(x, y, z).applyMatrix4(camera.matrixWorldInverse),
+      point
+        .set(x, y, z)
+        .applyQuaternion(rest)
+        .applyMatrix4(camera.matrixWorldInverse),
     );
     bounds.expandByPoint(
       point
@@ -184,38 +340,37 @@ export function frameBoard(
     add(x, LOT_TOP + (isCorner(tile) ? 0.95 : 0.8), z);
   }
   for (const [x, y, z] of PEAKS) add(x, y, z);
-  const availableWidth = Math.max(1, width - insets.side * 2);
-  const availableHeight = Math.max(1, height - insets.top - insets.bottom);
-  // Orbit changes foreshortening, never the player's projection scale.
-  const unitsPerPixel = Math.max(
-    (referenceBounds.max.x - referenceBounds.min.x) / availableWidth,
-    (referenceBounds.max.y - referenceBounds.min.y) / availableHeight,
-  );
-  // At a close view, either edge can be brought into the HUD's free band.
+  const available = {
+    x: Math.max(1, width - left - right),
+    y: Math.max(1, height - insets.top - insets.bottom),
+  };
+  const frame: BoardFrame = {
+    width,
+    height,
+    // Orbit changes foreshortening, never the player's projection scale.
+    unitsPerPixel: Math.max(
+      (referenceBounds.max.x - referenceBounds.min.x) / available.x,
+      (referenceBounds.max.y - referenceBounds.min.y) / available.y,
+    ),
+    bounds,
+    available,
+    middle: { x: left + available.x / 2, y: insets.top + available.y / 2 },
+  };
   const limits = {
-    x: Math.max(
-      0,
-      (bounds.max.x - bounds.min.x - (availableWidth * unitsPerPixel) / zoom) /
-        2,
-    ),
-    y: Math.max(
-      0,
-      (bounds.max.y - bounds.min.y - (availableHeight * unitsPerPixel) / zoom) /
-        2,
-    ),
+    x: boardPanLimit(frame, "x", zoom),
+    y: boardPanLimit(frame, "y", zoom),
   };
   const pan = clampBoardPan(requestedPan, limits);
-  const centerX = (bounds.min.x + bounds.max.x) / 2 - pan.x;
-  const pixelY = insets.top + availableHeight / 2;
-  const centerY =
-    (bounds.min.y + bounds.max.y) / 2 +
-    ((pixelY - height / 2) * unitsPerPixel) / zoom -
-    pan.y;
-  camera.left = centerX - (width * unitsPerPixel) / 2;
-  camera.right = centerX + (width * unitsPerPixel) / 2;
-  camera.top = centerY + (height * unitsPerPixel) / 2;
-  camera.bottom = centerY - (height * unitsPerPixel) / 2;
-  camera.zoom = zoom;
-  camera.updateProjectionMatrix();
-  return { unitsPerPixel: unitsPerPixel / zoom, limits, pan, bounds, insets };
+  aimBoardCamera(camera, frame, zoom, pan.x, pan.y);
+  return {
+    unitsPerPixel: frame.unitsPerPixel / zoom,
+    limits,
+    pan,
+    bounds,
+    insets,
+    /** The middle of what the board may fill, in the pixels of its layer. */
+    middle: frame.middle,
+    /** The same view before its zoom and its pan. */
+    frame,
+  };
 }

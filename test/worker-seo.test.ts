@@ -158,6 +158,7 @@ describe("Document indexing and routing", () => {
     "/?utm_source=test&room=ABC234",
     "/?room=",
     "/rooms/ABC123",
+    "/tv",
   ])(
     "preserves private navigation %s without indexing or caching it",
     async (path) => {
@@ -183,20 +184,32 @@ describe("Document indexing and routing", () => {
     expect(response.headers.get("X-Robots-Tag")).toBe(NO_INDEX);
   });
 
-  it.each(["/does-not-exist", "/en", "/rooms/ABC234/details", "/missing.png"])(
-    "returns a real 404 for unmatched Worker navigation %s",
+  it.each(["/TV", "/Tv", "/tv/", "/TV/"])(
+    "finds the television address typed as %s",
     async (path) => {
-      const assets = appAssets();
-      const response = await request(
-        `${PRODUCTION_ORIGIN}${path}`,
-        assets.bindings,
-      );
-      expect(response.status).toBe(404);
-      expect(await response.json()).toEqual({ error: "Not found" });
-      expect(response.headers.get("X-Robots-Tag")).toBe(NO_INDEX);
-      expect(assets.fetch).not.toHaveBeenCalled();
+      const response = await request(`${PRODUCTION_ORIGIN}${path}`);
+      expect(response.status).toBe(308);
+      expect(response.headers.get("Location")).toBe("/tv");
     },
   );
+
+  it.each([
+    "/does-not-exist",
+    "/en",
+    "/tvs",
+    "/rooms/ABC234/details",
+    "/missing.png",
+  ])("returns a real 404 for unmatched Worker navigation %s", async (path) => {
+    const assets = appAssets();
+    const response = await request(
+      `${PRODUCTION_ORIGIN}${path}`,
+      assets.bindings,
+    );
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "Not found" });
+    expect(response.headers.get("X-Robots-Tag")).toBe(NO_INDEX);
+    expect(assets.fetch).not.toHaveBeenCalled();
+  });
 });
 
 describe("Service crawl directives", () => {

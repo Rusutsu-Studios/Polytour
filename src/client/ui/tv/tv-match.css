@@ -1,0 +1,103 @@
+/* A match on a television: the pieces around the board, read from the sofa. The
+   window rules of a desktop do not apply here, whatever its pixels: every size
+   below is on the 1280 by 720 page that stage.ts enlarges. */
+:root[data-tv]
+:is(.contextual-action, .decision-popup, .city-card-dialog, .tool-drawer) {
+  --hud-zoom: var(--tv-tray-zoom, 1);
+}
+
+/* The clock stands alone: the buttons of a television are in TvBar. */
+:root[data-tv] .scoreboard {
+  --clock: 168px;
+}
+:root[data-tv] .game-tools {
+  visibility: hidden;
+}
+:root[data-tv] .match-clock {
+  height: 72px;
+  font-size: 38px;
+}
+:root[data-tv] .match-clock[data-long] {
+  font-size: 31px;
+}
+:root[data-tv] .match-clock[role="img"] {
+  font-size: 54px;
+}
+
+:root[data-tv] .player-roster .player-card {
+  --medallion: 104px;
+  --hang: 122px;
+}
+:root[data-tv] .player-roster .player-card[data-corner] .player-name {
+  max-width: 212px;
+  font-size: 21px;
+}
+:root[data-tv] .player-roster .player-card[data-corner] .player-cash {
+  min-width: 190px;
+  height: 56px;
+  font-size: calc(29px * min(1, 9 / var(--glyphs, 9)));
+}
+:root[data-tv] .player-tags > :is(span:not(.held-hand), button) {
+  font-size: 17px;
+}
+:root[data-tv] .player-turn {
+  font-size: 19px;
+}
+:root[data-tv] .match-connection:not(:empty) {
+  gap: 10px;
+  padding: 7px 16px 9px;
+  font-size: 22px;
+}
+
+/* Without WebGL the ring stands between the two columns of players. */
+:root[data-tv] .game-shell .flat-board {
+  inset: 88px 0 116px;
+  grid-template-columns: 1.15fr repeat(7, minmax(0, 1fr)) 1.15fr;
+  grid-template-rows: 1.15fr repeat(7, minmax(0, 1fr)) 1.15fr;
+  gap: 3px;
+  width: 662px;
+  padding: 9px 9px 15px;
+  overflow: visible;
+  zoom: var(--ui-zoom);
+}
+
+/* Nobody presses anything here: the way on is told, in large letters. */
+:root[data-tv] .results-leader-note {
+  font-size: 1.6em;
+  font-weight: 800;
+  line-height: 1.3;
+}
+:root[data-tv] .end-tools {
+  justify-content: flex-end;
+}
+:root[data-tv] .end-tools .button {
+  flex: 0 1 auto;
+  padding-inline: 1.2em;
+}
+:root[data-tv] .game-shell .flat-board button {
+  padding-inline: 0;
+  font-size: 12px;
+  letter-spacing: -0.02em;
+}
+:root[data-tv] .game-shell .flat-board button > b {
+  font-size: 16px;
+}
+/* The picture above the name everywhere: a narrow space has no room beside. */
+:root[data-tv] .game-shell .flat-board button:has(> .space-art) {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  justify-items: center;
+  row-gap: 0;
+  font-size: 11px;
+}
+:root[data-tv] .game-shell .flat-board button > .space-art {
+  justify-self: center;
+  width: 32px;
+  height: 21px;
+}
+/* "Are you still there?" stands over the plate of whoever plays meanwhile. The
+   plate and the question do not share their zoom. */
+:root[data-tv] .contextual-action:has(.still-here) {
+  bottom: calc(118px * var(--tv-zoom, 1) / var(--tv-tray-zoom, 1));
+}

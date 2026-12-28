@@ -67,7 +67,7 @@ components:
 ## Overview
 
 **The board is the game, and the interface is the box of toys around it.** The
-board fills the PC viewport on a sunburst sky. Everything the player touches is a
+board fills the screen of a PC or a television on a sunburst sky. Everything the player touches is a
 thick, bright piece that looks good to press, and the big events of a match take
 the whole window like a television show.
 
@@ -233,10 +233,22 @@ strips and special squares are smooth and light.
 
 ## Layout
 
-PC browser play with a mouse and keyboard is the priority. Validate 1280x720 as
-the minimum, 1440x900 and 1920x1080 as the main targets, and check 2560x1440 and
-3840x2160. A required action never needs page scrolling. Mobile is best effort: the
-same pieces stack on a narrow window without a layout of their own.
+Three kinds of screens, one box of toys: the same pieces, colours and figurines, laid out
+for how each screen is held and looked at. A required action never needs page scrolling
+on any of them.
+
+| Screen | What leads | Reached with |
+| --- | --- | --- |
+| PC | The board, players in the corners, the choice at the lower centre | A mouse and keyboard |
+| Phone, whole game | The board and the current choice | A thumb: targets of at least 44 px, clear of the notch and the home bar |
+| Phone in front of a television | The player's own choice, cash and affairs, without a board | A thumb, often without looking |
+| Television | The board and what happens to everybody, read from a sofa | Nothing, or four arrows and OK |
+
+On a PC, validate 1280x720 as the minimum, 1440x900 and 1920x1080 as the main targets,
+and check 2560x1440 and 3840x2160. The rest of this section describes that layout.
+Check a phone both ways up and a television at 1920x1080. What a phone in the hand
+says to its player, the television does not repeat; what the table must see is never on
+one phone only.
 
 **Two ways to scale**, never mixed in one element:
 
@@ -283,6 +295,10 @@ the height left between the clock and the roll button, at every size of the inte
 **The home** is one white console with a violet plate, beside the board, with a
 single large Play button. The header, the board, the six middles and the footer each
 have their own room, down to a 1366 by 650 window, and the page does not scroll.
+For a player who closed the tab of a game or quit a running match, a white strip stands on
+the console in place of the four pieces: what waits, the room code, their name, one violet
+button and a small cross to give the seat up. Nothing else on the page moves when it
+arrives, and Play keeps the only yellow.
 **The lobby** shows characters as cards side by side, the
 room code as a ticket to copy, and the start button always in view. Each card is lit
 behind its figurine, so a figurine stands out on its own colour. The lock stands beside
@@ -401,7 +417,7 @@ to every player of that screen. A spectator only ever sees notes.
 - Pieces act: `PawnPortrait` takes a `mood` (calm, joy, sad, shock, asleep, dizzy) and
   hops, leans, jolts, lies down or sways.
 
-The pause icon opens a compact menu with Continue, Settings and Leave. A solo match pauses immediately; closing the menu or continuing resumes it. Multiplayer keeps running until every human agrees to a request in this menu. The vote names each human and their answer, including people sharing a screen, and expires after 30 seconds. One request is allowed per room every five minutes. An accepted pause freezes turns and clocks, and Resume game is available to any human; dismissing the multiplayer menu keeps the match paused with a toolbar status that reopens it. Personal settings share one panel between the lobby gear and the pause subpage. The settings sheet keeps one size: a rail lists the categories with an icon each and holds the language, and the page beside it scrolls. Each setting is one row, its name on the left and its control on the right: a segmented choice, a switch or a slider. Video contains graphics, the middle of the board, persisted board size, the view lock, default view and fullscreen, and fits without scrolling. Accessibility holds streamer mode and offers System, On and Off for reduced motion. One versioned browser preference record migrates the previous language, graphics and motion choices, and synchronizes open tabs. A category appears only once it has something to set. Audio holds the mute switch, one volume for the music and one for the sound effects, and the credits. Debug is always available. Only while it is open does the app measure the HTTP round trip to a same-origin static Cloudflare asset, every five seconds while visible and online. Debug shows the host and Cloudflare entry point (code, location and region). In development or with ?debug, a tiny bottom-right indicator such as `AMS · 42 ms` shares this stream and keeps refreshing outside Debug. Local execution and unavailable entry-point metadata are explicit. The separate sliders icon displays the fixed room rules; the invitation icon displays the room code.
+The pause icon opens a compact menu with Continue, Settings and Leave. A solo match pauses immediately; closing the menu or continuing resumes it. On a phone in front of a television, which has no toolbar for it, the menu also mutes the sound, opposite its close button, and its settings open on Audio. Multiplayer keeps running until every human agrees to a request in this menu. The vote names each human and their answer, including people sharing a screen, and expires after 30 seconds. One request is allowed per room every five minutes. An accepted pause freezes turns and clocks, and Resume game is available to any human; dismissing the multiplayer menu keeps the match paused with a toolbar status that reopens it. A match that everybody left pauses by itself: whoever comes back finds the menu open, with a line that says why. Personal settings share one panel between the lobby gear and the pause subpage. The settings sheet keeps one size: a rail lists the categories with an icon each and holds the language, and the page beside it scrolls. Each setting is one row, its name on the left and its control on the right: a segmented choice, a switch or a slider. Video contains graphics, the middle of the board, persisted board size, the view lock, default view and fullscreen, and fits without scrolling. Accessibility holds streamer mode and offers System, On and Off for reduced motion. One versioned browser preference record migrates the previous language, graphics and motion choices, and synchronizes open tabs. A category appears only once it has something to set. Audio holds the mute switch, one volume for the music and one for the sound effects, and the credits. Debug is always available. Only while it is open does the app measure the HTTP round trip to a same-origin static Cloudflare asset, every five seconds while visible and online. Debug shows the host and Cloudflare entry point (code, location and region). In development or with ?debug, a tiny bottom-right indicator such as `AMS · 42 ms` shares this stream and keeps refreshing outside Debug. Local execution and unavailable entry-point metadata are explicit. The separate sliders icon displays the fixed room rules; the invitation icon displays the room code.
 
 The expanded Debug sheet keeps actual transport measurements separate: static Cloudflare HTTP and room WebSocket round trips. Connected players' ingress POPs and regions converge toward one GameRoom containing SQLite. Jurisdiction and physical DO host/DC placeholder rows are omitted, and no precise Worker-to-DO latency is inferred from subtracting these different measurements. A small timestamped RTT chart breaks gaps and includes readable summary values; room-diagnostic traffic stops as soon as the view closes or becomes hidden. The static HUD probe continues while the visible match is connected and its indicator is on screen (development or ?debug).
 
@@ -534,7 +550,8 @@ itself.
 
 ## Words
 
-French is the default and English is complete. Buttons name the real action. A dialog
+French is the default; English, German, Spanish and Italian are complete, and a label
+leaves room for the longest of them ([LANGUAGES.md](docs/LANGUAGES.md)). Buttons name the real action. A dialog
 never repeats its title or its figures in a sentence. A complete country is a
 **monopole** in French and a monopoly in English. Explain the server's fresh
 random draws honestly, and never suggest a public proof for them; saved drand rooms
@@ -545,15 +562,15 @@ shared screen, the sentence names the player.
 
 ## Do's and Don'ts
 
-- Do keep the whole board dominant at every desktop size.
+- Do keep the whole board dominant at every desktop size and on a television.
 - Do keep the corner players and the required action visible together.
 - Do keep one yellow action per screen.
 - Do support two to eight players; nothing assumes four.
-- Do preserve mouse and keyboard access, distinct player colours and reduced motion.
+- Do preserve mouse, keyboard and touch access, distinct player colours and reduced motion.
 - Do use original drawings and the confirmed France-to-world geography.
 - Don't write in uppercase with letter spacing, and don't put a pill on everything.
 - Don't use blurred shadows, glows, glass, gradient text or a coloured left stripe.
 - Don't nest a card in a card, or repeat identical icon, title and text tiles.
 - Don't rebuild the match as a dashboard, permanent sidebar or scrolling panel stack.
-- Don't claim new desktop tests or frame rates passed before measured evidence exists.
+- Don't claim new tests or frame rates, on a PC, a phone or a television, passed before measured evidence exists.
 - Don't mutate rules, money, ownership, turn order or dice in rendering code.

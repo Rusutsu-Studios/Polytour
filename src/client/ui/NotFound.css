@@ -12,6 +12,11 @@
   top: 20px;
   right: 24px;
 }
+.not-found .language-lost {
+  max-width: 240px;
+  margin-top: 6px;
+  font-size: 14px;
+}
 .not-found-sign {
   grid-column: 1 / -1;
   width: 100%;

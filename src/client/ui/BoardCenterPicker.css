@@ -124,6 +124,8 @@
     position: static;
     width: auto;
     margin: 0 auto 6px;
+    /* Safari places a legend by this, not by its margins. */
+    text-align: center;
     translate: none;
   }
   .board-center-picker .center-tile {

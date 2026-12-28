@@ -12,7 +12,7 @@ import {
   type PublicState,
   type Seat,
 } from "../../shared/engine/index.js";
-import { getLocale, translate } from "../i18n.js";
+import { getLocale, localeTag, translate, words } from "../i18n.js";
 import { PLAYER_COLORS } from "./player-colors.js";
 
 export { PLAYER_COLORS };
@@ -62,19 +62,19 @@ export const playerStyle = (seat: Seat) =>
     "--player-text": PLAYER_TEXTS[seat],
     "--player-shade": PLAYER_SHADES[seat],
   }) as CSSProperties;
-const PAWN_NAMES: Readonly<Record<PawnId, readonly [string, string]>> = {
-  car: ["Voiture", "Car"],
-  balloon: ["Montgolfière", "Balloon"],
-  duck: ["Canard", "Duck"],
-  "top-hat": ["Haut-de-forme", "Top hat"],
-  ship: ["Voilier", "Sailing ship"],
-  train: ["Locomotive", "Steam engine"],
-  cat: ["Chat", "Cat"],
-  scooter: ["Scooter", "Scooter"],
-  dog: ["Chien", "Dog"],
-  globe: ["Globe", "Globe"],
-  suitcase: ["Valises", "Suitcases"],
-  dino: ["Dinosaure", "Dinosaur"],
+const PAWN_NAMES: Readonly<Record<PawnId, ReturnType<typeof words>>> = {
+  car: words("Voiture", "Car"),
+  balloon: words("Montgolfière", "Balloon"),
+  duck: words("Canard", "Duck"),
+  "top-hat": words("Haut-de-forme", "Top hat"),
+  ship: words("Voilier", "Sailing ship"),
+  train: words("Locomotive", "Steam engine"),
+  cat: words("Chat", "Cat"),
+  scooter: words("Scooter", "Scooter"),
+  dog: words("Chien", "Dog"),
+  globe: words("Globe", "Globe"),
+  suitcase: words("Valises", "Suitcases"),
+  dino: words("Dinosaure", "Dinosaur"),
 };
 export function pawnName(pawn: PawnId) {
   return translate(...PAWN_NAMES[pawn]);
@@ -96,167 +96,90 @@ export const REGION_COLORS = {
 } as const;
 // One country per colour group, from France to Japan; resorts sit between.
 export const TILE_NAMES = [
-  "Départ",
-  "Lyon",
-  "Marseille",
-  "Paris",
-  "Seychelles",
-  "Naples",
-  "Milan",
-  "Rome",
-  "Île paisible",
-  "Faro",
-  "Porto",
-  "Lisbonne",
-  "Surprise",
-  "Hambourg",
-  "Maldives",
-  "Berlin",
-  "Championnat",
-  "Genève",
-  "Bora Bora",
-  "Zurich",
-  "Surprise",
-  "Chicago",
-  "Los Angeles",
-  "New York",
-  "Tour du monde",
-  "Hawaï",
-  "Busan",
-  "Séoul",
-  "Surprise",
-  "Osaka",
-  "Impôts",
-  "Tokyo",
+  words("Départ", "Start"),
+  words("Lyon", "Lyon"),
+  words("Marseille", "Marseille"),
+  words("Paris", "Paris"),
+  words("Seychelles", "Seychelles"),
+  words("Naples", "Naples"),
+  words("Milan", "Milan"),
+  words("Rome", "Rome"),
+  words("Île paisible", "Island"),
+  words("Faro", "Faro"),
+  words("Porto", "Porto"),
+  words("Lisbonne", "Lisbon"),
+  words("Surprise", "Chance"),
+  words("Hambourg", "Hamburg"),
+  words("Maldives", "Maldives"),
+  words("Berlin", "Berlin"),
+  words("Championnat", "Championship"),
+  words("Genève", "Geneva"),
+  words("Bora Bora", "Bora Bora"),
+  words("Zurich", "Zurich"),
+  words("Surprise", "Chance"),
+  words("Chicago", "Chicago"),
+  words("Los Angeles", "Los Angeles"),
+  words("New York", "New York"),
+  words("Tour du monde", "World tour"),
+  words("Hawaï", "Hawaii"),
+  words("Busan", "Busan"),
+  words("Séoul", "Seoul"),
+  words("Surprise", "Chance"),
+  words("Osaka", "Osaka"),
+  words("Impôts", "Taxes"),
+  words("Tokyo", "Tokyo"),
 ] as const;
-export const LEVEL_NAMES = [
-  "Terrain",
-  "1 maison",
-  "2 maisons",
-  "3 maisons",
-  "Hôtel",
-  "Monument",
-] as const;
-const ENGLISH_TILE_NAMES = [
-  "Start",
-  "Lyon",
-  "Marseille",
-  "Paris",
-  "Seychelles",
-  "Naples",
-  "Milan",
-  "Rome",
-  "Island",
-  "Faro",
-  "Porto",
-  "Lisbon",
-  "Chance",
-  "Hamburg",
-  "Maldives",
-  "Berlin",
-  "Championship",
-  "Geneva",
-  "Bora Bora",
-  "Zurich",
-  "Chance",
-  "Chicago",
-  "Los Angeles",
-  "New York",
-  "World tour",
-  "Hawaii",
-  "Busan",
-  "Seoul",
-  "Chance",
-  "Osaka",
-  "Taxes",
-  "Tokyo",
-] as const;
-const ENGLISH_LEVEL_NAMES = [
-  "Land",
-  "1 house",
-  "2 houses",
-  "3 houses",
-  "Hotel",
-  "Landmark",
+const LEVEL_NAMES = [
+  words("Terrain", "Land"),
+  words("1 maison", "1 house"),
+  words("2 maisons", "2 houses"),
+  words("3 maisons", "3 houses"),
+  words("Hôtel", "Hotel"),
+  words("Monument", "Landmark"),
 ] as const;
 const LEGACY_TILE_NAMES = [
-  "Départ",
-  "Roubaix",
-  "Saint-Étienne",
-  "Surprise",
-  "Grenade",
-  "Côte d’Azur",
-  "Valence",
-  "Séville",
-  "Île paisible",
-  "Porto",
-  "Lisbonne",
-  "Rome",
-  "Chypre",
-  "Milan",
-  "Surprise",
-  "Berlin",
-  "Championnat",
-  "Prague",
-  "Vienne",
-  "Surprise",
-  "Londres",
-  "Dubaï",
-  "Montréal",
-  "New York",
-  "Grand voyage",
-  "Sydney",
-  "Singapour",
-  "Séoul",
-  "Bali",
-  "Impôts",
-  "Osaka",
-  "Tokyo",
-] as const;
-const LEGACY_ENGLISH_TILE_NAMES = [
-  "Start",
-  "Roubaix",
-  "Saint-Étienne",
-  "Chance",
-  "Granada",
-  "French Riviera",
-  "Valencia",
-  "Seville",
-  "Island",
-  "Porto",
-  "Lisbon",
-  "Rome",
-  "Cyprus",
-  "Milan",
-  "Chance",
-  "Berlin",
-  "Championship",
-  "Prague",
-  "Vienna",
-  "Chance",
-  "London",
-  "Dubai",
-  "Montréal",
-  "New York",
-  "World tour",
-  "Sydney",
-  "Singapore",
-  "Seoul",
-  "Bali",
-  "Taxes",
-  "Osaka",
-  "Tokyo",
+  words("Départ", "Start"),
+  words("Roubaix", "Roubaix"),
+  words("Saint-Étienne", "Saint-Étienne"),
+  words("Surprise", "Chance"),
+  words("Grenade", "Granada"),
+  words("Côte d’Azur", "French Riviera"),
+  words("Valence", "Valencia"),
+  words("Séville", "Seville"),
+  words("Île paisible", "Island"),
+  words("Porto", "Porto"),
+  words("Lisbonne", "Lisbon"),
+  words("Rome", "Rome"),
+  words("Chypre", "Cyprus"),
+  words("Milan", "Milan"),
+  words("Surprise", "Chance"),
+  words("Berlin", "Berlin"),
+  words("Championnat", "Championship"),
+  words("Prague", "Prague"),
+  words("Vienne", "Vienna"),
+  words("Surprise", "Chance"),
+  words("Londres", "London"),
+  words("Dubaï", "Dubai"),
+  words("Montréal", "Montréal"),
+  words("New York", "New York"),
+  words("Grand voyage", "World tour"),
+  words("Sydney", "Sydney"),
+  words("Singapour", "Singapore"),
+  words("Séoul", "Seoul"),
+  words("Bali", "Bali"),
+  words("Impôts", "Taxes"),
+  words("Osaka", "Osaka"),
+  words("Tokyo", "Tokyo"),
 ] as const;
 type BoardConfig = Pick<GameConfig, "boardRule">;
 export function tileName(index: number, config?: BoardConfig): string {
   const legacy = config !== undefined && boardRule(config) === "legacy";
-  return translate(
-    (legacy ? LEGACY_TILE_NAMES : TILE_NAMES)[index] ?? "",
-    (legacy ? LEGACY_ENGLISH_TILE_NAMES : ENGLISH_TILE_NAMES)[index] ?? "",
-  );
+  const name = (legacy ? LEGACY_TILE_NAMES : TILE_NAMES)[index];
+  return name ? translate(...name) : "";
 }
 export function levelName(level: number): string {
-  return translate(LEVEL_NAMES[level] ?? "", ENGLISH_LEVEL_NAMES[level] ?? "");
+  const name = LEVEL_NAMES[level];
+  return name ? translate(...name) : "";
 }
 export function tileColor(index: number, config?: BoardConfig) {
   const tile = getBoard(config)[index];
@@ -294,18 +217,50 @@ export function tilePosition(index: number): [number, number] {
 export function pawnOffset(seat: Seat): [number, number] {
   return [seat % 2 === 0 ? -0.19 : 0.19, seat < 2 ? -0.18 : 0.18];
 }
+const formatters = new Map<string, Intl.NumberFormat>();
+/**
+ * Making a formatter costs some fifty times more than using it, and every
+ * amount on screen is written again whenever the match is drawn: each is kept.
+ */
+function digits(
+  value: number,
+  locale: string,
+  limit: "maximumFractionDigits" | "maximumSignificantDigits",
+  count: number,
+) {
+  const key = `${locale} ${limit} ${count}`;
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, { [limit]: count });
+    formatters.set(key, formatter);
+  }
+  return formatter.format(value);
+}
 /** Exact amount with grouped digits (1 800 000), for balances players track. */
 export function fullMoney(value: number) {
-  return new Intl.NumberFormat(getLocale() === "fr" ? "fr-FR" : "en-GB", {
-    maximumFractionDigits: 0,
-  }).format(value);
+  const locale = getLocale() === "fr" ? "fr-FR" : localeTag();
+  return digits(value, locale, "maximumFractionDigits", 0);
+}
+/** At most three digits (12,5 M, 891 k): a fortune on a phone's small pieces. */
+export function shortMoney(value: number) {
+  const millions = Math.abs(value) >= 999_500;
+  const scaled = value / (millions ? 1_000_000 : 1000);
+  if (Math.abs(value) < 1000) return money(value);
+  const locale = localeTag();
+  return `${digits(scaled, locale, "maximumSignificantDigits", 3)}\u00a0${millions ? "M" : "k"}`;
 }
 /** Compact amount (1,2 M, 80 k). The unit never starts a line on its own. */
 export function money(value: number) {
-  const locale = getLocale() === "fr" ? "fr-CH" : "en-GB";
+  const locale = localeTag();
+  const compact = (scaled: number, fraction: number) =>
+    digits(scaled, locale, "maximumFractionDigits", fraction);
   if (Math.abs(value) >= 1_000_000)
-    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value / 1_000_000)}\u00a0M`;
-  if (Math.abs(value) >= 1000)
-    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value / 1000)}\u00a0k`;
-  return new Intl.NumberFormat(locale).format(value);
+    return `${compact(value / 1_000_000, 2)}\u00a0M`;
+  if (Math.abs(value) >= 1000) return `${compact(value / 1000, 1)}\u00a0k`;
+  return compact(value, 3);
+}
+/** An amount to compare at a glance: 7,4 M, 645 k. */
+export function roundMoney(value: number) {
+  const step = Math.abs(value) >= 999_500 ? 100_000 : 1000;
+  return money(Math.round(value / step) * step);
 }

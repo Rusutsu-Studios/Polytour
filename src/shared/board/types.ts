@@ -26,6 +26,12 @@ export type WorldTourRule = "free-and-own" | "free-first";
  * adds only the Escape card to it (`escapeCard`).
  */
 export type ChanceRule = "reworked" | "original";
+/**
+ * How long a Shield protects. "laps" (rules version 17) keeps every attack and
+ * buyout away for some of the owner's laps; "one-attack" (older saves) absorbs
+ * the next attack card, then breaks, and lets buyouts through.
+ */
+export type ShieldRule = "laps" | "one-attack";
 export type ResortId = 1 | 2 | 3 | 4;
 
 export type CityTile = {

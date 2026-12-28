@@ -18,11 +18,22 @@ import {
   DEFAULT_BOARD_ORIENTATION,
   nearestDiagonalYaw,
   rotateBoardOrientation,
+  TOUCH_DRAG_THRESHOLD,
 } from "./board-framing.js";
+import { whenQuiet } from "./when-quiet.js";
+
+/** Above this, one finger moves a close view instead of turning the board. */
+const CLOSE_VIEW = 1.05;
+/** How long the wheel stands still before the zoom it chose is saved. */
+const ZOOM_CHOSEN_MS = 250;
 
 /**
  * User gestures change only framing; game animation remains with the Director.
  * Orbit is free while the board is held; at rest it shows a diagonal.
+ *
+ * On a phone the board is small: two fingers bring what lies between them
+ * closer, one finger then moves the view, and a close view goes where the game
+ * happens.
  */
 export function useBoardView({
   layer,
@@ -39,6 +50,10 @@ export function useBoardView({
   orientation,
   onOrientation,
   canStartGesture,
+  phone,
+  lean,
+  middle,
+  follow,
 }: {
   layer: RefObject<HTMLElement | null>;
   enabled: boolean;
@@ -54,6 +69,14 @@ export function useBoardView({
   orientation: BoardOrientation;
   onOrientation: (orientation: BoardOrientation) => void;
   canStartGesture: (x: number, y: number) => boolean;
+  /** The board has the room a phone leaves it. */
+  phone: boolean;
+  /** The pitch of the resting view, on top of the camera's own. */
+  lean: number;
+  /** The middle of the board's room, in the pixels of the layer. */
+  middle: BoardPan;
+  /** Where the game happens, and the pan that shows it in the middle. */
+  follow: { tile: number; pan: BoardPan } | null;
 }) {
   const [pan, setPan] = useState(CENTERED_BOARD);
   const latest = useRef({
@@ -68,6 +91,10 @@ export function useBoardView({
     orientation,
     onOrientation,
     canStartGesture,
+    phone,
+    lean,
+    middle,
+    follow,
   });
   latest.current = {
     enabled,
@@ -81,6 +108,10 @@ export function useBoardView({
     orientation,
     onOrientation,
     canStartGesture,
+    phone,
+    lean,
+    middle,
+    follow,
   };
   const effectivePan = useMemo(() => clampBoardPan(pan, limits), [pan, limits]);
   const currentPan = useRef(effectivePan);
@@ -88,8 +119,22 @@ export function useBoardView({
   const resetTween = useRef<gsap.core.Tween | null>(null);
   // Separate from the reset: zooming interrupts a reset but not a settle.
   const settleTween = useRef<gsap.core.Tween | null>(null);
+  const followTween = useRef<gsap.core.Tween | null>(null);
+  const stopFollow = useCallback(() => {
+    followTween.current?.kill();
+    followTween.current = null;
+  }, []);
+  const held = useRef(false);
   const previousResetKey = useRef(resetKey);
   const previousZoom = useRef(requestedZoom);
+  // A turn of the wheel is dozens of zooms. Each one shows at once, but to save it
+  // draws the whole match again: only the last one is.
+  const [chosenZoom] = useState(() =>
+    whenQuiet(ZOOM_CHOSEN_MS, (chosen: number) => {
+      previousZoom.current = chosen;
+      latest.current.onZoom?.(chosen);
+    }),
+  );
   const stopReset = useCallback(() => {
     resetTween.current?.kill();
     resetTween.current = null;
@@ -126,11 +171,40 @@ export function useBoardView({
       },
     });
   }, []);
+  /** Eases a phone's view to another zoom, on the space where the game is. */
+  const showCloser = useCallback(
+    (zoom: number, seconds: number) => {
+      stopFollow();
+      const { pan: target } = latest.current.follow ?? { pan: CENTERED_BOARD };
+      const show = (view: BoardPan & { zoom: number }) => {
+        latest.current.zoom = view.zoom;
+        latest.current.onViewZoom(view.zoom);
+        setPan({ x: view.x, y: view.y });
+      };
+      if (latest.current.reducedMotion) {
+        show({ ...target, zoom });
+        return;
+      }
+      const view = { ...currentPan.current, zoom: latest.current.zoom };
+      followTween.current = gsap.to(view, {
+        ...target,
+        zoom,
+        duration: seconds,
+        ease: "power2.inOut",
+        onUpdate: () => show(view),
+        onComplete: () => {
+          followTween.current = null;
+        },
+      });
+    },
+    [stopFollow],
+  );
   const resetView = useCallback(() => {
     stopReset();
     stopSettle();
-    previousZoom.current = BOARD_ZOOM.default;
-    latest.current.onZoom?.(BOARD_ZOOM.default);
+    stopFollow();
+    chosenZoom.set(BOARD_ZOOM.default);
+    chosenZoom.flush();
     if (latest.current.reducedMotion) {
       setPan(CENTERED_BOARD);
       latest.current.onOrientation(DEFAULT_BOARD_ORIENTATION);
@@ -159,7 +233,7 @@ export function useBoardView({
         resetTween.current = null;
       },
     });
-  }, [stopReset, stopSettle]);
+  }, [stopReset, stopSettle, stopFollow, chosenZoom]);
 
   // Menu reset works even while direct gestures are locked.
   useLayoutEffect(() => {
@@ -168,19 +242,45 @@ export function useBoardView({
       resetView();
     } else if (previousZoom.current !== requestedZoom) {
       previousZoom.current = requestedZoom;
+      chosenZoom.drop();
       stopReset();
       // The slider can interrupt a reset halfway through its turn.
       settleYaw();
-      onViewZoom(requestedZoom);
+      if (phone) showCloser(requestedZoom, 0.4);
+      else onViewZoom(requestedZoom);
     }
-  }, [resetKey, requestedZoom, onViewZoom, resetView, stopReset, settleYaw]);
+  }, [
+    resetKey,
+    requestedZoom,
+    onViewZoom,
+    resetView,
+    stopReset,
+    settleYaw,
+    phone,
+    showCloser,
+    chosenZoom,
+  ]);
+  // Only a view brought closer hides part of the board, and loses the pawn.
+  const followed = follow?.tile ?? null;
+  useEffect(() => {
+    if (!phone || followed === null || held.current) return;
+    if (latest.current.zoom > CLOSE_VIEW) showCloser(latest.current.zoom, 0.7);
+  }, [phone, followed, showCloser]);
   useEffect(
     () => () => {
       stopReset();
       stopSettle();
+      stopFollow();
     },
-    [stopReset, stopSettle],
+    [stopReset, stopSettle, stopFollow],
   );
+  useEffect(() => {
+    window.addEventListener("pagehide", chosenZoom.flush);
+    return () => {
+      window.removeEventListener("pagehide", chosenZoom.flush);
+      chosenZoom.flush();
+    };
+  }, [chosenZoom]);
   useEffect(() => {
     if (!reducedMotion) return;
     if (resetTween.current) resetView();
@@ -210,7 +310,8 @@ export function useBoardView({
     let panGesture = false;
     let hovered = false;
     let controlHeld = false;
-    let pinch: { distance: number; zoom: number } | null = null;
+    let pinch: { distance: number; zoom: number; middle: BoardPan } | null =
+      null;
     const active = (allowLocked = false) =>
       latest.current.enabled &&
       (allowLocked || !latest.current.locked) &&
@@ -225,16 +326,41 @@ export function useBoardView({
     const changeZoom = (value: number) => {
       stopReset();
       const next = clampBoardZoom(value);
-      previousZoom.current = next;
       latest.current.onViewZoom(next);
-      latest.current.onZoom?.(next);
       latest.current.zoom = next;
+      chosenZoom.set(next);
       // A reset stopped halfway still ends on a diagonal; a held board waits.
       if (pointers.size === 0) settleYaw();
     };
     const distance = () => {
       const [a, b] = [...pointers.values()];
       return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    /** Halfway between the two fingers, in the pixels of the layer. */
+    const halfway = () => {
+      const [a, b] = [...pointers.values()];
+      const box = element.getBoundingClientRect();
+      return { x: (a.x + b.x) / 2 - box.left, y: (a.y + b.y) / 2 - box.top };
+    };
+    /** Zooms a phone's view on what is under the fingers, and moves with them. */
+    const pinchView = (from: NonNullable<typeof pinch>) => {
+      stopReset();
+      const { zoom: before, unitsPerPixel: units, middle } = latest.current;
+      const zoom = Math.min(
+        BOARD_ZOOM.max,
+        Math.max(BOARD_ZOOM.min, (from.zoom * distance()) / from.distance),
+      );
+      const next = (units * before) / zoom;
+      const now = halfway();
+      const then = from.middle;
+      from.middle = now;
+      latest.current.zoom = zoom;
+      latest.current.unitsPerPixel = next;
+      latest.current.onViewZoom(zoom);
+      setPan((value) => ({
+        x: value.x + (now.x - middle.x) * next - (then.x - middle.x) * units,
+        y: value.y - (now.y - middle.y) * next + (then.y - middle.y) * units,
+      }));
     };
     const capture = (pointerId: number) => {
       if (element.hasPointerCapture(pointerId)) return;
@@ -258,6 +384,8 @@ export function useBoardView({
       if (resetTween.current) changeZoom(latest.current.zoom);
       // After changeZoom, which can start a settle: the hand takes over.
       stopSettle();
+      stopFollow();
+      held.current = true;
       event.preventDefault();
       const point = { x: event.clientX, y: event.clientY };
       pointers.set(event.pointerId, point);
@@ -265,7 +393,9 @@ export function useBoardView({
         start = point;
         last = point;
         dragged = false;
-        panGesture = event.shiftKey;
+        panGesture =
+          event.shiftKey ||
+          (latest.current.phone && latest.current.zoom > CLOSE_VIEW);
         element.dataset.boardDragging = "false";
       } else if (pointers.size === 2) {
         dragged = true;
@@ -273,6 +403,7 @@ export function useBoardView({
         pinch = {
           distance: Math.max(1, distance()),
           zoom: latest.current.zoom,
+          middle: halfway(),
         };
         for (const pointerId of pointers.keys()) capture(pointerId);
       }
@@ -284,6 +415,7 @@ export function useBoardView({
       }
       if (!active()) {
         pointers.clear();
+        held.current = false;
         pinch = null;
         element.dataset.boardDragging = "false";
         settleYaw();
@@ -292,13 +424,17 @@ export function useBoardView({
       const point = { x: event.clientX, y: event.clientY };
       pointers.set(event.pointerId, point);
       if (pointers.size >= 2 && pinch) {
-        changeZoom((pinch.zoom * distance()) / pinch.distance);
+        if (latest.current.phone) pinchView(pinch);
+        else changeZoom((pinch.zoom * distance()) / pinch.distance);
         event.preventDefault();
         return;
       }
       if (
         !dragged &&
-        Math.hypot(point.x - start.x, point.y - start.y) >= BOARD_DRAG_THRESHOLD
+        Math.hypot(point.x - start.x, point.y - start.y) >=
+          (event.pointerType === "touch"
+            ? TOUCH_DRAG_THRESHOLD
+            : BOARD_DRAG_THRESHOLD)
       ) {
         element.focus({ preventScroll: true });
         dragged = true;
@@ -323,6 +459,7 @@ export function useBoardView({
             latest.current.orientation,
             dx,
             dy,
+            latest.current.lean,
           );
           latest.current.orientation = next;
           latest.current.onOrientation(next);
@@ -338,8 +475,18 @@ export function useBoardView({
       pointers.delete(event.pointerId);
       if (element.hasPointerCapture(event.pointerId))
         element.releasePointerCapture(event.pointerId);
-      if (pointers.size < 2) pinch = null;
+      if (pointers.size < 2 && pinch) {
+        pinch = null;
+        if (latest.current.phone) {
+          // The other finger goes on with the view it now has. The preference
+          // keeps steps of a tenth, the view stays as the fingers left it.
+          panGesture = latest.current.zoom > CLOSE_VIEW;
+          chosenZoom.set(clampBoardZoom(latest.current.zoom));
+          chosenZoom.flush();
+        }
+      }
       if (pointers.size === 0) {
+        held.current = false;
         element.dataset.boardDragging = "false";
         // Also after a plain click or a pan: either may have stopped a settle.
         settleYaw();
@@ -428,6 +575,14 @@ export function useBoardView({
       window.removeEventListener("keyup", keyup);
       window.removeEventListener("blur", blur);
     };
-  }, [layer, resetView, stopReset, stopSettle, settleYaw]);
+  }, [
+    layer,
+    resetView,
+    stopReset,
+    stopSettle,
+    stopFollow,
+    settleYaw,
+    chosenZoom,
+  ]);
   return effectivePan;
 }

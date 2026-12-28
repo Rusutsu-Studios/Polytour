@@ -16,7 +16,8 @@
   <sub><i>Screenshot might not be up to date.</i></sub>
 </p>
 
-A multiplayer property-strategy board game for PC browsers. Two to eight players travel from
+A multiplayer property-strategy board game that runs in the browser of a PC, a phone or a
+television. Two to eight players travel from
 French cities to Tokyo, buy land, build, pay rent and compete for monopolies on an
 original Three.js toy board. Cloudflare Workers and one SQLite Durable Object per
 room own the rules, persistence and WebSockets.
@@ -33,8 +34,8 @@ players. The default preset is 2 M starting cash, 400 k per lap, three festivals
 line/triple monopoly wins and a two-hour maximum. Room settings can be adjusted before
 starting.
 
-French and English are available from the welcome header and the in-game view
-settings. Language changes update cards, decisions, board labels and tools while
+The game is in French, English, German, Spanish and Italian: choose in the settings, at
+home or during a match. Language changes update cards, decisions, board labels and tools while
 preserving the current room. Three quick sliders sit beside the welcome board;
 the lobby's full settings dialog covers every rule and supports precise values. See [LANGUAGES.md](docs/LANGUAGES.md).
 
@@ -45,15 +46,39 @@ without Hotels at all. Existing rooms preserve
 their earlier construction rule; create a fresh room to try the new progression.
 
 The current visual target is a viewport-filling isometric board with compact
-player HUDs at its corners (two per corner from five players on), a contextual action area and discreet menus. Play with
-a mouse and keyboard. The minimum desktop target is 1280×720; the main review
+player HUDs at its corners (two per corner from five players on), a contextual action
+area and discreet menus. Play with a mouse and keyboard on a PC, where the minimum target is 1280×720 and the main review
 sizes are 1440×900 and 1920×1080. Journal, dice information, instructions and tile details
-open on demand. Mobile is best effort and is not required for this checkpoint.
+open on demand. Phones and televisions are supported too, with their own layouts.
 
 Each roll uses fresh server `crypto.getRandomValues` on Cloudflare, with uniform
 rejection sampling and no external beacon wait. Clients cannot choose the dice;
 there are no paid gameplay advantages. New-room settings no longer offer drand.
 Saved drand rooms retain their committed-round verification and proof export.
+
+## Ways to play
+
+Everybody plays in the same room and needs only a browser. These mix freely in one match,
+and anybody can change their mind while it runs.
+
+| You have | How it works |
+| --- | --- |
+| A PC | The whole game with a mouse and keyboard. Players beside you can share it. |
+| A phone | The whole game, with your fingers. |
+| A television with a browser, and phones | Open `polytour.fun/tv` on the television. It shows the board and a QR code; whoever scans it plays from their phone. |
+| A PC plugged into a television, and your phone | Show the table on the PC, scan your own code with your phone and answer from there. If the phone goes, the PC takes your answers again. |
+| Friends at home and friends elsewhere | Those at home play around the television, the others join with the room code on their PC or phone. |
+| Players who share your PC and have a phone | Each scans their own code and goes on with the same money and cities on their phone. |
+
+A room shows on four screens at most, and a player can use four devices at once.
+
+One button, "Mode TV", holds all of it on every device: what this screen shows (the board,
+a controller or the television), a code for one more phone and the address for one more
+television. It is at the top of the home screen, of the room and of the match.
+
+"Streamer" is for a screen that is filmed. The room code and its QR codes show only while
+a button is held down, and the room leader accepts everyone who comes in. When the room
+leader turns it on, the code is hidden on the screens of all the other players too.
 
 ## Play locally
 
@@ -64,11 +89,15 @@ pnpm install
 pnpm dev
 ```
 
-Open the displayed local URL in a desktop browser, choose a name and press Play, then
+Open the displayed local URL in a browser, choose a name and press Play, then
 add bots or send the room code to friends. Friends must use the same reachable
-server; separate browser tabs share saved credentials, so use separate browser profiles/private
-windows for different seats. Refreshing resumes your seat. A disconnected human
-is temporarily controlled by a bot after 60 seconds and regains control on return.
+server. Each browser tab keeps its own seat, so several tabs can play several people.
+Refreshing resumes your seat. After closing the tab or quitting a running match, the
+home screen offers to resume it while the room still exists, for seven days at most.
+While others play on, a disconnected human is temporarily controlled by a bot after 60
+seconds and regains control on return. When the last connected player goes, the match
+pauses at once; it goes on by itself if somebody is back within a minute, and otherwise
+waits for a tap.
 
 Invitation links open a nickname-only join screen. Enter joins that room; it does
 not create a bot game. The room code stays off the invitation screen. Leave returns
@@ -103,8 +132,10 @@ Set `POLYTOUR_BASE_URL` to a branch Preview URL to run
 fixture in `client-flow.spec.ts` requires the local Vite development server.
 
 After a desktop UI change, verify all three desktop sizes, a complete four-seat
-match, keyboard focus, contextual decisions, overlay dismissal and reduced
-motion. Record actual results in `docs/PLAYABLE_CHECKPOINT.md`; previous browser
+match, keyboard focus, contextual decisions, overlay dismissal, Potato PC
+and Toaster. After a phone or television change, verify a phone both ways up and a
+1920×1080 television, each with what the others see at the same time. Record actual
+results in `docs/PLAYABLE_CHECKPOINT.md`; previous browser
 results do not establish that the replacement layout passes.
 
 ## Prototype boundaries
@@ -114,9 +145,8 @@ implemented. Intermediate prices, rents, cards and festival behavior are still
 prototype rules; exact reference parity and balance need further playtesting.
 Accounts, matchmaking, rankings and premium artwork remain planned.
 The scene uses original procedural geometry and an accessible light board when
-WebGL is unavailable. Earlier mobile-emulation checks are historical evidence,
-not a requirement for the desktop redesign. A dedicated touch layout or phone
-performance pass can be planned later.
+WebGL is unavailable. No result on a real phone or television, frame rate included, has
+been recorded yet: an emulated browser does not replace one.
 
 Feature branches have isolated Worker Preview storage. Production deploys from
 `main`; see the architecture document before deploying.

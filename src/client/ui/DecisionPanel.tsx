@@ -6,11 +6,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { getBoard, ruleEconomy } from "../../shared/board/index.js";
 import {
   type Action,
   boardRule,
-  economyRule,
   isLegalAction,
   legalActions,
   type PublicState,
@@ -18,21 +16,14 @@ import {
 } from "../../shared/engine/index.js";
 import type { RandomnessStatus } from "../../shared/protocol/index.js";
 import { useDirector } from "../director/director.js";
-import { ofName, useLocale } from "../i18n.js";
-import { money, PLAYER_COLORS, tileName } from "./board-display.js";
+import { en, useLocale } from "../i18n.js";
+import { PLAYER_COLORS } from "./board-display.js";
 import { boardPickActions } from "./board-pick.js";
 import CityIllustration from "./CityIllustration.js";
-import { cardName } from "./chance-display.js";
 import DecisionTimer from "./DecisionTimer.js";
 import DecisionTray from "./DecisionTray.js";
-import {
-  actionKey,
-  actionLabel,
-  cardTargetCopy,
-  decisionCopy,
-  rollAgainCopy,
-  settledSale,
-} from "./decision-copy.js";
+import { actionKey, actionLabel, settledSale } from "./decision-copy.js";
+import { championshipCopy, decisionHeading } from "./decision-options.js";
 import { buildShortfall } from "./decision-shortfall.js";
 import { catchFocus } from "./keyboard-focus.js";
 import PickStrip from "./PickStrip.js";
@@ -57,10 +48,8 @@ export type DecisionPanelProps = {
   act: (action: Action) => void;
   blocked: boolean;
   randomness: RandomnessStatus | null;
-  selected: number | null;
   /** The properties chosen so far in a forced sale, in the order of the clicks. */
   saleTiles: readonly number[];
-  onSelect: (tile: number) => void;
   obscured?: boolean;
   picked: number | null;
   onPick: (tile: number) => void;
@@ -82,7 +71,6 @@ export default function DecisionPanel({
   blocked,
   randomness,
   saleTiles,
-  onSelect,
   obscured = false,
   picked,
   onPick,
@@ -165,59 +153,9 @@ export default function DecisionPanel({
       ? actions.find((action) => actionKey(action) === selection.action)
       : undefined) ?? suggested;
 
-  const [kindTitle, kindDescription] = decisionCopy(pending?.kind ?? "roll");
-  let title = kindTitle;
-  let description = kindDescription;
-  if (pending?.kind === "island") {
-    const left = Math.max(
-      0,
-      ruleEconomy(economyRule(state.config)).islandMaxFailedEscapes -
-        (active?.islandTurns ?? 0),
-    );
-    const plural = left === 1 ? "" : "s";
-    description = `${
-      state.config.escapeCard === true
-        ? t(
-            `Faites un double, utilisez votre carte d’évasion ou payez ${money(pending.fee)} pour repartir.`,
-            `Roll doubles, use your escape card or pay ${money(pending.fee)} to leave.`,
-          )
-        : t(
-            `Faites un double ou payez ${money(pending.fee)} pour repartir.`,
-            `Roll doubles or pay ${money(pending.fee)} to leave.`,
-          )
-    } ${t(
-      `Vous serez libéré après ${left} lancer${plural} raté${plural} supplémentaire${plural}.`,
-      `You are released after ${left} more failed roll${plural}.`,
-    )}`;
-  } else if (pending?.kind === "card-target") {
-    title = cardName(pending.card);
-    description =
-      pending.card === "Land Swap" && pending.sourceTile !== undefined
-        ? t(
-            `Votre ville ${ofName(tileName(pending.sourceTile, state.config))} sera échangée avec la ville choisie. Les constructions restent sur chaque propriété.`,
-            `Your city of ${tileName(pending.sourceTile, state.config)} will be swapped for the selected city. Buildings stay on each property.`,
-          )
-        : cardTargetCopy(state, pending.card, pending.seat);
-  } else if (
-    pending?.kind === "buy" &&
-    getBoard(state.config)[pending.tile].kind === "resort"
-  ) {
-    title = t("Acheter une plage", "Buy a beach");
-  } else if (pending?.kind === "host" && decline) {
-    const fee = money(ruleEconomy(economyRule(state.config)).championshipFee);
-    description = t(
-      `Déplacer le championnat coûte ${fee}, le renouveler est gratuit. Chaque édition ajoute ×1 au loyer de la ville hôte.`,
-      `Moving the championship costs ${fee}; renewing it is free. Each edition adds ×1 to the host city’s rent.`,
-    );
-  } else if (pending?.kind === "roll" && pending.again) {
-    title = rollAgainCopy(pending.again);
-  } else if (shortfall) {
-    title = t("Travaux hors budget", "Can’t afford to build");
-    description = t(
-      `Pas assez d’argent pour construire : il vous manque ${money(shortfall.missing)}.`,
-      `Not enough cash to build: you are ${money(shortfall.missing)} short.`,
-    );
-  }
+  const [title, headingNote] = decisionHeading(state, shortfall);
+  const description =
+    pending?.kind === "host" && decline ? championshipCopy(state) : headingNote;
 
   useEffect(() => {
     if (state.pause?.kind === "paused") return;
@@ -269,7 +207,7 @@ export default function DecisionPanel({
       ? named(title)
       : viewer !== null && shownSeat === viewer
         ? t("Votre tour", "Your turn")
-        : t(`${shownName} joue`, `${shownName} is playing`);
+        : t(`${shownName} joue`, en`${shownName} is playing`);
   const waitingForDice = (
     <section
       className="decision-panel decision-compact decision-wait tray-piece"
@@ -292,7 +230,7 @@ export default function DecisionPanel({
         {randomness?.commitment?.round
           ? t(
               `Signal drand #${randomness.commitment.round}`,
-              `Drand beacon #${randomness.commitment.round}`,
+              en`Drand beacon #${randomness.commitment.round}`,
             )
           : t("Tirage serveur…", "Rolling dice…")}
       </div>
@@ -301,7 +239,7 @@ export default function DecisionPanel({
   // Someone else's turn, or an animation in progress: the board and the active
   // HUD already show it, so the bottom of the screen stays empty.
   const watching = (
-    <p className="sr-only" role="status">
+    <p className="sr-only decision-status" role="status">
       {statusTitle}
     </p>
   );
@@ -330,7 +268,7 @@ export default function DecisionPanel({
           role="timer"
           aria-label={t(
             `${countdown} secondes pour lancer`,
-            `${countdown} seconds to roll`,
+            en`${countdown} seconds to roll`,
           )}
         >
           {countdown}s
@@ -411,13 +349,12 @@ export default function DecisionPanel({
             decisionKey={decisionKey}
             obscured={obscuredRef}
             question={question}
-            onChoose={(action) => {
+            onChoose={(action) =>
               setSelection({
                 decision: decisionKey,
                 action: actionKey(action),
-              });
-              if ("tile" in action) onSelect(action.tile);
-            }}
+              })
+            }
             onConfirm={() => confirm(selectedAction)}
             onDecline={act}
             onDismiss={() => setDismissed(decisionKey)}

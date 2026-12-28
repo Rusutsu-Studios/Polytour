@@ -1,13 +1,15 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { applyEvent, type PublicState } from "../src/shared/engine/index.js";
 import type {
   LobbyState,
   ServerMessage,
 } from "../src/shared/protocol/index.js";
+import { onLowGraphics } from "./graphics.js";
 import { chooseLanguage } from "./language.js";
 import { addBots } from "./lobby.js";
+import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
 
 function observeRoom(page: Page) {
   let lobby: LobbyState | null = null;
@@ -185,7 +187,7 @@ for (const locale of ["fr", "en"] as const) {
       await expect(button).toHaveText(`Bot · ${level}`);
     };
     await cycle(1, words.medium, true);
-    // Changing Milo leaves the other cards untouched.
+    // Changing the first bot leaves the other cards untouched.
     await expect(page.locator(".lobby-seat.bot .seat-status")).toHaveText([
       `Bot · ${words.medium}`,
       `Bot · ${words.easy}`,
@@ -347,8 +349,8 @@ test("a guest can read each bot level but cannot cycle it", async ({
   if (!roomCode) throw new Error("Expected the created room code");
   const context = await browser.newContext({
     locale: "en-GB",
-    reducedMotion: "reduce",
   });
+  await onLowGraphics(context);
   try {
     const guest = await context.newPage();
     const guestRoom = observeRoom(guest);

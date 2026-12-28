@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { ECONOMY, type PawnId } from "../../shared/board/index.js";
 import type { BotDifficulty, Seat } from "../../shared/engine/index.js";
 import { type LobbyState, nameToSend } from "../../shared/protocol/index.js";
-import { useLocale } from "../i18n.js";
+import { en, ofName, useLocale } from "../i18n.js";
+import { deviceWords } from "../phone-screen.js";
 import { Question } from "./AbsentPlayers.js";
 import ActionButton from "./ActionButton.js";
 import { PLAYER_COLORS, pawnName, playerStyle } from "./board-display.js";
@@ -13,13 +14,15 @@ import PawnPicker from "./PawnPicker.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import { deviceSeats } from "./RoomPeople.js";
 import { useSeatPawns } from "./seat-pawns.js";
+import { thisDevice } from "./this-device.js";
 import "./LobbySeats.css";
 
 /**
  * One character card per place, taken or open, and nobody ever moves to
  * another card. The leader seats a bot in any open place or sends it away; any
  * player can seat a friend who shares their screen, and chooses the figurine
- * of everyone who plays on it. The leader can also take somebody out.
+ * of everyone who plays on it. The leader also chooses the bots' figurines, and
+ * can take somebody out.
  */
 export default function LobbySeats({
   lobby,
@@ -56,6 +59,7 @@ export default function LobbySeats({
   const [choosing, setChoosing] = useState<Seat | null>(null);
   const [removing, setRemoving] = useState<{ seat: Seat; name: string }>();
   const pawns = useSeatPawns();
+  const here = thisDevice();
   const mine = deviceSeats(lobby, you);
   // The room says how many places it has: eight, or four in an older one.
   const places = lobby?.seats ?? [];
@@ -87,10 +91,11 @@ export default function LobbySeats({
     setLocalName("");
   }
   // Someone else's change may take the chosen place away while it is open.
-  const picking =
-    choosing !== null && mine.includes(choosing)
-      ? players.find((entry) => entry.seat === choosing)
-      : undefined;
+  const picking = players.find(
+    (entry) =>
+      entry.seat === choosing &&
+      (mine.includes(entry.seat) || (leader && entry.control === "bot")),
+  );
   // The question is about this person: it goes when they do.
   if (
     removing &&
@@ -129,7 +134,7 @@ export default function LobbySeats({
                   onSubmit={(event) => addLocal(event, seat)}
                 >
                   <label htmlFor={`local-player-${seat}`}>
-                    {t("Joueur sur ce PC", "Player on this PC")}
+                    {t(`Joueur sur ${here.name}`, en`Player on ${here.name}`)}
                   </label>
                   <input
                     id={`local-player-${seat}`}
@@ -202,7 +207,7 @@ export default function LobbySeats({
                           waiting={pending}
                           aria-label={t(
                             `Ajouter un bot à la place ${seat + 1}`,
-                            `Add a bot to seat ${seat + 1}`,
+                            en`Add a bot to seat ${seat + 1}`,
                           )}
                           onClick={() => {
                             stayOn(seat);
@@ -219,16 +224,16 @@ export default function LobbySeats({
                         disabled={disabled}
                         waiting={pending}
                         aria-label={t(
-                          `Ajouter un joueur sur ce PC à la place ${seat + 1}`,
-                          `Add a player on this PC to seat ${seat + 1}`,
+                          `Ajouter un joueur sur ${here.name} à la place ${seat + 1}`,
+                          en`Add a player on ${here.name} to seat ${seat + 1}`,
                         )}
                         onClick={() => {
                           setLocalName("");
                           setNaming(seat);
                         }}
                       >
-                        <Icon name="screen" size={20} />
-                        {t("Sur ce PC", "On this PC")}
+                        <Icon name={here.icon} size={20} />
+                        {t(`Sur ${here.name}`, en`On ${here.name}`)}
                       </ActionButton>
                     </div>
                   )}
@@ -250,6 +255,10 @@ export default function LobbySeats({
           const nextDifficulty = nextBotDifficulty(difficulty);
           const currentLevel = botDifficultyName(difficulty);
           const nextLevel = botDifficultyName(nextDifficulty);
+          const pawnLabel = t(
+            `Changer le pion ${ofName(player.name)} : ${pawnName(pawns[seat])}`,
+            en`Change ${player.name}’s pawn: ${pawnName(pawns[seat])}`,
+          );
           return (
             <li
               key={seat}
@@ -258,7 +267,16 @@ export default function LobbySeats({
               data-seat={seat}
               style={style}
             >
-              <PlayerAvatar seat={seat} />
+              <PlayerAvatar
+                seat={seat}
+                mood={
+                  player.control === "human" &&
+                  !player.online &&
+                  !mine.includes(seat)
+                    ? "away"
+                    : "calm"
+                }
+              />
               <strong className="seat-name" title={player.name}>
                 <span>{player.name}</span>
               </strong>
@@ -269,7 +287,7 @@ export default function LobbySeats({
                     className="seat-status seat-bot-difficulty text-button"
                     aria-label={t(
                       `${player.name} : Bot · ${currentLevel}. Passer à ${nextLevel}`,
-                      `${player.name}: Bot · ${currentLevel}. Switch to ${nextLevel}`,
+                      en`${player.name}: Bot · ${currentLevel}. Switch to ${nextLevel}`,
                     )}
                     disabled={disabled || !leader}
                     waiting={pending}
@@ -296,10 +314,10 @@ export default function LobbySeats({
                   >
                     {local
                       ? player.controller === you
-                        ? t("Ce PC", "This PC")
+                        ? deviceWords(t("Ce PC", "This PC"))
                         : t(
-                            `Sur le PC de ${controllerName}`,
-                            `On ${controllerName}’s PC`,
+                            `Avec ${controllerName}`,
+                            en`With ${controllerName}`,
                           )
                       : !player.online
                         ? t("Connexion…", "Connecting…")
@@ -324,16 +342,13 @@ export default function LobbySeats({
                       seat === you
                         ? t(
                             `Changer de pion : ${pawnName(pawns[seat])}`,
-                            `Change pawn: ${pawnName(pawns[seat])}`,
+                            en`Change pawn: ${pawnName(pawns[seat])}`,
                           )
-                        : t(
-                            `Changer le pion de ${player.name} : ${pawnName(pawns[seat])}`,
-                            `Change ${player.name}’s pawn: ${pawnName(pawns[seat])}`,
-                          )
+                        : pawnLabel
                     }
                     onClick={() => setChoosing(seat)}
                   >
-                    <Icon name="reset" size={16} />
+                    <Icon name="pawn" size={18} />
                     {t("Pion", "Pawn")}
                   </ActionButton>
                 )}
@@ -355,9 +370,9 @@ export default function LobbySeats({
                     player.control === "bot"
                       ? t(
                           `Retirer le bot ${player.name}`,
-                          `Remove bot ${player.name}`,
+                          en`Remove bot ${player.name}`,
                         )
-                      : t(`Retirer ${player.name}`, `Remove ${player.name}`)
+                      : t(`Retirer ${player.name}`, en`Remove ${player.name}`)
                   }
                   onClick={() => {
                     if (guest) return setRemoving({ seat, name: player.name });
@@ -369,6 +384,20 @@ export default function LobbySeats({
                   <Icon name="close" size={18} />
                 </ActionButton>
               )}
+              {leader && player.control === "bot" && (
+                <ActionButton
+                  type="button"
+                  className="seat-bot-pawn icon-button"
+                  title={t("Changer de pion", "Change pawn")}
+                  aria-haspopup="dialog"
+                  disabled={disabled}
+                  waiting={pending}
+                  aria-label={pawnLabel}
+                  onClick={() => setChoosing(seat)}
+                >
+                  <Icon name="pawn" size={22} />
+                </ActionButton>
+              )}
               {guest && (
                 <ActionButton
                   type="button"
@@ -378,7 +407,7 @@ export default function LobbySeats({
                   waiting={pending}
                   aria-label={t(
                     `Nommer ${player.name} chef de salle`,
-                    `Make ${player.name} the room leader`,
+                    en`Make ${player.name} the room leader`,
                   )}
                   onClick={() => onTransferHost(seat)}
                 >
@@ -414,7 +443,7 @@ export default function LobbySeats({
         <Question
           title={t(
             `Retirer ${removing.name} de la salle ?`,
-            `Remove ${removing.name} from the room?`,
+            en`Remove ${removing.name} from the room?`,
           )}
           color={PLAYER_COLORS[removing.seat]}
           onCancel={() => setRemoving(undefined)}
@@ -430,10 +459,10 @@ export default function LobbySeats({
           </div>
           {leaving.length > 0 && (
             <p className="seat-question-note">
-              <Icon name="screen" size={24} />
+              <Icon name="people" size={24} />
               {t(
                 `Cela retire aussi ${new Intl.ListFormat(locale).format(leaving)}, sur le même écran.`,
-                `This also removes ${new Intl.ListFormat(locale).format(leaving)}, on the same screen.`,
+                en`This also removes ${new Intl.ListFormat(locale).format(leaving)}, on the same screen.`,
               )}
             </p>
           )}
@@ -449,7 +478,7 @@ export default function LobbySeats({
                 setRemoving(undefined);
               }}
             >
-              {t(`Retirer ${removing.name}`, `Remove ${removing.name}`)}
+              {t(`Retirer ${removing.name}`, en`Remove ${removing.name}`)}
             </ActionButton>
             {/* A stray Enter must never send somebody away. */}
             <button
@@ -458,7 +487,7 @@ export default function LobbySeats({
               data-safe
               onClick={() => setRemoving(undefined)}
             >
-              {t(`Garder ${removing.name}`, `Keep ${removing.name}`)}
+              {t(`Garder ${removing.name}`, en`Keep ${removing.name}`)}
             </button>
           </div>
         </Question>

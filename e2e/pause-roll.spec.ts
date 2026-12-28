@@ -1,9 +1,10 @@
 import { expect, type Page } from "@playwright/test";
 import { PLAYER_COLORS } from "../src/client/ui/board-display.js";
-import { SEATS } from "../src/shared/board/index.js";
+import { DECISION_TIMING, SEATS } from "../src/shared/board/index.js";
 import type { GameEvent } from "../src/shared/engine/index.js";
 import { drawnObject } from "./board-interactions.js";
 import { countFrames } from "./frames.js";
+import { onPotatoPc } from "./graphics.js";
 import { tableOfEight } from "./table-of-eight.js";
 import { test } from "./test.js";
 
@@ -107,6 +108,23 @@ test("a pause during a roll on the Island plays the roll again afterwards", asyn
   const request = asked();
   if (request && "id" in request)
     table.message({ type: "ack", id: String(request.id) });
+  // The page itself times the end of the turn: on a slow machine, one look at
+  // the dice from here can take as long as the whole roll.
+  const turn = await page.evaluateHandle(() => {
+    const player = () =>
+      document.querySelector(".player-card.active")?.getAttribute("data-seat");
+    const first = player();
+    const start = performance.now();
+    const passes = new Promise<number>((resolve) => {
+      const look = () =>
+        player() === first
+          ? requestAnimationFrame(look)
+          : resolve(performance.now() - start);
+      look();
+    });
+    return { first, passes };
+  });
+  expect(await turn.evaluate(({ first }) => first)).toBe("0");
   table.events([
     {
       type: "GameResumed",
@@ -116,15 +134,18 @@ test("a pause during a roll on the Island plays the roll again afterwards", asyn
     },
   ]);
   await expect.poll(moved, { intervals: [30] }).toBe(true);
-  await expect(playing).toContainText("Camille");
   await expect(playing).toContainText("Atlas", { timeout: 15_000 });
+  // The dice took their whole throw again before the turn passed.
+  expect(await turn.evaluate(({ passes }) => passes)).toBeGreaterThan(
+    DECISION_TIMING.diceAnimation,
+  );
 });
 
-for (const motion of ["no-preference", "reduce"] as const) {
-  test(`holding the roll button throws harder, motion: ${motion}`, async ({
+for (const potato of [false, true]) {
+  test(`holding the roll button throws harder ${potato ? "on Potato PC" : "with every animation"}`, async ({
     page,
   }) => {
-    await page.emulateMedia({ reducedMotion: motion });
+    if (potato) await onPotatoPc(page, "fr");
     const table = await tableOfEight(page, (state) => state);
     await expect(page.locator(".canvas-layer")).toHaveAttribute(
       "data-scene-ready",
@@ -143,7 +164,7 @@ for (const motion of ["no-preference", "reduce"] as const) {
     // Held then left, the button throws nothing and the dice lie down again.
     await roll.hover();
     await page.mouse.down();
-    if (motion === "reduce") {
+    if (potato) {
       await page.waitForTimeout(700);
       await expect(roll).not.toHaveAttribute("data-charging", "true");
       expect(await away()).toBe(false);
@@ -291,11 +312,11 @@ async function watchDice(page: Page) {
     );
 }
 
-for (const motion of ["no-preference", "reduce"] as const) {
-  test(`the dice take the next player's colour, motion: ${motion}`, async ({
+for (const potato of [false, true]) {
+  test(`the dice take the next player's colour ${potato ? "on Potato PC" : "with every animation"}`, async ({
     page,
   }) => {
-    await page.emulateMedia({ reducedMotion: motion });
+    if (potato) await onPotatoPc(page, "fr");
     const table = await tableOfEight(page, (state) => ({
       ...state,
       lastRoll: { seat: 0, dice: [3, 5] },
@@ -329,11 +350,11 @@ for (const motion of ["no-preference", "reduce"] as const) {
     const between = seen.filter(
       ({ color }) => color !== PLAYER_COLORS[0] && color !== PLAYER_COLORS[1],
     );
-    if (motion === "reduce") expect(between).toEqual([]);
+    if (potato) expect(between).toEqual([]);
     else expect(between.length).toBeGreaterThan(0);
     expect(new Set(seen.map(({ up }) => up))).toEqual(new Set([first.up]));
     expect(seen.some(({ height }) => height > first.height + 0.05)).toBe(
-      motion !== "reduce",
+      !potato,
     );
   });
 }

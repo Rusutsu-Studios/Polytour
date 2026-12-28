@@ -1,4 +1,6 @@
+import { isAppleTouch } from "./audio/apple-sound.js";
 import { audioWanted } from "./audio/useGameAudio.js";
+import { getSettings } from "./settings/store.js";
 import { whenBoardReady } from "./ui/board-ready.js";
 import { preloadBuildings } from "./ui/CityIllustration.js";
 
@@ -37,13 +39,21 @@ const online = () =>
     else resolve(null);
   });
 
+/** The code alone: no sound is fetched or started before a first click. */
+const loadSounds = async () =>
+  audioWanted() &&
+  Promise.all([
+    import("./audio/audio.js"),
+    isAppleTouch(navigator) && import("./audio/web-audio.js"),
+  ]);
+
 /** The code of a match, the most awaited first. */
 const CODE: readonly (() => Promise<unknown>)[] = [
   loadMatchView,
-  () => import("./ui/board-spots.js"),
+  async () =>
+    getSettings().graphics !== "toaster" && import("./ui/board-spots.js"),
   preloadBuildings,
-  // The code alone: no sound is fetched or started before a first click.
-  async () => audioWanted() && import("./audio/audio.js"),
+  loadSounds,
 ];
 
 /** As long as a page holds its pictures, the browser never asks for them again. */
@@ -61,8 +71,8 @@ function fetchPicture(url: string) {
   });
 }
 
-async function fetchMatch() {
-  for (const load of CODE) {
+async function fetchCode(code: readonly (() => Promise<unknown>)[]) {
+  for (const load of code) {
     await calm();
     await online();
     // See `useMatchView` for what a match does about it.
@@ -70,11 +80,27 @@ async function fetchMatch() {
       lost = true;
     });
   }
+}
+
+async function fetchMatch() {
+  await fetchCode(CODE);
   const { MATCH_PICTURES } = await loadMatchView();
   for (const url of MATCH_PICTURES) {
     await calm();
     await fetchPicture(url);
   }
+}
+
+const savesData = () => {
+  const { connection } = navigator as Navigator & {
+    connection?: { saveData?: boolean };
+  };
+  return connection?.saveData === true;
+};
+
+/** A phone in front of a television has no board: only its sounds are ahead. */
+export function preloadSounds() {
+  if (!savesData()) void fetchCode([loadSounds]);
 }
 
 let started = false;
@@ -86,10 +112,7 @@ let started = false;
  * and leaves alone a visitor whose browser asks to save data.
  */
 export function preloadMatch() {
-  const { connection } = navigator as Navigator & {
-    connection?: { saveData?: boolean };
-  };
-  if (started || connection?.saveData) return;
+  if (started || savesData()) return;
   started = true;
   whenBoardReady({ calmMs: CALM_MS }, () => {
     // A new version may have replaced the files: `useMatchView` answers for it.

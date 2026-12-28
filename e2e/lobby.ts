@@ -14,3 +14,7 @@ export async function addBots(page: Page, count: number) {
     await expect(levels.last()).toBeEnabled();
   }
 }
+
+/** Bots draw their names: reads the one a place shows in the lobby. */
+export const seatName = (page: Page, seat: number) =>
+  page.locator(`.lobby-seat[data-seat="${seat}"] .seat-name`).innerText();

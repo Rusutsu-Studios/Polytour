@@ -21,6 +21,7 @@ export default function Home({
   playError,
   joinError,
   streamer,
+  resume,
   picker,
   children,
 }: {
@@ -36,6 +37,8 @@ export default function Home({
   playError: string | null;
   joinError: string | null;
   streamer: boolean;
+  /** The last room to come back to, in place of the pieces. */
+  resume: ReactNode;
   /** The middles to choose from, under the board. */
   picker: ReactNode;
   /** The board preview. */
@@ -44,7 +47,7 @@ export default function Home({
   return (
     <section className="welcome-grid">
       <div className="welcome-copy">
-        <PlayerCrew />
+        {resume ?? <PlayerCrew />}
         <div className="welcome-head">
           <h1>{t("Nouvelle partie", "New game")}</h1>
           <p className="welcome-intro">
@@ -66,6 +69,7 @@ export default function Home({
             value={name}
             maxLength={24}
             autoComplete="nickname"
+            enterKeyHint="go"
             placeholder={t("Votre pseudo", "Your nickname")}
             aria-describedby={playError ? "welcome-error" : undefined}
             aria-invalid={(playError !== null && !name.trim()) || undefined}
@@ -103,7 +107,7 @@ export default function Home({
         </section>
         <div className="join-form">
           <label htmlFor="room-code">
-            {t("Vous avez un code ?", "Have a room code?")}
+            {t("Vous avez un code\u00a0?", "Have a room code?")}
           </label>
           <input
             id="room-code"
@@ -115,6 +119,7 @@ export default function Home({
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
+            enterKeyHint="go"
             aria-describedby={joinError ? "join-error" : undefined}
             aria-invalid={joinError !== null || undefined}
             onChange={(event) => onCode(event.target.value.toUpperCase())}

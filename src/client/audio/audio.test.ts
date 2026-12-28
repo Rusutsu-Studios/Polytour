@@ -90,6 +90,7 @@ async function setup() {
   const { director } = await import("../director/director.js");
   const { getSettings, updateSettings } = await import("../settings/store.js");
   const { startAudio } = await import("./audio.js");
+  const { inStep } = await import("../net/in-step.js");
   let sounds: SceneAnimator | undefined;
   vi.spyOn(director, "registerPresenter").mockImplementation((presenter) => {
     sounds = presenter;
@@ -98,6 +99,7 @@ async function setup() {
   const stop = startAudio(() => [0]);
   const play = (event: GameEvent, upcoming: readonly GameEvent[] = []) =>
     sounds?.animate(event, {
+      seq: 1,
       previous: null,
       next: { players: [] },
       upcoming,
@@ -108,6 +110,7 @@ async function setup() {
   return {
     play,
     stop,
+    inStep,
     gain: () => volumeGain(getSettings().soundVolume),
     mute: (muted: boolean) => updateSettings({ muted }),
     hide: (hidden: boolean) => {
@@ -186,6 +189,22 @@ describe.each(["mute", "hide"] as const)("to %s the game", (silence) => {
     expect(heard.started).toEqual([]);
     game.stop();
   });
+});
+
+it.each([
+  ["a phone passes with its television", true],
+  ["a second television plays to its end", false],
+])("cuts the knocks of a walk that %s: %s", async (_, phone) => {
+  const game = await setup();
+  game.inStep.connect(() => {}, phone);
+  game.play(walk);
+  await vi.advanceTimersByTimeAsync(700);
+  const knocks = heard.started.length;
+  expect(knocks).toBeGreaterThan(0);
+  game.inStep.hear({ type: "shown", seq: 3 });
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(heard.started.length > knocks).toBe(!phone);
+  game.stop();
 });
 
 it("waits for the plane of one's own flight when its file is still loading", async () => {

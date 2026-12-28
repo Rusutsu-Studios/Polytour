@@ -1,13 +1,18 @@
-import type { RoomCredentials } from "../../shared/protocol/index.js";
+import type {
+  LobbyState,
+  RoomCredentials,
+} from "../../shared/protocol/index.js";
 import { RoomCodeSchema, SeatSchema } from "../../shared/protocol/index.js";
 import { z } from "../../shared/protocol/zod.js";
-import { translate } from "../i18n.js";
+import { en, translate } from "../i18n.js";
 
 export const RoomCredentialsSchema = z.object({
   roomCode: RoomCodeSchema,
-  // Null for someone placed in the waiting list rather than a seat.
+  // Null for a screen, and for someone placed in the waiting list.
   seat: SeatSchema.nullable(),
   token: z.string().min(1),
+  screen: z.literal(true).optional(),
+  linked: z.literal(true).optional(),
 });
 
 const roomError = z.object({
@@ -22,6 +27,18 @@ const ERROR_MESSAGES: Record<string, readonly [string, string]> = {
   "room-full": [
     "Cette salle est complète. Créez une nouvelle partie.",
     "This room is full. Create a new game.",
+  ],
+  "too-many-screens": [
+    "Cette salle s’affiche déjà sur quatre écrans. Retirez-en un, puis réessayez.",
+    "This room already shows on four screens. Remove one, then try again.",
+  ],
+  "too-many-devices": [
+    "Cette place a déjà quatre appareils. Déconnectez-en un, puis réessayez.",
+    "This seat already has four devices. Disconnect one, then try again.",
+  ],
+  "link-expired": [
+    "Ce code QR a déjà servi ou n’est plus valable. Affichez-en un nouveau, puis scannez-le.",
+    "This QR code has been used or has expired. Show a new one, then scan it.",
   ],
   "game-started": [
     "La partie a déjà commencé. Rejoignez un autre salon.",
@@ -54,6 +71,35 @@ export class RoomRequestError extends Error {
   }
 }
 
+const roomFound = z.object({
+  status: z.enum(["lobby", "playing", "finished"]),
+});
+
+/**
+ * What the server says of this room: "gone" only when it no longer exists. Any
+ * other failure, the network's included, may pass, and gives null.
+ */
+export async function roomStatus(
+  code: string,
+): Promise<LobbyState["status"] | "gone" | null> {
+  try {
+    const response = await fetch(`/api/rooms/${code}`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok && response.status !== 404) return null;
+    const body = (await response.json()) as unknown;
+    if (response.ok) return roomFound.safeParse(body).data?.status ?? null;
+    return roomError.safeParse(body).data?.error === "room-not-found"
+      ? "gone"
+      : null;
+  } catch {
+    return null;
+  }
+}
+export const roomIsGone = async (code: string): Promise<boolean> =>
+  (await roomStatus(code)) === "gone";
+
 function unavailableMessage(status: number): string {
   if (status === 429)
     return translate(
@@ -63,11 +109,11 @@ function unavailableMessage(status: number): string {
   if (status >= 500)
     return translate(
       `Le serveur de jeu est temporairement indisponible (HTTP ${status}). Patientez un instant puis réessayez.`,
-      `The game server is temporarily unavailable (HTTP ${status}). Wait a moment and try again.`,
+      en`The game server is temporarily unavailable (HTTP ${status}). Wait a moment and try again.`,
     );
   return translate(
     `Impossible d’ouvrir la salle (HTTP ${status}). Réessayez.`,
-    `Unable to open the room (HTTP ${status}). Try again.`,
+    en`Unable to open the room (HTTP ${status}). Try again.`,
   );
 }
 

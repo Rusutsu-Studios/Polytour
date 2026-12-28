@@ -516,69 +516,8 @@
     white-space: nowrap;
   }
 }
-
-@media (max-width: 760px) {
-  .decision-sheet {
-    --art: 132px;
-    flex-wrap: wrap;
-    margin-inline: 0;
-    padding: 30px 14px 14px calc(var(--art) + 6px);
-  }
-  .decision-head {
-    left: 10px;
-  }
-  .decision-popup-ribbon {
-    padding-inline: 13px;
-    font-size: 19px;
-  }
-  .decision-names {
-    min-height: 74px;
-  }
-  .decision-names h2 {
-    font-size: var(--title-m);
-  }
-  .decision-names .rent-effects {
-    flex-wrap: wrap;
-  }
-  .decision-sheet .decision-ledger {
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    gap: 8px 0;
-    margin-left: calc(var(--art) * -1 + 8px);
-    padding-top: 8px;
-    border-top: 3px dashed var(--line);
-  }
-  .decision-art {
-    top: 22px;
-    bottom: auto;
-  }
-  :is(.decision-construction-steps, .decision-other-choices) {
-    flex-wrap: wrap;
-  }
-  .construction-choice {
-    flex: 0 1 calc(33% - 7px);
-  }
-  .decision-popup[data-layout="wide"] .choice-card {
-    flex: 1 1 100%;
-    max-width: none;
-  }
-  .decision-transfer {
-    display: none;
-  }
-  .decision-confirmation .decision-decline {
-    min-width: 92px;
-    padding-inline: 12px;
-  }
-  .decision-confirmation .decision-confirm {
-    flex-wrap: wrap;
-    align-content: center;
-    gap: 4px 10px;
-    min-width: 0;
-    font-size: 24px;
-  }
-}
 /* A low window: the whole decision scrolls, its overhangs included. */
-@media (max-height: 560px), (max-width: 760px) {
+@media (max-height: 560px) {
   .decision-popup {
     inset: 0;
     width: 100%;

@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -9,7 +9,7 @@ import {
 } from "../../shared/board/index.js";
 import type { PublicState, Seat } from "../../shared/engine/index.js";
 import { director, useDirector } from "../director/director.js";
-import { useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 import { PLAYER_COLORS, playerStyle } from "./board-display.js";
 import { MATCH_BOARD, whenBoardReady } from "./board-ready.js";
 import PawnPortrait from "./PawnPortrait.js";
@@ -17,6 +17,7 @@ import PlayerAvatar from "./PlayerAvatar.js";
 import Show, { Confetti, ShowDialog, ShowTitle } from "./Show.js";
 import { useSeatPawns } from "./seat-pawns.js";
 import { somethingOpen } from "./skip-key.js";
+import { OPENING_MS, TV_BOARD_WAIT_MS } from "./start-order-timing.js";
 import { cardPlace } from "./table.js";
 import { LEAVE_MS } from "./useLeaving.js";
 import "./StartOrderMoment.css";
@@ -52,26 +53,39 @@ function wheelSectors(seats: readonly Seat[]) {
 
 /** The longest the opening waits for the board to load. */
 const BOARD_WAIT_MS = 2500;
-/** The band opens first, then the pointer starts. */
-const OPENING_MS = 240;
 /** What stays, at least, to read who starts. */
 const RESULT_MS = 2000;
 /** A shorter spin would only be a flicker: the answer is simply there. */
 const SHORTEST_SPIN_MS = 900;
+/** A television may never draw smoothly: its board is enough after this. */
+const TV_CALM_MS = 1000;
+/** A television whose wheel does not even turn gives the match back after this. */
+const TV_STUCK_MS = 6000;
 
 type StartMoment = {
   state: PublicState;
   reducedMotion: boolean;
   /** 0 shows the answer at once. */
   spinMs: number;
+  /** The pointer has stopped, and everybody may know. */
+  onSettled: () => void;
 };
 
-/** The server's selected starter, presented once in the ordered event queue. */
-export default function StartOrderMoment() {
+/**
+ * The server's selected starter, presented once in the ordered event queue. On
+ * a computer it keeps to the time the room reserved for it. A television takes
+ * the whole wheel from when it can be seen, however long its board took: the
+ * phones in front of it wait until it says who starts.
+ */
+export default function StartOrderMoment({ tv }: { tv: boolean }) {
   const { busy } = useDirector();
   const [moment, setMoment] = useState<StartMoment | null>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const needsFocus = useRef(false);
+  const television = useRef(tv);
+  useEffect(() => {
+    television.current = tv;
+  }, [tv]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -100,7 +114,9 @@ export default function StartOrderMoment() {
             ? document.activeElement
             : null;
         needsFocus.current = false;
-        const { reducedMotion, playbackRate } = context;
+        const slow = television.current;
+        const { reducedMotion } = context;
+        const playbackRate = slow ? 1 : context.playbackRate;
         const totalMs = DECISION_TIMING.startAnimation / playbackRate;
         const startedAt = performance.now();
         return new Promise<void>((done) => {
@@ -108,7 +124,8 @@ export default function StartOrderMoment() {
           // Played over a loading scene, it would never be seen.
           const wait = {
             board: MATCH_BOARD,
-            limitMs: BOARD_WAIT_MS / playbackRate,
+            limitMs: slow ? TV_BOARD_WAIT_MS : BOARD_WAIT_MS / playbackRate,
+            ...(slow && { calmMs: TV_CALM_MS }),
           };
           stopWaiting = whenBoardReady(wait, () => {
             stopWaiting?.();
@@ -117,14 +134,20 @@ export default function StartOrderMoment() {
             if (somethingOpen()) return complete();
             // The reserved time ran while the board loaded. A slow computer may have
             // used it all: the answer still stays long enough to be read.
-            const leftMs = totalMs - (performance.now() - startedAt);
+            const leftMs = slow
+              ? totalMs
+              : totalMs - (performance.now() - startedAt);
             const leaveMs = reducedMotion ? 0 : LEAVE_MS;
-            timer = setTimeout(
-              () => {
+            const closeIn = (ms: number) => {
+              clearTimeout(timer);
+              timer = setTimeout(() => {
                 setMoment(null);
                 timer = setTimeout(complete, leaveMs);
-              },
-              Math.max(leftMs - leaveMs, RESULT_MS / playbackRate),
+              }, ms);
+            };
+            const readMs = RESULT_MS / playbackRate;
+            closeIn(
+              slow ? totalMs + TV_STUCK_MS : Math.max(leftMs - leaveMs, readMs),
             );
             const spinMs = Math.min(
               DECISION_TIMING.startSpinAnimation / playbackRate,
@@ -133,7 +156,14 @@ export default function StartOrderMoment() {
             setMoment({
               state: event.state,
               reducedMotion,
-              spinMs: reducedMotion || spinMs < SHORTEST_SPIN_MS ? 0 : spinMs,
+              // The draw is the point: the wheel turns on the slowest computer too.
+              spinMs: spinMs < SHORTEST_SPIN_MS ? 0 : spinMs,
+              onSettled() {
+                director.revealStarter();
+                context.reveal();
+                // Read from when it is there: a slow television is late.
+                if (slow && resolve === done) closeIn(readMs);
+              },
             });
           });
         });
@@ -167,7 +197,7 @@ export default function StartOrderMoment() {
 }
 
 function StartOrder({
-  moment: { state, reducedMotion, spinMs },
+  moment: { state, reducedMotion, spinMs, onSettled },
 }: {
   moment: StartMoment;
 }) {
@@ -175,8 +205,8 @@ function StartOrder({
   const pawns = useSeatPawns();
   const [settled, setSettled] = useState(spinMs === 0);
   useEffect(() => {
-    if (settled) director.revealStarter();
-  }, [settled]);
+    if (settled) onSettled();
+  }, [settled, onSettled]);
   const starterName =
     state.players.find((player) => player.seat === state.activeSeat)?.name ??
     t("Le premier joueur", "The first player");
@@ -246,22 +276,28 @@ function StartOrder({
                   </span>
                 );
               })}
-              <motion.div
-                className="start-order-pointer"
-                initial={{ rotate: settled ? angle : 135 }}
-                animate={{ rotate: spinMs ? 1440 + angle : angle }}
-                transition={{
-                  delay: spinMs ? OPENING_MS / 1000 : 0,
-                  duration: spinMs / 1000,
-                  // Moves visibly until the end, so the name appears as it stops.
-                  ease: [0.33, 1, 0.68, 1],
-                }}
-                onAnimationComplete={() => setSettled(true)}
-              >
-                <svg viewBox="0 0 60 130" aria-hidden="true" focusable="false">
-                  <path d="M30 4 56 44H41v82H19V44H4z" />
-                </svg>
-              </motion.div>
+              <MotionConfig reducedMotion="never">
+                <motion.div
+                  className="start-order-pointer"
+                  initial={{ rotate: settled ? angle : 135 }}
+                  animate={{ rotate: spinMs ? 1440 + angle : angle }}
+                  transition={{
+                    delay: spinMs ? OPENING_MS / 1000 : 0,
+                    duration: spinMs / 1000,
+                    // Moves visibly until the end, so the name appears as it stops.
+                    ease: [0.33, 1, 0.68, 1],
+                  }}
+                  onAnimationComplete={() => setSettled(true)}
+                >
+                  <svg
+                    viewBox="0 0 60 130"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path d="M30 4 56 44H41v82H19V44H4z" />
+                  </svg>
+                </motion.div>
+              </MotionConfig>
               <span className="start-order-hub" />
               {settled && !reducedMotion && <Confetti />}
             </div>
@@ -314,7 +350,7 @@ function StartOrder({
                 delay={spinMs ? 0 : undefined}
                 reducedMotion={reducedMotion}
               >
-                {t(`${starterName} commence !`, `${starterName} starts!`)}
+                {t(`${starterName} commence !`, en`${starterName} starts!`)}
               </ShowTitle>
             )}
           </div>

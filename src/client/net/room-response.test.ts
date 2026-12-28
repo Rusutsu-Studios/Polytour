@@ -1,5 +1,59 @@
-import { describe, expect, it } from "vitest";
-import { parseRoomResponse, RoomRequestError } from "./room-response.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  parseRoomResponse,
+  RoomRequestError,
+  roomIsGone,
+  roomStatus,
+} from "./room-response.js";
+
+describe("asking whether a room still exists", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const answer = (reply: () => Promise<Response>) => {
+    const request = vi.fn(reply);
+    vi.stubGlobal("fetch", request);
+    return request;
+  };
+
+  it("believes the room server that the room is gone", async () => {
+    const request = answer(async () =>
+      Response.json({ error: "room-not-found" }, { status: 404 }),
+    );
+    await expect(roomIsGone("ABCD23")).resolves.toBe(true);
+    expect(request).toHaveBeenCalledWith(
+      "/api/rooms/ABCD23",
+      expect.objectContaining({ cache: "no-store" }),
+    );
+  });
+
+  it.each([
+    ["a room that exists", () => Response.json({ status: "playing" })],
+    [
+      "a limit",
+      () => Response.json({ error: "rate-limited" }, { status: 429 }),
+    ],
+    ["another 404", () => new Response("Not found", { status: 404 })],
+    ["a failing server", () => new Response("Error", { status: 503 })],
+  ])("keeps trying after %s", async (_name, reply) => {
+    answer(async () => reply());
+    await expect(roomIsGone("ABCD23")).resolves.toBe(false);
+  });
+
+  it("keeps trying without a network", async () => {
+    answer(() => Promise.reject(new TypeError("Failed to fetch")));
+    await expect(roomIsGone("ABCD23")).resolves.toBe(false);
+  });
+
+  it.each([
+    ["playing", () => Response.json({ status: "playing", locked: false })],
+    ["gone", () => Response.json({ error: "room-not-found" }, { status: 404 })],
+    [null, () => Response.json({ status: "something-new" })],
+    [null, () => new Response("<!doctype html>")],
+    [null, () => Response.json({ error: "rate-limited" }, { status: 429 })],
+  ])("reads what the room is doing: %s", async (status, reply) => {
+    answer(async () => reply());
+    await expect(roomStatus("ABCD23")).resolves.toBe(status);
+  });
+});
 
 describe("room HTTP response boundary", () => {
   it.each([
@@ -34,6 +88,36 @@ describe("room HTTP response boundary", () => {
       roomCode: "ABCD23",
       seat: null,
       token: "test-capability-not-real",
+    });
+  });
+
+  it("tells a television and an added device from an ordinary place", async () => {
+    const token = "test-capability-not-real";
+    for (const credentials of [
+      { roomCode: "ABCD23", seat: null, token, screen: true },
+      { roomCode: "ABCD23", seat: 7, token, linked: true },
+    ])
+      await expect(
+        parseRoomResponse(Response.json(credentials)),
+      ).resolves.toEqual(credentials);
+    for (const wrong of [{ screen: false }, { linked: "yes" }])
+      await expect(
+        parseRoomResponse(
+          Response.json({ roomCode: "ABCD23", seat: 0, token, ...wrong }),
+        ),
+      ).rejects.toThrow("réponse de salle incompatible");
+  });
+
+  it.each([
+    ["too-many-screens", "Cette salle s’affiche déjà sur quatre écrans."],
+    ["too-many-devices", "Cette place a déjà quatre appareils."],
+    ["link-expired", "Ce code QR a déjà servi ou n’est plus valable."],
+  ])("explains %s and what to do", async (error, message) => {
+    await expect(
+      parseRoomResponse(Response.json({ error }, { status: 409 })),
+    ).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining(message),
     });
   });
 

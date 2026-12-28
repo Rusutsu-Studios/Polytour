@@ -1,11 +1,16 @@
-import { useId } from "react";
+import { lazy, Suspense, useId } from "react";
 import type { Seat } from "../../shared/engine/index.js";
-import { useLocale } from "../i18n.js";
+import { localeTag, useLocale } from "../i18n.js";
 import type { RoomDebugState } from "../net/room-debug.js";
 import type { PingState } from "../net/use-cloudflare-ping.js";
 import { fullMoney } from "./board-display.js";
 import RoomDebug, { translatedRegion } from "./RoomDebug.js";
 import "./DebugSettings.css";
+
+/** Not worth its weight on the first page; without it, the rest is still there. */
+const SoundDebug = lazy(() =>
+  import("./SoundDebug.js").catch(() => ({ default: () => <></> })),
+);
 
 export type DebugSettingsProps = {
   hasGame: boolean;
@@ -16,7 +21,7 @@ export type DebugSettingsProps = {
   bank: { received: number; paidOut: number; balance: number } | null;
 };
 
-/** Connection, room and bank diagnostics. Mount it only while it is on screen. */
+/** Connection, room, sound and bank diagnostics. Mount it only while it is on screen. */
 export default function DebugSettings({
   hasGame,
   connection,
@@ -25,7 +30,7 @@ export default function DebugSettings({
   ownSeat,
   bank,
 }: DebugSettingsProps) {
-  const { locale, t } = useLocale();
+  const { t } = useLocale();
   const id = useId();
   const sample = ping.status === "success" ? ping.value : null;
   const unavailable = t("Indisponible", "Unavailable");
@@ -82,7 +87,7 @@ export default function DebugSettings({
               <dd>polytour</dd>
             </div>
             <div>
-              <dt>{t("Hôte", "Host")}</dt>
+              <dt>{t("Hôte", "Hostname")}</dt>
               <dd>{sample?.hostname ?? unavailable}</dd>
             </div>
             {hasGame && (
@@ -98,7 +103,7 @@ export default function DebugSettings({
                 {t("Dernière mesure : ", "Last measured: ")}
                 <time dateTime={new Date(ping.value.checkedAt).toISOString()}>
                   {new Date(ping.value.checkedAt).toLocaleTimeString(
-                    locale === "fr" ? "fr-CH" : "en-GB",
+                    localeTag(),
                   )}
                 </time>
                 {t(" · Toutes les 5 s.", " · Every 5 s.")}
@@ -119,6 +124,9 @@ export default function DebugSettings({
             )}
           </p>
         </section>
+        <Suspense>
+          <SoundDebug />
+        </Suspense>
         {bank && (
           <section
             className="pause-debug-bank"

@@ -7,6 +7,7 @@ import {
   type PublicState,
   type Seat,
 } from "../../shared/engine/index.js";
+import { onTelevision } from "../display.js";
 import { useLocale } from "../i18n.js";
 import { PLAYER_COLORS, tileName } from "../ui/board-display.js";
 import { type AmbientLife, lifeTime } from "./ambient.js";
@@ -19,7 +20,9 @@ import {
   type Vec3,
 } from "./board-layout.js";
 import { canvasTexture, labelTexture, mix } from "./board-textures.js";
+import { PRINT, standing } from "./layers.js";
 import { palmParts, parasolGeometry } from "./models.js";
+import { type Section, SPINS, sectionsOf, setSections } from "./painter.js";
 import { SHADES } from "./toon.js";
 import { useDisposable } from "./use-disposable.js";
 
@@ -191,6 +194,44 @@ function glassMatcap() {
   });
 }
 
+/** The corners of triangles that these parts take once they are baked. */
+const cornersOf = (parts: readonly Part[]) =>
+  parts.reduce(
+    (sum, { geometry: { index, attributes } }) =>
+      sum + (index ?? attributes.position).count,
+    0,
+  );
+/** A body that is painted in several times: each one ends at one of these corners. */
+const cutAt = (geometry: THREE.BufferGeometry, ...cuts: readonly number[]) => {
+  const ends = [...cuts, geometry.getAttribute("position").count];
+  return setSections(
+    geometry,
+    ends.map((end, at) => {
+      const start = at ? ends[at - 1] : 0;
+      return { start, count: end - start };
+    }),
+  );
+};
+
+/** Two parts of a body that lie one after the other. */
+const joined = (one: Section, other: Section): Section => ({
+  start: one.start,
+  count: one.count + other.count,
+});
+
+/**
+ * What a mesh needs to paint only some corners of a geometry that it shares with others.
+ * Whichever of them casts the shadow casts the whole of it, in one draw.
+ */
+function only(geometry: THREE.BufferGeometry, { start, count }: Section) {
+  const whole = () => geometry.setDrawRange(0, Number.POSITIVE_INFINITY);
+  return {
+    geometry,
+    onBeforeRender: () => geometry.setDrawRange(start, count),
+    onAfterRender: whole,
+  };
+}
+
 /** A little deterministic noise, so painted crowds look the same every time. */
 function noise(seed: number) {
   let value = seed;
@@ -347,7 +388,7 @@ export function haloTexture() {
   });
 }
 
-/** Everything that never moves or changes colour, baked into one mesh. */
+/** Everything that never moves or changes colour, baked into one mesh, the floor first. */
 function stadiumBody() {
   const { squash, ground, rim, roof } = STADIUM;
   const [from, to] = STADIUM.roofArc;
@@ -372,6 +413,31 @@ function stadiumBody() {
         rotation: [-Math.PI / 2, 0, 0],
       }),
     ),
+  ];
+  // Ivory fins lean out over the glass facade, like a crown.
+  const fins = (first: number, last: number) => {
+    for (let fin = first; fin <= last; fin++) {
+      const theta = (fin / 40) * Math.PI * 2;
+      composer.position.set(
+        Math.cos(theta) * 0.596,
+        ground + 0.118,
+        Math.sin(theta) * 0.596,
+      );
+      composer.rotation.set(0.1, Math.PI / 2 - theta, 0, "YXZ");
+      composer.scale.set(1, 1, 1);
+      composer.updateMatrix();
+      round.push({
+        geometry: new THREE.BoxGeometry(0.024, 0.236, 0.05),
+        color: IVORY,
+        matrix: composer.matrix.clone(),
+      });
+    }
+  };
+  // Those of the back half go with the floor: the seats hide them.
+  fins(21, 39);
+  const floor = cornersOf(round);
+  fins(0, 20);
+  round.push(
     {
       geometry: new THREE.RingGeometry(0.548, 0.627, 48),
       color: IVORY,
@@ -383,24 +449,7 @@ function stadiumBody() {
       color: IVORY,
       position: [0, rim - 0.02, 0],
     },
-  ];
-  // Ivory fins lean out over the glass facade, like a crown.
-  for (let fin = 0; fin < 40; fin++) {
-    const theta = (fin / 40) * Math.PI * 2;
-    composer.position.set(
-      Math.cos(theta) * 0.596,
-      ground + 0.118,
-      Math.sin(theta) * 0.596,
-    );
-    composer.rotation.set(0.1, Math.PI / 2 - theta, 0, "YXZ");
-    composer.scale.set(1, 1, 1);
-    composer.updateMatrix();
-    round.push({
-      geometry: new THREE.BoxGeometry(0.024, 0.236, 0.05),
-      color: IVORY,
-      matrix: composer.matrix.clone(),
-    });
-  }
+  );
   // The canopy and the posts holding up its back.
   round.push({
     geometry: arcSlab(roof.inner, roof.outer, from, to, roof.depth),
@@ -473,7 +522,7 @@ function stadiumBody() {
       position: [0, STADIUM.pitch.y + 0.05, 0],
     },
   );
-  return bake(parts);
+  return cutAt(bake(parts), floor);
 }
 
 /** The rim band and the canopy's fascia: coral, or the host's colour. */
@@ -644,12 +693,15 @@ function flagGeometry() {
 }
 
 function Stadium({
+  inMatch,
   hosted,
   hostSeat,
   life,
   lowGraphics,
   glaze,
 }: {
+  /** A match is on this board: a city can host the championship. */
+  inMatch: boolean;
   hosted: boolean;
   hostSeat: Seat | null;
   life: AmbientLife;
@@ -657,6 +709,7 @@ function Stadium({
   glaze: THREE.Texture;
 }) {
   const body = useDisposable(stadiumBody);
+  const [inside, outside] = sectionsOf(body);
   const glass = useDisposable(stadiumGlass);
   const accents = useDisposable(stadiumAccents);
   const stands = useDisposable(standsGeometry);
@@ -720,14 +773,25 @@ function Stadium({
       position={STADIUM_ANCHOR}
       rotation={[0, SCREEN_YAW, 0]}
     >
-      <mesh geometry={body} castShadow receiveShadow>
-        <meshToonMaterial
-          gradientMap={SHADES}
-          vertexColors
-          side={THREE.DoubleSide}
-        />
-      </mesh>
-      <mesh geometry={accents}>
+      {/* A television paints the seats and the glass between the floor and the rest. */}
+      {(onTelevision() ? [inside, outside] : [joined(inside, outside)]).map(
+        (part, at) => (
+          <mesh
+            key={part.start}
+            {...only(body, part)}
+            castShadow={at === 0}
+            receiveShadow
+            renderOrder={standing(at ? "stadium" : "stadiumFloor")}
+          >
+            <meshToonMaterial
+              gradientMap={SHADES}
+              vertexColors
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+        ),
+      )}
+      <mesh geometry={accents} renderOrder={standing("accents")}>
         <meshToonMaterial
           gradientMap={SHADES}
           color={hostColor ?? CORAL}
@@ -736,10 +800,10 @@ function Stadium({
           side={THREE.DoubleSide}
         />
       </mesh>
-      <mesh geometry={glass}>
+      <mesh geometry={glass} renderOrder={standing("stadiumGlass")}>
         <meshMatcapMaterial vertexColors matcap={glaze} />
       </mesh>
-      <mesh geometry={stands} receiveShadow>
+      <mesh geometry={stands} receiveShadow renderOrder={standing("stands")}>
         <meshToonMaterial
           gradientMap={SHADES}
           map={seats}
@@ -750,11 +814,12 @@ function Stadium({
         position={[0, STADIUM.pitch.y, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
         receiveShadow
+        renderOrder={standing("pitch")}
       >
         <planeGeometry args={[STADIUM.pitch.width, STADIUM.pitch.depth]} />
-        <meshToonMaterial gradientMap={SHADES} map={turf} />
+        <meshToonMaterial gradientMap={SHADES} map={turf} {...PRINT} />
       </mesh>
-      <mesh geometry={lights}>
+      <mesh geometry={lights} renderOrder={standing("lights")}>
         <meshToonMaterial
           gradientMap={SHADES}
           side={THREE.DoubleSide}
@@ -781,8 +846,10 @@ function Stadium({
             />
           </sprite>
         ))}
-      {hosted && !lowGraphics && (
-        <mesh geometry={beams} renderOrder={3}>
+      {/* There before any host, unseen: the board builds their shader as it opens, not
+          in the middle of a turn. */}
+      {inMatch && !lowGraphics && (
+        <mesh geometry={beams} visible={hosted} renderOrder={3}>
           <meshBasicMaterial
             color={glow}
             alphaMap={fade}
@@ -790,15 +857,27 @@ function Stadium({
             opacity={0.5}
             depthWrite={false}
             side={THREE.DoubleSide}
+            // One colour: which side of a beam comes first changes nothing. By itself,
+            // three.js draws the two in turn and looks their program up each time.
+            forceSinglePass
             toneMapped={false}
           />
         </mesh>
       )}
-      <instancedMesh ref={flags} args={[pennant, undefined, tops.length]}>
+      <instancedMesh
+        ref={flags}
+        args={[pennant, undefined, tops.length]}
+        renderOrder={standing("pennants")}
+      >
         <meshToonMaterial gradientMap={SHADES} side={THREE.DoubleSide} />
       </instancedMesh>
       <group ref={trophy} position={[0, STADIUM.trophy.y, 0]}>
-        <mesh geometry={cup} castShadow>
+        <mesh
+          geometry={cup}
+          castShadow
+          renderOrder={standing("trophy")}
+          userData={SPINS}
+        >
           <meshMatcapMaterial matcap={gold} side={THREE.DoubleSide} />
         </mesh>
       </group>
@@ -818,7 +897,8 @@ const AIRPORT = {
 
 const AIRPORT_ANCHOR = at(AIRPORT.corner, 0, 0);
 
-function airportBody() {
+/** The body and its glass in one mesh, for one shadow: see where `cutAt` cuts it. */
+function airportGeometry() {
   const { terminal, tower, windsock } = AIRPORT;
   const parts: Part[] = [
     {
@@ -885,31 +965,7 @@ function airportBody() {
         color: "#ffe39a",
         position: [-0.2 + light * 0.125, 0.005, side * 0.216],
       });
-  // Ivory ribs over the glass vault.
-  for (let rib = 0; rib < 6; rib++)
-    parts.push({
-      geometry: new THREE.TorusGeometry(0.103, 0.006, 4, 16, Math.PI)
-        .rotateY(Math.PI / 2)
-        .scale(1, 0.72, 1),
-      color: IVORY,
-      position: [
-        terminal.x - 0.3 + rib * 0.12,
-        0.02 + terminal.height,
-        terminal.z,
-      ],
-    });
-  // Facade mullions in front of the glass band.
-  for (let mullion = 0; mullion <= 10; mullion++)
-    parts.push({
-      geometry: new THREE.BoxGeometry(0.008, 0.056, 0.006),
-      color: IVORY,
-      position: [
-        terminal.x - 0.31 + mullion * 0.062,
-        0.064,
-        terminal.z + terminal.depth / 2 + 0.005,
-      ],
-    });
-  // The control tower: a white shaft with coral bands and a glass cab.
+  // The control tower: a white shaft with coral bands, under a glass cab.
   parts.push(
     {
       geometry: new THREE.BoxGeometry(0.12, 0.07, 0.12),
@@ -936,6 +992,33 @@ function airportBody() {
       color: "#e8ecef",
       position: [tower.x, 0.541, tower.z],
     },
+  );
+  const inside = cornersOf(parts);
+  // Then what stands before the glass: ivory ribs over the vault.
+  for (let rib = 0; rib < 6; rib++)
+    parts.push({
+      geometry: new THREE.TorusGeometry(0.103, 0.006, 4, 16, Math.PI)
+        .rotateY(Math.PI / 2)
+        .scale(1, 0.72, 1),
+      color: IVORY,
+      position: [
+        terminal.x - 0.3 + rib * 0.12,
+        0.02 + terminal.height,
+        terminal.z,
+      ],
+    });
+  // Facade mullions in front of the glass band.
+  for (let mullion = 0; mullion <= 10; mullion++)
+    parts.push({
+      geometry: new THREE.BoxGeometry(0.008, 0.056, 0.006),
+      color: IVORY,
+      position: [
+        terminal.x - 0.31 + mullion * 0.062,
+        0.064,
+        terminal.z + terminal.depth / 2 + 0.005,
+      ],
+    });
+  parts.push(
     {
       geometry: new THREE.CylinderGeometry(0.058, 0.106, 0.03, 16),
       color: "#fdfbf6",
@@ -952,7 +1035,9 @@ function airportBody() {
       position: [windsock.x, windsock.height / 2, windsock.z],
     },
   );
-  return bake(parts);
+  const glass = airportGlass();
+  const panes = cornersOf([{ geometry: glass }]);
+  return cutAt(bake([{ geometry: glass }, ...parts]), panes, panes + inside);
 }
 
 function airportGlass() {
@@ -1143,8 +1228,8 @@ function windsockGeometry() {
 const PUFFS_PER_ENGINE = 4;
 
 function Airport({ life, glaze }: { life: AmbientLife; glaze: THREE.Texture }) {
-  const body = useDisposable(airportBody);
-  const glass = useDisposable(airportGlass);
+  const body = useDisposable(airportGeometry);
+  const [panes, inside, outside] = sectionsOf(body);
   const jet = useDisposable(planeGeometry);
   const sockGeometry = useDisposable(windsockGeometry);
   const plane = useRef<THREE.Group>(null);
@@ -1198,19 +1283,32 @@ function Airport({ life, glaze }: { life: AmbientLife; glaze: THREE.Texture }) {
       position={AIRPORT_ANCHOR}
       rotation={[0, SCREEN_YAW, 0]}
     >
-      <mesh geometry={body} castShadow receiveShadow>
-        <meshToonMaterial gradientMap={SHADES} vertexColors />
-      </mesh>
-      <mesh geometry={glass} castShadow>
+      {(onTelevision() ? [inside, outside] : [joined(inside, outside)]).map(
+        (part, at) => (
+          <mesh
+            key={part.start}
+            {...only(body, part)}
+            castShadow={at === 0}
+            receiveShadow
+            renderOrder={standing(at ? "airportFrame" : "airport")}
+          >
+            <meshToonMaterial gradientMap={SHADES} vertexColors />
+          </mesh>
+        ),
+      )}
+      <mesh {...only(body, panes)} renderOrder={standing("airportGlass")}>
         <meshMatcapMaterial vertexColors matcap={glaze} />
       </mesh>
       <group ref={radar} position={[tower.x, 0.688, tower.z]}>
-        <mesh position={[0.012, 0, 0]}>
+        <mesh position={[0.012, 0, 0]} renderOrder={standing("jet")}>
           <boxGeometry args={[0.1, 0.026, 0.012]} />
           <meshToonMaterial gradientMap={SHADES} color="#e8ecef" />
         </mesh>
       </group>
-      <mesh position={[tower.x, AIRPORT.tower.top, tower.z]}>
+      <mesh
+        position={[tower.x, AIRPORT.tower.top, tower.z]}
+        renderOrder={standing("jet")}
+      >
         <sphereGeometry args={[0.015, 10, 8]} />
         <meshToonMaterial
           gradientMap={SHADES}
@@ -1225,7 +1323,7 @@ function Airport({ life, glaze }: { life: AmbientLife; glaze: THREE.Texture }) {
         ref={sock}
         position={[windsock.x, windsock.height - 0.02, windsock.z]}
       >
-        <mesh geometry={sockGeometry}>
+        <mesh geometry={sockGeometry} renderOrder={standing("jet")}>
           <meshToonMaterial
             gradientMap={SHADES}
             vertexColors
@@ -1234,13 +1332,14 @@ function Airport({ life, glaze }: { life: AmbientLife; glaze: THREE.Texture }) {
         </mesh>
       </group>
       <group ref={plane} position={[pose.x, pose.y, 0]}>
-        <mesh geometry={jet} castShadow>
+        <mesh geometry={jet} castShadow renderOrder={standing("jet")}>
           <meshToonMaterial gradientMap={SHADES} vertexColors />
         </mesh>
         <instancedMesh
           ref={puffs}
           args={[undefined, undefined, PUFFS_PER_ENGINE * 2]}
           frustumCulled={false}
+          renderOrder={standing("puffs")}
         >
           <icosahedronGeometry args={[1, 2]} />
           <meshToonMaterial
@@ -1343,6 +1442,7 @@ export function Landmarks({
         <>
           <Island />
           <Stadium
+            inMatch={state !== null}
             hosted={host !== null}
             hostSeat={hostSeat}
             life={life}

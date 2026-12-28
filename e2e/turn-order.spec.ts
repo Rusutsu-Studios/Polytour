@@ -5,6 +5,7 @@ import type {
   RoomCredentials,
   ServerMessage,
 } from "../src/shared/protocol/index.js";
+import { onPotatoPc } from "./graphics.js";
 
 const SIZES = [
   { width: 1280, height: 720, players: 2 },
@@ -57,9 +58,9 @@ async function seatLocalPlayers(page: Page, count: number, english: boolean) {
 }
 
 for (const size of SIZES) {
-  for (const reducedMotion of [false, true]) {
-    const english = reducedMotion;
-    test(`start wheel follows the board with ${size.players} players at ${size.width}x${size.height} (${english ? "EN reduced motion" : "FR animated"})`, async ({
+  for (const potato of [false, true]) {
+    const english = potato;
+    test(`start wheel follows the board with ${size.players} players at ${size.width}x${size.height} (${english ? "EN Potato PC" : "FR"})`, async ({
       page,
       request,
     }) => {
@@ -67,9 +68,6 @@ for (const size of SIZES) {
       page.on("pageerror", (error) => errors.push(error.message));
       const observed = observeState(page);
       await page.setViewportSize(size);
-      await page.emulateMedia({
-        reducedMotion: reducedMotion ? "reduce" : "no-preference",
-      });
       const response = await request.post("/api/rooms", {
         data: {
           name: NAMES[0],
@@ -79,14 +77,12 @@ for (const size of SIZES) {
       });
       expect(response.status()).toBe(201);
       const credentials: RoomCredentials = await response.json();
-      await page.addInitScript(
-        ({ credentials: session, english: en }) => {
-          sessionStorage.setItem("polytour-room-v1", JSON.stringify(session));
-          localStorage.setItem("polytour.locale", en ? "en" : "fr");
-          localStorage.setItem("polytour.lowGraphics", "true");
-        },
-        { credentials, english },
-      );
+      await page.addInitScript((session) => {
+        sessionStorage.setItem("polytour-room-v1", JSON.stringify(session));
+        localStorage.setItem("polytour.locale", "fr");
+        localStorage.setItem("polytour.lowGraphics", "true");
+      }, credentials);
+      if (potato) await onPotatoPc(page, "en");
       await page.goto("/");
       await seatLocalPlayers(page, size.players, english);
       // Keep the bounded reveal on screen while inspecting its real rendering.
@@ -130,28 +126,26 @@ for (const size of SIZES) {
       );
       await expect(dialog).toHaveAttribute(
         "data-reduced-motion",
-        String(reducedMotion),
+        String(potato),
       );
       await expect(page.locator(".player-card")).toHaveCount(size.players);
       await expect(page.locator(".roll-button")).not.toBeVisible();
-      if (!reducedMotion) {
-        await expect(dialog).toHaveAttribute("data-revealed", "false");
-        await expect(dialog.locator(".start-order-result")).toHaveText("");
-        await expect(dialog.locator(".start-order-sequence")).not.toBeVisible();
-        // Nothing around the wheel gives the answer away while it turns.
-        await expect(page.locator(".player-card.active")).toHaveCount(0);
-        await expect(page.locator(".player-turn")).toHaveCount(0);
-        for (const badge of await dialog
-          .locator(".start-order-player .start-order-number")
-          .all())
-          await expect(badge).toHaveText("");
-        await page.clock.runFor(DECISION_TIMING.startSpinAnimation - 600);
-        await expect(dialog).toHaveAttribute("data-revealed", "false");
-        await page.screenshot({
-          path: `.local/verification/start-order-${size.width}-fr-spinning.png`,
-        });
-        await page.clock.runFor(900);
-      }
+      await expect(dialog).toHaveAttribute("data-revealed", "false");
+      await expect(dialog.locator(".start-order-result")).toHaveText("");
+      await expect(dialog.locator(".start-order-sequence")).not.toBeVisible();
+      // Nothing around the wheel gives the answer away while it turns.
+      await expect(page.locator(".player-card.active")).toHaveCount(0);
+      await expect(page.locator(".player-turn")).toHaveCount(0);
+      for (const badge of await dialog
+        .locator(".start-order-player .start-order-number")
+        .all())
+        await expect(badge).toHaveText("");
+      await page.clock.runFor(DECISION_TIMING.startSpinAnimation - 600);
+      await expect(dialog).toHaveAttribute("data-revealed", "false");
+      await page.screenshot({
+        path: `.local/verification/start-order-${size.width}-${english ? "en-potato" : "fr"}-spinning.png`,
+      });
+      await page.clock.runFor(900);
       await expect(dialog).toHaveAttribute("data-revealed", "true");
       await expect(page.locator(".player-card.active")).toHaveAttribute(
         "data-seat",
@@ -188,7 +182,7 @@ for (const size of SIZES) {
         ),
       ).toBe(true);
       await page.screenshot({
-        path: `.local/verification/start-order-${size.width}-${english ? "en-reduced" : "fr"}.png`,
+        path: `.local/verification/start-order-${size.width}-${english ? "en-potato" : "fr"}.png`,
       });
       // Escape does not skip it either. Chrome lets a page refuse only the first
       // press in a row, so press twice.
@@ -253,7 +247,7 @@ test("friends see the same starter, then keep the board order after a real roll 
   });
   expect(joined.status()).toBe(200);
   const friend: RoomCredentials = await joined.json();
-  const guestContext = await browser.newContext({ reducedMotion: "reduce" });
+  const guestContext = await browser.newContext();
   try {
     const guest = await guestContext.newPage();
     const guestState = observeState(guest);
@@ -262,7 +256,6 @@ test("friends see the same starter, then keep the board order after a real roll 
       [page, host],
       [guest, friend],
     ] as const) {
-      await participant.emulateMedia({ reducedMotion: "reduce" });
       await participant.addInitScript((credentials) => {
         sessionStorage.setItem("polytour-room-v1", JSON.stringify(credentials));
         localStorage.setItem("polytour.locale", "fr");

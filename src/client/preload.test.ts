@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const loaded: string[] = [];
 let boardReady: (() => void) | undefined;
 let wantsSound = true;
+let graphics = "high";
 
 const images: { src: string; fetchPriority?: string; onload?: () => void }[] =
   [];
@@ -18,6 +19,9 @@ async function open(browser: object = {}) {
       boardReady = ready;
     },
   }));
+  vi.doMock("./settings/store.js", () => ({
+    getSettings: () => ({ graphics }),
+  }));
   vi.doMock("./ui/MatchView.js", () =>
     file("match", { MATCH_PICTURES: ["/one.webp", "/two.webp"] }),
   );
@@ -32,6 +36,11 @@ async function open(browser: object = {}) {
   vi.stubGlobal("navigator", browser);
   return (await import("./preload.js")).preloadMatch;
 }
+/** The same visit, on a phone in front of a television. */
+async function openBeside(browser: object = {}) {
+  await open(browser);
+  return (await import("./preload.js")).preloadSounds;
+}
 
 beforeEach(() => {
   vi.resetModules();
@@ -39,6 +48,7 @@ beforeEach(() => {
   images.length = 0;
   boardReady = undefined;
   wantsSound = true;
+  graphics = "high";
   const idle = (run: () => void) => setTimeout(run, 0);
   vi.stubGlobal("window", { requestIdleCallback: idle });
   vi.stubGlobal("requestIdleCallback", idle);
@@ -87,6 +97,14 @@ describe("what a match needs", () => {
     expect(loaded).toEqual(["match", "spots", "buildings"]);
   });
 
+  it("leaves the code of the 3D board alone on the 2D one", async () => {
+    graphics = "toaster";
+    (await open())();
+    boardReady?.();
+    await vi.waitFor(() => expect(images).toHaveLength(1));
+    expect(loaded).toEqual(["match", "buildings", "audio"]);
+  });
+
   it("asks for nothing without a network, then goes on", async () => {
     let back = () => {};
     vi.stubGlobal("window", {
@@ -109,5 +127,24 @@ describe("what a match needs", () => {
   it("waits for its use when the browser asks to save data", async () => {
     (await open({ connection: { saveData: true } }))();
     expect(boardReady).toBeUndefined();
+  });
+
+  it("is only the sounds on a phone without a board", async () => {
+    (await openBeside())();
+    await vi.waitFor(() => expect(loaded).toEqual(["audio"]));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(loaded).toEqual(["audio"]);
+    expect(boardReady).toBeUndefined();
+    expect(images).toEqual([]);
+  });
+
+  it.each([
+    ["muted", {}, false],
+    ["asked to save data", { connection: { saveData: true } }, true],
+  ])("is nothing at all on such a phone when %s", async (_, browser, sound) => {
+    wantsSound = sound;
+    (await openBeside(browser))();
+    await new Promise((done) => setTimeout(done, 20));
+    expect(loaded).toEqual([]);
   });
 });

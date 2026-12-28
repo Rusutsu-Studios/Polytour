@@ -269,7 +269,7 @@
   min-width: 130px;
 }
 .city-card-beaches .city-art + .city-art {
-  margin-left: -34px;
+  margin-left: calc(var(--toy) / 58 * -34);
 }
 
 .city-card-foot {

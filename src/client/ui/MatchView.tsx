@@ -7,11 +7,15 @@ import type {
   RoomConfig,
   RoomCredentials,
 } from "../../shared/protocol/index.js";
+import { BOARD_ZOOM } from "../board-view.js";
 import { useDirector } from "../director/director.js";
-import { translate as t } from "../i18n.js";
+import type { Display } from "../display.js";
+import { en, ofName, translate as t } from "../i18n.js";
 import type { useRoom } from "../net/room.js";
 import type { PingState } from "../net/use-cloudflare-ping.js";
+import { usePhoneScreen } from "../phone-screen.js";
 import { updateSettings, useSettings } from "../settings/store.js";
+import { useWakeLock } from "../useWakeLock.js";
 import {
   GiveSeat,
   LeaderNews,
@@ -20,7 +24,6 @@ import {
   useSignOfLife,
 } from "./AbsentPlayers.js";
 import ActionButton from "./ActionButton.js";
-import BoardFallback from "./BoardFallback.js";
 import { BoardScene, SceneBoundary, SceneLoading } from "./BoardPreview.js";
 import {
   isAbsent,
@@ -30,14 +33,24 @@ import {
   SeatRequests,
   TakeBotSeat,
 } from "./BotTakeover.js";
-import { boardPickActions, boardPickKey, isBoardPick } from "./board-pick.js";
+import {
+  boardPickActions,
+  boardPickKey,
+  isBoardPick,
+  newLook,
+} from "./board-pick.js";
 import CardMoment from "./CardMoment.js";
 import ChampionshipChip from "./Championship.js";
 import CityCard from "./CityCard.js";
+import { requestCount } from "./counts.js";
 import DecisionPanel from "./DecisionPanel.js";
 import DecisionWatch from "./DecisionWatch.js";
-import { eventText } from "./game-log.js";
+import DevicesButton from "./DevicesPanel.js";
+import { atTheDoor } from "./door.js";
+import { latestLines } from "./game-log.js";
 import Icon from "./Icon.js";
+import { hasOtherDevice } from "./leave-note.js";
+import MatchFallback from "./MatchFallback.js";
 import MatchNews from "./MatchNews.js";
 import MatchResults from "./MatchResults.js";
 import type { MatchClockState } from "./match-clock.js";
@@ -45,11 +58,13 @@ import NetworkStatus from "./NetworkStatus.js";
 import PauseMenu, { type SettingsTab } from "./PauseMenu.js";
 import PlayerHud from "./PlayerHud.js";
 import RandomnessPanel from "./RandomnessPanel.js";
+import RoomCode from "./RoomCode.js";
 import {
   deviceSeats,
   ReturnToLobby,
   RoomLeaderPicker,
   RoomLock,
+  tvSeats,
   WaitingNotice,
   WaitingRoom,
 } from "./RoomPeople.js";
@@ -57,12 +72,26 @@ import Scoreboard from "./Scoreboard.js";
 import SoundToggle from "./SoundToggle.js";
 import { sellsTogether, toggleSale } from "./sale-selection.js";
 import { useSeatPawns } from "./seat-pawns.js";
+import { heldSeats } from "./tv/held-seats.js";
+import { leadsFromTv } from "./tv/lobby-news.js";
+import TvBar from "./tv/TvBar.js";
+import TvJoin from "./tv/TvJoin.js";
+import TvPause from "./tv/TvPause.js";
+import TvTurn from "./tv/TvTurn.js";
+import { useStartedAnswer } from "./tv/useStartedAnswer.js";
 import { loadBoardSpots } from "./useBoardFocus.js";
 import { useMoneyMoves } from "./useMoneyMoves.js";
 import { useSpotlight } from "./useSpotlight.js";
 import "./MatchView.css";
 import "./ToolDrawer.css";
+import "./tv/tv-match.css";
+// After every other stylesheet of the match: it lays them out again.
+import "./PanelsPhone.css";
+import "./TrayPhone.css";
+import "./MatchPhone.css";
 
+// The same file as the match, fetched and repaired the same way.
+export { default as ControllerView } from "./controller/ControllerView.js";
 // Listed here, so that the first page never carries their addresses.
 export { MATCH_PICTURES } from "./match-pictures.js";
 
@@ -77,8 +106,6 @@ export default function MatchView({
   credentials,
   room,
   config,
-  selected,
-  onSelect,
   viewResetKey,
   onViewReset,
   streamer,
@@ -90,18 +117,19 @@ export default function MatchView({
   badges,
   cloudflarePing,
   onDebugActiveChange,
+  display,
+  onDisplay,
 }: {
   game: PublicState;
   credentials: RoomCredentials;
   room: ReturnType<typeof useRoom>;
   config: RoomConfig;
-  selected: number | null;
-  onSelect: (tile: number) => void;
   /** Bumped to put the board back to its default framing. */
   viewResetKey: number;
   onViewReset: () => void;
   streamer: boolean;
-  onStreamerChange: (enabled: boolean) => void;
+  /** Null while the room leader decides for everybody. */
+  onStreamerChange: ((enabled: boolean) => void) | null;
   copied: boolean;
   copyRoom: () => Promise<void>;
   onLeave: () => void;
@@ -110,6 +138,8 @@ export default function MatchView({
   badges: boolean;
   cloudflarePing: PingState;
   onDebugActiveChange: (active: boolean) => void;
+  display: Display;
+  onDisplay: (display: Display) => void;
 }) {
   const {
     boardZoom: zoom,
@@ -117,18 +147,25 @@ export default function MatchView({
     boardCenter,
     graphics,
   } = useSettings();
-  const [boardZoomAvailable, setBoardZoomAvailable] = useState(false);
+  const [boardDraws3D, setBoardDraws3D] = useState(false);
+  const boardZoomAvailable = boardDraws3D && graphics !== "toaster";
   const { serverState, busy, starterHidden, history, reducedMotion } =
     useDirector();
-  const [pauseOpen, setPauseOpen] = useState(game.pause?.kind === "paused");
+  const phone = usePhoneScreen();
+  useWakeLock(game.status === "active", game);
+  // A television first has to know whether it answers for anybody.
+  const [pauseOpen, setPauseOpen] = useState(
+    game.pause?.kind === "paused" && display !== "tv",
+  );
   const [pauseSettingsTab, setPauseSettingsTab] = useState<SettingsTab>();
-  const soloMenuPause = useRef(game.pause?.kind === "paused");
+  const soloMenuPause = useRef(pauseOpen);
   // Panels opened only to be read leave a solo game running.
   const menuShouldPause = useRef(true);
   const [menuPauses, setMenuPauses] = useState(true);
-  const soloObservedPause = useRef(game.pause?.kind === "paused");
+  const soloObservedPause = useRef(pauseOpen);
   const [tool, setTool] = useState<GameTool>(null);
-  const [inspectorOpen, setInspectorOpen] = useState(false);
+  /** The space whose card is open: its frame on the board closes with it. */
+  const [inspected, setInspected] = useState<number | null>(null);
   // The finished board stays one click away behind the podium.
   const [boardOf, setBoardOf] = useState<string | null>(null);
   const boardShown = boardOf === game.gameId;
@@ -154,14 +191,23 @@ export default function MatchView({
   const lit = boardShown && won.length > 0 ? won : null;
   // This screen plays its own seat and any local players sharing it. Whoever
   // of them decides now is the seat it acts for; someone waiting acts for none.
+  // A television only acts for those of them who hold no other device.
+  const tv = display === "tv";
   const own = room.you?.seat ?? null;
-  const mySeats = deviceSeats(room.lobby, own);
+  const everyoneHere = deviceSeats(room.lobby, own);
+  const answered = tv ? tvSeats(room.lobby, own) : everyoneHere;
+  const started = useStartedAnswer(tv, answered, authoritative.pending);
+  const mySeats = tv
+    ? heldSeats(answered, everyoneHere, authoritative.pending, started)
+    : everyoneHere;
   const humans = authoritative.players.filter(
     (player) => player.control === "human" && !player.bankrupt,
   );
   const pauseSeats = humans.filter((player) => mySeats.includes(player.seat));
   const pauseSeat = pauseSeats[0]?.seat ?? null;
   const solo = humans.length === 1;
+  // A television that answers for nobody only tells the room about a pause.
+  const quietTv = tv && pauseSeat === null;
   const pausedAt =
     authoritative.pause?.kind === "paused"
       ? authoritative.pause.startedAt
@@ -183,24 +229,21 @@ export default function MatchView({
   const pauseAnnouncement = authoritative.pause
     ? `${authoritative.pause.kind}:${authoritative.pause.kind === "vote" ? authoritative.pause.deadline : authoritative.pause.startedAt}`
     : null;
-  useEffect(() => {
-    if (pauseAnnouncement && !solo) {
-      setTool(null);
-      setInspectorOpen(false);
-      setPauseSettingsTab(undefined);
-      setPauseOpen(true);
-    }
-  }, [pauseAnnouncement, solo]);
+  // The room paused by itself, while this player was away too.
+  const unattended =
+    authoritative.pause?.kind === "paused" &&
+    authoritative.pause.unattended === true;
   // Only this tab's menu lifecycle can automatically resume its solo pause.
   // Another tab may keep its menu closed without undoing the shared pause.
   useEffect(() => {
-    if (
-      !solo ||
-      pauseSeat === null ||
-      pauseBlocked ||
-      authoritative.status !== "active"
-    )
+    if (pauseSeat === null) {
+      // A television whose player took their phone holds no pause any more.
+      // When it answers again, the next one is not its own to end.
+      soloMenuPause.current = false;
+      soloObservedPause.current = false;
       return;
+    }
+    if (!solo || pauseBlocked || authoritative.status !== "active") return;
     if (authoritative.pause?.kind === "paused") {
       if (!soloMenuPause.current) return;
       soloObservedPause.current = true;
@@ -223,8 +266,33 @@ export default function MatchView({
     ) {
       soloMenuPause.current = true;
       room.act({ type: "RequestPause" }, pauseSeat);
+    } else if (!pauseOpen) {
+      // Closed before the match stopped: a pause from another device is not ours.
+      soloMenuPause.current = false;
     }
   }, [solo, pauseSeat, pauseBlocked, pauseOpen, authoritative, room.act]);
+  // Comes after the effect above, which would take a menu that is not open yet
+  // for one that was just closed.
+  useEffect(() => {
+    if (!pauseAnnouncement) {
+      // The menu of a television goes by itself: a remote may be out of reach.
+      if (tv && (quietTv || !solo)) setPauseOpen(false);
+      return;
+    }
+    if (quietTv) {
+      // The phone is back: it holds the pause, and this menu can do nothing.
+      if (menuShouldPause.current) setPauseOpen(false);
+      return;
+    }
+    // Alone, a player paused with their own menu. A television that answers for
+    // them again, since their phone went away, has to say how to go on.
+    if (solo && !unattended && (!tv || soloMenuPause.current)) return;
+    if (solo) soloMenuPause.current = true;
+    setTool(null);
+    setInspected(null);
+    setPauseSettingsTab(undefined);
+    setPauseOpen(true);
+  }, [pauseAnnouncement, solo, unattended, tv, quietTv]);
   const openPauseMenu = (
     settingsTab?: SettingsTab,
     pauseGame = true,
@@ -236,28 +304,36 @@ export default function MatchView({
     soloMenuPause.current = solo && pauseGame;
     setPauseSettingsTab(settingsTab);
     setTool(null);
-    setInspectorOpen(false);
+    setInspected(null);
     setPauseOpen(true);
   };
   const authoritativeSeat =
     authoritative.pending?.seat ?? authoritative.activeSeat;
   const controlSeat = mySeats.includes(authoritativeSeat)
     ? authoritativeSeat
-    : own;
+    : tv
+      ? null
+      : own;
+  // Players who share a phone see the money of whoever plays at its foot.
+  const foot = phone ? controlSeat : own;
   const sharedScreen = mySeats.length > 1;
   const pawns = useSeatPawns();
   const seats = game.players.map((player) => player.seat);
+  const nameOf = (seat: Seat) =>
+    game.players.find((player) => player.seat === seat)?.name ?? "";
   // More than the standard table: two smaller sets share a corner.
   const crowded = seats.length > ECONOMY.standardPlayers;
-  const leader = own !== null && own === room.lobby?.hostSeat;
+  const leader = tv
+    ? leadsFromTv(room.lobby, own, mySeats)
+    : own !== null && own === room.lobby?.hostSeat;
   const leaderName = room.lobby?.seats.find(
     (entry) => entry.seat === room.lobby?.hostSeat,
   )?.name;
   // People at the door of a locked room, and people who want a place.
   const requests = leader
-    ? (room.lobby?.waiting.filter(
-        (member) => !member.approved || member.wants !== null,
-      ).length ?? 0)
+    ? atTheDoor(room.lobby).length +
+      (room.lobby?.waiting.filter((member) => member.wants !== null).length ??
+        0)
     : 0;
   const replaceable = replaceablePlayers(authoritative, room.lobby);
   const absent = replaceable.filter((player) => player.control === "human");
@@ -324,7 +400,7 @@ export default function MatchView({
     else showTool("room", trigger);
   };
   const doubted = room.lobby?.seats.find((entry) => entry.seat === own);
-  useSignOfLife((doubted?.missed ?? 0) > 0, room.here);
+  useSignOfLife((doubted?.missed ?? 0) > 0 && !quietTv, room.here);
   // Only a place that can still change hands is worth asking about.
   const thoughtGone = mySeats.some((seat) => isAbsent(room.lobby, seat));
   const askStillHere =
@@ -390,9 +466,12 @@ export default function MatchView({
     saleSelection.pending === salePending
       ? saleSelection.tiles.filter((tile) => saleTargets.includes(tile))
       : [];
-  // On the finished board only a space being read is framed.
-  const decisionSelected =
-    salePending || (ended && !inspectorOpen) ? null : selected;
+  // The space being read is framed, otherwise the one of the player in turn. On
+  // the finished board nobody is in turn.
+  const activePosition = ended
+    ? undefined
+    : game.players.find((player) => player.seat === game.activeSeat)?.position;
+  const framed = salePending ? null : (inspected ?? activePosition ?? null);
   // Travel, festival and card choices are answered by clicking the board.
   const decisionState = serverState ?? game;
   const picking =
@@ -432,27 +511,28 @@ export default function MatchView({
   const looking = salePending ? (saleSelected.at(-1) ?? null) : picked;
   const sentLook = useRef<string | null>(null);
   const { consider } = room;
+  const choosing = salePending ?? (picking ? decisionState.pending : null);
   useEffect(() => {
-    if (controlSeat === null || (!salePending && !picking)) {
+    if (!choosing) {
       sentLook.current = null;
       return;
     }
     // A pause only hides the sale: the choice is there again when it ends.
     if (pausedAt !== null) return;
-    const look = `${controlSeat}:${looking}`;
-    if (sentLook.current === look) return;
-    // Nothing to say before the first look of a decision.
-    if (sentLook.current === null && looking === null) return;
+    const look = newLook(sentLook.current, choosing, looking);
+    if (look === null) return;
     // Browsing the list with the keyboard only shares where it settles.
     const timer = setTimeout(() => {
       sentLook.current = look;
-      consider(looking, controlSeat);
+      consider(looking, choosing.seat);
     }, 90);
     return () => clearTimeout(timer);
   });
+  // Two players of one screen can choose one right after the other.
+  const chooser = choosing?.seat ?? null;
   const { spotlight, pinned, hover, pin } = useSpotlight(
     game,
-    salePending !== null || picking || ended,
+    ended ? "end" : chooser,
   );
   const pending = authoritative.pending;
   // Your own choice already has the place where the question goes.
@@ -470,6 +550,7 @@ export default function MatchView({
   // Bots answer in a moment: only their sales, often several, are worth a bar.
   const watchedPending =
     pending !== null &&
+    !tv &&
     authoritative.status === "active" &&
     pausedAt === null &&
     !busy &&
@@ -482,22 +563,28 @@ export default function MatchView({
         )))
       ? pending
       : null;
+  // A television names every decision, on a plate that stays for the whole turn.
+  const told =
+    tv && !busy && pending && !mySeats.includes(pending.seat) ? pending : null;
+  const followed = watchedPending ?? told;
   const watchedTile =
-    watchedPending && room.considering?.seat === watchedPending.seat
+    followed && room.considering?.seat === followed.seat
       ? room.considering.tile
       : null;
   const watch = useMemo(() => {
-    if (!watchedPending) return null;
+    if (!followed) return null;
     const targets =
-      watchedPending.kind === "sell"
-        ? legalActions(authoritative, watchedPending.seat).flatMap((action) =>
+      followed.kind === "sell"
+        ? legalActions(authoritative, followed.seat).flatMap((action) =>
             action.type === "Sell" ? [action.tile] : [],
           )
         : watchedTile === null
           ? []
           : [watchedTile];
-    return { seat: watchedPending.seat, targets, tile: watchedTile };
-  }, [watchedPending, watchedTile, authoritative]);
+    if (!targets.length && !watchedPending) return null;
+    return { seat: followed.seat, targets, tile: watchedTile };
+  }, [followed, watchedPending, watchedTile, authoritative]);
+  const [joinOpen, setJoinOpen] = useState(false);
   const diceToolLabel =
     config.randomnessMode === "drand"
       ? t("Dés et preuve", "Dice and proof")
@@ -508,22 +595,20 @@ export default function MatchView({
       : tool === "proof"
         ? diceToolLabel
         : t("Votre salle", "Your room");
-  const journalEntries = history
-    .map((event, index) => ({ content: eventText(event, game), key: index }))
-    .filter((item) => item.content !== null)
-    .slice(-40)
-    .reverse();
+  // Every event of the match draws this screen: a closed log is not written.
+  const journalEntries =
+    tool === "journal" ? latestLines(history, game, 40) : [];
   function showTool(
     next: Exclude<GameTool, null>,
     trigger?: HTMLButtonElement,
   ) {
     overlayTrigger.current = trigger ?? null;
     setTool((current) => (current === next ? null : next));
-    setInspectorOpen(false);
+    setInspected(null);
   }
   function closeTools() {
     setTool(null);
-    setInspectorOpen(false);
+    setInspected(null);
     overlayTrigger.current?.focus();
   }
   function inspectTile(tile: number) {
@@ -534,13 +619,12 @@ export default function MatchView({
         pending: salePending,
         tiles: toggleSale(saleSelected, tile, sellsTogether(authoritative)),
       });
-      setInspectorOpen(false);
+      setInspected(null);
       setTool(null);
       return;
     }
     overlayTrigger.current = null;
-    onSelect(tile);
-    setInspectorOpen(true);
+    setInspected(tile);
     setTool(null);
   }
   function choosePick(tile: number) {
@@ -582,14 +666,15 @@ export default function MatchView({
     );
   }, [pickKey, decisionState.pending, room.connection, busy]);
   useEffect(() => {
-    if (salePending || picking) {
-      setInspectorOpen(false);
+    if (salePending || chooser !== null) {
+      setInspected(null);
       setTool(null);
     }
-  }, [salePending, picking]);
+  }, [salePending, chooser]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a player may ask for the 3D board later.
   useEffect(() => {
     void loadBoardSpots();
-  }, []);
+  }, [graphics]);
   useEffect(() => {
     if (!tool) return;
     const frame = requestAnimationFrame(() => {
@@ -601,7 +686,7 @@ export default function MatchView({
     const closeOverlays = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setTool(null);
-        setInspectorOpen(false);
+        setInspected(null);
         overlayTrigger.current?.focus();
       }
     };
@@ -610,56 +695,99 @@ export default function MatchView({
       window.removeEventListener("keydown", closeOverlays);
     };
   }, []);
+  const flatBoard = (
+    <MatchFallback
+      state={game}
+      onSelect={selectOnBoard}
+      targets={pickTargets}
+      picked={picked}
+      saleTargets={salePending ? saleTargets : undefined}
+      saleSelected={saleSelected}
+      saleBlocked={saleBlocked}
+      won={lit}
+      spotlight={spotlight}
+      forRoom={tv}
+    />
+  );
   return (
     <>
       <div className="board-stage" inert={podium}>
         {/* Under the board until it is drawn, not only until it is fetched. */}
         <SceneLoading />
-        <SceneBoundary
-          onError={() => setBoardZoomAvailable(false)}
-          fallback={
-            <BoardFallback
-              state={game}
-              onSelect={selectOnBoard}
-              targets={pickTargets}
-              picked={picked}
-              saleTargets={salePending ? saleTargets : undefined}
-              saleSelected={saleSelected}
-              saleBlocked={saleBlocked}
-              won={lit}
-              spotlight={spotlight}
-            />
+        {/* What the other pieces leave to the board on a phone. */}
+        <i className="board-room" aria-hidden="true" />
+        {graphics === "toaster" ? (
+          flatBoard
+        ) : (
+          <SceneBoundary
+            onError={() => setBoardDraws3D(false)}
+            fallback={flatBoard}
+          >
+            <Suspense fallback={null}>
+              <BoardScene
+                state={game}
+                pawns={pawns}
+                seatsHere={mySeats}
+                forRoom={tv}
+                selected={framed}
+                onSelect={selectOnBoard}
+                targets={pickTargets}
+                picked={picked}
+                pickKey={pickKey}
+                pickSeat={controlSeat ?? undefined}
+                watch={watch}
+                zoom={zoom}
+                onZoom={(next) => updateSettings({ boardZoom: next })}
+                viewResetKey={viewResetKey}
+                viewLocked={viewLocked}
+                interactiveZoom
+                onWebGlAvailableChange={setBoardDraws3D}
+                graphics={graphics}
+                center={boardCenter}
+                saleSeat={salePending ? salePending.seat : undefined}
+                saleSelected={saleSelected}
+                saleBlocked={saleBlocked}
+                won={lit}
+                spotlight={spotlight}
+              />
+            </Suspense>
+          </SceneBoundary>
+        )}
+      </div>
+
+      {/* One thumb brings the pawn in turn closer and shows the board again. */}
+      {phone && boardZoomAvailable && !viewLocked && !podium && (
+        <button
+          type="button"
+          className="game-tool-button board-closer"
+          aria-label={
+            zoom > 1
+              ? t("Voir tout le plateau", "Show the whole board")
+              : t("Voir de plus près", "Take a closer look")
+          }
+          aria-pressed={zoom > 1}
+          onClick={() =>
+            updateSettings({
+              boardZoom: zoom > 1 ? BOARD_ZOOM.default : BOARD_ZOOM.max,
+            })
           }
         >
-          <Suspense fallback={null}>
-            <BoardScene
-              state={game}
-              pawns={pawns}
-              seatsHere={mySeats}
-              selected={decisionSelected}
-              onSelect={selectOnBoard}
-              targets={pickTargets}
-              picked={picked}
-              pickKey={pickKey}
-              pickSeat={controlSeat ?? undefined}
-              watch={watch}
-              zoom={zoom}
-              onZoom={(next) => updateSettings({ boardZoom: next })}
-              viewResetKey={viewResetKey}
-              viewLocked={viewLocked}
-              interactiveZoom
-              onWebGlAvailableChange={setBoardZoomAvailable}
-              graphics={graphics}
-              center={boardCenter}
-              saleSeat={salePending ? salePending.seat : undefined}
-              saleSelected={saleSelected}
-              saleBlocked={saleBlocked}
-              won={lit}
-              spotlight={spotlight}
-            />
-          </Suspense>
-        </SceneBoundary>
-      </div>
+          <Icon name="search" size={24} />
+        </button>
+      )}
+      {phone && pinned !== null && (
+        <button
+          type="button"
+          className="toy-tag spotlight-off"
+          onClick={() => pin(pinned)}
+        >
+          {t(
+            `Propriétés ${ofName(nameOf(pinned))}`,
+            en`Property of ${nameOf(pinned)}`,
+          )}
+          <Icon name="close" size={16} />
+        </button>
+      )}
 
       {/* Next to the board in the page as well: one Tab from the lots to the
           answer, and none through the tools. */}
@@ -690,6 +818,7 @@ export default function MatchView({
               onLeave={onLeave}
               onJournal={(button) => showTool("journal", button)}
               leaving={room.leaving}
+              tv={tv}
             />
           </motion.section>
         ) : (
@@ -706,6 +835,7 @@ export default function MatchView({
             animate={{ opacity: 1 }}
           >
             {own === null &&
+              !tv &&
               (admitted && room.lobby && member !== null ? (
                 <TakeBotSeat
                   lobby={room.lobby}
@@ -714,7 +844,7 @@ export default function MatchView({
                   pawns={pawns}
                   disabled={room.connection !== "online" || room.leaving}
                   pending={room.pending}
-                  obscured={tool !== null || inspectorOpen}
+                  obscured={tool !== null || inspected !== null}
                   onClaim={room.claimSeat}
                 />
               ) : (
@@ -737,7 +867,7 @@ export default function MatchView({
               state={serverState ?? game}
               seat={controlSeat}
               playerName={
-                sharedScreen && controlSeat !== null
+                (sharedScreen || tv) && controlSeat !== null
                   ? authoritative.players.find(
                       (player) => player.seat === controlSeat,
                     )?.name
@@ -754,9 +884,7 @@ export default function MatchView({
               blocked={saleBlocked}
               randomness={room.randomness}
               obscured={pauseOpen || pausedAt !== null}
-              selected={decisionSelected}
               saleTiles={saleSelected}
-              onSelect={salePending ? inspectTile : onSelect}
               picked={picked}
               onPick={choosePick}
             />
@@ -764,7 +892,69 @@ export default function MatchView({
         )}
       </AnimatePresence>
 
-      <CardMoment obscured={pauseOpen} seats={mySeats} />
+      <CardMoment tv={tv} obscured={pauseOpen} seats={tv ? [] : mySeats} />
+
+      {tv &&
+        !ended &&
+        (authoritative.pause && quietTv ? (
+          <TvPause state={authoritative} />
+        ) : (
+          !starterHidden &&
+          pausedAt === null &&
+          game.status === "active" &&
+          !mySeats.includes(decidingSeat) && (
+            <TvTurn
+              state={busy ? game : authoritative}
+              seat={decidingSeat}
+              pending={told?.seat === decidingSeat ? told : null}
+              tile={told?.seat === decidingSeat ? watchedTile : null}
+              online={
+                room.lobby?.seats.find((entry) => entry.seat === decidingSeat)
+                  ?.online !== false
+              }
+            />
+          )
+        ))}
+      {tv && (
+        <TvBar
+          answers={pauseSeat !== null && !ended}
+          first={quietTv && !(ended && leader)}
+          joinOpen={joinOpen}
+          requests={requests}
+          onJoin={() => setJoinOpen((open) => !open)}
+          onMenu={() =>
+            pauseSeat !== null && !ended
+              ? openPauseMenu()
+              : openPauseMenu("video", false)
+          }
+          modes={
+            own !== null && (
+              <DevicesButton
+                className="toy-button"
+                room={room}
+                code={credentials.roomCode}
+                streamer={streamer}
+                display={display}
+                onDisplay={onDisplay}
+              >
+                <Icon name="tv" size={30} />
+                <span>{t("Mode TV", "TV mode")}</span>
+              </DevicesButton>
+            )
+          }
+          onLeave={onLeave}
+        />
+      )}
+      {tv && joinOpen && (
+        <TvJoin
+          room={room}
+          code={credentials.roomCode}
+          streamer={streamer}
+          leads={leader}
+          crowded={crowded}
+          onClose={() => setJoinOpen(false)}
+        />
+      )}
 
       <Scoreboard
         game={game}
@@ -772,6 +962,7 @@ export default function MatchView({
         ended={ended}
         connection={room.connection}
         question={ownChoice && !ownTray && stillHere}
+        requests={requests}
         onPauseMenu={() => openPauseMenu()}
         championship={
           !ended && (
@@ -783,115 +974,137 @@ export default function MatchView({
           )
         }
       >
-        <SoundToggle compact />
-        {/* These four are about the board, which the podium hides. */}
-        {!podium && (
+        {!tv && (
           <>
-            <ActionButton
-              type="button"
-              className="game-tool-button"
-              aria-label={t("Recentrer le plateau", "Reset board view")}
-              data-help-title={t("Recentrer le plateau", "Reset board view")}
-              data-help-message={t(
-                "Revenir à la vue par défaut.",
-                "Return to the default view.",
-              )}
-              data-help-pin="false"
-              disabled={!boardZoomAvailable}
-              disabledReason={t(
-                "Le recentrage est disponible sur le plateau 3D.",
-                "Reset view is available on the 3D board.",
-              )}
-              onClick={onViewReset}
-            >
-              <Icon name="target" size={24} />
-            </ActionButton>
+            <SoundToggle compact />
+            <DevicesButton
+              tool
+              room={room}
+              code={credentials.roomCode}
+              streamer={streamer}
+              display={display}
+              onDisplay={onDisplay}
+            />
+            {/* These four are about the board, which the podium hides. */}
+            {!podium && (
+              <>
+                <ActionButton
+                  type="button"
+                  className="game-tool-button"
+                  data-rare=""
+                  aria-label={t("Recentrer le plateau", "Reset board view")}
+                  data-help-title={t(
+                    "Recentrer le plateau",
+                    "Reset board view",
+                  )}
+                  data-help-message={t(
+                    "Revenir à la vue par défaut.",
+                    "Return to the default view.",
+                  )}
+                  data-help-pin="false"
+                  disabled={!boardZoomAvailable}
+                  disabledReason={t(
+                    "Le recentrage est disponible sur le plateau 3D.",
+                    "Reset view is available on the 3D board.",
+                  )}
+                  onClick={onViewReset}
+                >
+                  <Icon name="target" size={24} />
+                </ActionButton>
+                <button
+                  type="button"
+                  className="game-tool-button"
+                  data-tool="journal"
+                  aria-label={t("Carnet de voyage", "Game log")}
+                  title={t("Carnet de voyage", "Game log")}
+                  aria-expanded={tool === "journal"}
+                  aria-controls="game-tool-panel"
+                  onClick={(event) => showTool("journal", event.currentTarget)}
+                >
+                  <Icon name="journal" size={24} />
+                </button>
+                <button
+                  type="button"
+                  className={`game-tool-button ${room.randomness?.proof?.verified ? "proof-verified" : ""}`}
+                  data-rare=""
+                  aria-label={diceToolLabel}
+                  title={diceToolLabel}
+                  aria-expanded={tool === "proof"}
+                  onClick={(event) => showTool("proof", event.currentTarget)}
+                >
+                  <Icon
+                    name={config.randomnessMode === "drand" ? "shield" : "dice"}
+                    size={24}
+                  />
+                </button>
+                <button
+                  type="button"
+                  className="game-tool-button"
+                  data-rare=""
+                  aria-label={t("Règles de la partie", "Game rules")}
+                  title={t("Règles de la partie", "Game rules")}
+                  aria-haspopup="dialog"
+                  onClick={(event) =>
+                    openPauseMenu("rules", false, event.currentTarget)
+                  }
+                >
+                  <Icon name="sliders" size={24} />
+                </button>
+              </>
+            )}
             <button
               type="button"
               className="game-tool-button"
-              aria-label={t("Carnet de voyage", "Game log")}
-              title={t("Carnet de voyage", "Game log")}
-              aria-expanded={tool === "journal"}
-              aria-controls="game-tool-panel"
-              onClick={(event) => showTool("journal", event.currentTarget)}
-            >
-              <Icon name="journal" size={24} />
-            </button>
-            <button
-              type="button"
-              className={`game-tool-button ${room.randomness?.proof?.verified ? "proof-verified" : ""}`}
-              aria-label={diceToolLabel}
-              title={diceToolLabel}
-              aria-expanded={tool === "proof"}
-              onClick={(event) => showTool("proof", event.currentTarget)}
-            >
-              <Icon
-                name={config.randomnessMode === "drand" ? "shield" : "dice"}
-                size={24}
-              />
-            </button>
-            <button
-              type="button"
-              className="game-tool-button"
-              aria-label={t("Règles de la partie", "Game rules")}
-              title={t("Règles de la partie", "Game rules")}
-              aria-haspopup="dialog"
-              onClick={(event) =>
-                openPauseMenu("rules", false, event.currentTarget)
+              data-tool="room"
+              aria-label={
+                requests
+                  ? t(
+                      `Inviter des joueurs · ${requestCount(requests)}`,
+                      en`Invite players · ${requestCount(requests)}`,
+                    )
+                  : t("Inviter des joueurs", "Invite players")
               }
+              title={t("Inviter des joueurs", "Invite players")}
+              aria-expanded={tool === "room"}
+              onClick={(event) => showTool("room", event.currentTarget)}
             >
-              <Icon name="sliders" size={24} />
+              <Icon name="people" size={24} />
+              {requests > 0 && (
+                <span className="tool-badge" aria-hidden="true">
+                  {requests}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              className="game-tool-button"
+              data-rare=""
+              aria-label={t("Manuel", "Manual")}
+              title={t("Manuel", "Manual")}
+              onClick={onHelp}
+            >
+              <Icon name="book" size={24} />
+            </button>
+            <button
+              type="button"
+              className="game-tool-button game-tool-pause"
+              aria-label={t("Menu pause", "Pause menu")}
+              title={t("Menu pause", "Pause menu")}
+              aria-haspopup="dialog"
+              aria-expanded={pauseOpen}
+              onClick={() => openPauseMenu()}
+            >
+              <Icon name="pause" size={24} />
+              <span aria-hidden="true">{t("Pause", "Pause")}</span>
             </button>
           </>
         )}
-        <button
-          type="button"
-          className="game-tool-button"
-          aria-label={
-            requests
-              ? t(
-                  `Inviter des joueurs · ${requests} demande${requests > 1 ? "s" : ""}`,
-                  `Invite players · ${requests} request${requests > 1 ? "s" : ""}`,
-                )
-              : t("Inviter des joueurs", "Invite players")
-          }
-          title={t("Inviter des joueurs", "Invite players")}
-          aria-expanded={tool === "room"}
-          onClick={(event) => showTool("room", event.currentTarget)}
-        >
-          <Icon name="people" size={24} />
-          {requests > 0 && (
-            <span className="tool-badge" aria-hidden="true">
-              {requests}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          className="game-tool-button"
-          aria-label={t("Comment jouer", "How to play")}
-          title={t("Comment jouer", "How to play")}
-          onClick={onHelp}
-        >
-          <Icon name="book" size={24} />
-        </button>
-        <button
-          type="button"
-          className="game-tool-button"
-          aria-label={t("Menu pause", "Pause menu")}
-          title={t("Menu pause", "Pause menu")}
-          aria-haspopup="dialog"
-          aria-expanded={pauseOpen}
-          onClick={() => openPauseMenu()}
-        >
-          <Icon name="pause" size={24} />
-        </button>
       </Scoreboard>
 
       <div className="match-alerts">
         {!pauseOpen && tool !== "room" && seatRequests}
-        <LeaderNews lobby={room.lobby} own={own} pawns={pawns} />
-        <MatchNews own={own} pawns={pawns} />
+        <LeaderNews lobby={room.lobby} own={tv ? null : own} pawns={pawns} />
+        <MatchNews own={tv ? null : own} pawns={pawns} />
       </div>
 
       <section
@@ -900,7 +1113,7 @@ export default function MatchView({
         aria-label={t("Joueurs de la partie", "Players")}
       >
         {game.players.map((player) => {
-          const onDevice = mySeats.includes(player.seat);
+          const onDevice = !tv && mySeats.includes(player.seat);
           const gone = absent.some((entry) => entry.seat === player.seat);
           return (
             <PlayerHud
@@ -913,7 +1126,7 @@ export default function MatchView({
                 decidingSeat === player.seat &&
                 game.status === "active"
               }
-              own={player.seat === own}
+              own={!tv && player.seat === foot}
               shared={sharedScreen}
               onDevice={onDevice}
               online={
@@ -922,7 +1135,7 @@ export default function MatchView({
               }
               gone={gone}
               swap={
-                !leader || onDevice
+                !leader || mySeats.includes(player.seat)
                   ? null
                   : gone
                     ? "absent"
@@ -946,12 +1159,12 @@ export default function MatchView({
       </section>
 
       <AnimatePresence>
-        {inspectorOpen && (
+        {inspected !== null && (
           <CityCard
             key="city-card"
             state={game}
             seat={controlSeat}
-            selected={selected}
+            selected={inspected}
             onClose={closeTools}
           />
         )}
@@ -1020,11 +1233,7 @@ export default function MatchView({
                 <div>
                   <div className="room-tool-code">
                     <span>{t("Code de votre salle", "Room code")}</span>
-                    <strong>
-                      {streamer
-                        ? t("Code masqué", "Code hidden")
-                        : credentials.roomCode}
-                    </strong>
+                    <RoomCode code={credentials.roomCode} streamer={streamer} />
                     <button
                       type="button"
                       className="button ink"
@@ -1041,6 +1250,7 @@ export default function MatchView({
                       <h3>{t("Vous menez la salle", "You lead this room")}</h3>
                       <RoomLock
                         locked={room.lobby?.locked ?? false}
+                        streamer={streamer}
                         pending={room.pending}
                         disabled={room.connection !== "online"}
                         onChange={room.lock}
@@ -1060,7 +1270,7 @@ export default function MatchView({
                       <Icon name="crown" size={20} />
                       {t(
                         `Chef de salle : ${leaderName ?? "-"}`,
-                        `Room leader: ${leaderName ?? "-"}`,
+                        en`Room leader: ${leaderName ?? "-"}`,
                       )}
                     </p>
                   )}
@@ -1119,6 +1329,7 @@ export default function MatchView({
           returnFocus={overlayTrigger}
           game={authoritative}
           mySeats={mySeats}
+          otherDevice={hasOtherDevice(room.lobby, own)}
           blocked={pauseBlocked}
           solo={solo}
           error={room.error}

@@ -8,8 +8,10 @@ import {
 import type { Model } from "./ModelBatch.js";
 import {
   barGeometry,
+  bundleGeometry,
   coinGeometry,
   crownGeometry,
+  NO_NOTE,
   NOTE_EDGE,
   notesGeometry,
   strapGeometry,
@@ -51,6 +53,21 @@ describe("board models", () => {
     );
     for (let level = 1; level < heights.length; level++)
       expect(heights[level]).toBeGreaterThan(heights[level - 1]);
+  });
+
+  it("puts the notes and their strap in one mesh, and tells them apart", () => {
+    const { geometry, notes } = bundleGeometry();
+    expect(triangles(geometry)).toBe(
+      triangles(notesGeometry()) + triangles(strapGeometry()),
+    );
+    expect(notes.count / 3).toBe(triangles(notesGeometry()));
+    const uv = geometry.getAttribute("uv");
+    for (let corner = 0; corner < uv.count; corner++) {
+      const isNote =
+        corner >= notes.start && corner < notes.start + notes.count;
+      if (isNote) expect(uv.getX(corner)).toBeGreaterThanOrEqual(0);
+      else expect(uv.getX(corner)).toBe(NO_NOTE);
+    }
   });
 
   it("prints only the top of a bundle and wraps it in its strap", () => {

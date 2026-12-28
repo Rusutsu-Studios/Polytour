@@ -53,26 +53,31 @@ export function useLeaving(piece: RefObject<HTMLElement | null>): boolean {
   return !present;
 }
 
+const show = (dialog: HTMLDialogElement, modal: boolean) =>
+  modal ? dialog.showModal() : dialog.show();
+
 /**
  * A native modal that leaves like any other piece. The dialog closes the
  * moment it is let go, so the page under it answers at once; what remains on
- * screen is its last picture.
+ * screen is its last picture. Without `modal`, what stands over the dialog
+ * still answers meanwhile.
  */
 export function useModal(
   dialog: RefObject<HTMLDialogElement | null>,
   open = true,
+  modal = true,
 ): boolean {
   const leaving = useLeaving(dialog);
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!open || !element) return;
-    element.showModal();
+    show(element, modal);
     return () => element.close();
-  }, [open, dialog]);
-  // Taken back while it was leaving, it is a modal again.
+  }, [open, dialog, modal]);
+  // Taken back while it was leaving, it is open again.
   useLayoutEffect(() => {
     if (open && !leaving && dialog.current && !dialog.current.open)
-      dialog.current.showModal();
-  }, [open, leaving, dialog]);
+      show(dialog.current, modal);
+  }, [open, leaving, dialog, modal]);
   return leaving;
 }

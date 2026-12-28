@@ -1,14 +1,18 @@
 import { useSyncExternalStore } from "react";
 import type { GameEvent, PublicState } from "../../shared/engine/index.js";
 import { applyEvent } from "../../shared/engine/index.js";
-import {
-  getReducedMotion,
-  subscribeReducedMotion,
-  updateSettings,
-} from "../settings/store.js";
+import { getReducedMotion, subscribeReducedMotion } from "../settings/store.js";
 
 type SalaryPaid = Extract<GameEvent, { type: "SalaryPaid" }>;
 export type AnimationContext = {
+  /** The number of this event in its match. */
+  seq: number;
+  /**
+   * Whoever shows the event says when its result is on screen: the dice lie
+   * still, the wheel has stopped, the card is there. The end of the event says
+   * so otherwise.
+   */
+  reveal: () => void;
   previous: PublicState | null;
   next: PublicState;
   /** Events already received that will play after this one. */
@@ -19,6 +23,10 @@ export type AnimationContext = {
    */
   salary?: { event: SalaryPaid; settle: () => boolean };
   playbackRate: number;
+  /**
+   * Nothing moves: the pieces go from picture to picture, in the time others see
+   * them move.
+   */
   reducedMotion: boolean;
 };
 export type SceneAnimator = {
@@ -46,7 +54,21 @@ const CATCH_UP_BATCHES = 2;
 const CATCH_UP_PLAYBACK_RATE = 2.5;
 /** Beyond this backlog, snap to the server state instead of replaying it. */
 const RECOVERY_BACKLOG = 40;
-type Queued = { event: GameEvent; batch: number };
+/**
+ * Nothing plays for these. Waiting for them gave the page a chance to draw the
+ * whole match for a view that the next event replaced before anybody saw it, so
+ * what they change shows with what follows. An event that gains an animation
+ * leaves this list, or nobody waits for it.
+ */
+export const SILENT_EVENTS: ReadonlySet<GameEvent["type"]> = new Set([
+  "DecisionClosed",
+  "DecisionOpened",
+  "TurnPhaseChanged",
+  "TurnAdvanced",
+]);
+type Queued = { event: GameEvent; batch: number; seq: number };
+/** No event when the view went straight to the last state: all of it is shown. */
+type RevealListener = (event: GameEvent | null, seq: number) => void;
 class Director {
   private value: DirectorState = {
     serverState: null,
@@ -57,12 +79,15 @@ class Director {
     history: [],
   };
   private listeners = new Set<() => void>();
+  private revealListeners = new Set<RevealListener>();
   private queue: Queued[] = [];
   /** What plays now, with the view it started from. */
   private playing: { entries: Queued[]; from: PublicState } | null = null;
   /** A paused match keeps what was playing, and all that follows, for later. */
   private held = false;
   private batch = 0;
+  /** The number of the last event received. */
+  private seq = 0;
   private generation = 0;
   private animator: SceneAnimator | null = null;
   private presenters = new Set<SceneAnimator>();
@@ -93,6 +118,13 @@ class Director {
       presenter.cancel();
     };
   }
+  /** Hears each event once its result is on screen. */
+  onReveal(listener: RevealListener) {
+    this.revealListeners.add(listener);
+    return () => {
+      this.revealListeners.delete(listener);
+    };
+  }
   /** Stop everything that moves and stand on one state. */
   private show(
     viewState: PublicState | null,
@@ -106,7 +138,9 @@ class Director {
     this.animator?.snap(viewState);
     for (const presenter of this.presenters) presenter.snap(viewState);
   }
-  reset(state: PublicState | null) {
+  /** `seq` is the last event this state holds. */
+  reset(state: PublicState | null, seq = 0) {
+    this.seq = seq;
     this.queue = [];
     this.held = false;
     this.show(state, { serverState: state, history: [] });
@@ -122,7 +156,10 @@ class Director {
       history: [...this.value.history, ...events].slice(-250),
     });
     this.batch += 1;
-    for (const event of events) this.queue.push({ event, batch: this.batch });
+    for (const event of events) {
+      this.seq += 1;
+      this.queue.push({ event, batch: this.batch, seq: this.seq });
+    }
     if (this.queue.length > RECOVERY_BACKLOG || document.hidden)
       this.recoverToServer();
     else if (state?.pause?.kind === "paused") {
@@ -204,8 +241,16 @@ class Director {
         this.update({ viewState: applyEvent(view, salary) });
         return true;
       };
+      let revealed = false;
+      const reveal = () => {
+        if (revealed || generation !== this.generation) return;
+        revealed = true;
+        for (const listener of this.revealListeners) listener(event, entry.seq);
+      };
       if (this.animator || this.presenters.size) {
         const context = {
+          seq: entry.seq,
+          reveal,
           previous,
           next,
           upcoming: this.queue.map((queued) => queued.event),
@@ -218,14 +263,18 @@ class Director {
           if (announcement) await announcement;
         }
         if (generation !== this.generation) return;
-        await Promise.all([
+        const played = Promise.all([
           this.animator?.animate(event, context),
           ...Array.from(this.presenters, (presenter) =>
             presenter.animate(event, context),
           ),
         ]);
+        if (SILENT_EVENTS.has(event.type))
+          played.catch((fault: unknown) => reportError(fault));
+        else await played;
       }
       if (generation !== this.generation) return;
+      reveal();
       const view = this.value.viewState;
       this.update({
         viewState: settled && view ? applyEvent(view, event) : next,
@@ -240,6 +289,7 @@ class Director {
     this.queue = [];
     this.held = false;
     this.show(this.value.serverState);
+    for (const listener of this.revealListeners) listener(null, this.seq);
   };
   /** The page is looked at again: what it missed is over, a pause is not. */
   returnToView = () => {
@@ -249,13 +299,11 @@ class Director {
   revealStarter() {
     if (this.value.starterHidden) this.update({ starterHidden: false });
   }
-  setReducedMotion(reducedMotion: boolean) {
-    updateSettings({ reducedMotion: reducedMotion ? "on" : "off" });
-  }
   syncReducedMotion = () => {
     const reducedMotion = getReducedMotion();
     if (reducedMotion === this.value.reducedMotion) return;
     this.update({ reducedMotion });
+    // The pieces stop: not even the one that moves goes on.
     if (reducedMotion) this.returnToView();
   };
 }

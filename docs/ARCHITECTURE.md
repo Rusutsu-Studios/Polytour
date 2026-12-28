@@ -7,26 +7,36 @@ room of two to eight seats. A room outlives its matches: its leader can return
 everyone to the lobby and start again. It stores state, events, proof receipts, commands and timers in
 that room. Create/join issues a cryptographically random seat capability; only its
 hash is stored. The WebSocket sends the token in `Sec-WebSocket-Protocol`, never
-the URL. The client keeps it in sessionStorage, so refresh restores its seat in
-that browser session. Accounts, Turnstile, signed cookies, D1 results and R2 replay
+the URL. Each tab keeps its own in sessionStorage, so refresh restores its seat,
+and the browser remembers it for a player who closed that tab, or whose phone closed it
+(see [Coming back to a seat](#coming-back-to-a-seat)). Accounts, Turnstile, signed cookies, D1 results and R2 replay
 archives below remain the planned launch architecture rather than implemented auth.
 
-`POST /api/rooms` first uses the `ROOM_CREATION_RATE_LIMIT` binding with the fixed
-server key `room-creation`: 120 requests per minute per Cloudflare location. A
-request from another Origin is refused before it is counted; one without an Origin
-header is allowed. After body validation, the existing Matchmaker named `room-admission` atomically
-enforces a burst of 60, refill of one admission per second, and at most 1,000
-admissions per UTC day. It persists one `room-creation-budget` record, independent
-of caller IPs, cookies and headers. An admission is spent on the creation attempt,
-even if room initialization later fails; collision retries share that admission.
-These gates do not apply to joins, reconnects or gameplay. Joining and looking up a
-room have two edge limits of their own, `ROOM_ENTRY_RATE_LIMIT` per room code and
-`ROOM_SEARCH_RATE_LIMIT` per location; connecting and leaving have none. Denials return JSON 429
-with `Retry-After` and `Cache-Control: no-store`; gate failures return JSON 503.
+`POST /api/rooms` has no limit shared by all players. Each internet connection has its
+own: an IPv4 address, or the /64 network of an IPv6 one, read from `CF-Connecting-IP`,
+which Cloudflare sets itself. Three gates follow each other:
+
+1. `ROOM_CREATION_SOURCE_RATE_LIMIT`, 120 requests per minute for one connection. It
+   comes first, so a connection that spams cannot use up the next one.
+2. `ROOM_CREATION_RATE_LIMIT`, fixed key `room-creation`, 1,200 requests per minute per
+   Cloudflare location: a flood guard far above real traffic.
+3. After body validation, the Matchmaker named after the connection: 100 rooms at once,
+   then one more a minute. An admission is spent on the attempt, even if room
+   initialization later fails; collision retries share it.
+
+The names are SHA-256 digests, so the address itself is written nowhere, and an alarm
+deletes the Matchmaker's record once the allowance is whole again. A request without
+that header, or from the computer that serves the game, passes only the second gate.
+A request from another Origin is refused before it is counted; one without an Origin
+header is allowed.
+
+These gates do not apply to joins, reconnects or gameplay. Joining, looking up or
+showing a room and adding a device to a place have two edge limits of their own,
+`ROOM_ENTRY_RATE_LIMIT` per room code and `ROOM_SEARCH_RATE_LIMIT` per location;
+connecting and leaving have none. Denials return JSON 429 with `Retry-After` and `Cache-Control: no-store`; gate failures return JSON 503.
 Health endpoints answer in the Worker without looking up any Durable Object.
-The edge limit is location-local and eventually consistent; the durable budget
-constrains allocation across locations. Neither guarantees complete DDoS resistance
-or fair admission: abusive callers can exhaust the shared budget. See
+The edge limits are location-local and eventually consistent. Together the gates stop
+one abusive connection; they do not guarantee DDoS resistance or bound the bill. See
 [CLOUDFLARE_OPERATIONS.md](CLOUDFLARE_OPERATIONS.md#room-allocation-controls).
 
 Besides `seats`, the room stores a `members` table (people waiting for a place:
@@ -41,18 +51,20 @@ device let run out in a row (how many, since when and until when),
 `removed:<token hash>` with the reason the leader sent that person away. The last two
 stay until the room is deleted, and only the 32 newest `removed:` keys are kept; they
 answer that one capability, so coming back with a new one is not affected.
-`arriving:<member>` marks someone who joined the
+`asking:<screen>` marks a television at the door of a locked room, `arriving:<member>` marks someone who joined the
 waiting list and has not connected yet, and `allowances` holds what each device and the
 room may still change (`change-allowance.ts`): it is written with the change it pays
-for, so it survives a reconnection and a sleep of the room. Both tables are created with the room; a room
+for, so it survives a reconnection and a sleep of the room. Three more tables hold
+the screens and the devices (see [Televisions and phones](#televisions-and-phones)). All five are created with the room; a room
 saved before them gains them with `IF NOT EXISTS` when it next wakes (unknown
 rooms still allocate nothing), so saved rooms need no state migration. Sockets are matched to seats and
 members through their attachments rather than tags, so a waiting member's socket
-stays open when that person takes a place. Spectating members do not count as an
-audience: with only them connected, the room sleeps like an abandoned match.
+stays open when that person takes a place. Spectating members and screens do not count
+as an audience: with only them connected, the room sleeps like an abandoned match.
 
 Explicit departure uses a capability-authenticated HTTP request, even while the
-socket reconnects. In a lobby it releases the device's own and local places,
+socket reconnects. A player who has another device connected only leaves from this one.
+Otherwise, in a lobby it releases the device's own and local places,
 revokes its capability, closes all its sockets and transfers the persisted leader
 to another person with their own device. The others keep their lobby places, and
 bots and local players can be added in any open one. A match needs its four corners
@@ -95,8 +107,9 @@ When no player socket remains open, the room stops bot moves, decision alarms
 and entropy retries. It retains the real match deadline and each disconnect grace
 timer, then expires normally; reconnect restores the pending work without moving
 either deadline. Clock sync reads no SQL, unchanged timers are not rewritten and
-an unchanged platform alarm is not reset. See [CLOUDFLARE_OPERATIONS.md](CLOUDFLARE_OPERATIONS.md)
-for the write-quota incident and measured regressions.
+the platform alarm is moved only when it would ring too late. See
+[CLOUDFLARE_OPERATIONS.md](CLOUDFLARE_OPERATIONS.md) for the write-quota incident and
+measured regressions.
 State version 3 adds public pause and cooldown fields; the migration ladder gives
 older states `pause: null` and `pauseCooldownUntil: 0` without changing their frozen
 rules. Protocol version 5 makes older clients reload before interpreting pause events.
@@ -113,26 +126,50 @@ An accepted pause persists its start time and removes gameplay alarms: match end
 decision, bot and entropy. The engine rejects gameplay intents while paused. On
 resume it emits the replacement decision and match deadlines shifted by the pause
 duration, the decision's also by the animation that plays again; any eligible human can resume, on or off turn. Grace alarms keep running.
-A reconnect or eviction restores the same pause; if every eligible human completes
-its usual 60-second disconnect grace, the server resumes the match and restores
-match expiry while unattended gameplay remains asleep. This also covers leaving a
-paused room explicitly, without retaining paused room storage indefinitely. A pause
-schedules no alarm of its own: after a restart that dropped every socket, only a grace
-that was already running wakes the room. Otherwise it sleeps, still paused, until a
-seated player reconnects, which starts the grace of the others.
+A reconnect or eviction restores the same pause.
+
+A match that everybody leaves pauses at once, in the step that takes the last seated
+socket away: `pauseUnattended` stores a pause marked `unattended`, dated from that
+departure, and every television and spectator hears it. Closing a tab, losing the network
+and quitting all count the same; a television without a seat and a spectator are nobody.
+While one player stays connected nothing pauses, and the others have their 60 s grace.
+A reload, a phone that locks, a change of network or a deploy lasts seconds, so the match
+goes on by itself (`resumeUnattended`) when a player's page asks for the room again less
+than 60 s after the pause began, with all the time given back as `ResumeGame` does. It
+does so before their `welcome`: they never see that pause. An open vote is stored in the
+pause and goes on with the time it had. Later than that, the match stays paused and shows
+its menu and button. A pause that players asked for never ends by itself.
+
+After five such returns in a row without a move in between, the sixth finds the pause
+too. A page that reloads without end then writes no more than its grace timers.
+
+The `abandoned` timer keeps any paused room without players
+for seven days, its clocks stopped; whoever comes back within that time finds the pause
+and all the remaining time, and can resume. A match whose humans are all bankrupt does
+not pause, since nobody could resume it, and neither does a room with a pending legacy
+dice commitment: those keep their original deadline. When that roll lands in an empty
+room, the match pauses behind it.
+
+A restart drops every socket without telling the room. A running match knows at the first
+sign it gets: a player's connection plays on, while a television, a spectator or an alarm
+that comes first pauses it. A pause with players connected schedules no alarm of its own:
+after a restart, only a grace that was already running wakes the room. Otherwise it
+sleeps, still paused, until somebody reconnects, which starts the grace of the others.
 
 Pending legacy dice block all pause intents. While a commitment is unresolved,
 vote expiry waits as well, keeping the committed event sequence unchanged. Dice
 resolution clears an expired vote in the same persisted event batch as its result;
 no late acceptance can count and the commitment/proof remains unchanged.
-New rooms freeze rules version 16: eight places, country-grouped board, reference economy,
+New rooms freeze rules version 17: eight places, country-grouped board, reference economy,
 staged hotels, World Tour flights to free or own properties, a 200 k rent for
 four resorts, a build offer after a buyout, a keepable Island Escape card,
 the reworked Chance deck, clockwise seat order from a random starter,
 country-spread festivals, 150% salary and an extra roll for landing exactly on
-Start, a one-lap Power Cut, optional extra sales after clearing a debt and a creditor paid
-only what a bankrupt player was worth. Rooms through version 15 pay that creditor in
-full. Rooms through version 14 keep the four places
+Start, a one-lap Power Cut, optional extra sales after clearing a debt, a creditor paid
+only what a bankrupt player was worth, a three-lap Shield that also stops buyouts and
+100 k for a helpful card without a target. Rooms through version 16 keep the Shield that
+breaks on one attack and pay nothing for such a card. Rooms through version 15 pay that
+creditor in full. Rooms through version 14 keep the four places
 they were created with (`placesOf()`), in the lobby and in their next matches.
 Rooms through version 13 stop selling once solvent.
 Rooms through version 12 retain their flat Start salary. Rooms through version 11
@@ -159,6 +196,156 @@ Polytour is one Cloudflare Worker that serves the web client, an HTTP API, and
 WebSocket upgrades. Each live match is a `GameRoom` Durable Object: a single-threaded,
 strongly consistent actor that owns the game state, the players' sockets, and the
 turn timers. Everything that outlives a match (accounts, results, ratings) goes to D1.
+
+## Televisions and phones
+
+Two separate ideas make every combination of the [README](../README.md#ways-to-play)
+work, several at the same table included. The room knows **who a device plays for**;
+each tab decides **what it shows**.
+
+| Who a device plays for | Where the room keeps it | What it may do |
+| --- | --- | --- |
+| The device a player came with | `seats.token_hash` | Everything for its seat and for the local players of its screen |
+| A device they added, three at most | `devices`: id, seat, token hash | The same |
+| A screen, such as a television, four at most | `screens`: id, token hash | See the match, and lock the room. Every other intent and operation gets `not-seated` |
+
+A tab shows the whole game (`board`), only its player's answers and affairs
+(`controller`, a phone in front of a television) or the table for the people around it
+(`tv`). That choice lives in `client/display.ts` and sessionStorage, can change at any
+time and never touches the state of a match. The room hears one thing about it: a
+player's device says `display {tv: true}` while it shows the table, which it remembers in
+the socket's attachment. A screen always shows the table.
+
+**Adding a device.** A player's device asks for a code, and shows it as a QR code to its
+own player. The room stores a hash of it in `links` (one per seat, ten minutes, one use)
+and gives whoever posts it a new capability for that seat. The code is used up when that
+device connects, not when it is scanned: a lost answer only takes another scan. The key travels behind the
+hash of the address, which browsers do not send, then in the body of `POST /link`: it is
+in no log, no referrer and no public message. For a player who shares somebody's screen
+the same code moves the seat to their own phone, during a match too, and leaves money,
+cities and turn as they are. It moves when the phone connects: until then the screen they
+share still answers for them. A phone that was waiting in line for that room gives its
+place in line up, so that nobody sits down twice in the next lobby.
+
+**The door of a filmed room.** Thousands of people can read a code on a stream. While
+Streamer is on, `client/ui/door.ts` keeps the room locked from the leader's device or from
+the television, and `HoldToShow` shows the code only while it is held. The Streamer of a
+leader counts for the whole room (`lobby.streamer`): a friend's screen can be in the
+picture too, so everybody's hides the code, and their own preference stays as it was. A
+device that joins or reloads hides it as well until its first `lobby` has arrived. In a
+locked room the
+leader accepts each person and each television (`asking:<screen>`). The lock stops nobody
+while no person leads, or a table opened on a television could never start.
+
+**Who answers.** All of a player's devices can, and the engine takes the first legal
+answer. A television in a player's hands (a PC plugged into it) gives the answers to their
+phone, and takes them back when `tvOnly` says that nothing else can answer: the phone is
+disconnected, or it let the last decision run out and has been silent since. The second
+case matters because a phone whose battery dies does not close its socket, and nothing in
+the platform promises to notice it soon.
+
+**When a device goes.** A seat is online while one of its devices is: grace, absence and
+bot takeover look at all of them together. When a player leaves from one device while
+another is connected, only that device goes. During a match it keeps its capability: the
+other one may be a phone in a pocket with an empty battery, and the home screen offers the
+match again on both. In a lobby it is out for good. If it is the one they came with, the
+first connected one takes over its row in `seats`, and with it the local players. Filling a
+seat with somebody else, or freeing it, deletes its devices and codes. A device or a
+screen that made way for a newer one, or was disconnected, hears why when it returns.
+
+**In step.** A phone has no board and used to count the time each event takes, from when
+it reached the phone. A television that still loads its board is seconds behind that, so
+the phone named the first player before the wheel had turned. Now the television says
+`shown` and the phone waits for it before it tells the first player, a throw or a card.
+`client/net/in-step.ts` holds what both have said and `use-in-step.ts` connects it to the
+room; the Director numbers the events and reports each one once its result is on screen,
+at its end at the latest. A phone that hears of a later event leaves the current one, so
+the two meet again at every roll. It is never stuck: it waits five seconds longer than its
+own time (thirteen for the wheel, whose board may still load), then goes on by itself, and
+does not wait again until that television speaks. A television that is hidden or gone
+sends it back to its own clock at once.
+
+The television also tells the phones how late its music is, and they play theirs at the
+same place: a television cannot be moved without a silence, a phone can. See
+[ANIMATION.md](ANIMATION.md#sound).
+
+In the same way anybody who plays passes on a card, a note or an announcement for the
+whole table, from a phone or with OK or Back on the remote. The television gives each one
+at least 0.7 seconds. The button of a phone goes with the event, whoever ends it, and the
+phone takes no tap for a moment then: the thumb that was on its way would answer the
+choice that comes up in its place. A computer or a phone with a board is not part of this:
+it closes its own cards, and nobody closes them for it. Matches without a television send
+nothing of it.
+
+**A television that stays on.** `useWakeLock` keeps the screen on with the browser's wake
+lock. A television's own browser may refuse it, and start its screen saver after a few
+minutes without a press on the remote: LG only holds it back for a video that
+[fills the whole screen](https://webostv.developer.lge.com/develop/guides/screensaver).
+There, `client/screen-video.ts` plays a black one behind the game. LG draws it on a layer
+of its own, under the page, so the page needs an opaque background over all of it.
+
+These browsers also
+[play one media at a time](https://webostv.developer.lge.com/faq). The music is therefore
+joined to that picture in one player, and at most one video of the page ever has a file: a
+piece that waits for its turn has none, the one that leaves gives its own up before the next
+gets one, and a silent clip only stands in while no music is meant to play. How a piece is
+kept playing there is in [ANIMATION.md](ANIMATION.md#sound). A television can accept the two
+files and still fail to play them together: after two failures in a row the music plays
+without a picture, and the screen may then sleep. One that has already played them for 20 s
+gets six. The clips have one small image a second and, like their code, are only fetched on
+a television.
+
+After twenty minutes without any change at the table, both let the screen rest, on a
+phone and a computer too: an OLED panel keeps the mark of a picture left there for hours.
+LG promises nothing for a video covered by the page, and players report browsers whose
+screen saver starts during a film. Only a real television proves that this works, with the
+page in full screen: the browser's own bars leave the video less than the whole screen.
+
+**A room opened by a television** has no player at first. The first person who joins
+leads it, like the first arrival in a room everybody left. It expires two hours after it
+opened if no match starts, like any other lobby.
+
+## Coming back to a seat
+
+A tab plays the seat in its own sessionStorage (`polytour-room-v1`), so several tabs of
+one browser are several players. `client/net/saved-seats.ts` adds a list that outlives
+the tab, in localStorage (`polytour-seats-v1`): for each seat the room code, the seat,
+its token, the player's name and an end date, for eight seats at most. It only serves
+the home screen, and the invitation page of the same room. They offer the last seat
+played, and the player decides; nothing connects before that.
+
+- **Kept** when the room welcomes a player into a seat, for seven days, as long as an
+  unattended paused room. Each welcome, and closing the tab, starts the seven days
+  again. Someone in the waiting list has no seat to keep. Quitting a running match also
+  keeps the seat and starts the seven days again: the room holds that place until the
+  leader gives it to someone else (`seatKept` in the answer to `POST /leave`).
+- **Forgotten** when the player quits a lobby or a finished match, declines the offer
+  (its cross), is removed or replaced by the leader, when the room expires, or when the
+  end date passes. A tab that closes later only renews a seat still in the list, so it
+  cannot bring a lost one back.
+- **Offered** only when `GET /api/rooms/:roomCode` says that the room exists. A 404
+  `room-not-found` forgets the seat; any other failure keeps it without offering it.
+- **Also found by code.** Joining a room under the name of a seat this browser kept there,
+  and that no tab has open, takes that seat back instead of asking for a new place. The
+  room could be waiting for this very player to let newcomers in.
+- **Never taken from another tab.** A tab in a room holds a [Web
+  Lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) for its seat, which the
+  browser frees when the tab closes or crashes. The home screen passes over the seats
+  whose lock is held, offers one as soon as its tab closes, and looks at the lock again
+  when the player accepts. The lock is named after a hash of the token. Locks need a secure
+  address (HTTPS or this computer): without them, no seat is written or offered.
+- **Except on a phone or a tablet, in the room of the invitation.** Scanning a room's code again opens
+  a tab in front of the one that plays there, asleep behind it. That seat is offered and
+  found by name all the same, or the same person would sit down twice; both tabs are then
+  connected as one device.
+- **As it was.** The list also says that a phone was a controller: it is one again.
+- **A television has no seat to keep.** Its address holds the room code, so one press shows
+  the room again after a reload or a power cut. `client/net/saved-passes.ts` keeps the
+  capability of the last room shown, sent along so that the room knows the same television
+  again (`polytour-screen-v1`), and that of the last place in line, which a phone gives up when
+  it takes its player's seat (`polytour-waiting-v1`).
+- **From any device.** Quitting a running match on one device while another plays on keeps
+  the seat on both.
 
 ## Public HTML and crawl routing
 
@@ -306,7 +493,7 @@ Add them only when a concrete requirement appears.
   "assets": {
     "binding": "ASSETS",
     "not_found_handling": "none",
-    "run_worker_first": ["/", "/index.html", "/robots.txt", "/sitemap.xml", "/rooms/*", "/api/*", "/ws/*"]
+    "run_worker_first": ["/", "/index.html", "/robots.txt", "/sitemap.xml", "/rooms/*", "/tv", "/api/*", "/ws/*"]
   },
   "durable_objects": {
     "bindings": [
@@ -326,12 +513,14 @@ Add them only when a concrete requirement appears.
 | --- | --- |
 | `http://` on a public address | Permanent redirect to the same address over HTTPS, before any other route |
 | `GET /`, `/rooms/:roomCode` | Worker serves app HTML with canonical, crawl and security headers |
+| `GET /tv` | The same app, on the short address to type on a television; kept out of search engines |
 | `GET /robots.txt`, `/sitemap.xml` | Worker applies the production-origin crawl policy |
 | `GET /index.html` | Permanent redirect to `/`, preserving the query |
 | `GET /*` (existing static file) | Static assets (Worker not invoked); unknown paths return 404 |
 | `POST /api/auth/guest` | Verify Turnstile, create guest user in D1, set signed session cookie |
 | `GET /api/me` | Current user profile |
-| `POST /api/rooms` | Create private room: generate a 6-char code, call `GAME_ROOM.getByName(code).init()`; on "already initialized", retry with a new code → returns the code |
+| `POST /api/rooms` | Create private room: generate a 6-char code, call `GAME_ROOM.getByName(code).init()`; on "already initialized", retry with a new code → returns the code. `{screen: true}` opens it from a television |
+| `POST /api/rooms/:code/join`, `/screen`, `/link` | Take a place, show the room on a television, add a device to a place |
 | `GET /api/leaderboard` | Top ratings from D1 (cache with Workers Cache) |
 | `GET /api/matches/:id/replay` | Stream event log from R2 |
 | `GET /ws/room/:code` | Check `Origin`, authenticate cookie → `env.GAME_ROOM.getByName(code).fetch(req)` |
@@ -372,17 +561,41 @@ with a fresh code.
 CREATE TABLE IF NOT EXISTS meta    (k TEXT PRIMARY KEY, v TEXT NOT NULL);         -- phase, roomCode, createdAt, config
 CREATE TABLE IF NOT EXISTS seats   (seat INTEGER PRIMARY KEY, user_id TEXT, is_bot INTEGER);
 CREATE TABLE IF NOT EXISTS state   (id INTEGER PRIMARY KEY CHECK (id = 1), seq INTEGER NOT NULL, json TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS events  (seq INTEGER PRIMARY KEY, json TEXT NOT NULL); -- append-only log
-CREATE TABLE IF NOT EXISTS timers  (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL, payload TEXT);
+CREATE TABLE IF NOT EXISTS events  (seq INTEGER PRIMARY KEY, json TEXT NOT NULL, proof TEXT); -- append-only log
+CREATE TABLE IF NOT EXISTS commands (seat INTEGER, id TEXT, PRIMARY KEY(seat, id)) WITHOUT ROWID;           -- room operations
+CREATE TABLE IF NOT EXISTS timers  (kind TEXT PRIMARY KEY, fire_at INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS members (id TEXT PRIMARY KEY, name TEXT, token_hash TEXT, approved INTEGER, joined_at INTEGER) WITHOUT ROWID; -- waiting
+CREATE TABLE IF NOT EXISTS screens (id TEXT PRIMARY KEY, token_hash TEXT, joined_at INTEGER) WITHOUT ROWID;               -- televisions
+CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, seat INTEGER, token_hash TEXT, joined_at INTEGER) WITHOUT ROWID; -- added by a player
+CREATE TABLE IF NOT EXISTS links   (seat INTEGER PRIMARY KEY, key_hash TEXT, expires_at INTEGER, device TEXT);           -- code to add one
 ```
 
 - `state` holds the full engine state (including PRNG state) as of `seq`.
-- `events` is the append-only log. It powers reconnect catch-up and replays.
+- `events` is the append-only log. It powers reconnect catch-up and replays. Each row
+  written is billed, so one row holds the whole batch of an action:
+  `{"command":"<seat>:<id>","events":[...]}` under the sequence of its last event, with
+  the dice receipt of the batch in `proof`. `command` is the intent that caused it, if
+  any: `commandUsed()` looks for an id there, in the last sixteen rows.
+  A match begun before that also holds rows of one bare event each. Read rows through
+  `readEvents()` in `GameRoom.ts`, which gives every event its own sequence; a future
+  replay export has to do the same.
+- `commands` keeps the ids of room operations, which have no `atSeq`, of an accepted
+  intent without events, and of a roll that waits for its dice. An intent saved by an
+  earlier build is there too. A build from before December 2026 looks for ids only here:
+  after a rollback, `atSeq` alone refuses an intent that comes twice.
+- Going back to the lobby drops `events` and `commands` and creates them again in the
+  same transaction: a `DELETE` is billed for each row it removes, a whole match here.
+- A table with a text key and a rowid keeps an index beside its rows, and an insertion
+  is billed for both. `WITHOUT ROWID` stores one row; rooms created before December
+  2026 keep the tables they have. `meta` needs its rowid, the order of departures.
 - Presence is **not** stored: a seat is online iff `ctx.getWebSockets("seat:<n>")`
   returns an open socket. A persisted `connected` flag would go stale whenever the
   runtime drops sockets without a close handler running (e.g. a deploy restart).
-- `timers` works around "one alarm per DO": after any change, set the alarm to
-  `MIN(fire_at)`. The `alarm()` handler processes every due timer, then re-arms.
+- `timers` works around "one alarm per DO": after any change, `scheduleAlarm()` sees to
+  it that the alarm rings at `MIN(fire_at)` or before. Moving it is billed as a written
+  row, so an alarm that is early stays, unless it rings within a second. The `alarm()`
+  handler processes every due timer, none if it came early, then sets the alarm to
+  `MIN(fire_at)`. No code may take an alarm as proof that something is due.
 
 ### Handling an intent
 
@@ -405,8 +618,8 @@ sequenceDiagram
       DO-->>C: {type:"reject", id, reason}
     else legal
       E-->>DO: { state', events[] }
-      DO->>S: UPDATE state, INSERT events, UPSERT decision timer = state'.pending.deadline (no await between)
-      DO->>DO: setAlarm(min fire_at)
+      DO->>S: UPDATE state, INSERT one row of events, UPSERT decision timer = state'.pending.deadline (no await between)
+      DO->>DO: setAlarm(min fire_at), unless it rings before
       DO-->>C: {type:"ack", id}
       DO-->>All: {type:"events", fromSeq, toSeq, events}
     end
@@ -422,18 +635,20 @@ info is added later, redact per socket using the seat in the attachment.
 | Timer | Fires | Effect |
 | --- | --- | --- |
 | `pause-vote` | `state.pause.deadline` during voting | Clear an expired vote; gameplay continues. Deferred during a pending dice commitment. |
-| `match-end` | `state.matchDeadline` | Finish an active unpaused match, including an unattended match. |
+| `match-end` | `state.matchDeadline` | Finish an active unpaused match. |
 | `decision` | `state.pending.deadline` (computed by the engine) | `applyTimeout` applies the rule-defined default for a human seat (auto-roll, decline purchase, auto-sell cheapest to cover debt). A connected device that lets two or more in a row run out, over at least 60 s, without a sign of life counts as absent. |
-| `grace:<seat>` | 60 s after socket close, or after the room finds a human seat without a socket | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
-| `bot` | `botDecisionAt`: once the events that opened the decision have played at 1×, plus 0.7 s (roll) or 1.4 s (choice); 0.9 s after a wake-up | Bot picks an action via `botAction`; bot seats never hit the `decision` timeout. |
+| `grace:<seat>` | 60 s after socket close, or after the room finds a human seat without a socket | A bot uses the match's frozen default for the human's seat until the player reconnects or the leader gives the place away. With nobody left the match is paused already, and the place counts as absent. After the match only the leader's seat gets a grace, so somebody can open the next lobby. |
+| `bot` | `botDecisionAt`: once the events that opened the decision have played at 1×, plus 0.7 s (roll) or 1.4 s (choice); 0.9 s after a wake-up. Sooner when somebody skips the card before it and every connected device is a television or a phone in front of it: what is left of those events from then on, plus the same pause. | Bot picks an action via `botAction`; bot seats never hit the `decision` timeout. |
 | `cleanup` | 10 min after `Finished` | `deleteAll()` storage. |
-| `abandoned` | 7 days after the last player left a match without a time limit, or with more than 7 days to go | `deleteAll()` storage. The timer goes as soon as a player connects. |
+| `abandoned` | 7 days after the last player left a paused match, one without a time limit, or one with more than 7 days to go | `deleteAll()` storage. The timer goes as soon as a player connects. |
 
 During an accepted pause, only disconnect grace and existing cleanup work remain
 scheduled. Starting a pause after an already expired decision applies that decision's
 usual automatic default and rejects the now stale request. Starting a pause after
-match expiry is refused. All pause actions retain device/local-seat authorization,
-sequence checks and duplicate-command protection, while bypassing turn-only choices.
+match expiry is refused. All pause actions retain device/local-seat authorization
+and duplicate-command protection, while bypassing turn-only choices. Play goes on
+while people vote, so a request and its votes may name an older sequence; resuming
+keeps the usual check.
 
 The DO never computes deadlines itself: the engine sets
 `deadline = now + decisionSeconds + animationBudget(events)` and puts it in the
@@ -448,7 +663,8 @@ the server and the client Director can't drift apart.
 The client keeps `lastSeq`. On connect it sends `{type:"sync", lastSeq}`. The DO
 always answers with `welcome` first (protocol version, seat, current `seq`), then:
 - If `lastSeq` is within the last 500 events → `welcome.snapshot = null`, followed by
-  `events WHERE seq > lastSeq`.
+  the events after it: the rows `WHERE seq > lastSeq`, without the first events of a
+  batch that the client already has.
 - Otherwise → `welcome` carries a full snapshot; the client snaps `viewState` to it
   (no animation).
 
@@ -464,8 +680,9 @@ game:
   protocol mismatch reloads the page ([PROTOCOL.md → Versioning](PROTOCOL.md#versioning)).
 - The 60 s `grace:<seat>` timer is far longer than a deploy reconnect, so a deploy
   never hands a seat to a bot. A restart can drop sockets without `webSocketClose`,
-  so each time a player reconnects and at the start of every alarm the room starts
-  the grace of every human seat that has no socket, no grace and no takeover yet.
+  so at each connection and at the start of every alarm the room starts
+  the grace of every human seat that has no socket, no grace and no takeover yet, and
+  pauses the match when no player is there.
 - **New code must load games saved by the previous version.** `meta` stores a
   `stateVersion`; on load the DO climbs the ladder in `worker/state-migrations.ts`
   one version at a time before handing the state to the engine, then persists the
@@ -478,11 +695,12 @@ game:
   decided for 0.9.0 while no match was running: a saved "Bots can build" choice is
   read and ignored, since bots always build now.) Metadata records
   `rulesVersion`; public config freezes the board and economy selectors. New rooms
-  use version 16 with eight places, country-grouped tiles, reference economy, staged hotels, full
+  use version 17 with eight places, country-grouped tiles, reference economy, staged hotels, full
   nominal sale refunds, `worldTourRule: "free-and-own"`, `resortFestivals: false`,
   `fourResortRent: true`, `buildAfterBuyout: true`, `chanceRule: "reworked"`,
   `sellBeyondDebt: true`, `debtLimitedToAssets: true`, `startLandingBonus: true`, `startExtraRoll: true`,
-  `powerCutLaps: 1`, `turnOrderRule: "clockwise"` and `festivalDistribution: "spread"`. The server chooses a random starter, then cycles
+  `powerCutLaps: 1`, `shieldRule: "laps"`, `unusableCardPay: true`,
+  `turnOrderRule: "clockwise"` and `festivalDistribution: "spread"`. The server chooses a random starter, then cycles
   seats clockwise around the screen (`TABLE_ORDER`), skipping empty and
   bankrupt places. Places 0 to 3 keep their colours, corners and relative order, so
   version-14 and older rooms look and play as before: they never offer places 4 to 7. Saved version-10 and older lobbies use `turnOrderRule: "shuffled"`;
@@ -501,6 +719,10 @@ game:
   its recorded `powerCutUntilLap`. A version-15 save must carry both markers.
   Rooms through version 15 omit or freeze `debtLimitedToAssets: false`: the bank adds
   what a bankrupt player could not pay another one. A version-16 save must carry it.
+  Rooms through version 16 omit or freeze `shieldRule: "one-attack"` and
+  `unusableCardPay: false`: a Shield (`shielded: true`) absorbs one attack card and never
+  a buyout. A version-17 save must carry both markers, and its Shield is the owner's lap
+  count that ends it (`shieldUntilLap`).
   `hotelsAllowed` is a room setting, not a marker: a saved room or match without it
   keeps Hotels.
   The optional `pawn` seat column (a cosmetic figurine) is added when a lobby changes
@@ -518,6 +740,11 @@ game:
   original 50% refunds and unrestricted travel. Board selection reaches the engine,
   economy helpers, client labels, textures, town plots and tile inspection, so an
   old tile index never becomes a different property after deployment.
+- Televisions and added devices (protocol version 15) belong to the room, not to the
+  match: no state migration, no rules version. A room saved before them gains its three
+  tables when it wakes, so a match that was running can be shown on a television, and
+  played from a phone, right after the deploy. Attachments saved by the previous version
+  have no `screen`, `device` or `tv` and mean a player's only device.
 - A protocol bump forces old browser clients to reload before they interpret new
   places, state or events (see [PROTOCOL.md](PROTOCOL.md)). Internal rule markers are server-owned and cannot
   be submitted as room settings. The state migration ladder checks older shapes
@@ -530,8 +757,8 @@ game:
 
 ## Matchmaker Durable Object
 
-The implemented class currently serves the fixed `room-admission` creation budget
-described above. Queue matchmaking remains planned:
+The implemented class counts the rooms of one internet connection, one instance per
+connection, as described above. Queue matchmaking remains planned:
 
 One instance per queue, e.g. `getByName("quick-4p")`. Holds hibernatable sockets of
 waiting players, groups them by rating band (widening over time via a timer), then:
@@ -588,6 +815,11 @@ cached for 60 s with Workers Cache.
   code the policy refuses. Static files get their headers from `public/_headers`.
 - Public addresses answer over HTTPS only: the Worker redirects `http://`, and browsers remember it
   for 180 days on `polytour.fun` (HSTS). Over plain HTTP, a seat token could be read on a shared network.
+- A seat token is on the player's disk for seven days at most, so that they can come back to their
+  seat. It opens that one seat in that one room, and only the game's own scripts can read it. Whoever
+  uses the same browser can take the seat back too: declining the offer on the home screen removes
+  it, and so does quitting a lobby or a finished match, but not a running one. Never
+  log the list, send it anywhere or show it; the token only goes to its own room.
 - Keep `invocation_logs` off in `wrangler.jsonc`. Those logs hold the request headers, and Cloudflare
   does not mask `Sec-WebSocket-Protocol`, which carries the seat token. `console.error` and
   uncaught errors are not affected by that setting.
@@ -599,6 +831,10 @@ Everybody in a room was given its code, so these are choices, not checks to add 
 - The leader can end a match at any time, and give the place of a bot or of a player who is gone to
   someone else, or to themselves on a shared screen.
 - One person can hold several places from several windows, and friends can help each other.
+- Whoever scans the code a player shows to add a device plays that player's seat. It serves
+  one device, for ten minutes, and `unlink-devices` disconnects whoever used it.
+- Anybody with the room code can show an unlocked room on a screen. Its people are told how
+  many there are; the leader can close each one, and lock the room.
 - Whoever waits for a place sees the match and the names, even in a locked room. All of it is public
   to the players too, so watching gives no hidden information.
 
@@ -641,7 +877,11 @@ its own public URL. Previews do not inherit production bindings; they use the
 
 ## Cost model (rough)
 
-A match is ~20 minutes, 4 sockets, a few hundred messages. With hibernation the DO
+A match is ~20 minutes, 4 sockets, a few hundred messages. A television and each added
+device are one more socket, which receives what the others do and hardly sends anything.
+In front of phones a television sends one small message for each roll and each card, and
+a player one for each card they pass on.
+With hibernation the DO
 is billed for active wall-clock time handling messages and alarms, not the whole 20
 minutes. Static assets are free. Check current pricing at
 https://developers.cloudflare.com/durable-objects/platform/pricing/ before launch and

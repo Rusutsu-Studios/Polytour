@@ -121,7 +121,7 @@ Four scenes show the heroine of the game, in `src/client/ui/notice/`:
 | `bankrupt.webp` | 1536x936 | on the band, when a player is out |
 | `doubles.webp` | 1536x904 | on the band, after three doubles in a row |
 
-The images hold no text: every word beside them is HTML in both languages.
+The images hold no text: every word beside them is HTML, in the language of the player.
 No competitor artwork, name or composition is used in prompts or images.
 
 The maintainer generated them from the prompts in `tools/art/notice-recipe.json`.

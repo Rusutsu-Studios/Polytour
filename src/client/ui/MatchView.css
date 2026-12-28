@@ -53,6 +53,10 @@
   max-width: 100%;
   pointer-events: auto;
 }
+/* News lets every click through: the box announcing it must do the same. */
+.match-alerts > [role="status"] {
+  pointer-events: none;
+}
 
 .frame-monitor {
   position: absolute;

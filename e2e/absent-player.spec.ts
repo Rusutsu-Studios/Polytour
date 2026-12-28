@@ -1,4 +1,4 @@
-import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
+import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import { PAWNS, SEATS } from "../src/shared/board/index.js";
 import {
   createGame,
@@ -17,9 +17,11 @@ import {
 } from "../src/shared/protocol/index.js";
 import { expectClearOfBoard } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { onLowGraphics } from "./graphics.js";
 import { lobbyOf, tableOfEight } from "./table-of-eight.js";
+import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce", viewport: { width: 1280, height: 720 } });
+test.use({ lowGraphics: true, viewport: { width: 1280, height: 720 } });
 
 const CODE = "ABCD35";
 const LEA = "aaaaaaaaaaaaaaaa";
@@ -166,6 +168,24 @@ function room() {
   };
 }
 
+/** Nobody there, out of the game or neither: only the colour of a piece changes. */
+const LOOKS = {
+  coloured: "none",
+  dull: "saturate(0.4)",
+  grey: /^grayscale\(1\)/,
+};
+/** A piece always stands the same way. */
+async function expectPiece(page: Page, seat: Seat, look: keyof typeof LOOKS) {
+  const piece = page.locator(
+    `.player-card[data-seat="${seat}"] .player-medallion .avatar-pawn`,
+  );
+  await expect(piece).toHaveCSS("filter", LOOKS[look]);
+  for (const each of [piece, piece.locator("..")]) {
+    await expect(each).toHaveCSS("transform", "none");
+    await expect(each).toHaveCSS("animation-name", "none");
+  }
+}
+
 test("the leader gives the place of a player who is gone to a friend", async ({
   page: alice,
   browser,
@@ -173,14 +193,13 @@ test("the leader gives the place of a player who is gone to a friend", async ({
   const errors: string[] = [];
   const table = room();
   const [bo, lea] = await Promise.all(
-    ["Bo", "Léa"].map(async () =>
-      (
-        await browser.newContext({
-          reducedMotion: "reduce",
-          viewport: { width: 1280, height: 720 },
-        })
-      ).newPage(),
-    ),
+    ["Bo", "Léa"].map(async () => {
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 720 },
+      });
+      await onLowGraphics(context);
+      return context.newPage();
+    }),
   );
   for (const page of [alice, bo, lea])
     page.on("pageerror", (error) => errors.push(error.message));
@@ -200,10 +219,13 @@ test("the leader gives the place of a player who is gone to a friend", async ({
     await expect(banner).toContainText("Êtes-vous toujours là ?");
     await expect(card).not.toHaveAttribute("data-absent");
     await expect(replace).toHaveCount(0);
+    await expectPiece(alice, 1, "coloured");
     // Later the room believes Bo is gone: a key is still enough.
     table.bo({ absent: true, missed: 2 });
     await expect(banner).toContainText("On vous croit absent.");
     await expect(card).toHaveAttribute("data-absent");
+    await expect(card).toContainText("Absent");
+    await expectPiece(alice, 1, "dull");
     expect(former.count("here")).toBe(0);
     await bo.keyboard.press("Shift");
     await expect.poll(() => former.count("here")).toBe(1);
@@ -217,8 +239,11 @@ test("the leader gives the place of a player who is gone to a friend", async ({
     await expect(lead).toBeVisible();
     table.bo({ online: false });
     await expect(lead).toHaveCount(0);
+    await expect(card).toContainText("Hors ligne");
+    await expectPiece(alice, 1, "dull");
     table.bo({});
     await expect(lead).toBeVisible();
+    await expectPiece(alice, 1, "coloured");
     await alice.keyboard.press("Escape");
 
     // Nobody waits yet: the leader learns how to invite somebody.
@@ -326,6 +351,7 @@ test("the room only asks who is there while a place can still be lost", async ({
   // Zoé still plays on Bo's computer, so there is a place left to keep.
   table.bankrupt(1);
   await expect(bo.locator(".player-card.bankrupt")).toHaveCount(1);
+  await expectPiece(bo, 1, "grey");
   await expect(banner).toBeVisible();
   table.bankrupt(1, 2);
   await expect(banner).toHaveCount(0);

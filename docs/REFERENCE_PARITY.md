@@ -326,3 +326,15 @@ creditor gets the debtor's cash and the sale price of their properties, and the 
 adds nothing. It keeps the richest player from running away with money out of nowhere;
 in return, knocking somebody out pays less. This is an explicit Polytour choice, not a
 parity claim. Rooms through version 15 pay the creditor in full.
+
+### A Shield that lasts and cards that always pay - rules version 17, 25 December 2026
+
+At the user's request, two changes to the Chance deck. A Shield used to break on the
+first attack and never stopped a buyout, so it often did nothing. New rooms freeze
+`rulesVersion: 17` with `shieldRule: "laps"`: for three laps of its owner, the property
+can neither be bought out nor be chosen by an attack card. The same rooms carry
+`unusableCardPay: true`: a helpful card drawn with nothing to act on (a free level without
+a city, an attack without an opponent's property) pays its drawer 100,000 from the bank
+instead of being wasted. Cards that cost their drawer still do nothing without a target.
+Both are explicit Polytour choices, not parity claims. Rooms through version 16 keep the
+one-attack Shield and discard such a card without effect.

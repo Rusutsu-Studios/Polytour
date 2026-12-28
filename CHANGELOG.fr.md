@@ -8,6 +8,188 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
 
 ## [Unreleased]
 
+## [0.11.3] - 2026-12-27
+
+### Changed
+
+- Quand le chef de salle active Streamer, le code de la salle est maintenant masqué sur
+  l'écran de tous les joueurs, plus seulement sur le sien. Chacun peut toujours maintenir
+  le bouton en forme d'œil pour le voir, et votre propre choix Streamer ne change pas pour
+  vos autres salles.
+
+### Fixed
+
+- Demander une pause, ou l’accepter, n’échoue plus quand quelqu’un joue au même
+  moment.
+- Sur une télé dont la page a été rechargée pendant une pause, le bouton pour
+  reprendre la partie s’affiche désormais toujours quand le dernier téléphone s’en va.
+- Dans un navigateur mis en plein écran avec F11, le bouton « Plein écran » des réglages
+  vidéo et du mode TV semblait ne rien faire. Il vous indique maintenant la touche pour en
+  sortir, car une page ne peut pas le faire elle-même.
+- Sur iPhone et iPad, le titre « Centre du plateau » de la page d'accueil ne dépasse plus
+  du bord droit de l'écran.
+
+## [0.11.2] - 2026-12-26
+
+### Fixed
+
+- Les iPhone et les iPad jouent maintenant la musique et les bruitages, avec le
+  plateau comme en mode TV.
+- Le haut-parleur qui coupe le son est maintenant parmi les outils d'une partie
+  sur téléphone, derrière les trois points.
+
+## [0.11.1] - 2026-12-25
+
+### Changed
+
+- La musique fonctionne maintenant comme une radio : tout le monde entend le même morceau
+  au même moment, dans votre salle comme dans toutes les autres. Si vous arrivez en
+  retard, rechargez la page ou remettez le son, vous retombez là où en sont les autres.
+- Les dés, les pions et l’argent bougent de façon plus fluide sur un ordinateur : pendant
+  qu’ils bougent, le plateau est maintenant dessiné à chaque image de l’écran, au lieu
+  d’une sur deux.
+- Le plateau 3D demande moins de travail à la carte graphique pour la même image : un peu
+  moins en Élevé, et bien moins en Faible et en Potato PC.
+- Le jeu s’arrête moins longtemps quand le tour passe et quand une carte d’achat s’ouvre.
+- Le jeu se charge plus vite quand vous y revenez : votre navigateur garde ce qui n’a pas
+  changé.
+- Quand rien ne s’est passé à la table depuis 20 minutes, le jeu ne garde plus l’écran
+  allumé. Le prochain coup le garde de nouveau allumé.
+- Devant une télé, chaque joueur peut maintenant fermer une carte ou une annonce pour tout
+  le monde, dès qu’elle est restée un instant à l’écran, avec « Passer » sur son téléphone
+  ou avec OK sur la télécommande. Les dés, les déplacements et la roue du début se jouent
+  toujours en entier.
+- En mode TV, les téléphones jouent maintenant aussi la musique et les bruitages. Pour
+  couper le son, ouvrez le menu pause et touchez le haut-parleur en haut à gauche du menu.
+  Les volumes sont dans ses réglages.
+- La musique des téléphones rejoint celle de la télé en une ou deux secondes, même quand la
+  télé commence un morceau en retard.
+- Une salle créée en mode TV donne maintenant 60 secondes pour chaque choix au lieu de 30,
+  le temps de regarder le plateau puis votre téléphone. Le chef de salle peut toujours
+  changer cette durée.
+- Quand tout le monde joue avec une télé et des téléphones, les bots répondent aussi plus
+  vite après une carte passée.
+- Quand le dernier joueur connecté s’en va, la partie se met en pause tout de suite, sur la
+  télé aussi. Si quelqu’un revient dans la minute, elle reprend toute seule avec le temps
+  qui restait ; après, un appui suffit pour la reprendre.
+- Le pion d’un joueur hors ligne ou absent reste maintenant debout, avec des couleurs plus
+  éteintes, au lieu d’être couché sur le côté. Celui d’un joueur en faillite reste debout
+  aussi, en gris foncé.
+
+### Fixed
+
+- Sur une télé, les prix et les noms des cases ne pâlissent plus un instant, les dés
+  gardent leurs points quand ils changent de couleur, et les maisons ne s’enfoncent plus
+  dans le plateau.
+- Pendant une partie, l’économiseur d’écran d’une télé ne devrait plus se lancer tout seul.
+- Sur une télé au navigateur plus ancien, la coche d’une vente retrouve sa bonne taille.
+- Le jeu ne marque plus de pause au moment où le premier championnat commence.
+- Sur une télé, la musique ne devrait plus se couper et revenir par petits bouts. Les
+  morceaux se suivent maintenant avec un court silence, et si la télé arrête la musique,
+  elle reprend toute seule après quelques secondes.
+- Devant une télé, la roue du début tourne toujours en entier, même si le plateau met du
+  temps à charger, et les téléphones ne donnent plus le premier joueur avant qu’elle
+  s’arrête. Ils attendent aussi la télé pour annoncer un lancer ou une carte.
+- Sur une télé, le plateau ne devrait plus se défaire un instant : l’argent, le stade, les
+  maisons, les pions et les cases devraient rester en place. Une ombre peut encore
+  clignoter brièvement.
+
+## [0.11.0] - 2026-12-25
+
+### Added
+
+- Affichez le plateau sur une télé. Ouvrez `polytour.fun/tv` dans son navigateur, puis
+  lancez une nouvelle partie ou tapez le code d’une salle. Les personnes autour la
+  rejoignent en scannant le code à l’écran.
+- Utilisez votre téléphone comme manette devant la télé : vos choix, vos villes et votre
+  argent sont sur votre téléphone, et le plateau reste sur le grand écran.
+- Jouez une partie entière sur votre téléphone, en portrait ou en paysage, où que vous
+  soyez. S’il a été verrouillé, fermé ou a changé de réseau, il retrouve sa place.
+- Mélangez tout dans une même partie : une télé, des téléphones, des ordinateurs, des
+  joueurs qui partagent un écran, des bots et des amis à distance.
+- Ajoutez votre téléphone à votre propre place, même en pleine partie : touchez « Mode TV »
+  en haut, puis scannez le code. Votre ordinateur et votre téléphone jouent alors tous les
+  deux pour vous.
+- Faites d’un ordinateur branché à une télé le grand écran, et répondez avec votre
+  téléphone. Si le téléphone se déconnecte, l’ordinateur reprend vos réponses.
+- Avec Streamer, maintenez un bouton pour montrer le code de la salle et ses codes QR, sur
+  un ordinateur, un téléphone ou une télé. Ils se cachent dès que vous relâchez.
+- Si vous avez fermé l’onglet ou quitté une partie qui continue, l’accueil vous propose de
+  la reprendre pendant 7 jours, et vous retrouvez votre place. Entrer le code de la salle
+  avec le même nom marche aussi. Sur un ordinateur partagé, fermez cette proposition avec
+  sa croix pour que personne d’autre ne prenne votre place.
+- Quand tous les joueurs sont partis, qu’ils aient quitté ou perdu la connexion, la partie
+  se met maintenant en pause toute seule au bout d’une minute. Elle les attend 7 jours, avec
+  tout le temps qui restait. Avant, son chrono continuait et la salle pouvait disparaître
+  pendant la nuit.
+- Grille-pain, un nouveau choix sous Potato PC dans Réglages > Vidéo > Graphismes, pour les
+  ordinateurs que même Potato PC fait souffrir. Il remplace le plateau 3D par un joli
+  plateau en 2D, où vous suivez toujours chaque pion case par case.
+- La fortune de chaque joueur (argent et propriétés) reste maintenant affichée sur une
+  plaque sous son pion, par exemple 7,4 M. Passez la souris sur la plaque pour voir le
+  montant exact.
+- Le chef de salle peut maintenant choisir le pion de chaque bot dans le salon, avec le
+  bouton en haut à gauche de sa carte. Si un autre bot a ce pion, les deux
+  l’échangent. Le pion choisi par une personne reste le sien.
+
+### Changed
+
+- La carte Bouclier protège maintenant une propriété pendant vos 3 prochains tours de
+  plateau. Pendant ce temps, aucun adversaire ne peut la racheter, et aucun tremblement
+  de terre, coupure de courant, vente forcée ou échange de terrain ne peut la viser.
+  Avant, elle se brisait à la première attaque et ne bloquait pas les rachats. Sélectionnez
+  la propriété pour voir combien de tours il reste.
+- Une carte utile qui n’a aucune cible vous rapporte maintenant 100 k. Par exemple, Coup
+  de pouce ou Mécène quand vous n’avez aucune ville à améliorer, ou Tremblement de terre
+  quand il n’y a rien à toucher.
+- La carte Grand tour indique maintenant clairement ce que vous touchez : 1,5 fois le
+  salaire choisi pour la salle, avec les deux montants.
+- Les parties et les salles déjà ouvertes gardent leur ancien Bouclier et leurs cartes.
+  Elles acceptent aussi les télés et les téléphones.
+- Toutes les animations sont maintenant toujours jouées, même sur les ordinateurs qui en
+  demandent moins. La page Accessibilité et son réglage Réduire les animations
+  disparaissent. Seuls Potato PC et Grille-pain montrent des images fixes à la place, et la
+  roue qui tire au sort le premier joueur y tourne aussi.
+- Le plateau en 2D, affiché aussi quand un navigateur ne sait pas dessiner en 3D, montre
+  maintenant les dés, et d’un coup d’œil à qui appartient chaque case : elle prend la
+  couleur de son propriétaire, avec ses maisons ou son Hôtel, et des repères clairs
+  signalent les festivals, le championnat, les boucliers et les coupures de courant.
+- Avec Streamer, la salle reste verrouillée : le chef de salle accepte chaque personne qui
+  arrive, et chaque télé aussi.
+- Les boutons du haut ont de nouvelles icônes et des noms plus courts : « Mode TV »,
+  « Streamer » et « Manuel ».
+- Sur téléphone et tablette, la vue s’approche du pion qui bouge, puis revient au plateau
+  entier.
+- Une nouvelle page Jeu, dans les réglages, réunit Streamer, le zoom du plateau,
+  le verrouillage de la vue et la Vue par défaut. La page Vidéo garde les graphismes, le
+  centre du plateau et le plein écran.
+- Les bots reçoivent maintenant un nom au hasard quand vous les ajoutez, parmi 48, et
+  jamais celui de quelqu’un déjà à la table.
+- Le bouton qui change un pion montre maintenant un pion, au lieu d’une flèche qui faisait
+  penser à « annuler ».
+- Il n’y a plus de limite de salles par jour partagée entre tous les joueurs. Chaque
+  connexion internet a maintenant la sienne : 100 salles d’un coup, puis une de plus
+  par minute. Une LAN a largement de quoi jouer, et quelqu’un qui abuse ne bloque plus
+  tout le monde.
+
+### Fixed
+
+- Avec Potato PC et sur le plateau en 2D, un coup ne saute plus à son résultat. Les dés
+  restent visibles et le pion s’arrête sur chaque case de son trajet, au même rythme que
+  chez les autres joueurs.
+- Sur un ordinateur qui affiche le plateau très lentement, les dés et les pions ne prennent
+  plus un grand retard sur les autres joueurs.
+- Quand une salle n’existe plus, le jeu indique maintenant qu’elle a expiré et vous
+  ramène à l’accueil, au lieu de vous proposer de vous reconnecter.
+- Au début d’une partie, chacun a son propre pion dès la première image. Un joueur déplacé
+  dans un autre coin, ou un bot ajouté pour compléter la table, pouvait en montrer un
+  mauvais pendant un instant.
+- Une case située sous l’annonce du championnat ouvre sa carte quand vous cliquez
+  dessus, au lieu de ne rien faire jusqu’à la fin de l’annonce.
+- Les pions sont maintenant debout dans le menu pause, au lieu d’être couchés sur le côté.
+- Au clavier, fermer le choix du pion vous ramène au bouton utilisé, et non plus en
+  haut de la page.
+
 ## [0.10.1] - 2026-12-24
 
 ### Changed

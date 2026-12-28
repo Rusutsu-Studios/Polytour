@@ -5,18 +5,20 @@ import {
   isBoardCenter,
 } from "../board-center.js";
 import { BOARD_ZOOM, clampBoardZoom } from "../board-view.js";
+import { isPhone } from "../display.js";
+import { isLocale, type Locale } from "../locales.js";
 
 export type ClientSettings = {
   version: 1;
-  graphics: "high" | "low" | "potato";
+  /** "toaster" draws no 3D board at all. */
+  graphics: "high" | "low" | "potato" | "toaster";
   boardCenter: BoardCenter;
   /** Without a choice of their own, a player follows the game's default. */
   boardCenterChosen: boolean;
   boardZoom: number;
   /** Keeps the board still: no orbit, pan or zoom while it is on. */
   boardViewLocked: boolean;
-  reducedMotion: "system" | "on" | "off";
-  locale: "fr" | "en";
+  locale: Locale;
   muted: boolean;
   /** Slider positions from 0 to 1. */
   musicVolume: number;
@@ -27,25 +29,34 @@ export const SETTINGS_KEY = "polytour.settings.v1";
 const listeners = new Set<() => void>();
 const motionListeners = new Set<() => void>();
 
-function browserLocale(): ClientSettings["locale"] {
+function browserLocale(): Locale {
   if (typeof window === "undefined" || typeof navigator === "undefined")
     return "fr";
   for (const language of [...(navigator.languages ?? []), navigator.language]) {
     const supported = language?.toLowerCase().split("-")[0];
-    if (supported === "fr" || supported === "en") return supported;
+    if (isLocale(supported)) return supported;
   }
   return "fr";
+}
+
+/** Shadows and soft edges warm a phone up: its player may still ask for them. */
+function startingGraphics(): ClientSettings["graphics"] {
+  return typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.screen &&
+    isPhone()
+    ? "low"
+    : "high";
 }
 
 function defaults(): ClientSettings {
   return {
     version: 1,
-    graphics: "high",
+    graphics: startingGraphics(),
     boardCenter: DEFAULT_BOARD_CENTER,
     boardCenterChosen: false,
     boardZoom: BOARD_ZOOM.default,
     boardViewLocked: false,
-    reducedMotion: "system",
     locale: browserLocale(),
     muted: false,
     musicVolume: 0.5,
@@ -82,7 +93,8 @@ function validate(value: unknown, fallback: ClientSettings): ClientSettings {
     graphics:
       record.graphics === "high" ||
       record.graphics === "low" ||
-      record.graphics === "potato"
+      record.graphics === "potato" ||
+      record.graphics === "toaster"
         ? record.graphics
         : fallback.graphics,
     boardCenter: center ?? fallback.boardCenter,
@@ -95,16 +107,7 @@ function validate(value: unknown, fallback: ClientSettings): ClientSettings {
       typeof record.boardViewLocked === "boolean"
         ? record.boardViewLocked
         : fallback.boardViewLocked,
-    reducedMotion:
-      record.reducedMotion === "system" ||
-      record.reducedMotion === "on" ||
-      record.reducedMotion === "off"
-        ? record.reducedMotion
-        : fallback.reducedMotion,
-    locale:
-      record.locale === "fr" || record.locale === "en"
-        ? record.locale
-        : fallback.locale,
+    locale: isLocale(record.locale) ? record.locale : fallback.locale,
     muted: typeof record.muted === "boolean" ? record.muted : fallback.muted,
     musicVolume: volume(record.musicVolume, fallback.musicVolume),
     soundVolume: volume(record.soundVolume, fallback.soundVolume),
@@ -126,14 +129,11 @@ function read(): ClientSettings {
     const saved = window.localStorage.getItem(SETTINGS_KEY);
     if (saved !== null) return validate(JSON.parse(saved) as unknown, fallback);
     const graphics = window.localStorage.getItem("polytour.lowGraphics");
-    const motion = window.localStorage.getItem("polytour.reducedMotion");
     const locale = window.localStorage.getItem("polytour.locale");
     const migrated: ClientSettings = {
       ...fallback,
-      graphics: graphics === "true" ? "low" : "high",
-      reducedMotion:
-        motion === "true" ? "on" : motion === "false" ? "off" : "system",
-      locale: locale === "fr" || locale === "en" ? locale : fallback.locale,
+      graphics: graphics === "true" ? "low" : fallback.graphics,
+      locale: isLocale(locale) ? locale : fallback.locale,
     };
     save(migrated);
     return migrated;
@@ -143,26 +143,18 @@ function read(): ClientSettings {
 }
 
 let settings = read();
-const systemMotion =
-  typeof window !== "undefined" && typeof window.matchMedia === "function"
-    ? window.matchMedia("(prefers-reduced-motion: reduce)")
-    : null;
-let systemReducedMotion = systemMotion?.matches ?? false;
 
 export function getSettings(): ClientSettings {
   return settings;
 }
 
 /**
- * An explicit answer always wins. Without one, the device decides, and Potato PC
- * also asks for less motion so slow computers skip the choreography.
+ * Everybody sees every animation: they tell the game, and many desktops ask for
+ * less motion without their owner knowing. Only Potato PC and the 2D board go
+ * without: their pieces stand in still pictures and nothing else moves.
  */
 export function getReducedMotion(): boolean {
-  return (
-    settings.reducedMotion === "on" ||
-    (settings.reducedMotion === "system" &&
-      (systemReducedMotion || settings.graphics === "potato"))
-  );
+  return settings.graphics === "potato" || settings.graphics === "toaster";
 }
 
 function notifyMotion(previous: boolean) {
@@ -180,7 +172,6 @@ function apply(next: ClientSettings) {
     next.boardCenterChosen === settings.boardCenterChosen &&
     next.boardZoom === settings.boardZoom &&
     next.boardViewLocked === settings.boardViewLocked &&
-    next.reducedMotion === settings.reducedMotion &&
     next.locale === settings.locale &&
     next.muted === settings.muted &&
     next.musicVolume === settings.musicVolume &&
@@ -229,11 +220,6 @@ export function useResolvedReducedMotion() {
 }
 
 notifyMotion(getReducedMotion());
-systemMotion?.addEventListener("change", (event) => {
-  const previous = getReducedMotion();
-  systemReducedMotion = event.matches;
-  notifyMotion(previous);
-});
 
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (event) => {

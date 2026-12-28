@@ -7,6 +7,8 @@ import {
   PAWNS,
   type PawnId,
   SEATS,
+  type ShieldRule,
+  TELEVISION_DECISION_SECONDS,
   type WorldTourRule,
 } from "../board/index.js";
 import type {
@@ -20,12 +22,26 @@ import type { DiceCommitment, DiceProof } from "../randomness/types.js";
 import type { RoomDiagnostics } from "./room-diagnostics.js";
 import { z } from "./zod.js";
 
-// Version 13 adds the public CardAimed and SaleConfirmed notices and the power
+// Version 15 adds screens without a place, several devices for one player and the
+// TV display. Version 14 added the lap count that ends a Shield (`untilLap`,
+// `shieldUntilLap`). Version 13 added the public CardAimed and SaleConfirmed notices and the power
 // of a throw. Version 12 replaced six of the twelve pieces a player can choose.
 // Version 11 opened eight places and let a person ask, during a match, for the
 // place of a bot or of a player who is gone; version 10 added the public
 // PurchaseUnaffordable notice. Stale clients reload.
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 15;
+/**
+ * The room passes on `shown`, `skip` and `music` between a television and the
+ * phones in front of it. It says so in its welcome: a page never sends them to a
+ * room that would refuse them, and the room only sends them to a page that sent
+ * `step`. So neither side has to reload while the other is one deploy behind.
+ */
+export const STEP_VERSION = 1;
+/**
+ * Milliseconds. A television further than this from everybody else's music does
+ * not say so: something else is wrong there, and no phone should follow it.
+ */
+export const MUSIC_LATE_LIMIT = 15_000;
 /**
  * Closes the socket of someone the leader did not let into the room, or took
  * out of the lobby. The close reason tells which.
@@ -39,6 +55,14 @@ export const REMOVED_REASON = "Removed";
 export const SEAT_GIVEN_CODE = 4004;
 /** Closes the quietest window of someone who opened the room once too often. */
 export const OPENED_ELSEWHERE_CODE = 4005;
+/** Why a device its player disconnected from their place is out of the room. */
+export const UNLINKED_REASON = "Unlinked";
+/** Screens without a place, such as televisions, one room shows itself on. */
+export const MAX_SCREENS = 4;
+/** Devices one player adds to the one they came with. */
+export const MAX_LINKED_DEVICES = 3;
+/** How long a code to add a device works. It works once. */
+export const LINK_LIFETIME = 10 * 60_000;
 /**
  * Decisions in a row a connected device lets run out before it counts as gone.
  * They must also cover as much time as a disconnected device gets to return, so
@@ -94,7 +118,12 @@ export const RoomConfigSchema = z.preprocess((value) => {
   return rest;
 }, RoomRulesSchema);
 export type RoomConfig = z.infer<typeof RoomConfigSchema>;
-export const CreateRoomSchema = z
+/** The settings a new room starts with, before anybody changes them. */
+export const newRoomConfig = (television: boolean): RoomConfig =>
+  RoomConfigSchema.parse(
+    television ? { decisionSeconds: TELEVISION_DECISION_SECONDS } : {},
+  );
+const NewRoomSchema = z
   .object({
     name: NameSchema,
     config: RoomConfigSchema.optional(),
@@ -107,7 +136,35 @@ export const CreateRoomSchema = z
       .default(0),
   })
   .strict();
+/** A television opens a room for others: it takes no place and has no name. */
+const NewScreenRoomSchema = z
+  .object({
+    screen: z.literal(true),
+    config: RoomConfigSchema.optional(),
+  })
+  .strict();
+export const CreateRoomSchema = z.union([NewRoomSchema, NewScreenRoomSchema]);
 export const JoinRoomSchema = z.object({ name: NameSchema }).strict();
+export const LinkKeySchema = z.string().regex(/^[a-f0-9]{32}$/);
+export const LinkDeviceSchema = z
+  .object({
+    key: LinkKeySchema,
+    /** The capability of a place in line this browser gives up in exchange. */
+    waiting: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+  })
+  .strict();
+/** Shows a room; a screen that already did sends the capability it kept. */
+export const ShowRoomSchema = z
+  .object({
+    token: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+  })
+  .strict();
 
 /** A table place. The room itself decides how many of them it offers. */
 export const SeatSchema = z.literal(SEATS);
@@ -156,6 +213,7 @@ const id = z
   .min(1)
   .max(64)
   .regex(/^[\w-]+$/);
+const eventSeq = z.number().int().positive();
 export const ClientMessageSchema = z.discriminatedUnion("type", [
   z
     .object({
@@ -199,7 +257,13 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
           .strict(),
         z.object({ type: z.literal("remove-player"), seat }).strict(),
         z.object({ type: z.literal("transfer-host"), seat }).strict(),
-        z.object({ type: z.literal("lock"), locked: z.boolean() }).strict(),
+        z
+          .object({
+            type: z.literal("lock"),
+            locked: z.boolean(),
+            streamer: z.boolean().optional(),
+          })
+          .strict(),
         z.object({ type: z.literal("admit"), member: MemberIdSchema }).strict(),
         z.object({ type: z.literal("deny"), member: MemberIdSchema }).strict(),
         z
@@ -223,6 +287,11 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
           .object({ type: z.literal("decline-claim"), member: MemberIdSchema })
           .strict(),
         z.object({ type: z.literal("return-to-lobby") }).strict(),
+        z.object({ type: z.literal("link-device"), seat }).strict(),
+        z.object({ type: z.literal("unlink-devices") }).strict(),
+        z
+          .object({ type: z.literal("remove-screen"), screen: MemberIdSchema })
+          .strict(),
       ]),
     })
     .strict(),
@@ -234,6 +303,22 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
     })
     .strict(),
   z.object({ type: z.literal("here") }).strict(),
+  z.object({ type: z.literal("display"), tv: z.boolean() }).strict(),
+  z
+    .object({
+      type: z.literal("step"),
+      as: z.enum(["tv", "controller"]).nullable(),
+    })
+    .strict(),
+  z.object({ type: z.literal("shown"), seq: eventSeq }).strict(),
+  z.object({ type: z.literal("skip"), seq: eventSeq }).strict(),
+  z
+    .object({
+      type: z.literal("music"),
+      startsAt: z.number().int().positive(),
+      late: z.number().int().min(-MUSIC_LATE_LIMIT).max(MUSIC_LATE_LIMIT),
+    })
+    .strict(),
   z.object({ type: z.literal("ping"), t: z.number().finite() }).strict(),
   z.object({ type: z.literal("debug-info") }).strict(),
 ]);
@@ -241,8 +326,8 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
  * Room operations. The room leader (`hostSeat`) owns all of them except the
  * local-player pair, where any seated device may add a player sharing its
  * screen and remove that player again, `choose-pawn`, where each device
- * chooses for its own players, and `claim-seat`, which belongs to people
- * without a place. `start` with `fillBots` completes the table to four
+ * chooses for its own players and the leader for the bots too, and
+ * `claim-seat`, which belongs to people without a place. `start` with `fillBots` completes the table to four
  * players with bots; without it, the room starts with its occupied seats (two
  * or more). `start`, `settings`, `choose-pawn`, `remove-player`, the bot pair and
  * the local pair are lobby-only; the `replace-bot` pair, `claim-seat` and `decline-claim` need a
@@ -252,6 +337,17 @@ export const ClientMessageSchema = z.discriminatedUnion("type", [
  * `absent` player, with `claim-seat` (null withdraws the request). The leader
  * answers with `replace-bot` or `decline-claim`, or seats a friend beside them
  * with `replace-bot-local`. A player who is there always keeps their place.
+ *
+ * At any moment, a seated device asks with `link-device` for a code that lets
+ * another one, usually a phone, play its own seat or take a local player along.
+ * `unlink-devices` disconnects the devices added to the sender's own seat.
+ * `remove-screen` is the leader's, and so is `admit` with the id of a screen
+ * that `asks`. A screen itself may send one operation, `lock` with `true`: the
+ * one that is being filmed closes the door, and only the leader opens it.
+ *
+ * With `streamer`, the leader's `lock` also says whether their screen is filmed:
+ * the code then stays hidden on every device of the room, until they say
+ * otherwise or open the door. Without it, a closed door leaves that as it was.
  */
 export type LobbyOp =
   | { type: "start"; fillBots: boolean }
@@ -264,14 +360,17 @@ export type LobbyOp =
   | { type: "choose-pawn"; seat: Seat; pawn: PawnId }
   | { type: "remove-player"; seat: Seat }
   | { type: "transfer-host"; seat: Seat }
-  | { type: "lock"; locked: boolean }
+  | { type: "lock"; locked: boolean; streamer?: boolean }
   | { type: "admit"; member: string }
   | { type: "deny"; member: string }
   | { type: "replace-bot"; member: string; seat: Seat }
   | { type: "replace-bot-local"; seat: Seat; name: string }
   | { type: "claim-seat"; seat: Seat | null }
   | { type: "decline-claim"; member: string }
-  | { type: "return-to-lobby" };
+  | { type: "return-to-lobby" }
+  | { type: "link-device"; seat: Seat }
+  | { type: "unlink-devices" }
+  | { type: "remove-screen"; screen: string };
 export type ClientMessage =
   | { type: "sync"; lastSeq: number | null }
   | {
@@ -293,14 +392,42 @@ export type ClientMessage =
    * and keep their place. Never answered; the next lobby shows the result.
    */
   | { type: "here" }
+  /**
+   * Whether this device shows the TV display, which leaves the answers to the
+   * other devices of its players. Never answered; the next lobby shows it.
+   */
+  | { type: "display"; tv: boolean }
+  /**
+   * What this device does for the others in the same room: a television that is
+   * looked at tells what it has shown, a phone without a board waits for it.
+   * Never answered; `lobby.inStep` says when both are there.
+   */
+  | { type: "step"; as: "tv" | "controller" | null }
+  /**
+   * A television has just shown this event: its dice lie still, its wheel has
+   * stopped, its card is on screen. The phones may tell it from now on.
+   */
+  | { type: "shown"; seq: number }
+  /** Whoever plays, or holds the remote, has read this event: on to the next. */
+  | { type: "skip"; seq: number }
+  /**
+   * A television plays the piece that started then, by the clock of the server,
+   * this many milliseconds behind everybody else, or before them when negative.
+   * The phones in front of it play theirs at the same place.
+   */
+  | { type: "music"; startsAt: number; late: number }
   | { type: "ping"; t: number }
   | { type: "debug-info" };
 
-/** `seat` is null for someone who joined a waiting room instead of a place. */
+/** `seat` is null for a screen, and for someone who waits for a place. */
 export type RoomCredentials = {
   roomCode: string;
   seat: Seat | null;
   token: string;
+  /** This device only shows the room: it has no place and asks for none. */
+  screen?: true;
+  /** This device was added to a place its player already had. */
+  linked?: true;
 };
 export type LobbySeat = {
   seat: Seat;
@@ -324,6 +451,24 @@ export type LobbySeat = {
    * device asks for one from the first.
    */
   missed?: number;
+  /** Only sent above one: how many connected devices play this seat. */
+  devices?: number;
+  /**
+   * Only sent while true: this player has a device in TV display and no other
+   * one to answer with, so the TV display takes their answers too. It leaves
+   * them otherwise to the phone or computer they hold. A device that let a
+   * decision run out does not count until somebody touches it: a phone whose
+   * battery died looks connected for a long time. Nor does a connection that
+   * has not sent its first `sync`.
+   */
+  tvOnly?: true;
+};
+/** A screen without a place that shows the room, such as a television. */
+export type LobbyScreen = {
+  id: string;
+  online: boolean;
+  /** Only sent while true: at the door of a locked room, until let in. */
+  asks?: true;
 };
 /**
  * Someone without a place: they joined during a match, found every place
@@ -343,7 +488,24 @@ export type LobbyState = {
   hostSeat: Seat;
   /** A locked room holds new arrivals until the leader admits them. */
   locked: boolean;
+  /**
+   * Only sent while true, in a locked room: its leader is filmed with Streamer
+   * on, so nobody's screen shows the code unasked.
+   */
+  streamer?: true;
   waiting: LobbyMember[];
+  /** Only sent when the room has some. */
+  screens?: LobbyScreen[];
+  /**
+   * Only sent while true: a connected screen the room let in, or a player's device in TV
+   * display, shows the table to the people around it.
+   */
+  tv?: true;
+  /**
+   * Only sent while true: a television and a phone without a board are both
+   * here, and hear each other's `shown`, `skip` and `music`.
+   */
+  inStep?: true;
   status: "lobby" | "playing" | "finished";
   config: RoomConfig;
   readonly boardRule: BoardRule;
@@ -362,6 +524,10 @@ export type LobbyState = {
   readonly chanceRule: ChanceRule;
   /** Omitted by older servers; those rooms keep the three-lap Power Cut. */
   readonly powerCutLaps?: 1 | 3;
+  /** Omitted by older servers; there a Shield stops one attack and no buyout. */
+  readonly shieldRule?: ShieldRule;
+  /** Omitted by older servers; there a card without a target pays nothing. */
+  readonly unusableCardPay?: boolean;
   /** Omitted by older servers; those rooms pay a flat salary on every crossing. */
   readonly startLandingBonus?: boolean;
   /** Omitted by older servers; a landing on Start gives no extra roll there. */
@@ -386,8 +552,18 @@ export type ServerMessage =
       type: "welcome";
       protocolVersion: number;
       roomDebugVersion?: number;
-      /** A seated device has a seat; a waiting member has an id instead. */
-      you: { seat: Seat | null; member: string | null };
+      /** Omitted by older servers, which refuse `step` and what goes with it. */
+      stepVersion?: number;
+      /**
+       * A seated device has a seat; a waiting member, or a screen, has an id
+       * instead. `linked` marks a device added to a place its player had.
+       */
+      you: {
+        seat: Seat | null;
+        member: string | null;
+        screen?: string;
+        linked?: true;
+      };
       seq: number;
       snapshot: PublicState | null;
       lobby: LobbyState;
@@ -401,9 +577,16 @@ export type ServerMessage =
       proofs?: { seq: number; proof: DiceProof }[];
     }
   | { type: "ack"; id: string }
+  /** Answers `link-device`, to the device that asked and nobody else. */
+  | { type: "link"; id: string; seat: Seat; key: string; expiresAt: number }
   | { type: "reject"; id: string; reason: string; message?: string }
   | { type: "lobby"; lobby: LobbyState }
   | { type: "considering"; seat: Seat; tile: number | null }
+  /** Passed on as sent, only to the devices that said `step`. */
+  | { type: "shown"; seq: number }
+  | { type: "skip"; seq: number }
+  /** Passed on as sent, only to the phones that said `step`. */
+  | { type: "music"; startsAt: number; late: number }
   | { type: "presence"; seat: Seat; status: "online" | "away" | "bot" }
   | ({ type: "randomness" } & RandomnessStatus)
   | { type: "pong"; t: number; serverNow: number }

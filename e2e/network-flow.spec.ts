@@ -1,12 +1,13 @@
-import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
+import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 import {
   OPENED_ELSEWHERE_CODE,
   PROTOCOL_VERSION,
   RoomConfigSchema,
 } from "../src/shared/protocol/index.js";
+import { test } from "./test.js";
 
 // These clocks run for minutes: a living board would draw each second of them.
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
 
 const credentials = {
   roomCode: "ABCD23",
@@ -33,6 +34,15 @@ const welcome = (seq = 0, protocolVersion = PROTOCOL_VERSION) =>
         online: seat === 0,
       })),
     },
+  });
+
+/** The music asks a room for its time whenever it likes: no part of these tests. */
+const asksTheTime = (message: string | Buffer) =>
+  (JSON.parse(String(message)) as { type: string }).type === "ping";
+/** Welcoming again whoever asks the time would clear the page's own messages. */
+const welcomes = (ws: WebSocketRoute) =>
+  ws.onMessage((message) => {
+    if (!asksTheTime(message)) ws.send(welcome());
   });
 
 async function pauseTimers(page: Page) {
@@ -174,6 +184,32 @@ test("stops retrying an accepted socket that repeatedly fails before welcome", a
   expect(attempts).toBe(6);
 });
 
+test("says that a room has expired instead of retrying, and leads back home", async ({
+  page,
+}) => {
+  // The real server refuses this connection: the room does not exist.
+  await page.addInitScript(() =>
+    sessionStorage.setItem(
+      "polytour-room-v1",
+      JSON.stringify({ roomCode: "ZZYYYY", seat: 0, token: "0".repeat(64) }),
+    ),
+  );
+  await page.goto("/");
+  const alert = page.locator(".network-error");
+  await expect(alert).toContainText("Cette salle a expiré");
+  await expect(page.locator(".connection-dot")).toHaveAttribute(
+    "data-state",
+    "offline",
+  );
+  await expect(alert.getByRole("button")).toHaveText("Retour à l’accueil");
+  await alert.getByRole("button").click();
+  await expect(page.locator(".welcome-play")).toBeVisible();
+  await expect(alert).toBeHidden();
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("polytour-room-v1")),
+  ).toBeNull();
+});
+
 test("coalesces snapshot recovery, suppresses duplicate commands and clears their timer on disconnect", async ({
   page,
 }) => {
@@ -185,6 +221,7 @@ test("coalesces snapshot recovery, suppresses duplicate commands and clears thei
     sockets.push(ws);
     messages.push([]);
     ws.onMessage((message) => {
+      if (asksTheTime(message)) return;
       messages[index].push(String(message));
       if (messages[index].length === 1) ws.send(welcome());
     });
@@ -240,6 +277,7 @@ test("rules closed while offline are sent once the room is back", async ({
     sockets.push(ws);
     messages.push([]);
     ws.onMessage((message) => {
+      if (asksTheTime(message)) return;
       messages[index].push(String(message));
       if (messages[index].length === 1) ws.send(welcome());
     });
@@ -304,6 +342,7 @@ test("confirms leaving before clearing the lobby, even with a pending socket com
   await page.routeWebSocket("**/ws/room/**", (ws) => {
     sockets.push(ws);
     ws.onMessage((message) => {
+      if (asksTheTime(message)) return;
       messages.push(String(message));
       if (messages.length === 1) ws.send(welcome());
     });
@@ -374,7 +413,7 @@ for (const failure of ["http", "network", "invalid-response"] as const) {
     let sockets = 0;
     await page.routeWebSocket("**/ws/room/**", (ws) => {
       sockets += 1;
-      ws.onMessage(() => ws.send(welcome()));
+      welcomes(ws);
     });
     let requests = 0;
     await page.route("**/api/rooms/ABCD23/leave", async (route) => {
@@ -422,7 +461,7 @@ for (const status of [401, 404]) {
     const sockets: WebSocketRoute[] = [];
     await page.routeWebSocket("**/ws/room/**", (ws) => {
       sockets.push(ws);
-      ws.onMessage(() => ws.send(welcome()));
+      welcomes(ws);
     });
     await page.route("**/api/rooms/ABCD23/leave", (route) =>
       route.fulfill({ status, json: { error: "gone" } }),
@@ -455,7 +494,7 @@ test("explains a departure from another tab and does not reconnect it", async ({
   const sockets: WebSocketRoute[] = [];
   await page.routeWebSocket("**/ws/room/**", (ws) => {
     sockets.push(ws);
-    ws.onMessage(() => ws.send(welcome()));
+    welcomes(ws);
   });
   await enterMockRoom(page);
   await expect(page.locator(".connection-dot")).toHaveAttribute(
@@ -480,7 +519,7 @@ test("says that the game goes on in another window and comes back on request", a
   const sockets: WebSocketRoute[] = [];
   await page.routeWebSocket("**/ws/room/**", (ws) => {
     sockets.push(ws);
-    ws.onMessage(() => ws.send(welcome()));
+    welcomes(ws);
   });
   await enterMockRoom(page);
   const dot = page.locator(".connection-dot");
@@ -534,6 +573,7 @@ test("a seat command in flight holds the others back without a flicker", async (
   await page.routeWebSocket("**/ws/room/**", (ws) => {
     sockets.push(ws);
     ws.onMessage((raw) => {
+      if (asksTheTime(raw)) return;
       const message = JSON.parse(String(raw));
       if (message.type === "sync") ws.send(welcome());
       else commands.push(message);

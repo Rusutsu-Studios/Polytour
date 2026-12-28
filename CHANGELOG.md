@@ -6,6 +6,172 @@ application updates, independently of GitHub tags or release publication.
 
 ## [Unreleased]
 
+## [0.11.3] - 2026-12-27
+
+### Changed
+
+- When the room leader turns Streamer on, the room code is now hidden on every player's
+  screen, not only on theirs. Everyone can still hold the eye button to see it, and your
+  own Streamer choice stays as it was for your other rooms.
+
+### Fixed
+
+- Asking for a pause, or accepting one, no longer fails when somebody plays at the
+  same moment.
+- On a television whose page was reloaded during a pause, the button that resumes the
+  match now always appears when the last phone leaves.
+- In a browser put in full screen with F11, the "Full screen" button of the video settings
+  and of TV mode seemed to do nothing. It now tells you which key leaves it, because a
+  page cannot do that itself.
+- On iPhone and iPad, the "Board center" title of the home page no longer runs off the
+  right edge of the screen.
+
+## [0.11.2] - 2026-12-26
+
+### Fixed
+
+- iPhones and iPads now play the music and the sound effects, with the board as
+  well as in TV mode.
+- The loudspeaker that mutes the game is now among the tools of a match on a
+  phone, behind the three dots.
+
+## [0.11.1] - 2026-12-25
+
+### Changed
+
+- The music now plays like a radio: everyone hears the same piece at the same moment, in
+  your room and in every other one. If you join late, reload the page or turn the sound
+  back on, you land where the others are.
+- The dice, the pawns and the money move more smoothly on a computer: the board is now
+  drawn at every refresh of the screen while they move, instead of every other one.
+- The 3D board asks less of the graphics card for the same picture, a little on High and
+  much less on Low and Potato PC.
+- The game stops for a shorter time when a turn passes and when a purchase card opens.
+- Coming back to the game loads faster: your browser keeps what has not changed.
+- When nothing has happened at the table for 20 minutes, the game no longer keeps the
+  screen on. The next move keeps it on again.
+- In front of a television, any player can now close a card or an announcement for
+  everybody, once it has been shown for a moment, with "Skip" on their phone or with OK on
+  the remote. Dice, moves and the opening wheel still play in full.
+- In TV mode, phones now play the music and the sound effects too. To mute them, open the
+  pause menu and tap the speaker at its top left. The volumes are in its settings.
+- The music of the phones joins that of the television within a second or two, even when
+  the television starts a piece late.
+- A room opened in TV mode now gives 60 seconds for each choice instead of 30, the time to
+  look up at the board, then down at your phone. The leader can still change it.
+- When everybody plays with a television and phones, bots also answer sooner after a card
+  is skipped.
+- When the last connected player leaves, the game pauses at once, on the television too.
+  If somebody is back within a minute, it goes on by itself with the time that was left;
+  after that, one tap resumes it.
+- The piece of a player who is offline or away now stays upright in duller colours,
+  instead of lying on its side. A bankrupt player's piece also stands upright, in dark grey.
+
+### Fixed
+
+- On a television, the prices and the names of the spaces no longer turn pale for an
+  instant, the dice keep their dots when they change colour, and the houses no longer sink
+  into the board.
+- During a game, the screen saver of a television should no longer start on its own.
+- On a television with an older browser, the check mark of a sale has its right size again.
+- The game no longer pauses for an instant when the first championship starts.
+- On a television, the music should no longer cut out and come back in short bursts.
+  Pieces now follow each other with a short silence, and if the television stops the
+  music, it starts again by itself after a few seconds.
+- In front of a television, the opening wheel always turns in full, even when the board is
+  slow to load, and the phones no longer name the first player before it stops. They also
+  wait for the television before giving the result of a throw or a card.
+- On a television, the board should no longer fall apart for an instant: money, the
+  stadium, houses, pawns and spaces should stay in place. A shadow may still flicker
+  briefly.
+
+## [0.11.0] - 2026-12-25
+
+### Added
+
+- Show the board on a television. Open `polytour.fun/tv` in its browser, then start a
+  new game or type the code of a room. People around it join by scanning the code on screen.
+- Use your phone as a controller in front of the television: your choices, your cities and
+  your money are on your phone, and the board stays on the big screen.
+- Play a whole game on your phone, in portrait or landscape, wherever you are. After it was
+  locked, closed or changed networks, it finds its seat again.
+- Mix them all in one match: a television, phones, computers, players sharing a screen,
+  bots and friends far away.
+- Add your phone to your own seat, even during a match: press "TV mode" at the top, then
+  scan the code. Your computer and your phone then play for you.
+- Turn a computer plugged into a television into the big screen, and answer on your
+  phone. If the phone disconnects, the computer takes your answers again.
+- With Streamer on, hold a button to show the room code and its QR codes, on a computer, a
+  phone or a television. They hide again as soon as you let go.
+- If you closed the tab or quit a game that is still running, the home screen offers to
+  resume it for 7 days, and you get your own seat back. Typing the room code with the same
+  name does it too. On a shared computer, close this offer with its cross so that nobody
+  else can take your seat.
+- When all the players have left, whether they quit or lost their connection, the game now
+  pauses by itself after a minute. It waits for them for 7 days, with all the time that was
+  left. Before, its clock kept running and the room could disappear overnight.
+- Toaster, a new choice under Potato PC in Settings > Video > Graphics, for the computers
+  that Potato PC is still too much for. It swaps the 3D board for a pretty 2D one, and you
+  still follow every pawn space by space.
+- Every player's net worth (cash and properties) now stays in view on a plate under
+  their pawn, for example 7.4 M. Point at the plate for the exact amount.
+- The room leader can now choose the pawn of each bot in the lobby, with the button at
+  the top left of its card. If another bot has that pawn, the two swap. A pawn chosen by
+  a person stays theirs.
+
+### Changed
+
+- The Shield card now protects a property for your next 3 laps. During that time, no
+  opponent can buy it out, and no earthquake, power cut, forced sale or land swap can
+  target it. Before, it broke on the first attack and did not stop buyouts. Select the
+  property to see how many laps are left.
+- A helpful card that has nothing to act on now pays you 100 k. For example, Contractor
+  or Patron when you have no city to improve, or Earthquake when there is nothing to hit.
+- The Grand Tour card now says how much you collect: 1.5 times the salary chosen for the
+  room, with both amounts.
+- Games and rooms that are already open keep their former Shield and cards. They accept
+  televisions and phones too.
+- Every animation now always plays, even on computers that ask for fewer of them. The
+  Accessibility page and its Reduce motion setting are gone. Only Potato PC and Toaster show
+  still pictures instead, and the wheel that draws the first player turns there too.
+- The 2D board, also shown when a browser cannot draw in 3D, now shows the dice and tells at
+  a glance who owns what: a space takes its owner's color, with its houses or its Hotel, and
+  clear marks show festivals, the championship, shields and power cuts.
+- With Streamer on, the room stays locked: the leader accepts everyone who joins, and every
+  television too.
+- The buttons at the top have new icons and shorter names: "TV mode", "Streamer" and
+  "Manual".
+- On phones and tablets, the view moves closer to the pawn that moves, then comes back to
+  the whole board.
+- A new Game page in the settings holds Streamer, the board zoom, the view lock and
+  Default view. The Video page keeps the graphics, the middle of the board and full
+  screen.
+- Bots now get a random name when you add them, out of 48, and never one that somebody
+  at the table already has.
+- The button that changes a pawn now shows a pawn, instead of an arrow that looked like
+  "undo".
+- There is no longer a daily limit on rooms shared by all players. Each internet
+  connection now has its own: 100 rooms at once, then one more every minute. A LAN
+  party has plenty, and somebody who spams no longer blocks everyone else.
+
+### Fixed
+
+- With Potato PC and on the 2D board, a move no longer jumps to its result. The dice stay in
+  sight and the pawn stands on each space of its way, at the same pace as for the other
+  players.
+- On a computer that draws the board very slowly, the dice and pawns no longer fall far
+  behind the other players.
+- When a room no longer exists, the game now says that it has expired and takes you
+  back to the home screen, instead of asking you to reconnect.
+- At the start of a game, everyone has their own pawn from the very first image. A player
+  moved to another corner, or a bot added to complete the table, could show the wrong one
+  for a moment.
+- A space under the championship news opens its card when you click it, instead of
+  doing nothing until the news leaves.
+- The pieces now stand up in the pause menu instead of lying on their side.
+- With the keyboard, closing the choice of a pawn takes you back to the button you
+  used instead of the top of the page.
+
 ## [0.10.1] - 2026-12-24
 
 ### Changed

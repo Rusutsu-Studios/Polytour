@@ -68,8 +68,9 @@ describe("Player names", () => {
       ["\u202eAnna", "Anna"],
       ["\u200b", null],
     ] as const) {
+      const room = CreateRoomSchema.safeParse({ name }).data;
       const results = [
-        CreateRoomSchema.safeParse({ name }).data?.name,
+        room && "name" in room ? room.name : undefined,
         JoinRoomSchema.safeParse({ name }).data?.name,
         ...localPlayerMessages(name).map((message) => {
           const { data } = ClientMessageSchema.safeParse(message);

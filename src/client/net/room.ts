@@ -22,20 +22,46 @@ import {
   PROTOCOL_VERSION,
   REMOVED_REASON,
   SEAT_GIVEN_CODE,
+  UNLINKED_REASON,
 } from "../../shared/protocol/index.js";
 import { DEBUG_PING_RESPONSE } from "../../shared/protocol/room-diagnostics.js";
 import { director } from "../director/director.js";
+import { type Display, isHandheld } from "../display.js";
 import { translate } from "../i18n.js";
+import { watchReturns } from "./coming-back.js";
 import { sellerKeepsLooking } from "./considering.js";
+import { inStep } from "./in-step.js";
 import { RoomDebugController } from "./room-debug.js";
-import { parseRoomResponse, RoomCredentialsSchema } from "./room-response.js";
+import {
+  parseRoomResponse,
+  RoomCredentialsSchema,
+  roomIsGone,
+} from "./room-response.js";
+import { forgetPass, rememberPass, savedPass } from "./saved-passes.js";
+import {
+  forgetSeat,
+  holdSeat,
+  rememberSeat,
+  renewSeat,
+} from "./saved-seats.js";
+import { serverClock } from "./server-clock.js";
 import { parseServerMessage } from "./server-message.js";
+import { answeredElsewhere } from "./shared-answers.js";
+import { useInStep } from "./use-in-step.js";
 
 const STORAGE_KEY = "polytour-room-v1";
 /** How long controls stay still after the room asked to slow down. */
 const SLOW_DOWN_MS = 2_000;
+/** How many times a lost connection is tried again before the player decides. */
+const RECONNECT_ATTEMPTS = 5;
+const roomExpired = () =>
+  translate(
+    "Cette salle a expiré. Revenez à l’accueil pour créer une partie.",
+    "This room has expired. Return to the home screen to create a game.",
+  );
 export type Connection = "connecting" | "online" | "reconnecting" | "offline";
 
+/** The seat this tab plays. Another tab has its own, even in the same room. */
 export function readCredentials(): RoomCredentials | null {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
@@ -46,20 +72,55 @@ export function readCredentials(): RoomCredentials | null {
     return null;
   }
 }
+export function keepCredentials(credentials: RoomCredentials) {
+  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(credentials));
+}
 export function forgetCredentials() {
   sessionStorage.removeItem(STORAGE_KEY);
 }
-export async function enterRoom(
+export const enterRoom = (
   name: string,
   config?: RoomConfig,
   code?: string,
+): Promise<RoomCredentials> =>
+  openRoom(
+    code ? `/api/rooms/${code}/join` : "/api/rooms",
+    code ? { name } : { name, config },
+  );
+/** Shows a room without taking a place: an existing one, or a new one. */
+export async function enterAsScreen(
+  config: RoomConfig,
+  code?: string,
 ): Promise<RoomCredentials> {
+  // Back from a power cut, this television is still one the room knows.
+  const token = code && savedPass("screen", code);
+  const entered = code
+    ? await openRoom(`/api/rooms/${code}/screen`, token ? { token } : {})
+    : await openRoom("/api/rooms", { screen: true, config });
+  // At once: the room knows it from now on, even if the power goes before the
+  // welcome.
+  rememberPass("screen", entered);
+  return entered;
+}
+/** Adds this device to the place of the player who showed this code. */
+export const enterByLink = (
+  code: string,
+  key: string,
+): Promise<RoomCredentials> => {
+  // On a computer, another tab may wait for somebody else.
+  const waiting = isHandheld() ? savedPass("waiting", code) : undefined;
+  return openRoom(`/api/rooms/${code}/link`, {
+    key,
+    ...(waiting && { waiting }),
+  });
+};
+async function openRoom(path: string, body: unknown): Promise<RoomCredentials> {
   let response: Response;
   try {
-    response = await fetch(code ? `/api/rooms/${code}/join` : "/api/rooms", {
+    response = await fetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(code ? { name } : { name, config }),
+      body: JSON.stringify(body),
     });
   } catch {
     throw new Error(
@@ -69,15 +130,19 @@ export async function enterRoom(
       ),
     );
   }
-  const body = await parseRoomResponse(response);
-  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(body));
-  return body;
+  const entered = await parseRoomResponse(response);
+  keepCredentials(entered);
+  return entered;
 }
 
 /** Who this browser is in the room, as the server last welcomed it. */
-export type RoomIdentity = { seat: Seat | null; member: string | null };
+export type RoomIdentity = Extract<ServerMessage, { type: "welcome" }>["you"];
+/** A code to show a player, who adds a device to that seat with it. */
+export type SeatLink = { seat: Seat; key: string; expiresAt: number };
 
-export function useRoom(credentials: RoomCredentials | null) {
+/** `display`: what this device shows, of which the others hear what they need. */
+export function useRoom(credentials: RoomCredentials | null, display: Display) {
+  const tv = display === "tv";
   const [lobby, setLobby] = useState<LobbyState | null>(null);
   const [you, setYou] = useState<RoomIdentity | null>(null);
   const [connection, setConnection] = useState<Connection>("offline");
@@ -87,6 +152,8 @@ export function useRoom(credentials: RoomCredentials | null) {
   const [replacedBy, setReplacedBy] = useState<string | null>(null);
   /** This browser is out of the room for good: only the home screen is left. */
   const [dismissed, setDismissed] = useState(false);
+  /** Why this page cannot reconnect: a television offers what can help. */
+  const [halted, setHalted] = useState<"expired" | "outdated" | null>(null);
   /** What the deciding player looks at on another device, until they act. */
   const [considering, setConsidering] = useState<{
     seat: Seat;
@@ -96,6 +163,16 @@ export function useRoom(credentials: RoomCredentials | null) {
   // Screens show waiting only for their own command, not for every quick one.
   const [pendingOp, setPendingOp] = useState<string | null>(null);
   const pending = pendingOp !== null;
+  /** The last code this device asked for, until it is used or replaced. */
+  const [link, setLink] = useState<SeatLink | null>(null);
+  /** The room passes on what a television has shown: older ones do not. */
+  const [keepsStep, setKeepsStep] = useState(false);
+  /** How often another device of this player answered before this one. */
+  const [outrun, setOutrun] = useState(0);
+  const present = useRef({ lobby, you });
+  present.current = { lobby, you };
+  /** What the room last heard about this display, and on which connection. */
+  const toldDisplay = useRef<{ socket: WebSocket; tv: boolean } | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [retry, setRetry] = useState(0);
   const leavingRequest = useRef(false);
@@ -140,12 +217,26 @@ export function useRoom(credentials: RoomCredentials | null) {
   }, [debugActive, debugController]);
 
   useEffect(() => {
+    if (!credentials) return;
+    const { token } = credentials;
+    const release = holdSeat(token);
+    const closing = () => renewSeat(token);
+    window.addEventListener("pagehide", closing);
+    return () => {
+      window.removeEventListener("pagehide", closing);
+      release();
+    };
+  }, [credentials]);
+
+  useEffect(() => {
     function updateConnection(value: Connection) {
       setConnection(value);
       debugController.setConnection(value);
     }
     setReplacedBy(null);
     setDismissed(false);
+    setHalted(null);
+    setLink(null);
     if (!credentials) {
       setLobby(null);
       setYou(null);
@@ -157,10 +248,62 @@ export function useRoom(credentials: RoomCredentials | null) {
       pendingId.current = null;
       return;
     }
+    const { token } = credentials;
     let disposed = false;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
     let incompatible = false;
+    /** This device is out for good, or another window took over: stay away. */
+    let stopped = false;
+    /** Starts over at once, whatever the last connection still pretends. */
+    function connectAfresh() {
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      const ws = socket.current;
+      if (ws) debugController.disconnect(ws);
+      socket.current = null;
+      requestSync.current = null;
+      if (requestTimer.current) clearTimeout(requestTimer.current);
+      pendingId.current = null;
+      setPendingOp(null);
+      ws?.close();
+      attempt = 0;
+      setError(null);
+      connect();
+    }
+    const returns = watchReturns({
+      socket: () =>
+        disposed || stopped || incompatible || leavingRequest.current
+          ? undefined
+          : socket.current,
+      ask: (ws) =>
+        ws.send(
+          JSON.stringify({
+            type: "ping",
+            t: Date.now(),
+          } satisfies ClientMessage),
+        ),
+      reconnect: connectAfresh,
+    });
+    /**
+     * A refused connection looks like a network failure to the browser, so the
+     * server is asked whether the room still exists.
+     */
+    async function stopIfGone(roomCode: string) {
+      if (!(await roomIsGone(roomCode)) || disposed || leavingRequest.current)
+        return;
+      stopped = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      const ws = socket.current;
+      if (ws) debugController.disconnect(ws);
+      socket.current = null;
+      ws?.close();
+      updateConnection("offline");
+      forgetSeat(token);
+      // This tab only forgets the place when the player goes back home.
+      setDismissed(true);
+      setHalted("expired");
+      setError(roomExpired());
+    }
     function connect() {
       if (disposed || !credentials) return;
       updateConnection(attempt || retry > 0 ? "reconnecting" : "connecting");
@@ -171,6 +314,7 @@ export function useRoom(credentials: RoomCredentials | null) {
       );
       socket.current = ws;
       debugController.setSocket(ws);
+      let opened = false;
       let welcomed = false;
       let syncing = false;
       let welcomeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -192,6 +336,7 @@ export function useRoom(credentials: RoomCredentials | null) {
       }
       requestSync.current = sync;
       ws.addEventListener("open", () => {
+        opened = true;
         if (disposed || socket.current !== ws) return;
         // The upgrade alone does not mean the Durable Object loaded this room.
         // Keep actions blocked and the retry budget intact until its welcome.
@@ -200,6 +345,7 @@ export function useRoom(credentials: RoomCredentials | null) {
       ws.addEventListener("message", (event: MessageEvent<unknown>) => {
         if (disposed || socket.current !== ws || typeof event.data !== "string")
           return;
+        returns.heard();
         if (event.data === DEBUG_PING_RESPONSE) {
           debugController.receivePong(ws);
           return;
@@ -209,6 +355,7 @@ export function useRoom(credentials: RoomCredentials | null) {
           message = parseServerMessage(event.data);
         } catch {
           incompatible = true;
+          setHalted("outdated");
           setError(
             translate(
               "La salle a envoyé une réponse incompatible. Actualisez la page pour reprendre votre place.",
@@ -219,10 +366,12 @@ export function useRoom(credentials: RoomCredentials | null) {
           return;
         }
         if (!welcomed && message.type !== "welcome") return;
+        serverClock.heard(ws);
         switch (message.type) {
-          case "welcome":
+          case "welcome": {
             if (message.protocolVersion !== PROTOCOL_VERSION) {
               incompatible = true;
+              setHalted("outdated");
               setError(
                 translate(
                   "Le jeu a été mis à jour. Actualisez la page pour retrouver votre salle.",
@@ -237,6 +386,7 @@ export function useRoom(credentials: RoomCredentials | null) {
             attempt = 0;
             if (welcomeTimer) clearTimeout(welcomeTimer);
             debugController.welcome(ws, message.roomDebugVersion);
+            serverClock.setSocket(ws);
             updateConnection("online");
             setError(null);
             sequence.current = message.seq;
@@ -245,16 +395,31 @@ export function useRoom(credentials: RoomCredentials | null) {
             // A waiting member can be welcomed again into a seat, and the
             // leader's return to the lobby welcomes everyone without a game.
             setYou(message.you);
+            const { seat, member, screen } = message.you;
+            if (screen) rememberPass("screen", credentials);
+            else if (member) rememberPass("waiting", credentials);
+            else forgetPass(token);
+            if (seat === null) forgetSeat(token);
+            else
+              rememberSeat(
+                { ...credentials, seat: message.you.seat },
+                message.lobby.seats.find(
+                  ({ seat }) => seat === message.you.seat,
+                )?.name ?? "",
+              );
             setRandomness(
               message.snapshot?.status === "finished"
                 ? null
                 : message.randomness,
             );
-            director.reset(message.snapshot);
+            inStep.reset(message.seq);
+            setKeepsStep(message.stepVersion !== undefined);
+            director.reset(message.snapshot, message.seq);
             setPendingOp(null);
             pendingId.current = null;
             if (requestTimer.current) clearTimeout(requestTimer.current);
             break;
+          }
           case "room-diagnostics":
             debugController.receiveDiagnostics(ws, message.value);
             break;
@@ -289,6 +454,13 @@ export function useRoom(credentials: RoomCredentials | null) {
           case "randomness":
             setRandomness(message);
             break;
+          case "link":
+            setLink({
+              seat: message.seat,
+              key: message.key,
+              expiresAt: message.expiresAt,
+            });
+            break;
           case "ack":
           case "reject":
             if (message.id === pendingId.current) {
@@ -304,7 +476,16 @@ export function useRoom(credentials: RoomCredentials | null) {
                 requestTimer.current = setTimeout(settle, SLOW_DOWN_MS);
               else settle();
             }
-            if (message.type === "reject") {
+            if (
+              message.type === "reject" &&
+              answeredElsewhere(
+                message.reason,
+                present.current.lobby,
+                present.current.you?.seat ?? null,
+              )
+            )
+              setOutrun((count) => count + 1);
+            else if (message.type === "reject") {
               const reasons: Record<string, readonly [string, string]> = {
                 "game-paused": [
                   "La partie est en pause. Reprenez-la depuis le menu pause.",
@@ -361,6 +542,10 @@ export function useRoom(credentials: RoomCredentials | null) {
                 "not-transferable": [
                   "Le rôle de chef ne peut aller qu’à une autre personne connectée avec son propre appareil.",
                   "The leader role can only go to another connected person on their own device.",
+                ],
+                "screen-not-found": [
+                  "Cet écran n’est plus relié à la salle.",
+                  "That screen is no longer connected to the room.",
                 ],
                 "member-not-found": [
                   "Cette personne n’attend plus dans la salle.",
@@ -469,7 +654,13 @@ export function useRoom(credentials: RoomCredentials | null) {
           case "considering":
             setConsidering({ seat: message.seat, tile: message.tile });
             break;
+          case "shown":
+          case "skip":
+          case "music":
+            inStep.hear(message);
+            break;
           case "pong":
+            serverClock.receive(ws, message);
             break;
         }
       });
@@ -487,13 +678,17 @@ export function useRoom(credentials: RoomCredentials | null) {
         }
         // This place is gone for good: trying again would change nothing.
         if (event.code === SEAT_GIVEN_CODE) {
+          stopped = true;
+          forgetSeat(credentials.token);
           updateConnection("offline");
+          forgetSeat(token);
           setError(null);
           setReplacedBy(event.reason);
           return;
         }
         // Trying again here would only close that other window in turn.
         if (event.code === OPENED_ELSEWHERE_CODE) {
+          stopped = true;
           updateConnection("offline");
           setError(
             translate(
@@ -508,46 +703,66 @@ export function useRoom(credentials: RoomCredentials | null) {
           event.code === NOT_ADMITTED_CODE ||
           event.reason === "Room expired"
         ) {
+          stopped = true;
           updateConnection("offline");
-          // The leave response may arrive after the server closes our socket.
-          if (event.reason === "Left room" && leavingRequest.current) return;
+          const left = event.reason === "Left room";
           // Other 1008 refusals are about one connection: the place is kept.
-          if (event.code !== 1008 || event.reason === "Left room") {
+          const lost = event.code !== 1008 || left;
+          // The tab that quits learns whether its place is still kept.
+          // One told later, as it comes back, has lost it for sure.
+          if (lost && (!left || event.code === NOT_ADMITTED_CODE))
+            forgetSeat(token);
+          if (lost) forgetPass(token);
+          // The leave response may arrive after the server closes our socket.
+          if (left && leavingRequest.current) return;
+          if (lost) {
             // A reload must not try this dead capability again.
             forgetCredentials();
             setDismissed(true);
           }
+          if (event.reason === "Room expired") setHalted("expired");
           setError(
-            event.reason === "Left room"
+            left
               ? translate(
-                  "Vous avez quitté cette salle depuis un autre onglet. Revenez à l’accueil pour rejoindre une salle.",
-                  "You left this room from another tab. Return to the home screen to join a room.",
+                  "Vous avez quitté cette salle depuis un autre onglet ou un autre appareil. Revenez à l’accueil pour rejoindre une salle.",
+                  "You left this room from another tab or device. Return to the home screen to join a room.",
                 )
               : event.reason === "Room expired"
-                ? translate(
-                    "Cette salle a expiré. Revenez à l’accueil pour créer une partie.",
-                    "This room has expired. Return to the home screen to create a game.",
-                  )
-                : event.reason === REMOVED_REASON
+                ? roomExpired()
+                : event.reason === UNLINKED_REASON
                   ? translate(
-                      "Le chef de salle vous a retiré de la salle. Revenez à l’accueil pour créer ou rejoindre une autre partie.",
-                      "The room leader removed you from the room. Return to the home screen to create or join another game.",
+                      "Cet appareil a été déconnecté de votre place depuis un autre. Scannez un nouveau code QR pour le relier.",
+                      "This device was disconnected from your seat by another one. Scan a new QR code to link it again.",
                     )
-                  : event.code === NOT_ADMITTED_CODE
+                  : credentials.screen && event.code === NOT_ADMITTED_CODE
                     ? translate(
-                        "Le chef de salle n’a pas accepté votre entrée. Revenez à l’accueil pour rejoindre une autre partie.",
-                        "The room leader did not let you in. Return to the home screen to join another game.",
+                        "Cette salle ne s’affiche plus sur cet écran. Entrez son code pour l’afficher à nouveau.",
+                        "This room no longer shows on this screen. Enter its code to show it again.",
                       )
-                    : translate(
-                        "La connexion à cette salle a été refusée. Actualisez la page ou revenez à l’accueil.",
-                        "The room refused the connection. Refresh the page or return to the home screen.",
-                      ),
+                    : event.reason === REMOVED_REASON
+                      ? translate(
+                          "Le chef de salle vous a retiré de la salle. Revenez à l’accueil pour créer ou rejoindre une autre partie.",
+                          "The room leader removed you from the room. Return to the home screen to create or join another game.",
+                        )
+                      : event.code === NOT_ADMITTED_CODE
+                        ? translate(
+                            "Le chef de salle n’a pas accepté votre entrée. Revenez à l’accueil pour rejoindre une autre partie.",
+                            "The room leader did not let you in. Return to the home screen to join another game.",
+                          )
+                        : translate(
+                            "La connexion à cette salle a été refusée. Actualisez la page ou revenez à l’accueil.",
+                            "The room refused the connection. Refresh the page or return to the home screen.",
+                          ),
           );
           return;
         }
         attempt += 1;
-        updateConnection(attempt > 5 ? "offline" : "reconnecting");
-        if (attempt <= 5)
+        const last = attempt > RECONNECT_ATTEMPTS;
+        updateConnection(last ? "offline" : "reconnecting");
+        // Asked at once, then again in case the network was down until now.
+        if (!opened && (attempt === 1 || last))
+          void stopIfGone(credentials.roomCode);
+        if (!last)
           reconnectTimer = setTimeout(
             connect,
             Math.min(500 * 2 ** attempt, 8000),
@@ -570,6 +785,7 @@ export function useRoom(credentials: RoomCredentials | null) {
       disposed = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (requestTimer.current) clearTimeout(requestTimer.current);
+      returns.stop();
       const ws = socket.current;
       if (ws) debugController.disconnect(ws);
       socket.current = null;
@@ -583,6 +799,34 @@ export function useRoom(credentials: RoomCredentials | null) {
     };
   }, [credentials, retry, debugController]);
 
+  // A new connection starts as an ordinary device: say again what this one is.
+  const seated = you !== null && you.seat !== null;
+  useEffect(() => {
+    const ws = socket.current;
+    if (connection !== "online" || !seated || ws?.readyState !== WebSocket.OPEN)
+      return;
+    const told =
+      toldDisplay.current?.socket === ws ? toldDisplay.current.tv : false;
+    if (told === tv) return;
+    toldDisplay.current = { socket: ws, tv };
+    ws.send(JSON.stringify({ type: "display", tv } satisfies ClientMessage));
+  }, [connection, seated, tv]);
+
+  // A television at the door of a locked room shows nothing of it yet.
+  const atDoor =
+    you?.screen !== undefined &&
+    lobby?.screens?.find((entry) => entry.id === you.screen)?.asks === true;
+  // The board of a visitor who waits for a place is no television to the room,
+  // until that place is theirs.
+  const visiting = tv && !seated && you?.screen === undefined;
+  // After the display, which the room has to know first.
+  useInStep({
+    socket,
+    online: connection === "online" && keepsStep,
+    display: you === null || atDoor || visiting ? null : display,
+    lobby,
+  });
+
   async function leave(): Promise<boolean> {
     if (leavingRequest.current) return false;
     if (!credentials) return true;
@@ -592,6 +836,7 @@ export function useRoom(credentials: RoomCredentials | null) {
     const controller = new AbortController();
     const departureTimer = setTimeout(() => controller.abort(), 10_000);
     try {
+      let seatKept = false;
       const response = await fetch(`/api/rooms/${credentials.roomCode}/leave`, {
         method: "POST",
         headers: { Authorization: `Bearer ${credentials.token}` },
@@ -608,7 +853,12 @@ export function useRoom(credentials: RoomCredentials | null) {
           body.ok !== true
         )
           throw new Error("Invalid room departure response");
+        seatKept = "seatKept" in body && body.seatKept === true;
       }
+      // The home screen offers a running match to a player who changes their mind.
+      if (seatKept) renewSeat(credentials.token);
+      else forgetSeat(credentials.token);
+      forgetPass(credentials.token);
       disconnect.current?.();
       setConnection("offline");
       debugController.setConnection("offline");
@@ -711,7 +961,10 @@ export function useRoom(credentials: RoomCredentials | null) {
     here: () => hint({ type: "here" }),
     replacedBy,
     dismissed,
+    halted,
     considering,
+    atDoor,
+    outrun,
     start: (fillBots = true) => lobbyOp({ type: "start", fillBots }),
     settings: (config: RoomConfig) => lobbyOp({ type: "settings", config }),
     addBot: (seat: Seat) => lobbyOp({ type: "add-bot", seat }),
@@ -726,9 +979,21 @@ export function useRoom(credentials: RoomCredentials | null) {
     /** Frees the place of someone with their own device and locks the room. */
     removePlayer: (seat: Seat) => lobbyOp({ type: "remove-player", seat }),
     transferHost: (seat: Seat) => lobbyOp({ type: "transfer-host", seat }),
-    lock: (locked: boolean) => lobbyOp({ type: "lock", locked }),
+    /** The leader also says whether their screen is filmed, for all the others. */
+    lock: (locked: boolean, streamer?: boolean) =>
+      lobbyOp({
+        type: "lock",
+        locked,
+        ...(streamer === undefined ? {} : { streamer }),
+      }),
     admit: (member: string) => lobbyOp({ type: "admit", member }),
-    deny: (member: string) => lobbyOp({ type: "deny", member }),
+    /** Turns away somebody who asks, or a television. */
+    deny: (id: string) =>
+      lobbyOp(
+        lobby?.screens?.some((screen) => screen.id === id)
+          ? { type: "remove-screen", screen: id }
+          : { type: "deny", member: id },
+      ),
     replaceBot: (member: string, seat: Seat) =>
       lobbyOp({ type: "replace-bot", member, seat }),
     replaceBotLocally: (seat: Seat, name: string) =>
@@ -738,5 +1003,12 @@ export function useRoom(credentials: RoomCredentials | null) {
     declineClaim: (member: string) =>
       lobbyOp({ type: "decline-claim", member }),
     returnToLobby: () => lobbyOp({ type: "return-to-lobby" }),
+    link,
+    /** Asks for a code that adds a device to this seat; `link` holds it. */
+    linkDevice: (seat: Seat) => lobbyOp({ type: "link-device", seat }),
+    /** Disconnects the devices added to this player's own seat. */
+    unlinkDevices: () => lobbyOp({ type: "unlink-devices" }),
+    removeScreen: (screen: string) =>
+      lobbyOp({ type: "remove-screen", screen }),
   };
 }

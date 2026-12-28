@@ -15,15 +15,17 @@ import {
 } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { countFrames } from "./frames.js";
+import { onLowGraphics } from "./graphics.js";
 import { chooseLanguage } from "./language.js";
-import { addBots } from "./lobby.js";
+import { addBots, seatName } from "./lobby.js";
+import { expectAtRest } from "./rest.js";
 import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
 
 async function expectDiceHelp(panel: Locator) {
   await expect(
-    panel.getByRole("heading", { name: "Comment jouer", exact: true }),
+    panel.getByRole("heading", { name: "Manuel", exact: true }),
   ).toBeVisible();
   const dice = panel.locator(".help-dice");
   await expect(dice).toBeVisible();
@@ -157,7 +159,7 @@ async function minimizeOwnDecision(page: Page, timeout = 30_000) {
 }
 
 test.describe("low graphics", () => {
-  test.use({ deviceScaleFactor: 1.5, reducedMotion: "no-preference" });
+  test.use({ deviceScaleFactor: 1.5, lowGraphics: false });
 
   test("persists, changes render cost in place and supports a real roll and reconnect", async ({
     page,
@@ -232,9 +234,7 @@ test.describe("low graphics", () => {
       shadowLights: 1,
     });
     await homeSettings.click();
-    await expect(
-      page.getByRole("tab", { name: "Vidéo", exact: true }),
-    ).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
     await page.screenshot({ path: ".local/verification/home-video-1440.png" });
     const homeGraphics = page.locator(".pause-dialog .graphics-quality");
     await expect(
@@ -249,12 +249,13 @@ test.describe("low graphics", () => {
       shadows: false,
       shadowLights: 0,
     });
-    await page
-      .getByRole("button", { name: "Zoomer le plateau", exact: true })
-      .click();
-    await page
-      .getByRole("button", { name: "Zoomer le plateau", exact: true })
-      .click();
+    await page.getByRole("tab", { name: "Jeu", exact: true }).click();
+    const zoomIn = page.getByRole("button", {
+      name: "Zoomer le plateau",
+      exact: true,
+    });
+    await zoomIn.click();
+    await zoomIn.click();
     // The zoom is for the match: the menu always shows the whole board.
     await expect(preview).toHaveAttribute("data-board-zoom", "1");
     await page.keyboard.press("Escape");
@@ -267,6 +268,7 @@ test.describe("low graphics", () => {
     await expect(preview).toHaveAttribute("data-low-graphics", "true");
     await expect(preview).toHaveAttribute("data-board-zoom", "1");
     await homeSettings.click();
+    await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
     await expect(
       homeGraphics.getByRole("radio", { name: "Faible", exact: true }),
     ).toBeChecked();
@@ -275,9 +277,7 @@ test.describe("low graphics", () => {
     await expect(homeSettings).toHaveAccessibleName("Settings");
     await expect(homeSettings).toHaveText("Settings");
     await homeSettings.click();
-    await expect(
-      page.getByRole("tab", { name: "Video", exact: true }),
-    ).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("tab", { name: "Video", exact: true }).click();
     await expect(homeGraphics).toHaveAccessibleName("Graphics");
     await expect(
       homeGraphics.getByRole("radio", { name: "Low", exact: true }),
@@ -335,7 +335,7 @@ test.describe("low graphics", () => {
       name: "Potato PC",
       exact: true,
     });
-    await expect(graphics.getByRole("radio")).toHaveCount(3);
+    await expect(graphics.getByRole("radio")).toHaveCount(4);
     await expect(lowGraphics).toBeChecked();
     await expect(highGraphics).not.toBeChecked();
     const highBox = await highGraphics.locator("..").boundingBox();
@@ -396,7 +396,7 @@ test.describe("low graphics", () => {
       }, original),
     ).toBe(true);
     // The third tier changes the existing renderer, leaving the camera and
-    // Director in place. Native radio keys follow Potato PC, Low, High.
+    // Director in place. Native radio keys follow Toaster, Potato PC, Low, High.
     await lowGraphics.focus();
     await lowGraphics.press("ArrowLeft");
     await expect(potatoGraphics).toBeChecked();
@@ -420,22 +420,12 @@ test.describe("low graphics", () => {
       }, original),
     ).toBe(true);
     await original.dispose();
-    // Potato PC reduces motion until the player says otherwise. Asking for full
-    // motion here plays the real roll below without the town it hides.
+    // Only this choice goes without animations.
     await expect(page.locator("main")).toHaveAttribute(
       "data-reduced-motion",
       "true",
     );
-    await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
-    const fullMotion = page
-      .getByRole("group", { name: "Réduire les animations", exact: true })
-      .getByRole("radio", { name: "Désactivé", exact: true });
-    await fullMotion.check();
-    await expect(page.locator("main")).toHaveAttribute(
-      "data-reduced-motion",
-      "false",
-    );
-    await fullMotion.press("Escape");
+    await potatoGraphics.press("Escape");
     await expect(
       page
         .locator(".pause-dialog")
@@ -510,7 +500,7 @@ test.describe("low graphics", () => {
     });
     await expect(page.locator("main")).toHaveAttribute(
       "data-reduced-motion",
-      "false",
+      "true",
     );
     expect(errors).toEqual([]);
   });
@@ -938,9 +928,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   await expect(
     page.getByRole("button", { name: "Jouer", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Comment jouer", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Manuel", exact: true }).click();
   await expectDiceHelp(page.locator(".help-dialog"));
   await expect(page.locator(".dice-explanation-link")).toHaveCount(1);
   await page.getByRole("button", { name: "C’est parti" }).click();
@@ -1084,12 +1072,15 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   // Every secondary panel starts closed; a match needs no page scrolling.
   await expect(page.locator(".journal")).not.toBeVisible();
   await expect(page.locator(".inspector")).not.toBeVisible();
+  // The sale slides away below the window.
+  await expect(page.locator(".decision-sale")).toHaveCount(0);
   for (const size of DESKTOP_SIZES) {
     await page.setViewportSize(size);
     await expect(page.locator(".board-stage")).toHaveCSS(
       "height",
       `${size.height}px`,
     );
+    await expectAtRest(page.locator(".player-card, .decision-panel"));
     const layout = await page.evaluate(() => {
       const bounds = [
         ...document.querySelectorAll(".player-card, .decision-panel"),
@@ -1192,18 +1183,18 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   await expect(
     page.getByRole("button", { name: /^Terrain · 60\sk/ }),
   ).toContainText("Loyer 24 k");
-  const popupBounds = await page
-    .locator(".decision-popup")
-    .evaluate((popup) => {
-      const rect = popup.getBoundingClientRect();
-      return {
-        x: rect.x,
-        y: rect.y,
-        right: rect.right,
-        bottom: rect.bottom,
-        center: rect.x + rect.width / 2,
-      };
-    });
+  const popup = page.locator(".decision-popup");
+  await expectAtRest(popup);
+  const popupBounds = await popup.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return {
+      x: rect.x,
+      y: rect.y,
+      right: rect.right,
+      bottom: rect.bottom,
+      center: rect.x + rect.width / 2,
+    };
+  });
   expect(popupBounds.x).toBeGreaterThan(0);
   expect(popupBounds.y).toBeGreaterThan(0);
   expect(popupBounds.right).toBeLessThan(1280);
@@ -1291,16 +1282,16 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
       })),
     });
   });
+  // The choice for the other city leaves the page first.
+  await expect(popup).toHaveCount(1);
+  await expect(popup.getByRole("button", { name: /^Hôtel/ })).toBeEnabled();
   await expect(
-    page.locator(".decision-actions").getByRole("button", { name: /^Hôtel/ }),
-  ).toBeEnabled();
-  await expect(
-    page.locator(".construction-choice[data-locked='true']"),
+    popup.locator(".construction-choice[data-locked='true']"),
   ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: /^Hôtel · 1,5\sM/ }),
   ).toContainText("Loyer 1,12 M");
-  const constructionOverflow = await page
+  const constructionOverflow = await popup
     .locator(".construction-choice")
     .evaluateAll((buttons) =>
       buttons.some((button) => button.scrollWidth > button.clientWidth),
@@ -1383,20 +1374,10 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("button", { name: "Menu pause", exact: true }).click();
   await page.getByRole("button", { name: "Réglages", exact: true }).click();
-  await page.getByRole("tab", { name: "Accessibilité", exact: true }).click();
-  const motion = page.getByRole("group", {
-    name: "Réduire les animations",
-    exact: true,
-  });
-  await expect(
-    motion.getByRole("radio", { name: "Système", exact: true }),
-  ).toBeChecked();
-  await motion.getByRole("radio", { name: "Désactivé", exact: true }).check();
   await expect(page.locator("main")).toHaveAttribute(
     "data-reduced-motion",
     "false",
   );
-  await motion.getByRole("radio", { name: "Activé", exact: true }).check();
   await expect(page.getByLabel("Vitesse des animations")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
@@ -1469,6 +1450,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
   });
   // The panel takes the focus one frame after it opens: on a busy machine that
   // frame can come late and take it back from the pause button.
+  await expect(page.locator(".tool-drawer")).toHaveCount(1);
   await expect(
     page.getByRole("button", { name: "Fermer les outils", exact: true }),
   ).toBeFocused();
@@ -1541,7 +1523,7 @@ test("four-seat UI, settings, legal roll, inspection and refresh", async ({
     page.getByRole("button", { name: "Menu pause", exact: true }),
   ).toBeVisible();
   await minimizeOwnDecision(page, 120_000);
-  await page.getByRole("button", { name: "Comment jouer" }).click();
+  await page.getByRole("button", { name: "Manuel" }).click();
   await expectDiceHelp(page.locator(".help-dialog"));
   await expect(page.locator(".dice-explanation-link")).toHaveCount(1);
   await page.getByRole("button", { name: "C’est parti" }).click();
@@ -1576,7 +1558,6 @@ test("returning to a visible tab synchronously recovers an unfinished presentati
     if (!snapshot) throw new Error("Expected the current match snapshot");
     const player = snapshot.players.find((candidate) => candidate.seat === 0);
     if (!player) throw new Error("Expected the human seat");
-    director.setReducedMotion(false);
     director.receive(
       Array.from(
         { length: 6 },
@@ -1620,7 +1601,6 @@ test("returning to a visible tab synchronously recovers an unfinished presentati
         )?.name ?? "/src/client/director/director.ts";
     const { director } = await import(modulePath);
     director.reset(snapshot);
-    director.setReducedMotion(true);
   }, original);
   await page.reload();
   await expect(
@@ -1662,12 +1642,11 @@ test("desktop room controls fit, create and join preserve the host settings", as
   const code = await page.locator(".room-code-block strong").innerText();
   const friend = await browser.newContext({
     viewport: { width: 1280, height: 720 },
-    reducedMotion: "reduce",
   });
   const newcomer = await browser.newContext({
     viewport: { width: 1280, height: 720 },
-    reducedMotion: "reduce",
   });
+  for (const context of [friend, newcomer]) await onLowGraphics(context);
   try {
     const second = await friend.newPage();
     await second.goto(`/?room=${code}`);
@@ -1752,18 +1731,21 @@ test("desktop room controls fit, create and join preserve the host settings", as
     await hostCommand("add-bot", () =>
       page.getByRole("button", { name: "Ajouter un bot à la place 4" }).click(),
     );
-    await expect(page.locator(".lobby-seats")).toContainText("Atlas");
-    await expect(second.locator(".lobby-seats")).toContainText("Atlas");
+    await expect(page.locator('.lobby-seat[data-seat="3"]')).toHaveClass(
+      /\bbot\b/,
+    );
+    const bot = await seatName(page, 3);
+    await expect(second.locator(".lobby-seats")).toContainText(bot);
     await expect(
-      second.getByRole("button", { name: "Retirer le bot Atlas" }),
+      second.getByRole("button", { name: `Retirer le bot ${bot}` }),
     ).toHaveCount(0);
     await hostCommand("remove-bot", () =>
-      page.getByRole("button", { name: "Retirer le bot Atlas" }).click(),
+      page.getByRole("button", { name: `Retirer le bot ${bot}` }).click(),
     );
     await expect(
       page.getByRole("button", { name: "Ajouter un bot à la place 4" }),
     ).toBeVisible();
-    await expect(second.locator(".lobby-seats")).not.toContainText("Atlas");
+    await expect(second.locator(".lobby-seats")).not.toContainText(bot);
     await expect(page.locator(".lobby-count")).toContainText(
       "Partie à 3 joueurs",
     );
@@ -1868,7 +1850,6 @@ test("illustrated cards play in order and cancel safely on recovery and reconnec
     const { director } = await import(modulePath);
     const state = director.getSnapshot().serverState as PublicState | null;
     if (!state) throw new Error("Expected match snapshot");
-    director.setReducedMotion(false);
     director.receive([
       { type: "CardDrawn", seat: 0, card: "Windfall", kept: false },
       {
@@ -1963,12 +1944,18 @@ test("illustrated cards play in order and cancel safely on recovery and reconnec
         .find((entry) =>
           entry.name.includes("/src/client/director/director.ts"),
         )?.name ?? "/src/client/director/director.ts";
+    const settingsPath =
+      performance
+        .getEntriesByType("resource")
+        .find((entry) => entry.name.includes("/src/client/settings/store.ts"))
+        ?.name ?? "/src/client/settings/store.ts";
     const { director } = await import(modulePath);
+    const { updateSettings } = await import(settingsPath);
     director.receive([
       { type: "CardDrawn", seat: 0, card: "Contractor", kept: false },
     ]);
     director.reset(state);
-    director.setReducedMotion(true);
+    updateSettings({ graphics: "potato" });
     director.receive([
       { type: "CardDrawn", seat: 0, card: "Contractor", kept: false },
     ]);
@@ -1976,7 +1963,11 @@ test("illustrated cards play in order and cancel safely on recovery and reconnec
   await expect(page.locator("#chance-title")).toHaveText("Coup de pouce");
   await expect(page.locator(".chance-art")).toBeVisible();
   await page.screenshot({ path: ".local/verification/card-construction.png" });
-  // Reduced motion keeps the reading moment, with a stationary illustration.
+  // Potato PC keeps the reading moment, with a stationary illustration.
+  await expect(page.locator("main")).toHaveAttribute(
+    "data-reduced-motion",
+    "true",
+  );
   await expect(page.locator(".chance-reading")).not.toBeVisible();
   await page.clock.resume();
   await page.reload();
@@ -2117,7 +2108,9 @@ test("travel, rent protections and exchanges show the complete legal choice", as
       },
     });
   }, original);
-  await expect(page.locator(".decision-pick")).toContainText("Championnat");
+  // The decision before leaves the page first, here and below.
+  await expect(pick).toHaveCount(1);
+  await expect(pick).toContainText("Championnat");
   await expect(
     page.getByRole("button", { name: "Passer", exact: true }),
   ).toBeEnabled();
@@ -2183,6 +2176,7 @@ test("travel, rent protections and exchanges show the complete legal choice", as
       },
     });
   }, original);
+  await expect(pick).toHaveCount(0);
   await expect(page.locator(".ledger-balance")).toContainText("1 k");
   await page
     .getByRole("button", { name: "Bon de réduction", exact: true })
@@ -2218,6 +2212,7 @@ test("travel, rent protections and exchanges show the complete legal choice", as
   });
   await expect(page.locator("#decision-description")).toContainText("Rome");
   await page.getByLabel("Ville ciblée", { exact: true }).selectOption("9");
+  await expect(page.locator(".decision-popup")).toHaveCount(0);
   await expect(page.locator(".decision-confirm")).toContainText(
     "Échanger Rome contre Porto",
   );
@@ -2250,7 +2245,7 @@ test("the room leader seats a local player, admits a friend, hands over during p
   await page.getByLabel("Votre nom de joueur").fill("Alice");
   await openLobby(page, 1);
   const seats = page.locator(".lobby-seats");
-  await expect(seats).toContainText("Milo");
+  const bot = await seatName(page, 1);
   await expect(seats.locator(".host-label")).toHaveCount(1);
   // The local player takes any open place on this screen, not only the next.
   await page
@@ -2272,8 +2267,8 @@ test("the room leader seats a local player, admits a friend, hands over during p
   const code = await page.locator(".room-code-block strong").innerText();
   const friendContext = await browser.newContext({
     viewport: { width: 1280, height: 720 },
-    reducedMotion: "reduce",
   });
+  await onLowGraphics(friendContext);
   try {
     const friend = await friendContext.newPage();
     const friendCommand = observeRoomCommands(friend);
@@ -2295,7 +2290,7 @@ test("the room leader seats a local player, admits a friend, hands over during p
     );
     // Cora takes the place left open between them; the bot keeps its own.
     await expect(seats.locator('[data-seat="2"]')).toContainText("Cora");
-    await expect(seats).toContainText("Milo");
+    await expect(seats.locator('[data-seat="1"]')).toContainText(bot);
     // The role goes to Cora, then back to Alice.
     await hostCommand("transfer-host", () =>
       page.getByRole("button", { name: "Nommer Cora chef de salle" }).click(),
@@ -2335,7 +2330,7 @@ test("the room leader seats a local player, admits a friend, hands over during p
     await expect(picker).toContainText("Alice");
     await expect(picker).toContainText("Bea");
     await expect(picker).toContainText("Cora");
-    await expect(picker).toContainText("Milo");
+    await expect(picker).toContainText(bot);
     const aliceChoice = picker.locator('.room-leader-choice[data-seat="0"]');
     const coraChoice = picker.locator('.room-leader-choice[data-seat="2"]');
     await expect(aliceChoice).toHaveAttribute("aria-pressed", "true");
@@ -2547,7 +2542,7 @@ for (const locale of ["fr", "en"] as const) {
     await page.goto("/");
     await chooseLanguage(page, locale);
     const helpTrigger = page.getByRole("button", {
-      name: locale === "fr" ? "Comment jouer" : "How to play",
+      name: locale === "fr" ? "Manuel" : "Manual",
       exact: true,
     });
     await helpTrigger.click();
@@ -2646,12 +2641,14 @@ for (const startLandingBonus of [undefined, true]) {
   test(`match card help uses the active salary and saved economy with landing bonus ${startLandingBonus ?? "omitted"}`, async ({
     page,
   }) => {
+    // Three bots can play first, with doubles.
+    test.setTimeout(240_000);
     await page.goto("/");
     await page.getByLabel("Votre nom de joueur").fill("Card help match");
     await playWithBots(page);
     await expect(
       page.getByRole("button", { name: "Lancer les dés", exact: true }),
-    ).toBeEnabled({ timeout: 60_000 });
+    ).toBeEnabled({ timeout: 150_000 });
     // A legacy presentation fixture differs deliberately from welcome settings.
     // It does not modify the authoritative room or send a game action.
     await page.evaluate(async (startLandingBonus) => {
@@ -2682,9 +2679,7 @@ for (const startLandingBonus of [undefined, true]) {
         },
       });
     }, startLandingBonus);
-    await page
-      .getByRole("button", { name: "Comment jouer", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Manuel", exact: true }).click();
     const help = page.locator(".help-dialog");
     const catalogue = help.locator(".help-cards");
     await expect(catalogue.locator(".luck-card-button")).toHaveCount(25);

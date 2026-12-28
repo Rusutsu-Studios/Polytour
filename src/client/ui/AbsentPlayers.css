@@ -125,6 +125,3 @@
 .match-news[data-news="leader"] {
   --icon-tone: var(--yellow);
 }
-.take-seat-choice[data-absent] .player-avatar {
-  filter: grayscale(0.7);
-}

@@ -17,6 +17,8 @@ export const MIX = {
 export const AUDIO_TIMING = {
   /** The end of one piece and the start of the next overlap this long. */
   crossfade: 3_000,
+  /** On a television, a piece leaves this fast before the next one comes. */
+  turn: 1_000,
   /** Entering or leaving a match. */
   sceneFade: 2_000,
   /** Muting, hiding the tab and coming back. */

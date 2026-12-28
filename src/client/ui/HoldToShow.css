@@ -1,0 +1,17 @@
+/* Held down, it stays down: no text to select, no scroll, no magnifier. */
+.hold-to-show {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Its two wordings take the same room, so nothing moves under the hand. */
+.hold-to-show > span {
+  min-width: 0;
+}
+.hold-to-show[data-held] {
+  --fill: var(--yellow);
+  --hover: var(--yellow);
+  --lip: var(--yellow-lip);
+  --on: var(--nuit);
+}

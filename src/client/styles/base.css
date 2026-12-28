@@ -106,6 +106,22 @@ a {
   overflow: hidden;
 }
 
+/* Keeps a television on, entirely behind the page: see screen-video.ts. Its
+   browser only counts a video without a border, a transform or an opacity. */
+.screen-video {
+  position: fixed;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  object-fit: fill;
+  pointer-events: none;
+}
+:root:not([data-screen-on]) .screen-video {
+  display: none;
+}
+
 .spinner {
   flex-shrink: 0;
   width: 1.15em;
@@ -225,6 +241,11 @@ a {
    of its `leave-` animation. See useLeaving. */
 [data-leaving] {
   pointer-events: none;
+}
+/* Without animations nothing is left to see, not even while the page has yet to
+   take the piece away: the next one may already stand there. */
+:root[data-reduced-motion="true"] [data-leaving] {
+  display: none;
 }
 @keyframes leave-fade {
   to {

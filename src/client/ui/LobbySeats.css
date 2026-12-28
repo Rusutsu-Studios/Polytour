@@ -151,7 +151,7 @@ span.seat-status[data-here]::before {
 .seat-remove:hover {
   --hover: var(--pink-soft);
 }
-.seat-promote {
+:is(.seat-promote, .seat-bot-pawn) {
   position: absolute;
   top: var(--air);
   left: var(--air);

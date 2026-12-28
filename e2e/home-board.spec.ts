@@ -3,8 +3,6 @@ import { countFrames } from "./frames.js";
 import { addBots } from "./lobby.js";
 import { test } from "./test.js";
 
-test.use({ reducedMotion: "no-preference" });
-
 const READY = '.canvas-layer[data-scene-ready="true"]';
 
 test("the home board lives like the one of a match, and rests when nobody looks", async ({
@@ -52,19 +50,22 @@ test("the home board lives like the one of a match, and rests when nobody looks"
   });
   await board.moves();
 
+  // Many desktops ask for less motion on their own: the board lives on.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await board.rests();
-  const still = await place.screenshot();
-  await page.waitForTimeout(500);
-  expect((await place.screenshot()).equals(still)).toBe(true);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
   await board.moves();
 
-  await page.locator(".personal-settings-trigger").click();
-  await page.getByRole("radio", { name: "Faible", exact: true }).check();
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".pause-dialog")).toHaveCount(0);
-  await board.rests();
+  const settings = page.locator(".pause-dialog");
+  for (const name of ["Potato PC", "Faible"]) {
+    await page.locator(".personal-settings-trigger").click();
+    await page.getByRole("tab", { name: "Vidéo", exact: true }).click();
+    await page.getByRole("radio", { name, exact: true }).check();
+    await page.keyboard.press("Escape");
+    await expect(settings).toHaveCount(0);
+    await board.rests();
+    const still = await place.screenshot();
+    await page.waitForTimeout(500);
+    expect((await place.screenshot()).equals(still)).toBe(true);
+  }
   expect(errors).toEqual([]);
 });
 
@@ -78,7 +79,7 @@ test("the board of the lobby and of an invitation live too", async ({
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
   await expect(page.locator(`.room-preview ${READY}`)).toBeVisible();
   await board.moves();
-  await page.getByRole("button", { name: "Comment jouer" }).click();
+  await page.getByRole("button", { name: "Manuel" }).click();
   await expect(page.locator("dialog[open]")).toBeVisible();
   await board.rests();
 
@@ -201,18 +202,20 @@ for (const [name, code] of [
   test(`a match whose ${name} code was lost on the way opens after one reload`, async ({
     page,
   }) => {
+    let opened = 0;
+    page.on("request", (request) => {
+      if (request.isNavigationRequest()) opened += 1;
+    });
+    // Out of reach until the page opens again: a recent browser asks for it a
+    // second time at once.
     let lost = 0;
     await page.route(code, (route) => {
-      if (lost > 0) return route.continue();
+      if (opened > 1) return route.continue();
       lost += 1;
       return route.abort();
     });
-    let opened = 0;
-    page.on("domcontentloaded", () => {
-      opened += 1;
-    });
     await page.goto("/");
-    await expect.poll(() => lost, { timeout: 60_000 }).toBe(1);
+    await expect.poll(() => lost, { timeout: 60_000 }).toBeGreaterThan(0);
     await startMatch(page);
     await expect.poll(() => opened, { timeout: 45_000 }).toBe(2);
     await expect(page.locator(`.board-stage ${READY}`)).toBeVisible({

@@ -6,7 +6,7 @@ import {
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAWNS } from "../src/shared/board/index.js";
-import type { Seat } from "../src/shared/engine/index.js";
+import type { GameState, Seat } from "../src/shared/engine/index.js";
 import type {
   LobbyState,
   RoomCredentials,
@@ -19,7 +19,6 @@ import {
   RoomConfigSchema,
 } from "../src/shared/protocol/index.js";
 import { CHANGE_LIMITS } from "../src/worker/change-allowance.js";
-import { ROOM_ADMISSION_KEY } from "../src/worker/room-admission.js";
 
 const origin = "https://example.test";
 const DAY = 86_400_000;
@@ -219,14 +218,10 @@ const pawn = (seat: Seat, count: number) => ({
 const config = (options: Record<string, unknown> = {}) =>
   RoomConfigSchema.parse(options);
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.spyOn(env.ROOM_CREATION_RATE_LIMIT, "limit").mockResolvedValue({
     success: true,
   });
-  await runInDurableObject(
-    env.MATCHMAKER.getByName("room-admission"),
-    (_instance, state) => state.storage.delete(ROOM_ADMISSION_KEY),
-  );
 });
 afterEach(() => {
   for (const socket of sockets.splice(0)) socket.close(1000);
@@ -674,7 +669,12 @@ describe("After a restart that dropped every connection", () => {
     const { abandoned } = await timers(code);
     await endGraces(code);
     expect(await timers(code)).toEqual({ abandoned });
-    expect((await stored(code)).state).toEqual(state);
+    const before = JSON.parse(String(state[0].json));
+    const after = JSON.parse(String((await stored(code)).state[0].json));
+    expect(after).toEqual({
+      ...before,
+      pause: expect.objectContaining({ kind: "paused", unattended: true }),
+    });
     await run(code, "UPDATE timers SET fire_at=1");
     expect(await runDurableObjectAlarm(roomOf(code))).toBe(true);
     expect(
@@ -684,7 +684,7 @@ describe("After a restart that dropped every connection", () => {
     ).toBeNull();
   }, 20_000);
 
-  it("ends a pause once everyone is gone, and leaves a lobby alone", async () => {
+  it("keeps a pause for a week once everyone is gone, and leaves a lobby alone", async () => {
     const { code, host } = await table();
     await run(
       code,
@@ -711,9 +711,21 @@ describe("After a restart that dropped every connection", () => {
     await vi.waitFor(async () =>
       expect(await graces(code)).toEqual(["grace:0"]),
     );
+    const { abandoned } = await timers(code);
+    expect(abandoned).toBeGreaterThan(Date.now() + 7 * DAY - 60_000);
+    expect(abandoned).toBeLessThanOrEqual(Date.now() + 7 * DAY);
     await endGraces(code);
-    expect(await paused()).toBeNull();
-    expect(Object.keys(await timers(code))).toEqual(["match-end"]);
+    expect(await paused()).toBe("paused");
+    expect(await timers(code)).toEqual({ abandoned });
+    // Whoever comes back finds the pause; the next departure starts a new week.
+    await drop(await connect(host));
+    await vi.waitFor(async () =>
+      expect(await timers(code)).toHaveProperty("abandoned"),
+    );
+    expect(await paused()).toBe("paused");
+    await run(code, "UPDATE timers SET fire_at=1 WHERE kind='abandoned'");
+    expect(await runDurableObjectAlarm(roomOf(code))).toBe(true);
+    expect((await reach(host)).status).toBe(401);
 
     const lobby = await create();
     await connect(lobby);
@@ -722,6 +734,500 @@ describe("After a restart that dropped every connection", () => {
     await connect(lobby);
     expect(Object.keys(await timers(lobby.roomCode))).toEqual(["cleanup"]);
     expect((await lobbyOf(lobby.roomCode)).seats[1].name).toBe("Bo");
+  }, 20_000);
+});
+
+describe("Leaving a paused match on purpose", () => {
+  const quit = ({ roomCode, token }: RoomCredentials) =>
+    exports.default.fetch(
+      new Request(`${origin}/api/rooms/${roomCode}/leave`, {
+        method: "POST",
+        headers: { Origin: origin, Authorization: `Bearer ${token}` },
+      }),
+    );
+  const pausedMatch = async () => {
+    const host = await create();
+    const code = host.roomCode;
+    const alex = await connect(host);
+    const { credentials: bo, inbox } = await arrive(code, "Bo");
+    expect(await alex.op({ type: "start", fillBots: true })).toBe("ack");
+    await run(
+      code,
+      "UPDATE state SET json=json_set(json,'$.pause',json(?)) WHERE id=1",
+      JSON.stringify({ kind: "paused", requestedBy: 0, startedAt: Date.now() }),
+    );
+    return { code, host, alex, bo, inbox };
+  };
+  const pauseOf = async (code: string) =>
+    (
+      await run(
+        code,
+        "SELECT json_extract(json,'$.pause.kind') AS kind FROM state",
+      )
+    )[0].kind;
+  const endGraces = async (code: string) => {
+    await run(code, "UPDATE timers SET fire_at=1 WHERE kind LIKE 'grace:%'");
+    await runDurableObjectAlarm(roomOf(code));
+  };
+
+  it("keeps the pause for a week, even once every player chose to leave", async () => {
+    const { code, host, bo } = await pausedMatch();
+    expect((await quit(host)).status).toBe(200);
+    expect((await quit(bo)).status).toBe(200);
+    await endGraces(code);
+    expect(await pauseOf(code)).toBe("paused");
+    const { abandoned, ...others } = await timers(code);
+    expect(others).toEqual({});
+    expect(abandoned).toBeGreaterThan(Date.now() + 7 * DAY - 60_000);
+    await connect(bo);
+    expect(await pauseOf(code)).toBe("paused");
+  }, 20_000);
+
+  it("keeps the seat of a player who quits, and says so", async () => {
+    const { code, host } = await pausedMatch();
+    const left = await quit(host);
+    expect(await left.json()).toEqual({ ok: true, seatKept: true });
+    await endGraces(code);
+    expect((await lobbyOf(code)).seats[0].absent).toBe(true);
+    await connect(host);
+    const seat = (await lobbyOf(code)).seats[0];
+    expect(seat).toMatchObject({ name: "Alex", control: "human" });
+    expect(seat.absent).not.toBe(true);
+
+    // Nothing is kept in a room whose match has not started.
+    const lobby = await create();
+    await connect(lobby);
+    const gone = await quit(lobby);
+    expect(await gone.json()).toEqual({ ok: true, seatKept: false });
+    const { webSocket } = await reach(lobby);
+    if (!webSocket) throw new Error("Socket expected");
+    const inbox = new Inbox(webSocket);
+    inbox.send({ type: "sync", lastSeq: null });
+    expect((await inbox.closed).reason).toBe("Left room");
+    expect(inbox.messages).toEqual([]);
+  }, 20_000);
+
+  it("waits for the player who only disconnected", async () => {
+    const { code, host, bo, inbox } = await pausedMatch();
+    expect((await quit(host)).status).toBe(200);
+    await drop(inbox);
+    await vi.waitFor(async () =>
+      expect(await timers(code)).toHaveProperty("grace:1"),
+    );
+    await endGraces(code);
+    expect(await pauseOf(code)).toBe("paused");
+    expect(Object.keys(await timers(code))).toEqual(["abandoned"]);
+
+    await connect(host);
+    await connect(bo);
+    expect(await pauseOf(code)).toBe("paused");
+  }, 20_000);
+});
+
+describe("A running match that everybody leaves", () => {
+  const match = async (options: Record<string, unknown> = {}) => {
+    const host = await create(options);
+    const code = host.roomCode;
+    const alex = await connect(host);
+    const { credentials: bo, inbox } = await arrive(code, "Bo");
+    expect(await alex.op({ type: "start", fillBots: true })).toBe("ack");
+    return { code, host, alex, bo, inbox };
+  };
+  const stateOf = async (code: string) =>
+    JSON.parse(String((await stored(code)).state[0].json)) as GameState;
+  const seqOf = async (code: string) =>
+    Number((await stored(code)).state[0].seq);
+  const pauseOf = async (code: string) => (await stateOf(code)).pause;
+  const paused = (code: string) =>
+    vi.waitFor(async () => {
+      const pause = await pauseOf(code);
+      expect(pause).toMatchObject({ kind: "paused", unattended: true });
+      if (pause?.kind !== "paused") throw new Error("Pause expected");
+      return pause;
+    });
+  const save = (code: string, state: GameState) =>
+    run(code, "UPDATE state SET json=? WHERE id=1", JSON.stringify(state));
+  /** The match is paused, and all of it happened this much earlier. */
+  const pass = async (code: string, milliseconds: number) => {
+    const state = await stateOf(code);
+    if (state.pause?.kind !== "paused" || !state.pending)
+      throw new Error("Paused match expected");
+    const { vote } = state.pause;
+    await save(code, {
+      ...state,
+      presentedSince: (state.presentedSince ?? 0) - milliseconds,
+      pause: {
+        ...state.pause,
+        startedAt: state.pause.startedAt - milliseconds,
+        ...(vote && {
+          vote: { ...vote, deadline: vote.deadline - milliseconds },
+        }),
+      },
+      pending: {
+        ...state.pending,
+        deadline: state.pending.deadline - milliseconds,
+      },
+      matchDeadline: (state.matchDeadline ?? 0) - milliseconds,
+    });
+    await run(code, "UPDATE timers SET fire_at=fire_at-?", milliseconds);
+  };
+  const quit = ({ roomCode, token }: RoomCredentials) =>
+    exports.default.fetch(
+      new Request(`${origin}/api/rooms/${roomCode}/leave`, {
+        method: "POST",
+        headers: { Origin: origin, Authorization: `Bearer ${token}` },
+      }),
+    );
+  async function act(code: string, inbox: Inbox, type: string) {
+    const id = crypto.randomUUID();
+    const atSeq = await seqOf(code);
+    inbox.send({ type: "intent", id, atSeq, action: { type } });
+    await inbox.next("ack");
+  }
+  const told = async (inbox: Inbox) =>
+    (await inbox.settled("events")).flatMap((message) =>
+      message.type === "events" ? message.events : [],
+    );
+
+  it("pauses at once when the last one goes, and tells who still watches", async () => {
+    const { code, alex, inbox } = await match();
+    const watcher = await arrive(code, "Cam");
+    await watcher.inbox.settled("events");
+    await drop(alex);
+    await vi.waitFor(async () =>
+      expect(await timers(code)).toHaveProperty("grace:0"),
+    );
+    // Bo still plays: Alex has a minute to come back, and the match goes on.
+    expect(await pauseOf(code)).toBeNull();
+    expect(await told(watcher.inbox)).toEqual([]);
+    const { pending, matchDeadline } = await stateOf(code);
+    const before = Date.now();
+    await drop(inbox);
+    const pause = await paused(code);
+    expect(pause.startedAt).toBeGreaterThanOrEqual(before);
+    expect(pause.startedAt).toBeLessThanOrEqual(Date.now());
+    expect(await told(watcher.inbox)).toEqual([
+      { type: "PauseChanged", pause, pauseCooldownUntil: 0 },
+    ]);
+    expect(await stateOf(code)).toMatchObject({ pending, matchDeadline });
+    expect(Object.keys(await timers(code)).sort()).toEqual([
+      "abandoned",
+      "grace:0",
+      "grace:1",
+    ]);
+    // Somebody who only watches does not make it go on.
+    await connect(watcher.credentials);
+    expect(await pauseOf(code)).toEqual(pause);
+  }, 20_000);
+
+  it("goes on by itself for whoever is soon back, with the time that was left", async () => {
+    const { code, host, alex, bo, inbox } = await match();
+    const watcher = await arrive(code, "Cam");
+    await drop(inbox);
+    await drop(alex);
+    const { startedAt } = await paused(code);
+    const left = ((await stateOf(code)).matchDeadline ?? 0) - startedAt;
+    await pass(code, 55_000);
+    await watcher.inbox.settled("events");
+
+    const before = Date.now();
+    const response = await reach(host);
+    if (!response.webSocket) throw new Error("Socket expected");
+    const back = new Inbox(response.webSocket);
+    // The page has to be there, not only its connection.
+    expect(await pauseOf(code)).not.toBeNull();
+    // Its first picture is a match that goes on.
+    expect((await back.sync()).snapshot?.pause).toBeNull();
+    expect((await told(watcher.inbox)).map(({ type }) => type)).toEqual([
+      "GameResumed",
+    ]);
+    const resumed = await stateOf(code);
+    expect(resumed.matchDeadline).toBeGreaterThanOrEqual(before + left);
+    expect(resumed.matchDeadline).toBeLessThanOrEqual(Date.now() + left);
+    const kinds = Object.keys(await timers(code));
+    expect(kinds).toContain("match-end");
+    expect(kinds).toContain("grace:1");
+    expect(kinds).not.toContain("abandoned");
+    // The other one is back too: nothing left to go on with.
+    const seq = await seqOf(code);
+    await connect(bo);
+    expect(await seqOf(code)).toBe(seq);
+  }, 20_000);
+
+  it("asks whoever comes back after a minute, or later", async () => {
+    const { code, host, alex, inbox } = await match();
+    await drop(inbox);
+    await drop(alex);
+    const { startedAt } = await paused(code);
+    const left = ((await stateOf(code)).matchDeadline ?? 0) - startedAt;
+    await pass(code, 60_000);
+    await runDurableObjectAlarm(roomOf(code));
+    expect(Object.keys(await timers(code))).toEqual(["abandoned"]);
+
+    const back = await connect(host);
+    expect((await back.sync()).snapshot?.pause).toMatchObject({
+      unattended: true,
+    });
+    // A reload of that page is no new absence.
+    await drop(back);
+    const again = await connect(host);
+    expect((await again.sync()).snapshot?.pause).toMatchObject({
+      unattended: true,
+    });
+    await act(code, again, "ResumeGame");
+    const resumed = await stateOf(code);
+    expect(resumed.pause).toBeNull();
+    expect((resumed.matchDeadline ?? 0) - Date.now()).toBeGreaterThan(
+      left - 5_000,
+    );
+    expect((await lobbyOf(code)).seats[0].absent).not.toBe(true);
+  }, 20_000);
+
+  it("never ends by itself a pause that players asked for", async () => {
+    const { code, host, alex, inbox } = await match();
+    await act(code, alex, "RequestPause");
+    const id = crypto.randomUUID();
+    inbox.send({
+      type: "intent",
+      id,
+      atSeq: await seqOf(code),
+      action: { type: "VotePause", accept: true },
+    });
+    await inbox.next("ack");
+    const agreed = await pauseOf(code);
+    expect(agreed).toMatchObject({ kind: "paused" });
+    await drop(inbox);
+    await drop(alex);
+    await vi.waitFor(async () =>
+      expect(await timers(code)).toHaveProperty("abandoned"),
+    );
+    const back = await connect(host);
+    expect((await back.sync()).snapshot?.pause).toEqual(agreed);
+  }, 20_000);
+
+  it("keeps an open vote for whoever is soon back", async () => {
+    const { code, alex, bo, inbox } = await match();
+    await act(code, alex, "RequestPause");
+    const vote = await pauseOf(code);
+    if (vote?.kind !== "vote") throw new Error("Vote expected");
+    await drop(alex);
+    await drop(inbox);
+    const pause = await paused(code);
+    expect(await timers(code)).not.toHaveProperty("pause-vote");
+    // Longer than the whole vote.
+    await pass(code, 40_000);
+    const back = await connect(bo);
+    const again = await pauseOf(code);
+    if (again?.kind !== "vote") throw new Error("Vote expected");
+    expect(again).toEqual({ ...vote, deadline: expect.any(Number) });
+    const left = vote.deadline - pause.startedAt;
+    expect(again.deadline).toBeGreaterThan(Date.now() + left - 5_000);
+    expect(again.deadline).toBeLessThanOrEqual(Date.now() + left);
+    expect((await timers(code))["pause-vote"]).toBe(again.deadline);
+    // Bo still agrees or not, and Alex can too.
+    const id = crypto.randomUUID();
+    back.send({
+      type: "intent",
+      id,
+      atSeq: await seqOf(code),
+      action: { type: "VotePause", accept: true },
+    });
+    await back.next("ack");
+    expect(await pauseOf(code)).toMatchObject({
+      kind: "paused",
+      requestedBy: 0,
+    });
+  }, 20_000);
+
+  it("pauses at once for the last one who quits on purpose, and lets them come back", async () => {
+    const { code, host, bo, inbox } = await match();
+    expect((await quit(host)).status).toBe(200);
+    expect(await pauseOf(code)).toBeNull();
+    // Bo's connection is cut by their own departure, and closes later.
+    expect(await (await quit(bo)).json()).toEqual({ ok: true, seatKept: true });
+    expect(await pauseOf(code)).toMatchObject({ unattended: true });
+    await inbox.closed;
+    const back = await connect(bo);
+    expect((await back.sync()).snapshot?.pause).toBeNull();
+  }, 20_000);
+
+  it("waits for a player who has another window open, or shares their screen", async () => {
+    const host = await create();
+    const code = host.roomCode;
+    const alex = await connect(host);
+    expect(await alex.op({ type: "add-local", seat: 1, name: "Zoe" })).toBe(
+      "ack",
+    );
+    const window = await connect(host);
+    expect(await alex.op({ type: "start", fillBots: true })).toBe("ack");
+    await drop(window);
+    await alex.settled("events");
+    expect(await pauseOf(code)).toBeNull();
+    expect(Object.keys(await timers(code))).not.toContain("grace:0");
+    await drop(alex);
+    await paused(code);
+    // Zoe's place comes back with the same screen.
+    const back = await connect(host);
+    expect((await back.sync()).snapshot?.pause).toBeNull();
+    expect(Object.keys(await timers(code)).join()).not.toContain("grace");
+  }, 20_000);
+
+  it("knows after a restart, with the first screen or the first alarm", async () => {
+    const { code, host } = await match();
+    const watcher = (await arrive(code, "Cam")).credentials;
+    const restart = () =>
+      evictDurableObject(roomOf(code), { webSockets: "close" });
+    // A deploy: the player is back first, and nothing happened.
+    const seq = await seqOf(code);
+    await restart();
+    await connect(host);
+    expect(await pauseOf(code)).toBeNull();
+    expect(await seqOf(code)).toBe(seq);
+    // Somebody who watches is back first: they see a pause, until a player is.
+    await restart();
+    const screen = await connect(watcher);
+    expect((await screen.sync()).snapshot?.pause).toMatchObject({
+      unattended: true,
+    });
+    await connect(host);
+    expect((await told(screen)).map(({ type }) => type)).toEqual([
+      "GameResumed",
+    ]);
+    // Nobody is back: the first alarm pauses, and plays nothing.
+    await restart();
+    const before = await stateOf(code);
+    await run(code, "UPDATE timers SET fire_at=1 WHERE kind<>'match-end'");
+    await runDurableObjectAlarm(roomOf(code));
+    expect(await stateOf(code)).toEqual({
+      ...before,
+      pause: expect.objectContaining({ kind: "paused", unattended: true }),
+    });
+  }, 20_000);
+
+  it("dates the pause of a match saved before the room paused at once", async () => {
+    const { code, alex, inbox } = await match();
+    await drop(inbox);
+    await drop(alex);
+    await paused(code);
+    const leftAt = Date.now() - 40_000;
+    await save(code, {
+      ...(await stateOf(code)),
+      pause: null,
+      presentedSince: leftAt - 10_000,
+    });
+    await run(
+      code,
+      "UPDATE timers SET fire_at=? WHERE kind='grace:0'",
+      leftAt + 60_000,
+    );
+    await run(
+      code,
+      "UPDATE timers SET fire_at=? WHERE kind='grace:1'",
+      leftAt + 50_000,
+    );
+    await runDurableObjectAlarm(roomOf(code));
+    expect(await pauseOf(code)).toMatchObject({
+      startedAt: leftAt,
+      unattended: true,
+    });
+  }, 20_000);
+
+  it("lets a roll that waits for its beacon keep its place", async () => {
+    const { code, host, alex, inbox } = await match();
+    const { activeSeat } = await stateOf(code);
+    const atSeq = await seqOf(code);
+    await run(
+      code,
+      "INSERT INTO meta(k,v) VALUES('pendingDice',?)",
+      JSON.stringify({
+        commitment: { mode: "drand", context: "test", availableAt: 1 },
+        seat: activeSeat,
+        action: { type: "Roll" },
+        intentId: "pending",
+        atSeq,
+      }),
+    );
+    await drop(inbox);
+    await drop(alex);
+    await vi.waitFor(async () =>
+      expect(Object.keys(await timers(code)).sort()).toEqual([
+        "grace:0",
+        "grace:1",
+        "match-end",
+      ]),
+    );
+    expect(await seqOf(code)).toBe(atSeq);
+    const back = await connect(host);
+    expect(await pauseOf(code)).toBeNull();
+    expect(await timers(code)).toHaveProperty("randomness");
+    // The roll is over, and the next departure pauses as usual.
+    await run(code, "DELETE FROM meta WHERE k='pendingDice'");
+    await drop(back);
+    await paused(code);
+  }, 20_000);
+
+  it("pauses after a roll whose beacon came once everybody was gone", async () => {
+    const { code, alex, inbox } = await match();
+    const { activeSeat } = await stateOf(code);
+    const atSeq = await seqOf(code);
+    const landed = await runInDurableObject(roomOf(code), async (instance) => {
+      const room = instance as unknown as {
+        commitDice(pending: unknown): void;
+        finishDice(): Promise<void>;
+        readState(): { state: GameState; seq: number };
+        webSocketClose(socket: WebSocket): Promise<void>;
+        ctx: DurableObjectState;
+      };
+      room.commitDice({
+        commitment: {
+          mode: "secure",
+          context: "test",
+          committedAt: 1,
+          availableAt: 1,
+        },
+        seat: activeSeat,
+        action: { type: "Roll" },
+        intentId: null,
+        atSeq,
+      });
+      for (const socket of room.ctx.getWebSockets())
+        await room.webSocketClose(socket);
+      // Everybody is gone, and the roll keeps its place until it lands.
+      expect(room.readState()).toMatchObject({
+        seq: atSeq,
+        state: { pause: null },
+      });
+      await room.finishDice();
+      // Read here: the platform still has its own closes to tell the room.
+      return room.readState().state;
+    });
+    const { lastRoll, pause } = landed;
+    expect(lastRoll?.seat).toBe(activeSeat);
+    expect(pause).toMatchObject({ kind: "paused", unattended: true });
+    await Promise.all([alex.closed, inbox.closed]);
+  }, 20_000);
+
+  it("stops going on by itself when a page only reloads, again and again", async () => {
+    const { code, host, alex, inbox } = await match();
+    await drop(inbox);
+    let page = alex;
+    const reload = async () => {
+      await drop(page);
+      await vi.waitFor(async () =>
+        expect(await timers(code)).toHaveProperty("grace:0"),
+      );
+      page = await connect(host);
+      return pauseOf(code);
+    };
+    for (let count = 1; count <= 5; count += 1)
+      expect(await reload(), `reload ${count}`).toBeNull();
+    const seq = await seqOf(code);
+    expect(await reload()).toMatchObject({ unattended: true });
+    expect(await reload()).toMatchObject({ unattended: true });
+    // One pause was stored, and nothing for the reload after it.
+    expect(await seqOf(code)).toBe(seq + 1);
+    await act(code, page, "ResumeGame");
+    expect(await pauseOf(code)).toBeNull();
   }, 20_000);
 });
 
@@ -851,7 +1357,7 @@ describe("How long a room lasts", () => {
     expect(gone.status).toBe(404);
   }, 20_000);
 
-  it("leaves a timed match to its own end", async () => {
+  it("stops the clock of a timed match, and keeps it for a week, once everyone left", async () => {
     const host = await create({ bots: 1 });
     const code = host.roomCode;
     const alex = await connect(host);
@@ -861,7 +1367,7 @@ describe("How long a room lasts", () => {
       expect(await timers(code)).toHaveProperty("grace:0"),
     );
     const kinds = Object.keys(await timers(code));
-    expect(kinds).toContain("match-end");
-    expect(kinds).not.toContain("abandoned");
+    expect(kinds).toContain("abandoned");
+    expect(kinds).not.toContain("match-end");
   });
 });

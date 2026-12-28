@@ -7,9 +7,10 @@ CI fails if the import is missing.
 
 Polytour is a web-first, real-time multiplayer property-trading board game in the
 spirit of Business Tour / Modoo Marble (2–8 player rooms, configurable 20/60/120-minute
-limits or unlimited duration). The current target is desktop browsers with mouse and keyboard; mobile
-support is optional. It runs entirely on Cloudflare: a Worker serves the SPA and API, and
-one Durable Object per match runs the authoritative game. The visual bar is high:
+limits or unlimited duration). It is played on a PC with a mouse and keyboard, on a phone,
+or around a television with phones as controllers, all of them in the same match if
+players want ([Ways to play](README.md#ways-to-play)). It runs entirely on Cloudflare: a
+Worker serves the SPA and API, and one Durable Object per match runs the authoritative game. The visual bar is high:
 a stylized 3D board with juicy, choreographed animations.
 
 > **Status: first playable prototype.** Shared rules, 2–8 player private rooms
@@ -17,7 +18,7 @@ a stylized 3D board with juicy, choreographed animations.
 > server bots, persistence/reconnection, a Three.js board, and immediate server
 > Web Crypto dice exist. Drand remains for saved-room compatibility only in the UI.
 > The default is 2 M cash, 400 k salary, 3 festivals, line/triple wins (four-beach win optional, off) and
-> 120 minutes. New rooms (rules version 16) use the reference economy: its rent
+> 120 minutes. New rooms (rules version 17) use the reference economy: its rent
 > grid laid side by side on the board, additive rent modifiers up to ×10, a paid
 > championship, a retained island Escape card, a reworked 36-card Chance deck (half bad
 > cards), Hotels that cannot be bought out and no Landmark. Festivals are
@@ -43,11 +44,16 @@ a stylized 3D board with juicy, choreographed animations.
 > rooms saved without it keep Hotels.
 > From version 16 a bankrupt player's creditor gets only what is left, properties
 > sold included; rooms through version 15 pay them in full, the bank adding the rest.
+> From version 17 a Shield stops every attack card and buyout until its owner has passed
+> Start three times, and a helpful card without a target pays its drawer 100 k; rooms
+> through version 16 keep the Shield that breaks on one attack and pay nothing.
 > From version 15 a room has eight places; rooms through version 14 keep the four
 > they were created with. Clockwise order follows `TABLE_ORDER` in
 > [src/shared/board/seats.ts](src/shared/board/seats.ts), and pawns are cosmetic.
 > A new lobby holds only its creator: bots are added one by one. During a match the
 > leader can give a bot's place, or the place of a player who is gone, to someone else.
+> Up to four televisions can show a room without a place in it, and a player can use four
+> devices for one place, added with a QR code; none of this changes a rule or a saved match.
 > Two houses
 > before a first completed lap, three after; the Hotel follows on a later
 > visit to a three-house city. Direct
@@ -72,6 +78,7 @@ changing `RULES_VERSION`, update the Status block and the saved-room notes in
 | [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) | Any rules/engine/balance work |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | Any client↔server message change |
 | [docs/ANIMATION.md](docs/ANIMATION.md) | Any rendering, VFX, sound, or UI motion work |
+| [docs/LANGUAGES.md](docs/LANGUAGES.md) | Any sentence a player reads |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Picking the next task |
 | [docs/RELEASING.md](docs/RELEASING.md), [CHANGELOG.md](CHANGELOG.md), [CHANGELOG.fr.md](CHANGELOG.fr.md) | Application version, release preparation or milestone planning |
 | [docs/RANDOMNESS.md](docs/RANDOMNESS.md) | Dice, entropy, commitments and proof verification |
@@ -100,10 +107,11 @@ src/
     board/    # Board definition + economy config (data, not code)
     protocol/ # Zod schemas + types for every WS/HTTP message
   worker/     # Worker entry (Hono), GameRoom + Matchmaker Durable Objects, D1 access
-  client/     # React app: ui/ (DOM HUD, menus), scene/ (R3F), director/ (animation queue), audio/, net/
+  client/     # React app: ui/ (DOM HUD, menus), scene/ (R3F), director/ (animation queue), audio/, net/,
+              # languages/ (German, Spanish, Italian)
 public/assets # Compressed glTF, KTX2 textures, audio, fonts
 tools/sim/    # Headless bot-vs-bot simulator for balancing
-tools/audio/  # Builds public/assets/audio: same loudness, Opus, credits
+tools/audio/  # Builds public/assets/audio: same loudness, Opus, credits, and an MP3 of each for iPhones
 tools/buildings/ # Sculpts houses and Hotels for the board, and draws them into .local/buildings
 tools/pawns/  # Sculpts the players' pieces: board meshes, reflections and portraits
 tools/ci/     # CI checks: bundle budgets, wrangler.jsonc guard (run with Node, no build step)
@@ -125,10 +133,13 @@ pnpm lint           # biome check .
 pnpm build          # vite build (client + worker)
 pnpm run deploy     # build + wrangler deploy (bare `pnpm deploy` is a pnpm builtin)
 pnpm cf-typegen     # wrangler types - rerun after any wrangler.jsonc change
-pnpm test:e2e       # desktop UI plus production Worker/socket flows
+pnpm test:e2e       # UI flows plus production Worker/socket flows
                     # first run: pnpm exec playwright install chromium
+pnpm test:ci        # tests of the CI tools, such as the split of the browser tests
+pnpm e2e:timings <folder> # new test durations from a CI run; see docs/RELEASING.md, Browser checks
 pnpm check:bundle   # after `vite build`: lobby JS budget, asset and Worker size limits
 pnpm check:wrangler # DO migrations append-only vs origin/main, SQLite-only, Previews isolated
+pnpm check:languages # every sentence of the interface exists in every language
 pnpm check:version # package version/changelog agreement; --tag vX.Y.Z; --base <git-ref>
 pnpm test:version  # focused changelog/release-tooling tests
 pnpm check:fragments # normal PRs: validate changelog.d/; --base <git-ref> checks committed PR notes
@@ -176,7 +187,8 @@ verification commands exist; local browser/proof evidence stays gitignored.
 - Use the **WebSocket Hibernation API** in DOs: `this.ctx.acceptWebSocket(server, tags)`
   plus `webSocketMessage` / `webSocketClose` / `webSocketError` handlers. Never
   `server.accept()` or `addEventListener` inside a DO.
-- Per-connection identity (playerId, seat) goes in `ws.serializeAttachment()` (≤16 KB);
+- Per-connection identity (seat, or waiting member, or screen; which of a player's
+  devices) goes in `ws.serializeAttachment()` (≤16 KB);
   anything else must be reloaded from SQLite after hibernation. The constructor runs
   on every wake-up - keep it cheap: check for existing tables inside
   `blockConcurrencyWhile`; create the schema only in `init()`. Unknown and cleaned-up
@@ -184,20 +196,25 @@ verification commands exist; local browser/proof evidence stays gitignored.
   Presence comes from `ctx.getWebSockets(tag)`, never from a stored flag.
 - Connecting never creates a room: only `init()` (from `POST /api/rooms` or the
   Matchmaker) does. The Worker checks `Origin` before forwarding any WS upgrade.
-- `POST /api/rooms` uses the fixed `room-creation` edge key (120/minute per
-  Cloudflare location), then the existing Matchmaker named `room-admission`:
-  burst 60, refill 1/second, at most 1,000 admissions per UTC day in one persisted
-  record. Never derive allocation keys from IPs, cookies or request headers.
-  These gates cover creation attempts only. Joining and looking up a room use
-  `ROOM_ENTRY_RATE_LIMIT` (per valid room code) and `ROOM_SEARCH_RATE_LIMIT` (one
+- `POST /api/rooms` has no limit shared by all players: each internet connection has
+  its own (`connectionOf()` in `src/worker/room-admission.ts`: an IPv4 address or an
+  IPv6 /64), wide enough for a LAN party. `ROOM_CREATION_SOURCE_RATE_LIMIT`
+  (120/minute) comes first, then `ROOM_CREATION_RATE_LIMIT` (fixed `room-creation`
+  key, 1,200/minute per Cloudflare location, a flood guard to keep far above real
+  traffic), then the Matchmaker named after the hashed connection: burst 100, one
+  more a minute, stored until it is whole again. Read the address only from
+  `CF-Connecting-IP`, never from cookies or other headers, and never store or log it.
+  These gates cover creation attempts only. Joining, looking up or showing a room and
+  adding a device to a place use `ROOM_ENTRY_RATE_LIMIT` (per valid room code) and `ROOM_SEARCH_RATE_LIMIT` (one
   fixed key per location); reconnects, departures and moves have no edge limit.
   Rejections return 429 with `Retry-After` and `no-store`; creation gate
   failures return 503. Health routes answer in the Worker without a DO lookup.
-  Shared budgets constrain allocation but can be exhausted by abusive callers;
-  they do not guarantee DDoS resistance or fair admission among players.
+  They stop one abusive connection, not many at once: spending alerts and limits
+  belong to the Cloudflare account.
 - **No `setTimeout`/`setInterval` in DOs** (they block hibernation). All timers
   (decision deadline, disconnect grace, bot think time) go in a `timers` SQLite table;
-  the single DO alarm is always set to the earliest `fire_at`. Decision deadlines are
+  the single DO alarm never rings after the earliest `fire_at`, and may ring before it
+  for nothing, because moving it is billed as a written row. Decision deadlines are
   computed by the engine, never by the DO.
 - Persist first, then broadcast. Write the new state + event log rows in one
   synchronous `sql.exec` sequence (no `await` between related writes).
@@ -260,13 +277,19 @@ every branch, PR head, commit message, PR body, and review or issue comment.
 
 ## Client & animation rules
 
+- A tab shows the whole game (`board`), a player's own answers in front of a television
+  (`controller`) or the table for everybody (`tv`); see
+  [ARCHITECTURE.md](docs/ARCHITECTURE.md#televisions-and-phones). Check a change with
+  every one it reaches. A player must always have a device that takes their answers:
+  a television shows one player's choices only when nothing else can (`tvOnly`).
 - The board owns the desktop viewport. Compact player HUDs frame it at the
   corners, two per corner from five players on; the current choice sits near the lower center. Keep history, fairness
   proofs and help behind secondary controls, and show city details on inspection.
 - Validate 1280×720, 1440×900 and 1920×1080 desktop layouts. The e2e layout
-  checks also cover 2560×1440 and 3840×2160 (`e2e/desktop-sizes.ts`). Mobile is
-  best effort and must not force the desktop match into a dashboard or scrolling
-  card stack.
+  checks also cover 2560×1440 and 3840×2160 (`e2e/desktop-sizes.ts`). Phones and
+  televisions have layouts of their own: 44 px targets and no hover on a phone, both ways
+  up; large text and four arrows on a television. They must not force the desktop match
+  into a dashboard or scrolling card stack.
 - Two animation systems with a hard boundary: **GSAP** for anything inside the R3F
   scene (camera, pawns, dice, buildings, particles) and for sequencing; **Motion** for
   DOM UI (HUD, dialogs, menus). Don't mix them on the same element.
@@ -276,8 +299,11 @@ every branch, PR head, commit message, PR body, and review or issue comment.
 - Keep two stores: `serverState` (latest authoritative) and `viewState` (what the
   player has seen so far). The Director advances `viewState` as each event finishes.
 - Play game-event animations at their normal rate, with automatic catch-up and
-  snapshot recovery for delayed views. Respect `prefers-reduced-motion`: no camera
-  shake, no slow-mo, camera cuts instead of sweeps.
+  snapshot recovery for delayed views. Everybody sees every animation: the game ignores
+  `prefers-reduced-motion`, which many desktops set without their owner knowing, and has
+  no setting for it. Only Potato PC and Toaster, the 2D board under it, go without
+  (`getReducedMotion()`): there, and without WebGL, an event is shown in still pictures
+  for the time of its animation, never at once.
 - Sounds follow the same rule: `client/audio` listens to the Director and plays at
   most one main sound at a time, never during catch-up or recovery. Components
   don't play sounds. Every audio file is listed with its source and licence in
@@ -301,6 +327,10 @@ every branch, PR head, commit message, PR body, and review or issue comment.
   formatting, including SVG text and code comments: write `- 100 k`, `1-6` and
   `2-4 players`. Never use Unicode minus (U+2212), en dash (U+2013) or em dash
   (U+2014).
+- Every sentence a player reads is in French, English, German, Spanish and Italian. The
+  first two stay in the code (`t("Fermer", "Close")`, or ``en`Rent ${city}` `` around a
+  value); add the others to `src/client/languages/{de,es,it}.ts` in the same change. See
+  [docs/LANGUAGES.md](docs/LANGUAGES.md).
 - Names: `PascalCase` components/classes, `camelCase` functions, `SCREAMING_SNAKE`
   constants, kebab-case filenames except React components (`PascalCase.tsx`).
 - Game tuning numbers live in `shared/board/*.ts` config, never inline in logic.
@@ -318,8 +348,9 @@ every branch, PR head, commit message, PR body, and review or issue comment.
 - DO/protocol change → a `@cloudflare/vitest-plugin` test covering the message flow
   (connect → intent → broadcast, reconnect with `lastSeq`, alarm firing).
 - Visual change → check real browser rendering and gameplay at the three desktop
-  sizes above. Review keyboard focus, overlays and reduced motion. A 60 fps desktop
-  target requires evidence from the target hardware; emulation does not prove it.
+  sizes above, and on a phone and a television when the change reaches them. Review
+  keyboard focus, overlays, Potato PC and Toaster. A 60 fps desktop target requires
+  evidence from the target hardware; emulation does not prove it.
 - Worker routing, `wrangler.jsonc`, or app shell change → `pnpm test:e2e`, and
   `pnpm check:wrangler` for `wrangler.jsonc`.
 
@@ -381,12 +412,12 @@ queue. `verify` is the one check to require: it fails if any job fails.
 
 | Job | What fails it |
 | --- | --- |
-| `lint` | CLAUDE.md lost `@AGENTS.md`; a Unicode minus, en dash or em dash in `src/`, `e2e/`, `tools/`, `test/`, `public/` or `index.html`; invalid changelog fragments or player notes without their French twin; a PR/merge-queue entry without a new fragment or editing the version/changelogs outside a release; release version/changelog mismatch, a French changelog that differs from the English one in versions, dates, headings or number of notes, or altered dated base history; a tag that does not match the package version; `biome ci` format/lint errors, including the rules above encoded in `biome.json`: `shared/`↔`client/`↔`worker/` import boundaries, `Math.random` or `Date` in `shared/`, `setTimeout`/`setInterval`/`accept()`/`addEventListener` in `worker/` |
+| `lint` | CLAUDE.md lost `@AGENTS.md`; a Unicode minus, en dash or em dash in `src/`, `e2e/`, `tools/`, `test/`, `public/` or `index.html`; a sentence of the interface that a language lacks; invalid changelog fragments or player notes without their French twin; a PR/merge-queue entry without a new fragment or editing the version/changelogs outside a release; release version/changelog mismatch, a French changelog that differs from the English one in versions, dates, headings or number of notes, or altered dated base history; a tag that does not match the package version; `biome ci` format/lint errors, including the rules above encoded in `biome.json`: `shared/`↔`client/`↔`worker/` import boundaries, `Math.random` or `Date` in `shared/`, `setTimeout`/`setInterval`/`accept()`/`addEventListener` in `worker/` |
 | `typecheck` | `pnpm typecheck`, covering `src/`, `test/`, `e2e/` and `tools/` |
-| `test` | `pnpm test:version`, `pnpm test` or the quick bot simulation |
+| `test` | `pnpm test:version`, `pnpm test:ci`, `pnpm test` or the quick bot simulation |
 | `build` | `vite build`, `pnpm check:bundle` (job summary shows the sizes), `wrangler deploy --dry-run` |
 | `changes` | Decides whether `e2e` runs: skipped only for pull requests that change nothing but `.md` files |
-| `e2e` | `pnpm test:e2e`; on failure the Playwright report and traces are uploaded |
+| `e2e` | `pnpm test:e2e`, shared between 16 runners by test duration; on failure the Playwright report and traces are uploaded |
 | `cloudflare` | `pnpm check:wrangler` against the PR's base commit |
 | `secrets` | gitleaks over the full history and the tree |
 | `dependency-review` | PRs only: a new dependency or action with a high/critical advisory |

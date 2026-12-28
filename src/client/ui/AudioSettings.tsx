@@ -7,7 +7,7 @@ import {
   recordingsOf,
   SOUND_IDS,
 } from "../audio/catalogue.js";
-import { useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 import { updateSettings, useSettings } from "../settings/store.js";
 import Icon from "./Icon.js";
 import PlayerCrew from "./PlayerCrew.js";
@@ -24,7 +24,7 @@ function CreditList({ credits }: { credits: readonly AudioCredit[] }) {
             href={source}
             target="_blank"
             rel="noreferrer"
-            aria-label={t(`${title} (nouvel onglet)`, `${title} (new tab)`)}
+            aria-label={t(`${title} (nouvel onglet)`, en`${title} (new tab)`)}
           >
             {title}
           </a>{" "}
@@ -125,7 +125,7 @@ export default function AudioSettings() {
         <CreditList credits={SOUND_IDS.flatMap(recordingsOf)} />
       </details>
       <div className="settings-floor">
-        <PlayerCrew mood={() => (muted ? "asleep" : "joy")} />
+        <PlayerCrew mood={() => (muted ? "away" : "joy")} />
       </div>
     </>
   );

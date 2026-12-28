@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  animationBudget,
   createGame,
   DEFAULT_GAME_CONFIG,
   type GameEvent,
@@ -17,7 +18,7 @@ const state: PublicState = createGame(
   { now: 0 },
 ).state;
 
-async function setup() {
+async function load() {
   vi.resetModules();
   vi.stubGlobal(
     "document",
@@ -26,7 +27,10 @@ async function setup() {
       hidden: false,
     }),
   );
-  const { director } = await import("./director.js");
+  return import("./director.js");
+}
+async function setup() {
+  const { director } = await load();
   director.reset(state);
   return director;
 }
@@ -147,6 +151,103 @@ describe("a moment read before its event", () => {
     director.recoverToServer();
     await settled();
     expect(log).toEqual(["notice"]);
+    expect(director.getSnapshot().busy).toBe(false);
+  });
+});
+
+describe("events that play nothing", () => {
+  const other =
+    state.players.find((player) => player.seat !== state.activeSeat)?.seat ?? 0;
+  const turnPasses: GameEvent[] = [
+    { type: "DecisionClosed" },
+    { type: "TurnPhaseChanged", phase: "resolve" },
+    {
+      type: "TurnAdvanced",
+      activeSeat: other,
+      round: 1,
+      roundSeatsRemaining: [other],
+    },
+    {
+      type: "DecisionOpened",
+      pending: { kind: "roll", seat: other, deadline: 10_000 },
+    },
+  ];
+
+  it("are only those that take no time on the board", async () => {
+    const { SILENT_EVENTS } = await load();
+    expect(turnPasses.map(({ type }) => type).sort()).toEqual(
+      [...SILENT_EVENTS].sort(),
+    );
+    for (const event of turnPasses) expect(animationBudget([event])).toBe(0);
+  });
+
+  it("are over at once, and everybody hears of each one in its order", async () => {
+    const director = await setup();
+    const scene: string[] = [];
+    const page: string[] = [];
+    director.register(
+      presenter({ animate: async ({ type }) => void scene.push(type) }),
+    );
+    director.registerPresenter(
+      presenter({ animate: async ({ type }) => void page.push(type) }),
+    );
+    director.receive(turnPasses);
+    // Not one moment later: the page would draw the match in between.
+    const { viewState, serverState, busy } = director.getSnapshot();
+    expect(viewState).toEqual(serverState);
+    expect(viewState?.activeSeat).toBe(other);
+    expect(busy).toBe(false);
+    expect(scene).toEqual(turnPasses.map(({ type }) => type));
+    expect(page).toEqual(scene);
+  });
+
+  it("still wait for the animation before them", async () => {
+    const director = await setup();
+    let land = () => {};
+    director.register(
+      presenter({
+        animate: ({ type }) =>
+          type === "MoneyTransferred"
+            ? new Promise((resolve) => {
+                land = resolve;
+              })
+            : Promise.resolve(),
+      }),
+    );
+    director.receive([
+      {
+        type: "MoneyTransferred",
+        from: state.activeSeat,
+        to: null,
+        amount: 1,
+        reason: "Tax",
+      },
+      ...turnPasses,
+    ]);
+    await settled();
+    expect(director.getSnapshot().viewState?.activeSeat).toBe(state.activeSeat);
+    expect(director.getSnapshot().busy).toBe(true);
+    land();
+    await settled();
+    expect(director.getSnapshot().viewState?.activeSeat).toBe(other);
+    expect(director.getSnapshot().busy).toBe(false);
+  });
+
+  it("report a fault instead of hiding it, and the match goes on", async () => {
+    const report = vi.fn();
+    vi.stubGlobal("reportError", report);
+    const director = await setup();
+    const fault = new Error("no dice to pass");
+    director.register(
+      presenter({
+        animate: async ({ type }) => {
+          if (type === "TurnAdvanced") throw fault;
+        },
+      }),
+    );
+    director.receive(turnPasses);
+    await settled();
+    expect(report).toHaveBeenCalledExactlyOnceWith(fault);
     expect(director.getSnapshot().busy).toBe(false);
   });
 });
@@ -342,5 +443,70 @@ describe("a pause while something plays", () => {
     director.receive([resumed]);
     await settled();
     expect(director.getSnapshot().viewState?.pause).toBeNull();
+  });
+});
+
+describe("what is on screen, for the phones in front of a television", () => {
+  const dice: GameEvent = {
+    type: "DiceRolled",
+    seat: state.activeSeat,
+    dice: [1, 2],
+    isDouble: false,
+    purpose: "move",
+  };
+  const closed: GameEvent = { type: "DecisionClosed" };
+
+  it("tells each event by its number, when it is shown or when it ends", async () => {
+    const director = await setup();
+    director.reset(state, 40);
+    const told: [string | undefined, number][] = [];
+    director.onReveal((event, seq) => told.push([event?.type, seq]));
+    let show = () => {};
+    let end = () => {};
+    director.registerPresenter(
+      presenter({
+        animate: (event, context) =>
+          event.type === "DiceRolled"
+            ? new Promise((resolve) => {
+                expect(context.seq).toBe(41);
+                show = context.reveal;
+                end = resolve;
+              })
+            : Promise.resolve(),
+      }),
+    );
+    director.receive([dice, closed]);
+    await settled();
+    expect(told).toEqual([]);
+    show();
+    expect(told).toEqual([["DiceRolled", 41]]);
+    end();
+    await settled();
+    expect(told).toEqual([
+      ["DiceRolled", 41],
+      ["DecisionClosed", 42],
+    ]);
+  });
+
+  it("tells that everything is shown when the view jumps to the end", async () => {
+    const director = await setup();
+    director.reset(state, 7);
+    const told: [string | undefined, number][] = [];
+    director.onReveal((event, seq) => told.push([event?.type, seq]));
+    let show = () => {};
+    director.registerPresenter(
+      presenter({
+        animate: (_event, context) =>
+          new Promise(() => {
+            show = context.reveal;
+          }),
+      }),
+    );
+    director.receive([dice, closed]);
+    await settled();
+    director.recoverToServer();
+    // A throw that was cut short has nothing more to say.
+    show();
+    expect(told).toEqual([[undefined, 9]]);
   });
 });

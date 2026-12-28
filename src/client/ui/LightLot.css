@@ -1,0 +1,29 @@
+.lit-wall {
+  fill: #ffffff;
+}
+.lit-wall-shade {
+  fill: #dfd8f5;
+}
+.lit-roof {
+  fill: var(--lit);
+}
+.lit-roof-shade {
+  fill: color-mix(in srgb, var(--lit) 80%, var(--nuit));
+}
+.lit-roof-top {
+  fill: color-mix(in srgb, var(--lit) 78%, #ffffff);
+}
+.lit-door,
+.lit-window {
+  fill: #8fb8f2;
+}
+.lit-shadow {
+  fill: var(--nuit);
+  opacity: 0.18;
+}
+.lit-pole {
+  fill: none;
+  stroke: #7b6a58;
+  stroke-width: 7;
+  stroke-linecap: round;
+}

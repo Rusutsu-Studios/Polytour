@@ -6,7 +6,7 @@ import {
   type PublicState,
   type Seat,
 } from "../../shared/engine/index.js";
-import { translate, useLocale } from "../i18n.js";
+import { en, translate, useLocale } from "../i18n.js";
 import { money, tileName } from "./board-display.js";
 import EventNote from "./EventNote.js";
 import { PurchasePicture, SoloPicture } from "./NoticePicture.js";
@@ -119,8 +119,6 @@ export function PurchaseNote({
   const name = player?.name ?? t("Joueur", "Player");
   const city = tileName(event.tile, state.config);
   const buyout = event.purchase === "buyout";
-  const verbFr = buyout ? "racheter" : "acheter";
-  const verbEn = buyout ? "buy out" : "buy";
   const missing = event.price - (player?.cash ?? 0);
   return (
     <EventNote
@@ -131,14 +129,24 @@ export function PurchaseNote({
       title={
         <h2 id="notice-title">
           {own
-            ? t(
-                `Vous n’avez pas assez d’argent pour ${verbFr} ${city}`,
-                `You don’t have enough money to ${verbEn} ${city}`,
-              )
-            : t(
-                `${name} n’a pas assez d’argent pour ${verbFr} ${city}`,
-                `${name} doesn’t have enough money to ${verbEn} ${city}`,
-              )}
+            ? buyout
+              ? t(
+                  `Vous n’avez pas assez d’argent pour racheter ${city}`,
+                  en`You don’t have enough money to buy out ${city}`,
+                )
+              : t(
+                  `Vous n’avez pas assez d’argent pour acheter ${city}`,
+                  en`You don’t have enough money to buy ${city}`,
+                )
+            : buyout
+              ? t(
+                  `${name} n’a pas assez d’argent pour racheter ${city}`,
+                  en`${name} doesn’t have enough money to buy out ${city}`,
+                )
+              : t(
+                  `${name} n’a pas assez d’argent pour acheter ${city}`,
+                  en`${name} doesn’t have enough money to buy ${city}`,
+                )}
         </h2>
       }
       art={
@@ -152,7 +160,7 @@ export function PurchaseNote({
         <p id="notice-description">
           {t(
             `Il vous manque ${money(missing)}.`,
-            `You are ${money(missing)} short.`,
+            en`You are ${money(missing)} short.`,
           )}
         </p>
       )}
@@ -166,16 +174,16 @@ function creditorShare({ debt, writtenOff }: Bankruptcy, creditor: string) {
     return debt.paid > 0
       ? translate(
           `${creditor} reçoit ce qui reste : ${money(debt.paid)} sur ${money(debt.owed)}.`,
-          `${creditor} gets what is left: ${money(debt.paid)} of ${money(debt.owed)}.`,
+          en`${creditor} gets what is left: ${money(debt.paid)} of ${money(debt.owed)}.`,
         )
       : translate(
           `Il ne reste rien pour ${creditor}.`,
-          `Nothing is left for ${creditor}.`,
+          en`Nothing is left for ${creditor}.`,
         );
   return writtenOff > 0
     ? translate(
         `${creditor} reçoit tout : la banque paie les ${money(writtenOff)} manquants.`,
-        `${creditor} is paid in full: the bank covers the missing ${money(writtenOff)}.`,
+        en`${creditor} is paid in full: the bank covers the missing ${money(writtenOff)}.`,
       )
     : null;
 }
@@ -210,7 +218,7 @@ export function BankruptcyNotice({
       title={
         own
           ? t("Vous êtes en faillite", "You are bankrupt")
-          : t(`${name} est en faillite`, `${name} is bankrupt`)
+          : t(`${name} est en faillite`, en`${name} is bankrupt`)
       }
     >
       <ShowFact id="notice-description">
@@ -222,7 +230,7 @@ export function BankruptcyNotice({
               ? t("1 propriété de nouveau libre.", "1 property is free again.")
               : t(
                   `${freed}\u00a0propriétés de nouveau libres.`,
-                  `${freed}\u00a0properties are free again.`,
+                  en`${freed}\u00a0properties are free again.`,
                 ),
         ]
           .filter(Boolean)
@@ -256,7 +264,7 @@ export function DoublesNotice({
             )
           : t(
               `Trois doubles de suite\u00a0: ${name} part sur l’Île paisible`,
-              `Three doubles in a row: ${name} goes to the Island`,
+              en`Three doubles in a row: ${name} goes to the Island`,
             )
       }
     >
@@ -264,7 +272,7 @@ export function DoublesNotice({
         {own
           ? t(
               `Vous n’avancez pas et votre tour s’arrête. Au prochain, un double ou ${fee} pour repartir.`,
-              `You do not move and your turn ends. On the next one, doubles or ${fee} to leave.`,
+              en`You do not move and your turn ends. On the next one, doubles or ${fee} to leave.`,
             )
           : t(
               "Le pion n’avance pas, le tour s’arrête.",

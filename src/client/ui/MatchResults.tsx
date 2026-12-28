@@ -12,10 +12,11 @@ import type {
   PublicState,
   WinKind,
 } from "../../shared/engine/index.js";
-import { translate as t } from "../i18n.js";
+import { en, translate as t } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import { money, playerStyle, tileName } from "./board-display.js";
 import CoinIcon from "./CoinIcon.js";
+import { propertyCount } from "./counts.js";
 import Icon from "./Icon.js";
 import { catchFocus } from "./keyboard-focus.js";
 import PawnPortrait from "./PawnPortrait.js";
@@ -26,7 +27,7 @@ import { useSeatPawns } from "./seat-pawns.js";
 import VictoryArt from "./VictoryArt.js";
 import "./MatchResults.css";
 
-function victoryReason(kind: WinKind) {
+export function victoryReason(kind: WinKind) {
   const reasons: Record<WinKind, string> = {
     "last-standing": t(
       "Tous les autres joueurs ont fait faillite.",
@@ -86,6 +87,7 @@ export default function MatchResults({
   onJournal,
   leaving,
   reducedMotion: motionReduced,
+  tv = false,
 }: {
   players: readonly PlayerState[];
   result: NonNullable<PublicState["result"]>;
@@ -106,6 +108,8 @@ export default function MatchResults({
   onJournal: (button: HTMLButtonElement) => void;
   leaving: boolean;
   reducedMotion: boolean;
+  /** A television has its own bar to leave, and nobody reads the log on it. */
+  tv?: boolean;
 }) {
   const pawns = useSeatPawns();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -139,7 +143,9 @@ export default function MatchResults({
       <div className="end-return">
         <PlayerAvatar seat={result.winner} mood="joy" />
         <p>
-          <strong>{t(`${winner?.name} a gagné`, `${winner?.name} won`)}</strong>
+          <strong>
+            {t(`${winner?.name} a gagné`, en`${winner?.name} won`)}
+          </strong>
           <span>{victoryReason(result.kind)}</span>
           {won.length > 0 && (
             <span className="sr-only">
@@ -201,14 +207,16 @@ export default function MatchResults({
       </div>
       {/* The window of the podium folds away and leaves the finished board. */}
       <div className="end-tools">
-        <button
-          type="button"
-          className="button secondary"
-          onClick={(event) => onJournal(event.currentTarget)}
-        >
-          <Icon name="journal" />
-          {t("Carnet de voyage", "Game log")}
-        </button>
+        {!tv && (
+          <button
+            type="button"
+            className="button secondary"
+            onClick={(event) => onJournal(event.currentTarget)}
+          >
+            <Icon name="journal" />
+            {t("Carnet de voyage", "Game log")}
+          </button>
+        )}
         <button
           ref={swap}
           type="button"
@@ -300,10 +308,7 @@ export default function MatchResults({
                   <small>
                     {entry?.bankrupt
                       ? t("Faillite", "Bankrupt")
-                      : t(
-                          `${money(entry?.cash ?? 0)} + ${count} propriété${count > 1 ? "s" : ""}`,
-                          `${money(entry?.cash ?? 0)} + ${count} ${count === 1 ? "property" : "properties"}`,
-                        )}
+                      : `${money(entry?.cash ?? 0)} + ${propertyCount(count)}`}
                   </small>
                 </div>
                 <strong>{money(standing.netWorth)}</strong>
@@ -322,23 +327,25 @@ export default function MatchResults({
           ) : (
             <p className="results-leader-note">
               {t(
-                `${leaderName ?? "Le chef de salle"} peut ramener tout le monde au salon pour une autre partie.`,
-                `${leaderName ?? "The room leader"} can bring everyone back to the lobby for another game.`,
+                `${leaderName ?? t("Le chef de salle", "The room leader")} peut ramener tout le monde au salon pour une autre partie.`,
+                en`${leaderName ?? t("Le chef de salle", "The room leader")} can bring everyone back to the lobby for another game.`,
               )}
             </p>
           )}
-          <ActionButton
-            type="button"
-            className="button secondary"
-            onClick={onLeave}
-            disabled={leaving}
-            disabledReason={t(
-              "Vous quittez la salle. Veuillez patienter.",
-              "You are leaving the room. Please wait.",
-            )}
-          >
-            {t("Quitter la salle", "Leave the room")}
-          </ActionButton>
+          {!tv && (
+            <ActionButton
+              type="button"
+              className="button secondary"
+              onClick={onLeave}
+              disabled={leaving}
+              disabledReason={t(
+                "Vous quittez la salle. Veuillez patienter.",
+                "You are leaving the room. Please wait.",
+              )}
+            >
+              {t("Quitter la salle", "Leave the room")}
+            </ActionButton>
+          )}
         </div>
       </motion.div>
     </div>

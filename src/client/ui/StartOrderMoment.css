@@ -107,6 +107,8 @@
 .start-order-pointer {
   position: absolute;
   inset: 0;
+  /* It turns on its own layer: a slow computer never draws the wheel again. */
+  will-change: transform;
   pointer-events: none;
 }
 .start-order-pointer svg {

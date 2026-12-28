@@ -2,8 +2,6 @@ import { expect, test } from "@playwright/test";
 import { chooseLanguage } from "./language.js";
 import { addBots } from "./lobby.js";
 
-test.use({ reducedMotion: "reduce" });
-
 test("enabling streamer mode during a pending room request keeps its code out of the URL", async ({
   page,
 }) => {
@@ -25,9 +23,7 @@ test("enabling streamer mode during a pending room request keeps its code out of
   await page.getByLabel("Votre nom de joueur").fill("Pending privacy");
   await page.getByRole("button", { name: "Jouer", exact: true }).click();
   await requestStarted;
-  await page
-    .getByRole("button", { name: "Mode streamer", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Streamer", exact: true }).click();
   release();
   await expect(page.locator(".lobby-seats")).toContainText("Pending privacy");
   await expect(page.locator(".room-code-block")).toContainText("Code masqué");
@@ -40,7 +36,7 @@ test("streamer mode masks joining, lobby and match codes and survives reload", a
   await page.goto("/");
   await chooseLanguage(page, "en");
   const toggle = page.getByRole("button", {
-    name: "Streamer mode",
+    name: "Streamer",
     exact: true,
   });
   await toggle.click();
@@ -93,7 +89,7 @@ test("streamer mode masks joining, lobby and match codes and survives reload", a
   await expect(page.locator("body")).not.toContainText(roomCode);
   const matchToggle = page
     .locator(".game-tools")
-    .getByRole("button", { name: "Streamer mode", exact: true });
+    .getByRole("button", { name: "Streamer", exact: true });
   await expect(matchToggle).toHaveCount(0);
   await page.getByRole("button", { name: "Pause menu", exact: true }).click();
   await page
@@ -102,9 +98,8 @@ test("streamer mode masks joining, lobby and match codes and survives reload", a
     .click();
   const setting = page
     .locator(".pause-dialog")
-    .getByRole("button", { name: "Streamer mode", exact: true });
-  await expect(setting).not.toBeVisible();
-  await page.getByRole("tab", { name: "Accessibility", exact: true }).click();
+    .getByRole("button", { name: "Streamer", exact: true });
+  await page.getByRole("tab", { name: "Game", exact: true }).click();
   await expect(setting).toHaveAttribute("aria-pressed", "true");
   await setting.click();
   await expect(setting).toHaveAttribute("aria-pressed", "false");
@@ -122,7 +117,7 @@ test("streamer mode masks joining, lobby and match codes and survives reload", a
     .locator(".pause-dialog")
     .getByRole("button", { name: "Settings", exact: true })
     .click();
-  await page.getByRole("tab", { name: "Accessibility", exact: true }).click();
+  await page.getByRole("tab", { name: "Game", exact: true }).click();
   await expect(setting).toHaveAttribute("aria-pressed", "false");
   await setting.click();
   await expect(setting).toHaveAttribute("aria-pressed", "true");

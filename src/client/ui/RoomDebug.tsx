@@ -1,32 +1,29 @@
 import { useId } from "react";
 import type { Seat } from "../../shared/engine/index.js";
 import type { RoomDiagnostics } from "../../shared/protocol/room-diagnostics.js";
-import { useLocale } from "../i18n.js";
+import { en, localeTag, type translate, useLocale, words } from "../i18n.js";
 import type { RoomDebugState } from "../net/room-debug.js";
 
-const REGIONS_FR: Readonly<Record<string, string>> = {
-  Europe: "Europe",
-  Africa: "Afrique",
-  Asia: "Asie",
-  "Latin America & the Caribbean": "Amérique latine et Caraïbes",
-  "Middle East": "Moyen-Orient",
-  "North America": "Amérique du Nord",
-  Oceania: "Océanie",
+const REGIONS: Readonly<Record<string, ReturnType<typeof words>>> = {
+  Europe: words("Europe", "Europe"),
+  Africa: words("Afrique", "Africa"),
+  Asia: words("Asie", "Asia"),
+  "Latin America & the Caribbean": words(
+    "Amérique latine et Caraïbes",
+    "Latin America & the Caribbean",
+  ),
+  "Middle East": words("Moyen-Orient", "Middle East"),
+  "North America": words("Amérique du Nord", "North America"),
+  Oceania: words("Océanie", "Oceania"),
 };
 
-export function translatedRegion(
-  region: string | null,
-  t: (fr: string, en: string) => string,
-) {
-  return region && Object.hasOwn(REGIONS_FR, region)
-    ? t(REGIONS_FR[region] ?? region, region)
-    : t("Indisponible", "Unavailable");
+export function translatedRegion(region: string | null, t: typeof translate) {
+  const name =
+    region && Object.hasOwn(REGIONS, region) ? REGIONS[region] : undefined;
+  return name ? t(...name) : t("Indisponible", "Unavailable");
 }
 
-function socketEntry(
-  worker: RoomDiagnostics["worker"],
-  t: (fr: string, en: string) => string,
-) {
+function socketEntry(worker: RoomDiagnostics["worker"], t: typeof translate) {
   if (worker.runtime === "local") return t("Local", "Local");
   return worker.cloudflare
     ? [worker.cloudflare.colo, worker.cloudflare.location]
@@ -42,7 +39,7 @@ export default function RoomDebug({
   value: RoomDebugState;
   ownSeat: Seat | null;
 }) {
-  const { locale, t } = useLocale();
+  const { t } = useLocale();
   const id = useId();
   const diagnostics = value.diagnostics;
   const samples = value.samples
@@ -70,7 +67,7 @@ export default function RoomDebug({
   const chartSummary = samples.length
     ? t(
         `${samples.length} mesures. Minimum ${minimum} ms, moyenne ${average} ms, maximum ${maximum} ms.`,
-        `${samples.length} samples. Minimum ${minimum} ms, average ${average} ms, maximum ${maximum} ms.`,
+        en`${samples.length} samples. Minimum ${minimum} ms, average ${average} ms, maximum ${maximum} ms.`,
       )
     : t("Aucune mesure pour le moment.", "No measurements yet.");
   const first = samples[0];
@@ -111,8 +108,7 @@ export default function RoomDebug({
             "En attente de connexion à la salle.",
             "Waiting for the room connection.",
           );
-  const clock = (at: number) =>
-    new Date(at).toLocaleTimeString(locale === "fr" ? "fr-CH" : "en-GB");
+  const clock = (at: number) => new Date(at).toLocaleTimeString(localeTag());
 
   return (
     <>
@@ -126,7 +122,7 @@ export default function RoomDebug({
               {diagnostics.peers.map((peer) => (
                 <li key={peer.seat} data-own={peer.seat === ownSeat}>
                   <span className="room-debug-player">
-                    {t(`Joueur ${peer.seat + 1}`, `Player ${peer.seat + 1}`)}
+                    {t(`Joueur ${peer.seat + 1}`, en`Player ${peer.seat + 1}`)}
                     {peer.seat === ownSeat && <small>{t("Vous", "You")}</small>}
                   </span>
                   <span

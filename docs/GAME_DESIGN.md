@@ -13,7 +13,7 @@ opponent's city), several **instant-win monopolies**, and a round limit so a mat
 has a configurable duration. The user's default is a two-hour maximum; instant
 wins and bankruptcies can end a match earlier.
 
-New rooms (rules version 16, `economyRule: "reference"`) follow the reference
+New rooms (rules version 17, `economyRule: "reference"`) follow the reference
 game's economy: its rent grid laid side by side on Polytour's board, its fees and
 its protections. Rooms saved under rules versions 2–3 keep the original
 **prototype** economy; the differences are noted where they apply. All numbers live
@@ -294,7 +294,9 @@ it to the bank.
    `2 × invested value`, paid directly to the current owner. The city, its level,
    and its invested value then transfer to the buyer. It is legal only if the buyer
    can pay without going negative. The championship stays on a bought-out city
-   (prototype: the transfer clears it). Resorts cannot be bought out. From rules
+   (prototype: the transfer clears it). Resorts cannot be bought out, and neither can a
+   city under a Shield from rules version 17: its visitor pays the rent and sees neither
+   an offer nor a notice. From rules
    version 8 the buyer may then build on the city at once, under the usual limits
    (two houses before a first completed lap, three after, and the Hotel on a
    three-house city once the first lap is complete); earlier rooms wait for a
@@ -430,7 +432,7 @@ lack Escape.
 | Tailwind | Roll one die and move forward that many tiles (v10) | |
 | Power Cut | An opponent's city earns no rent until its owner next passes Start (before v15: 3 more times); a new owner restores it (v10) | |
 | Forced Sale | An opponent's property returns to the bank and its owner gets the sale refund; a Hotel only loses its top level, refunded the same way (v10) | |
-| Shield | One of your properties absorbs the next Earthquake, Power Cut, Forced Sale or Land Swap aimed at it; the shield then breaks. Buyouts are not blocked (v10) | |
+| Shield | One of your properties cannot be bought out or targeted by an Earthquake, a Power Cut, a Forced Sale or a Land Swap until you have passed Start 3 more times (before v17: it absorbs the next of those cards, then breaks, and blocks no buyout) (v10) | |
 | Patron | One of your cities gains a level; the opponent with the most cash pays the bank for it (v10) | |
 | Fan Trip | Move clockwise to the championship's host city and resolve it there; no effect without a host. One copy only (v10) | |
 | Gift | Give one of your cities below the Hotel, buildings included, to the opponent with the least cash; no decline (v10) | |
@@ -457,7 +459,17 @@ lack Escape.
   Start (it cannot reach Start on the current board). The die of Detour and Tailwind is rolled with the draw, from the same
   live Chance entropy as the draw itself, and shown on the card. Jet Set ends the turn on World Tour, and Stranded sends the
   pawn to Island; both use those tiles' rules.
-- A card with no legal target (or no legal effect) does nothing and is discarded.
+- A card with no legal target (or no legal effect) does nothing and is discarded. From
+  rules version 17 (`unusableCardPay: true`) the bank pays the drawer 100,000
+  (`CHANCE_AMOUNTS.unusableCard`) when that card would have helped them: Contractor,
+  Patron, Shield, Earthquake, Power Cut, Forced Sale and Land Swap. Gift and Fan Trip,
+  which cost their drawer, Rescue Boat and a second copy of a kept card pay nothing.
+- From rules version 17 (`shieldRule: "laps"`) a Shield lasts until its owner's lap count
+  has grown by `CHANCE_AMOUNTS.shieldLaps` (3), however many attacks are drawn meanwhile.
+  A shielded property is not a legal target, so an attacker chooses another one, or is
+  paid for a card without a target. The rent does not change. A property that is sold,
+  given or swapped by its owner loses its Shield. Raising a new Shield needs a property
+  that has none.
 - Guardian Angel is offered after a rent amount is known and before it is paid; it
   reduces that rent to zero. Coupon is offered at the same time and halves the rent,
   rounded up. At most one of these cards may be used for a single rent payment.
@@ -504,6 +516,10 @@ they are legal and relevant.
 | Choose host / card target | 15 s | Deterministic legal default (a paid championship: renew your own host, otherwise pass) |
 | Forced sell | 30 s | Sell cheapest properties until solvent, then decline |
 
+A room replaces these times with its own "Decision timer", from 10 to 60 seconds: 30 at
+first, or 60 in a room that a television opens (`TELEVISION_DECISION_SECONDS`), where
+players look up at the board, then down at their phone.
+
 Animation time is added on top of these. The engine computes each decision's
 `deadline` as `now + decision time + animationBudget(events)`, from timing config in
 `shared/board` (see [ARCHITECTURE.md](ARCHITECTURE.md#timers-and-disconnects)).
@@ -545,8 +561,14 @@ human can resume; the engine adds the paused duration to both deadlines so every
 remaining second is preserved. A pause that cuts a roll, a walk or a card short
 also gives back what was already shown of it, 8 seconds at most, because the screen
 plays it again from its beginning. Bots wait for it too. Closing the solo menu resumes; closing a multiplayer
-menu merely returns to the paused board. If all humans exhaust their disconnect
-grace while paused, the room resumes its match clock so abandoned rooms can expire.
+menu merely returns to the paused board. When the last connected player goes, whether
+they quit or only disconnected, the match pauses by itself at once: alone against bots,
+that is as soon as the player is gone. If somebody is back in less than a minute, after a
+reload or with a phone that was locked, it goes on by itself with the time that was left,
+and so does an open vote. After that the match waits seven days for its players, with all
+that time, and the first one back resumes it. A pause that players asked for never ends
+by itself. While one player is still connected, those who are gone have a minute before a
+bot plays for them.
 
 ## Bot difficulty
 

@@ -1,6 +1,6 @@
 import type { ErrorInfo, ReactNode } from "react";
 import { Component, lazy, Suspense } from "react";
-import type { PawnId } from "../../shared/board/index.js";
+import { type PawnId, SEATS } from "../../shared/board/index.js";
 import type { GameConfig, Seat } from "../../shared/engine/index.js";
 import { translate as t } from "../i18n.js";
 import { useSettings } from "../settings/store.js";
@@ -62,36 +62,41 @@ export function SceneLost() {
   );
 }
 
+/** No space has a card to open before the match. */
+function ignoreSpace() {}
+
 /** The empty board of the home page and the lobby. */
 export default function BoardPreview({
   config,
   pawns,
   viewResetKey,
-  onSelect,
   onAvailable,
 }: {
   config: GameConfig;
   /** The pieces standing on Start: everyone at the lobby's table. */
   pawns?: Readonly<Partial<Record<Seat, PawnId>>>;
   viewResetKey: number;
-  onSelect: (tile: number) => void;
   onAvailable: (available: boolean) => void;
 }) {
   const { boardViewLocked, graphics, boardCenter } = useSettings();
+  const flat = (
+    <BoardFallback
+      state={null}
+      waiting={SEATS.filter((seat) => pawns?.[seat])}
+      config={config}
+      onSelect={ignoreSpace}
+    />
+  );
+  if (graphics === "toaster") return flat;
   return (
-    <SceneBoundary
-      onError={() => onAvailable(false)}
-      fallback={
-        <BoardFallback state={null} config={config} onSelect={onSelect} />
-      }
-    >
+    <SceneBoundary onError={() => onAvailable(false)} fallback={flat}>
       <Suspense fallback={<SceneLoading />}>
         <BoardScene
           state={null}
           config={config}
           pawns={pawns}
           selected={null}
-          onSelect={onSelect}
+          onSelect={ignoreSpace}
           preview
           viewResetKey={viewResetKey}
           viewLocked={boardViewLocked}

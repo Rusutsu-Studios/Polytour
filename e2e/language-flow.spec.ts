@@ -5,28 +5,39 @@ import { chooseLanguage } from "./language.js";
 import { addBots } from "./lobby.js";
 import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
+
+const NEW_GAME = {
+  fr: "Nouvelle partie",
+  en: "New game",
+  de: "Neues Spiel",
+  es: "Nueva partida",
+  it: "Nuova partita",
+};
 
 for (const scenario of [
   { name: "English regional browser", browser: "en-GB", expected: "en" },
   { name: "French regional browser", browser: "fr-CH", expected: "fr" },
-  { name: "unsupported browser", browser: "de-DE", expected: "fr" },
+  { name: "German regional browser", browser: "de-CH", expected: "de" },
+  { name: "Spanish regional browser", browser: "es-MX", expected: "es" },
+  { name: "Italian regional browser", browser: "it-CH", expected: "it" },
+  { name: "unsupported browser", browser: "pt-PT", expected: "fr" },
   {
     name: "first supported English preference",
     browser: "fr-CH",
-    languages: ["de-DE", "en-US", "fr-CH"],
+    languages: ["pt-PT", "en-US", "fr-CH"],
     expected: "en",
   },
   {
     name: "first supported French preference",
     browser: "en-GB",
-    languages: ["es-ES", "fr-BE", "en-US"],
+    languages: ["pl-PL", "fr-BE", "en-US"],
     expected: "fr",
   },
   {
     name: "primary language after unsupported preferences",
     browser: "en-US",
-    languages: ["de-DE", "es-ES"],
+    languages: ["pt-PT", "pl-PL"],
     expected: "en",
   },
   {
@@ -42,9 +53,15 @@ for (const scenario of [
     expected: "fr",
   },
   {
+    name: "saved Italian overrides English browser",
+    browser: "en-GB",
+    stored: "it",
+    expected: "it",
+  },
+  {
     name: "invalid saved language falls back to browser",
     browser: "en-GB",
-    stored: "es",
+    stored: "pt",
     expected: "en",
   },
 ] as const) {
@@ -66,7 +83,7 @@ for (const scenario of [
       );
       await expect(
         page.getByRole("heading", {
-          name: scenario.expected === "en" ? "New game" : "Nouvelle partie",
+          name: NEW_GAME[scenario.expected],
         }),
       ).toBeVisible();
     });
@@ -102,6 +119,47 @@ test.describe("browser storage unavailable", () => {
     await expect(page.getByRole("heading", { name: "New game" })).toBeVisible();
     expect(errors).toEqual([]);
   });
+});
+
+test("only the chosen language is fetched, and a missing one leaves the game readable", async ({
+  page,
+}) => {
+  // The built page and the development server name the file differently.
+  const fetched: string[] = [];
+  page.on("request", (request) => {
+    const file = /\/(de|es|it)(?:-[\w-]+\.js|\.ts)/.exec(request.url())?.[1];
+    if (file) fetched.push(file);
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: NEW_GAME.fr })).toBeVisible();
+  expect(fetched).toEqual([]);
+  await chooseLanguage(page, "de");
+  await expect(page.getByRole("heading", { name: NEW_GAME.de })).toBeVisible();
+  expect(new Set(fetched)).toEqual(new Set(["de"]));
+  await page.reload();
+  await expect(page.getByRole("heading", { name: NEW_GAME.de })).toBeVisible();
+
+  // The game keeps the language it has, says why, and keeps the choice.
+  await page.route(/\/es(?:-[\w-]+\.js|\.ts)/, (route) => route.abort());
+  await page.locator(".personal-settings-trigger").click();
+  const picker = page.locator(".settings-language select");
+  await picker.selectOption("es");
+  await expect(
+    page.locator(".settings-language").getByRole("alert"),
+  ).toHaveText(
+    "Diese Sprache konnte nicht geladen werden. Lade die Seite neu, um es noch einmal zu versuchen.",
+  );
+  await expect(picker).toHaveValue("es");
+  await expect(page.locator("html")).toHaveAttribute("lang", "de");
+  await picker.selectOption("de");
+  await expect(
+    page.locator(".settings-language").getByRole("alert"),
+  ).toHaveCount(0);
+  await picker.selectOption("es");
+  await page.unroute(/\/es(?:-[\w-]+\.js|\.ts)/);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+  await expect(page.getByRole("heading", { name: NEW_GAME.es })).toBeVisible();
 });
 
 test("release notes load in the player's language and follow it while open", async ({
@@ -191,10 +249,10 @@ test("home sliders, language persistence and readable HTTP failure", async ({
   await chooseLanguage(page, "en");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: "New game" })).toBeVisible();
-  await page.getByRole("button", { name: "How to play", exact: true }).click();
+  await page.getByRole("button", { name: "Manual", exact: true }).click();
   const help = page.locator(".help-dialog");
   await expect(
-    help.getByRole("heading", { name: "How to play", exact: true }),
+    help.getByRole("heading", { name: "Manual", exact: true }),
   ).toBeVisible();
   await expect(help.locator(".help-dice")).toContainText(
     "On every roll, the server draws fresh random bytes with Cloudflare’s Web Crypto API. Values that would favor some faces are discarded, giving each face a 1 in 6 chance.",

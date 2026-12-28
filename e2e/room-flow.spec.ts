@@ -9,6 +9,7 @@ import type {
   ServerMessage,
 } from "../src/shared/protocol/index.js";
 import { resolveDice } from "../src/worker/randomness.js";
+import { onPotatoPc } from "./graphics.js";
 
 type TestWindow = Window & {
   polytourTestSocket: WebSocket;
@@ -185,13 +186,14 @@ for (const viewport of [
     const hostContext = await browser.newContext({
       viewport,
       locale: "en-GB",
-      reducedMotion: viewport.width === 1440 ? "reduce" : "no-preference",
     });
     const guestContext = await browser.newContext({
       viewport,
       locale: "en-GB",
-      reducedMotion: viewport.width === 1440 ? "reduce" : "no-preference",
     });
+    if (viewport.width === 1440)
+      for (const context of [hostContext, guestContext])
+        await onPotatoPc(context, "en");
     const errors: string[] = [];
     try {
       const hostPage = await hostContext.newPage();

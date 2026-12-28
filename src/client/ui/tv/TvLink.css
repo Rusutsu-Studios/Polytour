@@ -1,0 +1,6 @@
+/* Too small to be a television. */
+@media (max-width: 850px), (max-height: 480px) {
+  .tv-link {
+    display: none;
+  }
+}

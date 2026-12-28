@@ -7,8 +7,8 @@ const styles = import.meta.glob<string>("./**/*.css", {
 });
 
 describe("reduced motion", () => {
-  // The player's answer in Accessibility overrides the device, so styles must
-  // follow the resolved `data-reduced-motion` attribute and never the raw query.
+  // Only Potato PC goes without animations, whatever the device asks: styles
+  // follow `data-reduced-motion` and never the raw query.
   it("never reads the device preference from a stylesheet", () => {
     expect(Object.keys(styles).length).toBeGreaterThan(5);
     const raw = Object.entries(styles)

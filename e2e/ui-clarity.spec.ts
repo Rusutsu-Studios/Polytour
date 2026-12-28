@@ -5,7 +5,7 @@ import {
   type WebSocketRoute,
 } from "@playwright/test";
 import { LOT_TOP, tilePoint } from "../src/client/scene/board-layout.js";
-import { ruleEconomy } from "../src/shared/board/index.js";
+import { DECISION_TIMING, ruleEconomy } from "../src/shared/board/index.js";
 import {
   createGame,
   DEFAULT_GAME_CONFIG,
@@ -22,9 +22,10 @@ import {
 } from "../src/shared/protocol/index.js";
 import { boardScreenPoint, clickBoardSpace } from "./board-interactions.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { expectAtRest } from "./rest.js";
 import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
 
 for (const entry of ["play", "join", "invitation"] as const) {
   test(`${entry} keeps loading inline without a popup before or after the response`, async ({
@@ -192,6 +193,22 @@ async function decisionRoom(
   };
 }
 
+/**
+ * Moves a stopped clock until the board has played what comes before `moment`.
+ * One frame per step: drawing them all takes minutes at 4K.
+ */
+async function playUntil(page: Page, moment: Locator) {
+  await expect
+    .poll(
+      async () => {
+        await page.clock.fastForward(100);
+        return moment.isVisible();
+      },
+      { intervals: [50], timeout: 30_000 },
+    )
+    .toBe(true);
+}
+
 for (const locale of ["fr", "en"] as const) {
   for (const size of [
     { width: 1280, height: 720 },
@@ -257,7 +274,7 @@ for (const locale of ["fr", "en"] as const) {
       await page.keyboard.press("Escape");
       await expect(page.locator("main")).toHaveAttribute(
         "data-reduced-motion",
-        "true",
+        "false",
       );
       await expect(page.locator(".held-mini")).toHaveCount(12);
       await expect(page.locator(".player-held-cards")).toHaveText([
@@ -280,6 +297,7 @@ for (const locale of ["fr", "en"] as const) {
           await expect(preview.locator("strong")).toHaveText(titles[index]);
           await expect(preview.locator("svg")).toBeVisible();
           await expect(preview.locator("img")).toHaveCount(0);
+          await expectAtRest(preview);
           const bounds = await preview.boundingBox();
           expect(bounds).not.toBeNull();
           if (!bounds) throw new Error("Expected held-card preview bounds");
@@ -488,6 +506,147 @@ test("special spaces show a picture and their figures", async ({ page }) => {
     await expect(card).toHaveCount(0);
   }
 });
+
+test("news over the board lets a click reach the space under it", async ({
+  page,
+}) => {
+  const room = await decisionRoom(page);
+  await page.keyboard.press("Escape");
+  room.send([
+    { type: "ChampionshipChanged", host: { tile: 1, multiplier: 2 } },
+  ]);
+  const news = page.locator(".match-news");
+  await expect(news).toBeVisible();
+  const [along, across] = tilePoint(17, 0, -0.35);
+  const { x, y } = await boardScreenPoint(page, {
+    x: along,
+    y: LOT_TOP + 0.003,
+    z: across,
+  });
+  // Read at once, before the news leaves: what stands over the space, and
+  // what a click there reaches.
+  expect(
+    await news.evaluate(
+      (element, point) => {
+        const box = element.getBoundingClientRect();
+        return {
+          covered:
+            point.x > box.left &&
+            point.x < box.right &&
+            point.y > box.top &&
+            point.y < box.bottom,
+          reached: document.elementFromPoint(point.x, point.y)?.tagName,
+        };
+      },
+      { x, y },
+    ),
+  ).toEqual({ covered: true, reached: "CANVAS" });
+  await page.mouse.click(x, y);
+  await expect(page.locator(".city-card")).toHaveAttribute("data-space", "17");
+});
+
+for (const size of [
+  { width: 1280, height: 720 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+]) {
+  test(`a shield says how long it lasts, and a card without a target pays, at ${size.width}x${size.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    // Every bonus at once makes the tallest card a city can have.
+    const room = await decisionRoom(page, 2_000_000, (state) => ({
+      ...state,
+      festivalTiles: [3],
+      championshipHost: { tile: 3, multiplier: 2 },
+      players: state.players.map((player) =>
+        player.seat === 1
+          ? { ...player, laps: 1, position: 28, properties: [1, 2, 3, 4] }
+          : { ...player, position: 5 },
+      ),
+      properties: state.properties.map((property) =>
+        property.tile <= 4
+          ? { ...property, owner: 1, level: property.tile === 4 ? 0 : 2 }
+          : property,
+      ),
+      pending: {
+        kind: "buy",
+        seat: 0,
+        tile: 5,
+        maxLevel: 2,
+        deadline: Date.now() + 60_000,
+      },
+    }));
+    await page.keyboard.press("Escape");
+    const card = page.locator(".city-card");
+    const shield = card.getByText("Bouclier : ni attaque ni rachat");
+    const inspect = async (tile: number) => {
+      await clickBoardSpace(page, tile);
+      await expect(card).toHaveAttribute("data-space", `${tile}`);
+    };
+    const close = async () => {
+      await page.keyboard.press("Escape");
+      await expect(card).toHaveCount(0);
+    };
+    await inspect(3);
+    await expect(shield).toHaveCount(0);
+    await expect(card).not.toContainText("Impossible");
+    await close();
+    room.send([
+      { type: "ShieldRaised", seat: 1, tile: 3, untilLap: 4 },
+      { type: "ShieldRaised", seat: 1, tile: 4, untilLap: 2 },
+    ]);
+    for (const [tile, left] of [
+      [3, "encore 3 tours"],
+      [4, "encore 1 tour"],
+    ] as const) {
+      await expect(async () => {
+        await inspect(tile);
+        await expect(shield).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      await expect(card).toContainText(left);
+      // Nothing is cut off or needs scrolling.
+      expect(
+        await card
+          .locator(".city-sheet")
+          .evaluate((node) => node.scrollHeight - node.clientHeight),
+      ).toBeLessThanOrEqual(0);
+      if (tile === 3)
+        await expect(card.locator(".city-card-foot")).toContainText(
+          "Impossible",
+        );
+      await page.screenshot({
+        path: `.local/verification/shield-${tile}-${size.width}.png`,
+      });
+      await close();
+    }
+    await page.screenshot({
+      path: `.local/verification/shield-board-${size.width}.png`,
+    });
+
+    room.send([
+      { type: "CardDrawn", seat: 0, card: "Contractor", kept: false },
+      {
+        type: "MoneyTransferred",
+        from: null,
+        to: 0,
+        amount: 100_000,
+        reason: "Unusable card",
+      },
+    ]);
+    await expect(page.locator("#chance-title")).toHaveText("Coup de pouce");
+    await expect(page.locator("#chance-description")).toHaveText(
+      "Aucune cible : la banque vous verse 100 k.",
+    );
+    await page.screenshot({
+      path: `.local/verification/card-unusable-${size.width}.png`,
+    });
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".player-card[data-seat='0']")).toContainText(
+      "2,1 M",
+    );
+  });
+}
 
 test("a drawn escape card explains its use and becomes available on the Island", async ({
   page,
@@ -920,6 +1079,9 @@ for (const locale of ["fr", "en"] as const) {
         .selectOption("en");
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
+      // Opening the menu asks for a pause. Left without an answer, the room is
+      // refreshed after ten seconds and the log starts again from nothing.
+      room.acknowledge();
     }
     await page
       .getByRole("button", {
@@ -1045,7 +1207,7 @@ test("the lobby settings gear groups personal controls and restores keyboard foc
     await expect(trigger.locator("svg")).toBeVisible();
     await expect(trigger.locator("svg + span")).toBeVisible();
     const help = await page
-      .getByRole("button", { name: "Comment jouer", exact: true })
+      .getByRole("button", { name: "Manuel", exact: true })
       .boundingBox();
     const settings = await trigger.boundingBox();
     expect(settings).not.toBeNull();
@@ -1067,7 +1229,7 @@ test("the lobby settings gear groups personal controls and restores keyboard foc
     .getByLabel("Langue", { exact: true })
     .selectOption("en");
   await expect(
-    page.getByRole("tab", { name: "Video", exact: true }),
+    page.getByRole("tab", { name: "Game", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
@@ -1112,6 +1274,7 @@ for (const size of [
         },
       }));
       const tray = page.locator(".decision-popup[open]");
+      await expectAtRest(tray.locator(".decision-popup-ribbon"));
       const ribbon = await tray.locator(".decision-popup-ribbon").boundingBox();
       if (!ribbon) throw new Error("Expected the tray's ribbon");
       expect((size.height - ribbon.y) / size.height).toBeLessThanOrEqual(
@@ -1126,6 +1289,7 @@ for (const size of [
       const [x, z] = tilePoint(tile, 0, 0);
       const lot = await boardScreenPoint(page, { x, y: LOT_TOP, z });
       expect(lot.y).toBeLessThan(ribbon.y);
+      await expectAtRest(marker);
       const label = await marker.boundingBox();
       if (!label) throw new Error("Expected the marker's bounds");
       expect(label.y).toBeGreaterThanOrEqual(0);
@@ -1143,7 +1307,6 @@ test("a rent shows on both players before the next decision opens", async ({
   const clockTime = Date.now();
   await page.clock.install({ time: clockTime - 60 * 60_000 });
   await page.clock.pauseAt(clockTime);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
   const room = await decisionRoom(page);
   await page.keyboard.press("Escape");
   await page.clock.runFor(500);
@@ -1315,7 +1478,7 @@ for (const size of DESKTOP_SIZES) {
       room.send([
         { type: "PurchaseUnaffordable", seat, tile, purchase, price },
       ]);
-      await expect(note).toBeVisible();
+      await playUntil(page, note);
       await page.clock.runFor(1000);
       await expectBesideMedallion(page, note, seat);
       // Never the stage: the board stays in sight.
@@ -1424,7 +1587,7 @@ for (const size of DESKTOP_SIZES) {
       { type: "CardAimed", seat: 1, card: "Forced Sale", tile: 3 },
       { type: "PropertySold", seat: 0, tile: 3, amount: 240_000 },
     ]);
-    await expect(notice).toBeVisible();
+    await playUntil(page, notice);
     await expect(title).toHaveText("Vous vendez Paris");
     await expect(text).toHaveText("Vous récupérez 240 k.");
     await expect(notice.locator(".show-player")).toContainText("Vente forcée");
@@ -1445,6 +1608,7 @@ for (const size of DESKTOP_SIZES) {
         amount: 900_000,
       },
     ]);
+    await playUntil(page, notice);
     await expect(title).toHaveText("Atlas vend 3 propriétés");
     await tidy();
     await page.screenshot({
@@ -1517,7 +1681,7 @@ for (const size of DESKTOP_SIZES) {
     await expect(roll).toHaveCount(0);
     await page.clock.runFor(3_100);
     await expect(notice).toHaveCount(0);
-    await expect(roll).toBeVisible();
+    await playUntil(page, roll);
     room.send([
       { type: "DecisionClosed" },
       { type: "SentToIsland", seat: 0, reason: "triple-double" },
@@ -1539,10 +1703,18 @@ for (const size of DESKTOP_SIZES) {
     ).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.locator(".notice-dialog")).toHaveCount(0);
-    // Any other way to the Island speaks for itself.
-    room.send([{ type: "SentToIsland", seat: 0, reason: "card" }]);
-    await page.clock.runFor(200);
+    // Any other way to the Island speaks for itself: the turn goes on sooner
+    // than a notice would let it.
+    const now = () => page.evaluate(() => Date.now());
+    const sent = await now();
+    room.send([
+      { type: "DecisionClosed" },
+      { type: "SentToIsland", seat: 0, reason: "card" },
+      ...nextTurn(0),
+    ]);
+    await playUntil(page, roll);
     await expect(page.locator(".notice-dialog")).toHaveCount(0);
+    expect((await now()) - sent).toBeLessThan(DECISION_TIMING.noticeAnimation);
   });
 }
 
@@ -1607,6 +1779,8 @@ test("own and opponent cards and taxes keep readable holds and cancel on recover
       document.dispatchEvent(new Event("visibilitychange")),
     );
     await expect(moment).toHaveCount(0);
+    // Once closed it leaves the screen, then the page.
+    await expect(page.locator(".chance-dialog")).toHaveCount(0);
   }
   await page.getByRole("button", { name: "Menu pause", exact: true }).click();
   await page.getByRole("button", { name: "Réglages", exact: true }).click();
@@ -1742,9 +1916,7 @@ test("the podium keeps the focus of its two views and shows no spent clock", asy
   await expect(
     tools.getByRole("button", { name: "Couper le son" }),
   ).toBeVisible();
-  await expect(
-    tools.getByRole("button", { name: "Comment jouer" }),
-  ).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Manuel" })).toBeVisible();
 
   const board = page.getByRole("button", { name: "Voir le plateau" });
   const podium = page.getByRole("button", { name: "Voir le podium" });

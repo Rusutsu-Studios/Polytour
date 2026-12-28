@@ -1,0 +1,145 @@
+.lobby-shell:has(> .tv-entry) {
+  --rays-x: calc(50vw + 310px * var(--ui-zoom));
+  --rays-y: 52%;
+}
+.tv-entry {
+  align-items: center;
+  padding: 0 0 calc(34px * var(--ui-zoom)) var(--gutter);
+}
+.tv-entry .tv-panel {
+  width: 570px;
+}
+.tv-entry .tv-world {
+  top: calc(-20px * var(--ui-zoom));
+  right: 0;
+  bottom: 0;
+  left: calc(var(--gutter) + 570px * var(--ui-zoom));
+}
+.tv-entry h1 {
+  font-size: 36px;
+  text-wrap: balance;
+}
+
+.tv-choices {
+  display: grid;
+  gap: 22px;
+}
+.tv-choice-main {
+  --crew-height: 104px;
+  position: relative;
+  display: grid;
+  margin-top: 92px;
+}
+.tv-choice.button {
+  --depth: var(--lip-l);
+  justify-content: flex-start;
+  gap: 24px;
+  min-height: 118px;
+  margin: 0;
+  padding: 18px 30px calc(18px + var(--depth));
+  border-width: var(--line-w-l);
+  border-radius: 28px;
+  text-align: left;
+}
+.tv-choice.primary {
+  min-height: 146px;
+}
+.tv-choice > span:not(.spinner) {
+  display: grid;
+  gap: 6px;
+}
+.tv-choice strong {
+  font-weight: 400;
+  font-size: 34px;
+  line-height: 1.05;
+}
+.tv-choice.primary strong {
+  font-size: 44px;
+}
+.tv-choice small {
+  font-family: var(--font-body);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.tv-choice .spinner {
+  width: 54px;
+  height: 54px;
+}
+
+.tv-code {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+.tv-code > p:not(.error-message) {
+  margin-top: -8px;
+  font-size: 20px;
+  font-weight: 800;
+}
+.tv-code-slots {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+  width: 100%;
+}
+.tv-code-slots > span {
+  display: grid;
+  place-items: center;
+  height: 84px;
+  padding-bottom: 6px;
+  border: var(--outline);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: inset 0 6px 0 var(--surface-deep);
+  font-family: var(--font-display);
+  font-size: 54px;
+  line-height: 1;
+}
+/* Where the next character lands. */
+.tv-code-slots > span[data-next] {
+  background: var(--yellow-soft);
+}
+.tv-code-slots > span[data-next]::after {
+  content: "";
+  width: 30px;
+  height: 6px;
+  margin-top: 40px;
+  border-radius: 3px;
+  background: var(--nuit);
+}
+.tv-code-keys {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tv-code-keys .toy-button {
+  --depth: 4px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 4px 0 calc(4px + var(--depth));
+  font-size: 28px;
+}
+.tv-code .error-message,
+.tv-choices .error-message {
+  font-size: 20px;
+}
+.tv-code-actions {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 12px;
+  width: 100%;
+}
+.tv-code-actions .button {
+  min-height: 72px;
+  font-size: 24px;
+}
+.tv-code-actions .primary {
+  --depth: var(--lip-l);
+  font-size: 34px;
+}

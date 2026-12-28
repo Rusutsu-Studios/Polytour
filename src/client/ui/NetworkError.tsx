@@ -15,7 +15,7 @@ export default function NetworkError({
   message: string;
   offline: boolean;
   leaving: boolean;
-  /** The leader took this player out: there is no room to come back to. */
+  /** The room is gone, or closed to this player: nothing to come back to. */
   dismissed: boolean;
   onHome: () => void;
   onReconnect: () => void;

@@ -81,6 +81,8 @@ export function addSecurityHeaders(
   const url = new URL(request.url);
   const { headers } = response;
   headers.set("X-Content-Type-Options", "nosniff");
+  // No Permissions-Policy may take the microphone away: an iPhone in silent mode
+  // would silence the game again (docs/ANIMATION.md, Sound).
   // An address may hold a room code, which lets anyone in.
   headers.set("Referrer-Policy", "same-origin");
   if (url.origin === PRODUCTION_ORIGIN)

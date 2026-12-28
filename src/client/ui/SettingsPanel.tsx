@@ -8,27 +8,21 @@ import {
   useState,
 } from "react";
 import { useLocale } from "../i18n.js";
-import AccessibilitySettings, {
-  type AccessibilitySettingsProps,
-} from "./AccessibilitySettings.js";
 import AudioSettings from "./AudioSettings.js";
 import DebugSettings, { type DebugSettingsProps } from "./DebugSettings.js";
+import GameSettings, { type GameSettingsProps } from "./GameSettings.js";
 import Icon from "./Icon.js";
+import LanguagePicker from "./LanguagePicker.js";
 import RoomSettingsFields, { type RoomSettingsProps } from "./RoomSettings.js";
 import VideoSettings, { type VideoSettingsProps } from "./VideoSettings.js";
 import "./SettingsPanel.css";
 
-export type SettingsTab =
-  | "rules"
-  | "video"
-  | "accessibility"
-  | "audio"
-  | "debug";
+export type SettingsTab = "rules" | "game" | "video" | "audio" | "debug";
 
 const TAB_ICONS = {
   rules: "sliders",
-  video: "screen",
-  accessibility: "accessibility",
+  game: "dice",
+  video: "graphics",
   audio: "sound",
   debug: "pulse",
 } as const satisfies Record<SettingsTab, string>;
@@ -47,8 +41,8 @@ const TAB_MOVES: Partial<
   End: (_, count) => count - 1,
 };
 
-export type SettingsPanelProps = VideoSettingsProps &
-  AccessibilitySettingsProps &
+export type SettingsPanelProps = GameSettingsProps &
+  VideoSettingsProps &
   DebugSettingsProps & {
     initialTab?: SettingsTab;
     onDebugActiveChange: (active: boolean) => void;
@@ -61,7 +55,7 @@ export type SettingsPanelProps = VideoSettingsProps &
  * keeps its place while the page beside it changes and scrolls.
  */
 export default function SettingsPanel({
-  initialTab = "video",
+  initialTab = "game",
   onViewReset,
   zoomAvailable,
   streamer,
@@ -70,18 +64,18 @@ export default function SettingsPanel({
   rules = null,
   ...diagnostics
 }: SettingsPanelProps) {
-  const { locale, setLocale, t } = useLocale();
+  const { t } = useLocale();
   const id = useId();
   const tabs: readonly SettingsTab[] = [
     ...(rules ? (["rules"] as const) : []),
+    "game",
     "video",
-    "accessibility",
     "audio",
     "debug",
   ];
   const [selectedTab, setTab] = useState<SettingsTab>(initialTab);
   // A tab this screen does not offer falls back to the first one it has.
-  const tab = tabs.includes(selectedTab) ? selectedTab : (tabs[0] ?? "video");
+  const tab = tabs.includes(selectedTab) ? selectedTab : (tabs[0] ?? "game");
   const tabRefs = useRef<
     Partial<Record<SettingsTab, HTMLButtonElement | null>>
   >({});
@@ -103,8 +97,8 @@ export default function SettingsPanel({
   };
   const tabLabels: Record<SettingsTab, string> = {
     rules: t("Règles", "Rules"),
+    game: t("Jeu", "Game"),
     video: t("Vidéo", "Video"),
-    accessibility: t("Accessibilité", "Accessibility"),
     audio: t("Audio", "Audio"),
     debug: t("Débogage", "Debug"),
   };
@@ -132,15 +126,15 @@ export default function SettingsPanel({
           <RoomSettingsFields {...rules} />
         </div>
       ),
-    video: () => (
-      <VideoSettings onViewReset={onViewReset} zoomAvailable={zoomAvailable} />
-    ),
-    accessibility: () => (
-      <AccessibilitySettings
+    game: () => (
+      <GameSettings
         streamer={streamer}
         onStreamerChange={onStreamerChange}
+        onViewReset={onViewReset}
+        zoomAvailable={zoomAvailable}
       />
     ),
+    video: () => <VideoSettings zoomAvailable={zoomAvailable} />,
     audio: () => <AudioSettings />,
     debug: () => debugActive && <DebugSettings {...diagnostics} />,
   };
@@ -183,16 +177,7 @@ export default function SettingsPanel({
         </div>
         <div className="settings-language">
           <label htmlFor={`${id}-language`}>{t("Langue", "Language")}</label>
-          <select
-            id={`${id}-language`}
-            value={locale}
-            onChange={(event) =>
-              setLocale(event.target.value === "en" ? "en" : "fr")
-            }
-          >
-            <option value="fr">Français</option>
-            <option value="en">English</option>
-          </select>
+          <LanguagePicker id={`${id}-language`} />
         </div>
       </div>
       {tabs.map((value) => (

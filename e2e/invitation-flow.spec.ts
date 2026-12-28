@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import {
   type ClientMessage,
   PROTOCOL_VERSION,
@@ -6,8 +6,9 @@ import {
   type RoomCredentials,
 } from "../src/shared/protocol/index.js";
 import { chooseLanguage } from "./language.js";
+import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
 
 const invitedRoom = "ABCD23";
 const credentials: RoomCredentials = {
@@ -23,6 +24,8 @@ async function mockRoom(page: Page, session = credentials) {
     connections.push(new URL(socket.url()).pathname);
     socket.onMessage((raw) => {
       const message = JSON.parse(String(raw)) as ClientMessage;
+      // The music asks a room for its time whenever it likes.
+      if (message.type === "ping") return;
       messages.push(message);
       if (message.type !== "sync") return;
       socket.send(
@@ -122,7 +125,7 @@ for (const locale of ["fr", "en"] as const) {
       expect(viewport.scrollHeight).toBeLessThanOrEqual(viewport.height);
       await expect(page.locator("main")).toHaveAttribute(
         "data-reduced-motion",
-        "true",
+        "false",
       );
       await expect(name).toBeFocused();
       await page.screenshot({

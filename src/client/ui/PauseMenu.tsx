@@ -11,14 +11,16 @@ import {
 import { createPortal } from "react-dom";
 import type { PublicState, Seat } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
-import { useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 import type { RoomDebugState } from "../net/room-debug.js";
 import type { PingState } from "../net/use-cloudflare-ping.js";
 import Icon from "./Icon.js";
+import { leaveNote } from "./leave-note.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import PlayerCrew from "./PlayerCrew.js";
 import type { RoomSettingsProps } from "./RoomSettings.js";
 import SettingsPanel, { type SettingsTab } from "./SettingsPanel.js";
+import SoundToggle from "./SoundToggle.js";
 import "./PauseMenu.css";
 
 type Page = "menu" | "settings" | "confirm-leave";
@@ -28,7 +30,14 @@ export type { SettingsTab } from "./SettingsPanel.js";
 export type PauseMenuProps = {
   game: PublicState | null;
   initialSettingsTab?: SettingsTab;
+  /**
+   * A phone without a board has no other place for its sound: the menu mutes it,
+   * and its settings open on the volumes.
+   */
+  controller?: boolean;
   mySeats: readonly Seat[];
+  /** This player has another device in the room, which keeps their place. */
+  otherDevice?: boolean;
   blocked: boolean;
   solo: boolean;
   onRequestPause: () => void;
@@ -42,7 +51,8 @@ export type PauseMenuProps = {
   /** False while the flat fallback board is on screen. */
   zoomAvailable: boolean;
   streamer: boolean;
-  onStreamerChange: (enabled: boolean) => void;
+  /** Null while the room leader decides for everybody. */
+  onStreamerChange: ((enabled: boolean) => void) | null;
   connection: string;
   ping: PingState;
   roomDebug: RoomDebugState | null;
@@ -64,7 +74,9 @@ export type PauseMenuProps = {
 export default function PauseMenu({
   game,
   initialSettingsTab,
+  controller = false,
   mySeats,
+  otherDevice = false,
   blocked,
   solo,
   onRequestPause,
@@ -110,10 +122,15 @@ export default function PauseMenu({
     (seat) => mySeats.includes(seat) && !vote?.acceptedSeats.includes(seat),
   );
   const pauseNote = paused
-    ? t(
-        "La partie est en pause. Les tours et les chronomètres sont arrêtés.",
-        "The game is paused. Turns and clocks are stopped.",
-      )
+    ? game?.pause?.kind === "paused" && game.pause.unattended
+      ? t(
+          "La partie s’est mise en pause, car il n’y avait plus personne.",
+          "The game paused itself because nobody was left.",
+        )
+      : t(
+          "La partie est en pause. Les tours et les chronomètres sont arrêtés.",
+          "The game is paused. Turns and clocks are stopped.",
+        )
     : willPause && solo && eligible.length > 0 && game?.status === "active"
       ? t("Mise en pause de la partie…", "Pausing the game…")
       : null;
@@ -272,9 +289,7 @@ export default function PauseMenu({
               ? mySeats.includes(seat)
                 ? "sad"
                 : "calm"
-              : paused
-                ? "asleep"
-                : "calm"
+              : "calm"
           }
         />
       )}
@@ -293,6 +308,9 @@ export default function PauseMenu({
             >
               <Icon name="arrow" size={21} />
             </button>
+          )}
+          {controller && page === "menu" && (
+            <SoundToggle className="icon-button pause-sound" />
           )}
           <h2
             ref={headingRef}
@@ -377,7 +395,7 @@ export default function PauseMenu({
                     disabled={blocked}
                     aria-label={t(
                       `Accepter la pause pour ${nameOf(seat)}`,
-                      `Accept pause for ${nameOf(seat)}`,
+                      en`Accept pause for ${nameOf(seat)}`,
                     )}
                     onClick={() => onVote(seat, true)}
                   >
@@ -389,7 +407,7 @@ export default function PauseMenu({
                     disabled={blocked}
                     aria-label={t(
                       `Refuser la pause pour ${nameOf(seat)}`,
-                      `Decline pause for ${nameOf(seat)}`,
+                      en`Decline pause for ${nameOf(seat)}`,
                     )}
                     onClick={() => onVote(seat, false)}
                   >
@@ -462,7 +480,7 @@ export default function PauseMenu({
                   {cooldown > 0
                     ? t(
                         `Nouvelle demande dans ${countdown(cooldown)}.`,
-                        `Next request in ${countdown(cooldown)}.`,
+                        en`Next request in ${countdown(cooldown)}.`,
                       )
                     : t(
                         "Une demande toutes les 5 minutes pour la salle.",
@@ -473,12 +491,7 @@ export default function PauseMenu({
             )}
           {game && page === "confirm-leave" && (
             <div className="pause-leave-confirmation">
-              <p>
-                {t(
-                  "Vous reviendrez à l’accueil. La partie continuera pour les autres joueurs.",
-                  "You will return to the lobby. The game will continue for the other players.",
-                )}
-              </p>
+              <p>{leaveNote(game.players, mySeats, otherDevice)}</p>
               <button
                 ref={stayRef}
                 type="button"
@@ -499,7 +512,9 @@ export default function PauseMenu({
           )}
           {page === "settings" && (
             <SettingsPanel
-              initialTab={initialSettingsTab}
+              initialTab={
+                initialSettingsTab ?? (controller ? "audio" : undefined)
+              }
               rules={rules}
               onViewReset={onViewReset}
               zoomAvailable={zoomAvailable}

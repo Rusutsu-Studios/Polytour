@@ -47,6 +47,9 @@
   grid-template-columns: 150px minmax(0, 1fr);
   gap: 0 26px;
 }
+p + .changelog-release {
+  margin-top: 16px;
+}
 .changelog-release + .changelog-release {
   margin-top: 26px;
   padding-top: 26px;

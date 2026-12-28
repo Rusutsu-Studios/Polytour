@@ -1,7 +1,11 @@
 import { useThree } from "@react-three/fiber";
 import { useCallback, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { onTelevision } from "../../display.js";
+import { standing } from "../layers.js";
+import { nearness } from "../painter.js";
 import { metalFor } from "../pawns/paint.js";
+import { sendBatch } from "../uploads.js";
 import type { Building } from "./buildings.js";
 import { BUILDING_NAMES, type BuildingName } from "./cities.js";
 import { buildingOf } from "./files.js";
@@ -39,12 +43,21 @@ export function buildingGeometry(building: Building) {
  */
 const WARM_UP = 2;
 
+/**
+ * A television needs this one twice: the beaches lie on all sides of the board, and
+ * painter.ts orders the triangles of a building for the one side it is seen from. Every
+ * other one stands in a single city or country.
+ */
+const BOTH_WAYS: BuildingName = "hut";
+
 /** Room for every building once, and for everything that can stand at a time. */
 export function batchSize(
   read: (name: BuildingName) => Building = buildingOf,
 ): [instances: number, vertices: number, indices: number] {
   let [vertices, indices] = [3, 3];
-  for (const name of BUILDING_NAMES) {
+  for (const name of onTelevision()
+    ? [...BUILDING_NAMES, BOTH_WAYS]
+    : BUILDING_NAMES) {
     const { slot, index } = read(name);
     vertices += slot.length;
     indices += index.length;
@@ -82,6 +95,8 @@ export function buildingBatch(
   };
   const spare = add(nothing());
   const shapes = new Map(BUILDING_NAMES.map((name) => [name, add(read(name))]));
+  const backToFront = onTelevision();
+  const sideways = backToFront ? add(read(BOTH_WAYS)) : spare;
   const white = new THREE.Vector4(1, 1, 1, 1);
   /** Each owner's colour with their metal, as the shader of satin.ts reads them. */
   const owners = new Map<string, THREE.Vector4>();
@@ -108,6 +123,12 @@ export function buildingBatch(
   mesh.setColorAt(warmer, white);
   let frames = 0;
   let standing = 0;
+  /** What stands where, kept to be written once all of it is known. */
+  const placed = places.map(() => ({
+    name: BUILDING_NAMES[0] as BuildingName,
+    spot: new THREE.Matrix4(),
+    owner: "",
+  }));
   mesh.onAfterRender = () => {
     if (frames === WARM_UP) return;
     frames++;
@@ -123,16 +144,36 @@ export function buildingBatch(
       standing = 0;
     },
     place: (name, spot, owner) => {
-      const place = places[standing];
-      const shape = shapes.get(name);
-      if (place === undefined || shape === undefined) return;
+      const piece = placed[standing];
+      if (!piece) return;
       standing++;
-      mesh.setGeometryIdAt(place, shape);
-      mesh.setMatrixAt(place, spot);
-      mesh.setColorAt(place, ownerPaint(owner));
-      mesh.setVisibleAt(place, true);
+      piece.name = name;
+      piece.spot.copy(spot);
+      piece.owner = owner;
     },
     commit: () => {
+      const pieces = placed.slice(0, standing);
+      // The furthest first: see painter.ts.
+      if (backToFront)
+        pieces.sort(
+          (one, other) =>
+            nearness(one.spot.elements) - nearness(other.spot.elements),
+        );
+      for (const [at, { name, spot, owner }] of pieces.entries()) {
+        const place = places[at];
+        // The camera sees its other side: another order for the same triangles.
+        const turned =
+          backToFront &&
+          name === BOTH_WAYS &&
+          Math.abs(spot.elements[2]) > Math.abs(spot.elements[0]);
+        mesh.setGeometryIdAt(
+          place,
+          turned ? sideways : (shapes.get(name) ?? spare),
+        );
+        mesh.setMatrixAt(place, spot);
+        mesh.setColorAt(place, ownerPaint(owner));
+        mesh.setVisibleAt(place, true);
+      }
       for (let place = standing; place < PLACES; place++)
         mesh.setVisibleAt(places[place], false);
       mesh.visible = standing > 0 || frames < WARM_UP;
@@ -150,6 +191,7 @@ export function BuildingBatch({
   handle: { current: BuildingBatchHandle | null };
 }) {
   const invalidate = useThree((state) => state.invalidate);
+  const get = useThree((state) => state.get);
   const size = useMemo(() => batchSize(), []);
   // What a mesh already holds belongs to that mesh: React may detach and attach
   // the same one again, while a new mount brings an empty one.
@@ -159,14 +201,23 @@ export function BuildingBatch({
   } | null>(null);
   const attach = useCallback(
     (mesh: THREE.BatchedMesh | null) => {
-      if (mesh && batch.current?.mesh !== mesh)
+      if (mesh && batch.current?.mesh !== mesh) {
+        const built = buildingBatch(mesh, () => invalidate());
         batch.current = {
           mesh,
-          handle: buildingBatch(mesh, () => invalidate()),
+          handle: {
+            ...built,
+            commit: () => {
+              built.commit();
+              const { gl, scene, camera } = get();
+              sendBatch(gl, mesh, scene, camera);
+            },
+          },
         };
+      }
       handle.current = mesh && batch.current ? batch.current.handle : null;
     },
-    [handle, invalidate],
+    [handle, invalidate, get],
   );
   return (
     <group name="buildings">
@@ -178,6 +229,7 @@ export function BuildingBatch({
         frustumCulled={false}
         perObjectFrustumCulled={false}
         sortObjects={false}
+        renderOrder={standing("buildings")}
       />
     </group>
   );

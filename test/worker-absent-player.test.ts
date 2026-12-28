@@ -19,7 +19,6 @@ import {
   OPENED_ELSEWHERE_CODE,
   SEAT_GIVEN_CODE,
 } from "../src/shared/protocol/index.js";
-import { ROOM_ADMISSION_KEY } from "../src/worker/room-admission.js";
 
 const origin = "https://example.test";
 const sockets: WebSocket[] = [];
@@ -275,14 +274,10 @@ async function wait(code: string, name: string) {
 const playerOf = (state: PublicState | null, seat: Seat) =>
   state?.players.find((player) => player.seat === seat);
 
-beforeEach(async () => {
+beforeEach(() => {
   vi.spyOn(env.ROOM_CREATION_RATE_LIMIT, "limit").mockResolvedValue({
     success: true,
   });
-  await runInDurableObject(
-    env.MATCHMAKER.getByName("room-admission"),
-    (_instance, state) => state.storage.delete(ROOM_ADMISSION_KEY),
-  );
 });
 afterEach(() => {
   for (const socket of sockets.splice(0)) socket.close(1000);
@@ -437,8 +432,9 @@ describe("A friend takes the place of a player who is gone", () => {
   });
 
   it("does not hold a turn that ran out in an empty room against whoever returns", async () => {
-    const { code, credentials, inboxes } = await match(["Bo"]);
-    for (const inbox of inboxes) await drop(inbox);
+    const { code, credentials } = await match(["Bo"]);
+    // Only a restart leaves a match running without anybody in the room.
+    await evictDurableObject(roomOf(code), { webSockets: "close" });
     await turnOf(code, 1, Date.now() - 1);
     const { inbox } = await connect(credentials[1]);
     await runInDurableObject(roomOf(code), (_instance, durable) =>

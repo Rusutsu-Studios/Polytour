@@ -1,0 +1,18 @@
+.tv-page.tv-door {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  text-align: center;
+  zoom: var(--ui-zoom);
+  --icon-tone: var(--yellow);
+}
+.tv-door h1 {
+  font-size: 46px;
+  text-wrap: balance;
+}
+.tv-door p {
+  margin: 14px 0 10px;
+  font-size: 24px;
+  font-weight: 800;
+}

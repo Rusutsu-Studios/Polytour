@@ -49,7 +49,7 @@ export function withSeoHeaders(request: Request, response: Response): Response {
   const isHtml = response.headers.get("Content-Type")?.includes("text/html");
   const isPrivate =
     url.searchParams.has("room") ||
-    /^\/(?:api|ws|rooms)(?:\/|$)/.test(url.pathname);
+    /^\/(?:api|ws|rooms|tv)(?:\/|$)/.test(url.pathname);
   const headers = new Headers(response.headers);
   if (!isProductionOrigin(url) || isPrivate || response.status >= 400)
     headers.set("X-Robots-Tag", NO_INDEX);

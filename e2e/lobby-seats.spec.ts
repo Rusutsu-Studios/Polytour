@@ -1,9 +1,14 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { ofName } from "../src/client/i18n.js";
+import { LOCALE_LIST } from "../src/client/locales.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
+import { onLowGraphics } from "./graphics.js";
 import { chooseLanguage } from "./language.js";
-import { addBots } from "./lobby.js";
+import { addBots, seatName } from "./lobby.js";
+import { expectAtRest } from "./rest.js";
+import { test } from "./test.js";
 
-test.use({ reducedMotion: "reduce" });
+test.use({ lowGraphics: true });
 
 /** Where each place stands on screen; nothing may move when one changes. */
 const places = (page: Page) =>
@@ -55,13 +60,14 @@ test("Play opens eight places with only their creator, and any of them takes a b
   );
 
   // The last place takes the bot itself; no other card changes or moves.
+  await expectAtRest(cards);
   const before = await places(page);
   await page
     .getByRole("button", { name: "Ajouter un bot à la place 8" })
     .press("Enter");
   await expect(cards.last()).toHaveClass(/\bbot\b/);
   await expect(page.locator(".lobby-seat.filled")).toHaveCount(2);
-  expect(await places(page)).toEqual(before);
+  await expect.poll(() => places(page)).toEqual(before);
   await expect(start).toBeEnabled();
   await expect(page.locator(".lobby-count")).toContainText(
     "Partie à 2 joueurs",
@@ -77,7 +83,7 @@ test("Play opens eight places with only their creator, and any of them takes a b
   });
   await expect(addLast).toBeFocused();
   await expect(start).toBeDisabled();
-  expect(await places(page)).toEqual(before);
+  await expect.poll(() => places(page)).toEqual(before);
 
   // A friend beside them is named inside the card they chose.
   const local = page.getByRole("button", {
@@ -86,7 +92,7 @@ test("Play opens eight places with only their creator, and any of them takes a b
   await local.press("Enter");
   const name = cards.nth(5).getByLabel("Joueur sur ce PC");
   await expect(name).toBeFocused();
-  expect(await places(page)).toEqual(before);
+  await expect.poll(() => places(page)).toEqual(before);
   await name.press("Escape");
   await expect(local).toBeFocused();
   await local.press("Enter");
@@ -98,6 +104,7 @@ test("Play opens eight places with only their creator, and any of them takes a b
   ).toBeFocused();
   await addLast.click();
   await expect(cards.last()).toHaveClass(/\bbot\b/);
+  const bot = await seatName(page, 7);
   const pawn = (scope: string) =>
     page.locator(`${scope} [data-pawn]`).first().getAttribute("data-pawn");
   const beaPawn = await pawn('.lobby-seat[data-seat="5"]');
@@ -108,11 +115,153 @@ test("Play opens eight places with only their creator, and any of them takes a b
   await expect(page.locator('.player-card[data-seat="1"]')).toContainText(
     "Bea",
   );
-  await expect(page.locator('.player-card[data-seat="2"]')).toContainText(
-    "Hugo",
-  );
+  await expect(page.locator('.player-card[data-seat="2"]')).toContainText(bot);
   expect(await pawn('.player-card[data-seat="1"]')).toBe(beaPawn);
   expect(errors).toEqual([]);
+});
+
+test("the leader changes the pawn of a bot, and nobody else does", async ({
+  page: alice,
+  browser,
+}) => {
+  const errors: string[] = [];
+  const context = await browser.newContext();
+  await onLowGraphics(context);
+  const bo = await context.newPage();
+  for (const page of [alice, bo])
+    page.on("pageerror", (error) => errors.push(error.message));
+  const pawns = (page: Page) =>
+    page
+      .locator(".lobby-seat.filled [data-pawn]")
+      .evaluateAll((pieces) =>
+        pieces.map((piece) => piece.getAttribute("data-pawn")),
+      );
+  try {
+    await alice.setViewportSize({ width: 1280, height: 720 });
+    await alice.goto("/");
+    await alice.getByLabel("Votre nom de joueur").fill("Alice");
+    await alice.getByRole("button", { name: "Jouer", exact: true }).click();
+    await addBots(alice, 2);
+    const names = [await seatName(alice, 1), await seatName(alice, 2)];
+    expect(new Set(["Alice", ...names]).size).toBe(3);
+    const code = (
+      await alice.locator(".room-code-block strong").textContent()
+    )?.trim();
+    await bo.goto(`/?room=${code}`);
+    await bo.getByLabel("Votre nom de joueur").fill("Bo");
+    await bo.getByRole("button", { name: "Rejoindre" }).click();
+    await expect(alice.locator(".lobby-seat.filled")).toHaveCount(4);
+    expect(await pawns(alice)).toEqual(["car", "balloon", "duck", "top-hat"]);
+    await expect(bo.locator(".seat-bot-pawn")).toHaveCount(0);
+
+    // The question names the bot, and people keep their pawns.
+    const change = alice.locator('.lobby-seat[data-seat="1"] .seat-bot-pawn');
+    await expect(change).toHaveAccessibleName(
+      `Changer le pion ${ofName(names[0])} : Montgolfière`,
+    );
+    await change.press("Enter");
+    const picker = alice.getByRole("dialog");
+    await expect(picker.getByRole("heading")).toHaveText(
+      `Le pion ${ofName(names[0])}`,
+    );
+    for (const holder of ["Alice", "Bo"])
+      await expect(
+        picker.getByRole("button", { name: new RegExp(`${holder}$`) }),
+      ).toBeDisabled();
+    await picker.getByRole("button", { name: /^Dinosaure/ }).click();
+    await expect(picker).toHaveCount(0);
+    await expect(change).toBeFocused();
+    for (const page of [alice, bo])
+      await expect
+        .poll(() => pawns(page))
+        .toEqual(["car", "dino", "duck", "top-hat"]);
+
+    // Two bots swap their pawns.
+    await alice
+      .locator('.lobby-seat[data-seat="2"]')
+      .getByRole("button", { name: /^Changer le pion/ })
+      .click();
+    await picker.getByRole("button", { name: /^Dinosaure/ }).click();
+    for (const page of [alice, bo])
+      await expect
+        .poll(() => pawns(page))
+        .toEqual(["car", "duck", "dino", "top-hat"]);
+  } finally {
+    await context.close();
+  }
+  expect(errors).toEqual([]);
+});
+
+test("everyone has their own pawn from the first image of the match, on a slow line too", async ({
+  page,
+}) => {
+  // Once the match starts, each message of the room comes well after the last one.
+  let slow = false;
+  let seated = false;
+  await page.routeWebSocket("**/ws/room/**", (ws) => {
+    let line = Promise.resolve();
+    ws.connectToServer().onMessage((message) => {
+      line = line.then(async () => {
+        if (slow) await new Promise((resolve) => setTimeout(resolve, 500));
+        ws.send(message);
+        const text = String(message);
+        if (text.includes('"type":"lobby"') && text.includes('"playing"'))
+          seated = true;
+      });
+    });
+  });
+  await page.goto("/");
+  await page.getByLabel("Votre nom de joueur").fill("Alice");
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Ajouter un joueur sur ce PC à la place 6" })
+    .click();
+  const name = page.getByLabel("Joueur sur ce PC", { exact: true });
+  await name.fill("Bea");
+  await name.press("Enter");
+  await expect(page.locator('.lobby-seat[data-seat="5"]')).toContainText("Bea");
+  await page
+    .getByRole("button", { name: "Ajouter un bot à la place 8" })
+    .click();
+  await expect(page.locator(".lobby-seat.bot")).toHaveCount(1);
+  const chosen = await Promise.all(
+    [0, 5, 7].map((seat) =>
+      page
+        .locator(`.lobby-seat[data-seat="${seat}"] [data-pawn]`)
+        .first()
+        .getAttribute("data-pawn"),
+    ),
+  );
+
+  // Every pawn a player's card ever shows, however briefly.
+  await page.evaluate(() => {
+    const seen = new Set<string>();
+    (window as unknown as { shownPawns: Set<string> }).shownPawns = seen;
+    new MutationObserver(() => {
+      for (const pawn of document.querySelectorAll<HTMLElement>(
+        ".player-card [data-pawn]",
+      ))
+        seen.add(
+          `${pawn.closest<HTMLElement>(".player-card")?.dataset.seat} ${pawn.dataset.pawn}`,
+        );
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ["data-pawn"],
+    });
+  });
+  slow = true;
+  await page.getByRole("button", { name: "Démarrer la partie" }).click();
+  await expect(page.locator(".player-card")).toHaveCount(3);
+  await expect.poll(() => seated).toBe(true);
+  // Bea and the bot took the empty corners, each with their own pawn.
+  await expect(page.locator('.player-card[data-seat="1"]')).toContainText(
+    "Bea",
+  );
+  const shown = await page.evaluate(() => [
+    ...(window as unknown as { shownPawns: Set<string> }).shownPawns,
+  ]);
+  expect(shown.sort()).toEqual(chosen.map((pawn, seat) => `${seat} ${pawn}`));
 });
 
 test("the leader takes a friend out of the lobby after a question", async ({
@@ -120,7 +269,8 @@ test("the leader takes a friend out of the lobby after a question", async ({
   browser,
 }) => {
   const errors: string[] = [];
-  const context = await browser.newContext({ reducedMotion: "reduce" });
+  const context = await browser.newContext();
+  await onLowGraphics(context);
   const bo = await context.newPage();
   for (const page of [alice, bo])
     page.on("pageerror", (error) => errors.push(error.message));
@@ -156,6 +306,8 @@ test("the leader takes a friend out of the lobby after a question", async ({
     await expect(
       alice.getByRole("button", { name: "Retirer Alice" }),
     ).toHaveCount(0);
+    // Zoé's card is still popping in.
+    await expectAtRest(cards);
     const before = await places(alice);
     const remove = alice.getByRole("button", {
       name: "Retirer Bo",
@@ -186,7 +338,7 @@ test("the leader takes a friend out of the lobby after a question", async ({
     await expect(
       alice.locator(".room-lock").getByRole("checkbox"),
     ).toBeChecked();
-    expect(await places(alice)).toEqual(before);
+    await expect.poll(() => places(alice)).toEqual(before);
 
     // Bo learns why. Coming back to that place can never work, so the notice
     // stays and only leads home; a reload leads to the invitation.
@@ -218,16 +370,18 @@ test("the leader takes a friend out of the lobby after a question", async ({
   expect(errors).toEqual([]);
 });
 
-test("the code, eight places and the start button share every desktop screen", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByLabel("Votre nom de joueur").fill("W".repeat(24));
-  await page.getByRole("button", { name: "Jouer", exact: true }).click();
-  await expect(page.locator(".lobby-seat.filled")).toHaveCount(1);
-  for (const bots of [0, 7]) {
-    await addBots(page, bots);
-    for (const locale of ["en", "fr"] as const) {
+for (const locale of LOCALE_LIST)
+  test(`the code, eight places and the start button share every desktop screen in ${locale}`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByLabel("Votre nom de joueur").fill("W".repeat(24));
+    await page.getByRole("button", { name: "Jouer", exact: true }).click();
+    await expect(page.locator(".lobby-seat.filled")).toHaveCount(1);
+    for (const bots of [0, 7]) {
+      // The labels of this helper are French or English.
+      await chooseLanguage(page, "fr");
+      await addBots(page, bots);
       await chooseLanguage(page, locale);
       // The smallest is a small laptop's browser window.
       for (const size of [{ width: 1366, height: 650 }, ...DESKTOP_SIZES]) {
@@ -293,5 +447,4 @@ test("the code, eight places and the start button share every desktop screen", a
         ).toBeLessThanOrEqual(0);
       }
     }
-  }
-});
+  });

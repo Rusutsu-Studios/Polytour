@@ -1,0 +1,656 @@
+/* What you answer, on a phone: the pieces of Tray, DecisionTray and
+   DecisionStrip, laid out again for a thumb. The queries are those of
+   phone-screen.ts. */
+@media (orientation: portrait) and (max-width: 900px),
+  (orientation: landscape) and (max-height: 500px) {
+  :root {
+    /* The longest titles hold in the narrowest piece. */
+    --ribbon: clamp(15px, 4.7vw, 18px);
+  }
+  .decision-popup:not(#_) {
+    /* Under the tools, over everything else: see DecisionTray. */
+    z-index: var(--z-action);
+    width: auto;
+    margin: 0;
+    /* The pieces that ride the top edge stay inside what scrolls. */
+    padding: 28px 0 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+
+    .decision-sheet {
+      --art: 96px;
+      flex-wrap: wrap;
+      gap: 2px 10px;
+      min-height: 0;
+      margin: 0 0 -12px;
+      padding: 24px 12px 20px calc(var(--art) + 12px);
+      border-radius: 20px;
+    }
+    .decision-head {
+      top: -26px;
+      right: 118px;
+      left: 8px;
+    }
+    .decision-popup-ribbon {
+      padding: 4px 12px 8px;
+      font-size: var(--ribbon);
+    }
+    .decision-corner {
+      top: -26px;
+      right: 8px;
+      gap: 6px;
+    }
+    .decision-corner .tray-timer {
+      min-width: 58px;
+      padding: 5px 8px 8px;
+      font-size: 18px;
+    }
+    .decision-corner .icon-button {
+      width: 44px;
+      height: 44px;
+    }
+    .decision-art {
+      top: 14px;
+      bottom: auto;
+      left: 8px;
+      width: var(--art);
+    }
+    .decision-names {
+      flex: 1 1 100%;
+      align-content: center;
+      gap: 1px 8px;
+      min-height: 56px;
+    }
+    .decision-names h2 {
+      flex: 0 1 auto;
+      margin-right: 4px;
+      font-size: 25px;
+    }
+    .decision-preview-name {
+      font-size: 17px;
+      white-space: nowrap;
+    }
+    .decision-owner {
+      font-size: 14px;
+    }
+    #decision-description {
+      font-size: 14px;
+      line-height: 1.25;
+    }
+    /* The accounts take the whole width under the city, a stub for each. */
+    .decision-ledger {
+      flex: 1 1 100%;
+      margin: 6px 0 0 calc(-1 * var(--art));
+      padding-top: 7px;
+      border-top: 3px dashed var(--line);
+    }
+    .decision-ledger > div {
+      flex: 1 1 auto;
+      justify-content: space-between;
+      gap: 0;
+      min-width: 0;
+      padding-inline: 8px;
+    }
+    .decision-ledger > div:first-child {
+      padding-left: 0;
+      border-left: 0;
+    }
+    /* One account alone reads as a line. */
+    .decision-ledger > div:only-child {
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: flex-start;
+      gap: 8px;
+    }
+    .decision-ledger dt {
+      max-width: none;
+      font-size: 12.5px;
+      line-height: 1.1;
+    }
+    .decision-ledger dd {
+      font-size: 20px;
+    }
+    .decision-transfer {
+      position: absolute;
+      top: 24px;
+      right: 10px;
+      gap: 3px;
+    }
+    .decision-transfer .player-avatar {
+      width: 38px;
+      height: 38px;
+    }
+    .decision-sheet:has(.decision-transfer) .decision-names {
+      padding-right: 108px;
+    }
+    @media (max-width: 360px), (orientation: landscape) and (max-width: 700px) {
+      .decision-transfer {
+        top: 38px;
+      }
+      .decision-transfer .player-avatar {
+        width: 32px;
+        height: 32px;
+      }
+      .decision-sheet:has(.decision-transfer) .decision-names {
+        padding-right: 0;
+      }
+      .decision-sheet:has(.decision-transfer) .decision-preview-name {
+        flex: 1 1 100%;
+      }
+    }
+
+    .decision-hand {
+      gap: 8px;
+      padding: 15px 8px 14px;
+      border-width: var(--line-w);
+      border-radius: 22px;
+      box-shadow: inset 0 -6px 0 var(--violet-deep);
+    }
+    :is(.decision-construction-steps, .decision-other-choices) {
+      gap: 6px;
+    }
+    .choice-card {
+      --art-floor: 54px;
+      --card-radius: 15px;
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 128px;
+      margin-top: 6px;
+      padding: 0 2px 8px;
+      box-shadow: inset 0 -4px 0 var(--card-lip, var(--surface-deep));
+    }
+    .choice-card[aria-pressed="true"] {
+      --drop: -6px;
+    }
+    .choice-art {
+      width: calc(100% + 4px);
+      margin-inline: -2px;
+    }
+    .choice-art > :is(svg, img) {
+      width: 60px;
+      max-width: calc(100% - 8px);
+      margin-bottom: 6px;
+    }
+    .choice-art > img:not(.choice-luck) {
+      max-height: calc(100% - 7px);
+      object-fit: contain;
+    }
+    .choice-art > .choice-luck {
+      align-self: center;
+      width: auto;
+      height: 100%;
+      margin: 0;
+    }
+    .choice-card .price-tag {
+      --coin: 0px;
+      margin-top: -9px;
+      padding: 2px 6px 3px;
+      font-size: clamp(13px, 3.8vw, 16px);
+    }
+    /* No room for a coin beside five prices. */
+    .choice-card .price-tag::before {
+      display: none;
+    }
+    .construction-name,
+    .choice-label {
+      padding-inline: 2px;
+      font-size: clamp(12px, 3.6vw, 14px);
+      line-height: 1.08;
+      text-align: center;
+    }
+    .construction-name {
+      margin-top: 3px;
+    }
+    .choice-label {
+      gap: 0;
+      padding-top: 7px;
+      font-size: 15px;
+    }
+    .choice-label .price-tag {
+      margin-top: 3px;
+    }
+    /* The accounts above already give the rent of the chosen level. */
+    .construction-rent {
+      display: none;
+    }
+    .choice-mark {
+      top: -9px;
+      left: -5px;
+      width: 26px;
+      height: 26px;
+      border-width: var(--line-w-s);
+    }
+    .choice-mark svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    /* Whatever the height, the answer is there. */
+    .decision-confirmation {
+      position: sticky;
+      z-index: 2;
+      bottom: 6px;
+      gap: 7px;
+    }
+    .decision-confirmation > .button {
+      --depth: 6px;
+      min-height: 54px;
+      padding: 3px 12px calc(3px + var(--depth));
+      border-width: var(--line-w);
+      border-radius: 17px;
+      font-size: 21px;
+    }
+    .decision-confirmation .decision-confirm {
+      flex-wrap: wrap;
+      align-content: center;
+      gap: 0 10px;
+      min-width: 0;
+    }
+    .decision-confirmation .decision-decline {
+      flex-direction: column;
+      gap: 0;
+      min-width: 92px;
+      max-width: 50%;
+      font-size: 18px;
+    }
+    .strip-confirm .price-tag {
+      font-size: 16px;
+    }
+  }
+  .lot-marker b {
+    font-size: 17px;
+  }
+
+  .decision-strip:not(#_) {
+    --dock: clear;
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    width: 100%;
+    margin-top: 28px;
+    padding: 12px 8px 13px;
+    border-width: var(--line-w);
+    border-radius: 22px;
+    box-shadow: inset 0 -6px 0 var(--violet-deep);
+    translate: none;
+
+    .strip-head {
+      top: -26px;
+      right: 80px;
+      left: 6px;
+    }
+    .strip-ribbon {
+      padding: 4px 12px 8px;
+      font-size: var(--ribbon);
+    }
+    .strip-head + .tray-timer {
+      top: -26px;
+      right: 8px;
+      min-width: 58px;
+      padding: 5px 8px 8px;
+      font-size: 18px;
+    }
+    .strip-piece {
+      --art: 70px;
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+      align-content: center;
+      gap: 0 10px;
+      min-width: 0;
+      min-height: 66px;
+      padding: 7px 8px 9px calc(var(--art) + 10px);
+      border-radius: 16px;
+    }
+    .strip-art {
+      left: 4px;
+      bottom: 8px;
+      width: var(--art);
+    }
+    .strip-art:has(> img.space-art),
+    .strip-art[data-empty="true"] {
+      top: 0;
+      bottom: 6px;
+      display: grid;
+      place-items: center;
+    }
+    .strip-art > img.space-art {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .strip-luck {
+      width: 58px;
+      border-width: var(--line-w-s);
+      border-radius: 12px;
+    }
+    .strip-hint {
+      font-size: 14.5px;
+      line-height: 1.22;
+    }
+    .strip-name {
+      display: flex;
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 8px;
+    }
+    .strip-name > dl {
+      flex: 1 1 100%;
+    }
+    .strip-title {
+      gap: 6px;
+    }
+    .strip-name strong {
+      font-size: 20px;
+    }
+    .strip-name span {
+      font-size: 13.5px;
+    }
+    .strip-ledger dt {
+      font-size: 13px;
+    }
+    .strip-ledger dd {
+      font-size: 17px;
+    }
+    .strip-ledger > div {
+      flex-wrap: wrap;
+      gap: 0 6px;
+    }
+    .strip-ledger .strip-salary {
+      position: static;
+      padding: 1px 7px 2px;
+      font-size: 12.5px;
+      rotate: none;
+    }
+    .sale-accounts {
+      flex: 1 1 100%;
+      gap: 3px;
+      max-width: none;
+    }
+    .sale-ledger {
+      flex-wrap: wrap;
+      gap: 0 12px;
+    }
+    .sale-ledger > div {
+      display: flex;
+      gap: 5px;
+    }
+    .sale-gauge {
+      position: static;
+      width: 100%;
+      min-width: 0;
+      height: 12px;
+    }
+    .strip-side:not(:empty) {
+      display: flex;
+      flex: 1 1 auto;
+      gap: 7px;
+    }
+    .strip-side .button {
+      flex: 1 1 auto;
+      min-height: 48px;
+      max-width: none;
+      gap: 6px;
+      padding-inline: 9px;
+      font-size: 15.5px;
+      white-space: nowrap;
+    }
+    .strip-confirm {
+      flex: 1 1 130px;
+      gap: 0 8px;
+      width: auto;
+      min-height: 48px;
+      padding-inline: 10px;
+      border-width: var(--line-w);
+      border-radius: 16px;
+      font-size: 19px;
+    }
+    /* Once a space is chosen, the other ways keep their icon: one row holds
+       them all, and the board its height. */
+    &[data-picked="true"] .strip-side {
+      flex: 0 0 auto;
+    }
+    &[data-picked="true"] .strip-side .button:has(svg) {
+      flex: 0 0 46px;
+      padding-inline: 0;
+      font-size: 0;
+    }
+    &[data-picked="true"] .strip-list > :not(svg, select) {
+      display: none;
+    }
+  }
+  .decision-strip:not(#_)[data-settled="true"] .strip-side .button {
+    flex-direction: row;
+    gap: 8px;
+  }
+}
+
+/* Upright: right above your own set, which stays in sight. */
+@media (orientation: portrait) and (max-width: 900px) {
+  .decision-popup:not(#_) {
+    --dock: foot;
+    inset: auto 8px calc(var(--own-room, 0px) - 2px);
+    max-height: calc(
+      100 *
+      var(--uvh) -
+      var(--own-room, 0px) -
+      var(--bar-top) -
+      var(--bar)
+    );
+  }
+  /* On a short screen the board needs the room of the others' pieces. */
+  @media (max-height: 700px) {
+    body:has(.decision-popup[open]) .player-card:not([data-own]) {
+      visibility: hidden;
+    }
+    .decision-popup:not(#_) {
+      .decision-sheet {
+        --art: 72px;
+        padding: 19px 10px 18px calc(var(--art) + 12px);
+      }
+      .decision-names {
+        min-height: 40px;
+      }
+      .decision-names h2 {
+        font-size: 22px;
+      }
+      #decision-description {
+        font-size: 13px;
+        line-height: 1.2;
+      }
+      /* The cards already draw the city. */
+      .decision-sheet:has(+ .decision-hand .decision-construction-steps) {
+        --art: 2px;
+      }
+      .decision-sheet:has(+ .decision-hand .decision-construction-steps)
+        .decision-names {
+        min-height: 0;
+      }
+      .decision-sheet:has(+ .decision-hand .decision-construction-steps)
+        .decision-art {
+        display: none;
+      }
+      .decision-ledger {
+        margin-top: 2px;
+        padding-top: 5px;
+      }
+      .decision-ledger dt {
+        font-size: 12px;
+      }
+      .decision-ledger dd {
+        font-size: 18px;
+      }
+      .decision-hand {
+        gap: 6px;
+        padding-top: 14px;
+      }
+      .choice-card {
+        --art-floor: 44px;
+      }
+      .choice-art > :is(svg, img) {
+        width: 48px;
+      }
+    }
+    /* Its name is right under it, and would leave the screen. */
+    .decision-popup:not(#_) .lot-marker {
+      display: none;
+    }
+  }
+}
+
+/* Lying down: beside the board, where the thumb is. */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --ribbon: 15px;
+    --tray: clamp(304px, 46 * var(--uvw), 400px);
+  }
+  /* In a narrow column a long title takes a second line, upward. */
+  .decision-strip:not(#_) .strip-head {
+    top: auto;
+    bottom: calc(100% - 12px);
+  }
+  .decision-strip:not(#_) .strip-ribbon > * {
+    text-wrap: balance;
+  }
+  /* A low screen keeps the words, and your money above them. */
+  @media (max-height: 385px) {
+    .decision-strip:not(#_) {
+      .strip-piece {
+        padding-left: 12px;
+      }
+      .strip-art:is(*, [data-empty], :has(> img.space-art)),
+      &[data-picked="false"] .strip-side .button:not(.strip-list) svg {
+        display: none;
+      }
+      /* These two answers have a row of their own there. */
+      &[data-kind="host"][data-picked="true"] .strip-side {
+        flex: 1 1 100%;
+      }
+      /* Followed already, and in the way of your money. */
+      &[data-picked="true"] .strip-ribbon {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+    }
+  }
+  .decision-popup:not(#_) {
+    --dock: side;
+    inset: auto calc(8px + var(--safe-right)) calc(4px + var(--safe-bottom))
+      auto;
+    width: var(--tray);
+    padding-top: 25px;
+    max-height: calc(100 * var(--uvh) - var(--bar-top) - var(--bar) + 2px);
+    @media (max-height: 350px) {
+      max-height: calc(100 * var(--uvh) - 4px);
+    }
+
+    .decision-sheet {
+      --art: 74px;
+      padding: 18px 10px 15px calc(var(--art) + 10px);
+    }
+    .decision-names {
+      min-height: 42px;
+    }
+    .decision-names h2 {
+      font-size: 22px;
+    }
+    /* The cards already draw the city. */
+    .decision-sheet:has(+ .decision-hand .decision-construction-steps) {
+      --art: 4px;
+    }
+    .decision-sheet:has(+ .decision-hand .decision-construction-steps)
+      .decision-names {
+      min-height: 0;
+    }
+    .decision-sheet:has(+ .decision-hand .decision-construction-steps)
+      .decision-art {
+      display: none;
+    }
+    .decision-ledger {
+      margin-top: 3px;
+      padding-top: 5px;
+    }
+    .decision-ledger dd {
+      font-size: 18px;
+    }
+    .decision-hand {
+      gap: 6px;
+      padding: 11px 7px 9px;
+    }
+    .choice-card {
+      --art-floor: 46px;
+    }
+    .choice-art > :is(svg, img) {
+      width: 50px;
+    }
+    .decision-confirmation > .button {
+      min-height: 46px;
+    }
+    /* Ways out need their words. The city's levels are the ones to picture. */
+    @media (max-height: 425px) {
+      .decision-hand:not(:has(.decision-construction-steps))
+        :is(.choice-art, .choice-mark) {
+        display: none;
+      }
+      .choice-label {
+        padding-block: 6px 0;
+      }
+    }
+    /* Low as a browser with its bars leaves it: the answers come first, and
+       the words say enough without the pictures. */
+    @media (max-height: 385px) {
+      .decision-sheet:not(:has(.decision-transfer)) {
+        --art: 4px;
+      }
+      .decision-sheet:not(:has(.decision-transfer)) .decision-art,
+      .choice-art {
+        display: none;
+      }
+      .decision-construction-steps {
+        gap: 4px;
+      }
+      .construction-name {
+        grid-row: 1;
+        padding-inline: 0;
+        margin-top: 6px;
+      }
+      .choice-card .price-tag {
+        margin-top: 2px;
+      }
+      .construction-choice :is(.construction-name, .price-tag) {
+        padding-inline: 0;
+        font-size: 12px;
+        letter-spacing: -0.02em;
+      }
+      .construction-choice .price-tag {
+        padding-inline: 4px;
+        font-size: 13px;
+      }
+      .choice-label {
+        padding-block: 4px 0;
+        font-size: 14px;
+      }
+      /* The chosen one is yellow and lifted, the others grey. */
+      .choice-mark {
+        display: none;
+      }
+      #decision-description {
+        font-size: 13px;
+        line-height: 1.2;
+      }
+      .decision-confirmation > .button {
+        font-size: 18px;
+        line-height: 1.05;
+      }
+      /* Two prices to answer with: each stands under its words. */
+      .decision-decline:has(.price-tag) + .decision-confirm {
+        padding-inline: 4px;
+        font-size: 16px;
+      }
+    }
+  }
+}

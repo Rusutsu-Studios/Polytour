@@ -5,7 +5,8 @@ import {
   LONGEST_MATCH_MINUTES,
   type RoomConfig,
 } from "../../shared/protocol/index.js";
-import { useLocale } from "../i18n.js";
+import { en, localeTag, type translate, useLocale, words } from "../i18n.js";
+import { touchWords } from "../phone-screen.js";
 import { money } from "./board-display.js";
 import { botDifficultyName } from "./bot-display.js";
 import "./RoomSettings.css";
@@ -18,29 +19,40 @@ export type RoomSettingsProps = {
 };
 
 const TOGGLES = [
-  ["lineMonopoly", "Victoire par ligne complète", "Win with a full side"],
+  [
+    "lineMonopoly",
+    words("Victoire par ligne complète", "Win with a full side"),
+  ],
   [
     "tripleMonopoly",
-    "Victoire par trois monopoles",
-    "Win with three monopolies",
+    words("Victoire par trois monopoles", "Win with three monopolies"),
   ],
   [
     "resortMonopoly",
-    "Victoire par les quatre plages",
-    "Win with all four beaches",
+    words("Victoire par les quatre plages", "Win with all four beaches"),
   ],
-  ["hotelsAllowed", "Hôtels autorisés", "Allow hotels"],
-  ["hotelsDirectly", "Hôtels directement achetables", "Buy hotels directly"],
-  ["extraRollOnDouble", "Rejouer après un double", "Roll again on doubles"],
+  ["hotelsAllowed", words("Hôtels autorisés", "Allow hotels")],
+  [
+    "hotelsDirectly",
+    words("Hôtels directement achetables", "Buy hotels directly"),
+  ],
+  [
+    "extraRollOnDouble",
+    words("Rejouer après un double", "Roll again on doubles"),
+  ],
   [
     "tripleDoubleToIsland",
-    "Troisième double : direction l'île",
-    "Third double goes to the island",
+    words(
+      "Troisième double : direction l'île",
+      "Third double goes to the island",
+    ),
   ],
   [
     "giftCanBankrupt",
-    "Les cadeaux peuvent causer une faillite",
-    "Gifts can cause bankruptcy",
+    words(
+      "Les cadeaux peuvent causer une faillite",
+      "Gifts can cause bankruptcy",
+    ),
   ],
 ] as const;
 
@@ -65,7 +77,7 @@ function NumberSetting({
   wide?: boolean;
   compact?: boolean;
 }) {
-  const { t, locale } = useLocale();
+  const { t } = useLocale();
   const id = useId();
   const [draft, setDraft] = useState(String(value));
   const editing = useRef(false);
@@ -105,9 +117,7 @@ function NumberSetting({
         value={value}
         disabled={disabled}
         aria-describedby={compact ? undefined : `${id}-bounds`}
-        aria-valuetext={new Intl.NumberFormat(
-          locale === "fr" ? "fr-CH" : "en-GB",
-        ).format(value)}
+        aria-valuetext={new Intl.NumberFormat(localeTag()).format(value)}
         style={
           { "--setting-progress": `${(value / max) * 100}%` } as CSSProperties
         }
@@ -133,7 +143,10 @@ function NumberSetting({
             inputMode="numeric"
             value={draft}
             disabled={disabled}
-            aria-label={t(`${label} : valeur exacte`, `${label}: exact value`)}
+            aria-label={t(
+              `${label} : valeur exacte`,
+              en`${label}: exact value`,
+            )}
             onFocus={() => {
               editing.current = true;
             }}
@@ -164,10 +177,7 @@ function NumberSetting({
   );
 }
 
-function botDifficultyHelp(
-  difficulty: BotDifficulty,
-  t: (fr: string, en: string) => string,
-) {
+function botDifficultyHelp(difficulty: BotDifficulty, t: typeof translate) {
   const description =
     difficulty === "easy"
       ? t(
@@ -184,9 +194,11 @@ function botDifficultyHelp(
             "Builds and buys out while keeping a small cash reserve.",
           );
   return [
-    t(
-      "Niveau utilisé pour les nouveaux bots. Cliquez sur le niveau d’un bot dans sa carte pour le changer individuellement.",
-      "The level used for new bots. Click a bot’s level on its card to change it individually.",
+    touchWords(
+      t(
+        "Niveau utilisé pour les nouveaux bots. Cliquez sur le niveau d’un bot dans sa carte pour le changer individuellement.",
+        "The level used for new bots. Click a bot’s level on its card to change it individually.",
+      ),
     ),
     description,
   ].join(" ");
@@ -385,7 +397,10 @@ function TimeSetting({
             value={draft}
             placeholder={value === null ? "∞" : undefined}
             disabled={disabled}
-            aria-label={t(`${label} : valeur exacte`, `${label}: exact value`)}
+            aria-label={t(
+              `${label} : valeur exacte`,
+              en`${label}: exact value`,
+            )}
             onFocus={() => {
               editing.current = true;
             }}
@@ -531,7 +546,7 @@ export function RoomSettings({
       <fieldset className="room-settings-rules">
         <legend>{t("Règles personnalisées", "Custom rules")}</legend>
         <div className="room-settings-toggles">
-          {TOGGLES.map(([key, fr, en]) => {
+          {TOGGLES.map(([key, name]) => {
             // Without Hotels there is nothing to buy directly.
             const idle = key === "hotelsDirectly" && !config.hotelsAllowed;
             return (
@@ -553,7 +568,7 @@ export function RoomSettings({
                       update({ [key]: event.currentTarget.checked })
                     }
                   />
-                  <span>{t(fr, en)}</span>
+                  <span>{t(...name)}</span>
                 </label>
               </div>
             );
@@ -613,13 +628,13 @@ export function RoomSettings({
               <li>
                 {t(
                   `Avoir le patrimoine le plus élevé après ${config.timeLimitMinutes} min : argent + valeur investie dans les propriétés.`,
-                  `Have the highest net worth after ${config.timeLimitMinutes} min: cash + invested property value.`,
+                  en`Have the highest net worth after ${config.timeLimitMinutes} min: cash + invested property value.`,
                 )}
               </li>
               <li>
                 {t(
                   `Si la limite de ${config.roundLimit} tours de table est atteinte avant, le patrimoine le plus élevé gagne.`,
-                  `If the ${config.roundLimit}-round limit is reached first, highest net worth wins.`,
+                  en`If the ${config.roundLimit}-round limit is reached first, highest net worth wins.`,
                 )}
               </li>
             </>
