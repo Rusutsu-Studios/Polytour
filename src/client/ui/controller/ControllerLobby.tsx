@@ -1,6 +1,6 @@
 import { type ComponentProps, useState } from "react";
 import { ECONOMY, type PawnId } from "../../../shared/board/index.js";
-import { useLocale } from "../../i18n.js";
+import { en, useLocale } from "../../i18n.js";
 import ActionButton from "../ActionButton.js";
 import { pawnName, playerStyle } from "../board-display.js";
 import Icon from "../Icon.js";
@@ -214,8 +214,8 @@ export default function ControllerLobby({
             <p role="status">
               <span className="spinner" />
               {t(
-                `${leaderName ?? "Le chef de salle"} va démarrer la partie.`,
-                `${leaderName ?? "The room leader"} will start the game.`,
+                `${leaderName ?? t("Le chef de salle", "The room leader")} va démarrer la partie.`,
+                en`${leaderName ?? t("Le chef de salle", "The room leader")} will start the game.`,
               )}
             </p>
           )}

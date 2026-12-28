@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import type { Seat } from "../../shared/engine/index.js";
 import { MAX_LINKED_DEVICES } from "../../shared/protocol/index.js";
 import { type Display, isPhone, linkUrl } from "../display.js";
-import { useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 import type { useRoom } from "../net/room.js";
 import ActionButton from "./ActionButton.js";
 import HoldToShow from "./HoldToShow.js";
@@ -318,7 +318,7 @@ function PhoneSection({
         {seat !== own
           ? t(
               `${name} quitte cet écran et joue avec son propre téléphone. Son argent et ses villes le suivent.`,
-              `${name} leaves this screen and plays on their own phone, with the same cash and cities.`,
+              en`${name} leaves this screen and plays on their own phone, with the same cash and cities.`,
             )
           : phone
             ? t(
@@ -336,7 +336,7 @@ function PhoneSection({
           {linked
             ? t(
                 `${linked} joue maintenant avec son téléphone.`,
-                `${linked} now plays on their phone.`,
+                en`${linked} now plays on their phone.`,
               )
             : t("Votre appareil est connecté.", "Your device is connected.")}
         </p>
@@ -378,7 +378,7 @@ function PhoneSection({
                       )
                     : t(
                         `Code QR pour le téléphone de ${name}`,
-                        `QR code for ${name}’s phone`,
+                        en`QR code for ${name}’s phone`,
                       )
                 }
               />
@@ -431,7 +431,7 @@ function PhoneSection({
               <small className="devices-clock">
                 {t(
                   `Ce code sert une fois. Le suivant arrive dans ${clock(phase.secondsLeft)}.`,
-                  `This code works once. The next one comes in ${clock(phase.secondsLeft)}.`,
+                  en`This code works once. The next one comes in ${clock(phase.secondsLeft)}.`,
                 )}
               </small>
             )}
@@ -444,7 +444,7 @@ function PhoneSection({
             <Icon name="check" size={20} />
             {t(
               `${devices} appareils jouent pour vous.`,
-              `${devices} devices play for you.`,
+              en`${devices} devices play for you.`,
             )}
           </p>
           {/* From a linked phone, the first device always stays. */}
@@ -516,7 +516,7 @@ function TvSection({
             <li key={screen.id}>
               <Icon name="tv" size={22} />
               <span>
-                <strong>{t(`Télé ${index + 1}`, `TV ${index + 1}`)}</strong>
+                <strong>{t(`Télé ${index + 1}`, en`TV ${index + 1}`)}</strong>
                 <small>
                   {screen.asks
                     ? t("Demande à entrer", "Asks to join")
@@ -532,7 +532,7 @@ function TvSection({
                   aria-pressed="true"
                   aria-label={t(
                     `Accepter la télé ${index + 1}`,
-                    `Accept TV ${index + 1}`,
+                    en`Accept TV ${index + 1}`,
                   )}
                   disabled={room.connection !== "online"}
                   waiting={room.pending}
@@ -549,11 +549,11 @@ function TvSection({
                     screen.asks
                       ? t(
                           `Refuser la télé ${index + 1}`,
-                          `Decline TV ${index + 1}`,
+                          en`Decline TV ${index + 1}`,
                         )
                       : t(
                           `Retirer la télé ${index + 1}`,
-                          `Remove TV ${index + 1}`,
+                          en`Remove TV ${index + 1}`,
                         )
                   }
                   disabled={room.connection !== "online"}

@@ -5,7 +5,7 @@ import type {
   PublicState,
 } from "../../shared/engine/index.js";
 import { getProperty } from "../../shared/engine/index.js";
-import { ofName, translate as t } from "../i18n.js";
+import { en, ofName, translate as t } from "../i18n.js";
 import { levelName, money, PLAYER_TEXTS, tileName } from "./board-display.js";
 import { cardName } from "./chance-display.js";
 import Icon, { type IconName } from "./Icon.js";
@@ -59,9 +59,10 @@ export function eventText(
         <>
           {name(event.seat)}{" "}
           {t(
-            `lance ${event.dice[0]} + ${event.dice[1]} = ${event.dice[0] + event.dice[1]}${event.isDouble ? " · Double !" : ""}`,
-            `rolls ${event.dice[0]} + ${event.dice[1]} = ${event.dice[0] + event.dice[1]}${event.isDouble ? " · Doubles!" : ""}`,
+            `lance ${event.dice[0]} + ${event.dice[1]} = ${event.dice[0] + event.dice[1]}`,
+            en`rolls ${event.dice[0]} + ${event.dice[1]} = ${event.dice[0] + event.dice[1]}`,
           )}
+          {event.isDouble && ` · ${t("Double !", "Doubles!")}`}
         </>,
       );
     case "DecisionOpened":
@@ -85,7 +86,7 @@ export function eventText(
           {name(event.seat)}{" "}
           {t(
             `achète ${tileName(event.tile, state.config)} · ${money(event.amount)}`,
-            `buys ${tileName(event.tile, state.config)} · ${money(event.amount)}`,
+            en`buys ${tileName(event.tile, state.config)} · ${money(event.amount)}`,
           )}
         </>,
       );
@@ -96,7 +97,7 @@ export function eventText(
           {name(event.seat)}{" "}
           {t(
             `construit à ${tileName(event.tile, state.config)} · ${levelName(event.level)}`,
-            `builds in ${tileName(event.tile, state.config)} · ${levelName(event.level)}`,
+            en`builds in ${tileName(event.tile, state.config)} · ${levelName(event.level)}`,
           )}
         </>,
       );
@@ -107,7 +108,7 @@ export function eventText(
           {name(event.seat)}{" "}
           {t(
             `rachète ${tileName(event.tile, state.config)} à`,
-            `buys out ${tileName(event.tile, state.config)} from`,
+            en`buys out ${tileName(event.tile, state.config)} from`,
           )}{" "}
           {name(event.previousOwner)} · {money(event.amount)}
         </>,
@@ -119,7 +120,7 @@ export function eventText(
           {name(event.seat)}{" "}
           {t(
             `vend ${tileName(event.tile, state.config)} · ${money(event.amount)}`,
-            `sells ${tileName(event.tile, state.config)} · ${money(event.amount)}`,
+            en`sells ${tileName(event.tile, state.config)} · ${money(event.amount)}`,
           )}
         </>,
       );
@@ -128,7 +129,10 @@ export function eventText(
         "people",
         <>
           {name(event.seat)}{" "}
-          {t(`paie ${money(event.amount)} à`, `pays ${money(event.amount)} to`)}{" "}
+          {t(
+            `paie ${money(event.amount)} à`,
+            en`pays ${money(event.amount)} to`,
+          )}{" "}
           {name(event.owner)}
         </>,
       );
@@ -139,7 +143,7 @@ export function eventText(
           {name(event.seat)}{" "}
           {t(
             `reçoit ${money(event.amount)} au départ`,
-            `receives ${money(event.amount)} at Start`,
+            en`receives ${money(event.amount)} at Start`,
           )}
         </>,
       );
@@ -150,10 +154,10 @@ export function eventText(
           {name(event.seat)}{" "}
           {t(
             `tire « ${cardName(event.card)} »`,
-            `draws “${cardName(event.card)}”`,
+            en`draws “${cardName(event.card)}”`,
           )}
           {event.roll !== undefined &&
-            t(` · dé ${event.roll}`, ` · die ${event.roll}`)}
+            t(` · dé ${event.roll}`, en` · die ${event.roll}`)}
         </>,
       );
     case "PropertyDowngraded":
@@ -171,7 +175,7 @@ export function eventText(
           {name(event.seat)}{" "}
           {t(
             `coupe le courant à ${tileName(event.tile, state.config)}`,
-            `cuts the power in ${tileName(event.tile, state.config)}`,
+            en`cuts the power in ${tileName(event.tile, state.config)}`,
           )}{" "}
           ({owner(event.tile)})
         </>,
@@ -183,7 +187,7 @@ export function eventText(
           {name(event.seat)}{" "}
           {t(
             `protège ${tileName(event.tile, state.config)}`,
-            `shields ${tileName(event.tile, state.config)}`,
+            en`shields ${tileName(event.tile, state.config)}`,
           )}
         </>,
       );
@@ -193,7 +197,7 @@ export function eventText(
         <>
           {t(
             `Le bouclier ${ofName(tileName(event.tile, state.config))}`,
-            `The shield on ${tileName(event.tile, state.config)}`,
+            en`The shield on ${tileName(event.tile, state.config)}`,
           )}{" "}
           ({owner(event.tile)}){" "}
           {t("bloque l’attaque de", "blocks the attack from")}{" "}
@@ -207,7 +211,7 @@ export function eventText(
           {name(event.seat)}{" "}
           {t(
             `offre ${tileName(event.tile, state.config)} à`,
-            `gives ${tileName(event.tile, state.config)} to`,
+            en`gives ${tileName(event.tile, state.config)} to`,
           )}{" "}
           {name(event.to)}
         </>,
@@ -219,7 +223,7 @@ export function eventText(
           {name(event.seat)}{" "}
           {t(
             `échange ${tileName(event.tile, state.config)} contre ${tileName(event.otherTile, state.config)} avec`,
-            `swaps ${tileName(event.tile, state.config)} for ${tileName(event.otherTile, state.config)} with`,
+            en`swaps ${tileName(event.tile, state.config)} for ${tileName(event.otherTile, state.config)} with`,
           )}{" "}
           {name(event.otherSeat)}
         </>,
@@ -231,7 +235,7 @@ export function eventText(
           {name(event.seat)}{" "}
           {t(
             `joue « ${cardName(event.card)} »`,
-            `plays “${cardName(event.card)}”`,
+            en`plays “${cardName(event.card)}”`,
           )}
         </>,
       );
@@ -278,7 +282,7 @@ export function eventText(
             "crown",
             t(
               `Championnat à ${tileName(event.host.tile, state.config)} · loyers ×${event.host.multiplier}`,
-              `Championship in ${tileName(event.host.tile, state.config)} · rent ×${event.host.multiplier}`,
+              en`Championship in ${tileName(event.host.tile, state.config)} · rent ×${event.host.multiplier}`,
             ),
           )
         : null;
@@ -289,7 +293,7 @@ export function eventText(
           {event.from === null ? t("La banque", "The bank") : name(event.from)}{" "}
           {t(
             `verse ${money(event.amount)} à`,
-            `pays ${money(event.amount)} to`,
+            en`pays ${money(event.amount)} to`,
           )}{" "}
           {event.to === null ? t("la banque", "the bank") : name(event.to)}
         </>,

@@ -9,7 +9,7 @@ import {
 } from "../../shared/board/index.js";
 import type { PublicState, Seat } from "../../shared/engine/index.js";
 import { director, useDirector } from "../director/director.js";
-import { useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 import { PLAYER_COLORS, playerStyle } from "./board-display.js";
 import { MATCH_BOARD, whenBoardReady } from "./board-ready.js";
 import PawnPortrait from "./PawnPortrait.js";
@@ -350,7 +350,7 @@ function StartOrder({
                 delay={spinMs ? 0 : undefined}
                 reducedMotion={reducedMotion}
               >
-                {t(`${starterName} commence !`, `${starterName} starts!`)}
+                {t(`${starterName} commence !`, en`${starterName} starts!`)}
               </ShowTitle>
             )}
           </div>

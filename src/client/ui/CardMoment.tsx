@@ -14,7 +14,7 @@ import {
   useDirector,
 } from "../director/director.js";
 import { readingTime, SEEN_MS } from "../director/moments.js";
-import { translate, useLocale } from "../i18n.js";
+import { en, translate, useLocale } from "../i18n.js";
 import { inStep } from "../net/in-step.js";
 import { money } from "./board-display.js";
 import ChoiceNotice from "./ChoiceNotice.js";
@@ -200,7 +200,7 @@ function taxReason(event: Moment["event"], state: PublicState) {
     ? translate("C’est l’impôt minimum.", "This is the minimum tax.")
     : translate(
         `${ECONOMY.taxPercent} % du montant investi.`,
-        `${ECONOMY.taxPercent}% of the money invested.`,
+        en`${ECONOMY.taxPercent}% of the money invested.`,
       );
 }
 
@@ -285,7 +285,7 @@ function MomentPiece({
         <p id="chance-description" className="chance-impact">
           {t(
             `${name} verse ${paid} à la banque.`,
-            `${name} pays ${paid} to the bank.`,
+            en`${name} pays ${paid} to the bank.`,
           )}
         </p>
       </EventNote>

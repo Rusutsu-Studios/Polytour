@@ -7,9 +7,10 @@ import {
   type PublicState,
   type Seat,
 } from "../../shared/engine/index.js";
-import { translate as t } from "../i18n.js";
+import { en, translate as t } from "../i18n.js";
 import { money } from "./board-display.js";
 import { type CardDraw, unusableCardPay } from "./chance-display.js";
+import { spaceCount } from "./counts.js";
 
 /** What somebody else's card does to a player of this screen. */
 export type CardReach = { readonly seat: Seat; readonly good: boolean };
@@ -95,7 +96,7 @@ export function describeCardNews(
   if (paid !== null)
     return t(
       `${name} n’a aucune cible : la banque lui verse ${money(paid)}.`,
-      `${name} has no target: the bank pays them ${money(paid)}.`,
+      en`${name} has no target: the bank pays them ${money(paid)}.`,
     );
   if (
     (event.card === "Guardian Angel" ||
@@ -105,165 +106,168 @@ export function describeCardNews(
   )
     return t(
       `${name} a déjà cette carte : elle est défaussée.`,
-      `${name} already holds this card: it is discarded.`,
+      en`${name} already holds this card: it is discarded.`,
     );
   switch (event.card) {
     case "Grand Tour":
       return t(
         `${name} va au Départ et touche son salaire.`,
-        `${name} goes to Start and collects a salary.`,
+        en`${name} goes to Start and collects a salary.`,
       );
     case "Stranded":
-      return t(`${name} part sur l’île.`, `${name} goes to the Island.`);
+      return t(`${name} part sur l’île.`, en`${name} goes to the Island.`);
     case "Jet Set":
-      return t(`${name} va au Tour du monde.`, `${name} goes to World tour.`);
+      return t(`${name} va au Tour du monde.`, en`${name} goes to World tour.`);
     case "Stadium Call":
       return t(
         `${name} va au Championnat.`,
-        `${name} goes to the Championship.`,
+        en`${name} goes to the Championship.`,
       );
     case "Windfall":
       return t(
         `${name} reçoit ${money(CHANCE_AMOUNTS.windfall)} de la banque.`,
-        `${name} collects ${money(CHANCE_AMOUNTS.windfall)} from the bank.`,
+        en`${name} collects ${money(CHANCE_AMOUNTS.windfall)} from the bank.`,
       );
     case "Parking Fine":
       return t(
         `${name} paie ${money(CHANCE_AMOUNTS.fine)}.`,
-        `${name} pays ${money(CHANCE_AMOUNTS.fine)}.`,
+        en`${name} pays ${money(CHANCE_AMOUNTS.fine)}.`,
       );
     case "Birthday":
       return you
         ? t(
             `Vous offrez ${money(CHANCE_AMOUNTS.birthday)} à ${name}.`,
-            `You give ${money(CHANCE_AMOUNTS.birthday)} to ${name}.`,
+            en`You give ${money(CHANCE_AMOUNTS.birthday)} to ${name}.`,
           )
         : t(
             `${name} reçoit ${money(CHANCE_AMOUNTS.birthday)} de chaque adversaire.`,
-            `${name} collects ${money(CHANCE_AMOUNTS.birthday)} from each opponent.`,
+            en`${name} collects ${money(CHANCE_AMOUNTS.birthday)} from each opponent.`,
           );
     case "Audit":
       return chanceRule(state.config) === "reworked"
         ? t(
             `${name} va au centre des impôts.`,
-            `${name} goes to the Tax office.`,
+            en`${name} goes to the Tax office.`,
           )
         : t(
             `${name} paie ${CHANCE_AMOUNTS.auditPercent} % de son cash.`,
-            `${name} pays ${CHANCE_AMOUNTS.auditPercent}% of their cash.`,
+            en`${name} pays ${CHANCE_AMOUNTS.auditPercent}% of their cash.`,
           );
     case "Guardian Angel":
       return t(
         `${name} garde cette carte : un loyer offert.`,
-        `${name} keeps this card: it skips one rent.`,
+        en`${name} keeps this card: it skips one rent.`,
       );
     case "Coupon":
       return t(
         `${name} garde cette carte : un loyer à moitié prix.`,
-        `${name} keeps this card: it halves one rent.`,
+        en`${name} keeps this card: it halves one rent.`,
       );
     case "Escape":
       return t(
         `${name} garde cette carte pour quitter l’île sans payer.`,
-        `${name} keeps this card to leave the Island for free.`,
+        en`${name} keeps this card to leave the Island for free.`,
       );
     case "Earthquake":
       return you
         ? t(
             `${name} va détruire un de vos bâtiments.`,
-            `${name} will knock down one of your buildings.`,
+            en`${name} will knock down one of your buildings.`,
           )
         : t(
             `${name} vise un bâtiment adverse.`,
-            `${name} aims at an opponent’s building.`,
+            en`${name} aims at an opponent’s building.`,
           );
     case "Land Swap":
       return you
         ? t(
             `${name} peut échanger une ville avec vous.`,
-            `${name} may swap a city with you.`,
+            en`${name} may swap a city with you.`,
           )
         : t(
             `${name} peut échanger une ville avec un adversaire.`,
-            `${name} may swap a city with an opponent.`,
+            en`${name} may swap a city with an opponent.`,
           );
     case "Detour":
       return t(
-        `${name} recule de ${steps} case${steps > 1 ? "s" : ""}.`,
-        `${name} moves back ${steps} space${steps > 1 ? "s" : ""}.`,
+        `${name} recule de ${spaceCount(steps)}.`,
+        en`${name} moves back ${spaceCount(steps)}.`,
       );
     case "Tailwind":
       return t(
-        `${name} avance de ${steps} case${steps > 1 ? "s" : ""}.`,
-        `${name} moves forward ${steps} space${steps > 1 ? "s" : ""}.`,
+        `${name} avance de ${spaceCount(steps)}.`,
+        en`${name} moves forward ${spaceCount(steps)}.`,
       );
     case "Power Cut":
       return you
         ? t(
             `${name} va couper le courant d’une de vos villes.`,
-            `${name} will cut the power of one of your cities.`,
+            en`${name} will cut the power of one of your cities.`,
           )
         : t(
             `${name} vise le courant d’une ville adverse.`,
-            `${name} aims at the power of an opponent’s city.`,
+            en`${name} aims at the power of an opponent’s city.`,
           );
     case "Forced Sale":
       return you
         ? t(
             `${name} va vous forcer à vendre une propriété.`,
-            `${name} will force you to sell a property.`,
+            en`${name} will force you to sell a property.`,
           )
         : t(
             `${name} vise une propriété adverse, pour la faire vendre.`,
-            `${name} aims at an opponent’s property, to force its sale.`,
+            en`${name} aims at an opponent’s property, to force its sale.`,
           );
     case "Shield":
       return t(
         `${name} protège une de ses propriétés.`,
-        `${name} protects one of their properties.`,
+        en`${name} protects one of their properties.`,
       );
     case "Patron":
       return you
-        ? t(`${name} construit à vos frais.`, `${name} builds at your expense.`)
+        ? t(
+            `${name} construit à vos frais.`,
+            en`${name} builds at your expense.`,
+          )
         : t(
             `${name} construit aux frais du plus riche.`,
-            `${name} builds at the richest opponent’s expense.`,
+            en`${name} builds at the richest opponent’s expense.`,
           );
     case "Fan Trip":
       return t(
         `${name} va dans la ville du championnat.`,
-        `${name} goes to the championship’s host city.`,
+        en`${name} goes to the championship’s host city.`,
       );
     case "Gift":
       return you
-        ? t(`${name} vous offre une ville.`, `${name} gives you a city.`)
+        ? t(`${name} vous offre une ville.`, en`${name} gives you a city.`)
         : t(
             `${name} offre une ville à l’adversaire le plus pauvre.`,
-            `${name} gives a city to the poorest opponent.`,
+            en`${name} gives a city to the poorest opponent.`,
           );
     case "Roll Again":
-      return t(`${name} relance les dés.`, `${name} rolls the dice again.`);
+      return t(`${name} relance les dés.`, en`${name} rolls the dice again.`);
     case "Contractor":
       return t(
         `${name} construit gratuitement dans une de ses villes.`,
-        `${name} builds for free in one of their cities.`,
+        en`${name} builds for free in one of their cities.`,
       );
     case "Rescue Boat":
       return you
         ? t(
             `${name} vous ramène de l’île.`,
-            `${name} brings you back from the Island.`,
+            en`${name} brings you back from the Island.`,
           )
         : t("Tout le monde quitte l’île.", "Everyone leaves the Island.");
     case "Charity":
       return you
         ? t(
             `${name} vous donne ${money(CHANCE_AMOUNTS.charity)}.`,
-            `${name} gives you ${money(CHANCE_AMOUNTS.charity)}.`,
+            en`${name} gives you ${money(CHANCE_AMOUNTS.charity)}.`,
           )
         : t(
             `${name} donne ${money(CHANCE_AMOUNTS.charity)} à l’adversaire le plus pauvre.`,
-            `${name} gives ${money(CHANCE_AMOUNTS.charity)} to the poorest opponent.`,
+            en`${name} gives ${money(CHANCE_AMOUNTS.charity)} to the poorest opponent.`,
           );
   }
 }

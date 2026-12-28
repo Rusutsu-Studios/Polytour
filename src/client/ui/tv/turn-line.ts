@@ -4,7 +4,7 @@ import {
   propertyRefund,
   type Seat,
 } from "../../../shared/engine/index.js";
-import { ofName, translate as t } from "../../i18n.js";
+import { en, ofName, translate as t } from "../../i18n.js";
 import { money, tileName } from "../board-display.js";
 import { watchTitle } from "../DecisionWatch.js";
 
@@ -26,33 +26,33 @@ export function turnTitle(
     state.players.find((player) => player.seat === of)?.name ?? "";
   const name = nameOf(seat);
   const city = (tile: number) => tileName(tile, state.config);
-  if (!pending) return t(`Au tour ${ofName(name)}`, `${name}’s turn`);
+  if (!pending) return t(`Au tour ${ofName(name)}`, en`${name}’s turn`);
   switch (pending.kind) {
     case "roll":
       return pending.again
-        ? t(`${name} relance les dés`, `${name} rolls again`)
-        : t(`${name} va lancer les dés`, `${name} is about to roll`);
+        ? t(`${name} relance les dés`, en`${name} rolls again`)
+        : t(`${name} va lancer les dés`, en`${name} is about to roll`);
     case "island":
-      return t(`${name} peut quitter l’île`, `${name} can leave the Island`);
+      return t(`${name} peut quitter l’île`, en`${name} can leave the Island`);
     case "buy":
       return t(
         `${name} peut acheter ${city(pending.tile)}`,
-        `${name} can buy ${city(pending.tile)}`,
+        en`${name} can buy ${city(pending.tile)}`,
       );
     case "build":
       return t(
         `${name} peut améliorer ${city(pending.tile)}`,
-        `${name} can build in ${city(pending.tile)}`,
+        en`${name} can build in ${city(pending.tile)}`,
       );
     case "buyout":
       return t(
         `${name} peut racheter ${city(pending.tile)}`,
-        `${name} can buy out ${city(pending.tile)}`,
+        en`${name} can buy out ${city(pending.tile)}`,
       );
     case "rent-card":
       return t(
         `${name} doit un loyer à ${nameOf(pending.owner)}`,
-        `${name} owes ${nameOf(pending.owner)} rent`,
+        en`${name} owes ${nameOf(pending.owner)} rent`,
       );
     default:
       return watchTitle(state, pending);

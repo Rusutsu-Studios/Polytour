@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App.tsx";
+import { languageReady } from "./i18n.js";
 import { useResolvedReducedMotion } from "./settings/store.js";
 import DisabledHints from "./ui/DisabledHints.js";
 import NotFound from "./ui/NotFound.js";
@@ -30,8 +31,12 @@ function ClientApp() {
   );
 }
 
-createRoot(root).render(
-  <StrictMode>
-    <ClientApp />
-  </StrictMode>,
+const page = createRoot(root);
+// The first page is written once, in its own language.
+void languageReady().then(() =>
+  page.render(
+    <StrictMode>
+      <ClientApp />
+    </StrictMode>,
+  ),
 );

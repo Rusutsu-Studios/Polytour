@@ -5,7 +5,7 @@ import type {
   LobbyState,
   RoomConfig,
 } from "../../../shared/protocol/index.js";
-import { translate as t } from "../../i18n.js";
+import { en, translate as t } from "../../i18n.js";
 import type { useRoom } from "../../net/room.js";
 import ActionButton from "../ActionButton.js";
 import { playerStyle } from "../board-display.js";
@@ -33,7 +33,7 @@ function seatNote(
   if (here.includes(entry.seat)) return t("Joue ici", "Plays here");
   if (entry.controller !== null) {
     const host = lobby.seats.find((other) => other.seat === entry.controller);
-    return t(`Avec ${host?.name ?? "-"}`, `With ${host?.name ?? "-"}`);
+    return t(`Avec ${host?.name ?? "-"}`, en`With ${host?.name ?? "-"}`);
   }
   return t("À table", "At the table");
 }
@@ -87,15 +87,20 @@ export default function TvLobby({
             ) : news?.type === "asks" ? (
               <>
                 <Icon name="people" size={34} />
-                {news.others > 0
+                {news.others > 1
                   ? t(
-                      `${news.name} et ${news.others} autre${news.others > 1 ? "s" : ""} demandent à entrer.`,
-                      `${news.name} and ${news.others} more ask to join.`,
+                      `${news.name} et ${news.others} autres demandent à entrer.`,
+                      en`${news.name} and ${news.others} more ask to join.`,
                     )
-                  : t(
-                      `${news.name} demande à entrer.`,
-                      `${news.name} asks to join.`,
-                    )}
+                  : news.others === 1
+                    ? t(
+                        `${news.name} et 1 autre demandent à entrer.`,
+                        en`${news.name} and 1 more ask to join.`,
+                      )
+                    : t(
+                        `${news.name} demande à entrer.`,
+                        en`${news.name} asks to join.`,
+                      )}
               </>
             ) : news?.type === "missing" ? (
               t(
@@ -106,8 +111,8 @@ export default function TvLobby({
               <>
                 <Icon name="crown" size={34} />
                 {t(
-                  `${leaderName ?? "Le chef de salle"} lance la partie depuis son appareil.`,
-                  `${leaderName ?? "The room leader"} starts the game from their own device.`,
+                  `${leaderName ?? t("Le chef de salle", "The room leader")} lance la partie depuis son appareil.`,
+                  en`${leaderName ?? t("Le chef de salle", "The room leader")} starts the game from their own device.`,
                 )}
               </>
             )}

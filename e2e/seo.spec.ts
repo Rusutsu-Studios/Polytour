@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { chooseLanguage } from "./language.js";
 
 const CANONICAL_URL = "https://polytour.fun/";
@@ -11,6 +11,14 @@ const FR_DESCRIPTION =
   "Jouez à Polytour, un jeu de plateau immobilier pour 2 à 8 joueurs. Achetez des villes, construisez et jouez entre amis ou contre des bots dans votre navigateur.";
 const EN_DESCRIPTION =
   "Play Polytour, a property-trading board game for 2-8 players. Buy cities, build and play with friends or bots in your browser.";
+
+/** Link previews learn which other languages the same address has. */
+async function expectOtherLocales(page: Page, locales: string[]) {
+  const others = page.locator('meta[property="og:locale:alternate"]');
+  await expect(others).toHaveCount(locales.length);
+  for (const [index, locale] of locales.entries())
+    await expect(others.nth(index)).toHaveAttribute("content", locale);
+}
 
 function expectPng(bytes: Buffer, width: number, height: number) {
   expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
@@ -106,12 +114,12 @@ test.describe("crawlable production HTML", () => {
       ["og:image:width", "1200"],
       ["og:image:height", "630"],
       ["og:locale", "fr_FR"],
-      ["og:locale:alternate", "en_GB"],
     ] as const) {
       await expect(
         page.locator(`meta[property="${property}"]`),
       ).toHaveAttribute("content", content);
     }
+    await expectOtherLocales(page, ["en_GB", "de_DE", "es_ES", "it_IT"]);
     for (const [name, content] of [
       ["twitter:card", "summary_large_image"],
       ["twitter:title", FR_TITLE],
@@ -148,9 +156,7 @@ test.describe("crawlable production HTML", () => {
     expect(structuredData["@type"]).toEqual(
       expect.arrayContaining(["VideoGame", "WebApplication"]),
     );
-    expect(structuredData.inLanguage).toEqual(
-      expect.arrayContaining(["fr", "en"]),
-    );
+    expect(structuredData.inLanguage).toEqual(["fr", "en", "de", "es", "it"]);
     await expect(
       page.getByRole("heading", { name: "Polytour", exact: true }),
     ).toBeVisible();
@@ -308,9 +314,7 @@ test("keeps locale metadata and saved language aligned on the same canonical URL
     "content",
     "en_GB",
   );
-  await expect(
-    page.locator('meta[property="og:locale:alternate"]'),
-  ).toHaveAttribute("content", "fr_FR");
+  await expectOtherLocales(page, ["fr_FR", "de_DE", "es_ES", "it_IT"]);
   for (const selector of [
     'meta[property="og:image:alt"]',
     'meta[name="twitter:image:alt"]',

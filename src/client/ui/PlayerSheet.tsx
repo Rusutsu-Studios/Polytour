@@ -17,6 +17,7 @@ import {
 } from "./board-display.js";
 import CardArt from "./CardArt.js";
 import { describeChanceCard } from "./chance-display.js";
+import { propertyCount } from "./counts.js";
 import Icon from "./Icon.js";
 import type { Mood } from "./PawnPortrait.js";
 import PlayerAvatar from "./PlayerAvatar.js";
@@ -107,10 +108,7 @@ export default function PlayerSheet({
             <h3>
               {owned === 0
                 ? t("Aucune propriété", "No property yet")
-                : t(
-                    `${owned} propriété${owned > 1 ? "s" : ""}`,
-                    `${owned} ${owned === 1 ? "property" : "properties"}`,
-                  )}
+                : propertyCount(owned)}
             </h3>
             {owned > 0 && (
               <ul>

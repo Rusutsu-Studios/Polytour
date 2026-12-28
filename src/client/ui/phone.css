@@ -237,7 +237,7 @@
       min-height: 44px;
       padding-inline: 4px;
       font-size: 14.5px;
-      white-space: nowrap;
+      line-height: 1.1;
     }
     .seat-choice [data-icon="screen"] {
       display: none;

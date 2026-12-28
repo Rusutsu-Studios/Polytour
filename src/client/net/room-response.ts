@@ -4,7 +4,7 @@ import type {
 } from "../../shared/protocol/index.js";
 import { RoomCodeSchema, SeatSchema } from "../../shared/protocol/index.js";
 import { z } from "../../shared/protocol/zod.js";
-import { translate } from "../i18n.js";
+import { en, translate } from "../i18n.js";
 
 export const RoomCredentialsSchema = z.object({
   roomCode: RoomCodeSchema,
@@ -109,11 +109,11 @@ function unavailableMessage(status: number): string {
   if (status >= 500)
     return translate(
       `Le serveur de jeu est temporairement indisponible (HTTP ${status}). Patientez un instant puis réessayez.`,
-      `The game server is temporarily unavailable (HTTP ${status}). Wait a moment and try again.`,
+      en`The game server is temporarily unavailable (HTTP ${status}). Wait a moment and try again.`,
     );
   return translate(
     `Impossible d’ouvrir la salle (HTTP ${status}). Réessayez.`,
-    `Unable to open the room (HTTP ${status}). Try again.`,
+    en`Unable to open the room (HTTP ${status}). Try again.`,
   );
 }
 

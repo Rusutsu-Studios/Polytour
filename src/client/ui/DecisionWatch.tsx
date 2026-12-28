@@ -5,7 +5,7 @@ import {
   propertyRefund,
   type Seat,
 } from "../../shared/engine/index.js";
-import { translate as t, useLocale } from "../i18n.js";
+import { en, translate as t, useLocale } from "../i18n.js";
 import { money, tileName } from "./board-display.js";
 import { cardName } from "./chance-display.js";
 import Icon from "./Icon.js";
@@ -20,33 +20,35 @@ export function watchTitle(state: PublicState, pending: PendingDecision) {
   const cash =
     state.players.find((player) => player.seat === pending.seat)?.cash ?? 0;
   switch (pending.kind) {
-    case "sell":
+    case "sell": {
+      const creditor = nameOf(pending.creditor) ?? t("la banque", "the bank");
       return cash < 0
         ? t(
-            `${name} vend pour payer ${nameOf(pending.creditor) ?? "la banque"}`,
-            `${name} is selling to pay ${nameOf(pending.creditor) ?? "the bank"}`,
+            `${name} vend pour payer ${creditor}`,
+            en`${name} is selling to pay ${creditor}`,
           )
         : t(
             `${name} a payé et peut encore vendre`,
-            `${name} has paid and may keep selling`,
+            en`${name} has paid and may keep selling`,
           );
+    }
     case "travel":
       return t(
         `${name} choisit sa destination`,
-        `${name} is choosing a destination`,
+        en`${name} is choosing a destination`,
       );
     case "host":
       return t(
         `${name} choisit la ville du championnat`,
-        `${name} is choosing the championship city`,
+        en`${name} is choosing the championship city`,
       );
     case "card-target":
       return t(
         `${name} joue ${cardName(pending.card)}`,
-        `${name} is playing ${cardName(pending.card)}`,
+        en`${name} is playing ${cardName(pending.card)}`,
       );
     default:
-      return t(`${name} réfléchit`, `${name} is thinking`);
+      return t(`${name} réfléchit`, en`${name} is thinking`);
   }
 }
 
@@ -86,7 +88,7 @@ export default function DecisionWatch({
           <Icon name="search" size={20} />
           {city === null
             ? t("Regarde le plateau…", "Looking at the board…")
-            : t(`Regarde ${city}`, `Looking at ${city}`)}
+            : t(`Regarde ${city}`, en`Looking at ${city}`)}
           {selling && tile !== null && (
             <b>{`+${money(propertyRefund(state, tile))}`}</b>
           )}

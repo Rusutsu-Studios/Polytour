@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { PublicState } from "../../shared/engine/index.js";
-import { translate as t } from "../i18n.js";
+import { en, translate as t } from "../i18n.js";
 import Icon from "./Icon.js";
 import MatchClock from "./MatchClock.js";
 import type { MatchClockState } from "./match-clock.js";
@@ -83,7 +83,7 @@ export default function Scoreboard({
             <span className="toy-tag">
               {t(
                 `Manche ${game.round}/${game.config.roundLimit}`,
-                `Round ${game.round}/${game.config.roundLimit}`,
+                en`Round ${game.round}/${game.config.roundLimit}`,
               )}
             </span>
           )}

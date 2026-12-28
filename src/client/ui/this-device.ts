@@ -1,9 +1,10 @@
 import { isHandheld, isPhone } from "../display.js";
+import { translate as t } from "../i18n.js";
 
-/** What the device in the player's hands is called in a sentence. */
+/** What the device in the player's hands is called after "on". */
 export const thisDevice = () =>
   isPhone()
-    ? ({ fr: "ce téléphone", en: "this phone", icon: "phone" } as const)
+    ? ({ name: t("ce téléphone", "this phone"), icon: "phone" } as const)
     : isHandheld()
-      ? ({ fr: "cette tablette", en: "this tablet", icon: "phone" } as const)
-      : ({ fr: "ce PC", en: "this PC", icon: "graphics" } as const);
+      ? ({ name: t("cette tablette", "this tablet"), icon: "phone" } as const)
+      : ({ name: t("ce PC", "this PC"), icon: "graphics" } as const);

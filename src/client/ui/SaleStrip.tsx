@@ -8,7 +8,7 @@ import {
   type PublicState,
   type Seat,
 } from "../../shared/engine/index.js";
-import { useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 import { touchWords } from "../phone-screen.js";
 import ActionButton from "./ActionButton.js";
 import { levelName, money, PLAYER_COLORS, tileName } from "./board-display.js";
@@ -162,7 +162,7 @@ export default function SaleStrip({
         >
           <strong>
             {several
-              ? t(`${tiles.length} propriétés`, `${tiles.length} properties`)
+              ? t(`${tiles.length} propriétés`, en`${tiles.length} properties`)
               : tile === null
                 ? settled
                   ? t("Plus besoin de vendre", "No need to sell more")

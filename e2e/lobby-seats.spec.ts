@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { ofName } from "../src/client/i18n.js";
+import { LOCALE_LIST } from "../src/client/locales.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
 import { onLowGraphics } from "./graphics.js";
 import { chooseLanguage } from "./language.js";
@@ -369,16 +370,18 @@ test("the leader takes a friend out of the lobby after a question", async ({
   expect(errors).toEqual([]);
 });
 
-test("the code, eight places and the start button share every desktop screen", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByLabel("Votre nom de joueur").fill("W".repeat(24));
-  await page.getByRole("button", { name: "Jouer", exact: true }).click();
-  await expect(page.locator(".lobby-seat.filled")).toHaveCount(1);
-  for (const bots of [0, 7]) {
-    await addBots(page, bots);
-    for (const locale of ["en", "fr"] as const) {
+for (const locale of LOCALE_LIST)
+  test(`the code, eight places and the start button share every desktop screen in ${locale}`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByLabel("Votre nom de joueur").fill("W".repeat(24));
+    await page.getByRole("button", { name: "Jouer", exact: true }).click();
+    await expect(page.locator(".lobby-seat.filled")).toHaveCount(1);
+    for (const bots of [0, 7]) {
+      // The labels of this helper are French or English.
+      await chooseLanguage(page, "fr");
+      await addBots(page, bots);
       await chooseLanguage(page, locale);
       // The smallest is a small laptop's browser window.
       for (const size of [{ width: 1366, height: 650 }, ...DESKTOP_SIZES]) {
@@ -444,5 +447,4 @@ test("the code, eight places and the start button share every desktop screen", a
         ).toBeLessThanOrEqual(0);
       }
     }
-  }
-});
+  });

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { LOCALE_LIST } from "../src/client/locales.js";
 import { DECISION_TIMING, SEATS } from "../src/shared/board/index.js";
 import type { GameEvent } from "../src/shared/engine/index.js";
 import { DESKTOP_SIZES } from "./desktop-sizes.js";
@@ -245,7 +246,7 @@ test("the 2D board shows a Shield for as long as it protects", async ({
   await expect.poll(shielded).toEqual([3, 5]);
 });
 
-for (const locale of ["fr", "en"] as const)
+for (const locale of LOCALE_LIST)
   test(`every space of the 2D board reads whole in ${locale}`, async ({
     page,
   }) => {

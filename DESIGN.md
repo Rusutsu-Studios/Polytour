@@ -550,7 +550,8 @@ itself.
 
 ## Words
 
-French is the default and English is complete. Buttons name the real action. A dialog
+French is the default; English, German, Spanish and Italian are complete, and a label
+leaves room for the longest of them ([LANGUAGES.md](docs/LANGUAGES.md)). Buttons name the real action. A dialog
 never repeats its title or its figures in a sentence. A complete country is a
 **monopole** in French and a monopoly in English. Explain the server's fresh
 random draws honestly, and never suggest a public proof for them; saved drand rooms

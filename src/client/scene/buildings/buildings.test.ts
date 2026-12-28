@@ -107,7 +107,9 @@ describe("buildings on the board", () => {
       geneva: "geneve",
     };
     for (const city of CITIES)
-      expect(plain(TILE_NAMES[HOTEL_CITIES[city]])).toBe(french[city] ?? city);
+      expect(plain(TILE_NAMES[HOTEL_CITIES[city]][0])).toBe(
+        french[city] ?? city,
+      );
   });
 
   it("keep the grand hotel on the board of older saved rooms", () => {

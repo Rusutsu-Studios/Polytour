@@ -78,6 +78,7 @@ changing `RULES_VERSION`, update the Status block and the saved-room notes in
 | [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) | Any rules/engine/balance work |
 | [docs/PROTOCOL.md](docs/PROTOCOL.md) | Any client↔server message change |
 | [docs/ANIMATION.md](docs/ANIMATION.md) | Any rendering, VFX, sound, or UI motion work |
+| [docs/LANGUAGES.md](docs/LANGUAGES.md) | Any sentence a player reads |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Picking the next task |
 | [docs/RELEASING.md](docs/RELEASING.md), [CHANGELOG.md](CHANGELOG.md), [CHANGELOG.fr.md](CHANGELOG.fr.md) | Application version, release preparation or milestone planning |
 | [docs/RANDOMNESS.md](docs/RANDOMNESS.md) | Dice, entropy, commitments and proof verification |
@@ -106,7 +107,8 @@ src/
     board/    # Board definition + economy config (data, not code)
     protocol/ # Zod schemas + types for every WS/HTTP message
   worker/     # Worker entry (Hono), GameRoom + Matchmaker Durable Objects, D1 access
-  client/     # React app: ui/ (DOM HUD, menus), scene/ (R3F), director/ (animation queue), audio/, net/
+  client/     # React app: ui/ (DOM HUD, menus), scene/ (R3F), director/ (animation queue), audio/, net/,
+              # languages/ (German, Spanish, Italian)
 public/assets # Compressed glTF, KTX2 textures, audio, fonts
 tools/sim/    # Headless bot-vs-bot simulator for balancing
 tools/audio/  # Builds public/assets/audio: same loudness, Opus, credits, and an MP3 of each for iPhones
@@ -137,6 +139,7 @@ pnpm test:ci        # tests of the CI tools, such as the split of the browser te
 pnpm e2e:timings <folder> # new test durations from a CI run; see docs/RELEASING.md, Browser checks
 pnpm check:bundle   # after `vite build`: lobby JS budget, asset and Worker size limits
 pnpm check:wrangler # DO migrations append-only vs origin/main, SQLite-only, Previews isolated
+pnpm check:languages # every sentence of the interface exists in every language
 pnpm check:version # package version/changelog agreement; --tag vX.Y.Z; --base <git-ref>
 pnpm test:version  # focused changelog/release-tooling tests
 pnpm check:fragments # normal PRs: validate changelog.d/; --base <git-ref> checks committed PR notes
@@ -324,6 +327,10 @@ every branch, PR head, commit message, PR body, and review or issue comment.
   formatting, including SVG text and code comments: write `- 100 k`, `1-6` and
   `2-4 players`. Never use Unicode minus (U+2212), en dash (U+2013) or em dash
   (U+2014).
+- Every sentence a player reads is in French, English, German, Spanish and Italian. The
+  first two stay in the code (`t("Fermer", "Close")`, or ``en`Rent ${city}` `` around a
+  value); add the others to `src/client/languages/{de,es,it}.ts` in the same change. See
+  [docs/LANGUAGES.md](docs/LANGUAGES.md).
 - Names: `PascalCase` components/classes, `camelCase` functions, `SCREAMING_SNAKE`
   constants, kebab-case filenames except React components (`PascalCase.tsx`).
 - Game tuning numbers live in `shared/board/*.ts` config, never inline in logic.
@@ -405,7 +412,7 @@ queue. `verify` is the one check to require: it fails if any job fails.
 
 | Job | What fails it |
 | --- | --- |
-| `lint` | CLAUDE.md lost `@AGENTS.md`; a Unicode minus, en dash or em dash in `src/`, `e2e/`, `tools/`, `test/`, `public/` or `index.html`; invalid changelog fragments or player notes without their French twin; a PR/merge-queue entry without a new fragment or editing the version/changelogs outside a release; release version/changelog mismatch, a French changelog that differs from the English one in versions, dates, headings or number of notes, or altered dated base history; a tag that does not match the package version; `biome ci` format/lint errors, including the rules above encoded in `biome.json`: `shared/`↔`client/`↔`worker/` import boundaries, `Math.random` or `Date` in `shared/`, `setTimeout`/`setInterval`/`accept()`/`addEventListener` in `worker/` |
+| `lint` | CLAUDE.md lost `@AGENTS.md`; a Unicode minus, en dash or em dash in `src/`, `e2e/`, `tools/`, `test/`, `public/` or `index.html`; a sentence of the interface that a language lacks; invalid changelog fragments or player notes without their French twin; a PR/merge-queue entry without a new fragment or editing the version/changelogs outside a release; release version/changelog mismatch, a French changelog that differs from the English one in versions, dates, headings or number of notes, or altered dated base history; a tag that does not match the package version; `biome ci` format/lint errors, including the rules above encoded in `biome.json`: `shared/`↔`client/`↔`worker/` import boundaries, `Math.random` or `Date` in `shared/`, `setTimeout`/`setInterval`/`accept()`/`addEventListener` in `worker/` |
 | `typecheck` | `pnpm typecheck`, covering `src/`, `test/`, `e2e/` and `tools/` |
 | `test` | `pnpm test:version`, `pnpm test:ci`, `pnpm test` or the quick bot simulation |
 | `build` | `vite build`, `pnpm check:bundle` (job summary shows the sizes), `wrangler deploy --dry-run` |

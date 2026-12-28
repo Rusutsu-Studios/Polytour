@@ -9,10 +9,11 @@ import {
   propertyRent,
   shieldActive,
 } from "../../../shared/engine/index.js";
-import { ofName, useLocale } from "../../i18n.js";
+import { en, ofName, useLocale } from "../../i18n.js";
 import { levelName, money, tileColor, tileName } from "../board-display.js";
 import CardArt from "../CardArt.js";
 import { cardName, describeChanceCard } from "../chance-display.js";
+import { propertyCount } from "../counts.js";
 import Icon from "../Icon.js";
 import RentEffects from "../RentEffects.js";
 import { rentEffects } from "../rent-effects.js";
@@ -59,7 +60,7 @@ export function CityLine({
           {" · "}
           {price === null
             ? t("rachat impossible", "cannot be bought out")
-            : t(`rachat ${money(price)}`, `buyout ${money(price)}`)}
+            : t(`rachat ${money(price)}`, en`buyout ${money(price)}`)}
         </small>
         <RentEffects effects={effects} />
       </span>
@@ -99,8 +100,8 @@ export default function ControllerCities({
         {count > 0 && (
           <span>
             {t(
-              `${count} propriété${count > 1 ? "s" : ""} · ${money(worth)} investis`,
-              `${count} ${count === 1 ? "property" : "properties"} · ${money(worth)} invested`,
+              `${propertyCount(count)} · ${money(worth)} investis`,
+              en`${propertyCount(count)} · ${money(worth)} invested`,
             )}
           </span>
         )}
@@ -143,7 +144,7 @@ export default function ControllerCities({
         <section className="ctl-kept" aria-labelledby={`${id}-cards`}>
           <h2 id={`${id}-cards`}>
             {shared
-              ? t(`Cartes ${ofName(player.name)}`, `${player.name}’s cards`)
+              ? t(`Cartes ${ofName(player.name)}`, en`${player.name}’s cards`)
               : t("Mes cartes", "My cards")}
           </h2>
           <ul className="ctl-lines">

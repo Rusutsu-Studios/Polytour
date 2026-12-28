@@ -3,7 +3,7 @@ import type {
   PublicState,
   Seat,
 } from "../../../shared/engine/index.js";
-import { translate as t, useLocale } from "../../i18n.js";
+import { en, translate as t, useLocale } from "../../i18n.js";
 import type { useRoom } from "../../net/room.js";
 import { playerStyle, tileName } from "../board-display.js";
 import { latestLines } from "../game-log.js";
@@ -53,7 +53,7 @@ export default function ControllerWatch({
       <h2>
         {waits
           ? t("Un instant…", "One moment…")
-          : t(`${player.name} joue`, `${player.name} is playing`)}
+          : t(`${player.name} joue`, en`${player.name} is playing`)}
       </h2>
       {!waits && (
         <p>
@@ -61,7 +61,7 @@ export default function ControllerWatch({
             ? thought(pending, state)
             : t(
                 `Regarde ${tileName(tile, state.config)}`,
-                `Looking at ${tileName(tile, state.config)}`,
+                en`Looking at ${tileName(tile, state.config)}`,
               )}
         </p>
       )}
@@ -75,11 +75,11 @@ function thought(pending: PublicState["pending"], state: PublicState): string {
     pending && "tile" in pending ? tileName(pending.tile, state.config) : "";
   switch (pending?.kind) {
     case "buy":
-      return t(`Achète ${city} ?`, `Buying ${city}?`);
+      return t(`Achète ${city} ?`, en`Buying ${city}?`);
     case "build":
-      return t(`Construit à ${city} ?`, `Building in ${city}?`);
+      return t(`Construit à ${city} ?`, en`Building in ${city}?`);
     case "buyout":
-      return t(`Rachète ${city} ?`, `Buying out ${city}?`);
+      return t(`Rachète ${city} ?`, en`Buying out ${city}?`);
     default:
       return turnLabel(pending, false);
   }

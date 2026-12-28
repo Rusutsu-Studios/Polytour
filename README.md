@@ -34,8 +34,8 @@ players. The default preset is 2 M starting cash, 400 k per lap, three festivals
 line/triple monopoly wins and a two-hour maximum. Room settings can be adjusted before
 starting.
 
-French and English are available from the welcome header and the in-game view
-settings. Language changes update cards, decisions, board labels and tools while
+The game is in French, English, German, Spanish and Italian: choose in the settings, at
+home or during a match. Language changes update cards, decisions, board labels and tools while
 preserving the current room. Three quick sliders sit beside the welcome board;
 the lobby's full settings dialog covers every rule and supports precise values. See [LANGUAGES.md](docs/LANGUAGES.md).
 

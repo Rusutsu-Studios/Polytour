@@ -942,7 +942,7 @@ allow commercial use and redistribution.
   space (`ui/flat-board.ts`), never on a name or an amount, the player in turn in front.
   Their hop from one space to the next is a CSS transition, the one movement kept on that
   board: without it nobody could follow a pawn. `e2e/flat-board.spec.ts` checks that every
-  space reads whole at each desktop size, in both languages. On a phone a space keeps its
+  space reads whole at each desktop size, in every language. On a phone a space keeps its
   colour, its buildings and its price, and a tap tells the rest; a tablet keeps the names
   too. `e2e/phone-layout.spec.ts` checks the ring, the pawns and the dice there.
 - Every color-coded thing also has an icon or pattern.

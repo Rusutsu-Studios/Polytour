@@ -1,5 +1,5 @@
 import type { PublicState } from "../../../shared/engine/index.js";
-import { ofName, useLocale } from "../../i18n.js";
+import { en, ofName, useLocale } from "../../i18n.js";
 import Icon from "../Icon.js";
 import PlayerAvatar from "../PlayerAvatar.js";
 import "./TvTurn.css";
@@ -24,7 +24,7 @@ export default function TvPause({ state }: { state: PublicState }) {
         <strong>
           {pause.kind === "paused"
             ? t("Partie en pause", "Game paused")
-            : t(`${name} demande une pause`, `${name} asks for a pause`)}
+            : t(`${name} demande une pause`, en`${name} asks for a pause`)}
         </strong>
         <span>
           {pause.kind === "paused" && pause.unattended
@@ -35,7 +35,7 @@ export default function TvPause({ state }: { state: PublicState }) {
             : pause.kind === "paused"
               ? t(
                   `Pause ${ofName(name)}. Reprise depuis un téléphone ou un PC.`,
-                  `${name}’s pause. Resume from a phone or PC.`,
+                  en`${name}’s pause. Resume from a phone or PC.`,
                 )
               : t("Répondez sur votre appareil", "Answer on your own device")}
         </span>

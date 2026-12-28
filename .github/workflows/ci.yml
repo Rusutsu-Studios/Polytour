@@ -88,6 +88,8 @@ jobs:
       # Date in shared/, no timers or non-hibernating sockets in worker/.
       # Findings are annotated on the pull request diff.
       - run: pnpm exec biome ci .
+      # Every sentence of the interface in every language: docs/LANGUAGES.md.
+      - run: pnpm check:languages
 
   typecheck:
     name: Typecheck

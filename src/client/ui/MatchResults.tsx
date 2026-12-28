@@ -12,10 +12,11 @@ import type {
   PublicState,
   WinKind,
 } from "../../shared/engine/index.js";
-import { translate as t } from "../i18n.js";
+import { en, translate as t } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import { money, playerStyle, tileName } from "./board-display.js";
 import CoinIcon from "./CoinIcon.js";
+import { propertyCount } from "./counts.js";
 import Icon from "./Icon.js";
 import { catchFocus } from "./keyboard-focus.js";
 import PawnPortrait from "./PawnPortrait.js";
@@ -142,7 +143,9 @@ export default function MatchResults({
       <div className="end-return">
         <PlayerAvatar seat={result.winner} mood="joy" />
         <p>
-          <strong>{t(`${winner?.name} a gagné`, `${winner?.name} won`)}</strong>
+          <strong>
+            {t(`${winner?.name} a gagné`, en`${winner?.name} won`)}
+          </strong>
           <span>{victoryReason(result.kind)}</span>
           {won.length > 0 && (
             <span className="sr-only">
@@ -305,10 +308,7 @@ export default function MatchResults({
                   <small>
                     {entry?.bankrupt
                       ? t("Faillite", "Bankrupt")
-                      : t(
-                          `${money(entry?.cash ?? 0)} + ${count} propriété${count > 1 ? "s" : ""}`,
-                          `${money(entry?.cash ?? 0)} + ${count} ${count === 1 ? "property" : "properties"}`,
-                        )}
+                      : `${money(entry?.cash ?? 0)} + ${propertyCount(count)}`}
                   </small>
                 </div>
                 <strong>{money(standing.netWorth)}</strong>
@@ -327,8 +327,8 @@ export default function MatchResults({
           ) : (
             <p className="results-leader-note">
               {t(
-                `${leaderName ?? "Le chef de salle"} peut ramener tout le monde au salon pour une autre partie.`,
-                `${leaderName ?? "The room leader"} can bring everyone back to the lobby for another game.`,
+                `${leaderName ?? t("Le chef de salle", "The room leader")} peut ramener tout le monde au salon pour une autre partie.`,
+                en`${leaderName ?? t("Le chef de salle", "The room leader")} can bring everyone back to the lobby for another game.`,
               )}
             </p>
           )}

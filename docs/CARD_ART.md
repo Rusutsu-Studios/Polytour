@@ -105,7 +105,7 @@ change a rule.
 The "cannot afford" note (#98) shows a generated cartoon scene, cropped
 around its people, chosen by the player's colour (`src/client/ui/notice/buy-<seat>.webp`,
 `buyout-<buyer>-<owner>.webp`). The images hold no text: their sign
-stays blank, and every word beside them is HTML in both languages.
+stays blank, and every word beside them is HTML, in the language of the player.
 No competitor artwork, name or composition is used in prompts or images.
 
 **Recipe**, so later scenes and cards keep exactly this style. The full

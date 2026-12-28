@@ -16,7 +16,7 @@ import {
 } from "../../shared/engine/index.js";
 import type { RandomnessStatus } from "../../shared/protocol/index.js";
 import { useDirector } from "../director/director.js";
-import { useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 import { PLAYER_COLORS } from "./board-display.js";
 import { boardPickActions } from "./board-pick.js";
 import CityIllustration from "./CityIllustration.js";
@@ -207,7 +207,7 @@ export default function DecisionPanel({
       ? named(title)
       : viewer !== null && shownSeat === viewer
         ? t("Votre tour", "Your turn")
-        : t(`${shownName} joue`, `${shownName} is playing`);
+        : t(`${shownName} joue`, en`${shownName} is playing`);
   const waitingForDice = (
     <section
       className="decision-panel decision-compact decision-wait tray-piece"
@@ -230,7 +230,7 @@ export default function DecisionPanel({
         {randomness?.commitment?.round
           ? t(
               `Signal drand #${randomness.commitment.round}`,
-              `Drand beacon #${randomness.commitment.round}`,
+              en`Drand beacon #${randomness.commitment.round}`,
             )
           : t("Tirage serveur…", "Rolling dice…")}
       </div>
@@ -268,7 +268,7 @@ export default function DecisionPanel({
           role="timer"
           aria-label={t(
             `${countdown} secondes pour lancer`,
-            `${countdown} seconds to roll`,
+            en`${countdown} seconds to roll`,
           )}
         >
           {countdown}s

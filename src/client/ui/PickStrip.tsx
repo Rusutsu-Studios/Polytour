@@ -13,7 +13,7 @@ import {
   type Seat,
   travelSalary,
 } from "../../shared/engine/index.js";
-import { useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 import { touchWords, usePhoneScreen } from "../phone-screen.js";
 import ActionButton from "./ActionButton.js";
 import { money, PLAYER_COLORS, tileName } from "./board-display.js";
@@ -94,13 +94,13 @@ export default function PickStrip({
   const travel = pending.kind === "travel";
   const list = t(
     `Liste des cases (${choices.length})`,
-    `List of spaces (${choices.length})`,
+    en`List of spaces (${choices.length})`,
   );
   const words =
     travel && choices.length === 0
       ? t(
           `Il faut ${money(pending.fee)} pour voyager. Lancez les dés pour continuer.`,
-          `Travel costs ${money(pending.fee)}. Roll the dice to continue.`,
+          en`Travel costs ${money(pending.fee)}. Roll the dice to continue.`,
         )
       : pending.kind === "card-target"
         ? `${instruction} ${t("Cliquez-la sur le plateau.", "Click it on the board.")}`
@@ -183,7 +183,7 @@ export default function PickStrip({
           <span className="button quiet strip-list">
             <span aria-hidden="true">
               {picked || phone
-                ? t(`Liste (${choices.length})`, `List (${choices.length})`)
+                ? t(`Liste (${choices.length})`, en`List (${choices.length})`)
                 : list}
             </span>
             <Icon name="arrow" size={18} />
@@ -307,7 +307,7 @@ export function PickLedger({
           <dd>{money(cash + salary - actionCost(state, picked))}</dd>
           {salary > 0 && (
             <dd className="toy-tag strip-salary">
-              {t(`+${money(salary)} au départ`, `+${money(salary)} at Start`)}
+              {t(`+${money(salary)} au départ`, en`+${money(salary)} at Start`)}
             </dd>
           )}
         </div>

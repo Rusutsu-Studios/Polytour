@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { createPortal } from "react-dom";
 import type { GameConfig, KeepCard } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
-import { useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 import CardArt from "./CardArt.js";
 import { cardName, describeChanceCard } from "./chance-display.js";
 import coupon from "./held/coupon.webp";
@@ -107,7 +107,7 @@ export default function HeldCardHand({
           data-card={card}
           aria-label={t(
             `Carte « ${cardName(card)} »`,
-            `Card “${cardName(card)}”`,
+            en`Card “${cardName(card)}”`,
           )}
           aria-describedby={open?.card === card ? id : undefined}
           onPointerEnter={show(card)}

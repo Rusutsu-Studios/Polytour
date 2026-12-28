@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ECONOMY } from "../../shared/board/index.js";
 import type { RoomConfig } from "../../shared/protocol/index.js";
 import type { Display } from "../display.js";
-import { translate as t } from "../i18n.js";
+import { en, translate as t } from "../i18n.js";
 import type { useRoom } from "../net/room.js";
 import ActionButton from "./ActionButton.js";
 import { money } from "./board-display.js";
@@ -18,10 +18,12 @@ function rulesSummary(config: RoomConfig) {
   const festivals = config.festivalCount;
   return [
     money(config.startingCash),
-    t(
-      `${festivals} festival${festivals > 1 ? "s" : ""}`,
-      `${festivals} festival${festivals === 1 ? "" : "s"}`,
-    ),
+    festivals === 1
+      ? t("1 festival", "1 festival")
+      : t(
+          `${festivals} festival${festivals > 1 ? "s" : ""}`,
+          en`${festivals} festivals`,
+        ),
     config.timeLimitMinutes === null
       ? t("durée illimitée", "no time limit")
       : `${config.timeLimitMinutes} min`,
@@ -175,8 +177,8 @@ export default function Lobby({
             <p className="waiting-host">
               <span className="spinner" />
               {t(
-                `En attente du démarrage par ${leaderName ?? "le chef de salle"}.`,
-                `Waiting for ${leaderName ?? "the room leader"} to start.`,
+                `En attente du démarrage par ${leaderName ?? t("le chef de salle", "the room leader")}.`,
+                en`Waiting for ${leaderName ?? t("le chef de salle", "the room leader")} to start.`,
               )}
             </p>
           )}
@@ -223,9 +225,12 @@ export default function Lobby({
                 : seated < places
                   ? t(
                       `Partie à ${seated} joueurs. Les places libres resteront vides.`,
-                      `${seated}-player game. Open seats will stay empty.`,
+                      en`${seated}-player game. Open seats will stay empty.`,
                     )
-                  : t(`Partie à ${seated} joueurs.`, `${seated}-player game.`)}
+                  : t(
+                      `Partie à ${seated} joueurs.`,
+                      en`${seated}-player game.`,
+                    )}
             </p>
           )}
         </div>
