@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useLocale } from "../../i18n.js";
+import { en, useLocale } from "../../i18n.js";
 import type { useRoom } from "../../net/room.js";
 import ActionButton from "../ActionButton.js";
 import { atTheDoor } from "../door.js";
@@ -59,7 +59,7 @@ export default function TvJoin({
             <strong>
               {t(
                 `${asks.name} demande à entrer.`,
-                `${asks.name} asks to join.`,
+                en`${asks.name} asks to join.`,
               )}
             </strong>
             <ActionButton

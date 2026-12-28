@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { PAWNS, type PawnId } from "../../shared/board/index.js";
 import type { Seat } from "../../shared/engine/index.js";
-import { ofName, useLocale } from "../i18n.js";
+import { en, ofName, useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import { pawnName, playerStyle } from "./board-display.js";
 import Icon from "./Icon.js";
@@ -66,7 +66,7 @@ export default function PawnPicker({
         <header>
           <h2 id="pawn-picker-title">
             {name
-              ? t(`Le pion ${ofName(name)}`, `${name}’s pawn`)
+              ? t(`Le pion ${ofName(name)}`, en`${name}’s pawn`)
               : t("Choisissez votre pion", "Choose your pawn")}
           </h2>
           <button
@@ -93,7 +93,7 @@ export default function PawnPicker({
                     holder !== undefined
                       ? t(
                           `${holder} a déjà ce pion.`,
-                          `${holder} already has this pawn.`,
+                          en`${holder} already has this pawn.`,
                         )
                       : t(
                           "En attente de la connexion au serveur.",

@@ -3,7 +3,7 @@ import {
   type PublicState,
   propertyRent,
 } from "../../shared/engine/index.js";
-import { useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 import { money, tileName } from "./board-display.js";
 import { cardSubject } from "./CardArt.js";
 import Icon from "./Icon.js";
@@ -64,11 +64,11 @@ export default function ChampionshipChip({
   const label = ownerName
     ? t(
         `Championnat à ${city}, chez ${ownerName} : loyer ×${host.multiplier}, soit ${rent}`,
-        `Championship in ${city}, owned by ${ownerName}: rent ×${host.multiplier}, ${rent}`,
+        en`Championship in ${city}, owned by ${ownerName}: rent ×${host.multiplier}, ${rent}`,
       )
     : t(
         `Championnat à ${city} : loyer ×${host.multiplier}`,
-        `Championship in ${city}: rent ×${host.multiplier}`,
+        en`Championship in ${city}: rent ×${host.multiplier}`,
       );
   return (
     <button

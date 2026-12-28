@@ -6,6 +6,7 @@ import {
 } from "../board-center.js";
 import { BOARD_ZOOM, clampBoardZoom } from "../board-view.js";
 import { isPhone } from "../display.js";
+import { isLocale, type Locale } from "../locales.js";
 
 export type ClientSettings = {
   version: 1;
@@ -17,7 +18,7 @@ export type ClientSettings = {
   boardZoom: number;
   /** Keeps the board still: no orbit, pan or zoom while it is on. */
   boardViewLocked: boolean;
-  locale: "fr" | "en";
+  locale: Locale;
   muted: boolean;
   /** Slider positions from 0 to 1. */
   musicVolume: number;
@@ -28,12 +29,12 @@ export const SETTINGS_KEY = "polytour.settings.v1";
 const listeners = new Set<() => void>();
 const motionListeners = new Set<() => void>();
 
-function browserLocale(): ClientSettings["locale"] {
+function browserLocale(): Locale {
   if (typeof window === "undefined" || typeof navigator === "undefined")
     return "fr";
   for (const language of [...(navigator.languages ?? []), navigator.language]) {
     const supported = language?.toLowerCase().split("-")[0];
-    if (supported === "fr" || supported === "en") return supported;
+    if (isLocale(supported)) return supported;
   }
   return "fr";
 }
@@ -106,10 +107,7 @@ function validate(value: unknown, fallback: ClientSettings): ClientSettings {
       typeof record.boardViewLocked === "boolean"
         ? record.boardViewLocked
         : fallback.boardViewLocked,
-    locale:
-      record.locale === "fr" || record.locale === "en"
-        ? record.locale
-        : fallback.locale,
+    locale: isLocale(record.locale) ? record.locale : fallback.locale,
     muted: typeof record.muted === "boolean" ? record.muted : fallback.muted,
     musicVolume: volume(record.musicVolume, fallback.musicVolume),
     soundVolume: volume(record.soundVolume, fallback.soundVolume),
@@ -135,7 +133,7 @@ function read(): ClientSettings {
     const migrated: ClientSettings = {
       ...fallback,
       graphics: graphics === "true" ? "low" : fallback.graphics,
-      locale: locale === "fr" || locale === "en" ? locale : fallback.locale,
+      locale: isLocale(locale) ? locale : fallback.locale,
     };
     save(migrated);
     return migrated;

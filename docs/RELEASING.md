@@ -56,7 +56,8 @@ and [PROTOCOL.md](PROTOCOL.md).
 ## Release notes for every pull request
 
 The release history exists twice: `CHANGELOG.md` in English and `CHANGELOG.fr.md` in
-French. The in-game "What's new" window loads the file of the player's language.
+French. The in-game "What's new" window loads the French file for a French player and the
+English one for every other language.
 Both have the same releases, dates and `### Added`, `### Changed`, `### Fixed`
 headings (the game translates these), with one French note for each English note.
 

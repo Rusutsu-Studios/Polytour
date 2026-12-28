@@ -12,6 +12,7 @@ import AudioSettings from "./AudioSettings.js";
 import DebugSettings, { type DebugSettingsProps } from "./DebugSettings.js";
 import GameSettings, { type GameSettingsProps } from "./GameSettings.js";
 import Icon from "./Icon.js";
+import LanguagePicker from "./LanguagePicker.js";
 import RoomSettingsFields, { type RoomSettingsProps } from "./RoomSettings.js";
 import VideoSettings, { type VideoSettingsProps } from "./VideoSettings.js";
 import "./SettingsPanel.css";
@@ -63,7 +64,7 @@ export default function SettingsPanel({
   rules = null,
   ...diagnostics
 }: SettingsPanelProps) {
-  const { locale, setLocale, t } = useLocale();
+  const { t } = useLocale();
   const id = useId();
   const tabs: readonly SettingsTab[] = [
     ...(rules ? (["rules"] as const) : []),
@@ -176,16 +177,7 @@ export default function SettingsPanel({
         </div>
         <div className="settings-language">
           <label htmlFor={`${id}-language`}>{t("Langue", "Language")}</label>
-          <select
-            id={`${id}-language`}
-            value={locale}
-            onChange={(event) =>
-              setLocale(event.target.value === "en" ? "en" : "fr")
-            }
-          >
-            <option value="fr">Français</option>
-            <option value="en">English</option>
-          </select>
+          <LanguagePicker id={`${id}-language`} />
         </div>
       </div>
       {tabs.map((value) => (

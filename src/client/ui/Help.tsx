@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { GameConfig } from "../../shared/engine/index.js";
 import { chanceDeck } from "../../shared/engine/index.js";
 import type { RoomConfig } from "../../shared/protocol/index.js";
-import { translate as t } from "../i18n.js";
+import { en, translate as t } from "../i18n.js";
 import { type Card, cardSubject } from "./CardArt.js";
 import DiceExplanation from "./DiceExplanation.js";
 import Icon from "./Icon.js";
@@ -76,7 +76,7 @@ export default function Help({
           >
             {t(
               `Voir les ${new Set(chanceDeck(config)).size} cartes Surprise`,
-              `View all ${new Set(chanceDeck(config)).size} luck cards`,
+              en`View all ${new Set(chanceDeck(config)).size} luck cards`,
             )}
             <Icon name="arrow" size={15} />
           </button>

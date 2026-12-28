@@ -1,18 +1,18 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { APP_VERSION } from "../../shared/version.js";
-import { type Locale, useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 import Icon from "./Icon.js";
 import "./Changelog.css";
 
-/** The release notes of each language, fetched when a player opens them. */
+/** The release notes, in the languages they are written in, fetched when opened. */
 const NOTES = {
   fr: {
     file: "CHANGELOG.fr.md",
     load: () => import("../../../CHANGELOG.fr.md?raw"),
   },
   en: { file: "CHANGELOG.md", load: () => import("../../../CHANGELOG.md?raw") },
-} satisfies Record<Locale, unknown>;
+};
 
 function releases(source: string) {
   return [
@@ -41,9 +41,13 @@ function inlineNote(text: string) {
 
 export default function Changelog() {
   const { t, locale } = useLocale();
+  const written = locale === "fr" ? "fr" : "en";
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [notes, setNotes] = useState<{ locale: Locale; text: string }>();
+  const [notes, setNotes] = useState<{
+    written: keyof typeof NOTES;
+    text: string;
+  }>();
   const [failed, setFailed] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -64,9 +68,9 @@ export default function Changelog() {
     if (!open) return;
     let cancelled = false;
     setFailed(false);
-    NOTES[locale].load().then(
+    NOTES[written].load().then(
       ({ default: text }) => {
-        if (!cancelled) setNotes({ locale, text });
+        if (!cancelled) setNotes({ written, text });
       },
       () => {
         if (!cancelled) setFailed(true);
@@ -75,7 +79,7 @@ export default function Changelog() {
     return () => {
       cancelled = true;
     };
-  }, [open, locale]);
+  }, [open, written]);
 
   const category = (label: string) => {
     if (label === "Added") return t("Ajouts", "Added");
@@ -92,7 +96,7 @@ export default function Changelog() {
         className="version-trigger"
         aria-label={t(
           `Version ${APP_VERSION} : voir les nouveautés`,
-          `Version ${APP_VERSION}: view changelog`,
+          en`Version ${APP_VERSION}: view changelog`,
         )}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -163,77 +167,91 @@ export default function Changelog() {
                     "Could not load release notes. Close and reopen this window to try again.",
                   )}
                 </p>
-              ) : notes?.locale !== locale ? (
+              ) : notes?.written !== written ? (
                 <p role="status">
                   {t("Chargement des notes…", "Loading release notes…")}
                 </p>
               ) : (
-                releases(notes.text).map((release) => (
-                  <section
-                    key={release.version}
-                    className="changelog-release"
-                    data-current={release.version === APP_VERSION}
-                  >
-                    <div className="changelog-release-heading">
-                      <h3>
-                        {release.date
-                          ? `v${release.version}`
-                          : t("À venir", "Upcoming")}
-                      </h3>
-                      {release.date && (
-                        <time dateTime={release.date}>
-                          {new Intl.DateTimeFormat(locale, {
-                            dateStyle: "long",
-                            timeZone: "UTC",
-                          }).format(new Date(`${release.date}T00:00:00Z`))}
-                        </time>
+                <>
+                  {locale !== "fr" && locale !== "en" && (
+                    <p>
+                      {t(
+                        "Ces notes sont écrites en français et en anglais.",
+                        "These notes are written in English and in French.",
                       )}
-                      {release.version === APP_VERSION && (
-                        <span className="changelog-current">
-                          {t("Version actuelle", "Current version")}
-                        </span>
-                      )}
-                    </div>
-                    <div>
-                      {release.body
-                        .trim()
-                        .split(/\r?\n\s*\r?\n/)
-                        .map((block) => {
-                          if (block.startsWith("### "))
+                    </p>
+                  )}
+                  {releases(notes.text).map((release) => (
+                    <section
+                      key={release.version}
+                      className="changelog-release"
+                      data-current={release.version === APP_VERSION}
+                    >
+                      <div className="changelog-release-heading">
+                        <h3>
+                          {release.date
+                            ? `v${release.version}`
+                            : t("À venir", "Upcoming")}
+                        </h3>
+                        {release.date && (
+                          <time dateTime={release.date}>
+                            {new Intl.DateTimeFormat(locale, {
+                              dateStyle: "long",
+                              timeZone: "UTC",
+                            }).format(new Date(`${release.date}T00:00:00Z`))}
+                          </time>
+                        )}
+                        {release.version === APP_VERSION && (
+                          <span className="changelog-current">
+                            {t("Version actuelle", "Current version")}
+                          </span>
+                        )}
+                      </div>
+                      <div lang={written}>
+                        {release.body
+                          .trim()
+                          .split(/\r?\n\s*\r?\n/)
+                          .map((block) => {
+                            if (block.startsWith("### "))
+                              return (
+                                <h4
+                                  key={block}
+                                  lang={locale}
+                                  data-kind={block.slice(4).trim()}
+                                >
+                                  {category(block.slice(4).trim())}
+                                </h4>
+                              );
+                            if (block.startsWith("- "))
+                              return (
+                                <ul key={block}>
+                                  {block.split(/\r?\n(?=- )/).map((item) => (
+                                    <li key={item}>
+                                      {inlineNote(
+                                        item.slice(2).replace(/\r?\n\s*/g, " "),
+                                      )}
+                                    </li>
+                                  ))}
+                                </ul>
+                              );
                             return (
-                              <h4 key={block} data-kind={block.slice(4).trim()}>
-                                {category(block.slice(4).trim())}
-                              </h4>
+                              <p key={block}>
+                                {inlineNote(block.replace(/\r?\n/g, " "))}
+                              </p>
                             );
-                          if (block.startsWith("- "))
-                            return (
-                              <ul key={block}>
-                                {block.split(/\r?\n(?=- )/).map((item) => (
-                                  <li key={item}>
-                                    {inlineNote(
-                                      item.slice(2).replace(/\r?\n\s*/g, " "),
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
-                            );
-                          return (
-                            <p key={block}>
-                              {inlineNote(block.replace(/\r?\n/g, " "))}
-                            </p>
-                          );
-                        })}
-                    </div>
-                  </section>
-                ))
+                          })}
+                      </div>
+                    </section>
+                  ))}
+                </>
               )}
             </section>
             <footer className="changelog-footer">
               <span>
-                {t("Notes issues de", "Notes from")} {NOTES[locale].file}
+                {t("Notes issues de", "Notes from")} {NOTES[written].file}
               </span>
               <a
-                href={`https://github.com/Rusutsu-Studios/Polytour/blob/main/${NOTES[locale].file}`}
+                href={`https://github.com/Rusutsu-Studios/Polytour/blob/main/${NOTES[written].file}`}
                 target="_blank"
                 rel="noopener noreferrer"
               >

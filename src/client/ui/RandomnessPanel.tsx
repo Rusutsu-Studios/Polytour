@@ -3,7 +3,7 @@ import type {
   RandomnessStatus,
   RoomConfig,
 } from "../../shared/protocol/index.js";
-import { translate as t } from "../i18n.js";
+import { en, translate as t } from "../i18n.js";
 import DiceFaces from "./DiceFaces.js";
 import Icon from "./Icon.js";
 import "./RandomnessPanel.css";
@@ -43,7 +43,7 @@ export default function RandomnessPanel({
             <p className="proof-result">
               {t(
                 `Dernier lancer : ${dice[0]} + ${dice[1]} = ${dice[0] + dice[1]}`,
-                `Last roll: ${dice[0]} + ${dice[1]} = ${dice[0] + dice[1]}`,
+                en`Last roll: ${dice[0]} + ${dice[1]} = ${dice[0] + dice[1]}`,
               )}
             </p>
           </>
@@ -93,7 +93,7 @@ export default function RandomnessPanel({
           <p className="proof-result">
             {t(
               `Dés : ${proof.dice[0]} + ${proof.dice[1]}`,
-              `Dice: ${proof.dice[0]} + ${proof.dice[1]}`,
+              en`Dice: ${proof.dice[0]} + ${proof.dice[1]}`,
             )}{" "}
             ·{" "}
             {proof.verified

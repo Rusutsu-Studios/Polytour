@@ -28,7 +28,7 @@ import {
   type Seat,
 } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
-import { translate as t, useLocale } from "../i18n.js";
+import { en, translate as t, useLocale } from "../i18n.js";
 import {
   levelName,
   money,
@@ -143,7 +143,7 @@ export default function CityCard({
                       <span>
                         <strong>
                           {owner.seat === seat
-                            ? t(`${owner.name} (vous)`, `${owner.name} (you)`)
+                            ? t(`${owner.name} (vous)`, en`${owner.name} (you)`)
                             : owner.name}
                         </strong>
                         {tile.kind === "resort"
@@ -188,7 +188,7 @@ export default function CityCard({
 function resortTotal(count: number) {
   return count === 1
     ? t("1 plage en tout", "1 beach in all")
-    : t(`${count} plages en tout`, `${count} beaches in all`);
+    : t(`${count} plages en tout`, en`${count} beaches in all`);
 }
 
 /** The one figure to read first: what landing here costs, or what it brings. */
@@ -227,10 +227,9 @@ function ShieldLeft({ state, index }: { state: PublicState; index: number }) {
     <p className="city-card-buyout">
       {t("Bouclier : ni attaque ni rachat", "Shield: no attack or buyout")}
       <b>
-        {t(
-          `encore ${laps} tour${laps === 1 ? "" : "s"}`,
-          `${laps} more lap${laps === 1 ? "" : "s"}`,
-        )}
+        {laps === 1
+          ? t("encore 1 tour", "1 more lap")
+          : t(`encore ${laps} tours`, en`${laps} more laps`)}
       </b>
     </p>
   );
@@ -266,6 +265,10 @@ function CityDeed({
   // Without a bonus both rents are the same: one column says it.
   const boosted = rows.some((row) => row.rent !== row.base);
   const cut = property !== undefined && powerCutActive(state, property);
+  const exceptHotels =
+    state.config.hotelsAllowed === false
+      ? ""
+      : t(", sauf les hôtels protégés", ", except protected Hotels");
   return (
     <>
       <RentEffects effects={rentEffects(state, index, buyer)} />
@@ -339,13 +342,13 @@ function CityDeed({
           <strong>
             {t(
               `Un monopole (toutes les villes du pays au même propriétaire) donne un loyer ×${CHANCE_AMOUNTS.countryMultiplier}.`,
-              `A monopoly (one owner for every city of the country) makes the rent ×${CHANCE_AMOUNTS.countryMultiplier}.`,
+              en`A monopoly (one owner for every city of the country) makes the rent ×${CHANCE_AMOUNTS.countryMultiplier}.`,
             )}
           </strong>{" "}
           {rules.rentModifiers === "additive"
             ? t(
-                `Rachat : deux fois l’investissement${state.config.hotelsAllowed === false ? "" : ", sauf les hôtels protégés"}. Festival, monopole et championnat additionnent leurs bonus, jusqu’à ×${rules.maxRentMultiplier}.`,
-                `Buyout: twice the investment${state.config.hotelsAllowed === false ? "" : ", except protected Hotels"}. Festival, monopoly and Championship bonuses add together, up to ×${rules.maxRentMultiplier}.`,
+                `Rachat : deux fois l’investissement${exceptHotels}. Festival, monopole et championnat additionnent leurs bonus, jusqu’à ×${rules.maxRentMultiplier}.`,
+                en`Buyout: twice the investment${exceptHotels}. Festival, monopoly and Championship bonuses add together, up to ×${rules.maxRentMultiplier}.`,
               )
             : t(
                 "Rachat : deux fois l’investissement. Seul le plus grand bonus de festival, de monopole ou de championnat s’applique. Les monuments sont protégés et ne reçoivent aucun bonus.",
@@ -420,7 +423,7 @@ function ResortDeed({
                     ? t("1 plage", "1 beach")
                     : resorts === 3 && top === 3
                       ? t("3 plages ou plus", "3 beaches or more")
-                      : t(`${resorts} plages`, `${resorts} beaches`)}
+                      : t(`${resorts} plages`, en`${resorts} beaches`)}
                 </th>
                 <td
                   data-muted={boost !== null}

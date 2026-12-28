@@ -14,7 +14,7 @@ import {
   rentCardPayment,
   type Seat,
 } from "../../shared/engine/index.js";
-import { ofName, translate as t } from "../i18n.js";
+import { en, ofName, translate as t } from "../i18n.js";
 import { money, tileName } from "./board-display.js";
 import { cardName } from "./chance-display.js";
 import {
@@ -241,23 +241,29 @@ export function decisionHeading(
         ruleEconomy(economyRule(state.config)).islandMaxFailedEscapes -
           (player?.islandTurns ?? 0),
       );
-      const plural = left === 1 ? "" : "s";
+      const free =
+        left === 1
+          ? t(
+              "Vous serez libéré après 1 lancer raté supplémentaire.",
+              "You are released after 1 more failed roll.",
+            )
+          : t(
+              `Vous serez libéré après ${left} lancers ratés supplémentaires.`,
+              en`You are released after ${left} more failed rolls.`,
+            );
       return [
         title,
         `${
           state.config.escapeCard === true
             ? t(
                 `Faites un double, utilisez votre carte d’évasion ou payez ${money(pending.fee)} pour repartir.`,
-                `Roll doubles, use your escape card or pay ${money(pending.fee)} to leave.`,
+                en`Roll doubles, use your escape card or pay ${money(pending.fee)} to leave.`,
               )
             : t(
                 `Faites un double ou payez ${money(pending.fee)} pour repartir.`,
-                `Roll doubles or pay ${money(pending.fee)} to leave.`,
+                en`Roll doubles or pay ${money(pending.fee)} to leave.`,
               )
-        } ${t(
-          `Vous serez libéré après ${left} lancer${plural} raté${plural} supplémentaire${plural}.`,
-          `You are released after ${left} more failed roll${plural}.`,
-        )}`,
+        } ${free}`,
       ];
     }
     case "card-target":
@@ -266,7 +272,7 @@ export function decisionHeading(
         pending.card === "Land Swap" && pending.sourceTile !== undefined
           ? t(
               `Votre ville ${ofName(tileName(pending.sourceTile, state.config))} sera échangée avec la ville choisie. Les constructions restent sur chaque propriété.`,
-              `Your city of ${tileName(pending.sourceTile, state.config)} will be swapped for the selected city. Buildings stay on each property.`,
+              en`Your city of ${tileName(pending.sourceTile, state.config)} will be swapped for the selected city. Buildings stay on each property.`,
             )
           : cardTargetCopy(state, pending.card, pending.seat),
       ];
@@ -285,7 +291,7 @@ export function decisionHeading(
             t("Travaux hors budget", "Can’t afford to build"),
             t(
               `Pas assez d’argent pour construire : il vous manque ${money(shortfall.missing)}.`,
-              `Not enough cash to build: you are ${money(shortfall.missing)} short.`,
+              en`Not enough cash to build: you are ${money(shortfall.missing)} short.`,
             ),
           ]
         : [title, description];
@@ -297,6 +303,6 @@ export function championshipCopy(state: PublicState): string {
   const fee = money(ruleEconomy(economyRule(state.config)).championshipFee);
   return t(
     `Déplacer le championnat coûte ${fee}, le renouveler est gratuit. Chaque édition ajoute ×1 au loyer de la ville hôte.`,
-    `Moving the championship costs ${fee}; renewing it is free. Each edition adds ×1 to the host city’s rent.`,
+    en`Moving the championship costs ${fee}; renewing it is free. Each edition adds ×1 to the host city’s rent.`,
   );
 }

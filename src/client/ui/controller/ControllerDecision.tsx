@@ -24,7 +24,7 @@ import {
   type Seat,
 } from "../../../shared/engine/index.js";
 import { useDirector } from "../../director/director.js";
-import { useLocale } from "../../i18n.js";
+import { en, useLocale } from "../../i18n.js";
 import ActionButton from "../ActionButton.js";
 import {
   levelName,
@@ -486,14 +486,14 @@ function Options({
               {shortfall
                 ? t(
                     `Prochain niveau : ${levelName(shortfall.level)}`,
-                    `Next level: ${levelName(shortfall.level)}`,
+                    en`Next level: ${levelName(shortfall.level)}`,
                   )
                 : getBoard(state.config)[tile].kind === "resort"
                   ? t("Plage", "Beach")
                   : levelName(level)}
               {owner &&
                 !construction &&
-                t(` · à ${owner.name}`, ` · owned by ${owner.name}`)}
+                t(` · à ${owner.name}`, en` · owned by ${owner.name}`)}
             </span>
             <RentEffects effects={effects} />
           </div>
@@ -541,7 +541,7 @@ function Options({
                   legal
                     ? t(
                         `${actionLabel(action, state)} · loyer futur ${money(rent)}`,
-                        `${actionLabel(action, state)} · future rent ${money(rent)}`,
+                        en`${actionLabel(action, state)} · future rent ${money(rent)}`,
                       )
                     : `${levelName(action.level)} · ${lockedLevelReason(state, action.level, cap)}`
                 }
@@ -688,12 +688,12 @@ function Places({
   const note = stuck
     ? t(
         `Il faut ${money(pending.fee)} pour voyager. Lancez les dés pour continuer.`,
-        `Travel costs ${money(pending.fee)}. Roll the dice to continue.`,
+        en`Travel costs ${money(pending.fee)}. Roll the dice to continue.`,
       )
     : travel
       ? t(
           `Voyagez où vous voulez pour ${money(pending.fee)}, ou lancez les dés.`,
-          `Travel anywhere for ${money(pending.fee)}, or roll the dice.`,
+          en`Travel anywhere for ${money(pending.fee)}, or roll the dice.`,
         )
       : pending.kind === "host"
         ? decline
@@ -860,7 +860,7 @@ function PlaceGroups({
     const name = special
       ? t("Autres cases", "Other spaces")
       : owner === null
-        ? t("Libres", "Free")
+        ? t("Libres", "Unowned")
         : owner === seat
           ? t("À vous", "Yours")
           : (state.players.find((player) => player.seat === owner)?.name ?? "");

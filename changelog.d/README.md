@@ -6,8 +6,8 @@ collide, so pull requests can merge in any order. A release (`pnpm release:prepa
 folds the pending fragments into both changelogs, bumps the version and deletes them.
 See [docs/RELEASING.md](../docs/RELEASING.md).
 
-The game is played in French and in English, and shows these notes in the player's
-language. A fragment therefore holds every note twice: the English notes, a
+The game shows these notes in French to a French player and in English to everybody
+else. A fragment therefore holds every note twice: the English notes, a
 `<!-- fr -->` line, then the same notes in French.
 
 Name the file after your branch or change, for example `changelog.d/lobby-leave.md`:

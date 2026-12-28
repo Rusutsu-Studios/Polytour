@@ -214,14 +214,19 @@
 }
 .replace-bots li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 6px 12px;
   padding: 6px 10px 6px 6px;
   border-radius: 16px;
   background: var(--surface-soft);
 }
 .replace-bots li[data-absent] {
   background: var(--yellow-soft);
+}
+/* The button goes under the name rather than over it. */
+.replace-bots .take-seat-facts {
+  flex-basis: 96px;
 }
 .replace-bots .take-seat-facts small {
   display: flex;
@@ -248,6 +253,7 @@
 }
 .replace-bots .button {
   flex-shrink: 0;
+  margin-left: auto;
   min-height: 44px;
   padding: 6px 13px calc(6px + var(--depth));
   font-size: 16px;

@@ -7,10 +7,11 @@ import type {
   Seat,
 } from "../../shared/engine/index.js";
 import { type LobbyState, nameToSend } from "../../shared/protocol/index.js";
-import { ofName, useLocale } from "../i18n.js";
+import { en, ofName, useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import { money, playerStyle } from "./board-display.js";
 import { botDifficultyName } from "./bot-display.js";
+import { propertyCount } from "./counts.js";
 import Icon from "./Icon.js";
 import PlayerAvatar from "./PlayerAvatar.js";
 import { thisDevice } from "./this-device.js";
@@ -49,13 +50,9 @@ export function replaceablePlayers(
 function usePlayerFacts() {
   const { t } = useLocale();
   return (player: PlayerState, state: PublicState) => {
-    const count = player.properties.length;
     return {
       cash: money(player.cash),
-      properties: t(
-        `${count} propriété${count > 1 ? "s" : ""}`,
-        `${count} ${count === 1 ? "property" : "properties"}`,
-      ),
+      properties: propertyCount(player.properties.length),
       status:
         player.control === "bot"
           ? botDifficultyName(
@@ -142,21 +139,21 @@ export function TakeBotSeat({
       taken
         ? t(
             `La place ${ofName(before.name)} vient d’être prise.`,
-            `${before.name}’s seat has just been taken.`,
+            en`${before.name}’s seat has just been taken.`,
           )
         : out
           ? t(
               `${before.name} vient de faire faillite.`,
-              `${before.name} has just gone bankrupt.`,
+              en`${before.name} has just gone bankrupt.`,
             )
           : before.human && !now?.absent
             ? t(
                 `${before.name} est de retour et garde sa place.`,
-                `${before.name} is back and keeps their seat.`,
+                en`${before.name} is back and keeps their seat.`,
               )
             : t(
                 `${leaderName} préfère garder ${before.name} pour le moment.`,
-                `${leaderName} is keeping ${before.name} for now.`,
+                en`${leaderName} is keeping ${before.name} for now.`,
               ),
     );
     setOpen(true);
@@ -174,13 +171,13 @@ export function TakeBotSeat({
           <strong>
             {t(
               `Vous demandez la place ${ofName(nameOf(wants))}.`,
-              `You asked for ${nameOf(wants)}’s seat.`,
+              en`You asked for ${nameOf(wants)}’s seat.`,
             )}
           </strong>
           <span>
             {t(
               `${leaderName} doit accepter.`,
-              `${leaderName} needs to accept.`,
+              en`${leaderName} needs to accept.`,
             )}
           </span>
         </p>
@@ -303,7 +300,7 @@ export function TakeBotSeat({
                 )}
                 aria-label={t(
                   `Demander la place ${ofName(player.name)} · ${cash} · ${properties} · ${status}`,
-                  `Ask for ${player.name}’s seat · ${cash} · ${properties} · ${status}`,
+                  en`Ask for ${player.name}’s seat · ${cash} · ${properties} · ${status}`,
                 )}
                 onClick={() => {
                   setNews(null);
@@ -320,7 +317,7 @@ export function TakeBotSeat({
                   <b>{cash}</b>
                   {rival ? (
                     <small className="take-seat-rival">
-                      {t(`Demandé par ${rival.name}`, `${rival.name} asked`)}
+                      {t(`Demandé par ${rival.name}`, en`${rival.name} asked`)}
                     </small>
                   ) : (
                     <>
@@ -390,13 +387,13 @@ export function SeatRequests({
             <p>
               {t(
                 `${name} veut remplacer ${player}.`,
-                `${name} wants to replace ${player}.`,
+                en`${name} wants to replace ${player}.`,
               )}
               {isAbsent(lobby, wants) && (
                 <small>
                   {t(
                     `${player} ne répond plus.`,
-                    `${player} no longer answers.`,
+                    en`${player} no longer answers.`,
                   )}
                 </small>
               )}
@@ -408,7 +405,7 @@ export function SeatRequests({
               waiting={pending}
               aria-label={t(
                 `Accepter que ${name} remplace ${player}`,
-                `Let ${name} replace ${player}`,
+                en`Let ${name} replace ${player}`,
               )}
               onClick={() => onAccept(id, wants)}
             >
@@ -421,7 +418,7 @@ export function SeatRequests({
               waiting={pending}
               aria-label={t(
                 `Refuser que ${name} remplace ${player}`,
-                `Do not let ${name} replace ${player}`,
+                en`Do not let ${name} replace ${player}`,
               )}
               onClick={() => onDecline(id)}
             >
@@ -441,21 +438,21 @@ export function SeatRequests({
             {offer.waiting.length > 1
               ? t(
                   `${list(offer.waiting)} attendent une place.`,
-                  `${list(offer.waiting)} are waiting for a seat.`,
+                  en`${list(offer.waiting)} are waiting for a seat.`,
                 )
               : t(
                   `${offer.waiting[0]} attend une place.`,
-                  `${offer.waiting[0]} is waiting for a seat.`,
+                  en`${offer.waiting[0]} is waiting for a seat.`,
                 )}
             <small>
               {offer.absent.length > 1
                 ? t(
                     `${list(offer.absent.map(({ name }) => name))} ne répondent plus.`,
-                    `${list(offer.absent.map(({ name }) => name))} no longer answer.`,
+                    en`${list(offer.absent.map(({ name }) => name))} no longer answer.`,
                   )
                 : t(
                     `${offer.absent[0].name} ne répond plus.`,
-                    `${offer.absent[0].name} no longer answers.`,
+                    en`${offer.absent[0].name} no longer answers.`,
                   )}
             </small>
           </p>
@@ -554,7 +551,7 @@ export function ReplacePlayers({
                   <label htmlFor={`${id}-name`}>
                     {t(
                       `Qui remplace ${player.name} ?`,
-                      `Who replaces ${player.name}?`,
+                      en`Who replaces ${player.name}?`,
                     )}
                   </label>
                   <input
@@ -619,8 +616,8 @@ export function ReplacePlayers({
                       "Waiting for the server connection.",
                     )}
                     aria-label={t(
-                      `Remplacer ${player.name} par un joueur sur ${here.fr}`,
-                      `Replace ${player.name} with a player on ${here.en}`,
+                      `Remplacer ${player.name} par un joueur sur ${here.name}`,
+                      en`Replace ${player.name} with a player on ${here.name}`,
                     )}
                     onClick={() => {
                       setName("");
@@ -628,7 +625,7 @@ export function ReplacePlayers({
                     }}
                   >
                     <Icon name={here.icon} size={20} />
-                    {t(`Sur ${here.fr}`, `On ${here.en}`)}
+                    {t(`Sur ${here.name}`, en`On ${here.name}`)}
                   </ActionButton>
                 </>
               )}

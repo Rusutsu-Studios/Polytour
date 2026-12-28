@@ -38,7 +38,7 @@ body:has(.decision-popup[open]) .tv-bar {
   min-height: 74px;
   padding: 7px 6px calc(6px + var(--depth));
   font-size: 17px;
-  white-space: nowrap;
+  white-space: normal;
 }
 .tv-leave-actions {
   display: flex;

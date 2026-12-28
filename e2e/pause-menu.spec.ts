@@ -1159,7 +1159,7 @@ test("Cloudflare probe details translate and distinguish local or unmapped entry
   );
   await expect(diagnosticValue(panel, "Region")).toHaveText("Europe");
   await expect(diagnosticValue(panel, "Game service")).toHaveText("polytour");
-  await expect(diagnosticValue(panel, "Host")).toHaveText("127.0.0.1");
+  await expect(diagnosticValue(panel, "Hostname")).toHaveText("127.0.0.1");
   probeResponse = {
     status: 200,
     contentType: "text/plain",
@@ -1174,7 +1174,7 @@ test("Cloudflare probe details translate and distinguish local or unmapped entry
     "Local",
   );
   await expect(diagnosticValue(panel, "Region")).toHaveText("Unavailable");
-  await expect(diagnosticValue(panel, "Host")).toHaveText("127.0.0.1");
+  await expect(diagnosticValue(panel, "Hostname")).toHaveText("127.0.0.1");
   await expectSharedPing(panel, "Local");
   await expect(panel).not.toContainText("FRA");
   await expect(panel).not.toContainText("Frankfurt");
@@ -1192,7 +1192,7 @@ test("Cloudflare probe details translate and distinguish local or unmapped entry
   );
   await expect(diagnosticValue(panel, "Region")).toHaveText("Unavailable");
   await expect(diagnosticValue(panel, "Game service")).toHaveText("polytour");
-  await expect(diagnosticValue(panel, "Host")).toHaveText("127.0.0.1");
+  await expect(diagnosticValue(panel, "Hostname")).toHaveText("127.0.0.1");
   await expectSharedPing(panel, "ZZZ");
   await expect(panel).not.toContainText("FRA");
   expect(requests.length).toBeGreaterThanOrEqual(3);

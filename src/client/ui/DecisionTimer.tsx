@@ -1,4 +1,4 @@
-import { useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 
 /** The seconds left to answer, on every surface that asks something. */
 export default function DecisionTimer({ seconds }: { seconds: number }) {
@@ -10,7 +10,7 @@ export default function DecisionTimer({ seconds }: { seconds: number }) {
       data-urgent={seconds <= 10}
       aria-label={t(
         `${seconds} secondes restantes`,
-        `${seconds} seconds remaining`,
+        en`${seconds} seconds remaining`,
       )}
     >
       {seconds}s

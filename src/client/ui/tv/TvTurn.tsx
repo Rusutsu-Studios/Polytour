@@ -3,7 +3,7 @@ import type {
   PublicState,
   Seat,
 } from "../../../shared/engine/index.js";
-import { useLocale } from "../../i18n.js";
+import { en, useLocale } from "../../i18n.js";
 import { playerStyle, tileName } from "../board-display.js";
 import Icon from "../Icon.js";
 import PlayerAvatar from "../PlayerAvatar.js";
@@ -63,7 +63,7 @@ export default function TvTurn({
               <Icon name="search" size={24} />
               {t(
                 `Regarde ${tileName(tile, state.config)}`,
-                `Looking at ${tileName(tile, state.config)}`,
+                en`Looking at ${tileName(tile, state.config)}`,
               )}
             </>
           ) : (

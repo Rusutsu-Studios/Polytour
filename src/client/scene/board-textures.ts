@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { type BoardRule, ECONOMY, getBoard } from "../../shared/board/index.js";
 import type { KeepCard, Seat } from "../../shared/engine/index.js";
-import type { Locale } from "../i18n.js";
+import { LOCALES, type Locale } from "../locales.js";
 import {
   PLAYER_COLORS,
   PLAYER_INKS,
@@ -92,7 +92,7 @@ const ROAD_PAINT = mix(ASPHALT, "#eef1ea", 0.9);
 /** Board prints use the compact amounts of a printed board: 350K, 1,2M. */
 export function boardAmount(value: number, locale: Locale) {
   const format = (amount: number, digits: number) =>
-    new Intl.NumberFormat(locale === "fr" ? "fr-CH" : "en-GB", {
+    new Intl.NumberFormat(LOCALES[locale].tag, {
       maximumFractionDigits: digits,
     }).format(amount);
   if (Math.abs(value) >= 1_000_000) return `${format(value / 1_000_000, 2)}M`;

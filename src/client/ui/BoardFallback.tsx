@@ -13,7 +13,7 @@ import {
   propertyRent,
   shieldActive,
 } from "../../shared/engine/index.js";
-import { translate as t } from "../i18n.js";
+import { en, translate as t } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import Brand from "./Brand.js";
 import {
@@ -185,7 +185,7 @@ export default function BoardFallback({
               state && saleTargets?.includes(tile.index)
                 ? t(
                     `Choisir ${name} à vendre · ${money(propertyRefund(state, tile.index))}`,
-                    `Select ${name} to sell · ${money(propertyRefund(state, tile.index))}`,
+                    en`Select ${name} to sell · ${money(propertyRefund(state, tile.index))}`,
                   )
                 : undefined
             }

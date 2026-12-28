@@ -31,6 +31,7 @@ async function setup({
   const document = Object.assign(new EventTarget(), {
     documentElement: { dataset: {} as Record<string, string>, lang: "" },
     querySelector: () => null,
+    querySelectorAll: () => [],
     title: "",
     hidden: false,
   });
@@ -176,7 +177,7 @@ describe("local settings", () => {
 
   it("keeps the browser's first supported language and every animation by default", async () => {
     const store = await setup({
-      languages: ["de-CH", "fr-CH", "en-GB"],
+      languages: ["pt-PT", "fr-CH", "de-CH", "en-GB"],
     });
     expect(store.getSettings()).toMatchObject({
       graphics: "high",
@@ -219,7 +220,7 @@ describe("local settings", () => {
           graphics: "ultra",
           boardZoom: "1.2",
           boardViewLocked: "yes",
-          locale: "de",
+          locale: "pt",
         }),
       },
     });

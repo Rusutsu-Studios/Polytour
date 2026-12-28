@@ -10,7 +10,7 @@ import type {
 import { BOARD_ZOOM } from "../board-view.js";
 import { useDirector } from "../director/director.js";
 import type { Display } from "../display.js";
-import { ofName, translate as t } from "../i18n.js";
+import { en, ofName, translate as t } from "../i18n.js";
 import type { useRoom } from "../net/room.js";
 import type { PingState } from "../net/use-cloudflare-ping.js";
 import { usePhoneScreen } from "../phone-screen.js";
@@ -42,6 +42,7 @@ import {
 import CardMoment from "./CardMoment.js";
 import ChampionshipChip from "./Championship.js";
 import CityCard from "./CityCard.js";
+import { requestCount } from "./counts.js";
 import DecisionPanel from "./DecisionPanel.js";
 import DecisionWatch from "./DecisionWatch.js";
 import DevicesButton from "./DevicesPanel.js";
@@ -782,7 +783,7 @@ export default function MatchView({
         >
           {t(
             `Propriétés ${ofName(nameOf(pinned))}`,
-            `Property of ${nameOf(pinned)}`,
+            en`Property of ${nameOf(pinned)}`,
           )}
           <Icon name="close" size={16} />
         </button>
@@ -1058,8 +1059,8 @@ export default function MatchView({
               aria-label={
                 requests
                   ? t(
-                      `Inviter des joueurs · ${requests} demande${requests > 1 ? "s" : ""}`,
-                      `Invite players · ${requests} request${requests > 1 ? "s" : ""}`,
+                      `Inviter des joueurs · ${requestCount(requests)}`,
+                      en`Invite players · ${requestCount(requests)}`,
                     )
                   : t("Inviter des joueurs", "Invite players")
               }
@@ -1269,7 +1270,7 @@ export default function MatchView({
                       <Icon name="crown" size={20} />
                       {t(
                         `Chef de salle : ${leaderName ?? "-"}`,
-                        `Room leader: ${leaderName ?? "-"}`,
+                        en`Room leader: ${leaderName ?? "-"}`,
                       )}
                     </p>
                   )}

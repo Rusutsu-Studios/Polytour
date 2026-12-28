@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { useLocale } from "../../i18n.js";
+import { en, useLocale } from "../../i18n.js";
 import { updateSettings, useSettings } from "../../settings/store.js";
 import { Question } from "../AbsentPlayers.js";
 import ActionButton from "../ActionButton.js";
@@ -104,7 +104,7 @@ export default function TvBar({
         icon="people"
         label={
           requests > 0
-            ? t(`Rejoindre (${requests})`, `Join (${requests})`)
+            ? t(`Rejoindre (${requests})`, en`Join (${requests})`)
             : t("Rejoindre", "Join")
         }
         expanded={joinOpen}

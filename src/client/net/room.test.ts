@@ -8,6 +8,7 @@ vi.stubGlobal(
     hidden: false,
     documentElement: { dataset: {} },
     querySelector: () => null,
+    querySelectorAll: () => [],
   }),
 );
 const {

@@ -9,7 +9,7 @@ import type {
 } from "../../shared/engine/index.js";
 import { netWorth } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
-import { translate as t } from "../i18n.js";
+import { en, translate as t } from "../i18n.js";
 import { deviceWords, usePhoneScreen } from "../phone-screen.js";
 import {
   fullMoney,
@@ -21,6 +21,7 @@ import {
 import { botDifficultyName } from "./bot-display.js";
 import CoinIcon from "./CoinIcon.js";
 import { cardName } from "./chance-display.js";
+import { cardCount, propertyCount } from "./counts.js";
 import Digits from "./Digits.js";
 import HeldCardHand from "./HeldCardHand.js";
 import Icon from "./Icon.js";
@@ -247,10 +248,7 @@ export default function PlayerHud({
         : "calm";
   const worth = netWorth(game, player.seat);
   const owned = player.properties.length;
-  const lots = t(
-    `${owned} propriété${owned > 1 ? "s" : ""}`,
-    `${owned} ${owned === 1 ? "property" : "properties"}`,
-  );
+  const lots = propertyCount(owned);
   const lotsContent = (
     <>
       <Icon name="build" size={17} />
@@ -293,11 +291,11 @@ export default function PlayerHud({
             role="img"
             aria-label={t(
               `Fortune : ${roundMoney(worth)}`,
-              `Net worth: ${roundMoney(worth)}`,
+              en`Net worth: ${roundMoney(worth)}`,
             )}
             title={t(
               `Fortune : ${fullMoney(worth)} (argent et propriétés)`,
-              `Net worth: ${fullMoney(worth)} (cash and properties)`,
+              en`Net worth: ${fullMoney(worth)} (cash and properties)`,
             )}
           >
             {roundMoney(worth)}
@@ -323,7 +321,7 @@ export default function PlayerHud({
           style={{ "--glyphs": cashText(cash).length } as CSSProperties}
           title={t(
             `Fortune ${money(worth)} · ${lots}`,
-            `Net worth ${money(worth)} · ${lots}`,
+            en`Net worth ${money(worth)} · ${lots}`,
           )}
         >
           <CoinIcon />
@@ -353,11 +351,11 @@ export default function PlayerHud({
                   you
                     ? t(
                         `${lots} : les voir sur le plateau`,
-                        `${lots}: show them on the board`,
+                        en`${lots}: show them on the board`,
                       )
                     : t(
                         `${lots} de ${player.name} : les voir sur le plateau`,
-                        `${lots} of ${player.name}: show them on the board`,
+                        en`${lots} of ${player.name}: show them on the board`,
                       )
                 }
                 title={lots}
@@ -384,7 +382,7 @@ export default function PlayerHud({
               aria-expanded={swapOpen}
               aria-label={t(
                 `${botLabel}. Remplacer ${player.name} par un ami`,
-                `${botLabel}. Replace ${player.name} with a friend`,
+                en`${botLabel}. Replace ${player.name} with a friend`,
               )}
               title={t("Remplacer par un ami", "Replace with a friend")}
               onClick={(event) => onSwap(event.currentTarget)}
@@ -416,7 +414,7 @@ export default function PlayerHud({
               className="bot-swap absent-swap"
               aria-label={t(
                 `${player.name} est absent. Remplacer ${player.name}`,
-                `${player.name} is away. Replace ${player.name}`,
+                en`${player.name} is away. Replace ${player.name}`,
               )}
               title={t(
                 "Donner sa place à quelqu’un d’autre",
@@ -439,10 +437,7 @@ export default function PlayerHud({
               className="player-held-cards"
               role="img"
               title={player.heldCards.map(cardName).join(" · ")}
-              aria-label={t(
-                `${held} carte${held > 1 ? "s" : ""}`,
-                `${held} card${held === 1 ? "" : "s"}`,
-              )}
+              aria-label={cardCount(held)}
             >
               ×{held}
             </span>
@@ -459,7 +454,7 @@ export default function PlayerHud({
           aria-haspopup="dialog"
           aria-label={t(
             `${player.name} : argent, cartes et propriétés`,
-            `${player.name}: cash, cards and properties`,
+            en`${player.name}: cash, cards and properties`,
           )}
           onClick={() => setSheet(true)}
         />

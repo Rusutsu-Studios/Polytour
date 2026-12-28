@@ -48,7 +48,7 @@ import type { AnimationContext, SceneAnimator } from "../director/director.js";
 import { director, useDirector } from "../director/director.js";
 import { stillPlayer } from "../director/stills.js";
 import { isHandheld, onTelevision } from "../display.js";
-import { useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 import type { ClientSettings } from "../settings/store.js";
 import {
   money,
@@ -3282,7 +3282,7 @@ function SaleLabels({
             data-tile={tile}
             aria-label={t(
               `Choisir ${tileName(tile, state.config)} à vendre · ${amount}`,
-              `Choose ${tileName(tile, state.config)} to sell · ${amount}`,
+              en`Choose ${tileName(tile, state.config)} to sell · ${amount}`,
             )}
             aria-pressed={chosen}
             disabled={saleBlocked}

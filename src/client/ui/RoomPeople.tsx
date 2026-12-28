@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Seat } from "../../shared/engine/index.js";
 import type { LobbyState } from "../../shared/protocol/index.js";
-import { ofName, useLocale } from "../i18n.js";
+import { en, ofName, useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import Icon from "./Icon.js";
 import PlayerAvatar from "./PlayerAvatar.js";
@@ -88,7 +88,7 @@ export function RoomLeaderPicker({
                     eligible
                       ? t(
                           `Nommer ${entry.name} chef de salle`,
-                          `Make ${entry.name} the room leader`,
+                          en`Make ${entry.name} the room leader`,
                         )
                       : entry.name
                   }
@@ -190,7 +190,7 @@ export function WaitingRoom({
                   : member.wants !== null
                     ? t(
                         `Veut remplacer ${nameOf(member.wants)}`,
-                        `Wants to replace ${nameOf(member.wants)}`,
+                        en`Wants to replace ${nameOf(member.wants)}`,
                       )
                     : lobby.status === "lobby"
                       ? t("Attend une place libre", "Waiting for an open seat")
@@ -217,7 +217,7 @@ export function WaitingRoom({
                       waiting={pending}
                       aria-label={t(
                         `Accepter ${member.name}`,
-                        `Accept ${member.name}`,
+                        en`Accept ${member.name}`,
                       )}
                       onClick={() => onAdmit(member.id)}
                     >
@@ -230,7 +230,7 @@ export function WaitingRoom({
                       waiting={pending}
                       aria-label={t(
                         `Refuser ${member.name}`,
-                        `Decline ${member.name}`,
+                        en`Decline ${member.name}`,
                       )}
                       onClick={() => onDeny(member.id)}
                     >
@@ -251,7 +251,7 @@ export function WaitingRoom({
                         waiting={pending}
                         aria-label={t(
                           `Donner la place ${ofName(name)} à ${member.name}`,
-                          `Give ${name}’s seat to ${member.name}`,
+                          en`Give ${name}’s seat to ${member.name}`,
                         )}
                         onClick={() => onReplaceBot(member.id, seat)}
                       >
@@ -273,7 +273,7 @@ export function WaitingRoom({
                         waiting={pending}
                         aria-label={t(
                           `Refuser que ${member.name} remplace ${nameOf(member.wants)}`,
-                          `Do not let ${member.name} replace ${nameOf(member.wants)}`,
+                          en`Do not let ${member.name} replace ${nameOf(member.wants)}`,
                         )}
                         onClick={() => onDeclineClaim(member.id)}
                       >
@@ -287,7 +287,7 @@ export function WaitingRoom({
                       waiting={pending}
                       aria-label={t(
                         `Retirer ${member.name} de la salle d’attente`,
-                        `Remove ${member.name} from the waiting room`,
+                        en`Remove ${member.name} from the waiting room`,
                       )}
                       onClick={() => onDeny(member.id)}
                     >
@@ -396,8 +396,8 @@ export function WaitingNotice({
       <span className="spinner" />
       {!entry?.approved
         ? t(
-            `${leaderName ?? "Le chef de salle"} doit accepter votre entrée.`,
-            `${leaderName ?? "The room leader"} needs to let you in.`,
+            `${leaderName ?? t("Le chef de salle", "The room leader")} doit accepter votre entrée.`,
+            en`${leaderName ?? t("Le chef de salle", "The room leader")} needs to let you in.`,
           )
         : lobby?.status === "lobby"
           ? t(

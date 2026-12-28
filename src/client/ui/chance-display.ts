@@ -18,65 +18,39 @@ import {
   UNUSABLE_CARD,
   worldTourRule,
 } from "../../shared/engine/index.js";
-import { translate as t } from "../i18n.js";
+import { en, localeTag, translate as t, words } from "../i18n.js";
 import { money } from "./board-display.js";
+import { lapCount } from "./counts.js";
 
-export const CARD_NAMES: Record<ChanceCard, string> = {
-  "Grand Tour": "Grand tour",
-  Stranded: "Naufrage",
-  "Jet Set": "Jet-set",
-  "Stadium Call": "Direction le championnat",
-  Windfall: "Bonne fortune",
-  "Parking Fine": "Stationnement",
-  Birthday: "Anniversaire",
-  Audit: "Contrôle fiscal",
-  "Guardian Angel": "Ange gardien",
-  Coupon: "Bon de réduction",
-  Earthquake: "Tremblement de terre",
-  "Land Swap": "Échange de terrain",
-  Detour: "Détour",
-  Contractor: "Coup de pouce",
-  "Rescue Boat": "Bateau de secours",
-  Escape: "Carte d’évasion",
-  Charity: "Solidarité",
-  Tailwind: "Vent arrière",
-  "Power Cut": "Coupure de courant",
-  "Forced Sale": "Vente forcée",
-  Shield: "Bouclier",
-  Patron: "Mécène",
-  "Fan Trip": "Supporters",
-  Gift: "Cadeau",
-  "Roll Again": "Rejouez",
-};
-const ENGLISH_CARD_NAMES: Record<ChanceCard, string> = {
-  "Grand Tour": "Grand Tour",
-  Stranded: "Stranded",
-  "Jet Set": "Jet Set",
-  "Stadium Call": "Championship call",
-  Windfall: "Windfall",
-  "Parking Fine": "Parking fine",
-  Birthday: "Birthday",
-  Audit: "Tax audit",
-  "Guardian Angel": "Guardian angel",
-  Coupon: "Rent coupon",
-  Earthquake: "Earthquake",
-  "Land Swap": "Land swap",
-  Detour: "Detour",
-  Contractor: "Contractor",
-  "Rescue Boat": "Rescue boat",
-  Escape: "Escape card",
-  Charity: "Charity",
-  Tailwind: "Tailwind",
-  "Power Cut": "Power cut",
-  "Forced Sale": "Forced sale",
-  Shield: "Shield",
-  Patron: "Patron",
-  "Fan Trip": "Fan trip",
-  Gift: "Gift",
-  "Roll Again": "Roll again",
+const CARD_NAMES: Record<ChanceCard, ReturnType<typeof words>> = {
+  "Grand Tour": words("Grand tour", "Grand Tour"),
+  Stranded: words("Naufrage", "Stranded"),
+  "Jet Set": words("Jet-set", "Jet Set"),
+  "Stadium Call": words("Direction le championnat", "Championship call"),
+  Windfall: words("Bonne fortune", "Windfall"),
+  "Parking Fine": words("Stationnement", "Parking fine"),
+  Birthday: words("Anniversaire", "Birthday"),
+  Audit: words("Contrôle fiscal", "Tax audit"),
+  "Guardian Angel": words("Ange gardien", "Guardian angel"),
+  Coupon: words("Bon de réduction", "Rent coupon"),
+  Earthquake: words("Tremblement de terre", "Earthquake"),
+  "Land Swap": words("Échange de terrain", "Land swap"),
+  Detour: words("Détour", "Detour"),
+  Contractor: words("Coup de pouce", "Contractor"),
+  "Rescue Boat": words("Bateau de secours", "Rescue boat"),
+  Escape: words("Carte d’évasion", "Escape card"),
+  Charity: words("Solidarité", "Charity"),
+  Tailwind: words("Vent arrière", "Tailwind"),
+  "Power Cut": words("Coupure de courant", "Power cut"),
+  "Forced Sale": words("Vente forcée", "Forced sale"),
+  Shield: words("Bouclier", "Shield"),
+  Patron: words("Mécène", "Patron"),
+  "Fan Trip": words("Supporters", "Fan trip"),
+  Gift: words("Cadeau", "Gift"),
+  "Roll Again": words("Rejouez", "Roll again"),
 };
 export function cardName(card: ChanceCard): string {
-  return t(CARD_NAMES[card], ENGLISH_CARD_NAMES[card]);
+  return t(...CARD_NAMES[card]);
 }
 
 /** Extra rules for reference browsing, without exposing the private deck order. */
@@ -97,6 +71,7 @@ export function describeChanceCardDetails(
         "Un bouclier sur la propriété choisie bloque l’attaque et se brise.",
         "A shield on the chosen property blocks the attack and breaks.",
       );
+  const hotelsToo = hotels ? t(", hôtels compris", ", Hotels included") : "";
   const noEffect = t(
     "Sans cible éligible, la carte est défaussée sans effet.",
     "If there is no eligible target, the card is discarded without effect.",
@@ -106,7 +81,7 @@ export function describeChanceCardDetails(
     config.unusableCardPay === true
       ? t(
           `Sans cible éligible, la banque vous verse ${money(CHANCE_AMOUNTS.unusableCard)} à la place.`,
-          `If there is no eligible target, the bank pays you ${money(CHANCE_AMOUNTS.unusableCard)} instead.`,
+          en`If there is no eligible target, the bank pays you ${money(CHANCE_AMOUNTS.unusableCard)} instead.`,
         )
       : noEffect;
   const gifts =
@@ -132,18 +107,26 @@ export function describeChanceCardDetails(
               "Move clockwise and complete a lap. This move does not grant another roll for doubles.",
             ),
       ];
-    case "Stranded":
+    case "Stranded": {
+      const withoutFare =
+        config.escapeCard === true
+          ? t(
+              " Une carte d’évasion permet aussi de repartir sans payer.",
+              " An escape card also lets you leave without paying.",
+            )
+          : "";
       return [
         t(
-          `Ce transfert termine votre tour, sans salaire ni tour complet. La traversée coûte ${money(rules.islandReleaseFee)} ; vous êtes aussi libéré après ${rules.islandMaxFailedEscapes} tentatives de double ratées.${config.escapeCard === true ? " Une carte d’évasion permet aussi de repartir sans payer." : ""}`,
-          `This transfer ends your turn, without salary or lap credit. The fare is ${money(rules.islandReleaseFee)}; you are also released after ${rules.islandMaxFailedEscapes} failed doubles attempts.${config.escapeCard === true ? " An escape card also lets you leave without paying." : ""}`,
+          `Ce transfert termine votre tour, sans salaire ni tour complet. La traversée coûte ${money(rules.islandReleaseFee)} ; vous êtes aussi libéré après ${rules.islandMaxFailedEscapes} tentatives de double ratées.${withoutFare}`,
+          en`This transfer ends your turn, without salary or lap credit. The fare is ${money(rules.islandReleaseFee)}; you are also released after ${rules.islandMaxFailedEscapes} failed doubles attempts.${withoutFare}`,
         ),
       ];
+    }
     case "Jet Set":
       return [
         t(
           `Le trajet suit le sens du jeu : franchir le départ rapporte ${money(config.startSalary)} et compte un tour. Au prochain tour, un vol coûte ${money(ECONOMY.worldTourFee)} ; vous pouvez aussi lancer les dés normalement.`,
-          `Move clockwise: passing Start pays ${money(config.startSalary)} and counts a lap. On your next turn, a flight costs ${money(ECONOMY.worldTourFee)}; you may also roll normally.`,
+          en`Move clockwise: passing Start pays ${money(config.startSalary)} and counts a lap. On your next turn, a flight costs ${money(ECONOMY.worldTourFee)}; you may also roll normally.`,
         ),
         rules.travelToFreeProperties
           ? worldTourRule(config) === "free-and-own"
@@ -164,7 +147,7 @@ export function describeChanceCardDetails(
       return [
         t(
           `Le trajet suit le sens du jeu ; franchir le départ rapporte ${money(config.startSalary)} et compte un tour.`,
-          `Move clockwise; passing Start pays ${money(config.startSalary)} and counts a lap.`,
+          en`Move clockwise; passing Start pays ${money(config.startSalary)} and counts a lap.`,
         ),
         rules.championshipPersists
           ? t(
@@ -173,7 +156,7 @@ export function describeChanceCardDetails(
             )
           : t(
               `Organisez gratuitement le championnat si vous avez une ville éligible. Le déplacer remet le multiplicateur à ×${CHANCE_AMOUNTS.initialHostMultiplier} ; un changement de propriétaire l’annule.`,
-              `Host for free if you have an eligible city. Moving it resets the multiplier to ×${CHANCE_AMOUNTS.initialHostMultiplier}; an ownership change clears it.`,
+              en`Host for free if you have an eligible city. Moving it resets the multiplier to ×${CHANCE_AMOUNTS.initialHostMultiplier}; an ownership change clears it.`,
             ),
         t(
           "Sans ville éligible, vous rejoignez tout de même le championnat, mais ne pouvez pas l’organiser.",
@@ -201,7 +184,7 @@ export function describeChanceCardDetails(
         ? [
             t(
               `Le trajet suit le sens du jeu : franchir le départ rapporte ${money(config.startSalary)} et compte un tour. Le centre des impôts prélève ensuite ${ECONOMY.taxPercent} % de la valeur de vos propriétés.`,
-              `Move clockwise: passing Start pays ${money(config.startSalary)} and counts a lap. The Tax office then charges ${ECONOMY.taxPercent}% of your properties’ value.`,
+              en`Move clockwise: passing Start pays ${money(config.startSalary)} and counts a lap. The Tax office then charges ${ECONOMY.taxPercent}% of your properties’ value.`,
             ),
           ]
         : [
@@ -229,27 +212,34 @@ export function describeChanceCardDetails(
     case "Earthquake":
       return [
         t(
-          `Choisissez une ville adverse construite${hotels ? ", hôtels compris" : ""}. Les terrains nus et les plages sont exclus. Le niveau retiré n’est pas remboursé.`,
-          `Choose an opponent’s built city${hotels ? ", including Hotels" : ""}. Bare land and beaches are excluded. The removed level is not refunded.`,
+          `Choisissez une ville adverse construite${hotelsToo}. Les terrains nus et les plages sont exclus. Le niveau retiré n’est pas remboursé.`,
+          en`Choose an opponent’s built city${hotelsToo}. Bare land and beaches are excluded. The removed level is not refunded.`,
         ),
         shielded,
         noTarget,
       ];
-    case "Forced Sale":
+    case "Forced Sale": {
+      const lastLevel = hotels
+        ? t(
+            " Un hôtel perd seulement son dernier niveau, remboursé de la même façon.",
+            " A Hotel only loses its top level, refunded the same way.",
+          )
+        : "";
       return [
         t(
-          `Choisissez une propriété adverse, plages comprises. Son propriétaire la revend à la banque pour ${sale} % de sa valeur.${hotels ? " Un hôtel perd seulement son dernier niveau, remboursé de la même façon." : ""}`,
-          `Choose an opponent’s property, beaches included. Its owner sells it to the bank for ${sale}% of its value.${hotels ? " A Hotel only loses its top level, refunded the same way." : ""}`,
+          `Choisissez une propriété adverse, plages comprises. Son propriétaire la revend à la banque pour ${sale} % de sa valeur.${lastLevel}`,
+          en`Choose an opponent’s property, beaches included. Its owner sells it to the bank for ${sale}% of its value.${lastLevel}`,
         ),
         shielded,
         noTarget,
       ];
+    }
     case "Shield":
       if (lapShield)
         return [
           t(
             `Choisissez une de vos propriétés. Jusqu’à ce que vous ayez franchi le départ ${CHANCE_AMOUNTS.shieldLaps} fois, aucun adversaire ne peut la racheter ni la viser avec un tremblement de terre, une coupure de courant, une vente forcée ou un échange de terrain.`,
-            `Choose one of your properties. Until you have passed Start ${CHANCE_AMOUNTS.shieldLaps} times, no opponent can buy it out or aim an earthquake, a power cut, a forced sale or a land swap at it.`,
+            en`Choose one of your properties. Until you have passed Start ${CHANCE_AMOUNTS.shieldLaps} times, no opponent can buy it out or aim an earthquake, a power cut, a forced sale or a land swap at it.`,
           ),
           t(
             "Le loyer ne change pas. Si vous vendez, offrez ou échangez cette propriété, le bouclier disparaît.",
@@ -277,17 +267,19 @@ export function describeChanceCardDetails(
       return [
         t(
           `Le trajet suit le sens du jeu ; franchir le départ rapporte ${money(config.startSalary)}. Payez le loyer de la ville hôte si elle ne vous appartient pas. Sans championnat organisé, la carte n’a aucun effet. Cette carte est rare.`,
-          `Move clockwise; passing Start pays ${money(config.startSalary)}. Pay the host city’s rent unless you own it. With no championship hosted, the card has no effect. This card is rare.`,
+          en`Move clockwise; passing Start pays ${money(config.startSalary)}. Pay the host city’s rent unless you own it. With no championship hosted, the card has no effect. This card is rare.`,
         ),
       ];
-    case "Gift":
+    case "Gift": {
+      const hotelsAnd = hotels ? t("hôtels et ", "Hotels and ") : "";
       return [
         t(
-          `Choisissez une de vos villes, hors ${hotels ? "hôtels et " : ""}plages. Elle revient avec ses bâtiments à l’adversaire qui a le moins de cash ; en cas d’égalité, le premier dans l’ordre des tours.`,
-          `Choose one of your cities, except ${hotels ? "Hotels and " : ""}beaches. It goes with its buildings to the opponent with the least cash; if tied, the first in turn order.`,
+          `Choisissez une de vos villes, hors ${hotelsAnd}plages. Elle revient avec ses bâtiments à l’adversaire qui a le moins de cash ; en cas d’égalité, le premier dans l’ordre des tours.`,
+          en`Choose one of your cities, except ${hotelsAnd}beaches. It goes with its buildings to the opponent with the least cash; if tied, the first in turn order.`,
         ),
         noEffect,
       ];
+    }
     case "Roll Again":
       return [
         t(
@@ -332,16 +324,21 @@ export function describeChanceCardDetails(
       return [
         t(
           `Un dé décide du nombre de cases, de 1 à 6. Franchir le départ rapporte ${money(config.startSalary)} et compte un tour. Ce déplacement ne donne pas de lancer supplémentaire sur un double.${startRoll}`,
-          `A die decides how many spaces, from 1 to 6. Passing Start pays ${money(config.startSalary)} and counts a lap. This move does not grant another roll for doubles.${startRoll}`,
+          en`A die decides how many spaces, from 1 to 6. Passing Start pays ${money(config.startSalary)} and counts a lap. This move does not grant another roll for doubles.${startRoll}`,
         ),
       ];
     }
     case "Power Cut":
       return [
-        t(
-          `Choisissez une ville adverse${hotels ? ", hôtels compris" : ""}. Elle ne rapporte aucun loyer ${powerCutLaps(config) === 1 ? "jusqu’au prochain passage de son propriétaire par le départ" : `tant que son propriétaire n’a pas franchi le départ ${powerCutLaps(config)} fois`}. Un nouveau propriétaire rétablit le courant ; les plages sont exclues.`,
-          `Choose an opponent’s city${hotels ? ", Hotels included" : ""}. It earns no rent until its owner ${powerCutLaps(config) === 1 ? "next passes Start" : `has passed Start ${powerCutLaps(config)} times`}. A new owner restores the power; beaches are excluded.`,
-        ),
+        powerCutLaps(config) === 1
+          ? t(
+              `Choisissez une ville adverse${hotelsToo}. Elle ne rapporte aucun loyer jusqu’au prochain passage de son propriétaire par le départ. Un nouveau propriétaire rétablit le courant ; les plages sont exclues.`,
+              en`Choose an opponent’s city${hotelsToo}. It earns no rent until its owner next passes Start. A new owner restores the power; beaches are excluded.`,
+            )
+          : t(
+              `Choisissez une ville adverse${hotelsToo}. Elle ne rapporte aucun loyer tant que son propriétaire n’a pas franchi le départ ${powerCutLaps(config)} fois. Un nouveau propriétaire rétablit le courant ; les plages sont exclues.`,
+              en`Choose an opponent’s city${hotelsToo}. It earns no rent until its owner has passed Start ${powerCutLaps(config)} times. A new owner restores the power; beaches are excluded.`,
+            ),
         shielded,
         noTarget,
       ];
@@ -355,11 +352,11 @@ export function describeChanceCardDetails(
           : hotels
             ? t(
                 `Avant votre premier tour complet, la limite est de ${rules.firstLapHouseCap} maisons. Après un tour complet, cette carte peut offrir l’hôtel sans attendre un retour sur la ville.`,
-                `Before your first completed lap, the limit is ${rules.firstLapHouseCap} houses. After a lap, this card can grant a Hotel without waiting to revisit the city.`,
+                en`Before your first completed lap, the limit is ${rules.firstLapHouseCap} houses. After a lap, this card can grant a Hotel without waiting to revisit the city.`,
               )
             : t(
                 `Avant votre premier tour complet, la limite est de ${rules.firstLapHouseCap} maisons. Ensuite, elle est de ${cityTopLevel(config)} maisons.`,
-                `Before your first completed lap, the limit is ${rules.firstLapHouseCap} houses. After it, the limit is ${cityTopLevel(config)} houses.`,
+                en`Before your first completed lap, the limit is ${rules.firstLapHouseCap} houses. After it, the limit is ${cityTopLevel(config)} houses.`,
               ),
         hotels
           ? t(
@@ -434,7 +431,7 @@ export function describeCard(
       badge: `+ ${money(paid)}`,
       short: t(
         `Aucune cible : la banque vous verse ${money(paid)}.`,
-        `No target: the bank pays you ${money(paid)}.`,
+        en`No target: the bank pays you ${money(paid)}.`,
       ),
       text: t(
         "Cette carte n’a aucune cible pour l’instant : la banque vous verse cette somme à la place.",
@@ -484,6 +481,7 @@ export function describeChanceCard(
   // Landmarks guard prototype rooms; Hotels guard reference rooms from transfers.
   const reference = rules.topLevel === 4;
   const hotels = config.hotelsAllowed !== false;
+  const hotelsToo = hotels ? t(", hôtels compris", ", Hotels included") : "";
   switch (card) {
     case "Grand Tour": {
       const salary = money(config.startSalary);
@@ -491,38 +489,47 @@ export function describeChanceCard(
       // Both amounts follow the room's salary, so the card shows one and the other.
       const times =
         config.startLandingBonus === true
-          ? t(
-              `${ECONOMY.startLandingPercent / 100}`.replace(".", ","),
-              `${ECONOMY.startLandingPercent / 100}`,
+          ? new Intl.NumberFormat(localeTag()).format(
+              ECONOMY.startLandingPercent / 100,
             )
           : null;
+      const again = config.startExtraRoll === true;
       return {
         ...base,
         tone: "travel",
         badge:
           times === null
             ? t("Retour au départ", "Back to Start")
-            : t(`${times} fois votre salaire`, `${times} times your salary`),
-        short:
-          config.startExtraRoll === true
-            ? t(
-                "Allez au Départ, touchez votre salaire et rejouez.",
-                "Go to Start, collect your salary and roll again.",
-              )
-            : t(
-                "Allez au Départ et touchez votre salaire.",
-                "Go to Start and collect your salary.",
-              ),
+            : t(`${times} fois votre salaire`, en`${times} times your salary`),
+        short: again
+          ? t(
+              "Allez au Départ, touchez votre salaire et rejouez.",
+              "Go to Start, collect your salary and roll again.",
+            )
+          : t(
+              "Allez au Départ et touchez votre salaire.",
+              "Go to Start and collect your salary.",
+            ),
         text:
           times === null
-            ? t(
-                `Rejoignez le Départ : vous touchez votre salaire de ${salary}${config.startExtraRoll === true ? " et vous rejouez" : ""}.`,
-                `Go to Start: you collect your ${salary} salary${config.startExtraRoll === true ? " and roll again" : ""}.`,
-              )
-            : t(
-                `Rejoignez le Départ : vous touchez ${times} fois votre salaire de ${salary}, soit ${landing}${config.startExtraRoll === true ? ", et vous rejouez" : ""}.`,
-                `Go to Start: you collect ${times} times your ${salary} salary, which is ${landing}${config.startExtraRoll === true ? ", and roll again" : ""}.`,
-              ),
+            ? again
+              ? t(
+                  `Rejoignez le Départ : vous touchez votre salaire de ${salary} et vous rejouez.`,
+                  en`Go to Start: you collect your ${salary} salary and roll again.`,
+                )
+              : t(
+                  `Rejoignez le Départ : vous touchez votre salaire de ${salary}.`,
+                  en`Go to Start: you collect your ${salary} salary.`,
+                )
+            : again
+              ? t(
+                  `Rejoignez le Départ : vous touchez ${times} fois votre salaire de ${salary}, soit ${landing}, et vous rejouez.`,
+                  en`Go to Start: you collect ${times} times your ${salary} salary, which is ${landing}, and roll again.`,
+                )
+              : t(
+                  `Rejoignez le Départ : vous touchez ${times} fois votre salaire de ${salary}, soit ${landing}.`,
+                  en`Go to Start: you collect ${times} times your ${salary} salary, which is ${landing}.`,
+                ),
       };
     }
     case "Stranded":
@@ -531,10 +538,16 @@ export function describeChanceCard(
         tone: "cost",
         badge: t("Escale sur l’île", "Go to the Island"),
         short: t("Allez sur l’île.", "Go to the Island."),
-        text: t(
-          `Rejoignez l’Île paisible. Repartez avec un double, en payant la traversée${config.escapeCard === true ? ", avec une carte d’évasion" : ""} ou grâce au bateau de secours.`,
-          `Move to the Island. Leave by rolling doubles, paying the fare${config.escapeCard === true ? ", using an escape card" : ""} or when the rescue boat calls.`,
-        ),
+        text:
+          config.escapeCard === true
+            ? t(
+                "Rejoignez l’Île paisible. Repartez avec un double, en payant la traversée, avec une carte d’évasion ou grâce au bateau de secours.",
+                "Move to the Island. Leave by rolling doubles, paying the fare, using an escape card or when the rescue boat calls.",
+              )
+            : t(
+                "Rejoignez l’Île paisible. Repartez avec un double, en payant la traversée ou grâce au bateau de secours.",
+                "Move to the Island. Leave by rolling doubles, paying the fare or when the rescue boat calls.",
+              ),
       };
     case "Jet Set":
       return {
@@ -556,11 +569,11 @@ export function describeChanceCard(
         text: reference
           ? t(
               `Rejoignez le Championnat. Organisez-le dans une de vos villes : ${money(rules.championshipFee)} pour le déplacer, gratuit pour le renouveler. Chaque édition ajoute ×1 au loyer, jusqu’à ×${rules.maxHostMultiplier}.`,
-              `Move to the Championship. Host it in one of your cities: ${money(rules.championshipFee)} to move it, free to renew it. Each edition adds ×1 to the rent, up to ×${rules.maxHostMultiplier}.`,
+              en`Move to the Championship. Host it in one of your cities: ${money(rules.championshipFee)} to move it, free to renew it. Each edition adds ×1 to the rent, up to ×${rules.maxHostMultiplier}.`,
             )
           : t(
               `Rejoignez le Championnat. Une ville éligible, hors monuments, peut l’accueillir : son loyer sera multiplié jusqu’à ×${rules.maxHostMultiplier}.`,
-              `Move to the Championship. An eligible city without a landmark can host it, multiplying its rent up to ×${rules.maxHostMultiplier}.`,
+              en`Move to the Championship. An eligible city without a landmark can host it, multiplying its rent up to ×${rules.maxHostMultiplier}.`,
             ),
       };
     case "Windfall":
@@ -569,7 +582,7 @@ export function describeChanceCard(
         badge: `+ ${money(CHANCE_AMOUNTS.windfall)}`,
         short: t(
           `Recevez ${money(CHANCE_AMOUNTS.windfall)} de la banque.`,
-          `Collect ${money(CHANCE_AMOUNTS.windfall)} from the bank.`,
+          en`Collect ${money(CHANCE_AMOUNTS.windfall)} from the bank.`,
         ),
         text: t(
           "La banque vous verse cette somme.",
@@ -583,7 +596,7 @@ export function describeChanceCard(
         badge: `- ${money(CHANCE_AMOUNTS.fine)}`,
         short: t(
           `Payez ${money(CHANCE_AMOUNTS.fine)}.`,
-          `Pay ${money(CHANCE_AMOUNTS.fine)}.`,
+          en`Pay ${money(CHANCE_AMOUNTS.fine)}.`,
         ),
         text: t(
           "Réglez cette amende de stationnement à la banque.",
@@ -595,11 +608,11 @@ export function describeChanceCard(
         ...base,
         badge: t(
           `${money(CHANCE_AMOUNTS.birthday)} par adversaire`,
-          `${money(CHANCE_AMOUNTS.birthday)} from each opponent`,
+          en`${money(CHANCE_AMOUNTS.birthday)} from each opponent`,
         ),
         short: t(
           `Recevez ${money(CHANCE_AMOUNTS.birthday)} de chaque adversaire.`,
-          `Collect ${money(CHANCE_AMOUNTS.birthday)} from each opponent.`,
+          en`Collect ${money(CHANCE_AMOUNTS.birthday)} from each opponent.`,
         ),
         text: t(
           "Chaque adversaire encore en jeu vous offre cette somme, selon les règles de cadeaux de la salle.",
@@ -623,11 +636,11 @@ export function describeChanceCard(
         tone: "cost",
         short: t(
           `Payez ${CHANCE_AMOUNTS.auditPercent} % de votre cash.`,
-          `Pay ${CHANCE_AMOUNTS.auditPercent}% of your cash.`,
+          en`Pay ${CHANCE_AMOUNTS.auditPercent}% of your cash.`,
         ),
         badge: t(
           `${CHANCE_AMOUNTS.auditPercent} % de votre cash`,
-          `${CHANCE_AMOUNTS.auditPercent}% of your cash`,
+          en`${CHANCE_AMOUNTS.auditPercent}% of your cash`,
         ),
         text: t(
           "Payez à la banque cette part de votre trésorerie positive.",
@@ -670,8 +683,8 @@ export function describeChanceCard(
         ),
         text: reference
           ? t(
-              `Choisissez une ville adverse construite pour lui retirer un niveau${hotels ? ", hôtels compris" : ""}.`,
-              `Choose an opponent’s built city to remove one building level${hotels ? ", Hotels included" : ""}.`,
+              `Choisissez une ville adverse construite pour lui retirer un niveau${hotelsToo}.`,
+              en`Choose an opponent’s built city to remove one building level${hotelsToo}.`,
             )
           : t(
               "Si une ville adverse est éligible, choisissez-la pour retirer un niveau de construction. Les monuments sont protégés.",
@@ -688,10 +701,15 @@ export function describeChanceCard(
           "Swap a city with an opponent.",
         ),
         text: reference
-          ? t(
-              `Votre ville éligible la moins chère peut être échangée contre une ville adverse de prix égal ou inférieur${hotels ? ", hors hôtels" : ""}.`,
-              `Swap your cheapest eligible city for an opponent’s city of equal or lower land price.${hotels ? " Hotels are excluded." : ""}`,
-            )
+          ? hotels
+            ? t(
+                "Votre ville éligible la moins chère peut être échangée contre une ville adverse de prix égal ou inférieur, hors hôtels.",
+                "Swap your cheapest eligible city for an opponent’s city of equal or lower land price. Hotels are excluded.",
+              )
+            : t(
+                "Votre ville éligible la moins chère peut être échangée contre une ville adverse de prix égal ou inférieur.",
+                "Swap your cheapest eligible city for an opponent’s city of equal or lower land price.",
+              )
           : t(
               "Votre ville éligible la moins chère peut être échangée contre une ville adverse de prix égal ou inférieur, hors monuments.",
               "Swap your cheapest eligible city for an opponent’s city of equal or lower land price. Landmarks are excluded.",
@@ -705,8 +723,8 @@ export function describeChanceCard(
       return {
         ...base,
         tone: "travel",
-        badge: t(`Reculez de ${back} cases`, `Move back ${back} spaces`),
-        short: t(`Reculez de ${back} cases.`, `Move back ${back} spaces.`),
+        badge: t(`Reculez de ${back} cases`, en`Move back ${back} spaces`),
+        short: t(`Reculez de ${back} cases.`, en`Move back ${back} spaces.`),
         text: t(
           "Reculez, puis appliquez l’effet de votre nouvelle case.",
           "Move back, then resolve the space you land on.",
@@ -717,8 +735,11 @@ export function describeChanceCard(
       return {
         ...base,
         tone: "travel",
-        badge: t(`Avancez de ${steps} cases`, `Move forward ${steps} spaces`),
-        short: t(`Avancez de ${steps} cases.`, `Move forward ${steps} spaces.`),
+        badge: t(`Avancez de ${steps} cases`, en`Move forward ${steps} spaces`),
+        short: t(
+          `Avancez de ${steps} cases.`,
+          en`Move forward ${steps} spaces.`,
+        ),
         text: t(
           "Avancez, puis appliquez l’effet de votre nouvelle case.",
           "Move forward, then resolve the space you land on.",
@@ -733,10 +754,15 @@ export function describeChanceCard(
           "Forcez un adversaire à vendre une propriété.",
           "Force an opponent to sell a property.",
         ),
-        text: t(
-          `Choisissez une propriété adverse : elle retourne à la banque et son propriétaire est remboursé.${hotels ? " Un hôtel perd seulement un niveau." : ""}`,
-          `Choose an opponent’s property: it returns to the bank and its owner is refunded.${hotels ? " A Hotel only loses one level." : ""}`,
-        ),
+        text: hotels
+          ? t(
+              "Choisissez une propriété adverse : elle retourne à la banque et son propriétaire est remboursé. Un hôtel perd seulement un niveau.",
+              "Choose an opponent’s property: it returns to the bank and its owner is refunded. A Hotel only loses one level.",
+            )
+          : t(
+              "Choisissez une propriété adverse : elle retourne à la banque et son propriétaire est remboursé.",
+              "Choose an opponent’s property: it returns to the bank and its owner is refunded.",
+            ),
       };
     case "Shield":
       if (shieldRule(config) === "laps") {
@@ -744,14 +770,17 @@ export function describeChanceCard(
         return {
           ...base,
           tone: "keep",
-          badge: t(`Protection pendant ${laps} tours`, `Safe for ${laps} laps`),
+          badge: t(
+            `Protection pendant ${laps} tours`,
+            en`Safe for ${laps} laps`,
+          ),
           short: t(
             `Protégez une de vos propriétés pendant ${laps} tours.`,
-            `Protect one of your properties for ${laps} laps.`,
+            en`Protect one of your properties for ${laps} laps.`,
           ),
           text: t(
             `Un bouclier flotte sur la propriété choisie : ni attaque ni rachat pendant vos ${laps} prochains tours de plateau.`,
-            `A shield floats over the chosen property: no attack or buyout for your next ${laps} laps.`,
+            en`A shield floats over the chosen property: no attack or buyout for your next ${laps} laps.`,
           ),
         };
       }
@@ -829,17 +858,23 @@ export function describeChanceCard(
         ...base,
         tone: "cost",
         badge: t(
-          `Aucun loyer pendant ${laps} tour${laps === 1 ? "" : "s"}`,
-          `No rent for ${laps} lap${laps === 1 ? "" : "s"}`,
+          `Aucun loyer pendant ${lapCount(laps)}`,
+          en`No rent for ${lapCount(laps)}`,
         ),
         short: t(
           "Coupez le courant d’une ville adverse.",
           "Cut the power of an opponent’s city.",
         ),
-        text: t(
-          `Choisissez une ville adverse : elle ne rapporte plus de loyer pendant ${laps === 1 ? "un tour" : `${laps} tours`} de son propriétaire.`,
-          `Choose an opponent’s city: it earns no rent for its owner’s next ${laps === 1 ? "lap" : `${laps} laps`}.`,
-        ),
+        text:
+          laps === 1
+            ? t(
+                "Choisissez une ville adverse : elle ne rapporte plus de loyer pendant un tour de son propriétaire.",
+                "Choose an opponent’s city: it earns no rent for its owner’s next lap.",
+              )
+            : t(
+                `Choisissez une ville adverse : elle ne rapporte plus de loyer pendant ${laps} tours de son propriétaire.`,
+                en`Choose an opponent’s city: it earns no rent for its owner’s next ${laps} laps.`,
+              ),
       };
     }
     case "Contractor":
@@ -887,7 +922,7 @@ export function describeChanceCard(
         badge: `- ${money(CHANCE_AMOUNTS.charity)}`,
         short: t(
           `Donnez ${money(CHANCE_AMOUNTS.charity)} à l’adversaire le plus pauvre.`,
-          `Give ${money(CHANCE_AMOUNTS.charity)} to the poorest opponent.`,
+          en`Give ${money(CHANCE_AMOUNTS.charity)} to the poorest opponent.`,
         ),
         text: t(
           "Vous offrez cette somme à l’adversaire encore en jeu qui possède le moins de cash, selon les règles de cadeaux de la salle.",

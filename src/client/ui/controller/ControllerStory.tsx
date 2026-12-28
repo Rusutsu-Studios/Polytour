@@ -6,12 +6,13 @@ import {
   type Seat,
 } from "../../../shared/engine/index.js";
 import { useDirector } from "../../director/director.js";
-import { ofName, translate as t, useLocale } from "../../i18n.js";
+import { en, ofName, translate as t, useLocale } from "../../i18n.js";
 import { money, playerStyle, tileName } from "../board-display.js";
 import type { Card } from "../CardArt.js";
 import { cardReach, describeCardNews } from "../card-news.js";
 import { cardName, describeCard } from "../chance-display.js";
 import { describeAim, describeSale } from "../choice-news.js";
+import { spaceCount } from "../counts.js";
 import DiceFaces from "../DiceFaces.js";
 import DrawnCard from "../DrawnCard.js";
 import { eventText } from "../game-log.js";
@@ -101,7 +102,7 @@ function sceneOf(
             title:
               seat === me
                 ? t("Vous commencez !", "You go first!")
-                : t(`${name(seat)} commence !`, `${name(seat)} goes first!`),
+                : t(`${name(seat)} commence !`, en`${name(seat)} goes first!`),
           }
         : {
             seat: seats[0] ?? seat,
@@ -126,7 +127,7 @@ function sceneOf(
             ? t("Les dés roulent…", "The dice are rolling…")
             : t(
                 `${name(event.seat)} lance les dés…`,
-                `${name(event.seat)} rolls the dice…`,
+                en`${name(event.seat)} rolls the dice…`,
               ),
         tag: revealed && event.isDouble ? t("Double !", "Doubles!") : undefined,
         fact: !revealed
@@ -140,11 +141,7 @@ function sceneOf(
     }
     case "PlayerMoved": {
       const steps = event.steps ?? 0;
-      const count = Math.abs(steps);
-      const spaces = {
-        fr: `${count} case${count > 1 ? "s" : ""}`,
-        en: `${count} space${count > 1 ? "s" : ""}`,
-      };
+      const spaces = spaceCount(Math.abs(steps));
       const paid = context.salary?.event.amount;
       const who = name(event.seat);
       const mine = event.seat === me;
@@ -161,29 +158,23 @@ function sceneOf(
           steps === 0
             ? mine
               ? t("Vous changez de case", "You move to another space")
-              : t(`${who} change de case`, `${who} moves to another space`)
+              : t(`${who} change de case`, en`${who} moves to another space`)
             : steps > 0
               ? mine
-                ? t(`Vous avancez de ${spaces.fr}`, `You move ${spaces.en}`)
-                : t(
-                    `${who} avance de ${spaces.fr}`,
-                    `${who} moves ${spaces.en}`,
-                  )
+                ? t(`Vous avancez de ${spaces}`, en`You move ${spaces}`)
+                : t(`${who} avance de ${spaces}`, en`${who} moves ${spaces}`)
               : mine
-                ? t(
-                    `Vous reculez de ${spaces.fr}`,
-                    `You move back ${spaces.en}`,
-                  )
+                ? t(`Vous reculez de ${spaces}`, en`You move back ${spaces}`)
                 : t(
-                    `${who} recule de ${spaces.fr}`,
-                    `${who} moves back ${spaces.en}`,
+                    `${who} recule de ${spaces}`,
+                    en`${who} moves back ${spaces}`,
                   ),
         fact:
           paid === undefined
             ? undefined
             : t(
                 `Salaire au passage du départ : ${money(paid)}`,
-                `Salary for passing Start: ${money(paid)}`,
+                en`Salary for passing Start: ${money(paid)}`,
               ),
       };
     }
@@ -228,16 +219,16 @@ function sceneOf(
           event.seat === me
             ? t(
                 `Vous payez le loyer à ${name(event.owner)}`,
-                `You pay rent to ${name(event.owner)}`,
+                en`You pay rent to ${name(event.owner)}`,
               )
             : event.owner === me
               ? t(
                   `${name(event.seat)} vous paie un loyer`,
-                  `${name(event.seat)} pays you rent`,
+                  en`${name(event.seat)} pays you rent`,
                 )
               : t(
                   `${name(event.seat)} paie le loyer à ${name(event.owner)}`,
-                  `${name(event.seat)} pays rent to ${name(event.owner)}`,
+                  en`${name(event.seat)} pays rent to ${name(event.owner)}`,
                 ),
         // For everybody else it is simply an amount that changes hands.
         amount: event.owner === me ? event.amount : -event.amount,
@@ -259,7 +250,7 @@ function sceneOf(
             ? t("Vous partez sur l’île", "You go to the Island")
             : t(
                 `${name(event.seat)} part sur l’île`,
-                `${name(event.seat)} goes to the Island`,
+                en`${name(event.seat)} goes to the Island`,
               ),
         fact:
           event.reason === "triple-double"
@@ -275,17 +266,17 @@ function sceneOf(
             ? t("Pas assez d’argent", "Not enough cash")
             : t(
                 `${name(event.seat)} n’a pas assez d’argent`,
-                `${name(event.seat)} doesn’t have enough cash`,
+                en`${name(event.seat)} doesn’t have enough cash`,
               ),
         fact:
           event.purchase === "buyout"
             ? t(
                 `Pour racheter ${tileName(event.tile, state.config)}.`,
-                `To buy out ${tileName(event.tile, state.config)}.`,
+                en`To buy out ${tileName(event.tile, state.config)}.`,
               )
             : t(
                 `Pour acheter ${tileName(event.tile, state.config)}.`,
-                `To buy ${tileName(event.tile, state.config)}.`,
+                en`To buy ${tileName(event.tile, state.config)}.`,
               ),
       };
     case "CardAimed": {
@@ -316,7 +307,7 @@ function sceneOf(
             ? t("Vous êtes en faillite", "You are bankrupt")
             : t(
                 `${name(event.seat)} est en faillite`,
-                `${name(event.seat)} is bankrupt`,
+                en`${name(event.seat)} is bankrupt`,
               ),
       };
     default:
@@ -358,18 +349,18 @@ function moneyScene(
           ? t("Vous recevez de l’argent", "You get money")
           : t(
               `Vous recevez de l’argent ${ofName(name(other))}`,
-              `You get money from ${name(other)}`,
+              en`You get money from ${name(other)}`,
             )
-        : t(`${name(seat)} reçoit de l’argent`, `${name(seat)} gets money`)
+        : t(`${name(seat)} reçoit de l’argent`, en`${name(seat)} gets money`)
       : mine
         ? other === null
           ? t("Vous payez la banque", "You pay the bank")
-          : t(`Vous payez ${name(other)}`, `You pay ${name(other)}`)
+          : t(`Vous payez ${name(other)}`, en`You pay ${name(other)}`)
         : other === null
-          ? t(`${name(seat)} paie la banque`, `${name(seat)} pays the bank`)
+          ? t(`${name(seat)} paie la banque`, en`${name(seat)} pays the bank`)
           : t(
               `${name(seat)} paie ${name(other)}`,
-              `${name(seat)} pays ${name(other)}`,
+              en`${name(seat)} pays ${name(other)}`,
             ),
     amount: gain ? amount : -amount,
   };

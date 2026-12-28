@@ -17,7 +17,7 @@ import {
   taxDue,
   worldTourRule,
 } from "../../shared/engine/index.js";
-import { useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 import { money, PLAYER_COLORS, tileName } from "./board-display.js";
 import raft from "./held/escape.webp";
 import Icon from "./Icon.js";
@@ -171,7 +171,7 @@ export default function SpaceCard({
               <Now>
                 {t(
                   `Libre d’office après ${rules.islandMaxFailedEscapes} lancers ratés`,
-                  `Free anyway after ${rules.islandMaxFailedEscapes} failed rolls`,
+                  en`Free anyway after ${rules.islandMaxFailedEscapes} failed rolls`,
                 )}
               </Now>
             </>
@@ -310,7 +310,7 @@ export default function SpaceCard({
         const facts: Fact[] = [
           {
             icon: "bank",
-            value: t(`${ECONOMY.taxPercent} %`, `${ECONOMY.taxPercent}%`),
+            value: t(`${ECONOMY.taxPercent} %`, en`${ECONOMY.taxPercent}%`),
             label: t("de vos investissements", "of what you invested"),
           },
         ];

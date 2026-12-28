@@ -2,15 +2,15 @@ import { useEffect, useId, useState } from "react";
 import { appleSound, isAppleTouch, sessionFor } from "../audio/apple-sound.js";
 import { MUSIC, SOUND_IDS } from "../audio/catalogue.js";
 import { readSound, type SoundReport } from "../audio/sound-report.js";
-import { type translate, useLocale } from "../i18n.js";
+import { en, type translate, useLocale, words } from "../i18n.js";
 import { useSettings } from "../settings/store.js";
 
 const READ_EVERY = 500;
 
 const PATHS = {
-  "web-audio": ["Web Audio (iPhone)", "Web Audio (iPhone)"],
-  player: ["Lecteur du navigateur", "Browser player"],
-  television: ["Vidéo (téléviseur)", "Video (television)"],
+  "web-audio": words("Web Audio (iPhone)", "Web Audio (iPhone)"),
+  player: words("Lecteur du navigateur", "Browser player"),
+  television: words("Vidéo (téléviseur)", "Video (television)"),
 } as const;
 
 /** The word of the browser stays: it is what a search for an answer needs. */
@@ -83,7 +83,7 @@ function sessionLabel(
   // Before a touch nothing has been asked.
   return type === asked || appleSound.gestures === 0
     ? type
-    : `${type}${t(`, ${asked} refusé`, `, ${asked} refused`)}`;
+    : `${type}${t(`, ${asked} refusé`, en`, ${asked} refused`)}`;
 }
 
 /**
@@ -101,8 +101,7 @@ export default function SoundDebug() {
   }, []);
   const apple = isAppleTouch(navigator);
   const { late = null, behind = 0 } = report?.music ?? {};
-  const [pathFr, pathEn] =
-    PATHS[report?.path ?? (apple ? "web-audio" : "player")];
+  const path = PATHS[report?.path ?? (apple ? "web-audio" : "player")];
   // An iPhone opens its output before the code that plays anything has come.
   const { context } = appleSound;
   const output =
@@ -115,10 +114,8 @@ export default function SoundDebug() {
     });
   const rows: (readonly [string, string])[] = [
     [
-      t("Lecture", "Player"),
-      [t(pathFr, pathEn), apple && version(navigator)]
-        .filter(Boolean)
-        .join(" · "),
+      t("Lecture", "Playback"),
+      [t(...path), apple && version(navigator)].filter(Boolean).join(" · "),
     ],
     [
       t("Sortie", "Output"),
@@ -129,7 +126,7 @@ export default function SoundDebug() {
       t("Retard", "Late by"),
       late === null
         ? "-"
-        : `${Math.round(late)} ms${behind ? t(` · télévision ${behind} ms`, ` · television ${behind} ms`) : ""}`,
+        : `${Math.round(late)} ms${behind ? t(` · télévision ${behind} ms`, en` · television ${behind} ms`) : ""}`,
     ],
     [
       t("Bruitages", "Effects"),

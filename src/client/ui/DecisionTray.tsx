@@ -19,7 +19,7 @@ import {
   previewPropertyRent,
   type Seat,
 } from "../../shared/engine/index.js";
-import { useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 import { usePhoneScreen } from "../phone-screen.js";
 import ActionButton from "./ActionButton.js";
 import { levelName, money, PLAYER_COLORS, tileName } from "./board-display.js";
@@ -296,7 +296,7 @@ export default function DecisionTray({
                 {shortfall
                   ? t(
                       `Prochain niveau : ${levelName(shortfall.level)}`,
-                      `Next level: ${levelName(shortfall.level)}`,
+                      en`Next level: ${levelName(shortfall.level)}`,
                     )
                   : resort
                     ? t("Plage", "Beach")
@@ -310,7 +310,7 @@ export default function DecisionTray({
                   style={{ color: PLAYER_COLORS[owner.seat] }}
                   aria-hidden="true"
                 />
-                {t(`À ${owner.name}`, `Owned by ${owner.name}`)}
+                {t(`À ${owner.name}`, en`Owned by ${owner.name}`)}
               </span>
             )}
             <RentEffects effects={effects} />
@@ -331,7 +331,7 @@ export default function DecisionTray({
               <Icon name="arrow" size={24} />
               <PlayerAvatar seat={seat} />
               <span className="sr-only">
-                {t(`À ${owner.name}`, `Owned by ${owner.name}`)}
+                {t(`À ${owner.name}`, en`Owned by ${owner.name}`)}
               </span>
             </span>
           )}
@@ -384,7 +384,7 @@ export default function DecisionTray({
                           legal
                             ? t(
                                 `${actionLabel(action, state)} · loyer futur ${money(rent)}`,
-                                `${actionLabel(action, state)} · future rent ${money(rent)}`,
+                                en`${actionLabel(action, state)} · future rent ${money(rent)}`,
                               )
                             : `${levelName(action.level)} · ${lockedReason(action.level)}`
                         }

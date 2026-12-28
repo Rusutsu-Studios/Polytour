@@ -1,5 +1,5 @@
 import type { LobbyState } from "../../../shared/protocol/index.js";
-import { translate as t } from "../../i18n.js";
+import { en, translate as t } from "../../i18n.js";
 import ActionButton from "../ActionButton.js";
 import Icon from "../Icon.js";
 import "./TvDoor.css";
@@ -22,7 +22,7 @@ export default function TvDoor({
         <h1>
           {t(
             `${leader} doit accepter cette télé.`,
-            `${leader} needs to let this TV in.`,
+            en`${leader} needs to let this TV in.`,
           )}
         </h1>
         <p>

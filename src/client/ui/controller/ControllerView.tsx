@@ -9,7 +9,7 @@ import {
 import type { Action, Seat } from "../../../shared/engine/index.js";
 import { isRead } from "../../../shared/protocol/read-events.js";
 import { useDirector } from "../../director/director.js";
-import { useLocale } from "../../i18n.js";
+import { en, useLocale } from "../../i18n.js";
 import { inStep } from "../../net/in-step.js";
 import { useWakeLock } from "../../useWakeLock.js";
 import {
@@ -28,6 +28,7 @@ import {
 import { playerStyle } from "../board-display.js";
 import { newLook } from "../board-pick.js";
 import CoinIcon from "../CoinIcon.js";
+import { requestCount } from "../counts.js";
 import DevicesButton from "../DevicesPanel.js";
 import { atTheDoor } from "../door.js";
 import Icon, { type IconName } from "../Icon.js";
@@ -280,7 +281,7 @@ export default function ControllerView({
             ? t("À vous !", "Your turn!")
             : t(
                 `${game.players.find((each) => each.seat === deciding)?.name} joue`,
-                `${game.players.find((each) => each.seat === deciding)?.name} is playing`,
+                en`${game.players.find((each) => each.seat === deciding)?.name} is playing`,
               );
   // Without a television nor another device, the phone alone says very little.
   const alone = own !== null && !lobby?.tv && (entry?.devices ?? 1) < 2;
@@ -569,10 +570,7 @@ export default function ControllerView({
                 data-called={called || undefined}
                 aria-label={
                   badge
-                    ? t(
-                        `${label} · ${badge} demande${badge > 1 ? "s" : ""}`,
-                        `${label} · ${badge} request${badge > 1 ? "s" : ""}`,
-                      )
+                    ? `${label} · ${requestCount(badge)}`
                     : called
                       ? t("Jouer · à vous", "Play · your turn")
                       : undefined

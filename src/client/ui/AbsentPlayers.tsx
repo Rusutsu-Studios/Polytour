@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import type { PawnId } from "../../shared/board/index.js";
 import type { Seat } from "../../shared/engine/index.js";
 import type { LobbyState } from "../../shared/protocol/index.js";
-import { ofName, useLocale } from "../i18n.js";
+import { en, ofName, useLocale } from "../i18n.js";
 import ActionButton from "./ActionButton.js";
 import { isAbsent } from "./BotTakeover.js";
 import { PLAYER_COLORS } from "./board-display.js";
@@ -135,7 +135,7 @@ export function LeaderNews({
               ? t("Vous menez maintenant la salle.", "You now lead the room.")
               : t(
                   `${lobby?.seats.find((entry) => entry.seat === leader)?.name} mène maintenant la salle.`,
-                  `${lobby?.seats.find((entry) => entry.seat === leader)?.name} now leads the room.`,
+                  en`${lobby?.seats.find((entry) => entry.seat === leader)?.name} now leads the room.`,
                 )}
           </p>
           <Icon name="crown" size={28} />
@@ -258,16 +258,16 @@ export function GiveSeat({
         key === "confirm"
           ? t(
               `Donner la place ${ofName(name)} à ${to?.name} ?`,
-              `Give ${name}’s seat to ${to?.name}?`,
+              en`Give ${name}’s seat to ${to?.name}?`,
             )
           : key === "pick"
-            ? t(`Qui remplace ${name} ?`, `Who replaces ${name}?`)
+            ? t(`Qui remplace ${name} ?`, en`Who replaces ${name}?`)
             : given
               ? t(
                   `La place ${ofName(name)} est déjà prise.`,
-                  `${name}’s seat is already taken.`,
+                  en`${name}’s seat is already taken.`,
                 )
-              : t(`${name} est de retour.`, `${name} is back.`)
+              : t(`${name} est de retour.`, en`${name} is back.`)
       }
       onCancel={onCancel}
     >
@@ -281,7 +281,7 @@ export function GiveSeat({
           {key === "confirm"
             ? t(
                 `${name} ne répond plus. ${to?.name} reprend son argent, ses propriétés et son tour, et ${name} ne pourra plus jouer cette place.`,
-                `${name} no longer answers. ${to?.name} takes over the cash, properties and turn, and ${name} can no longer play this seat.`,
+                en`${name} no longer answers. ${to?.name} takes over the cash, properties and turn, and ${name} can no longer play this seat.`,
               )
             : key === "pick"
               ? waiting.length
@@ -297,7 +297,7 @@ export function GiveSeat({
                 ? t("La salle est à jour.", "The room is up to date.")
                 : t(
                     `${name} garde sa place et ses propriétés.`,
-                    `${name} keeps the seat and everything in it.`,
+                    en`${name} keeps the seat and everything in it.`,
                   )}
         </p>
       </div>
@@ -307,11 +307,11 @@ export function GiveSeat({
           {others.length > 1
             ? t(
                 `${list} jouaient sur le même écran : des bots joueront à leur place.`,
-                `${list} played on the same screen: bots will play for them.`,
+                en`${list} played on the same screen: bots will play for them.`,
               )
             : t(
                 `${list} jouait sur le même écran : un bot jouera à sa place.`,
-                `${list} played on the same screen: a bot will play for them.`,
+                en`${list} played on the same screen: a bot will play for them.`,
               )}
         </p>
       )}
@@ -354,7 +354,7 @@ export function GiveSeat({
           data-safe
           onClick={onCancel}
         >
-          {gone ? t(`Garder ${name}`, `Keep ${name}`) : t("Fermer", "Close")}
+          {gone ? t(`Garder ${name}`, en`Keep ${name}`) : t("Fermer", "Close")}
         </button>
       </div>
     </Question>
@@ -380,7 +380,7 @@ export function SeatGiven({
     <Question
       title={t(
         `${newcomer} joue maintenant à votre place.`,
-        `${newcomer} now plays in your seat.`,
+        en`${newcomer} now plays in your seat.`,
       )}
     >
       <p>

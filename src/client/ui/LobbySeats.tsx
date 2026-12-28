@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ECONOMY, type PawnId } from "../../shared/board/index.js";
 import type { BotDifficulty, Seat } from "../../shared/engine/index.js";
 import { type LobbyState, nameToSend } from "../../shared/protocol/index.js";
-import { ofName, useLocale } from "../i18n.js";
+import { en, ofName, useLocale } from "../i18n.js";
 import { deviceWords } from "../phone-screen.js";
 import { Question } from "./AbsentPlayers.js";
 import ActionButton from "./ActionButton.js";
@@ -134,7 +134,7 @@ export default function LobbySeats({
                   onSubmit={(event) => addLocal(event, seat)}
                 >
                   <label htmlFor={`local-player-${seat}`}>
-                    {t(`Joueur sur ${here.fr}`, `Player on ${here.en}`)}
+                    {t(`Joueur sur ${here.name}`, en`Player on ${here.name}`)}
                   </label>
                   <input
                     id={`local-player-${seat}`}
@@ -207,7 +207,7 @@ export default function LobbySeats({
                           waiting={pending}
                           aria-label={t(
                             `Ajouter un bot à la place ${seat + 1}`,
-                            `Add a bot to seat ${seat + 1}`,
+                            en`Add a bot to seat ${seat + 1}`,
                           )}
                           onClick={() => {
                             stayOn(seat);
@@ -224,8 +224,8 @@ export default function LobbySeats({
                         disabled={disabled}
                         waiting={pending}
                         aria-label={t(
-                          `Ajouter un joueur sur ${here.fr} à la place ${seat + 1}`,
-                          `Add a player on ${here.en} to seat ${seat + 1}`,
+                          `Ajouter un joueur sur ${here.name} à la place ${seat + 1}`,
+                          en`Add a player on ${here.name} to seat ${seat + 1}`,
                         )}
                         onClick={() => {
                           setLocalName("");
@@ -233,7 +233,7 @@ export default function LobbySeats({
                         }}
                       >
                         <Icon name={here.icon} size={20} />
-                        {t(`Sur ${here.fr}`, `On ${here.en}`)}
+                        {t(`Sur ${here.name}`, en`On ${here.name}`)}
                       </ActionButton>
                     </div>
                   )}
@@ -257,7 +257,7 @@ export default function LobbySeats({
           const nextLevel = botDifficultyName(nextDifficulty);
           const pawnLabel = t(
             `Changer le pion ${ofName(player.name)} : ${pawnName(pawns[seat])}`,
-            `Change ${player.name}’s pawn: ${pawnName(pawns[seat])}`,
+            en`Change ${player.name}’s pawn: ${pawnName(pawns[seat])}`,
           );
           return (
             <li
@@ -287,7 +287,7 @@ export default function LobbySeats({
                     className="seat-status seat-bot-difficulty text-button"
                     aria-label={t(
                       `${player.name} : Bot · ${currentLevel}. Passer à ${nextLevel}`,
-                      `${player.name}: Bot · ${currentLevel}. Switch to ${nextLevel}`,
+                      en`${player.name}: Bot · ${currentLevel}. Switch to ${nextLevel}`,
                     )}
                     disabled={disabled || !leader}
                     waiting={pending}
@@ -315,7 +315,10 @@ export default function LobbySeats({
                     {local
                       ? player.controller === you
                         ? deviceWords(t("Ce PC", "This PC"))
-                        : t(`Avec ${controllerName}`, `With ${controllerName}`)
+                        : t(
+                            `Avec ${controllerName}`,
+                            en`With ${controllerName}`,
+                          )
                       : !player.online
                         ? t("Connexion…", "Connecting…")
                         : seat === you
@@ -339,7 +342,7 @@ export default function LobbySeats({
                       seat === you
                         ? t(
                             `Changer de pion : ${pawnName(pawns[seat])}`,
-                            `Change pawn: ${pawnName(pawns[seat])}`,
+                            en`Change pawn: ${pawnName(pawns[seat])}`,
                           )
                         : pawnLabel
                     }
@@ -367,9 +370,9 @@ export default function LobbySeats({
                     player.control === "bot"
                       ? t(
                           `Retirer le bot ${player.name}`,
-                          `Remove bot ${player.name}`,
+                          en`Remove bot ${player.name}`,
                         )
-                      : t(`Retirer ${player.name}`, `Remove ${player.name}`)
+                      : t(`Retirer ${player.name}`, en`Remove ${player.name}`)
                   }
                   onClick={() => {
                     if (guest) return setRemoving({ seat, name: player.name });
@@ -404,7 +407,7 @@ export default function LobbySeats({
                   waiting={pending}
                   aria-label={t(
                     `Nommer ${player.name} chef de salle`,
-                    `Make ${player.name} the room leader`,
+                    en`Make ${player.name} the room leader`,
                   )}
                   onClick={() => onTransferHost(seat)}
                 >
@@ -440,7 +443,7 @@ export default function LobbySeats({
         <Question
           title={t(
             `Retirer ${removing.name} de la salle ?`,
-            `Remove ${removing.name} from the room?`,
+            en`Remove ${removing.name} from the room?`,
           )}
           color={PLAYER_COLORS[removing.seat]}
           onCancel={() => setRemoving(undefined)}
@@ -459,7 +462,7 @@ export default function LobbySeats({
               <Icon name="people" size={24} />
               {t(
                 `Cela retire aussi ${new Intl.ListFormat(locale).format(leaving)}, sur le même écran.`,
-                `This also removes ${new Intl.ListFormat(locale).format(leaving)}, on the same screen.`,
+                en`This also removes ${new Intl.ListFormat(locale).format(leaving)}, on the same screen.`,
               )}
             </p>
           )}
@@ -475,7 +478,7 @@ export default function LobbySeats({
                 setRemoving(undefined);
               }}
             >
-              {t(`Retirer ${removing.name}`, `Remove ${removing.name}`)}
+              {t(`Retirer ${removing.name}`, en`Remove ${removing.name}`)}
             </ActionButton>
             {/* A stray Enter must never send somebody away. */}
             <button
@@ -484,7 +487,7 @@ export default function LobbySeats({
               data-safe
               onClick={() => setRemoving(undefined)}
             >
-              {t(`Garder ${removing.name}`, `Keep ${removing.name}`)}
+              {t(`Garder ${removing.name}`, en`Keep ${removing.name}`)}
             </button>
           </div>
         </Question>

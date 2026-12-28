@@ -6,11 +6,12 @@ import type {
   Seat,
 } from "../../../shared/engine/index.js";
 import type { LobbyState } from "../../../shared/protocol/index.js";
-import { useLocale } from "../../i18n.js";
+import { en, useLocale } from "../../i18n.js";
 import { isAbsent } from "../BotTakeover.js";
 import { money, playerStyle } from "../board-display.js";
 import { botDifficultyName } from "../bot-display.js";
 import CoinIcon from "../CoinIcon.js";
+import { cardCount, cityCount } from "../counts.js";
 import Icon from "../Icon.js";
 import {
   clockText,
@@ -51,7 +52,7 @@ export default function ControllerPlayers({
     if (player.control === "bot")
       return t(
         `Bot ${botDifficultyName(player.botDifficulty ?? state.config.botDifficulty).toLowerCase()}`,
-        `${botDifficultyName(player.botDifficulty ?? state.config.botDifficulty)} bot`,
+        en`${botDifficultyName(player.botDifficulty ?? state.config.botDifficulty)} bot`,
       );
     if (isAbsent(lobby, player.seat)) return t("Absent", "Away");
     if (player.onIsland) return t("Sur l’île", "On the Island");
@@ -69,7 +70,7 @@ export default function ControllerPlayers({
           <span>
             {t(
               `Fin dans ${clockText(seconds)}`,
-              `Ends in ${clockText(seconds)}`,
+              en`Ends in ${clockText(seconds)}`,
             )}
           </span>
         )}
@@ -113,18 +114,12 @@ export default function ControllerPlayers({
                     {status && <span>{status}</span>}
                     <span>
                       <Icon name="build" size={15} />
-                      {t(
-                        `${count} ville${count > 1 ? "s" : ""}`,
-                        `${count} ${count === 1 ? "city" : "cities"}`,
-                      )}
+                      {cityCount(count)}
                     </span>
                     {player.heldCards.length > 0 && (
                       <span>
                         <Icon name="journal" size={15} />
-                        {t(
-                          `${player.heldCards.length} carte${player.heldCards.length > 1 ? "s" : ""}`,
-                          `${player.heldCards.length} card${player.heldCards.length > 1 ? "s" : ""}`,
-                        )}
+                        {cardCount(player.heldCards.length)}
                       </span>
                     )}
                   </small>

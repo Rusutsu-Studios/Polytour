@@ -1,6 +1,6 @@
 import type { PublicState, Seat } from "../../../shared/engine/index.js";
 import { useDirector } from "../../director/director.js";
-import { useLocale } from "../../i18n.js";
+import { en, useLocale } from "../../i18n.js";
 import ActionButton from "../ActionButton.js";
 import { money, playerStyle } from "../board-display.js";
 import CoinIcon from "../CoinIcon.js";
@@ -41,12 +41,15 @@ export default function ControllerResults({
     state.players.find((entry) => entry.seat === seat);
   const won = mySeats.includes(result.winner);
   const mine = standings.findIndex(({ seat }) => mySeats.includes(seat));
+  /** The other languages say the place as a plain number. */
   const place = (rank: number) =>
     locale === "fr"
       ? rank === 1
         ? "1er"
         : `${rank}e`
-      : `${rank}${["th", "st", "nd", "rd"][rank] ?? "th"}`;
+      : locale === "en"
+        ? `${rank}${["th", "st", "nd", "rd"][rank] ?? "th"}`
+        : `${rank}`;
   return (
     <section
       className="ctl-results"
@@ -62,7 +65,7 @@ export default function ControllerResults({
               ? t("Vous avez gagné !", "You won!")
               : t(
                   `${player(result.winner)?.name} a gagné`,
-                  `${player(result.winner)?.name} won`,
+                  en`${player(result.winner)?.name} won`,
                 )}
           </h2>
           <p>{victoryReason(result.kind)}</p>
@@ -71,7 +74,7 @@ export default function ControllerResults({
               <b>
                 {t(
                   `Vous finissez ${place(ranks[mine])}.`,
-                  `You finish ${place(ranks[mine])}.`,
+                  en`You finish ${place(ranks[mine])}.`,
                 )}
               </b>
             </p>
@@ -108,8 +111,8 @@ export default function ControllerResults({
         ) : (
           <p>
             {t(
-              `${leaderName ?? "Le chef de salle"} peut ramener tout le monde au salon pour une autre partie.`,
-              `${leaderName ?? "The room leader"} can bring everyone back to the lobby for another game.`,
+              `${leaderName ?? t("Le chef de salle", "The room leader")} peut ramener tout le monde au salon pour une autre partie.`,
+              en`${leaderName ?? t("Le chef de salle", "The room leader")} can bring everyone back to the lobby for another game.`,
             )}
           </p>
         )}

@@ -21,8 +21,8 @@ players, city purchases, construction, private games and server bots.
 
 ## Language
 
-French is the default. English remains a local display preference stored in
-`polytour.locale`; both languages use the same URL. `src/client/seo.ts` updates
+French is the default. English, German, Spanish and Italian are local display
+preferences; every language uses the same URL. `src/client/seo.ts` updates
 the document language, title, description and localized social metadata with
 the language choice, including on a later visit or a browser storage change.
 Canonical and share URLs stay fixed. There are no separate indexed language

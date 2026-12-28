@@ -11,7 +11,7 @@ import {
 import { createPortal } from "react-dom";
 import type { PublicState, Seat } from "../../shared/engine/index.js";
 import { useDirector } from "../director/director.js";
-import { useLocale } from "../i18n.js";
+import { en, useLocale } from "../i18n.js";
 import type { RoomDebugState } from "../net/room-debug.js";
 import type { PingState } from "../net/use-cloudflare-ping.js";
 import Icon from "./Icon.js";
@@ -395,7 +395,7 @@ export default function PauseMenu({
                     disabled={blocked}
                     aria-label={t(
                       `Accepter la pause pour ${nameOf(seat)}`,
-                      `Accept pause for ${nameOf(seat)}`,
+                      en`Accept pause for ${nameOf(seat)}`,
                     )}
                     onClick={() => onVote(seat, true)}
                   >
@@ -407,7 +407,7 @@ export default function PauseMenu({
                     disabled={blocked}
                     aria-label={t(
                       `Refuser la pause pour ${nameOf(seat)}`,
-                      `Decline pause for ${nameOf(seat)}`,
+                      en`Decline pause for ${nameOf(seat)}`,
                     )}
                     onClick={() => onVote(seat, false)}
                   >
@@ -480,7 +480,7 @@ export default function PauseMenu({
                   {cooldown > 0
                     ? t(
                         `Nouvelle demande dans ${countdown(cooldown)}.`,
-                        `Next request in ${countdown(cooldown)}.`,
+                        en`Next request in ${countdown(cooldown)}.`,
                       )
                     : t(
                         "Une demande toutes les 5 minutes pour la salle.",
