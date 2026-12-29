@@ -26,6 +26,20 @@
   inset: 92px 24px 58px 40px;
   max-height: 760px;
 }
+/* On the home page and in the lobby a wide window leaves it far more room than
+   it is high: it keeps the shape of a board, in the middle of that room. */
+@media (min-width: 901px) and (min-height: 501px) {
+  :is(.welcome-board-preview, .room-preview) .flat-board {
+    /* The room between the four edges above. */
+    --room: calc(100% - 64px);
+    width: auto;
+    /* The names of a low window still need their width. */
+    min-width: min(var(--room), 780px);
+    max-width: var(--room);
+    height: min(100% - 150px, 760px);
+    aspect-ratio: 3 / 2;
+  }
+}
 /* Clear of the tools, of the players in the corners and of the strip that asks
    for a property. */
 .game-shell .flat-board {

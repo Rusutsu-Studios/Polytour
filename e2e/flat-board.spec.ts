@@ -322,6 +322,49 @@ test("a panel covers the pawns of the 2D board, which stand above its spaces", a
   }
 });
 
+test("the 2D board keeps its shape on the home page and in the lobby", async ({
+  page,
+}) => {
+  await onToaster(page);
+  const keepsItsShape = async (place: string) => {
+    for (const size of [
+      ...DESKTOP_SIZES,
+      // Wide screens leave it much more room than it needs.
+      { width: 2560, height: 1080 },
+      { width: 3440, height: 1440 },
+    ]) {
+      await page.setViewportSize(size);
+      const shape = () =>
+        page.locator(place).evaluate((room) => {
+          const board = room.querySelector(".flat-board");
+          if (!board) throw new Error("No 2D board");
+          const [a, b] = [
+            board.getBoundingClientRect(),
+            room.getBoundingClientRect(),
+          ];
+          return {
+            wide: a.width > 1.7 * a.height,
+            inside:
+              a.left >= b.left &&
+              a.right <= b.right &&
+              a.top >= b.top &&
+              a.bottom <= b.bottom,
+            // It keeps 16 px more on the side of the panel, enlarged on a 4K screen.
+            centred: Math.abs(a.left + a.right - b.left - b.right) <= 33,
+          };
+        });
+      await expect
+        .poll(shape, { message: `${place} at ${size.width}x${size.height}` })
+        .toEqual({ wide: false, inside: true, centred: true });
+    }
+  };
+  await page.goto("/");
+  await keepsItsShape(".welcome-board-preview");
+  await page.getByLabel("Votre nom de joueur").fill("Alice");
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await keepsItsShape(".room-preview");
+});
+
 for (const locale of LOCALE_LIST)
   test(`every space of the 2D board reads whole in ${locale}`, async ({
     page,
