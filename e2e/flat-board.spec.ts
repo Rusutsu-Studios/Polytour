@@ -246,6 +246,82 @@ test("the 2D board shows a Shield for as long as it protects", async ({
   await expect.poll(shielded).toEqual([3, 5]);
 });
 
+/** The seats whose pawn is drawn over, then under, a part of the page they meet. */
+const pawnsAgainst = (page: Page, selector: string) =>
+  page.evaluate((part) => {
+    const pawns = document.querySelector<HTMLElement>(".flat-pawns");
+    if (!pawns) throw new Error("No pawns on the 2D board");
+    // Clicks go through the pawns: they are pointed at for this look only.
+    pawns.style.pointerEvents = "auto";
+    const over: number[] = [];
+    const under: number[] = [];
+    for (const pawn of pawns.querySelectorAll<HTMLElement>(".flat-pawn")) {
+      const box = pawn.querySelector(".player-avatar")?.getBoundingClientRect();
+      if (!box) throw new Error("A pawn without its piece");
+      const seat = Number(pawn.dataset.seat);
+      const steps = [0.04, 0.2, 0.35, 0.5, 0.65, 0.8, 0.96];
+      for (const x of steps)
+        for (const y of steps) {
+          // Everything at this point, from the front to the back.
+          const stack = document.elementsFromPoint(
+            box.left + x * box.width,
+            box.top + y * box.height,
+          );
+          const pawnAt = stack.findIndex((element) => pawn.contains(element));
+          const partAt = stack.findIndex((element) => element.closest(part));
+          if (pawnAt < 0 || partAt < 0) continue;
+          const side = pawnAt < partAt ? over : under;
+          if (!side.includes(seat)) side.push(seat);
+        }
+    }
+    pawns.style.pointerEvents = "";
+    return { over, under };
+  }, selector);
+
+test("a panel covers the pawns of the 2D board, which stand above its spaces", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await onToaster(page);
+  // The log opens over the left side of the board, and the room over its top.
+  const spots = [11, 9, 10, 12, 13, 19, 20, 21];
+  await tableOfEight(page, (state) => ({
+    ...state,
+    players: state.players.map((player) => ({
+      ...player,
+      position: spots[player.seat],
+    })),
+  }));
+  // The pawn in turn is larger: it reaches over the edge of its space, even
+  // when the mouse brings that space forward.
+  const space = page.locator(".flat-board > button").nth(spots[0]);
+  await space.hover();
+  await expect(space).toHaveCSS("z-index", "1");
+  await expect
+    .poll(() => pawnsAgainst(page, ".flat-board > button"))
+    .toEqual({ over: expect.arrayContaining([0]), under: [] });
+  for (const { button, panel, pawns } of [
+    {
+      button: "Inviter des joueurs",
+      panel: page.locator(".tool-drawer--room"),
+      pawns: 8,
+    },
+    {
+      button: "Carnet de voyage",
+      panel: page.locator(".tool-drawer--journal"),
+      pawns: 1,
+    },
+  ]) {
+    await page.getByRole("button", { name: button, exact: true }).click();
+    await expect(panel).toHaveCSS("opacity", "1");
+    // The panel before it is gone.
+    await expect(page.locator(".tool-drawer")).toHaveCount(1);
+    const { over, under } = await pawnsAgainst(page, ".tool-drawer");
+    expect(over).toEqual([]);
+    expect(under.length).toBeGreaterThanOrEqual(pawns);
+  }
+});
+
 for (const locale of LOCALE_LIST)
   test(`every space of the 2D board reads whole in ${locale}`, async ({
     page,

@@ -5,6 +5,9 @@
   --gap: 4px;
   --pawn-step: 1px;
   position: absolute;
+  /* The pawns are numbered up to 100 among themselves: outside the board, that
+     would put them in front of every panel. */
+  isolation: isolate;
   inset: 0;
   display: grid;
   grid-template:
