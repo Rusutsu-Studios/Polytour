@@ -246,6 +246,125 @@ test("the 2D board shows a Shield for as long as it protects", async ({
   await expect.poll(shielded).toEqual([3, 5]);
 });
 
+/** The seats whose pawn is drawn over, then under, a part of the page they meet. */
+const pawnsAgainst = (page: Page, selector: string) =>
+  page.evaluate((part) => {
+    const pawns = document.querySelector<HTMLElement>(".flat-pawns");
+    if (!pawns) throw new Error("No pawns on the 2D board");
+    // Clicks go through the pawns: they are pointed at for this look only.
+    pawns.style.pointerEvents = "auto";
+    const over: number[] = [];
+    const under: number[] = [];
+    for (const pawn of pawns.querySelectorAll<HTMLElement>(".flat-pawn")) {
+      const box = pawn.querySelector(".player-avatar")?.getBoundingClientRect();
+      if (!box) throw new Error("A pawn without its piece");
+      const seat = Number(pawn.dataset.seat);
+      const steps = [0.04, 0.2, 0.35, 0.5, 0.65, 0.8, 0.96];
+      for (const x of steps)
+        for (const y of steps) {
+          // Everything at this point, from the front to the back.
+          const stack = document.elementsFromPoint(
+            box.left + x * box.width,
+            box.top + y * box.height,
+          );
+          const pawnAt = stack.findIndex((element) => pawn.contains(element));
+          const partAt = stack.findIndex((element) => element.closest(part));
+          if (pawnAt < 0 || partAt < 0) continue;
+          const side = pawnAt < partAt ? over : under;
+          if (!side.includes(seat)) side.push(seat);
+        }
+    }
+    pawns.style.pointerEvents = "";
+    return { over, under };
+  }, selector);
+
+test("a panel covers the pawns of the 2D board, which stand above its spaces", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await onToaster(page);
+  // The log opens over the left side of the board, and the room over its top.
+  const spots = [11, 9, 10, 12, 13, 19, 20, 21];
+  await tableOfEight(page, (state) => ({
+    ...state,
+    players: state.players.map((player) => ({
+      ...player,
+      position: spots[player.seat],
+    })),
+  }));
+  // The pawn in turn is larger: it reaches over the edge of its space, even
+  // when the mouse brings that space forward.
+  const space = page.locator(".flat-board > button").nth(spots[0]);
+  await space.hover();
+  await expect(space).toHaveCSS("z-index", "1");
+  await expect
+    .poll(() => pawnsAgainst(page, ".flat-board > button"))
+    .toEqual({ over: expect.arrayContaining([0]), under: [] });
+  for (const { button, panel, pawns } of [
+    {
+      button: "Inviter des joueurs",
+      panel: page.locator(".tool-drawer--room"),
+      pawns: 8,
+    },
+    {
+      button: "Carnet de voyage",
+      panel: page.locator(".tool-drawer--journal"),
+      pawns: 1,
+    },
+  ]) {
+    await page.getByRole("button", { name: button, exact: true }).click();
+    await expect(panel).toHaveCSS("opacity", "1");
+    // The panel before it is gone.
+    await expect(page.locator(".tool-drawer")).toHaveCount(1);
+    const { over, under } = await pawnsAgainst(page, ".tool-drawer");
+    expect(over).toEqual([]);
+    expect(under.length).toBeGreaterThanOrEqual(pawns);
+  }
+});
+
+test("the 2D board keeps its shape on the home page and in the lobby", async ({
+  page,
+}) => {
+  await onToaster(page);
+  const keepsItsShape = async (place: string) => {
+    for (const size of [
+      ...DESKTOP_SIZES,
+      // Wide screens leave it much more room than it needs.
+      { width: 2560, height: 1080 },
+      { width: 3440, height: 1440 },
+    ]) {
+      await page.setViewportSize(size);
+      const shape = () =>
+        page.locator(place).evaluate((room) => {
+          const board = room.querySelector(".flat-board");
+          if (!board) throw new Error("No 2D board");
+          const [a, b] = [
+            board.getBoundingClientRect(),
+            room.getBoundingClientRect(),
+          ];
+          return {
+            wide: a.width > 1.7 * a.height,
+            inside:
+              a.left >= b.left &&
+              a.right <= b.right &&
+              a.top >= b.top &&
+              a.bottom <= b.bottom,
+            // It keeps 16 px more on the side of the panel, enlarged on a 4K screen.
+            centred: Math.abs(a.left + a.right - b.left - b.right) <= 33,
+          };
+        });
+      await expect
+        .poll(shape, { message: `${place} at ${size.width}x${size.height}` })
+        .toEqual({ wide: false, inside: true, centred: true });
+    }
+  };
+  await page.goto("/");
+  await keepsItsShape(".welcome-board-preview");
+  await page.getByLabel("Votre nom de joueur").fill("Alice");
+  await page.getByRole("button", { name: "Jouer", exact: true }).click();
+  await keepsItsShape(".room-preview");
+});
+
 for (const locale of LOCALE_LIST)
   test(`every space of the 2D board reads whole in ${locale}`, async ({
     page,
