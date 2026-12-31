@@ -12,7 +12,7 @@
   gap: 3em;
 }
 /* As large as the drawn card that takes its place in the note of a tax. */
-.notice-picture[data-view="purchase"] {
+.notice-picture[data-scene^="buy"] {
   width: 28em;
   rotate: -5deg;
 }
