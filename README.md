@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://polytour.fun">
-    <img width="2556" height="1299" alt="Polytour" src="https://github.com/user-attachments/assets/ac73fe25-975e-4bc9-a5bb-3046ac07e04c" />
+    <img width="2560" height="1302" alt="A Polytour match between four players" src="docs/images/readme-banner.jpg" />
   </a>
 </p>
 
@@ -10,10 +10,6 @@
   <a href="https://polytour.fun">
     <img src="https://img.shields.io/badge/🎮_PLAY_NOW-polytour.fun-brightgreen?style=for-the-badge" alt="Play Polytour">
   </a>
-</p>
-
-<p align="center">
-  <sub><i>Screenshot might not be up to date.</i></sub>
 </p>
 
 A multiplayer property-strategy board game that runs in the browser of a PC, a phone or a
