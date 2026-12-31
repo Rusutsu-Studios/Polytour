@@ -8,6 +8,32 @@ note pour note ; ses titres restent en anglais et le jeu les traduit.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-31
+
+### Added
+
+- Tout le jeu se joue maintenant en allemand, en espagnol et en italien, en plus
+  du français et de l’anglais. Il s’ouvre dans la langue de votre navigateur, et
+  vous pouvez en changer dans les réglages, même pendant une partie. Dans une
+  même salle, chacun peut utiliser sa langue.
+
+### Changed
+
+- La langue se choisit maintenant dans une liste, où chaque langue porte son
+  propre nom.
+
+### Fixed
+
+- Le cadre orange autour d’une case consultée disparaît quand vous fermez sa
+  fiche. Il restait sur le plateau jusqu’à ce que vous consultiez une autre case.
+- Avec les graphismes Grille-pain, les pions ne passent plus devant les panneaux
+  ouverts sur le plateau, comme votre salle et le carnet de voyage. Ils cachaient
+  certains de leurs boutons.
+- Avec les graphismes Grille-pain, le plateau de la page d’accueil et du salon garde
+  sa forme sur un écran large. Il s’étirait sur toute la fenêtre.
+- Sur un petit téléphone, le nom des bots qu’un ami peut remplacer n’est plus
+  coupé à une seule lettre.
+
 ## [0.11.3] - 2026-12-27
 
 ### Changed

@@ -6,6 +6,31 @@ application updates, independently of GitHub tags or release publication.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-31
+
+### Added
+
+- The whole game can now be played in German, Spanish and Italian, as well as in
+  French and English. It opens in the language of your browser, and you can
+  change it in the settings, even during a match. Everybody in a room can use a
+  different language.
+
+### Changed
+
+- The language is now chosen from a list, where each language has its own name.
+
+### Fixed
+
+- The orange frame around a space you looked at goes away when you close its
+  card. It used to stay on the board until you looked at another space.
+- With the Toaster graphics, the pawns no longer cover the panels opened over
+  the board, such as your room and the game log. They used to hide some of their
+  buttons.
+- With the Toaster graphics, the board of the home page and of the lobby keeps its
+  shape on a wide screen. It used to stretch across the whole window.
+- On a small phone, the names of the bots a friend can replace are no longer cut
+  to one letter.
+
 ## [0.11.3] - 2026-12-27
 
 ### Changed
